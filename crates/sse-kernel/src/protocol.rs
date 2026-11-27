@@ -2355,6 +2355,24 @@ pub enum Request {
         #[ts(optional)]
         to_myr: Option<f64>,
     },
+    /// GZ2: one read for the whole chain of places, from the cosmic web
+    /// down to `address` (a system, a body in it, or with `lat_deg` and
+    /// `lon_deg` a site on a body) at campaign time `at_s` (default the
+    /// campaign's now): each rung's target with its position, velocity,
+    /// natural size and orientation in its parent's frame, and honesty
+    /// marks. Read only.
+    PlaceChain {
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        lat_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        lon_deg: Option<f64>,
+    },
     /// G2 for V9's cluster map: one halo cell (8 Mpc a side at pack
     /// defaults) of the open universe, its haloes biggest first down to
     /// `min_mass_msun` (default 1e10, the catalogue floor), at most `limit` (default 300), with
@@ -2976,6 +2994,7 @@ impl Request {
             Request::StarSlot { .. } => "star_slot",
             Request::SetStarSlot { .. } => "set_star_slot",
             Request::SiteHistory { .. } => "site_history",
+            Request::PlaceChain { .. } => "place_chain",
             Request::HaloCell { .. } => "halo_cell",
             Request::MatterBudget { .. } => "matter_budget",
             Request::StarCell { .. } => "star_cell",
@@ -3465,6 +3484,11 @@ pub fn ops() -> Vec<OpInfo> {
             "site_history",
             Cost::Heavy,
             "the event layer along the slot star's path over the window: every cell the path passes within reach of, per time bin; read only",
+        ),
+        o(
+            "place_chain",
+            Cost::Medium,
+            "reads the home galaxy (kept per universe), the slot star's orbit and the system's orbits at three times; read only",
         ),
         o(
             "halo_cell",
@@ -4741,6 +4765,15 @@ pub enum Response {
     SiteHistory {
         #[ts(type = "unknown")]
         history: serde_json::Value,
+    },
+    /// `place_chain`: `{address, system, at_s, t_galaxy_myr, rungs: [{rung
+    /// ("web", "cluster", "galaxy", "stars", "system", "world"), target,
+    /// parent, frame, position: {value, unit}, velocity: {value, unit},
+    /// size: {value, unit, is}, orientation: {pole, is}, marks: [{on, mark,
+    /// why}]}], marks, model}`.
+    PlaceChain {
+        #[ts(type = "unknown")]
+        chain: serde_json::Value,
     },
     /// `halo_cell`: `{address, index, side_mpc, origin_mpc, delta_l, mass_msun,
     /// halo_mass_msun, total, above_min, haloes: [{address, key, mass_msun,

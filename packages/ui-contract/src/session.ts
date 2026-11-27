@@ -279,6 +279,8 @@ export interface ViewSession {
   setStarSlot(system: string, star: string | null): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }>;
   /** What a system's slot has lived through (GZ13, kernel `site_history`). Read only; GM only. */
   siteHistory(system: string, window?: { from_myr?: number; to_myr?: number }): Promise<{ ok: true; history: import("./galaxy.ts").SiteHistory } | { ok: false; code: string; message: string }>;
+  /** The whole chain of places from the cosmic web down to a system, a body or a site (GZ2, kernel `place_chain`). Read only; GM only. */
+  placeChain(address: string, at?: { at_s?: number; lat_deg?: number; lon_deg?: number }): Promise<{ ok: true; chain: import("./galaxy.ts").PlaceChain } | { ok: false; code: string; message: string }>;
   /** One halo cell's galaxies (V9 cluster map, kernel `halo_cell`, G2). Read only; GM only. */
   haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }>;
   /** One 10 pc star cell of the campaign's galaxy (kernel `star_cell`, Y7a). Read only; GM only. */
@@ -1095,6 +1097,12 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a system's history is worked out on the game master's machine" };
     const r = await this.#call({ op: "site_history", system, ...(window ?? {}) });
     return r.type === "site_history" ? { ok: true, history: (r as unknown as { history: import("./galaxy.ts").SiteHistory }).history } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async placeChain(address: string, at?: { at_s?: number; lat_deg?: number; lon_deg?: number }): Promise<{ ok: true; chain: import("./galaxy.ts").PlaceChain } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the chain of places is worked out on the game master's machine" };
+    const r = await this.#call({ op: "place_chain", address, ...(at ?? {}) });
+    return r.type === "place_chain" ? { ok: true, chain: (r as unknown as { chain: import("./galaxy.ts").PlaceChain }).chain } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }> {
