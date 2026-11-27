@@ -17,12 +17,94 @@
 use crate::budget::BudgetParams;
 use crate::history::{self, Boundary, HistoryParams, LifeHistory, StepFluxes, WorldTimeline};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
+use sse_atoms::oxygen as ox;
 use sse_core::Seed;
 use std::collections::BTreeMap;
 
 const YR_PER_MYR: f64 = 1.0e6;
 const G_PER_MOL_C: f64 = sse_core::sheet::atomic_weight::C;
+
+/// The physics blocks the air box runs (`sse_atoms::oxygen`, Equations in
+/// `packs/base-physics/formulas/redox.json` and `atmosphere.json`).
+pub const AIR_BLOCKS: &[&str] = &[
+    "sse.redox.organic_burial",
+    "sse.redox.burial_efficiency",
+    "sse.redox.fire_factor",
+    "sse.redox.photorespiration",
+    "sse.atmosphere.diffusion_limited_escape",
+    "sse.redox.oxidative_weathering",
+    "sse.redox.oxygen_after_weathering",
+    "sse.redox.reservoir_step",
+    "sse.redox.pyrite_burial",
+    "sse.redox.pyrite_weathering",
+    "sse.redox.gypsum_burial",
+    "sse.redox.gypsum_weathering",
+];
+
+/// F3: the sulfur cycle (COPSE, Bergman et al. 2004, the low-sulfur set with
+/// no sulfur degassing, so the volcanic reducing gases are not counted
+/// twice). Sulfate in the sea, pyrite and gypsum in the rocks; pyrite burial
+/// gives two O2 for each sulfur, pyrite weathering takes them. Rates and
+/// today's reservoirs are Earth's, scaled by the world's area.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SulfurParams {
+    /// Today's fluxes, mol S a year: pyrite burial and weathering, gypsum
+    /// burial and weathering; and marine organic burial in the same set.
+    pub pyrite_burial_mol_yr: f64,
+    pub pyrite_weathering_mol_yr: f64,
+    pub gypsum_burial_mol_yr: f64,
+    pub gypsum_weathering_mol_yr: f64,
+    pub marine_burial_mol_yr: f64,
+    /// Pyrite weathering's power of O2, and the least O2 (against today's)
+    /// pyrite burial's form is read at.
+    pub pyrite_oxygen_power: f64,
+    pub least_oxygen: f64,
+    /// Today's reservoirs, mol S: sulfate, pyrite, gypsum.
+    pub sulfate_mol: f64,
+    pub pyrite_mol: f64,
+    pub gypsum_mol: f64,
+    /// O2 per sulfur moved between sulfate and pyrite (COPSE's 15/8, as 2).
+    pub o2_per_s: f64,
+    /// Shares of the sulfur that start as sulfate and as gypsum; the rest
+    /// starts as pyrite (a young crust is reduced).
+    pub start_sulfate_share: f64,
+    pub start_gypsum_share: f64,
+}
+
+impl Default for SulfurParams {
+    fn default() -> Self {
+        SulfurParams {
+            pyrite_burial_mol_yr: 0.53e12,
+            pyrite_weathering_mol_yr: 0.53e12,
+            gypsum_burial_mol_yr: 1.0e12,
+            gypsum_weathering_mol_yr: 1.0e12,
+            marine_burial_mol_yr: 4.5e12,
+            pyrite_oxygen_power: 0.5,
+            least_oxygen: 1.0e-6,
+            sulfate_mol: 4.0e19,
+            pyrite_mol: 1.8e20,
+            gypsum_mol: 2.0e20,
+            o2_per_s: 2.0,
+            start_sulfate_share: 0.0,
+            start_gypsum_share: 0.0,
+        }
+    }
+}
+
+/// Sulfur held, mol S.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub struct Sulfur {
+    pub sulfate_mol: f64,
+    pub pyrite_mol: f64,
+    pub gypsum_mol: f64,
+}
+
+impl Sulfur {
+    pub fn total(&self) -> f64 {
+        self.sulfate_mol + self.pyrite_mol + self.gypsum_mol
+    }
+}
 
 /// Settings (`provides.other.life_feedback`), per world.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -56,11 +138,9 @@ pub struct AirParams {
     pub ch4_life_oxic_yr: f64,
     pub ch4_life_anoxic_yr: f64,
     pub o2_switch_fraction: f64,
-    /// Diffusion-limited hydrogen escape, mol O2-equivalent a year per unit
-    /// CH4 mixing ratio for an Earth-sized world: 2.5e13 f_T(H2) H2 cm^-2 s^-1 with
-    /// f_T = 2 f_CH4 (Catling et al. 2001; Catling and Claire 2005 eq. 4) is 1.34e16 mol H2
-    /// a year, and two H2 lost leave one O2.
-    pub escape_mol_yr_per_f: f64,
+    /// Hydrogen escape is the block `sse.atmosphere.diffusion_limited_escape`
+    /// with f_T = 2 f_CH4 (H2 itself is not yet in the air box) over this
+    /// share of Earth's area (`area_rel`).
     /// Land life multiplies silicate weathering by this (Berner 1997).
     pub land_weathering_factor: f64,
     /// E3 competing sinks (evolution design section 7). Fire: COPSE's
@@ -86,6 +166,9 @@ pub struct AirParams {
     /// instead of `land_weathering_factor`, and soil carbon joins the ledger.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub soil: Option<crate::soil::SoilParams>,
+    /// F3: the sulfur cycle, when set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sulfur: Option<SulfurParams>,
     pub sources: Vec<String>,
 }
 
@@ -106,7 +189,6 @@ impl Default for AirParams {
             ch4_life_oxic_yr: 9.1,
             ch4_life_anoxic_yr: 1000.0,
             o2_switch_fraction: 1.0e-5,
-            escape_mol_yr_per_f: 6.7e15,
             land_weathering_factor: 4.0,
             fire_k: 3.0,
             ignition_slope: 48.0,
@@ -117,6 +199,7 @@ impl Default for AirParams {
             decomposer_a: 2.1276,
             decomposer_b: 0.755,
             soil: None,
+            sulfur: Some(SulfurParams::default()),
             sources: vec![],
         }
     }
@@ -149,6 +232,11 @@ pub struct Ledger {
     /// the air. Negative when soil loses carbon and takes the O2 back.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub soil_store: f64,
+    /// F3: O2 left by pyrite burial and taken by pyrite weathering.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pyrite_burial: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pyrite_weathering: f64,
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -158,7 +246,10 @@ fn is_zero(x: &f64) -> bool {
 impl Ledger {
     pub fn residual(&self) -> f64 {
         self.change
-            - (self.burial + self.soil_store + self.escape - self.reductants - self.weathering)
+            - (self.burial + self.soil_store + self.escape + self.pyrite_burial
+                - self.pyrite_weathering
+                - self.reductants
+                - self.weathering)
     }
 }
 
@@ -174,6 +265,9 @@ pub struct AirPoint {
     /// The fire factor on land burial this step (1 at today's air).
     #[serde(default = "one")]
     pub fire_factor: f64,
+    /// F3: the sea's sulfate against today's (0 without the sulfur cycle).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub sulfate_rel: f64,
 }
 
 fn one() -> f64 {
@@ -196,11 +290,25 @@ pub struct AirBox {
     pub soil: BTreeMap<String, crate::soil::Soil>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub soil_series: Vec<crate::soil::SoilPoint>,
+    /// F3: the sulfur held, when the sulfur cycle is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sulfur: Option<Sulfur>,
 }
 
 impl AirBox {
     pub fn new(p: AirParams) -> Self {
+        let sulfur = p.sulfur.as_ref().map(|sp| {
+            let all = (sp.sulfate_mol + sp.pyrite_mol + sp.gypsum_mol) * p.area_rel;
+            let sulfate = all * sp.start_sulfate_share;
+            let gypsum = all * sp.start_gypsum_share;
+            Sulfur {
+                sulfate_mol: sulfate,
+                gypsum_mol: gypsum,
+                pyrite_mol: (all - sulfate - gypsum).max(0.0),
+            }
+        });
         AirBox {
+            sulfur,
             p,
             o2_mol: 0.0,
             ch4_mol: 0.0,
@@ -217,28 +325,33 @@ impl AirBox {
         self.o2_mol / self.p.air_mol
     }
 
-    /// COPSE's fire ignition index at an O2 mixing ratio.
-    pub fn ignition(&self, r: f64) -> f64 {
-        let p = &self.p;
-        (p.ignition_slope * r - p.ignition_offset).clamp(0.0, p.ignition_max)
-    }
-
     /// Land, marine burial factors at O2 fraction `f` (all 1 at today's air
     /// when fire, photorespiration and decomposers are calibrated), and the fire factor.
     pub fn burial_factors(&self, f: f64) -> (f64, f64, f64) {
         let p = &self.p;
-        let r_pal = p.pal_mol / p.air_mol;
-        let rel = if r_pal > 0.0 { f / r_pal } else { 0.0 };
-        let fire = if p.fire_k > 0.0 {
-            p.fire_k / (p.fire_k - 1.0 + self.ignition(f))
-        } else {
-            1.0
-        };
-        let photo = (1.0 + p.photorespiration * (1.0 - rel)).max(0.0);
+        let rel = self.o2_rel(f);
+        let fire = ox::fire_factor(
+            f,
+            p.ignition_slope,
+            p.ignition_offset,
+            p.ignition_max,
+            p.fire_k,
+        );
+        let photo = ox::photorespiration(rel, p.photorespiration);
         // Burial efficiency falls as the water holds more oxygen, at every
         // level: an anoxic sea buries about twice today's share (L2-feed).
-        let decomp = 1.0 + p.decomposer_h * (p.decomposer_a * m::exp(-p.decomposer_b * rel) - 1.0);
+        let decomp = ox::burial_efficiency(rel, p.decomposer_a, p.decomposer_b, p.decomposer_h);
         (fire * photo * decomp, decomp, fire)
+    }
+
+    /// O2 against today's air, from the O2 mixing ratio `f`.
+    pub fn o2_rel(&self, f: f64) -> f64 {
+        let r_pal = self.p.pal_mol / self.p.air_mol;
+        if r_pal > 0.0 {
+            f / r_pal
+        } else {
+            0.0
+        }
     }
 
     fn reductants_at(&self, t_myr: f64) -> f64 {
@@ -248,7 +361,7 @@ impl AirBox {
             return x.1;
         }
         self.p.reductant_mol_yr
-            * m::exp((self.p.reductant_ref_myr - t_myr) / self.p.reductant_tau_myr)
+            * sse_core::math::exp((self.p.reductant_ref_myr - t_myr) / self.p.reductant_tau_myr)
     }
 }
 
@@ -258,6 +371,7 @@ struct Trial {
     ch4_mol: f64,
     ledger: Ledger,
     demand: f64,
+    sulfur: Option<Sulfur>,
 }
 
 impl AirBox {
@@ -277,7 +391,12 @@ impl AirBox {
         let ch4_flux = (methanogen + decay * fl.production_gc_yr) / G_PER_MOL_C;
         // Escape rate per mole of CH4 in the air, a year: diffusion-limited,
         // and only through an anoxic upper atmosphere.
-        let k_esc = p.escape_mol_yr_per_f * p.area_rel * anoxic_weight / p.air_mol;
+        let earth = 4.0
+            * sse_core::math::PI
+            * sse_core::sheet::R_EARTH_MEAN
+            * sse_core::sheet::R_EARTH_MEAN;
+        let per_f_ch4 = ox::diffusion_limited_escape(2.0, earth * p.area_rel, ox::ESCAPE_LIMIT).1;
+        let k_esc = per_f_ch4 * anoxic_weight / p.air_mol;
         let ch4_mol = ch4_flux / (1.0 / life_yr + k_esc);
         // O2 sources and sinks over the step, moles.
         // Burial competes with fire (land), photorespiration (land) and
@@ -291,10 +410,13 @@ impl AirBox {
             .unwrap_or(0.0)
             .min(oxygenic);
         let (f_land, f_sea, _) = self.burial_factors(f_guess);
-        let base = p.burial_fraction / G_PER_MOL_C * dt;
-        let burial_land = base * land * f_land;
-        let burial = burial_land + base * (oxygenic - land) * f_sea;
-        let suppressed = (base * oxygenic - burial).max(0.0);
+        let bury = |prod: f64, factor: f64| {
+            ox::organic_burial(prod, G_PER_MOL_C, p.burial_fraction, factor) * dt
+        };
+        let burial_land = bury(land, f_land);
+        let burial_sea = bury(oxygenic - land, f_sea);
+        let burial = burial_land + burial_sea;
+        let suppressed = (bury(oxygenic, 1.0) - burial).max(0.0);
         // Hydrogen lost to space oxidises the planet: it cancels reducing
         // gases but never makes free O2 beyond them (the rest oxidises the crust).
         let demand = self.reductants_at(fl.at_myr) * dt;
@@ -302,8 +424,14 @@ impl AirBox {
         let escape = escape_all.min(demand);
         // Soil can only take back the O2 there is (E4).
         let soil_store = soil_store.max(-(self.o2_mol + burial + escape));
-        let avail = self.o2_mol + burial + escape + soil_store;
+        let before = self.o2_mol + burial + escape + soil_store;
+        // F3: the sulfur cycle over the step, at this step's O2.
+        let (sulfur, pyrite_burial, pyrite_weathering) =
+            self.sulfur_step(f_guess, burial_sea / dt.max(1.0), dt, before);
+        let avail = before + pyrite_burial - pyrite_weathering;
         let mut l = Ledger {
+            pyrite_burial,
+            pyrite_weathering,
             soil_store,
             burial,
             escape,
@@ -318,13 +446,12 @@ impl AirBox {
             l.reductant_unmet = demand - avail;
             0.0
         } else {
-            // x^2 + b x = c with x = sqrt(O2_new): weathering ~ sqrt(O2), implicit.
-            let c = avail - demand;
-            let b = p.weathering_pal_mol_yr * dt / m::sqrt(p.pal_mol);
-            let x = 0.5 * (m::sqrt(b * b + 4.0 * c) - b);
+            // Weathering ~ sqrt(O2), taken at the step's end.
+            let (o2, weathered) =
+                ox::oxygen_after_weathering(avail - demand, p.weathering_pal_mol_yr, dt, p.pal_mol);
             l.reductants = demand;
-            l.weathering = c - x * x;
-            x * x
+            l.weathering = weathered;
+            o2
         };
         l.change = o2_mol - self.o2_mol;
         Trial {
@@ -332,7 +459,59 @@ impl AirBox {
             ch4_mol,
             ledger: l,
             demand,
+            sulfur,
         }
+    }
+
+    /// F3: one step of the sulfur cycle at O2 fraction `f`, with marine
+    /// organic burial `mocb` (mol C a year) and `o2_there` mol of O2 to draw
+    /// on. Returns the sulfur after, and the O2 pyrite burial left and
+    /// pyrite weathering took, mol. Sulfur is conserved exactly.
+    fn sulfur_step(&self, f: f64, mocb: f64, dt: f64, o2_there: f64) -> (Option<Sulfur>, f64, f64) {
+        let (Some(sp), Some(s)) = (self.p.sulfur.as_ref(), self.sulfur.as_ref()) else {
+            return (None, 0.0, 0.0);
+        };
+        let a = self.p.area_rel;
+        let rel = self.o2_rel(f);
+        let (s0, p0, g0) = (sp.sulfate_mol * a, sp.pyrite_mol * a, sp.gypsum_mol * a);
+        let norm = |x: f64, x0: f64| if x0 > 0.0 { x / x0 } else { 0.0 };
+        // Weathering out of the rocks over the step; pyrite weathering can
+        // take no more O2 than there is.
+        let pw = ox::pyrite_weathering(
+            norm(s.pyrite_mol, p0),
+            rel,
+            sp.pyrite_weathering_mol_yr * a,
+            sp.pyrite_oxygen_power,
+        ) * dt;
+        let pw = pw.min(s.pyrite_mol).min(o2_there.max(0.0) / sp.o2_per_s);
+        let gw = (ox::gypsum_weathering(norm(s.gypsum_mol, g0), sp.gypsum_weathering_mol_yr * a)
+            * dt)
+            .min(s.gypsum_mol);
+        // Burial out of the sea: first-order in sulfate, taken at the step's end.
+        let per = |x: f64| if s0 > 0.0 { x / s0 } else { 0.0 };
+        let lp = per(ox::pyrite_burial(
+            1.0,
+            rel,
+            mocb,
+            sp.pyrite_burial_mol_yr * a,
+            sp.marine_burial_mol_yr * a,
+            sp.least_oxygen,
+        ));
+        let lg = per(ox::gypsum_burial(1.0, sp.gypsum_burial_mol_yr * a));
+        let supply = (pw + gw) / dt.max(1.0);
+        let after = ox::reservoir_step(s.sulfate_mol, supply, lp + lg, dt);
+        let lost = (s.sulfate_mol + pw + gw - after).max(0.0);
+        let mp = if lp + lg > 0.0 {
+            lost * (lp / (lp + lg))
+        } else {
+            0.0
+        };
+        let next = Sulfur {
+            sulfate_mol: s.sulfate_mol + pw + gw - lost,
+            pyrite_mol: s.pyrite_mol - pw + mp,
+            gypsum_mol: s.gypsum_mol - gw + (lost - mp),
+        };
+        (Some(next), sp.o2_per_s * mp, sp.o2_per_s * pw)
     }
 }
 
@@ -394,6 +573,7 @@ impl Boundary for AirBox {
         let l = t.ledger;
         self.o2_mol = t.o2_mol;
         self.ch4_mol = t.ch4_mol;
+        self.sulfur = t.sulfur.clone();
         self.worst_residual = self.worst_residual.max(l.residual().abs());
         for (tot, v) in [
             (&mut self.totals.burial, l.burial),
@@ -407,6 +587,8 @@ impl Boundary for AirBox {
             (&mut self.totals.burial_land, l.burial_land),
             (&mut self.totals.burial_suppressed, l.burial_suppressed),
             (&mut self.totals.soil_store, l.soil_store),
+            (&mut self.totals.pyrite_burial, l.pyrite_burial),
+            (&mut self.totals.pyrite_weathering, l.pyrite_weathering),
         ] {
             *tot += v;
         }
@@ -460,6 +642,12 @@ impl Boundary for AirBox {
             burial_mol_yr: l.burial / dt.max(1.0),
             escape_mol_yr: l.escape / dt.max(1.0),
             fire_factor: self.burial_factors(f).2,
+            sulfate_rel: match (&self.sulfur, &self.p.sulfur) {
+                (Some(s), Some(sp)) if sp.sulfate_mol > 0.0 => {
+                    s.sulfate_mol / (sp.sulfate_mol * self.p.area_rel)
+                }
+                _ => 0.0,
+            },
         });
         [
             ("o2_fraction".to_string(), f),

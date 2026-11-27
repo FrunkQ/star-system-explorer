@@ -25,6 +25,7 @@ pub mod matter;
 pub mod mie;
 pub mod nebula;
 pub mod orbit;
+pub mod oxygen;
 pub mod planet;
 pub mod reach;
 pub mod redox;
@@ -246,6 +247,37 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("matter.molar_mass_fe", "molar mass of iron"),
     ("matter.molar_mass_feo", "molar mass of iron oxide, FeO"),
     ("matter.molar_mass_c", "molar mass of carbon"),
+    ("air.o2_relative_pal", "O2 in the air against today's (present atmospheric level)"),
+    ("redox.burial_efficiency_rel", "organic carbon's burial efficiency against today's"),
+    ("air.o2_mixing_ratio", "O2's share of the air by moles"),
+    ("redox.fire_biomass_factor", "land biomass against today's, as fire allows"),
+    ("redox.photorespiration_factor", "land production against today's, as photorespiration allows"),
+    ("life.carbon_production", "carbon fixed by oxygen-making life a year"),
+    ("redox.burial_factor", "what the air does to today's organic burial share"),
+    ("redox.organic_burial", "organic carbon buried a year, and the O2 it leaves behind"),
+    ("redox.oxidative_weathering", "O2 taken a year by weathering of old organic carbon"),
+    ("redox.oxygen_before_weathering", "O2 after a step's other sources and sinks, before weathering"),
+    ("redox.weathering_rate_at_pal", "oxidative weathering at today's air, mol O2 a year"),
+    ("time.step_length", "length of one step of a run"),
+    ("air.o2_amount_at_pal", "O2 in today's air, moles"),
+    ("air.o2_amount", "O2 in the air, moles"),
+    ("redox.oxygen_weathered", "O2 oxidative weathering took over a step"),
+    ("redox.reservoir_amount", "a store's size at the start of a step"),
+    ("redox.reservoir_supply", "what flows into a store a year"),
+    ("redox.reservoir_loss_rate", "the share of a store lost a year"),
+    ("redox.reservoir_amount_after", "a store's size at the end of a step"),
+    ("ocean.sulfate_rel", "the sea's sulfate against today's"),
+    ("redox.marine_organic_burial", "organic carbon buried in the sea a year"),
+    ("redox.pyrite_burial", "sulfur buried as pyrite a year"),
+    ("crust.pyrite_rel", "pyrite in the rocks against today's"),
+    ("redox.pyrite_weathering", "sulfur weathered out of pyrite a year"),
+    ("redox.gypsum_burial", "sulfur laid down as gypsum a year"),
+    ("crust.gypsum_rel", "gypsum in the rocks against today's"),
+    ("redox.gypsum_weathering", "sulfur dissolved out of gypsum a year"),
+    ("air.hydrogen_total_mixing", "all hydrogen-bearing gases counted as H2, share of the air by moles"),
+    ("planet.surface_area", "a world's surface area"),
+    ("atmosphere.hydrogen_escape", "hydrogen lost to space a year, as H2"),
+    ("atmosphere.escape_oxygen_left", "O2 a year that hydrogen lost to space leaves behind"),
     ("interior.redox_iw", "the mantle's oxygen fugacity against the iron-wüstite buffer at its magma ocean's surface, log10 units"),
     ("interior.redox_iw_core", "the mantle's oxygen fugacity against iron-wüstite at core formation, log10 units"),
     ("early.outgassed_hydrogen", "hydrogen a magma ocean gave off, counted as H2"),

@@ -1,0 +1,1210 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.redox",
+ "about": "Physics blocks whose maths is a formula: the oxygen and sulfur budget of a world's air and sea (L2-feed). The life suite's air box runs these sums each step (sse_atoms::oxygen); a test holds the two together.",
+ "atoms": [
+  {
+   "id": "sse.redox.burial_efficiency",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oxygen",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "efficiency",
+     "letter": "e"
+    }
+   ],
+   "params": [
+    {
+     "param": "decomposer_a",
+     "letter": "a",
+     "default": 2.1276,
+     "range": [
+      1.0,
+      5.0
+     ],
+     "description": "burial efficiency in an anoxic sea against today's (COPSE reloaded eq. 35: 2.1276)"
+    },
+    {
+     "param": "decomposer_b",
+     "letter": "b",
+     "default": 0.755,
+     "range": [
+      0.0,
+      5.0
+     ],
+     "description": "how fast efficiency falls with O2 (COPSE reloaded eq. 35: 0.755, so a exp(-b) = 1 at today's air)"
+    },
+    {
+     "param": "strength",
+     "letter": "h",
+     "default": 1.0,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "1: the cited form; 0: aerobic decomposers switched off (a what-if)"
+    }
+   ],
+   "references": [
+    "Lenton, T. M., Daines, S. J. and Mills, B. J. W. 2018, COPSE reloaded, Earth-Science Reviews 178, 1-28: organic burial efficiency f(O2) = 2.1276 exp(-0.755 O2/O2_0) (eq. 35, from Betts and Holland 1991); fire ignition index clamp(48 r - 9.08, 0, 5) and land-biomass factor k_fire/(k_fire - 1 + ignition), k_fire 3 (eq. 4). doi:10.1016/j.earscirev.2017.12.004",
+    "Betts, J. N. and Holland, H. D. 1991, Global and Planetary Change 5, 5-18: organic carbon's burial efficiency falls as bottom waters hold more oxygen. doi:10.1016/0921-8181(91)90123-E"
+   ],
+   "shown": "e = 1 + h (a exp(-b O2/O2_0) - 1)",
+   "equation": {
+    "name": "Decomposers eat what would be buried",
+    "formula": "e = 1 + h * (a * exp(-b * o) - 1)",
+    "inputs": {
+     "o": {
+      "kind": "air.o2_relative_pal",
+      "unit": "1",
+      "name": "oxygen against today's air",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "a": {
+      "kind": "model.burial_anoxic_ratio",
+      "unit": "1",
+      "name": "anoxic burial against today's"
+     },
+     "b": {
+      "kind": "model.burial_oxygen_decay",
+      "unit": "1",
+      "name": "fall with oxygen"
+     },
+     "h": {
+      "kind": "model.decomposer_strength",
+      "unit": "1",
+      "name": "decomposers' strength"
+     }
+    },
+    "outputs": {
+     "e": {
+      "kind": "redox.burial_efficiency_rel",
+      "unit": "1",
+      "name": "organic burial efficiency against today's"
+     }
+    },
+    "source": {
+     "text": "Lenton, Daines and Mills 2018, Earth-Science Reviews 178, 1",
+     "doi": "10.1016/j.earscirev.2017.12.004",
+     "where": "eq. 35"
+    },
+    "explain": {
+     "curious": "Dead plankton that sinks into oxygen-rich water is mostly eaten before it is buried. In an airless, oxygen-free sea about twice as much reaches the mud and stays there, and every buried carbon atom leaves one oxygen molecule in the air.",
+     "science": "Organic burial efficiency against today's, 2.1276 exp(-0.755 O2/O2_0) (COPSE reloaded eq. 35, after Betts and Holland 1991), 1 at today's air and 2.13 with none. Read at every oxygen level; h scales it for a what-if without decomposers."
+    },
+    "examples": [
+     {
+      "o": 1.0,
+      "a": 2.1276,
+      "b": 0.755,
+      "h": 1.0,
+      "e": 0.9999945839006926
+     },
+     {
+      "o": 0.0,
+      "a": 2.1276,
+      "b": 0.755,
+      "h": 1.0,
+      "e": 2.1276
+     },
+     {
+      "o": 0.05,
+      "a": 2.1276,
+      "b": 0.755,
+      "h": 0.0,
+      "e": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.fire_factor",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "o2_mixing_ratio",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "fire",
+     "letter": "fire"
+    }
+   ],
+   "params": [
+    {
+     "param": "ignition_slope",
+     "letter": "sl",
+     "default": 48.0,
+     "range": [
+      0.0,
+      200.0
+     ],
+     "description": "slope of COPSE reloaded's ignition index in the O2 mixing ratio (48)"
+    },
+    {
+     "param": "ignition_offset",
+     "letter": "of",
+     "default": 9.08,
+     "range": [
+      0.0,
+      50.0
+     ],
+     "description": "offset of the ignition index (9.08: no fire below about 19% O2)"
+    },
+    {
+     "param": "ignition_max",
+     "letter": "mx",
+     "default": 5.0,
+     "range": [
+      0.0,
+      20.0
+     ],
+     "description": "the most the ignition index reaches (5)"
+    },
+    {
+     "param": "fire_k",
+     "letter": "k",
+     "default": 3.0,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "COPSE's k_fire (3); 0 switches fire off (a what-if)"
+    }
+   ],
+   "references": [
+    "Lenton, T. M., Daines, S. J. and Mills, B. J. W. 2018, COPSE reloaded, Earth-Science Reviews 178, 1-28: organic burial efficiency f(O2) = 2.1276 exp(-0.755 O2/O2_0) (eq. 35, from Betts and Holland 1991); fire ignition index clamp(48 r - 9.08, 0, 5) and land-biomass factor k_fire/(k_fire - 1 + ignition), k_fire 3 (eq. 4). doi:10.1016/j.earscirev.2017.12.004",
+    "Belcher, C. M., Yearsley, J. M., Hadden, R. M., McElwain, J. C. and Rein, G. 2010, Nature Geoscience 3, 426: fire does not spread below about 16% O2 and rises steeply from 19 to 22%. doi:10.1038/ngeo923"
+   ],
+   "shown": "fire = k / (k - 1 + clamp(48 r - 9.08, 0, 5))",
+   "equation": {
+    "name": "Fire burns the land's carbon",
+    "formula": "ign = clamp(sl * r - of, 0, mx)\nfire = if k <= 0 then 1 else k / (k - 1 + ign)",
+    "inputs": {
+     "r": {
+      "kind": "air.o2_mixing_ratio",
+      "unit": "1",
+      "name": "O2's share of the air by moles",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "sl": {
+      "kind": "model.ignition_slope",
+      "unit": "1",
+      "name": "ignition slope"
+     },
+     "of": {
+      "kind": "model.ignition_offset",
+      "unit": "1",
+      "name": "ignition offset"
+     },
+     "mx": {
+      "kind": "model.ignition_max",
+      "unit": "1",
+      "name": "ignition ceiling"
+     },
+     "k": {
+      "kind": "model.fire_k",
+      "unit": "1",
+      "name": "fire constant"
+     }
+    },
+    "outputs": {
+     "fire": {
+      "kind": "redox.fire_biomass_factor",
+      "unit": "1",
+      "name": "land biomass against today's, as fire allows"
+     }
+    },
+    "source": {
+     "text": "Lenton, Daines and Mills 2018, Earth-Science Reviews 178, 1",
+     "doi": "10.1016/j.earscirev.2017.12.004",
+     "where": "eq. 4"
+    },
+    "explain": {
+     "curious": "The more oxygen in the air, the more easily forests burn, and burnt carbon goes back to the air instead of into the ground. Below about a fifth of the air, fires struggle to spread at all.",
+     "science": "COPSE reloaded's ignition index clamp(48 r - 9.08, 0, 5) in the O2 mixing ratio r, and the land-biomass factor k/(k - 1 + ignition) with k 3: 1 at today's 21%, 1.5 with no fire, 3/7 at its ceiling."
+    },
+    "examples": [
+     {
+      "r": 0.21,
+      "sl": 48.0,
+      "of": 9.08,
+      "mx": 5.0,
+      "k": 3.0,
+      "fire": 1.0
+     },
+     {
+      "r": 0.05,
+      "sl": 48.0,
+      "of": 9.08,
+      "mx": 5.0,
+      "k": 3.0,
+      "fire": 1.5
+     },
+     {
+      "r": 0.35,
+      "sl": 48.0,
+      "of": 9.08,
+      "mx": 5.0,
+      "k": 3.0,
+      "fire": 0.42857142857142855
+     },
+     {
+      "r": 0.35,
+      "sl": 48.0,
+      "of": 9.08,
+      "mx": 5.0,
+      "k": 0.0,
+      "fire": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.photorespiration",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oxygen",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "production",
+     "letter": "p"
+    }
+   ],
+   "params": [
+    {
+     "param": "strength",
+     "letter": "a",
+     "default": 0.5,
+     "range": [
+      0.0,
+      2.0
+     ],
+     "description": "COPSE's 1.5 - 0.5 O2/O2_0 is 0.5; 0 switches it off"
+    }
+   ],
+   "references": [
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397"
+   ],
+   "shown": "p = max(1 + a (1 - O2/O2_0), 0)",
+   "equation": {
+    "name": "Oxygen chokes the leaf",
+    "formula": "p = max(1 + a * (1 - o), 0)",
+    "inputs": {
+     "o": {
+      "kind": "air.o2_relative_pal",
+      "unit": "1",
+      "name": "oxygen against today's air",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "a": {
+      "kind": "model.photorespiration_strength",
+      "unit": "1",
+      "name": "photorespiration strength"
+     }
+    },
+    "outputs": {
+     "p": {
+      "kind": "redox.photorespiration_factor",
+      "unit": "1",
+      "name": "land production against today's, as photorespiration allows"
+     }
+    },
+    "source": {
+     "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
+     "doi": "10.2475/ajs.304.5.397",
+     "where": "eq. 4"
+    },
+    "explain": {
+     "curious": "The enzyme that fixes carbon in a leaf grabs oxygen by mistake, more often the more oxygen there is. Land plants grow less in an oxygen-rich air and more in a thin one.",
+     "science": "Land production against today's falls as 1 + a(1 - O2/O2_0), floored at 0 (COPSE: 1.5 - 0.5 O2/O2_0, a = 0.5)."
+    },
+    "examples": [
+     {
+      "o": 1.0,
+      "a": 0.5,
+      "p": 1.0
+     },
+     {
+      "o": 0.2,
+      "a": 0.5,
+      "p": 1.4
+     },
+     {
+      "o": 4.0,
+      "a": 0.5,
+      "p": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.organic_burial",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "production",
+     "letter": "prod"
+    },
+    {
+     "port": "carbon_molar_mass",
+     "letter": "mc"
+    },
+    {
+     "port": "factor",
+     "letter": "fac"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "burial",
+     "letter": "bu"
+    }
+   ],
+   "params": [
+    {
+     "param": "burial_fraction",
+     "letter": "fb",
+     "default": 0.001,
+     "range": [
+      0.0,
+      0.1
+     ],
+     "description": "share of production buried at today's air (about 0.1%: Holland 1978; Berner 1982)"
+    }
+   ],
+   "references": [
+    "Catling, D. C. and Claire, M. W. 2005, EPSL 237, 1: oxygen as a balance of sources and sinks; the escape flux, eq. 4. doi:10.1016/j.epsl.2005.06.013",
+    "Holland, H. D. 1978, The Chemistry of the Atmosphere and Oceans, Wiley: oxidative weathering rising with the square root of O2"
+   ],
+   "shown": "burial = f_b × production / M_C × factor",
+   "equation": {
+    "name": "Buried carbon leaves its oxygen behind",
+    "formula": "bu = fb * prod / mc * fac",
+    "inputs": {
+     "prod": {
+      "kind": "life.carbon_production",
+      "unit": "g yr-1",
+      "name": "carbon fixed by oxygen-making life a year",
+      "valid": [
+       0.0,
+       1e+20
+      ]
+     },
+     "mc": {
+      "kind": "matter.molar_mass_c",
+      "unit": "kg mol-1",
+      "name": "molar mass of carbon"
+     },
+     "fac": {
+      "kind": "redox.burial_factor",
+      "unit": "1",
+      "name": "what the air does to today's burial share",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "fb": {
+      "kind": "model.burial_fraction",
+      "unit": "1",
+      "name": "buried share"
+     }
+    },
+    "outputs": {
+     "bu": {
+      "kind": "redox.organic_burial",
+      "unit": "mol yr-1",
+      "name": "organic carbon buried a year, and the O2 it leaves"
+     }
+    },
+    "source": {
+     "text": "Catling and Claire 2005, EPSL 237, 1",
+     "doi": "10.1016/j.epsl.2005.06.013",
+     "where": "the organic burial source"
+    },
+    "explain": {
+     "curious": "Every carbon atom a plant or a plankton cell fixes came with an oxygen molecule. If the carbon rots, the oxygen goes back; if it is buried in the mud, the oxygen stays in the air for good. Only about one part in a thousand gets buried.",
+     "science": "The net O2 source from organic burial: the buried share of oxygen-making production, moles of carbon, times the factor the air puts on it (burial efficiency, and fire and photorespiration on land). One mole of buried carbon leaves one mole of O2."
+    },
+    "examples": [
+     {
+      "prod": 2.9e+16,
+      "mc": 0.012011,
+      "fac": 1.0,
+      "fb": 0.001,
+      "bu": 2414453417700.441
+     },
+     {
+      "prod": 2.9e+16,
+      "mc": 0.012011,
+      "fac": 2.1276,
+      "fb": 0.001,
+      "bu": 5136991091499.458
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.oxidative_weathering",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oxygen",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "weathering",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "at_pal",
+     "letter": "k",
+     "default": 205972.5707911882,
+     "range": [
+      0.0,
+      3168808.781402895
+     ],
+     "description": "oxidative weathering at today's air, mol O2 a year (Holland 1978; Bolton et al. 2006)"
+    },
+    {
+     "param": "exponent",
+     "letter": "be",
+     "default": 0.5,
+     "range": [
+      0.0,
+      2.0
+     ],
+     "description": "power of O2 (COPSE's 0.5)"
+    }
+   ],
+   "references": [
+    "Holland, H. D. 1978, The Chemistry of the Atmosphere and Oceans, Wiley: oxidative weathering rising with the square root of O2",
+    "Bolton, E. W., Berner, R. A. and Petsch, S. T. 2006, American Journal of Science 306, 575: the kinetics of kerogen weathering and the modern O2 budget. doi:10.2475/ajs.306.8.575",
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397"
+   ],
+   "shown": "W = k (O2/O2_0)^β",
+   "equation": {
+    "name": "Old carbon rusts away",
+    "formula": "w = k * max(o, 0) ^ be",
+    "inputs": {
+     "o": {
+      "kind": "air.o2_relative_pal",
+      "unit": "1",
+      "name": "oxygen against today's air",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "k": {
+      "kind": "model.weathering_at_pal",
+      "unit": "mol s-1",
+      "name": "weathering at today's air"
+     },
+     "be": {
+      "kind": "model.weathering_exponent",
+      "unit": "1",
+      "name": "power of oxygen"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "redox.oxidative_weathering",
+      "unit": "mol yr-1",
+      "name": "O2 taken by weathering old organic carbon a year"
+     }
+    },
+    "source": {
+     "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
+     "doi": "10.2475/ajs.304.5.397",
+     "where": "oxidative weathering, power 0.5"
+    },
+    "explain": {
+     "curious": "When old rocks rich in buried carbon are lifted up and worn away, the carbon meets the air and burns slowly, taking oxygen back. With little oxygen it barely happens.",
+     "science": "O2 taken by weathering of old organic carbon, k(O2/O2_0)^β with k 6.5e12 mol a year and β 0.5 (COPSE's form; the exponent is not well measured)."
+    },
+    "examples": [
+     {
+      "o": 1.0,
+      "k": 205972.5707911882,
+      "be": 0.5,
+      "w": 6500000000000.0
+     },
+     {
+      "o": 0.04,
+      "k": 205972.5707911882,
+      "be": 0.5,
+      "w": 1300000000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.oxygen_after_weathering",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oxygen_before",
+     "letter": "c"
+    },
+    {
+     "port": "weathering_at_pal",
+     "letter": "k"
+    },
+    {
+     "port": "step",
+     "letter": "dt"
+    },
+    {
+     "port": "pal",
+     "letter": "pal"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "oxygen",
+     "letter": "o2"
+    },
+    {
+     "port": "weathered",
+     "letter": "wd"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Holland, H. D. 1978, The Chemistry of the Atmosphere and Oceans, Wiley: oxidative weathering rising with the square root of O2",
+    "Catling, D. C. and Claire, M. W. 2005, EPSL 237, 1: oxygen as a balance of sources and sinks; the escape flux, eq. 4. doi:10.1016/j.epsl.2005.06.013"
+   ],
+   "shown": "O2 = PAL y², y² + (k Δt/PAL) y = c/PAL",
+   "equation": {
+    "name": "Oxygen settles against weathering",
+    "formula": "q = c / pal\nbb = k * dt / pal\ny = (sqrt(bb * bb + 4 * q) - bb) / 2\no2 = if c <= 0 then 0 * c else pal * (y * y)\nwd = if c <= 0 then 0 * c else c - pal * (y * y)",
+    "inputs": {
+     "c": {
+      "kind": "redox.oxygen_before_weathering",
+      "unit": "mol",
+      "name": "O2 after the step's other sources and sinks",
+      "valid": [
+       -1e+22,
+       1e+22
+      ]
+     },
+     "k": {
+      "kind": "redox.weathering_rate_at_pal",
+      "unit": "mol yr-1",
+      "name": "oxidative weathering at today's air"
+     },
+     "dt": {
+      "kind": "time.step_length",
+      "unit": "yr",
+      "name": "length of the step",
+      "valid": [
+       0.0,
+       10000000000.0
+      ]
+     },
+     "pal": {
+      "kind": "air.o2_amount_at_pal",
+      "unit": "mol",
+      "name": "O2 in today's air"
+     }
+    },
+    "outputs": {
+     "o2": {
+      "kind": "air.o2_amount",
+      "unit": "mol",
+      "name": "O2 at the end of the step"
+     },
+     "wd": {
+      "kind": "redox.oxygen_weathered",
+      "unit": "mol",
+      "name": "O2 weathering took over the step"
+     }
+    },
+    "source": {
+     "text": "Catling and Claire 2005, EPSL 237, 1",
+     "doi": "10.1016/j.epsl.2005.06.013",
+     "where": "the O2 balance, with weathering as the square root of O2"
+    },
+    "explain": {
+     "curious": "Weathering takes more oxygen the more there is, so a long step must find the level where what is left and what weathering took agree, instead of overshooting.",
+     "science": "Weathering k√(O2/PAL) taken at the step's end, so O2_new + kΔt√(O2_new/PAL) = c, a quadratic in √O2_new: stable for any step. No oxygen is left when the other sinks already took it all."
+    },
+    "examples": [
+     {
+      "c": 1e+19,
+      "k": 6500000000000.0,
+      "dt": 5000000.0,
+      "pal": 3.78e+19,
+      "o2": 2.1854246719114063e+18,
+      "wd": 7.814575328088593e+18
+     },
+     {
+      "c": -1e+18,
+      "k": 6500000000000.0,
+      "dt": 5000000.0,
+      "pal": 3.78e+19,
+      "o2": 0.0,
+      "wd": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.reservoir_step",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "amount",
+     "letter": "x"
+    },
+    {
+     "port": "supply",
+     "letter": "s"
+    },
+    {
+     "port": "loss_rate",
+     "letter": "l"
+    },
+    {
+     "port": "step",
+     "letter": "dt"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "after",
+     "letter": "n"
+    }
+   ],
+   "params": [],
+   "references": [
+    "PALEOtoolkit, PALEOcopse.jl, src/COPSE/ModelBergman2004.jl and examples/COPSE/COPSE_reloaded_bergman2004_cfg.yaml (read 27 Nov 2026): the Bergman 2004 forms and values as code; O2 changes by 2 (mpsb - pyrw - pyrdeg), with pyrite and gypsum degassing 0 in that set. https://github.com/PALEOtoolkit/PALEOcopse.jl"
+   ],
+   "shown": "x_new = (x + s Δt) / (1 + λ Δt)",
+   "equation": {
+    "name": "A store fills and drains",
+    "formula": "n = (x + s * dt) / (1 + l * dt)",
+    "inputs": {
+     "x": {
+      "kind": "redox.reservoir_amount",
+      "unit": "mol",
+      "name": "the reservoir at the step's start",
+      "valid": [
+       0.0,
+       1e+24
+      ]
+     },
+     "s": {
+      "kind": "redox.reservoir_supply",
+      "unit": "mol yr-1",
+      "name": "what flows in a year",
+      "valid": [
+       0.0,
+       1e+18
+      ]
+     },
+     "l": {
+      "kind": "redox.reservoir_loss_rate",
+      "unit": "yr-1",
+      "name": "the share lost a year",
+      "valid": [
+       0.0,
+       1000000.0
+      ]
+     },
+     "dt": {
+      "kind": "time.step_length",
+      "unit": "yr",
+      "name": "length of the step",
+      "valid": [
+       0.0,
+       10000000000.0
+      ]
+     }
+    },
+    "outputs": {
+     "n": {
+      "kind": "redox.reservoir_amount_after",
+      "unit": "mol",
+      "name": "the reservoir at the step's end"
+     }
+    },
+    "source": {
+     "text": "PALEOtoolkit, PALEOcopse.jl (reservoirs with first-order losses)",
+     "url": "https://github.com/PALEOtoolkit/PALEOcopse.jl",
+     "where": "the reservoir equations, taken at the step's end"
+    },
+    "explain": {
+     "curious": "Sulfate in the sea is topped up by rivers and taken out into rocks at a rate set by how much there is. Over a long step it settles near the level where the two match.",
+     "science": "A reservoir with steady supply s and first-order losses λx, stepped backward (losses at the step's end): stable at any step and never negative."
+    },
+    "examples": [
+     {
+      "x": 4e+19,
+      "s": 1000000000000.0,
+      "l": 2.5e-08,
+      "dt": 5000000.0,
+      "n": 4e+19
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.pyrite_burial",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sulfate",
+     "letter": "s"
+    },
+    {
+     "port": "oxygen",
+     "letter": "o"
+    },
+    {
+     "port": "marine_burial",
+     "letter": "mo"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pyrite_burial",
+     "letter": "mp"
+    }
+   ],
+   "params": [
+    {
+     "param": "today",
+     "letter": "k",
+     "default": 16794.686541435345,
+     "range": [
+      0.0,
+      3168808.781402895
+     ],
+     "description": "pyrite burial today, mol S a year (Bergman et al. 2004)"
+    },
+    {
+     "param": "marine_burial_today",
+     "letter": "k2",
+     "default": 142596.39516313028,
+     "range": [
+      31.68808781402895,
+      3168808.781402895
+     ],
+     "description": "marine organic burial today in the same set, mol C a year (Bergman et al. 2004: k2_mocb)"
+    },
+    {
+     "param": "least_oxygen",
+     "letter": "of",
+     "default": 1e-06,
+     "range": [
+      1e-12,
+      1.0
+     ],
+     "description": "the least O2 against today's the form is read at, so an airless sea buries all its sulfate without dividing by zero"
+    }
+   ],
+   "references": [
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397",
+    "PALEOtoolkit, PALEOcopse.jl, src/COPSE/ModelBergman2004.jl and examples/COPSE/COPSE_reloaded_bergman2004_cfg.yaml (read 27 Nov 2026): the Bergman 2004 forms and values as code; O2 changes by 2 (mpsb - pyrw - pyrdeg), with pyrite and gypsum degassing 0 in that set. https://github.com/PALEOtoolkit/PALEOcopse.jl"
+   ],
+   "shown": "mpsb = k (S/S0) / (O/O0) × mocb/k2",
+   "equation": {
+    "name": "Microbes bury sulfur as fool's gold",
+    "formula": "mp = k * s / max(o, of) * (mo / k2)",
+    "inputs": {
+     "s": {
+      "kind": "ocean.sulfate_rel",
+      "unit": "1",
+      "name": "the sea's sulfate against today's",
+      "valid": [
+       0.0,
+       1000.0
+      ]
+     },
+     "o": {
+      "kind": "air.o2_relative_pal",
+      "unit": "1",
+      "name": "oxygen against today's air",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "mo": {
+      "kind": "redox.marine_organic_burial",
+      "unit": "mol yr-1",
+      "name": "organic carbon buried in the sea a year"
+     },
+     "k": {
+      "kind": "model.pyrite_burial_today",
+      "unit": "mol s-1",
+      "name": "pyrite burial today"
+     },
+     "k2": {
+      "kind": "model.marine_burial_today",
+      "unit": "mol s-1",
+      "name": "marine burial today"
+     },
+     "of": {
+      "kind": "model.least_oxygen_read",
+      "unit": "1",
+      "name": "least oxygen read"
+     }
+    },
+    "outputs": {
+     "mp": {
+      "kind": "redox.pyrite_burial",
+      "unit": "mol yr-1",
+      "name": "sulfur buried as pyrite a year"
+     }
+    },
+    "source": {
+     "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
+     "doi": "10.2475/ajs.304.5.397",
+     "where": "pyrite burial, the O2-dependent form (f_pyrburial copse_O2)"
+    },
+    "explain": {
+     "curious": "In mud without oxygen, microbes breathe sulfate instead and turn it into pyrite, fool's gold, eating buried carbon to do it. That carbon would otherwise have taken oxygen back, so every two moles of oxygen this saves stay in the air.",
+     "science": "Marine pyrite burial follows sulfate, the inverse of O2 (anoxic bottom waters favour sulfate reduction), and marine organic burial: k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb), with Bergman et al. 2004's k_mpsb 0.53e12 mol S a year and k2_mocb 4.5e12. Each mole of S buried leaves about two of O2 (COPSE's 15/8, rounded)."
+    },
+    "examples": [
+     {
+      "s": 1.0,
+      "o": 1.0,
+      "mo": 4500000000000.0,
+      "k": 16794.686541435345,
+      "k2": 142596.39516313028,
+      "of": 1e-06,
+      "mp": 530000000000.0
+     },
+     {
+      "s": 0.01,
+      "o": 0.01,
+      "mo": 2000000000000.0,
+      "k": 16794.686541435345,
+      "k2": 142596.39516313028,
+      "of": 1e-06,
+      "mp": 235555555555.55554
+     },
+     {
+      "s": 0.01,
+      "o": 0.0,
+      "mo": 2000000000000.0,
+      "k": 16794.686541435345,
+      "k2": 142596.39516313028,
+      "of": 1e-06,
+      "mp": 2355555555555555.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.pyrite_weathering",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pyrite",
+     "letter": "p"
+    },
+    {
+     "port": "oxygen",
+     "letter": "o"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pyrite_weathering",
+     "letter": "pw"
+    }
+   ],
+   "params": [
+    {
+     "param": "today",
+     "letter": "k",
+     "default": 16794.686541435345,
+     "range": [
+      0.0,
+      3168808.781402895
+     ],
+     "description": "pyrite weathering today, mol S a year (Bergman et al. 2004: k21)"
+    },
+    {
+     "param": "exponent",
+     "letter": "a",
+     "default": 0.5,
+     "range": [
+      0.0,
+      2.0
+     ],
+     "description": "power of O2 (the same form as carbon's oxidative weathering, f_pyrweather copse_O2)"
+    }
+   ],
+   "references": [
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397",
+    "PALEOtoolkit, PALEOcopse.jl, src/COPSE/ModelBergman2004.jl and examples/COPSE/COPSE_reloaded_bergman2004_cfg.yaml (read 27 Nov 2026): the Bergman 2004 forms and values as code; O2 changes by 2 (mpsb - pyrw - pyrdeg), with pyrite and gypsum degassing 0 in that set. https://github.com/PALEOtoolkit/PALEOcopse.jl"
+   ],
+   "shown": "pyrw = k21 (PYR/PYR0) (O/O0)^0.5",
+   "equation": {
+    "name": "Fool's gold rusts in the air",
+    "formula": "pw = k * p * max(o, 0) ^ a",
+    "inputs": {
+     "p": {
+      "kind": "crust.pyrite_rel",
+      "unit": "1",
+      "name": "pyrite in the rocks against today's",
+      "valid": [
+       0.0,
+       1000.0
+      ]
+     },
+     "o": {
+      "kind": "air.o2_relative_pal",
+      "unit": "1",
+      "name": "oxygen against today's air",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "k": {
+      "kind": "model.pyrite_weathering_today",
+      "unit": "mol s-1",
+      "name": "pyrite weathering today"
+     },
+     "a": {
+      "kind": "model.pyrite_oxygen_power",
+      "unit": "1",
+      "name": "power of oxygen"
+     }
+    },
+    "outputs": {
+     "pw": {
+      "kind": "redox.pyrite_weathering",
+      "unit": "mol yr-1",
+      "name": "sulfur weathered out of pyrite a year"
+     }
+    },
+    "source": {
+     "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
+     "doi": "10.2475/ajs.304.5.397",
+     "where": "pyrite weathering (f_pyrweather copse_O2)"
+    },
+    "explain": {
+     "curious": "Pyrite in rocks lifted to the surface reacts with oxygen and washes to the sea as sulfate, using up about two oxygen molecules for each sulfur. With no oxygen, pyrite grains survive in rivers, as they did on the young Earth.",
+     "science": "Oxidative pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5 with k21 0.53e12 mol S a year (Bergman et al. 2004, the O2-dependent form); uplift held at today's."
+    },
+    "examples": [
+     {
+      "p": 1.0,
+      "o": 1.0,
+      "k": 16794.686541435345,
+      "a": 0.5,
+      "pw": 530000000000.0
+     },
+     {
+      "p": 2.33,
+      "o": 0.04,
+      "k": 16794.686541435345,
+      "a": 0.5,
+      "pw": 246980000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.gypsum_burial",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sulfate",
+     "letter": "s"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gypsum_burial",
+     "letter": "gb"
+    }
+   ],
+   "params": [
+    {
+     "param": "today",
+     "letter": "k",
+     "default": 31688.08781402895,
+     "range": [
+      0.0,
+      3168808.781402895
+     ],
+     "description": "gypsum burial today, mol S a year (Bergman et al. 2004: k_mgsb); the sea's calcium held at today's"
+    }
+   ],
+   "references": [
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397",
+    "PALEOtoolkit, PALEOcopse.jl, src/COPSE/ModelBergman2004.jl and examples/COPSE/COPSE_reloaded_bergman2004_cfg.yaml (read 27 Nov 2026): the Bergman 2004 forms and values as code; O2 changes by 2 (mpsb - pyrw - pyrdeg), with pyrite and gypsum degassing 0 in that set. https://github.com/PALEOtoolkit/PALEOcopse.jl"
+   ],
+   "shown": "mgsb = k (S/S0)",
+   "equation": {
+    "name": "Seas dry to gypsum",
+    "formula": "gb = k * s",
+    "inputs": {
+     "s": {
+      "kind": "ocean.sulfate_rel",
+      "unit": "1",
+      "name": "the sea's sulfate against today's",
+      "valid": [
+       0.0,
+       1000.0
+      ]
+     },
+     "k": {
+      "kind": "model.gypsum_burial_today",
+      "unit": "mol s-1",
+      "name": "gypsum burial today"
+     }
+    },
+    "outputs": {
+     "gb": {
+      "kind": "redox.gypsum_burial",
+      "unit": "mol yr-1",
+      "name": "sulfur laid down as gypsum a year"
+     }
+    },
+    "source": {
+     "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
+     "doi": "10.2475/ajs.304.5.397",
+     "where": "gypsum burial, with calcium at today's"
+    },
+    "explain": {
+     "curious": "Where shallow seas dry out, their sulfate is left as gypsum. That sulfur stays oxidised, so the oxygen it took to make it is locked in the rock.",
+     "science": "Gypsum burial k_mgsb (S/S0)(Ca/Ca0), with calcium held at today's (it is not modelled) and k_mgsb 1e12 mol S a year."
+    },
+    "examples": [
+     {
+      "s": 1.0,
+      "k": 31688.08781402895,
+      "gb": 1000000000000.0
+     },
+     {
+      "s": 0.1,
+      "k": 31688.08781402895,
+      "gb": 100000000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.gypsum_weathering",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gypsum",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "gypsum_weathering",
+     "letter": "gw"
+    }
+   ],
+   "params": [
+    {
+     "param": "today",
+     "letter": "k",
+     "default": 31688.08781402895,
+     "range": [
+      0.0,
+      3168808.781402895
+     ],
+     "description": "gypsum weathering today, mol S a year (Bergman et al. 2004: k22); carbonate weathering held at today's"
+    }
+   ],
+   "references": [
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397",
+    "PALEOtoolkit, PALEOcopse.jl, src/COPSE/ModelBergman2004.jl and examples/COPSE/COPSE_reloaded_bergman2004_cfg.yaml (read 27 Nov 2026): the Bergman 2004 forms and values as code; O2 changes by 2 (mpsb - pyrw - pyrdeg), with pyrite and gypsum degassing 0 in that set. https://github.com/PALEOtoolkit/PALEOcopse.jl"
+   ],
+   "shown": "gypw = k22 (GYP/GYP0)",
+   "equation": {
+    "name": "Gypsum dissolves back",
+    "formula": "gw = k * g",
+    "inputs": {
+     "g": {
+      "kind": "crust.gypsum_rel",
+      "unit": "1",
+      "name": "gypsum in the rocks against today's",
+      "valid": [
+       0.0,
+       1000.0
+      ]
+     },
+     "k": {
+      "kind": "model.gypsum_weathering_today",
+      "unit": "mol s-1",
+      "name": "gypsum weathering today"
+     }
+    },
+    "outputs": {
+     "gw": {
+      "kind": "redox.gypsum_weathering",
+      "unit": "mol yr-1",
+      "name": "sulfur dissolved out of gypsum a year"
+     }
+    },
+    "source": {
+     "text": "Bergman, Lenton and Watson 2004, American Journal of Science 304, 397",
+     "doi": "10.2475/ajs.304.5.397",
+     "where": "gypsum weathering, with carbonate weathering at today's"
+    },
+    "explain": {
+     "curious": "Rain dissolves gypsum and carries its sulfate back to the sea, without using any oxygen.",
+     "science": "Gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor, held at today's here; k22 1e12 mol S a year."
+    },
+    "examples": [
+     {
+      "g": 1.0,
+      "k": 31688.08781402895,
+      "gw": 1000000000000.0
+     }
+    ]
+   }
+  }
+ ]
+}

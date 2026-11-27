@@ -108,7 +108,7 @@ fn every_atom_is_cited_explained_and_versioned() {
         }
     }
     assert_eq!(
-        n, 178,
+        n, 190,
         "first-wave atom count changed: update handover/packages/P1.md"
     );
 }
@@ -1628,4 +1628,116 @@ fn ice_ground_blocks_match_their_sums() {
     // Callisto's old ground is dark, Europa's young ground bright.
     assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.4e17, ig::LAG_TAU_S)) < 0.25);
     assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.9e15, ig::LAG_TAU_S)) > 0.9);
+}
+
+#[test]
+fn oxygen_blocks_match_the_air_box_sums() {
+    use crate::oxygen as ox;
+    let yr = sse_core::sheet::YR_JULIAN;
+    let near = |a: f64, b: f64, what: &str| {
+        assert!(
+            (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1e-30),
+            "{what}: {a} against {b}"
+        );
+    };
+    for o in [0.0, 1e-4, 0.05, 1.0, 3.0] {
+        near(
+            run("sse.redox.burial_efficiency", &[o])[0],
+            ox::burial_efficiency(o, 2.1276, 0.755, 1.0),
+            "burial efficiency",
+        );
+        near(
+            run("sse.redox.photorespiration", &[o])[0],
+            ox::photorespiration(o, 0.5),
+            "photorespiration",
+        );
+        near(
+            run("sse.redox.oxidative_weathering", &[o])[0] * yr,
+            ox::oxidative_weathering(o, 6.5e12, 0.5),
+            "oxidative weathering",
+        );
+        for (s, mo) in [(1.0, 4.5e12), (0.01, 2.0e12)] {
+            near(
+                run("sse.redox.pyrite_burial", &[s, o, mo / yr])[0] * yr,
+                ox::pyrite_burial(s, o, mo, 0.53e12, 4.5e12, 1e-6),
+                "pyrite burial",
+            );
+            near(
+                run("sse.redox.pyrite_weathering", &[s, o])[0] * yr,
+                ox::pyrite_weathering(s, o, 0.53e12, 0.5),
+                "pyrite weathering",
+            );
+        }
+    }
+    // Today's air is the calibration point of every factor.
+    // (2.1276 e^-0.755 is 1 to the cited figures' rounding, 5e-6.)
+    let e1 = ox::burial_efficiency(1.0, 2.1276, 0.755, 1.0);
+    assert!((e1 - 1.0).abs() < 1e-5, "efficiency at PAL {e1}");
+    near(
+        ox::fire_factor(0.21, 48.0, 9.08, 5.0, 3.0),
+        1.0,
+        "fire at 21%",
+    );
+    for r in [0.0, 0.1, 0.21, 0.3, 0.5] {
+        near(
+            run("sse.redox.fire_factor", &[r])[0],
+            ox::fire_factor(r, 48.0, 9.08, 5.0, 3.0),
+            "fire",
+        );
+    }
+    for s in [0.0, 0.3, 1.0] {
+        near(
+            run("sse.redox.gypsum_burial", &[s])[0] * yr,
+            ox::gypsum_burial(s, 1e12),
+            "gypsum burial",
+        );
+        near(
+            run("sse.redox.gypsum_weathering", &[s])[0] * yr,
+            ox::gypsum_weathering(s, 1e12),
+            "gypsum weathering",
+        );
+    }
+    let (mc, prod) = (sse_core::sheet::atomic_weight::C, 2.9e16);
+    near(
+        run(
+            "sse.redox.organic_burial",
+            &[prod / 1000.0 / yr, mc / 1000.0, 1.7],
+        )[0] * yr,
+        ox::organic_burial(prod, mc, 0.001, 1.7),
+        "organic burial",
+    );
+    let (pal, dt) = (3.78e19, 5.0e6);
+    for c in [-1e18, 0.0, 1e15, 1e19, 4e19] {
+        let got = run(
+            "sse.redox.oxygen_after_weathering",
+            &[c, 6.5e12 / yr, dt * yr, pal],
+        );
+        let (o2, w) = ox::oxygen_after_weathering(c, 6.5e12, dt, pal);
+        near(got[0], o2, "oxygen after weathering");
+        near(got[1], w, "weathered");
+        // The step is the end state of the balance: O2 + k dt sqrt(O2/PAL) = c.
+        if c > 0.0 {
+            let back = o2 + 6.5e12 * dt * m::sqrt(o2 / pal);
+            assert!((back - c).abs() <= 1e-9 * c, "balance {back} against {c}");
+        }
+    }
+    near(
+        run(
+            "sse.redox.reservoir_step",
+            &[4e19, 1e12 / yr, 2.5e-8 / yr, dt * yr],
+        )[0],
+        ox::reservoir_step(4e19, 1e12, 2.5e-8, dt),
+        "reservoir step",
+    );
+    let area = 5.1007e14;
+    let got = run("sse.atmosphere.diffusion_limited_escape", &[1e-3, area]);
+    let (h2, o2) = ox::diffusion_limited_escape(1e-3, area, ox::ESCAPE_LIMIT);
+    near(got[0] * yr, h2, "escape");
+    near(got[1] * yr, o2, "oxygen left");
+    // Catling et al. 2001: 2.5e13 f_T cm^-2 s^-1 over the Earth.
+    near(
+        h2,
+        2.5e13 * 1e-3 * area * 1e4 * yr / sse_core::sheet::N_A,
+        "the diffusion limit",
+    );
 }

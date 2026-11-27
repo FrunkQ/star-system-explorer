@@ -688,6 +688,104 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.atmosphere.diffusion_limited_escape",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "hydrogen",
+     "letter": "ft"
+    },
+    {
+     "port": "area",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hydrogen_escape",
+     "letter": "h2"
+    },
+    {
+     "port": "oxygen_left",
+     "letter": "o2"
+    }
+   ],
+   "params": [
+    {
+     "param": "limit",
+     "letter": "lim",
+     "default": 4.151347667934617e-07,
+     "range": [
+      0.0,
+      1e-05
+     ],
+     "description": "the diffusion limit, mol H2 per m² per second per unit f_T: 2.5e13 molecules cm^-2 s^-1 (Walker 1977; Catling et al. 2001)"
+    }
+   ],
+   "references": [
+    "Catling, D. C., Zahnle, K. J. and McKay, C. P. 2001, Science 293, 839: diffusion-limited hydrogen escape 2.5e13 f_T(H2) molecules cm^-2 s^-1 with f_T = f_H2 + 2 f_CH4 + ...; two H2 lost leave one O2 behind. doi:10.1126/science.1061976",
+    "Catling, D. C. and Claire, M. W. 2005, EPSL 237, 1: oxygen as a balance of sources and sinks; the escape flux, eq. 4. doi:10.1016/j.epsl.2005.06.013",
+    "Walker, J. C. G. 1977, Evolution of the Atmosphere, Macmillan: the diffusion limit on hydrogen escape"
+   ],
+   "shown": "Φ = 2.5e13 f_T cm⁻² s⁻¹ × area; O2 left = Φ/2",
+   "equation": {
+    "name": "Hydrogen leaks to space",
+    "formula": "h2 = lim * ft * A\no2 = h2 / 2",
+    "inputs": {
+     "ft": {
+      "kind": "air.hydrogen_total_mixing",
+      "unit": "1",
+      "name": "all hydrogen-bearing gases as H2, by moles (f_H2 + 2 f_CH4 + ...)",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "A": {
+      "kind": "planet.surface_area",
+      "unit": "m2",
+      "name": "the world's surface area"
+     },
+     "lim": {
+      "kind": "model.escape_diffusion_limit",
+      "unit": "mol m-2 s-1",
+      "name": "diffusion limit"
+     }
+    },
+    "outputs": {
+     "h2": {
+      "kind": "atmosphere.hydrogen_escape",
+      "unit": "mol yr-1",
+      "name": "hydrogen lost to space a year, as H2"
+     },
+     "o2": {
+      "kind": "atmosphere.escape_oxygen_left",
+      "unit": "mol yr-1",
+      "name": "the O2 that lost hydrogen leaves behind a year"
+     }
+    },
+    "source": {
+     "text": "Catling, Zahnle and McKay 2001, Science 293, 839",
+     "doi": "10.1126/science.1061976",
+     "where": "the diffusion-limited escape flux"
+    },
+    "explain": {
+     "curious": "Light hydrogen climbs to the top of the air and leaks into space. Methane carries it up there in an oxygen-free air. Every two hydrogen molecules lost leave one oxygen molecule's worth of oxidised world behind, which slowly rusts the planet.",
+     "science": "Escape at the diffusion limit 2.5e13 f_T(H2) cm^-2 s^-1, with f_T the total hydrogen mixing ratio counted as H2 (f_H2 + 2 f_CH4 + ...), over the whole surface; two H2 lost leave one O2 (Catling et al. 2001; Catling and Claire 2005 eq. 4)."
+    },
+    "examples": [
+     {
+      "ft": 0.001,
+      "A": 510070000000000.0,
+      "lim": 4.151347667934617e-07,
+      "h2": 6682252073430.446,
+      "o2": 3341126036715.223
+     }
+    ]
+   }
   }
  ]
 }

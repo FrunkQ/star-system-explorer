@@ -1493,6 +1493,76 @@
     ],
     "quantity_kinds": [
       {
+        "description": "all hydrogen-bearing gases counted as H2, share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.hydrogen_total_mixing",
+        "range": null
+      },
+      {
+        "description": "O2 in the air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount",
+        "range": null
+      },
+      {
+        "description": "O2 in today's air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount_at_pal",
+        "range": null
+      },
+      {
+        "description": "O2's share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_mixing_ratio",
+        "range": null
+      },
+      {
+        "description": "O2 in the air against today's (present atmospheric level)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_relative_pal",
+        "range": null
+      },
+      {
         "description": "mass of air above a unit area of ground",
         "dim": [
           -2,
@@ -1504,6 +1574,20 @@
           0
         ],
         "id": "atmosphere.column_mass",
+        "range": null
+      },
+      {
+        "description": "O2 a year that hydrogen lost to space leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.escape_oxygen_left",
         "range": null
       },
       {
@@ -1546,6 +1630,20 @@
           0
         ],
         "id": "atmosphere.grazing_column",
+        "range": null
+      },
+      {
+        "description": "hydrogen lost to space a year, as H2",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.hydrogen_escape",
         "range": null
       },
       {
@@ -2372,6 +2470,34 @@
           0
         ],
         "id": "convection.supergranule_size",
+        "range": null
+      },
+      {
+        "description": "gypsum in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.gypsum_rel",
+        "range": null
+      },
+      {
+        "description": "pyrite in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.pyrite_rel",
         "range": null
       },
       {
@@ -4408,6 +4534,20 @@
         "range": null
       },
       {
+        "description": "carbon fixed by oxygen-making life a year",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.carbon_production",
+        "range": null
+      },
+      {
         "description": "the imaginary part of the refractive index: how strongly the material soaks up light inside it",
         "dim": [
           0,
@@ -5416,6 +5556,20 @@
         "range": null
       },
       {
+        "description": "the sea's sulfate against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.sulfate_rel",
+        "range": null
+      },
+      {
         "description": "period of the waves carrying the most energy",
         "dim": [
           0,
@@ -6198,6 +6352,20 @@
         "range": null
       },
       {
+        "description": "a world's surface area",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.surface_area",
+        "range": null
+      },
+      {
         "description": "global mean surface temperature",
         "dim": [
           0,
@@ -6814,6 +6982,258 @@
           0
         ],
         "id": "range.xray_share",
+        "range": null
+      },
+      {
+        "description": "organic carbon's burial efficiency against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_efficiency_rel",
+        "range": null
+      },
+      {
+        "description": "what the air does to today's organic burial share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_factor",
+        "range": null
+      },
+      {
+        "description": "land biomass against today's, as fire allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.fire_biomass_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur laid down as gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur dissolved out of gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_weathering",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried in the sea a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.marine_organic_burial",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried a year, and the O2 it leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.organic_burial",
+        "range": null
+      },
+      {
+        "description": "O2 taken a year by weathering of old organic carbon",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxidative_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 after a step's other sources and sinks, before weathering",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_before_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 oxidative weathering took over a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_weathered",
+        "range": null
+      },
+      {
+        "description": "land production against today's, as photorespiration allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.photorespiration_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur buried as pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur weathered out of pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_weathering",
+        "range": null
+      },
+      {
+        "description": "a store's size at the start of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount",
+        "range": null
+      },
+      {
+        "description": "a store's size at the end of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount_after",
+        "range": null
+      },
+      {
+        "description": "the share of a store lost a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.reservoir_loss_rate",
+        "range": null
+      },
+      {
+        "description": "what flows into a store a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_supply",
+        "range": null
+      },
+      {
+        "description": "oxidative weathering at today's air, mol O2 a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.weathering_rate_at_pal",
         "range": null
       },
       {
@@ -7702,6 +8122,20 @@
           0
         ],
         "id": "tides.raiser_period",
+        "range": null
+      },
+      {
+        "description": "length of one step of a run",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "time.step_length",
         "range": null
       },
       {

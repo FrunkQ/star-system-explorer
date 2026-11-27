@@ -135,6 +135,7 @@ fn brief_whiffs_of_oxygen_do_not_count() {
         burial_mol_yr: 0.0,
         escape_mol_yr: 0.0,
         fire_factor: 1.0,
+        sulfate_rel: 0.0,
     };
     let s: Vec<_> = (0..100)
         .map(|i| {
@@ -294,4 +295,75 @@ fn reducing_gases_follow_the_given_ages() {
         };
         assert_eq!(x.reductant_mol_yr, want, "{}", x.at_myr);
     }
+}
+
+/// The air box runs physics blocks, and every one of them exists, cited.
+#[test]
+fn the_air_box_runs_cited_blocks() {
+    for d in sse_atoms::decls_of(crate::feedback::AIR_BLOCKS) {
+        assert!(!d.references.is_empty(), "{} uncited", d.id);
+    }
+}
+
+/// F3: sulfur is conserved exactly across sulfate, pyrite and gypsum, and
+/// the O2 it moves is in the ledger.
+#[test]
+fn sulfur_is_conserved_and_booked() {
+    for name in ["earth", "reduced"] {
+        let r = run(name, "a");
+        let man = coupled_manifest(name);
+        let sp = man.air.sulfur.clone().unwrap();
+        let all = (sp.sulfate_mol + sp.pyrite_mol + sp.gypsum_mol) * man.air.area_rel;
+        let s = r.air.sulfur.clone().unwrap();
+        assert!(
+            (s.total() - all).abs() <= 1e-9 * all,
+            "{name}: {} of {all}",
+            s.total()
+        );
+        assert!(
+            r.air.worst_residual <= 1e-6 * man.air.pal_mol,
+            "{name}: {}",
+            r.air.worst_residual
+        );
+    }
+}
+
+/// F3: in an almost oxygen-free air pyrite barely weathers (detrital pyrite
+/// survives in Archean rivers), and what sulfate it gives is buried again as
+/// pyrite, so the reduced world's sulfur stays as pyrite and moves no net O2.
+#[test]
+fn pyrite_needs_oxygen_to_weather() {
+    let r = run("reduced", "a");
+    let t = &r.air.totals;
+    assert!(
+        (t.pyrite_weathering - t.pyrite_burial).abs() <= 1e-6 * r.air.p.pal_mol,
+        "{} vs {}",
+        t.pyrite_weathering,
+        t.pyrite_burial
+    );
+    let s = r.air.sulfur.clone().unwrap();
+    assert!(s.pyrite_mol >= 0.999 * s.total(), "{s:?}");
+}
+
+/// F3: once oxygen rises, pyrite weathers and part of its sulfur ends as
+/// gypsum, which keeps the oxygen it took: a net sink, so the same world
+/// ends with less O2 than with the sulfur cycle off.
+#[test]
+fn an_oxidising_crust_takes_oxygen_for_good() {
+    let r = run("earth", "a");
+    let t = &r.air.totals;
+    assert!(
+        t.pyrite_weathering > t.pyrite_burial,
+        "{} vs {}",
+        t.pyrite_weathering,
+        t.pyrite_burial
+    );
+    let s = r.air.sulfur.clone().unwrap();
+    assert!(s.gypsum_mol > 0.0 && s.sulfate_mol > 0.0, "{s:?}");
+    let off = run_with("earth", "a", |p| p.sulfur = None);
+    let (on_end, off_end) = (
+        r.air.series.last().unwrap().o2_fraction,
+        off.air.series.last().unwrap().o2_fraction,
+    );
+    assert!(on_end < off_end, "{on_end} vs {off_end}");
 }
