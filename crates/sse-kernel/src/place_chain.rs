@@ -160,40 +160,30 @@ impl Kernel {
                     .as_str()
                     .and_then(|h| h.rsplit_once("/halo:"))
                     .map_or(String::new(), |x| x.0.to_string());
-                let not_moving = mark(
-                "velocity",
-                "not modelled",
-                "a halo's drift from the web's displacement is GZ15; until then the web and its haloes stand still in comoving coordinates",
-            );
                 rungs.push(
                     Rung {
                         rung: "web",
                         target: cell_addr.clone(),
                         parent: root.to_string(),
-                        frame: "the universe's comoving grid (Mpc), its axes the web's".into(),
+                        frame: "the universe's comoving grid (Mpc), its axes the web's; a cell is a fixed box of the grid, so it does not move".into(),
                         position: centre,
                         position_unit: "Mpc",
-                        velocity: None,
+                        velocity: Some([0.0; 3]),
                         size: Some(side),
                         size_unit: "Mpc",
                         size_is: "the halo cell's side",
                         pole: None,
                         pole_is: "the grid's axes; a cell has no pole of its own".into(),
-                        marks: vec![not_moving.clone()],
+                        marks: vec![],
                     }
                     .json(),
                 );
                 // Rung 2: our galaxy's halo in its cell.
                 let pos: [f64; 3] = serde_json::from_value(home_v["position_mpc"].clone())
                     .map_err(|e| err("internal", e.to_string()))?;
-                let mut marks = vec![
-                not_moving.clone(),
-                mark(
-                    "position",
-                    "stand-in",
-                    "the halo's starting point in the web, not yet displaced to the date (GZ15)",
-                ),
-                mark(
+                let drift: [f64; 3] = serde_json::from_value(home_v["drift_kms"].clone())
+                    .map_err(|e| err("internal", e.to_string()))?;
+                let mut marks = vec![mark(
                     "orientation",
                     "assumed",
                     "the web's axes are taken as our galaxy's own (fudge F37): the disc's pole is the grid's z",
@@ -214,10 +204,10 @@ impl Kernel {
                         rung: "cluster",
                         target: home_v["halo"].as_str().unwrap_or_default().to_string(),
                         parent: cell_addr,
-                        frame: "from the halo cell's centre, the web's axes (Mpc)".into(),
+                        frame: "from the halo cell's centre, the web's axes (Mpc); the halo's place today and its drift, carried by the web's Zel'dovich step (GZ15, fudge F37d)".into(),
                         position: sub(pos, centre),
                         position_unit: "Mpc",
-                        velocity: None,
+                        velocity: Some(drift),
                         size: r200_mpc,
                         size_unit: "Mpc",
                         size_is: "the halo's R_200 today",

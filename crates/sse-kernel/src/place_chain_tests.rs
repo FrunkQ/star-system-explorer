@@ -58,13 +58,16 @@ fn every_rung_agrees_with_the_op_that_owns_its_level() {
         ["web", "cluster", "galaxy", "stars", "system", "world"]
     );
 
-    // Web and cluster: the home halo of `home_galaxy`, inside its cell.
+    // Web and cluster: the home halo of `home_galaxy`, at its place today
+    // (GZ15: the web's step may carry it out of the cell it started in),
+    // drifting as `home_galaxy` says.
     let web = rung(c, "web");
-    let side = web["size"]["value"].as_f64().unwrap();
     let cl = rung(c, "cluster");
     assert_eq!(cl["target"], home["home"]["halo"]);
     let off = v3(&cl["position"]["value"]);
-    assert!(off.iter().all(|x| x.abs() <= 0.5 * side), "{off:?}");
+    assert_eq!(cl["velocity"]["value"], home["home"]["drift_kms"]);
+    let drift = v3(&cl["velocity"]["value"]);
+    assert!(drift.iter().any(|x| x.abs() > 1.0), "{drift:?}");
     let centre = v3(&web["position"]["value"]);
     let pos = v3(&home["home"]["position_mpc"]);
     for i in 0..3 {
@@ -135,7 +138,11 @@ fn every_shortcut_and_choice_is_marked() {
             .map(|m| m["mark"].as_str().unwrap().to_string())
             .collect()
     };
-    assert!(marks("web").contains(&"not modelled".to_string()));
+    // GZ15 gave the halo its place and drift: no rung is "not modelled".
+    for r in ["web", "cluster"] {
+        assert!(!marks(r).contains(&"not modelled".to_string()), "{c}");
+        assert!(!marks(r).contains(&"stand-in".to_string()), "{c}");
+    }
     assert!(marks("cluster").contains(&"assumed".to_string()));
     // The synthetic Sol's star is authored over the drawn one.
     assert!(marks("stars").contains(&"authored over".to_string()), "{c}");

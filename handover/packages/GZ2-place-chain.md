@@ -1,6 +1,6 @@
 # GZ2: `place_chain`, one read for the whole chain
 
-Grand zoom design 6.3 point 3 (accepted 25 Nov). Built 27 Nov on top of GZ13 (star slots), PR after GZ15.
+Grand zoom design 6.3 point 3 (accepted 25 Nov). Built 27 Nov on top of GZ13 (star slots) and GZ15 (one place per halo), PR after GZ15.
 
 ## What
 - Kernel op `place_chain {address, at_s?, lat_deg?, lon_deg?}` (read only, GM machine): for a system, a body in it, or a site on a body, every rung from the cosmic web down. Each rung gives its target, parent, frame, position, velocity, natural size and orientation, with honesty marks.
@@ -18,7 +18,7 @@ Grand zoom design 6.3 point 3 (accepted 25 Nov). Built 27 Nov on top of GZ13 (st
   - `authored over`: the system's star laid over the drawn one.
   - `moved on`: a star's address keeps the cell it was drawn in.
   - `drawn`: a keyed phase, or the system frame.
-  - `assumed` and `stand-in`: fudges F37, and GZ15 before it lands.
+  - `assumed` and `stand-in`: shortcuts in the fudge register (F37 for the disc's pole).
   - `not modelled`, `local rest` and `missing`.
 - Session `placeChain(address, {at_s, lat_deg, lon_deg})`, types `PlaceChain` and `PlaceRung` in `ui-contract/galaxy.ts`. Perf chunk "Galaxy and cosmic web".
 
@@ -32,6 +32,6 @@ The star grid turns at a fixed 26.83 km/s/kpc (`cell_rotation_kms_kpc`), and the
 - New golden area `place-chain`. The core golden does not move.
 
 ## Left
-- GZ15 fills the two upper velocities and the displaced halo place. The `not modelled` and `stand-in` marks go then.
+- GZ15 is in: the cluster rung is the halo's place today with its drift (`home_galaxy`'s `position_mpc` and `drift_kms`); the web rung is a fixed grid box, at rest. Neither carries `not modelled` or `stand-in` any more.
 - A body's pole direction (only the tilt is in the record).
 - Positions of bodies inside the system frame are not yet turned into the galaxy's axes. The stars rung's pole gives the turn.
