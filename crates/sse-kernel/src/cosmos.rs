@@ -186,7 +186,11 @@ pub(crate) fn galaxy_chart(a: GalaxyAsk) -> Result<serde_json::Value, Response> 
     let is_home = h.address == home.halo.address;
     let mut chart = galaxy_chart_of(&c, &cp, &hs, a, h)?;
     chart["home"] = if is_home {
-        home_json(&home, &cp.home)
+        home_json(
+            &home,
+            &cp.home,
+            &hs.place(&mut sse_cosmos::web::Cache::default(), &home.halo, 1.0),
+        )
     } else {
         serde_json::Value::Null
     };
@@ -324,13 +328,19 @@ pub(crate) fn home_of(
 }
 
 /// A home as the ops report it.
-pub(crate) fn home_json(h: &Home, wish: &sse_cosmos::home::HomeWish) -> serde_json::Value {
+pub(crate) fn home_json(
+    h: &Home,
+    wish: &sse_cosmos::home::HomeWish,
+    at: &sse_cosmos::haloes::Place,
+) -> serde_json::Value {
     serde_json::json!({
         "halo": h.halo.address,
         "key": h.halo.address.rsplit_once("/halo:").map_or(h.halo.address.as_str(), |x| x.1),
         "cell": h.cell,
         "mass_msun": h.halo.mass,
-        "position_mpc": h.halo.position,
+        "position_mpc": at.position,
+        "start_mpc": at.start,
+        "drift_kms": at.velocity_kms,
         "neighbour": h.halo.neighbour,
         "by": h.by,
         "fits_wish": h.fits_wish,
@@ -357,7 +367,8 @@ pub(crate) fn home_galaxy(
         universe: root.clone(),
     };
     let h = home_of(&hs, &cp, chosen)?;
-    let mut v = home_json(&h, &cp.home);
+    let at = hs.place(&mut sse_cosmos::web::Cache::default(), &h.halo, 1.0);
+    let mut v = home_json(&h, &cp.home, &at);
     // What the home is, from the physics in force: its size and circular
     // speed today (R_200, V_200) and when it had half its mass. The choice
     // of halo is a draw that a small edit rarely changes; these follow it.
@@ -823,16 +834,21 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
     let above = list.len();
     list.truncate(a.limit);
     let t_of_z = |z: f64| c.time_of_scale(1.0 / (1.0 + z));
+    let mut cache = sse_cosmos::web::Cache::default();
     let haloes: Vec<serde_json::Value> = list
         .iter()
         .map(|h| {
+            // GZ15: its one place today, and its drift.
+            let at = hs.place(&mut cache, h, 1.0);
             let major: Vec<&sse_cosmos::haloes::Merger> =
                 h.mergers.iter().filter(|m| m.ratio >= cp.haloes.major_ratio).collect();
             serde_json::json!({
                 "address": h.address,
                 "key": h.address.rsplit_once("/halo:").map_or(h.address.as_str(), |x| x.1).to_string(),
                 "mass_msun": h.mass,
-                "position_mpc": h.position,
+                "position_mpc": at.position,
+                "start_mpc": at.start,
+                "drift_kms": at.velocity_kms,
                 "half_mass_gyr": t_of_z(h.z_half),
                 "spin": h.spin,
                 "mergers": h.mergers.len(),
@@ -864,7 +880,7 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
         "model": [
             "haloes: counts from the Sheth and Tormen 1999 mass function, raised or lowered by the cell's overdensity; each placed on the web's highest nearby peak (G2)",
             "growth and mergers: the Correa et al. 2015 median history with scatter, mergers from the Fakhouri, Ma and Boylan-Kolchin 2010 rate",
-            "positions are comoving Mpc today; a halo is the galaxy's dark matter, the galaxy itself is grown when charted",
+            "positions are comoving Mpc today, where the web's Zel'dovich step has carried each halo's matter (GZ15, as the web cube and the sky); start_mpc is where it started, which keys the cell; drift_kms is that step's velocity; a halo is the galaxy's dark matter, the galaxy itself is grown when charted",
         ],
     }))
 }
