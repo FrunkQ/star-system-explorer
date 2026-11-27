@@ -401,45 +401,19 @@ pub fn resolve(
             .map(|t| UniverseTime::years(birth_year + m::round(t * 1.0e6) as i64))
     };
 
-    // Producers: per metabolism and habitat kind, attributing each habitat's
-    // production to the metabolisms in proportion to their energy caps (the
-    // best light one only, as box B counts it).
+    // Producers: per metabolism and habitat kind, each habitat's production
+    // shared as box B counts it (`budget::production_by_metabolism`).
     let mut prod: BTreeMap<(String, String), (f64, BTreeMap<Address, f64>)> = BTreeMap::new();
     let mut kinds_alive: Vec<String> = vec![];
     for h in &wb.habitats {
-        let Some(p) = h.production_gc_yr.filter(|x| *x > 0.0) else {
-            continue;
-        };
-        let lights: Vec<(&String, &f64)> = h
-            .by_metabolism
-            .iter()
-            .filter(|(id, _)| {
-                bp.metabolisms
-                    .iter()
-                    .any(|mb| &mb.id == *id && mb.channel == "light")
-            })
-            .collect();
-        let best = lights
-            .iter()
-            .max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(a.0)))
-            .map(|x| x.0.clone());
-        let counted: Vec<(String, f64)> = h
-            .by_metabolism
-            .iter()
-            .filter(|(id, _)| {
-                let light = lights.iter().any(|l| l.0 == *id);
-                !light || best.as_ref() == Some(*id)
-            })
-            .map(|(id, v)| (id.clone(), *v))
-            .collect();
-        let total: f64 = counted.iter().map(|x| x.1).sum();
-        if total <= 0.0 {
+        let counted = crate::budget::production_by_metabolism(h, bp);
+        if counted.is_empty() {
             continue;
         }
         for (id, v) in counted {
             let e = prod.entry((id, h.kind.clone())).or_default();
-            e.0 += p * v / total;
-            *e.1.entry(h.habitat.clone()).or_default() += p * v / total;
+            e.0 += v;
+            *e.1.entry(h.habitat.clone()).or_default() += v;
         }
         if !kinds_alive.contains(&h.kind) {
             kinds_alive.push(h.kind.clone());

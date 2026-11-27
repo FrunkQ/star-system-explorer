@@ -247,3 +247,51 @@ fn competing_sinks_hold_oxygen_near_today() {
         assert_eq!(r.oxygenated_myr, None, "seed {s}");
     }
 }
+
+/// L2-feed (F1): the air box buries a share of what life makes, never of
+/// the light it could use: burial never exceeds the burial share of the
+/// step's production at the largest burial factors.
+#[test]
+fn burial_follows_production_not_light() {
+    let r = run("earth", "a");
+    let p = AirParams::default();
+    let most = p.decomposer_a * p.fire_k / (p.fire_k - 1.0) * (1.0 + p.photorespiration);
+    let mut seen = 0;
+    for x in &r.air.series {
+        let Some(h) = r.history.points.iter().find(|h| h.at_myr == x.at_myr) else {
+            continue;
+        };
+        let bound =
+            p.burial_fraction * most * h.production_gc_yr / sse_core::sheet::atomic_weight::C;
+        assert!(
+            x.burial_mol_yr <= bound * (1.0 + 1e-9),
+            "{}: {:e} > {bound:e}",
+            x.at_myr,
+            x.burial_mol_yr
+        );
+        if x.burial_mol_yr > 0.0 {
+            seen += 1;
+        }
+    }
+    assert!(seen > 10, "{seen}");
+}
+
+/// L2-feed (F2, outgassing half): given the world's gases by age, the box
+/// uses the sample at or before each step's start, not the e-folding
+/// stand-in (the series is stamped at each step's end).
+#[test]
+fn reducing_gases_follow_the_given_ages() {
+    let r = run_with("earth", "a", |p| {
+        p.reductant_by_myr = vec![(0.0, 9.0e12), (2000.0, 4.0e12), (4000.0, 2.0e12)];
+    });
+    for x in &r.air.series {
+        let want = if x.at_myr <= 2000.0 {
+            9.0e12
+        } else if x.at_myr <= 4000.0 {
+            4.0e12
+        } else {
+            2.0e12
+        };
+        assert_eq!(x.reductant_mol_yr, want, "{}", x.at_myr);
+    }
+}

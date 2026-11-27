@@ -40,6 +40,11 @@ pub struct AirParams {
     pub reductant_mol_yr: f64,
     pub reductant_ref_myr: f64,
     pub reductant_tau_myr: f64,
+    /// L2-feed: the reducing gases at each age, (Myr, mol O2-equivalent a
+    /// year), from the world's own heat by age. When set they replace the
+    /// e-folding stand-in; the gases' own redox change (F2) is not in them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reductant_by_myr: Vec<(f64, f64)>,
     /// Oxidative weathering at the present atmospheric level of O2, mol a
     /// year; it scales with sqrt(O2 / PAL).
     pub weathering_pal_mol_yr: f64,
@@ -69,10 +74,14 @@ pub struct AirParams {
     /// Photorespiration: land production falls as `1 + a (1 - r / r_pal)`
     /// (COPSE's 1.5 - 0.5 O2/O2_0 is a = 0.5), floored at 0. 0 switches it off.
     pub photorespiration: f64,
-    /// Aerobic decomposers: above today's air the burial share falls with O2
-    /// as `(1 + h) / (1 + h r / r_pal)` (1 at and below today's level, whose
-    /// burial efficiency the base fraction already holds); `h` 0 switches them off.
+    /// Aerobic decomposers: the burial share follows COPSE reloaded's
+    /// `a exp(-b r / r_pal)` (Lenton et al. 2018 eq. 35, from Betts and
+    /// Holland 1991; 1 at today's air, about twice as much in an anoxic sea),
+    /// at strength `h`: `1 + h (a exp(-b r / r_pal) - 1)`. `h` 1 is the cited
+    /// form; 0 switches the decomposers off.
     pub decomposer_h: f64,
+    pub decomposer_a: f64,
+    pub decomposer_b: f64,
     /// E4: the soil box. When set, land weathering is its derived factor
     /// instead of `land_weathering_factor`, and soil carbon joins the ledger.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -89,6 +98,7 @@ impl Default for AirParams {
             reductant_mol_yr: 3.0e12,
             reductant_ref_myr: 4570.0,
             reductant_tau_myr: 2000.0,
+            reductant_by_myr: vec![],
             weathering_pal_mol_yr: 6.5e12,
             pal_mol: 3.78e19,
             decay_methane_oxic: 0.0025,
@@ -104,6 +114,8 @@ impl Default for AirParams {
             ignition_max: 5.0,
             photorespiration: 0.5,
             decomposer_h: 1.0,
+            decomposer_a: 2.1276,
+            decomposer_b: 0.755,
             soil: None,
             sources: vec![],
         }
@@ -223,17 +235,18 @@ impl AirBox {
             1.0
         };
         let photo = (1.0 + p.photorespiration * (1.0 - rel)).max(0.0);
-        // Calibrated on today's burial efficiency, which already reflects
-        // anoxic bottom waters: decomposers only cut burial further above it.
-        let decomp = if rel > 1.0 {
-            (1.0 + p.decomposer_h) / (1.0 + p.decomposer_h * rel)
-        } else {
-            1.0
-        };
+        // Burial efficiency falls as the water holds more oxygen, at every
+        // level: an anoxic sea buries about twice today's share (L2-feed).
+        let decomp = 1.0 + p.decomposer_h * (p.decomposer_a * m::exp(-p.decomposer_b * rel) - 1.0);
         (fire * photo * decomp, decomp, fire)
     }
 
     fn reductants_at(&self, t_myr: f64) -> f64 {
+        // The last sample at or before the step (the first if none).
+        let by = &self.p.reductant_by_myr;
+        if let Some(x) = by.iter().rev().find(|x| x.0 <= t_myr).or(by.first()) {
+            return x.1;
+        }
         self.p.reductant_mol_yr
             * m::exp((self.p.reductant_ref_myr - t_myr) / self.p.reductant_tau_myr)
     }
