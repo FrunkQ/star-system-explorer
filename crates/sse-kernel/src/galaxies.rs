@@ -228,7 +228,7 @@ pub(crate) fn galaxies_seen(
                     continue;
                 }
                 cells += 1;
-                let cell = hs.cell([x, y, z]);
+                let cell = crate::cosmos::halo_cell_kept(hs, gp, [x, y, z]);
                 for h in &cell.haloes {
                     haloes += 1;
                     // Our own halo is us, not a galaxy in our sky.
@@ -237,7 +237,7 @@ pub(crate) fn galaxies_seen(
                     }
                     let at = hs.place(&mut cache, h, a_obs);
                     if let Some(v) = seen(
-                        c, gp, st, sky, &ssp, h, &at, &home_at, pc_m, now_gyr, t_obs_gyr, &ask,
+                        c, hs, gp, st, sky, &ssp, h, &at, &home_at, pc_m, now_gyr, t_obs_gyr, &ask,
                     )? {
                         out.push(v);
                     }
@@ -314,6 +314,7 @@ fn group_edge(
 #[allow(clippy::too_many_arguments)]
 fn seen(
     c: &Cosmology,
+    hs: &Haloes,
     gp: &sse_cosmos::galaxy::GalaxyParams,
     st: &Stars,
     sky: &SkyParams,
@@ -346,7 +347,9 @@ fn seen(
     if h.mass < ask.min_halo_msun {
         return Ok(None);
     }
-    let g = sse_cosmos::galaxy::evolve(c, gp, h);
+    // Grown once per world and kept (GZ15c): the same galaxy as `evolve`.
+    let g = crate::cosmos::galaxy_kept(hs, gp, h);
+    let g = &*g;
     look(
         c,
         st,
@@ -354,7 +357,7 @@ fn seen(
         ssp,
         Look {
             rel_pc: rel,
-            g: &g,
+            g,
             quench_gyr: None,
             address: &h.address,
             halo_mass: h.mass,

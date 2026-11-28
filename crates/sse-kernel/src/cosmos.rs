@@ -52,6 +52,86 @@ pub(crate) fn cosmology(p: &sse_cosmos::cosmology::Params) -> Cosmology {
     })
 }
 
+/// GZ15c: the neighbourhood's halo cells and grown galaxies, kept between
+/// reads for one world (seed, universe and the settings that make the web,
+/// its haloes and their galaxies). Each is a pure function of what it is
+/// keyed by, so keeping it changes no answer; it lives in memory only and is
+/// dropped whole when another world is read. A first sky read makes about
+/// fifty cells and grows a few thousand galaxies; every later read (the sky
+/// again, Galaxies nearby, a halo cell) reuses them.
+struct Neighbourhood {
+    key: String,
+    cells: std::collections::BTreeMap<[i64; 3], std::rc::Rc<sse_cosmos::haloes::Cell>>,
+    grown: std::collections::BTreeMap<String, std::rc::Rc<sse_cosmos::galaxy::Galaxy>>,
+}
+
+thread_local! {
+    static NEIGHBOURHOOD: std::cell::RefCell<Option<Neighbourhood>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// What a world's cells and galaxies are made from.
+fn world_key(hs: &Haloes, gp: &sse_cosmos::galaxy::GalaxyParams) -> String {
+    serde_json::to_string(&(
+        format!("{:?}", hs.seed),
+        hs.universe.to_string(),
+        &hs.cosmo.p,
+        &hs.web.params,
+        &hs.params,
+        gp,
+    ))
+    .expect("plain data")
+}
+
+fn with_neighbourhood<R>(
+    hs: &Haloes,
+    gp: &sse_cosmos::galaxy::GalaxyParams,
+    f: impl FnOnce(&mut Neighbourhood) -> R,
+) -> R {
+    let key = world_key(hs, gp);
+    NEIGHBOURHOOD.with(|n| {
+        let mut n = n.borrow_mut();
+        if n.as_ref().is_none_or(|x| x.key != key) {
+            *n = Some(Neighbourhood {
+                key,
+                cells: Default::default(),
+                grown: Default::default(),
+            });
+        }
+        f(n.as_mut().expect("just set"))
+    })
+}
+
+/// A halo cell, made once per world (GZ15c): the same as `hs.cell(idx)`.
+pub(crate) fn halo_cell_kept(
+    hs: &Haloes,
+    gp: &sse_cosmos::galaxy::GalaxyParams,
+    idx: [i64; 3],
+) -> std::rc::Rc<sse_cosmos::haloes::Cell> {
+    if let Some(c) = with_neighbourhood(hs, gp, |n| n.cells.get(&idx).cloned()) {
+        return c;
+    }
+    let c = std::rc::Rc::new(hs.cell(idx));
+    with_neighbourhood(hs, gp, |n| n.cells.insert(idx, c.clone()));
+    c
+}
+
+/// A catalogued halo's galaxy, grown once per world (GZ15c): the same as
+/// `sse_cosmos::galaxy::evolve(hs.cosmo, gp, h)`. Keyed by the whole halo.
+pub(crate) fn galaxy_kept(
+    hs: &Haloes,
+    gp: &sse_cosmos::galaxy::GalaxyParams,
+    h: &sse_cosmos::haloes::Halo,
+) -> std::rc::Rc<sse_cosmos::galaxy::Galaxy> {
+    let k = serde_json::to_string(h).expect("plain data");
+    if let Some(g) = with_neighbourhood(hs, gp, |n| n.grown.get(&k).cloned()) {
+        return g;
+    }
+    let g = std::rc::Rc::new(sse_cosmos::galaxy::evolve(hs.cosmo, gp, h));
+    with_neighbourhood(hs, gp, |n| n.grown.insert(k, g.clone()));
+    g
+}
+
 thread_local! {
     /// The last few fed galaxies (GH3): a fed galaxy follows its whole tree,
     /// a tenth of a second or more, and every look at the home galaxy needs
@@ -817,7 +897,7 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
         seed: *a.seed,
         universe: a.root.clone(),
     };
-    let cell = hs.cell(a.cell);
+    let cell = halo_cell_kept(&hs, &cp.galaxy, a.cell);
     let side = cp.haloes.cell_mpc;
     let total = cell.haloes.len();
     let mut list: Vec<&sse_cosmos::haloes::Halo> = cell
