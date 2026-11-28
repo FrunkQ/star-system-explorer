@@ -45,3 +45,7 @@ No melt supply could carry that much heat that fast. The clamp is HF1's stand-in
 ## Cost
 
 About 250 grid points to 4.5 Gyr, two block runs a step. The whole sse-surface suite runs in the same time as before (about 60 s, release).
+
+## The heat screen follows
+
+With the full books published, the Energy flow screen (track HV) stops saying the books are incomplete; its browser check now asserts that (`tests/ui/heat.e2e.mjs`). The lid's "mantles run too hot" caveat used to clear when the books closed, but HF4b.1 doesn't fix that fault. It now clears only once the kernel makes melt (HF4b.2), with a unit test that goes red under the old rule (`packages/ui-contract/test/heat-flow.test.ts`).
