@@ -1,0 +1,183 @@
+//! GZ15 (grand zoom design 6.3 points 6 and 7): one place for each halo,
+//! the same at every level, and the drift that place gives. GZ0 measured
+//! the gap this closes: galaxies sat a few Mpc apart between the web cube
+//! and the catalogue (`sse-cosmos` `gz0_tests`).
+
+use crate::Kernel;
+use serde_json::{json, Value};
+
+fn send(k: &mut Kernel, v: Value) -> Value {
+    serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+}
+
+fn open(seed: &str) -> Kernel {
+    let mut k = Kernel::new();
+    let r = send(
+        &mut k,
+        json!({"op": "open_universe", "id": seed, "seed": seed}),
+    );
+    assert!(r["type"] != "error", "{r}");
+    k
+}
+
+fn v3(v: &Value) -> [f64; 3] {
+    serde_json::from_value(v.clone()).unwrap()
+}
+
+fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    sse_core::math::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+}
+
+#[test]
+fn a_galaxy_sits_in_one_place_in_the_cell_the_cube_and_the_sky() {
+    let mut k = open("gz15a");
+    let home = send(&mut k, json!({"op": "home_galaxy"}))["home"].clone();
+    let cell = home["cell"].clone();
+    let hc = send(
+        &mut k,
+        json!({"op": "halo_cell", "cell": cell, "min_mass_msun": 1.0e11}),
+    );
+    assert_eq!(hc["type"], "halo_celled", "{hc}");
+    let haloes = hc["cell"]["haloes"].as_array().unwrap().clone();
+    assert!(haloes.len() > 2, "{}", haloes.len());
+    // The home answer and the cell agree on home's place.
+    let h0 = haloes
+        .iter()
+        .find(|h| h["address"] == home["halo"])
+        .expect("home is in its own cell");
+    assert_eq!(h0["position_mpc"], home["position_mpc"]);
+    // The cell's place is moved off the catalogue's starting point: the
+    // gap GZ0 measured is now carried, not dropped.
+    let moved: Vec<f64> = haloes
+        .iter()
+        .map(|h| dist(v3(&h["position_mpc"]), v3(&h["start_mpc"])))
+        .collect();
+    assert!(moved.iter().any(|d| *d > 0.1), "{moved:?}");
+
+    // The web cube's galaxies today, round the cell: each halo of the cell
+    // is in the cube at the cell's place (matched by mass, which is exact).
+    let side = hc["cell"]["side_mpc"].as_f64().unwrap();
+    let origin = v3(&hc["cell"]["origin_mpc"]);
+    let centre = origin.map(|x| x + 0.5 * side);
+    let cube = send(
+        &mut k,
+        json!({"op": "web_slice", "cube": true, "haloes": true, "galaxy_floor_msun": 1.0e11,
+               "centre": centre, "extent_mpc": side, "n": 8}),
+    );
+    let gals = cube
+        .as_object()
+        .and_then(|o| o.values().find_map(|v| v.get("galaxies")))
+        .and_then(Value::as_array)
+        .unwrap_or_else(|| panic!("no galaxies in {cube}"))
+        .clone();
+    let mut matched = 0;
+    for h in &haloes {
+        let m = h["mass_msun"].as_f64().unwrap();
+        if let Some(g) = gals
+            .iter()
+            .find(|g| (g["halo_msun"].as_f64().unwrap() / m - 1.0).abs() < 1e-12)
+        {
+            assert!(
+                dist(v3(&g["position"]), v3(&h["position_mpc"])) < 1e-9,
+                "{} at {} in the cube, {} in the cell",
+                h["address"],
+                g["position"],
+                h["position_mpc"]
+            );
+            matched += 1;
+        }
+    }
+    assert!(matched > 2, "{matched} haloes matched");
+
+    // The sky: every galaxy seen is at its place from home's place.
+    let sky = send(
+        &mut k,
+        json!({"op": "sky_from_here", "galaxies": true, "stars": false, "limit_mag": 12.0}),
+    );
+    let seen = sky
+        .as_object()
+        .and_then(|o| o.values().find_map(|v| v.get("galaxies")))
+        .and_then(Value::as_array)
+        .unwrap_or_else(|| panic!("no galaxies in {sky}"))
+        .clone();
+    let near: Vec<&Value> = seen
+        .iter()
+        .filter(|g| g["satellite"] != true && !g["start_mpc"].is_null())
+        .collect();
+    assert!(!near.is_empty(), "no galaxies beyond home's own");
+    for g in near.into_iter().take(3) {
+        let addr = g["address"].as_str().unwrap();
+        let cell_key = addr
+            .rsplit_once("/halo:")
+            .unwrap()
+            .0
+            .rsplit_once("cell:")
+            .unwrap()
+            .1;
+        let idx: Vec<i64> = cell_key.split('.').map(|x| x.parse().unwrap()).collect();
+        let c = send(
+            &mut k,
+            json!({"op": "halo_cell", "cell": idx, "min_mass_msun": 1.0e10, "limit": 1000}),
+        );
+        let h = c["cell"]["haloes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|h| h["address"] == addr)
+            .unwrap_or_else(|| panic!("{addr} not in its cell"));
+        let d = dist(v3(&h["position_mpc"]), v3(&home["position_mpc"]));
+        let seen_d = g["distance_mpc"].as_f64().unwrap();
+        // From home's centre; the observer sits at the Sun's place, about
+        // 8 kpc off it. Before GZ15 the sky read the starting points, a few
+        // Mpc from here.
+        assert!(
+            (d - seen_d).abs() < 0.02,
+            "{addr}: {seen_d} Mpc seen, {d} by the cells"
+        );
+    }
+}
+
+#[test]
+fn every_galaxy_drifts_and_the_drift_shifts_its_light() {
+    let mut k = open("gz15b");
+    let home = send(&mut k, json!({"op": "home_galaxy"}))["home"].clone();
+    let hc = send(
+        &mut k,
+        json!({"op": "halo_cell", "cell": home["cell"], "min_mass_msun": 1.0e11}),
+    );
+    let speeds: Vec<f64> = hc["cell"]["haloes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|h| {
+            let v = v3(&h["drift_kms"]);
+            sse_core::math::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+        })
+        .collect();
+    // Linear-theory peculiar velocities are hundreds of km/s (the Local
+    // Group moves at about 630 km/s against the CMB).
+    for s in &speeds {
+        assert!(*s > 10.0 && *s < 3000.0, "{speeds:?}");
+    }
+    let sky = send(
+        &mut k,
+        json!({"op": "sky_from_here", "galaxies": true, "stars": false, "limit_mag": 12.0}),
+    );
+    let seen = sky
+        .as_object()
+        .and_then(|o| o.values().find_map(|v| v.get("galaxies")))
+        .and_then(Value::as_array)
+        .unwrap()
+        .clone();
+    let c_kms = 299_792.458;
+    let mut checked = 0;
+    for g in seen.iter().filter(|g| !g["radial_kms"].is_null()) {
+        let z = g["redshift"].as_f64().unwrap();
+        let zc = g["redshift_expansion"].as_f64().unwrap();
+        let vr = g["radial_kms"].as_f64().unwrap();
+        assert!(((1.0 + z) / (1.0 + zc) - 1.0 - vr / c_kms).abs() < 1e-12);
+        checked += 1;
+    }
+    assert!(checked > 0, "no galaxy beyond home's own");
+}

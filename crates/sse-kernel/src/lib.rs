@@ -49,6 +49,8 @@ mod from_star_tests;
 mod galaxies;
 mod glow;
 #[cfg(test)]
+mod gz15_tests;
+#[cfg(test)]
 mod home_tests;
 #[cfg(test)]
 mod hooks_tests;

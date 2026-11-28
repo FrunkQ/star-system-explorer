@@ -241,7 +241,46 @@ fn stream(s: &str) -> Stream {
     Stream::new(s).expect("valid stream")
 }
 
+/// GZ15 (grand zoom design 6.3 points 6 and 7): a halo's one place at a
+/// time, the same at every level. The catalogue keeps where its matter
+/// started (`start`, the cell's key); the place is where the web's own
+/// Zel'dovich step has carried it by then, the step the web cube takes, and
+/// the drift is that step's velocity.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Place {
+    /// Comoving Mpc, at the time asked.
+    pub position: [f64; 3],
+    /// Where its matter started (the catalogue's `position`), comoving Mpc.
+    pub start: [f64; 3],
+    /// Peculiar velocity, km/s (physical): a H(a) f(a) times the
+    /// displacement, f = d ln D / d ln a.
+    pub velocity_kms: [f64; 3],
+}
+
 impl Haloes<'_> {
+    /// GZ15: where a halo is at scale factor `a`, and how it drifts. One
+    /// Zel'dovich step on the field smoothed where it is still about linear
+    /// (truncated Zel'dovich, as `Web::slice` and the web cube), so a
+    /// galaxy sits in the same place in the cube, the cluster map, the sky
+    /// and the chain of places. Shortcut (fudge F37d): one linear step for
+    /// every halo, with no second-order term and no bound group's own
+    /// orbits inside it.
+    pub fn place(&self, cache: &mut Cache, h: &Halo, a: f64) -> Place {
+        let c = self.cosmo;
+        let d = c.growth(a);
+        let upto = self.web.truncation(d).min(self.web.params.octaves - 1);
+        let x = self.web.displaced(cache, h.position, upto, d);
+        // f = d ln D / d ln a, by a centred step in ln a.
+        let e = 1.0e-3;
+        let f = (m::ln(c.growth(a * m::exp(e))) - m::ln(c.growth(a * m::exp(-e)))) / (2.0 * e);
+        let k = a * c.p.h0 * c.e(a) * f;
+        Place {
+            position: x,
+            start: h.position,
+            velocity_kms: [0, 1, 2].map(|i| k * (x[i] - h.position[i])),
+        }
+    }
+
     /// The octave whose spacing matches the cell (the cell's smoothing scale).
     fn cell_octave(&self) -> u32 {
         let mut j = 0;

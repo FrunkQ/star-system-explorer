@@ -261,7 +261,12 @@ export interface HomeGalaxy {
   key: string;
   cell: [number, number, number];
   mass_msun: number;
+  /** Where the halo is today: its matter carried by the web's Zel'dovich step (GZ15), as in the web cube and the sky. */
   position_mpc: [number, number, number];
+  /** GZ15: where its matter started (the catalogue's key). */
+  start_mpc?: [number, number, number];
+  /** GZ15: its drift (peculiar velocity), km/s. */
+  drift_kms?: [number, number, number];
   /** "web": the kernel's best fit to the home wish; "gm": chosen with "Make this home". */
   by: "web" | "gm";
   fits_wish: boolean;
@@ -434,7 +439,12 @@ export interface CellHalo {
   address: string;
   key: string;
   mass_msun: number;
+  /** Where the halo is today: its matter carried by the web's Zel'dovich step (GZ15), as in the web cube and the sky. */
   position_mpc: [number, number, number];
+  /** GZ15: where its matter started (the catalogue's key). */
+  start_mpc?: [number, number, number];
+  /** GZ15: its drift (peculiar velocity), km/s. */
+  drift_kms?: [number, number, number];
   half_mass_gyr: number;
   spin: number;
   mergers: number;
