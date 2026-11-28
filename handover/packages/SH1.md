@@ -20,3 +20,6 @@ Thread "Cool worlds that sit in shadow", 28 Nov 2026. Scope: `design/SSE4-shadow
 
 ## Left open (fudge rows SH-*)
 SH-ringshine (rings' scattered and thermal light), SH-moon-plane (Laplace plane), SH-even (a moon's shadow spread over latitude; penumbra folded in), SH-planetshine (planet's light onto its moons).
+
+## Speed
+The first CI run timed out the landing run-through: Mars's surface survey went from 4.3 s to 41 s (release, native), because the ice-age summer energy summed the shade once per band for every spin sample. The shade is now summed once a step for all bands, and its factors are kept for the physics in force by everything they depend on (`shade::factors`); the survey takes 5.1 s.

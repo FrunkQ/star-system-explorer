@@ -256,23 +256,26 @@ pub fn spin_history(
     out
 }
 
-/// Huybers's summer energy at `lat_deg`: sunlight summed over the days whose
-/// mean insolation is at least `threshold`, J/m². The sunlight is what
-/// arrives, past any body or ring in the way (SH1).
+/// Huybers's summer energy in each band of `lats`: sunlight summed over the
+/// days whose mean insolation is at least `threshold`, J/m². The sunlight is
+/// what arrives, past any body or ring in the way (SH1), worked out for
+/// every band at once so the shade is summed once a step.
 pub fn summer_energy(
     cs: &ClimateSettings,
     c: &Conditions,
-    lat_deg: f64,
+    lats: &[f64],
     threshold: f64,
     steps: u32,
-) -> f64 {
+) -> Vec<f64> {
     let n = steps.max(4);
     let dt = c.year_days.max(1e-6) * sse_core::sheet::DAY / n as f64;
-    let mut j = 0.0;
+    let mut j = vec![0.0; lats.len()];
     for k in 0..n {
-        let q = crate::shade::band_sunlight(cs, c, &[lat_deg], (k as f64 + 0.5) / n as f64)[0];
-        if q >= threshold {
-            j += q * dt;
+        let q = crate::shade::band_sunlight(cs, c, lats, (k as f64 + 0.5) / n as f64);
+        for (e, q) in j.iter_mut().zip(q) {
+            if q >= threshold {
+                *e += q * dt;
+            }
         }
     }
     j
@@ -317,10 +320,7 @@ pub fn ice_age_model(
     pc.obliquity_deg = (c.obliquity_deg - f.probe_obliquity_deg).max(0.0);
     let probe = crate::climate::orbit(cs, &pc, epoch_myr);
     let band = |cc: &Conditions| -> Vec<f64> {
-        cl.lat_deg
-            .iter()
-            .map(|l| summer_energy(cs, cc, *l, f.summer_threshold_w_m2, f.year_steps))
-            .collect()
+        summer_energy(cs, cc, &cl.lat_deg, f.summer_threshold_w_m2, f.year_steps)
     };
     let energy_now = band(c);
     let energy_probe = band(&pc);

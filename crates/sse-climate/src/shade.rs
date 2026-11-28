@@ -237,6 +237,62 @@ fn ring_kept(b: &Blocks, cs: &ClimateSettings, c: &Conditions, lat_deg: f64, dec
     }
 }
 
+/// The shade's factor on each band's light at `phase`: what gets past the
+/// bodies and rings in the way. Kept for the physics in force by everything
+/// it depends on (the shade, the world's size and tilt, its orbit's shape,
+/// the bands, the phase, the steps), because a survey builds the same
+/// world's climate many times and each costs thousands of block runs. The
+/// same inputs give the same factors, so the cache never changes a result.
+fn factors(
+    b: &Blocks,
+    cs: &ClimateSettings,
+    c: &Conditions,
+    lat: &[f64],
+    phase: f64,
+    decl: f64,
+    lon: f64,
+) -> std::sync::Arc<Vec<f64>> {
+    type Kept = std::sync::Mutex<std::collections::BTreeMap<String, std::sync::Arc<Vec<f64>>>>;
+    let bits = |x: f64| format!("{:x}", x.to_bits());
+    let geometry = Shade {
+        kept: None,
+        ..c.shade.clone()
+    };
+    let key = format!(
+        "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+        serde_json::to_string(&geometry).unwrap_or_default(),
+        bits(c.radius_m),
+        bits(c.obliquity_deg),
+        bits(c.eccentricity),
+        bits(c.perihelion_lon_deg),
+        bits(phase),
+        lat.iter().map(|l| bits(*l)).collect::<Vec<_>>().join(","),
+        cs.shade.orbit_steps,
+        cs.shade.node_steps,
+        cs.shade.hour_steps,
+        bits(decl) + &bits(lon),
+    );
+    let kept = sse_physics::memo("sse.shade.factors", Kept::default);
+    if let Some(v) = kept.lock().expect("shade cache").get(&key) {
+        return v.clone();
+    }
+    let body = 1.0 - bodies_share(b, cs, c, lon);
+    let v: Vec<f64> = lat
+        .iter()
+        .map(|l| {
+            let ring = if c.shade.rings.is_empty() {
+                1.0
+            } else {
+                ring_kept(b, cs, c, *l, decl)
+            };
+            body * ring
+        })
+        .collect();
+    let v = std::sync::Arc::new(v);
+    kept.lock().expect("shade cache").insert(key, v.clone());
+    v
+}
+
 /// The day's mean starlight in each band at `phase` of the year, W/m²: the
 /// star's light at this point of the orbit (`ebm::insolation`), less what
 /// the bodies and rings in the way take. With nothing in the way, or no
@@ -250,17 +306,8 @@ pub fn band_sunlight(cs: &ClimateSettings, c: &Conditions, lat: &[f64], phase: f
     let Some(b) = (!c.shade.is_empty()).then(blocks).flatten() else {
         return q.collect();
     };
-    let body = 1.0 - bodies_share(&b, cs, c, lon);
-    q.zip(lat)
-        .map(|(q, l)| {
-            let ring = if c.shade.rings.is_empty() {
-                1.0
-            } else {
-                ring_kept(&b, cs, c, *l, decl)
-            };
-            q * body * ring
-        })
-        .collect()
+    let f = factors(&b, cs, c, lat, phase, decl, lon);
+    q.zip(f.iter()).map(|(q, f)| q * f).collect()
 }
 
 /// Share of the year's starlight over the whole sphere that gets past the
