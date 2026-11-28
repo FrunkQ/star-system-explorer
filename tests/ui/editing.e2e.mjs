@@ -77,7 +77,7 @@ try {
       const other = await cardOrbit.locator("[data-unit]").innerText();
       assert.notEqual(other, "AU");
       assert.ok((await row.locator('[data-handle="orbit"] .value').innerText()).endsWith(other), "the handle says it in the chosen unit too");
-      for (let i = 0; i < 5 && (await cardOrbit.locator("[data-unit]").innerText()) !== "AU"; i++) await cardOrbit.locator("[data-unit]").click();
+      for (let i = 0; i < 8 && (await cardOrbit.locator("[data-unit]").innerText()) !== "AU"; i++) await cardOrbit.locator("[data-unit]").click();
       assert.equal(await cardOrbit.locator("[data-unit]").innerText(), "AU", "round the readings and back");
     }
 

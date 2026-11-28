@@ -277,3 +277,86 @@ test("a drawing coordinate is plain digits for the browser, never grouped", () =
   assert.equal(drawn(1234.56), "1234.6");
   assert.equal(drawn(-2.345, 2), "-2.35");
 });
+
+// "Seen from": a size as the angle it spans from its host, an orbit as the host seen from it, in the host's radii,
+// and as light travel time. One mechanism (`Reading.through`), offered only where the host is known.
+import { hostView } from "../src/handles.ts";
+import type { HostView } from "../src/figures.ts";
+
+const EARTH_FROM_MOON: HostView = { name: "Earth", radius_m: 6371e3, a_m: 384_400e3, e: 0.0549 };
+const SUN_FROM_EARTH: HostView = { name: "Sun", radius_m: 695_700e3, a_m: AU, e: 0.0167 };
+
+test("a size reads as the angle it spans from its host, nearest and farthest", () => {
+  const moon: About = { class: "moon", what: "size", host: EARTH_FROM_MOON };
+  assert.ok(!readingsFor("length", { class: "moon", what: "size" }).some((r) => r.id === "sky"), "no host, no sky reading");
+  assert.equal(nextReading("length", moon, "scientific"), "sky", "a moon's sky size is one press away");
+  // The Moon from Earth's centre: about 29.5′ at apogee, 32.9′ at perigee for a = 384,400 km, e = 0.0549.
+  const s = say(1737.4e3, "length", moon, { reading: "sky" });
+  assert.equal(s.text, "29.5′ to 32.9′ from Earth");
+  assert.ok(s.text.endsWith(s.unit), "the unit is the pressable end of the figure");
+  assert.equal(say(1737.4e3, "length", { ...moon, host: { ...EARTH_FROM_MOON, e: 0 } }, { reading: "sky" }).text, "31.1′ from Earth", "a round orbit is one figure");
+  assert.equal(say(1737.4e3, "length", moon, { reading: "sky", depth: "curious" }).text, "about 29.5′ to 32.9′ from Earth");
+  // A small moon far out climbs down to arcseconds; a big near one up to degrees.
+  assert.match(say(5e3, "length", moon, { reading: "sky" }).text, /″ from Earth$/);
+  assert.match(say(60_000e3, "length", moon, { reading: "sky" }).text, /° from Earth$/);
+});
+
+test("an orbit reads as the host seen from it, in the host's radii, and as light time", () => {
+  const earth: About = { class: "planet", what: "orbit", host: SUN_FROM_EARTH };
+  assert.equal(say(AU, "length", earth, { reading: "host_sky" }).text, "Sun 31.4′ to 32.5′ wide");
+  assert.equal(say(AU, "length", earth, { reading: "host_sky", depth: "curious" }).text, "Sun about 31.4′ to 32.5′ wide", "Curious says about after the name");
+  assert.equal(say(AU, "length", earth, { reading: "host_radii" }).text, "215 Sun radii");
+  assert.equal(say(AU, "length", earth, { reading: "light" }).text, "8.32 light minutes");
+  assert.equal(say(384_400e3, "length", { class: "moon", what: "orbit", host: EARTH_FROM_MOON }, { reading: "host_radii" }).text, "60.3 Earth radii");
+  assert.equal(say(384_400e3, "length", moonOrbit, { reading: "light" }).text, "1.28 light seconds", "light time needs no host");
+  const noRadius: About = { ...earth, host: { name: "Sun", a_m: AU, e: 0 } };
+  assert.deepEqual(readingsFor("length", noRadius).map((r) => r.id), ["scientific", "light", "si", "imperial"], "no host radius, no reading that needs one");
+});
+
+test("typing back through a seen-from reading sets the length that gives it", () => {
+  const radius = { field: "radius_earth", value: 0.2724, unit: "R⊕", source: "derived" };
+  const R = constant("R_earth_equatorial");
+  const back = (t: string, unit: string) => {
+    const r = readFact(radius, t, unit, EARTH_FROM_MOON);
+    assert.ok(r?.ok, t);
+    return r.ok ? r.value * R : NaN;
+  };
+  // Half a degree from 384,400 km is a radius of 384,400 × tan(0.25°) = 1,677 km.
+  assert.ok(Math.abs(back("0.5°", "arcmin") - 1677.3e3) < 1e3);
+  assert.ok(Math.abs(back("30", "arcmin") - 1677.3e3) < 1e3, "a bare number is in the arcminutes on screen");
+  assert.ok(Math.abs(back("29.5′ to 32.9′ from Earth", "arcmin") - 1737e3) < 5e3, "the figure as shown reads back");
+  const r = readFact(radius, "30", "arcmin", EARTH_FROM_MOON);
+  assert.ok(r?.ok && r.through, "marked as read through the host");
+  const orbit = { field: "a_au", value: 1, unit: "AU" };
+  const au = (t: string, unit?: string) => {
+    const x = readFact(orbit, t, unit, SUN_FROM_EARTH);
+    assert.ok(x?.ok, t);
+    return x.ok ? x.value : NaN;
+  };
+  assert.ok(Math.abs(au("Sun 1° wide", "arcmin") - 0.5329) < 1e-3, "type how big the star looks, get the orbit");
+  assert.ok(Math.abs(au("215 Sun radii", "one") - 1) < 1e-3);
+  assert.ok(Math.abs(au("100", "one") - 0.4651) < 1e-3, "a bare number in the host's radii");
+  assert.ok(Math.abs(au("8.32 light minutes") - 1) < 1e-3, "light time reads anywhere a length does");
+  assert.ok(Math.abs(au("10", "min") - 1.2023) < 1e-3, "a bare number in the light minutes on screen");
+});
+
+test("a scene subject's host for the seen-from readings", () => {
+  const scene = {
+    subjects: [
+      { address: "s", kind: "star", label: "Kestrel", facts: [{ field: "mass_sun", value: 0.82, unit: "M☉" }] },
+      { address: "p", kind: "planet", label: "Tarn", parent: "s", orbit: { a_au: 0.52 }, facts: [{ field: "radius_earth", value: 0.95, unit: "R⊕" }, { field: "eccentricity", value: 0.04 }] },
+      { address: "m", kind: "moon", label: "Hasp", parent: "p", orbit: { a_au: 0.002754 }, facts: [{ field: "eccentricity", value: 0.003 }] },
+    ],
+  };
+  const hasp = hostView(scene, scene.subjects[2]!)!;
+  assert.equal(hasp.name, "Tarn");
+  assert.ok(Math.abs(hasp.radius_m! - 0.95 * constant("R_earth_equatorial")) < 1);
+  assert.equal(hasp.e, 0.003);
+  const tarn = hostView(scene, scene.subjects[1]!)!;
+  assert.equal(tarn.name, "Kestrel");
+  assert.equal(tarn.radius_m, undefined, "a star with no radius in the scene");
+  assert.equal(hostView(scene, scene.subjects[0]!), undefined, "the primary has no host");
+  // A pericentre is one distance: its host is given no eccentricity.
+  const peri = sayFact({ field: "peri_au", value: 0.9833, unit: "AU" }, "planet", { choices: { "length|planet.orbit": "host_sky" }, host: SUN_FROM_EARTH });
+  assert.equal(peri?.text, "Sun 32.5′ wide");
+});
