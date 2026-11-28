@@ -139,6 +139,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/true-surface.md` | Build plumes, frosts and hot glow (was "... and small bodies") | third V3 audit items 4, 5, 6, 10: plumes, coloured frosts, hot glow, small bodies and comets, lava tube openings |
 | `status/small-bodies.md` | Build asteroids and rings up close (took small bodies from the plumes thread) | SB: belt and ring members resolved up close, notable bodies (a shattered world's core), small body kinds for the Add list, comets whole (takes VP-P3), VP-R1 to VP-R5 |
 | `status/coorbital.md` | Add co-orbital asteroids as general physics | CO: Trojans at L4 and L5 for any world round any star (stability, width, capture in migrations, survival against neighbours) |
+| `status/shade.md` | "Cool worlds that sit in shadow" (opened 28 Nov 2026) | SH: starlight taken by what passes between a world and its star (a planet's shadow on its moons, a moon's on its planet, rings on the winter hemisphere; megastructures later), read by the climate |
 | `status/surface-timelapse.md` | Build surface time-lapse (R6 part 2 from the renderer) | R6 time-lapse, the drawing side of W-sea2 to W-sea4 |
 | `status/names-and-life.md` | Build names gallery and life board | rest of NM6 (Classes, names gallery), U7 Life board |
 | `status/naming.md` | no live owner (NM design done) | NM |

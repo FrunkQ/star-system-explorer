@@ -392,14 +392,7 @@ fn cycle_two(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let g = grid(cs, c);
     let f = band_land(cs, c);
     let qs: Vec<Vec<f64>> = (0..steps)
-        .map(|k| {
-            let phase = (k as f64 + 0.5) / steps as f64;
-            let decl = declination_deg(c, phase);
-            let near = orbit_at(c, phase).1;
-            lat.iter()
-                .map(|l| insolation(c.flux_w_m2 * near, *l, decl))
-                .collect()
-        })
+        .map(|k| crate::shade::band_sunlight(cs, c, &lat, (k as f64 + 0.5) / steps as f64))
         .collect();
     let q_year: Vec<f64> = (0..n)
         .map(|j| qs.iter().map(|q| q[j]).sum::<f64>() / steps as f64)
@@ -624,14 +617,7 @@ pub fn cycle(cs: &ClimateSettings, c: &Conditions) -> Vec<Season> {
     let n = lat.len();
     let g = grid(cs, c);
     let qs: Vec<Vec<f64>> = (0..steps)
-        .map(|k| {
-            let phase = (k as f64 + 0.5) / steps as f64;
-            let decl = declination_deg(c, phase);
-            let near = orbit_at(c, phase).1;
-            lat.iter()
-                .map(|l| insolation(c.flux_w_m2 * near, *l, decl))
-                .collect()
-        })
+        .map(|k| crate::shade::band_sunlight(cs, c, &lat, (k as f64 + 0.5) / steps as f64))
         .collect();
     let q_year: Vec<f64> = (0..n)
         .map(|j| qs.iter().map(|q| q[j]).sum::<f64>() / steps as f64)

@@ -1454,3 +1454,54 @@ fn a_giants_carry_table_holds_what_moves_its_cloud() {
     );
     assert_eq!(e["code"], "not_a_giant", "{e:.300}");
 }
+
+/// SH1: the catalogued Solar System's shadows reach the climate. Io spends
+/// about 5.3 % of its time in Jupiter's shadow (its eclipse lasts about 2 h
+/// 15 min of 42.5 h; unverified at source until the paper search returns),
+/// and a ring on record round Saturn shades its winter hemisphere.
+#[test]
+fn sol_moons_and_rings_shade_the_climate() {
+    let mut k = open_sol(&[]);
+    let io = world(&mut k, "Io");
+    let s = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":io["address"],"limit":0}),
+    );
+    let c = &s["survey"]["climate"];
+    let sun = &c["sunlight"];
+    let (got, lost) = (
+        sun["arriving_w_m2"].as_f64().unwrap(),
+        sun["shaded_w_m2"].as_f64().unwrap(),
+    );
+    let share = lost / (got + lost);
+    assert!((0.050..0.056).contains(&share), "Io loses {share}: {sun}");
+    // The B ring on record round Saturn (NSSDCA: 91,975 to 117,507 km, tau 1.45).
+    let saturn = world(&mut k, "Saturn");
+    // A giant has no ground to survey: its climate is the weather's.
+    let kept = |k: &mut crate::Kernel| {
+        let c = send(
+            k,
+            serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":saturn["address"]}),
+        );
+        c["data"]["core"]["conditions"]["shade"]["kept"]
+            .as_f64()
+            .unwrap_or(1.0)
+    };
+    let before = kept(&mut k);
+    let ring = format!("{SOL}/belt:90");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"catalogued","source":"test",
+            "edits":[
+                {"address":ring,"field":"body.kind","value":"ring"},
+                {"address":ring,"field":"orbit.host","value":saturn["address"]},
+                {"address":ring,"field":"body.radius_inner","value":91_975e3},
+                {"address":ring,"field":"body.radius_outer","value":117_507e3},
+                {"address":ring,"field":"ring.optical_depth","value":1.45}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let after = kept(&mut k);
+    // Saturn's moons barely dim it; its B ring takes several per cent.
+    assert!(1.0 - before < 0.001, "moons alone take {}", 1.0 - before);
+    assert!(1.0 - after > 0.02, "with the B ring {}", 1.0 - after);
+}

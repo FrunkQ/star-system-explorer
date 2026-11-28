@@ -1,0 +1,199 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.shade",
+ "about": "How much of a world's starlight is taken by what passes in front of it (SH1): a body's disc covering the world's, and a ring's slant path.",
+ "atoms": [
+  {
+   "id": "sse.shade.disc_overlap",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius_ratio",
+     "letter": "k"
+    },
+    {
+     "port": "separation_ratio",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "covered_share",
+     "letter": "f"
+    }
+   ],
+   "checks": [
+    {
+     "port": "radius_ratio",
+     "min": 0,
+     "finite": true,
+     "says": "radius ratio must be zero or more, got {}"
+    },
+    {
+     "port": "separation_ratio",
+     "min": 0,
+     "finite": true,
+     "says": "separation must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Weisstein, E. W., Circle-Circle Intersection, MathWorld (Wolfram Research): the area of the lens two overlapping discs share, A = r^2 acos((d^2 + r^2 - R^2)/(2dr)) + R^2 acos((d^2 + R^2 - r^2)/(2dR)) - 1/2 sqrt((-d+r+R)(d+r-R)(d-r+R)(d+r+R)). Unverified: paper search out until 1 Dec 2026. https://mathworld.wolfram.com/Circle-CircleIntersection.html"
+   ],
+   "shown": "f = A_lens(k, x) / \u03c0",
+   "equation": {
+    "name": "How much of a world's disc a body in front of it covers, seen from its star",
+    "formula": "a = clamp((x^2 + k^2 - 1) / (2 * x * k), -1, 1)\nb = clamp((x^2 + 1 - k^2) / (2 * x), -1, 1)\ns = max((k + 1 - x) * (x + k - 1) * (x - k + 1) * (x + k + 1), 0)\nlens = (k^2 * atan2(sqrt(1 - a^2), a) + atan2(sqrt(1 - b^2), b) - sqrt(s) / 2) / pi\nf = if x >= k + 1 then 0 else if x <= abs(k - 1) then min(k, 1)^2 else lens",
+    "inputs": {
+     "k": {
+      "kind": "shadow.radius_ratio",
+      "unit": "1",
+      "name": "radius of the body in the way over the world's radius"
+     },
+     "x": {
+      "kind": "shadow.separation_ratio",
+      "unit": "1",
+      "name": "distance between their centres across the line to the star, over the world's radius"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "shadow.covered_share",
+      "unit": "1",
+      "name": "share of the world's sunlit disc the body covers"
+     }
+    },
+    "source": {
+     "text": "Weisstein, E. W., Circle-Circle Intersection, MathWorld",
+     "url": "https://mathworld.wolfram.com/Circle-CircleIntersection.html",
+     "where": "equation 14"
+    },
+    "explain": {
+     "curious": "When a moon slips into its planet's shadow, or a moon passes in front of its planet, some of the starlight that would have warmed the world never arrives. How much depends only on how big the two look from the star and how far apart they are.",
+     "science": "The body in the way removes the starlight falling on the part of the world's disc it covers, seen along the line to the star. The covered share is the lens two overlapping circles share, over the world's disc; the star's own size only spreads the shadow into a penumbra and leaves the light removed the same while the shadow stays on the world."
+    },
+    "examples": [
+     {
+      "k": 38.4,
+      "x": 0.0,
+      "f": 1.0
+     },
+     {
+      "k": 38.4,
+      "x": 38.0,
+      "f": 0.7455401762893078
+     },
+     {
+      "k": 0.2727,
+      "x": 0.5,
+      "f": 0.07436529
+     },
+     {
+      "k": 1.0,
+      "x": 1.0,
+      "f": 0.39100221895577075
+     },
+     {
+      "k": 0.2727,
+      "x": 2.0,
+      "f": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.shade.ring_slant",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    },
+    {
+     "port": "sun_elevation_sine",
+     "letter": "mu"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "transmission",
+     "letter": "T"
+    }
+   ],
+   "checks": [
+    {
+     "port": "optical_depth",
+     "min": 0,
+     "finite": true,
+     "says": "optical depth must be zero or more, got {}"
+    },
+    {
+     "port": "sun_elevation_sine",
+     "min": -1,
+     "max": 1,
+     "finite": true,
+     "says": "the sine of the star's height must be between -1 and 1, got {}"
+    }
+   ],
+   "references": [
+    "Brinkman, A. W. and McGregor, J. 1979, Icarus 38, 479: the effect of the ring system on the solar radiation reaching the top of Saturn's atmosphere; the rings' shadow on the winter hemisphere, the light through a ring of normal optical depth tau at sun elevation B falling as exp(-tau / sin B). Unverified: paper search out until 1 Dec 2026. https://ui.adsabs.harvard.edu/abs/1979Icar...38..479B"
+   ],
+   "shown": "T = e^(\u2212\u03c4 / |sin B|)",
+   "equation": {
+    "name": "How much starlight gets through a ring on its slant path",
+    "formula": "T = exp(-tau / abs(mu))",
+    "inputs": {
+     "tau": {
+      "kind": "ring.normal_optical_depth",
+      "unit": "1",
+      "name": "the ring's optical depth looking straight through it"
+     },
+     "mu": {
+      "kind": "shadow.sun_elevation_sine",
+      "unit": "1",
+      "name": "sine of the star's height above the ring's plane"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "shadow.ring_transmission",
+      "unit": "1",
+      "name": "share of the starlight that gets through"
+     }
+    },
+    "source": {
+     "text": "Brinkman, A. W. and McGregor, J. 1979, Icarus 38, 479 (unverified until the paper search returns)",
+     "url": "https://ui.adsabs.harvard.edu/abs/1979Icar...38..479B",
+     "where": "the ring shadow on Saturn's winter hemisphere"
+    },
+    "explain": {
+     "curious": "A ring is a thin sheet of ice and dust. When the star sits low over it, the light crosses the sheet on a long slant and much of it is stopped, so the ring throws a broad shadow across the winter half of its world.",
+     "science": "Extinction through a slab of normal optical depth tau along a ray at elevation B above its plane: the slant optical depth is tau / sin B, so the transmission is exp(-tau / sin B). Light the ring scatters forward or re-emits as heat onto the world is left out (fudge SH-ringshine)."
+    },
+    "examples": [
+     {
+      "tau": 1.45,
+      "mu": 0.45,
+      "T": 0.03986636782372495
+     },
+     {
+      "tau": 0.7,
+      "mu": 0.1,
+      "T": 0.000911881965554517
+     },
+     {
+      "tau": 0.2,
+      "mu": 1.0,
+      "T": 0.8187307530779818
+     },
+     {
+      "tau": 0.0,
+      "mu": 0.3,
+      "T": 1.0
+     }
+    ]
+   }
+  }
+ ]
+}

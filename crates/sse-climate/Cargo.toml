@@ -10,6 +10,8 @@ authors.workspace = true
 sse-core.workspace = true
 sse-pack.workspace = true
 sse-reference.workspace = true
+sse-physics.workspace = true
+sse-flow.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 

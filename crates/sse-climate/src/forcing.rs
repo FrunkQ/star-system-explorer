@@ -28,7 +28,6 @@
 
 use crate::climate::Climate;
 use crate::conditions::Conditions;
-use crate::ebm;
 use crate::settings::ClimateSettings;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -258,16 +257,20 @@ pub fn spin_history(
 }
 
 /// Huybers's summer energy at `lat_deg`: sunlight summed over the days whose
-/// mean insolation is at least `threshold`, J/m².
-pub fn summer_energy(c: &Conditions, lat_deg: f64, threshold: f64, steps: u32) -> f64 {
+/// mean insolation is at least `threshold`, J/m². The sunlight is what
+/// arrives, past any body or ring in the way (SH1).
+pub fn summer_energy(
+    cs: &ClimateSettings,
+    c: &Conditions,
+    lat_deg: f64,
+    threshold: f64,
+    steps: u32,
+) -> f64 {
     let n = steps.max(4);
     let dt = c.year_days.max(1e-6) * sse_core::sheet::DAY / n as f64;
-    let eps = c.obliquity_deg * m::PI / 180.0;
     let mut j = 0.0;
     for k in 0..n {
-        let (lon, f) = ebm::orbit_at(c, (k as f64 + 0.5) / n as f64);
-        let decl = m::asin(m::sin(eps) * m::sin(lon * m::PI / 180.0)) * 180.0 / m::PI;
-        let q = ebm::insolation(c.flux_w_m2 * f, lat_deg, decl);
+        let q = crate::shade::band_sunlight(cs, c, &[lat_deg], (k as f64 + 0.5) / n as f64)[0];
         if q >= threshold {
             j += q * dt;
         }
@@ -316,7 +319,7 @@ pub fn ice_age_model(
     let band = |cc: &Conditions| -> Vec<f64> {
         cl.lat_deg
             .iter()
-            .map(|l| summer_energy(cc, *l, f.summer_threshold_w_m2, f.year_steps))
+            .map(|l| summer_energy(cs, cc, *l, f.summer_threshold_w_m2, f.year_steps))
             .collect()
     };
     let energy_now = band(c);

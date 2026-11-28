@@ -8035,6 +8035,20 @@
         "range": null
       },
       {
+        "description": "a ring's optical depth looking straight through it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ring.normal_optical_depth",
+        "range": null
+      },
+      {
         "description": "mean density of a satellite",
         "dim": [
           -3,
@@ -8049,6 +8063,20 @@
         "range": null
       },
       {
+        "description": "share of a world's sunlit disc a body in front of it covers",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.covered_share",
+        "range": null
+      },
+      {
         "description": "distance behind a world, along its shadow",
         "dim": [
           1,
@@ -8060,6 +8088,62 @@
           0
         ],
         "id": "shadow.distance",
+        "range": null
+      },
+      {
+        "description": "radius of a body in front of a world over the world's own radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.radius_ratio",
+        "range": null
+      },
+      {
+        "description": "share of starlight that gets through a ring on its slant path",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.ring_transmission",
+        "range": null
+      },
+      {
+        "description": "distance between a body's centre and a world's across the line to their star, over the world's radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.separation_ratio",
+        "range": null
+      },
+      {
+        "description": "sine of the star's height above a ring's plane",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.sun_elevation_sine",
         "range": null
       },
       {

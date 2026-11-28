@@ -287,6 +287,8 @@ export function heatCaveats(env: HeatEnvelope, s: HeatStep): HeatCaveat[] {
 /** The climate's sunlight books, W/m² of surface (sse_climate `Sunlight`). */
 export interface Sunlight {
   arriving_w_m2: number;
+  /** SH1: starlight the bodies and rings in the way take before it arrives (absent from an older kernel). */
+  shaded_w_m2?: number;
   absorbed_w_m2: number;
   reflected_w_m2: number;
   bond_albedo: number;

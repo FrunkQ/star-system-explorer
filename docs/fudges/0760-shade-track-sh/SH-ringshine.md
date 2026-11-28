@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| SH-ringshine | `crates/sse-climate/src/shade.rs` `ring_kept` | A ring only takes starlight away from its world: the light its grains scatter forward or reflect onto the night and winter side, and the heat they glow with, is left out, so a ringed world's winter is a little too dark and cold | No block for a ring's scattered and thermal light onto its planet yet; the shadow is the larger term where the rings are dense | A ringshine block from the ring's albedo, phase function and temperature (Brinkman and McGregor 1979 also give the diffuse part) | Open: loop to close with SH2 |

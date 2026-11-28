@@ -231,6 +231,9 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
             ));
         }
     }
+    if let Some(w) = crate::shade::why(c) {
+        why.push(w);
+    }
     if c.retrograde() {
         why.push("It spins backwards, so its winds and storms turn the other way.".into());
     }
@@ -268,8 +271,15 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Sunlight {
     /// Starlight reaching the top of the air, averaged over the sphere and
-    /// the year: S/4 times the year's mean (a/r)², 1/√(1 − e²).
+    /// the year: S/4 times the year's mean (a/r)², 1/√(1 − e²), less what
+    /// the bodies and rings in the way take (`shaded_w_m2`).
     pub arriving_w_m2: f64,
+    /// SH1: starlight the bodies and rings between the world and its star
+    /// take before it arrives (a planet's shadow on its moon, a ring's on
+    /// its winter hemisphere).
+    /// Left out when nothing is in the way.
+    #[serde(default, skip_serializing_if = "nothing_shaded")]
+    pub shaded_w_m2: f64,
     /// Absorbed: the annual season's band values, weighted by area.
     pub absorbed_w_m2: f64,
     /// Arriving less absorbed.
@@ -283,12 +293,17 @@ pub struct Sunlight {
     pub emitted_w_m2: f64,
 }
 
+fn nothing_shaded(x: &f64) -> bool {
+    *x == 0.0
+}
+
 impl Climate {
     /// The sunlight budget of this climate (see [`Sunlight`]).
     pub fn sunlight(&self) -> Sunlight {
         let c = &self.conditions;
         let e = c.eccentricity.clamp(0.0, 0.95);
-        let arriving = c.flux_w_m2 / 4.0 / m::sqrt(1.0 - e * e);
+        let open = c.flux_w_m2 / 4.0 / m::sqrt(1.0 - e * e);
+        let arriving = open * c.shade.kept_share();
         let (mut num, mut den) = (0.0, 0.0);
         for (i, lat) in self.annual.lat_deg.iter().enumerate() {
             let w = m::cos(lat * m::PI / 180.0);
@@ -303,6 +318,7 @@ impl Climate {
         let reflected = (arriving - absorbed).max(0.0);
         Sunlight {
             arriving_w_m2: arriving,
+            shaded_w_m2: open - arriving,
             absorbed_w_m2: absorbed,
             reflected_w_m2: reflected,
             bond_albedo: if arriving > 0.0 {
