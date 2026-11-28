@@ -61,6 +61,8 @@ try {
     await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) >= 3, null, { timeout: 60000 }).catch(async (e) => {
       throw new Error(`the catalogue ship did not open as parts: ${(await gm.locator("[data-builder-screen]").innerText()).slice(0, 400)} ${errors.join(" | ")} (${e.message})`);
     });
+    // Its tanks hold what the kernel's sheet says (the propellant read lands a moment after the parts).
+    await gm.waitForFunction(() => Number(document.querySelector("[data-builder] [data-dv]")?.textContent?.replace(/[^0-9.]/g, "")) > 0, null, { timeout: 30000 });
     await gm.waitForTimeout(1500);
     await shot("catalogue");
 
@@ -112,8 +114,34 @@ try {
     await Promise.race([b.locator("[data-can-do] li").first().waitFor({ timeout: 30000 }), b.locator("[data-ask-failed]").waitFor({ timeout: 30000 }).then(async () => assert.fail(await b.locator("[data-ask-failed]").innerText()))]);
     await shot("can-do");
 
-    // Example ships: a blank build, then a part starts it.
+    // Example ships assembled from parts (the mock-up's): Kestrel opens as its parts at once; its generic parts have no
+    // mass yet, so its delta-v is said to need them and "What can it do?" waits for them.
     await b.locator(".pop .close").click();
+    await b.locator("[data-example-ships]").click();
+    await b.locator('[data-example-ship="kestrel"]').click();
+    await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) >= 8);
+    await b.locator("[data-needs-mass]").first().waitFor();
+    assert.ok(await b.locator("[data-what-can-it-do]").isDisabled(), "no verdicts from masses that are not known");
+    await gm.waitForTimeout(1200);
+    await shot("example");
+    // Its tank's wall is weighed by the kernel's thin-wall flow, and the part says so (CM14c part 3).
+    await sheet("part");
+    await b.locator('[data-tab="tree"]').click();
+    await b.locator("[data-tree] button", { hasText: "propellant tank" }).first().click();
+    await b.locator("[data-mass-from]", { hasText: "wall from the thin-wall pressure block" }).waitFor();
+    await shot("tank-mass");
+    await done();
+
+    // Cutaway: Wayfarer's bay and habitat open on this side, and its lander shows inside the bay.
+    await b.locator("[data-example-ships]").click();
+    await b.locator('[data-example-ship="wayfarer"]').click();
+    await b.locator("[data-cutaway]").click();
+    assert.equal(await b.locator("[data-cutaway]").getAttribute("aria-pressed"), "true");
+    await gm.waitForTimeout(1200);
+    await shot("cutaway");
+    await b.locator("[data-cutaway]").click();
+
+    // Example ships: a blank build, then a part starts it.
     await b.locator("[data-example-ships]").click();
     await b.locator('[data-catalogue-ship=""]').click();
     const blank = gm.locator("[data-builder-screen] [data-builder]");

@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -111,7 +111,9 @@
   // at the workspace depth; anything else keeps the scene's own text.
   const cls = $derived(subject ? subjectClass(subject) : "planet");
   // Typing over a figure (edit mode) shows it plainly, as Science does.
-  const said = (f: SceneFact) => sayFact(f, cls, { depth: curious ? "curious" : depth === "curious" ? "science" : depth, choices: ws.unit_choices });
+  // What it orbits, so a size can read as seen from there and an orbit as the host seen from here (design 3C).
+  const host = $derived(subject ? hostView(scene, subject) : undefined);
+  const said = (f: SceneFact) => sayFact(f, cls, { depth: curious ? "curious" : depth === "curious" ? "science" : depth, choices: ws.unit_choices, host });
   // Pressing a unit steps the figure to its next reading, for every body of this class (design 3C).
   const stepUnit = (f: SceneFact) => {
     const s = said(f);
@@ -121,7 +123,7 @@
 
   async function commit(f: SceneFact, text: string): Promise<string | null> {
     if (!subject) return null;
-    const p = parseFact(f, text, said(f)?.unitId);
+    const p = parseFact(f, text, said(f)?.unitId, host);
     if (!p.ok) return p.message;
     // A value read back from the universe goes to its kernel field, in SI; the fixture's own fields take it as typed.
     const e = factEdit(f, p.value);

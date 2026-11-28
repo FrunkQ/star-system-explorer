@@ -128,6 +128,11 @@ test("life's share: the kernel's ledger as a ladder under the sunlight, and the 
 test("caveats follow the world's conditions, never its name", () => {
   const lid = heatCaveats(env(null, { regime_now: "stagnant-lid" }), today(4.5, 1, 0.1)).map((c) => c.id);
   assert.ok(lid.includes("lid-hot"));
+  // Complete books alone do not clear it (HF4b.1 publishes them with no melt); melt made does.
+  const books = { heat_lost: 0.1, heat_conducted: 0.1, heat_erupted: 0, heat_made: 0.05, heat_radiogenic: 0.05, heat_tidal: 0, core_heat: 0.01, core_freezing: 0, core_cooling: 0.01, mantle_cooling: 0.03, lid_cooling: 0.01 };
+  const lidEnv = env(null, { regime_now: "stagnant-lid" });
+  assert.ok(heatCaveats(lidEnv, { ...today(4.5, 1, 0.1), ...books }).some((c) => c.id === "lid-hot"));
+  assert.ok(!heatCaveats(lidEnv, { ...today(4.5, 1, 0.1), ...books, melt_made: 1e-9 }).some((c) => c.id === "lid-hot"));
   const plates = heatCaveats(env(null, { label: "Mars" }), today(4.5, 1, 0.1)).map((c) => c.id);
   assert.ok(!plates.includes("lid-hot"));
   assert.ok(heatCaveats(env(null, { tidal_w_m2: 2 }), today(1, 1, 1)).some((c) => c.id === "tides-one-response"));
