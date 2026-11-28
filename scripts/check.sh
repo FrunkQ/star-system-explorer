@@ -17,6 +17,8 @@ python3 scripts/test-build-sol-catalogues.py --sse target/debug/sse
 python3 scripts/build-base-starters.py --check
 # The Trojan blocks are written by their builder (CO1).
 python3 scripts/build-coorbital-blocks.py --check
+# The shade blocks are written by their builder (SH1).
+python3 scripts/build-shade-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
 python3 scripts/build-base-atlas.py --check

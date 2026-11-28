@@ -1,0 +1,1 @@
+G follows {"block":"sse.shade.ring_slant","reads":[],"uses_it":false}

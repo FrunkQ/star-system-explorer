@@ -540,7 +540,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-flow",
  "sse-pack",
+ "sse-physics",
  "sse-reference",
  "sse-time",
 ]
