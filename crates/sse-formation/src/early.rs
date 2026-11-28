@@ -81,6 +81,9 @@ pub struct WorldStart {
     pub desiccated: bool,
     /// Surface water after outgassing, in Earth oceans.
     pub surface_water_oceans: f64,
+    /// Water the magma ocean left in the mantle's rock, kg (HF7.0b).
+    #[serde(default)]
+    pub mantle_water_kg: f64,
     /// Outgassed CO2, bar on this world.
     pub co2_bar: f64,
     /// Insolation when it formed, Earth units.
@@ -105,7 +108,7 @@ pub struct HandOff {
 
 /// The kinds this stage publishes, each with its unit and reader. Nothing else
 /// publishes them; the base-physics flows take some as inputs and derive the rest.
-pub const HAND_OFF_KINDS: [(&str, &str, &str); 18] = [
+pub const HAND_OFF_KINDS: [(&str, &str, &str); 19] = [
     (
         "body.mass",
         "kg",
@@ -145,6 +148,11 @@ pub const HAND_OFF_KINDS: [(&str, &str, &str); 18] = [
         "climate, surface (S) carbonate cycle",
     ),
     ("early.desiccated", "one", "climate, life (L)"),
+    (
+        "interior.mantle_water",
+        "kg",
+        "surface (S) thermal history: the mantle's starting water",
+    ),
     ("early.insolation", "w_m2", "climate"),
     (
         "interior.redox_iw",
@@ -157,6 +165,45 @@ pub const HAND_OFF_KINDS: [(&str, &str, &str); 18] = [
     ("early.outgas_co2", "one", "climate early air, life (L)"),
     ("early.outgas_ch4", "one", "climate early air, life (L)"),
 ];
+
+/// The magma ocean's water split between its frozen rock and its air, kg
+/// (`sse.formation.mantle_water`, fed the sheet's `mantle-rock` melt rows):
+/// what the mantle keeps, and what the air keeps (none if it escapes).
+fn mantle_water(water: f64, mantle: f64, gravity: f64, area: f64, escapes: bool) -> (f64, f64) {
+    let row = sse_physics::row("mixtures", "mantle-rock").expect("the sheet has mantle-rock");
+    let num = |path: &[&str]| {
+        sse_physics::row_number(&row, path)
+            .unwrap_or_else(|| panic!("mantle-rock {}", path.join(".")))
+    };
+    let kept = num(&["melt", "water_partition"]) + num(&["melt", "trapped_share"]);
+    let law = row
+        .get("melt")
+        .and_then(|x| x.get("water_solubility"))
+        .and_then(|x| x.get("coeffs"))
+        .and_then(|x| x.as_array())
+        .expect("mantle-rock melt.water_solubility");
+    let (a, b) = (
+        law[0].as_f64().expect("solubility a"),
+        law[1].as_f64().expect("solubility b"),
+    );
+    // x = a p^b with p in Pa, quoted at a reference pressure of 1 Pa.
+    let out = sse_physics::run(
+        "sse.formation.mantle_water",
+        &[
+            water,
+            mantle,
+            gravity,
+            area,
+            kept,
+            a,
+            1.0,
+            b,
+            if escapes { 1.0 } else { 0.0 },
+        ],
+    )
+    .expect("sse.formation.mantle_water");
+    (out[0], out[1])
+}
 
 /// Bolometric luminosity of the host in solar units at age `t` Myr.
 fn host_l(fits: &Fits, host: &LifeLine, t: f64) -> f64 {
@@ -206,7 +253,9 @@ fn xuv_fluence(fits: &Fits, host: &LifeLine, a_au: f64, t0: f64, t_myr: f64) -> 
 pub const GIANT_GAS_FRACTION: f64 = 0.5;
 /// Photoevaporation efficiency (Owen and Wu 2017 use about 0.1).
 pub const EFFICIENCY: f64 = 0.1;
-/// Fraction of water and CO2 that stays in a solidifying mantle (Elkins-Tanton 2008: a few to tens of percent).
+/// Fraction of CO2 that stays in a solidifying mantle (Elkins-Tanton 2008: a
+/// few to tens of percent). Water no longer uses it: its share comes from
+/// solubility, `sse.formation.mantle_water` (HF7.0b).
 pub const MANTLE_RETAINED: f64 = 0.3;
 /// Fraction of a rocky world's carbon taken into the core (Dasgupta 2013, Rev.
 /// Mineral. Geochem. 75, 183: most of Earth's carbon may be in the core; sketch).
@@ -286,18 +335,23 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
     };
     let magma_ocean_end = p.formed_myr + mo_years;
     let outgassed = 1.0 - MANTLE_RETAINED;
-    let surface_water_kg = if desiccated {
-        0.0
-    } else {
-        water * M_EARTH_KG * outgassed
-    };
+    let r_m = solid_radius * R_EARTH_M;
+    let grav = G * solids * M_EARTH_KG / (r_m * r_m);
+    // HF7.0b: the water the freezing magma ocean leaves in its rock, by
+    // water's solubility in the melt against the steam above it; inside the
+    // runaway limit the steam escapes as it forms (mantle water design 8B).
+    let (mantle_water_kg, surface_water_kg) = mantle_water(
+        water * M_EARTH_KG,
+        rockmetal * (1.0 - cmf) * M_EARTH_KG,
+        grav,
+        4.0 * m::PI * r_m * r_m,
+        desiccated,
+    );
     // CO2 from the carbon carriers: most carbon follows iron into the core
     // (CARBON_TO_CORE), the rest outgasses as CO2 like the water; column mass
     // times gravity is pressure.
     let carbon = g(Group::Carbon) + g(Group::Co2) * (12.0 / 44.0) + g(Group::Co) * (12.0 / 28.0);
     let co2_kg = carbon * M_EARTH_KG * (1.0 - CARBON_TO_CORE) * outgassed * (44.0 / 12.0);
-    let r_m = solid_radius * R_EARTH_M;
-    let grav = G * solids * M_EARTH_KG / (r_m * r_m);
     let co2_pa = co2_kg * grav / (4.0 * m::PI * r_m * r_m);
     // F-redox: how oxidised the mantle is (the iron the core did not take,
     // less what free carbon smelts back to metal), and the outgassed H and
@@ -347,6 +401,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         h("atmosphere.h2_envelope_fraction", fenv),
         h("early.magma_ocean_end", magma_ocean_end * MYR_S),
         h("early.surface_water", surface_water_kg),
+        h("interior.mantle_water", mantle_water_kg),
         h("early.co2_partial_pressure", co2_pa),
         h("early.desiccated", if desiccated { 1.0 } else { 0.0 }),
         h("early.insolation", flux * sse_core::sheet::S_SUN),
@@ -369,6 +424,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         magma_ocean_end_myr: magma_ocean_end,
         desiccated,
         surface_water_oceans: surface_water_kg / EARTH_OCEAN_KG,
+        mantle_water_kg,
         co2_bar: co2_pa / 1.0e5,
         early_insolation: flux,
         redox_iw,

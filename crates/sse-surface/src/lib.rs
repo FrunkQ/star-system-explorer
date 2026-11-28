@@ -482,6 +482,9 @@ fn start_of(b: &Body) -> WorldStart {
         magma_ocean_end_myr: b.magma_end_myr,
         desiccated: false,
         surface_water_oceans: b.oceans,
+        // A world from facts has no formation ledger for its mantle's water
+        // yet (HF7.1 reads one from catalogue values).
+        mantle_water_kg: 0.0,
         co2_bar: 0.0,
         early_insolation: 1.0,
         // A world from facts has no formation ledger: its mantle's redox

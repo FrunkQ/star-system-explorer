@@ -16112,6 +16112,30 @@
        "src": "miller2014",
        "check": "unverified",
        "note": "k = d^2 phi^n / C"
+      },
+      "water_partition": {
+       "v": 0.01,
+       "unit": "1",
+       "src": "hirth-kohlstedt1996",
+       "check": "unverified",
+       "note": "water in the minerals over water in the melt they grew from"
+      },
+      "trapped_share": {
+       "v": 0.01,
+       "unit": "1",
+       "src": "elkins-tanton2008",
+       "check": "unverified",
+       "note": "melt left between grains when a magma ocean's rock locks up"
+      },
+      "water_solubility": {
+       "fit": "x = a p^b, x mass fraction of water in the melt, p water vapour pressure in Pa",
+       "coeffs": [
+        6.8e-08,
+        0.7
+       ],
+       "src": "lebrun2013",
+       "check": "unverified",
+       "note": "after Carroll and Holloway 1994; basaltic to peridotitic melt"
       }
      },
      "thermal": {
@@ -20249,6 +20273,12 @@
      "url": "https://www.npsg.uwaterloo.ca/data/sand.php"
     },
     {
+     "id": "elkins-tanton2008",
+     "text": "Elkins-Tanton, L. T. 2008, Earth and Planetary Science Letters 271, 181: linked magma ocean solidification and atmospheric growth for Earth and Mars (melt trapped in the freezing rock, volatiles kept)",
+     "status": "unverified",
+     "doi": "10.1016/j.epsl.2008.03.062"
+    },
+    {
      "id": "evonik-h2o2",
      "text": "Evonik Active Oxygens, hydrogen peroxide physico-chemical properties (manufacturer's table): 100% density 1.450 g/ml at 20 C, boiling point 150 C at 1013 mbar",
      "status": "unverified",
@@ -20351,6 +20381,12 @@
      "text": "Hirschmann, M. M. 2000, Geochemistry, Geophysics, Geosystems 1, 1042: mantle solidus, experimental constraints and the effects of peridotite composition (dry peridotite solidus fit, 0 to 10 GPa)",
      "status": "unverified",
      "doi": "10.1029/2000GC000070"
+    },
+    {
+     "id": "hirth-kohlstedt1996",
+     "text": "Hirth, G. and Kohlstedt, D. L. 1996, Earth and Planetary Science Letters 144, 93: water in the oceanic upper mantle, implications for rheology, melt extraction and the evolution of the lithosphere (water partition between minerals and melt)",
+     "status": "unverified",
+     "doi": "10.1016/0012-821X(96)00154-9"
     },
     {
      "id": "hirth-kohlstedt2003",
@@ -20537,6 +20573,12 @@
      "text": "Leachman, J. W., Jacobsen, R. T., Penoncello, S. G. and Lemmon, E. W. 2009, J. Phys. Chem. Ref. Data 38, 721: fundamental equations of state for parahydrogen, normal hydrogen and orthohydrogen",
      "status": "unverified",
      "doi": "10.1063/1.3160306"
+    },
+    {
+     "id": "lebrun2013",
+     "text": "Lebrun, T. et al. 2013, Journal of Geophysical Research: Planets 118, 1155: thermal evolution of an early magma ocean in interaction with the atmosphere (water solubility in magma, after Carroll and Holloway 1994)",
+     "status": "unverified",
+     "doi": "10.1002/jgre.20068"
     },
     {
      "id": "lemmon-jacobsen2004",
