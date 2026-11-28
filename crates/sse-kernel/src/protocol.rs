@@ -2507,6 +2507,24 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         satellite_paths: Option<bool>,
+        /// GZ15b: the galaxies' light (default true). False lists every
+        /// galaxy in reach nearest first with its place, drift, type and
+        /// masses only: no magnitudes, colours or dust, and no `limit_mag`
+        /// cut. The coarse picture of Galaxies nearby.
+        #[serde(default)]
+        #[ts(optional)]
+        galaxy_light: Option<bool>,
+        /// GZ15b: galaxies in haloes lighter than this (solar masses) are
+        /// left out before they are grown (default none).
+        #[serde(default)]
+        #[ts(optional)]
+        min_halo_msun: Option<f64>,
+        /// GZ15b: list galaxies out to this distance from home (Mpc), at
+        /// most the sky's own reach (the default). Fewer halo cells are
+        /// read, which is most of a first read's cost.
+        #[serde(default)]
+        #[ts(optional)]
+        galaxy_reach_mpc: Option<f64>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
