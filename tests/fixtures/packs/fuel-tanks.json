@@ -1,0 +1,47 @@
+{
+ "format": "sse.pack/1",
+ "id": "test.fuel-tanks",
+ "version": "0.1.0",
+ "kind": [
+  "game-system"
+ ],
+ "kernel_range": "^0.1",
+ "licence": "Apache-2.0",
+ "provides": {
+  "other": {
+   "about": "Test fixture (CM3): the base manifest's two fuel kept kinds, frozen here so the compound area's golden does not move when the manifest grows.",
+   "record": {
+    "kept": [
+     {
+      "id": "fuel.propellant_t",
+      "shape": "number",
+      "range": [
+       0.0,
+       1000000000000000.0
+      ],
+      "unit": "t",
+      "tier": "scanned",
+      "writers": [
+       "gm"
+      ],
+      "describes": "reaction mass in this ship's tanks now, tonnes; full (its own wet less dry mass) when never set"
+     },
+     {
+      "id": "fuel.jump_t",
+      "shape": "number",
+      "range": [
+       0.0,
+       1000000000000000.0
+      ],
+      "unit": "t",
+      "tier": "scanned",
+      "writers": [
+       "gm"
+      ],
+      "describes": "jump fuel in this ship's tanks now, tonnes (a pack's FTL drive); full when never set"
+     }
+    ]
+   }
+  }
+ }
+}

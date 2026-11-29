@@ -16,6 +16,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+#[cfg(test)]
+mod budget_tests;
+mod budgets;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -7318,6 +7321,31 @@ impl Kernel {
                     event_id: d.event.hex(),
                     state_hash: latest_hash(&u.chronicle),
                 }
+            }
+            Request::TransferPropellant {
+                from,
+                to,
+                t,
+                tank,
+                writer,
+                reason,
+                at_s,
+            } => {
+                let reg = self.observe.record.clone();
+                let u = self.universe()?;
+                let a = in_universe(&u.root, &from)?;
+                let b = in_universe(&u.root, &to)?;
+                budgets::transfer_propellant(
+                    u,
+                    &reg,
+                    &a,
+                    &b,
+                    t,
+                    tank.as_deref(),
+                    writer,
+                    reason,
+                    at_s,
+                )?
             }
             Request::Sift {
                 sifters,
