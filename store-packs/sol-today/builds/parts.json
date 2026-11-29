@@ -1,0 +1,2628 @@
+{
+ "about": "Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses are not given yet: a part with none shows 'needs part masses'.",
+ "sources": {
+  "nasa-iss-ref": "NASA, International Space Station reference guide and assembly pages, https://www.nasa.gov/international-space-station/ (unverified until the 1 Dec paper search)",
+  "roscosmos-iss": "Roscosmos and NASA mission pages for the Russian segment (unverified)",
+  "esa-iss": "ESA, https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/International_Space_Station (unverified)",
+  "jaxa-iss": "JAXA, https://iss.jaxa.jp/en/kibo/ (unverified)",
+  "nasa-iss-atcs": "NASA ISS active thermal control system description (unverified)"
+ },
+ "parts": [
+  {
+   "id": "iss-zarya",
+   "name": "Zarya (FGB)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      12.6,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      10.71,
+      0.0,
+      -2.05
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 12.6,
+    "radius_m": 2.05
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 1998,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-pma",
+   "name": "pressurized mating adapter",
+   "kind": "node",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      1.86,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.86,
+    "radius_m": 0.95,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      0.8
+     ]
+    ]
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 1998,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-unity",
+   "name": "Unity (Node 1)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      5.47,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.735,
+      0.0,
+      2.285
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "port2",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.735,
+      2.285,
+      0.0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.735,
+      0.0,
+      -2.285
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "port4",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.735,
+      -2.285,
+      0.0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 5.47,
+    "radius_m": 2.285
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 1998,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-zvezda",
+   "name": "Zvezda service module",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      13.1,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      12.183,
+      0.0,
+      1.2865
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      12.183,
+      0.0,
+      -1.2865
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 13.1,
+    "radius_m": 2.075,
+    "profile": [
+     [
+      0,
+      0.5
+     ],
+     [
+      0.1,
+      0.5
+     ],
+     [
+      0.13,
+      1
+     ],
+     [
+      0.5,
+      1
+     ],
+     [
+      0.53,
+      0.7
+     ],
+     [
+      0.84,
+      0.7
+     ],
+     [
+      0.86,
+      0.62
+     ],
+     [
+      1,
+      0.62
+     ]
+    ]
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2000,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "13.1 m long, 4.15 m across at its widest; the working compartment's steps estimated from photographs"
+  },
+  {
+   "id": "iss-z1",
+   "name": "Z1 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.2,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      4.9,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.2,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 4.9,
+    "radius_m": 2.1
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2000,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-p6",
+   "name": "P6 truss with arrays",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.7,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2000,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-destiny",
+   "name": "Destiny laboratory",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      8.53,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      4.265,
+      0.0,
+      2.135
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 8.53,
+    "radius_m": 2.135
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2001,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-quest",
+   "name": "Quest airlock",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 5.5,
+    "radius_m": 2.0,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.55,
+      1
+     ],
+     [
+      0.6,
+      0.6
+     ],
+     [
+      1,
+      0.6
+     ]
+    ]
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2001,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "5.5 m long, 4 m across the equipment lock; the crew lock's narrower can estimated; its outer hatch is for spacewalks, not a docking port"
+  },
+  {
+   "id": "iss-pirs",
+   "name": "Pirs docking compartment",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      4.91,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 4.91,
+    "radius_m": 1.275
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2001,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-s0",
+   "name": "S0 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.4,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.4,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2002,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-s1",
+   "name": "S1 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.7,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2002,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-p1",
+   "name": "P1 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.7,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2002,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-p34",
+   "name": "P3/P4 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.7,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2006,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-p5",
+   "name": "P5 spacer",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      3.4,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 3.4,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2006,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-s34",
+   "name": "S3/S4 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.7,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2007,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-s5",
+   "name": "S5 spacer",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      3.4,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 3.4,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2007,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-s6",
+   "name": "S6 truss",
+   "kind": "truss",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      13.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 4.6,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "truss",
+    "length_m": 13.7,
+    "radius_m": 2.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2009,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-harmony",
+   "name": "Harmony (Node 2)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      7.2,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.6,
+      0.0,
+      2.2
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "port2",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.6,
+      2.2,
+      0.0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.6,
+      0.0,
+      -2.2
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "port4",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.6,
+      -2.2,
+      0.0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 7.2,
+    "radius_m": 2.2
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2007,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-columbus",
+   "name": "Columbus laboratory",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 6.9,
+    "radius_m": 2.25
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2008,
+   "year_src": "first flight",
+   "credit": "esa-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-elm-ps",
+   "name": "Kibo logistics module (ELM-PS)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 4.2,
+    "radius_m": 2.2
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2008,
+   "year_src": "first flight",
+   "credit": "jaxa-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-jem-pm",
+   "name": "Kibo pressurized module",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      11.2,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.24,
+      0.0,
+      2.2
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 11.2,
+    "radius_m": 2.2
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2008,
+   "year_src": "first flight",
+   "credit": "jaxa-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-jef",
+   "name": "Kibo exposed facility",
+   "kind": "pod",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 5.0,
+    "radius_m": 2.0
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2009,
+   "year_src": "first flight",
+   "credit": "jaxa-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-poisk",
+   "name": "Poisk (MRM-2)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      4.04,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 4.04,
+    "radius_m": 1.275
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2009,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-tranquility",
+   "name": "Tranquility (Node 3)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      6.7,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port2",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.35,
+      2.24,
+      0.0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.35,
+      0.0,
+      -2.24
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "port4",
+     "place": "port",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      3.35,
+      -2.24,
+      0.0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 6.7,
+    "radius_m": 2.24
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2010,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-cupola",
+   "name": "Cupola",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.5,
+    "radius_m": 1.475,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.6,
+      1
+     ],
+     [
+      1,
+      0.55
+     ]
+    ],
+    "sides": 7
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2010,
+   "year_src": "first flight",
+   "credit": "esa-iss",
+   "check": "unverified",
+   "size_src": "1.5 m high and 2.95 m across; seven windows, so seven sides"
+  },
+  {
+   "id": "iss-rassvet",
+   "name": "Rassvet (MRM-1)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      6.0,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 6.0,
+    "radius_m": 1.175
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2010,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-leonardo",
+   "name": "Leonardo (PMM)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 6.4,
+    "radius_m": 2.285
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2011,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-beam",
+   "name": "BEAM expandable module",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 4.0,
+    "radius_m": 1.6,
+    "profile": [
+     [
+      0,
+      0.7
+     ],
+     [
+      0.15,
+      1
+     ],
+     [
+      0.85,
+      1
+     ],
+     [
+      1,
+      0.7
+     ]
+    ]
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2016,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "4.0 m long and 3.2 m across expanded (2.16 m by 2.36 m packed)"
+  },
+  {
+   "id": "iss-ida",
+   "name": "international docking adapter",
+   "kind": "node",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      1.1,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 1.1,
+    "radius_m": 1.2,
+    "look": "port"
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2016,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-bishop",
+   "name": "Bishop airlock",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 1.27,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 2.0,
+    "radius_m": 1.05,
+    "profile": [
+     [
+      0,
+      1
+     ],
+     [
+      0.6,
+      1
+     ],
+     [
+      1,
+      0.5
+     ]
+    ]
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2020,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "about 2 m long and 2.1 m across; read from photographs"
+  },
+  {
+   "id": "iss-nauka",
+   "name": "Nauka (MLM)",
+   "kind": "habitat",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      13.12,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 13.12,
+    "radius_m": 2.125,
+    "profile": [
+     [
+      0,
+      0.55
+     ],
+     [
+      0.08,
+      0.55
+     ],
+     [
+      0.12,
+      1
+     ],
+     [
+      1,
+      1
+     ]
+    ]
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2021,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "length and diameter as the agency gives them"
+  },
+  {
+   "id": "iss-prichal",
+   "name": "Prichal node",
+   "kind": "node",
+   "alone": false,
+   "figures": {},
+   "points": [
+    {
+     "id": "front",
+     "place": "front",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      4.91,
+      0,
+      0
+     ],
+     "facing": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "behind",
+     "place": "behind",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "facing": [
+      -1,
+      0,
+      0
+     ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      0.0,
+      1.65
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "port2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      1.65,
+      0.0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      0.0,
+      -1.65
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "port4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      -1.65,
+      0.0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "lathe",
+    "length_m": 4.91,
+    "radius_m": 1.65
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2021,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "a ball node with six ports: one on Nauka, five free; drawn as a short can"
+  },
+  {
+   "id": "iss-saw",
+   "name": "ISS solar array wing",
+   "kind": "solar",
+   "alone": false,
+   "figures": {
+    "area_m2": {
+     "v": 394.4,
+     "unit": "m2",
+     "src": "geometry",
+     "mark": "derived",
+     "why": "length times span, one face"
+    }
+   },
+   "points": [
+    {
+     "id": "root",
+     "place": "hull",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      5.8,
+      0,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "panel",
+    "length_m": 11.6,
+    "radius_m": 0.05,
+    "span_m": 34.0
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2000,
+   "year_src": "first flight",
+   "credit": "nasa-iss-ref",
+   "check": "unverified",
+   "size_src": "each wing 34 m long and 11.6 m wide (two blankets either side of a mast)"
+  },
+  {
+   "id": "iss-radiator",
+   "name": "ISS heat rejection radiator",
+   "kind": "radiator",
+   "alone": false,
+   "figures": {
+    "area_m2": {
+     "v": 237.66,
+     "unit": "m2",
+     "src": "geometry",
+     "mark": "derived",
+     "why": "length times span, one face"
+    }
+   },
+   "points": [
+    {
+     "id": "root",
+     "place": "hull",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      5.1,
+      0,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "panel",
+    "length_m": 10.2,
+    "radius_m": 0.05,
+    "span_m": 23.3
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2002,
+   "year_src": "first flight",
+   "credit": "nasa-iss-atcs",
+   "check": "unverified",
+   "size_src": "three radiators side by side, each 23.3 m by 3.4 m deployed"
+  },
+  {
+   "id": "iss-zarya-wing",
+   "name": "Zarya solar array",
+   "kind": "solar",
+   "alone": false,
+   "figures": {
+    "area_m2": {
+     "v": 35.74,
+     "unit": "m2",
+     "src": "geometry",
+     "mark": "derived",
+     "why": "length times span, one face"
+    }
+   },
+   "points": [
+    {
+     "id": "root",
+     "place": "hull",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.675,
+      0,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "panel",
+    "length_m": 3.35,
+    "radius_m": 0.05,
+    "span_m": 10.67
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 1998,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "10.67 m by 3.35 m each"
+  },
+  {
+   "id": "iss-zvezda-wing",
+   "name": "Zvezda solar array",
+   "kind": "solar",
+   "alone": false,
+   "figures": {
+    "area_m2": {
+     "v": 46.9,
+     "unit": "m2",
+     "src": "geometry",
+     "mark": "derived",
+     "why": "length times span, one face"
+    }
+   },
+   "points": [
+    {
+     "id": "root",
+     "place": "hull",
+     "size_m": 0.8,
+     "lines": [
+      "power"
+     ],
+     "at": [
+      1.675,
+      0,
+      0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
+    }
+   ],
+   "shape": {
+    "hint": "panel",
+    "length_m": 3.35,
+    "radius_m": 0.05,
+    "span_m": 14.0
+   },
+   "scale": {
+    "law": "fixed",
+    "stretch": false,
+    "widen": false,
+    "src": "real hardware comes in the size it flew"
+   },
+   "year": 2000,
+   "year_src": "first flight",
+   "credit": "roscosmos-iss",
+   "check": "unverified",
+   "size_src": "29.7 m tip to tip across both wings"
+  }
+ ]
+}

@@ -417,3 +417,98 @@ fn mounts_work_on_the_ground() {
         "construct_mounted"
     );
 }
+
+/// Ports where a build says they are (29 Nov 2026, track HC): `at_m` and
+/// `facing` ride along on the port, read back by `port_frame` with the
+/// facing made unit length; a mount needs neither, and one written badly is
+/// noted, not refused.
+#[test]
+fn a_port_says_where_it_is_and_which_way_it_faces() {
+    let mut k = kernel();
+    let station = make(
+        &mut k,
+        "Station",
+        json!({"construct.mass_kg": 400000.0,
+        "port.ida3.place": "hull", "port.ida3.size_m": 1.2, "port.ida3.lines": ["air","people","power"],
+        "port.ida3.at_m": [45.16, 0.0, 5.16], "port.ida3.facing": [0.0, 0.0, 2.0], "port.ida3.part": "ida3",
+        "port.aft.place": "behind", "port.aft.size_m": 0.8, "port.aft.at_m": [0.0, 0.0]}),
+    );
+    let row = {
+        let u = k.universe().ok().unwrap();
+        let st = u
+            .chronicle
+            .state_at(sse_chronicle::UniverseTime::seconds(200));
+        let a: sse_core::Address = station.parse().unwrap();
+        st.facts[&a].clone()
+    };
+    let f = sse_trigger::mount::port_frame(&row, "ida3")
+        .unwrap()
+        .unwrap();
+    assert_eq!(f.at_m, [45.16, 0.0, 5.16]);
+    assert_eq!(f.facing, [0.0, 0.0, 1.0]);
+    assert!(sse_trigger::mount::port_frame(&row, "aft").is_err());
+    assert_eq!(sse_trigger::mount::port_frame(&row, "none").unwrap(), None);
+    let ship = make(
+        &mut k,
+        "Visitor",
+        json!({"construct.mass_kg": 12000.0, "port.nose.size_m": 1.2}),
+    );
+    let r = mount(
+        &mut k,
+        &ship,
+        &station,
+        "hull",
+        json!({"port":"ida3","own_port":"nose"}),
+        300,
+    );
+    assert_eq!(r["type"], "construct_mounted", "{r}");
+    assert_eq!(r["notes"], json!([]), "{r}");
+    let probe = make(&mut k, "Probe", json!({"construct.mass_kg": 7000.0}));
+    let r = mount(
+        &mut k,
+        &probe,
+        &station,
+        "behind",
+        json!({"port":"aft"}),
+        300,
+    );
+    assert_eq!(r["type"], "construct_mounted", "{r}");
+    let notes = r["notes"].to_string();
+    assert!(notes.contains("at_m is not three numbers"), "{r}");
+    // A build kept again without a port clears it: facts set to nothing are no port.
+    let set = |v: [Value; 2]| -> Vec<Value> {
+        ["place", "size_m"]
+            .iter()
+            .zip(v)
+            .map(
+                |(f, v)| json!({"address": station, "field": format!("port.gone.{f}"), "value": v}),
+            )
+            .collect()
+    };
+    let r = send(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":240,"edits":set([json!("hull"), json!(1.2)])}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let r = send(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":250,"edits":set([Value::Null, Value::Null])}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let other = make(&mut k, "Other", json!({"construct.mass_kg": 5000.0}));
+    let r2 = mount(
+        &mut k,
+        &other,
+        &station,
+        "hull",
+        json!({"port":"gone"}),
+        300,
+    );
+    assert!(
+        r2["message"]
+            .as_str()
+            .unwrap_or("")
+            .contains("has no port \"gone\""),
+        "{r} {r2}"
+    );
+}

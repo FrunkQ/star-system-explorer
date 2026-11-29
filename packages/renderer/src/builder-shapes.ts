@@ -3,7 +3,7 @@
 // ends, a habitat is a ribbed can with windows, an engine is a bell, a truss is a lattice, a panel is a flat wing
 // reaching out from where it clips on, a dish is a bowl on a stalk. Geometry only: the sizes are the part's (its
 // palette entry stretched by the recipe), the looks are the style's skin, and nothing here works out a figure.
-import { BoxGeometry, type BufferGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, TorusGeometry, Vector2 } from "three";
+import { BoxGeometry, type BufferGeometry, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, TorusGeometry, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { PlacedPart } from "./ship-build.ts";
 import type { Surface } from "./ship-mesh.ts";
@@ -47,8 +47,20 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     }
     add(lathe(pts, seg), finish);
   };
+  // The radius at a point along (x from -L/2): the profile's, so bands sit on a taper or a nose cone.
+  const radiusAt = (x: number) => {
+    const prof = s.profile && s.profile.length > 1 ? s.profile : null;
+    if (!prof) return R;
+    const a = (x + L / 2) / L;
+    for (let i = 1; i < prof.length; i++) {
+      const [a0, r0] = prof[i - 1]!;
+      const [a1, r1] = prof[i]!;
+      if (a <= a1) return R * (a1 > a0 ? r0 + ((r1 - r0) * (a - a0)) / (a1 - a0) : r1);
+    }
+    return R * prof[prof.length - 1]![1];
+  };
   const bands = (xs: number[], finish: Finish) => {
-    const gs = xs.map((x) => new TorusGeometry(R * 1.005, Math.max(0.03, R * 0.025), 6, seg).rotateY(Math.PI / 2).translate(x, 0, 0));
+    const gs = xs.map((x) => new TorusGeometry(radiusAt(x) * 1.005, Math.max(0.03, R * 0.025), 6, seg).rotateY(Math.PI / 2).translate(x, 0, 0));
     if (gs.length) add(merge(gs), finish);
   };
   if (s.look === "capsule") {
@@ -57,6 +69,23 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     add(lathe([V2(0, -L / 2), ...prof.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), "hull");
     add(lathe([V2(0, -L / 2 - R * 0.04), V2(R * 1.01, -L / 2 - R * 0.01), V2(R * 1.01, -L / 2 + L * 0.03), V2(0, -L / 2 + L * 0.03)], seg), "dark");
     add(merge([1, -1].map((side) => new BoxGeometry(R * 0.16, R * 0.11, R * 0.04).translate(-0.05 * L, side * R * 0.7, R * 0.2))), "window");
+    return out;
+  }
+  if (q.part.kind === "wing") {
+    // A wing: a slab reaching out (+y) from its root, its chord along the ship, the tip narrowed by its taper and its
+    // leading edge set back by its sweep. Its thickness is twice its radius.
+    const span = s.span_m ?? Math.max(4 * R, L);
+    const g = new BoxGeometry(L, span, Math.max(0.04, 2 * R)).translate(0, span / 2, 0);
+    const pos = g.attributes.position!;
+    const taper = s.taper ?? 1;
+    const back = s.sweep_m ?? 0;
+    for (let i = 0; i < pos.count; i++) {
+      const t = pos.getY(i) / span;
+      // The leading edge (+x) comes back by the sweep towards the tip; the tip's chord is the taper's share.
+      pos.setX(i, pos.getX(i) > 0 ? L / 2 - t * back : -L / 2 + t * (L - back - taper * L));
+    }
+    g.computeVertexNormals();
+    add(g, "shield");
     return out;
   }
   if (s.look === "port") {
@@ -69,7 +98,10 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       domed(R * 0.7, "tanks");
       break;
     case "stage": {
-      domed(R * 0.5, "tanks");
+      // A stage with its own profile (a real stage: flush ends, a taper or a nose cone) follows it; one without has
+      // the mock-up's domed ends.
+      if (s.profile && s.profile.length > 1) add(lathe([V2(0, -L / 2), ...s.profile.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), "tanks");
+      else domed(R * 0.5, "tanks");
       const n = Math.max(1, Math.min(6, Math.round(L / (4 * R))));
       bands(Array.from({ length: n + 1 }, (_, i) => -L / 2 + R * 0.5 + (i * (L - R)) / n), "spine");
       break;
@@ -216,15 +248,21 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
  * the viewer's side (the mock-up's Cutaway), so what they hold shows. */
 export function partShapes(q: PlacedPart, seg: number, o: { cut?: boolean } = {}): ShapePiece[] {
   const L = q.part.shape.length_m;
-  const flat = q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish";
-  const pieces = local(q, seg, o.cut === true);
+  const flat = q.part.kind === "solar" || q.part.kind === "radiator" || q.part.kind === "dish" || q.part.kind === "wing";
+  // A many-sided body (an octagonal probe bus) is drawn with that many sides round.
+  const pieces = local(q, q.part.shape.sides ?? seg, o.cut === true);
+  // A turned part (at a port, flipped, on a turned carrier): its own axes, as columns, set on the shape about its centre.
+  const m = q.m && !q.m.every((v, i) => v === [1, 0, 0, 0, 1, 0, 0, 0, 1][i]) ? q.m : null;
+  const turn = m ? new Matrix4().set(m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, 0, 0, 0, 1) : null;
+  const c = q.c ?? [q.x0 + L / 2, q.y, q.z];
   for (const p of pieces) {
     if (flat) {
       // Reach out along the clock: +y turned onto (sin c, cos c) in (y, z). On the axis a dish faces forward.
-      if (q.part.kind === "dish" && q.built.place !== "hull") p.geometry.rotateZ(-Math.PI / 2);
+      if (q.part.kind === "dish" && q.built.place !== "hull" && q.built.place !== "port") p.geometry.rotateZ(-Math.PI / 2);
       else p.geometry.rotateX(((90 - q.roll_deg) * Math.PI) / 180);
     }
-    p.geometry.translate(q.x0 + L / 2, q.y, q.z);
+    if (turn) p.geometry.applyMatrix4(turn);
+    p.geometry.translate(c[0], c[1], c[2]);
   }
   return pieces;
 }
@@ -235,6 +273,8 @@ export function nameCarrier(placed: readonly PlacedPart[]): PlacedPart | null {
   let score = 0;
   for (const q of placed) {
     if (!["habitat", "tank", "stage", "bay"].includes(q.part.kind)) continue;
+    // The lettering runs along x, so it goes on a part that does.
+    if (q.m && Math.abs(q.m[0]) < 0.99) continue;
     const near = q.y <= 1e-6 ? 1 : 0.4;
     const a = q.part.shape.length_m * q.part.shape.radius_m * (q.part.kind === "habitat" ? 3 : 1) * near;
     if (a > score) (score = a), (best = q);

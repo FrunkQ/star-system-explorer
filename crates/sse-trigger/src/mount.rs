@@ -32,7 +32,15 @@
 //! pack logs already written keep working with no migration.
 //!
 //! Ports are facts `port.<id>.place`, `.size_m` and `.lines` on a
-//! construct; a bay is a part with any of `part.<id>.bay_length_m`,
+//! construct, and where a build says so `.at_m` (three numbers, metres in
+//! the construct's own frame: x forward from its stern, y to starboard,
+//! z up), `.facing` (three numbers, the way out of the port) and `.part`
+//! (the build's part it is on). A kept build writes each free port so; a
+//! station's ports on a date come from its assembly that date. Where it
+//! is and which way it faces are for a docking to read with the two
+//! ships' attitudes ([`port_frame`]); a mount does not need them, and a
+//! malformed one is noted, never refused. A port whose facts are all set
+//! to nothing (a build kept again without it) is no port; a bay is a part with any of `part.<id>.bay_length_m`,
 //! `bay_radius_m`, `bay_door_m`, `bay_holds_kg`. A carried construct's own
 //! size, when known, is `construct.length_m` and `construct.radius_m`.
 //! Where a size or a capacity is not known the mount is made and a note
@@ -67,6 +75,18 @@ pub const ALL: [&str; 11] = [
     ON, PLACE, PORT, OWN_PORT, BAY, ALONG, CLOCK, STAND_OFF, BOND, LINES, PUSH,
 ];
 pub const PORTS: &str = "port.";
+/// A port's position, its facing and the part it is on (`port.<id>.at_m` and so on).
+pub const PORT_AT: &str = "at_m";
+pub const PORT_FACING: &str = "facing";
+pub const PORT_PART: &str = "part";
+
+/// Where a port is on its construct and which way it faces (unit length),
+/// in the construct's own frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PortFrame {
+    pub at_m: [f64; 3],
+    pub facing: [f64; 3],
+}
 pub const LENGTH: &str = "construct.length_m";
 pub const RADIUS: &str = "construct.radius_m";
 
@@ -439,15 +459,57 @@ fn port(row: &BTreeMap<String, Value>, id: &str) -> Option<BTreeMap<String, Valu
     let p = format!("{PORTS}{id}.");
     let fs: BTreeMap<String, Value> = row
         .iter()
+        .filter(|(_, v)| **v != Value::Null)
         .filter_map(|(k, v)| k.strip_prefix(&p).map(|f| (f.to_string(), v.clone())))
         .collect();
     (!fs.is_empty()).then_some(fs)
 }
 
+fn three(v: Option<&Value>, what: &str) -> Result<Option<[f64; 3]>, String> {
+    let Some(v) = v else { return Ok(None) };
+    let Value::Array(xs) = v else {
+        return Err(format!("{what} is not three numbers"));
+    };
+    let ns: Vec<f64> = xs
+        .iter()
+        .filter_map(num)
+        .filter(|x| x.is_finite())
+        .collect();
+    if xs.len() != 3 || ns.len() != 3 {
+        return Err(format!("{what} is not three numbers"));
+    }
+    Ok(Some([ns[0], ns[1], ns[2]]))
+}
+
+/// Port `id`'s position and facing, when its construct gives both. `Ok(None)`
+/// when it gives neither; an error says what is wrong with one given badly
+/// (not three finite numbers, a facing of no length, one without the other).
+pub fn port_frame(row: &BTreeMap<String, Value>, id: &str) -> Result<Option<PortFrame>, String> {
+    let k = |f: &str| format!("{PORTS}{id}.{f}");
+    let at = three(row.get(&k(PORT_AT)), PORT_AT)?;
+    let f = three(row.get(&k(PORT_FACING)), PORT_FACING)?;
+    match (at, f) {
+        (None, None) => Ok(None),
+        (Some(_), None) => Err("at_m is given without a facing".into()),
+        (None, Some(_)) => Err("facing is given without at_m".into()),
+        (Some(at_m), Some(f)) => {
+            let n = (f[0] * f[0] + f[1] * f[1] + f[2] * f[2]).sqrt();
+            if n <= 0.0 {
+                return Err("facing has no length".into());
+            }
+            Ok(Some(PortFrame {
+                at_m,
+                facing: [f[0] / n, f[1] / n, f[2] / n],
+            }))
+        }
+    }
+}
+
 fn port_ids(row: &BTreeMap<String, Value>) -> Vec<String> {
     let mut ids: Vec<String> = row
-        .keys()
-        .filter_map(|k| k.strip_prefix(PORTS))
+        .iter()
+        .filter(|(_, v)| **v != Value::Null)
+        .filter_map(|(k, _)| k.strip_prefix(PORTS))
         .filter_map(|r| r.split('.').next())
         .map(str::to_string)
         .collect();
@@ -642,6 +704,16 @@ pub fn mount(
     } else if let Some(op) = ask.own_port {
         if port(row, op).is_none() {
             return Err(format!("{c} has no port {op:?}"));
+        }
+    }
+    // Where the ports are is the docking's to read; one written badly is said, not refused.
+    for (who, r, p) in [(h, host, ask.port), (c, row, ask.own_port)] {
+        if let Some(p) = p {
+            if let Err(e) = port_frame(r, p) {
+                notes.push(format!(
+                    "{who}'s port {p:?}: {e}, so where it is is not used"
+                ));
+            }
         }
     }
     // On the axis there is one construct at each end, unless ports say where.
