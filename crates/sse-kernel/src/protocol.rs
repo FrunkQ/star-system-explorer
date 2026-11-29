@@ -2287,6 +2287,27 @@ pub enum Request {
         system: Option<String>,
         at_s: i64,
     },
+    /// CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`,
+    /// across mounts that carry a `propellant` line (the two in one
+    /// compound at that second). Moves the kept `fuel.propellant_t` (or
+    /// `fuel.jump_t` with `tank: "jump"`) on both and, where both have one,
+    /// their `construct.mass_kg`. Both tanks must have a kept level: a
+    /// level never set reads "full", which the kernel cannot put a number on.
+    TransferPropellant {
+        from: String,
+        to: String,
+        t: f64,
+        #[serde(default)]
+        #[ts(optional, type = "\"propellant\" | \"jump\"")]
+        tank: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
+        at_s: i64,
+    },
     /// The GM answers a queued intent; yes applies it at `at_s` (default: when it was sent).
     IntentDecide {
         proposal: String,
@@ -3138,6 +3159,7 @@ impl Request {
             Request::JoinConstructs { .. } => "join_constructs",
             Request::MountConstruct { .. } => "mount_construct",
             Request::ReleaseConstruct { .. } => "release_construct",
+            Request::TransferPropellant { .. } => "transfer_propellant",
             Request::Programs { .. } => "programs",
             Request::AttachProgram { .. } => "attach_program",
             Request::DetachProgram { .. } => "detach_program",
@@ -4670,6 +4692,26 @@ pub enum Response {
         logged: Vec<String>,
         event_id: String,
         state_hash: String,
+    },
+    /// `transfer_propellant`: the kept level each side holds after
+    /// (`{address, t}`), the constructs whose mounts it crossed, the whole
+    /// mass moved with it (0 when neither has a `construct.mass_kg`), the
+    /// record changes and the universe event (absent when no mass moved).
+    PropellantTransferred {
+        kind: String,
+        t: f64,
+        #[ts(type = "unknown")]
+        from: serde_json::Value,
+        #[ts(type = "unknown")]
+        to: serde_json::Value,
+        crossed: Vec<String>,
+        mass_kg: f64,
+        change_ids: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
+        state_hash: String,
+        record_hash: String,
     },
     /// `join_constructs`.
     ConstructsJoined {

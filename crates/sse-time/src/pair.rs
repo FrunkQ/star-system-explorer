@@ -273,6 +273,10 @@ pub struct PairLine {
     pub references: Vec<Reference>,
 }
 
+/// BX3: the share of its mass a driven dwarf is probed at to read how its
+/// radius follows its mass from the star model.
+const DRIVEN_PROBE: f64 = 0.99;
+
 const G_AU: f64 = 4.0 * m::PI * m::PI; // au³ per solar mass per year², by Kepler's law in these units
 
 pub(crate) fn msun_kg() -> f64 {
@@ -414,7 +418,18 @@ impl Star {
     /// keeping its share of the main sequence (`fresh` below 1 for an
     /// accretor whose core mixes in new fuel).
     fn rebuild(&mut self, t: f64, accreting: bool) -> Result<(), String> {
-        if self.bare.is_some() || (self.mass - self.built_at).abs() < 0.01 * self.built_at {
+        self.rebuild_past(t, accreting, 0.01)
+    }
+
+    /// `rebuild` once the mass has moved by more than `share` of it; a dwarf
+    /// fed to a compact star by the orbit's loss is rebuilt at every step
+    /// (share 0), so its radius never jumps at a rebuild and pulls it out of
+    /// its lobe (BX3).
+    fn rebuild_past(&mut self, t: f64, accreting: bool, share: f64) -> Result<(), String> {
+        if self.bare.is_some()
+            || self.mass == self.built_at
+            || (self.mass - self.built_at).abs() < share * self.built_at
+        {
             return Ok(());
         }
         let te = self.te(t);
@@ -435,6 +450,25 @@ impl Star {
         self.star = star;
         self.built_at = self.mass;
         Ok(())
+    }
+
+    /// BX3: the radius this star would have now if it were rebuilt at mass
+    /// `m` (a donor losing mass, not accreting); the radius at its mass on its
+    /// own line once it is past the main sequence.
+    fn radius_rebuilt(&self, t: f64, m: f64) -> Result<f64, String> {
+        let te = self.te(t);
+        if self.bare.is_some()
+            || !matches!(
+                self.star.line.phase_at(te),
+                Phase::MainSequence | Phase::PreMainSequence
+            )
+        {
+            return Ok(self.star.state_with_mass(te, m).radius);
+        }
+        let share = (te / self.star.line.t_tms).clamp(0.0, 1.0);
+        let star = AgeingStar::new(m, self.z, self.settings.clone())?;
+        let te_new = share.min(0.999) * star.line.t_tms;
+        Ok(star.state_with_mass(te_new, m).radius)
     }
 
     /// Bare the core: the rest of the envelope is gone. A core bound to become
@@ -1160,22 +1194,44 @@ fn age_two(
                     // BX3: a dwarf fed to a compact star by the orbit's loss gives just
                     // what keeps it at its lobe: the gas lost from beside the accretor
                     // and the dwarf shrinking with its mass widen the lobe back to it.
-                    if !giant && s[ai].remnant(t1) {
-                        let r0 = nd.radius_rsun * rsun_au();
-                        let fill_after = |dm: f64| {
-                            let (md2, ma2) = (md - dm, ma);
-                            let mt = md + ma;
-                            let j = md * ma * m::sqrt(G_AU * a / mt);
-                            let jl = dm * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
-                            let mt2 = md2 + ma2;
-                            let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
-                            let a2 = x * x / (G_AU * mt2);
-                            // A brown dwarf is held up by degeneracy: it swells as it shrinks.
-                            let zeta = if dwarf {
-                                set.degenerate_radius_exponent
+                    let driven = !giant && s[ai].remnant(t1);
+                    if driven {
+                        // The dwarf's radius as the star model gives it at its new
+                        // mass (rebuilt, as it will be after the step), so the step
+                        // ends with it at its lobe by the same model the next step
+                        // reads. A brown dwarf is held up by degeneracy: it swells
+                        // as it shrinks.
+                        let (r0, zeta) = if dwarf {
+                            (nd.radius_rsun, set.degenerate_radius_exponent)
+                        } else {
+                            let r0 = s[di].radius_rebuilt(t1, md)?;
+                            let r1 = s[di].radius_rebuilt(t1, md * DRIVEN_PROBE)?;
+                            let z = if r0 > 0.0 && r1 > 0.0 {
+                                m::ln(r1 / r0) / m::ln(DRIVEN_PROBE)
                             } else {
                                 set.donor_radius_exponent
                             };
+                            (r0, z)
+                        };
+                        let r0 = r0 * rsun_au();
+                        let fill_after = |dm: f64| {
+                            // BX4: the share the fed star keeps stays with it; the
+                            // rest leaves from beside it.
+                            let kept = if matches!(
+                                s[ai].now(t1).phase,
+                                Phase::WhiteDwarf | Phase::NeutronStar | Phase::BlackHole
+                            ) {
+                                dm.min(compact_takes(&s[ai], t1, dm, step, set).0)
+                            } else {
+                                0.0
+                            };
+                            let (md2, ma2) = (md - dm, ma + kept);
+                            let mt = md + ma;
+                            let j = md * ma * m::sqrt(G_AU * a / mt);
+                            let jl = (dm - kept) * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
+                            let mt2 = md2 + ma2;
+                            let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
+                            let a2 = x * x / (G_AU * mt2);
                             let r2 = r0 * m::pow(md2 / md, zeta);
                             r2 / bx::roche_lobe(md2 / ma2, a2)
                         };
@@ -1240,7 +1296,7 @@ fn age_two(
                     s[di].mass = md2;
                     s[ai].mass = ma2;
                     lost += gone;
-                    s[di].rebuild(t1, false)?;
+                    s[di].rebuild_past(t1, false, if driven { 0.0 } else { 0.01 })?;
                     s[ai].rebuild(t1, true)?;
                     // BX4: tell each thing a compact accretor does once, at its busiest.
                     if let Some(acc) = accreting.as_ref() {
