@@ -384,9 +384,10 @@ pub fn read(
         let mixed = mwd * m::exp(m::ln(10.0) * log_qc);
         let tau = m::exp(m::ln(10.0) * log_tau_yr) * JULIAN_YEAR;
         let rubble = match (&input.belt, onset) {
-            (Some(b), Some(on)) => {
-                block("sse.remnant.debris_supply", &[b.mass_me * M_EARTH, (age - on) * MYR])?[0]
-            }
+            (Some(b), Some(on)) => block(
+                "sse.remnant.debris_supply",
+                &[b.mass_me * M_EARTH, (age - on) * MYR],
+            )?[0],
             _ => 0.0,
         };
         let mut traces = vec![];
@@ -439,7 +440,10 @@ pub fn read(
         let mut gases = BTreeMap::new();
         gases.insert(if hydrogen { "h" } else { "he" }, (1.0 - taken).max(0.0));
         let kappa = m::exp(m::ln(10.0) * lerp(opacity, t));
-        let ph = block("sse.remnant.photosphere", &[g, kappa, t, rb::particle_mass(a_gas)])?;
+        let ph = block(
+            "sse.remnant.photosphere",
+            &[g, kappa, t, rb::particle_mass(a_gas)],
+        )?;
         let (p, rho) = (ph[0], ph[1]);
         let cls = white_dwarf_class(
             t,
