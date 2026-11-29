@@ -149,6 +149,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/agents.md` | Build Orac, Minerva and Tars | A, ND4, ND5, ND9, SV7, AT11, AT16 |
 | `status/traveller.md` | Build Traveller pack | X3, TG8, TG9, TG11, TG13, MP16 |
 | `status/manifest.md` | Build ship manifest and crew roster | MC |
+| `status/guided-walks.md` | "Build guided walks for the front page" (opened 29 Nov 2026) | GW: the guide system (walks as `sse.guide/1` data, the inked pointer and "Your turn"), the walks for the new ten front page options, the new front page and the Edit and Play desk names |
 | `status/atomic-rockets.md` | Build ship flow and power views | RK13 Flow view and Power card, RK12 rings, RK10, RK3 ship sizing |
 | `status/paper-spacecraft.md` | Build Paper spacecraft pack | RK6 (plan: Atomic Rockets plan section 6) |
 | `status/citations.md` | Verify every cited paper | CR: the Consensus check of every cited paper, the master list in `handover/citations/` and its check |
