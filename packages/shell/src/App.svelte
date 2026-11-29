@@ -1556,8 +1556,15 @@
     walking = null;
     if (g.opens) fromStart(g.opens);
     else startOpen = false;
-    void tick().then(() => (walking = g));
+    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    else void tick().then(() => (walking = g));
   }
+  let walkWaiting = $state<GuideDoc | null>(null);
+  $effect(() => {
+    const g = walkWaiting;
+    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+  });
   function endWalk() {
     if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
     walking = null;

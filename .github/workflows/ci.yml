@@ -196,5 +196,7 @@ jobs:
       - run: SCREENS=ui-screens/star-gallery node tests/ui/star-gallery.e2e.mjs
       # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.
       - run: node tests/ui/guide.e2e.mjs --screens ui-screens/guide
+      # Every shipped walk played to its end on the build (GW2), so no walk promises what the app does not do.
+      - run: node tests/ui/walks.e2e.mjs --screens ui-screens/walks
       - uses: actions/upload-artifact@v4
         with: { name: ui-screens, path: ui-screens }

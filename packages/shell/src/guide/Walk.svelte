@@ -56,7 +56,13 @@
   let capH = $state(160);
   const phone = $derived(vw < 640);
 
+  // The layer is moved into an open modal dialog and back; `home` is the component's own node, which Svelte owns and
+  // removes, so the layer is removed by hand when the walk ends wherever it is.
+  let root: HTMLElement | undefined = $state();
+  let homeEl: HTMLElement | undefined = $state();
+  let home: HTMLElement | null = null;
   onMount(() => {
+    home = homeEl ?? null;
     let raf = 0;
     const frame = () => {
       const e = el;
@@ -71,7 +77,17 @@
       tickN++;
       const s = steps[at];
       const found = s?.target ? findTarget(s.target) : null;
-      if (found !== el) el = found;
+      if (found !== el) {
+        el?.removeAttribute("data-walk-target");
+        el = found;
+        found?.setAttribute("data-walk-target", "");
+        // A control scrolled out of its panel is brought into view, so the arrow and the person can reach it.
+        found?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      }
+      // A modal dialog makes everything outside it inert, so the walk goes inside the open one, and back after.
+      const modal = [...document.querySelectorAll("dialog[open]")].filter((d) => d.matches(":modal")).pop() ?? null;
+      const host = modal ?? home;
+      if (root && host && root.parentElement !== host) host.appendChild(root);
       // The control drawn late (a screen still opening): show the gesture once it is there.
       if (found && s && !demoed && phase === "turn" && gestureOf(s) !== "none") void demo();
       if (!found && s?.target && performance.now() - entered > 2500) lost = true;
@@ -87,12 +103,16 @@
     window.addEventListener("resize", size);
     document.addEventListener("click", press, true);
     document.addEventListener("pointerup", press, true);
+    document.addEventListener("contextmenu", press, true);
     return () => {
       cancelAnimationFrame(raf);
+      el?.removeAttribute("data-walk-target");
+      if (root && root.parentElement !== homeEl) root.remove();
       clearInterval(look);
       window.removeEventListener("resize", size);
       document.removeEventListener("click", press, true);
       document.removeEventListener("pointerup", press, true);
+      document.removeEventListener("contextmenu", press, true);
     };
   });
 
@@ -109,7 +129,10 @@
     if (s.place && goPlace) goPlace(s.place);
     await tick();
     start = { ...seen };
+    el?.removeAttribute("data-walk-target");
     el = s.target ? findTarget(s.target) : null;
+    el?.setAttribute("data-walk-target", "");
+    el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     doneAtStart = stepDone(s, seen, start, false, (c) => shows(c));
     if (doneAtStart) return void (phase = "done");
     if (el && gestureOf(s) !== "none") void demo();
@@ -250,7 +273,8 @@
   const turnWords = $derived(step?.turn ?? (step?.done ? "Your turn." : ""));
 </script>
 
-<div class="walk" data-walk={guide.id} data-walk-step={finished ? "end" : step?.id} data-walk-phase={finished ? "end" : phase} data-walk-shown={shown} aria-live="polite">
+<div class="guide-walk-home" bind:this={homeEl}>
+<div class="guide-walk" bind:this={root} data-walk={guide.id} data-walk-step={finished ? "end" : step?.id} data-walk-phase={finished ? "end" : phase} data-walk-shown={shown} aria-live="polite">
   <svg class="ink" width={vw} height={vh} aria-hidden="true">
     <defs>
       <marker id="walk-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
@@ -294,9 +318,13 @@
     {/if}
   </div>
 </div>
+</div>
 
 <style>
-  .walk {
+  .guide-walk-home {
+    display: contents;
+  }
+  .guide-walk {
     position: fixed;
     inset: 0;
     z-index: 60;
