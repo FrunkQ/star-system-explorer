@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing";
 
 /** Where a figure comes from: read in a cited source, set for play, predicted from a trend (CM15), worked out here from
  * cited ones, or a stand-in until read. */
@@ -56,6 +56,12 @@ export interface PartShape {
   /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node).
    * A picture hint only: no figure reads it. */
   look?: "capsule" | "port";
+  /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round. */
+  sides?: number;
+  /** Panel: the tip's chord as a share of the root's (a delta or tapered wing; missing is 1), and how far back the
+   * tip's leading edge sits from the root's. */
+  taper?: number;
+  sweep_m?: number;
 }
 
 /** How a part resizes in place (ruling 14A.4: "you got the volume, that's all that matters"). `volume`: figures in
@@ -284,7 +290,7 @@ export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[]
   { label: "Tanks and stages", kinds: ["tank", "stage"] },
   { label: "Drives", kinds: ["engine"] },
   { label: "Power and heat", kinds: ["power", "solar", "radiator"] },
-  { label: "Structure", kinds: ["truss", "legs", "shield"] },
+  { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
   { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
 ];
 export function paletteByUse(palette: PartsPalette): { label: string; parts: Part[] }[] {

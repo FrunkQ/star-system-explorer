@@ -146,7 +146,7 @@
   const ghostParts = (f: FreePoint, p: Part): BuiltPart[] => {
     const n = f.place === "hull" ? sym : 1;
     const g = n > 1 ? `sym-${recipe.parts.length}` : undefined;
-    return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
+    return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}), ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
   };
   const shown = $derived.by(() => {
     if (!pack || !palette || !layout) return null;
@@ -217,7 +217,7 @@
     recipe = { ...recipe, parts: [...recipe.parts, ...parts], ...(placingPart.kind === "tank" && !recipe.fuels?.length && (planShip ?? ship)?.fuels ? { fuels: [...(planShip ?? ship)!.fuels!] } : {}) };
     report = null;
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name ?? "the build";
-    toast(`${placingPart.name}${parts.length > 1 ? ` ×${parts.length}` : ""} clipped ${f.place === "hull" ? "on the hull" : f.place === "bay" ? "inside" : f.place === "front" ? "in front" : "behind"} of ${on.toLowerCase()}.`);
+    toast(`${placingPart.name}${parts.length > 1 ? ` ×${parts.length}` : ""} clipped ${f.place === "hull" ? "on the hull" : f.place === "bay" ? "inside" : f.place === "port" ? "at a side port" : f.flip ? "nose to nose" : f.place === "front" ? "in front" : "behind"} of ${on.toLowerCase()}.`);
     // The part stays picked after clipping (the mock-up's default), and the next drop clips the same part again.
     selected = parts[0]!.key;
     tab = "part";
@@ -359,7 +359,7 @@
   const pickAt = (x: number, y: number) => scene?.pick(x, y, box.w, box.h) ?? { marker: null, part: null };
   const placeWords = (f: FreePoint) => {
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name.toLowerCase() ?? "";
-    return f.place === "hull" ? `<b>On the hull</b> of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}` : f.place === "bay" ? `<b>Inside</b> ${on}` : `<b>${f.place === "front" ? "In front" : "Behind"}</b> of ${on}`;
+    return f.place === "hull" ? `<b>On the hull</b> of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}` : f.place === "bay" ? `<b>Inside</b> ${on}` : f.place === "port" ? `<b>At a side port</b> of ${on}` : f.flip ? `<b>Nose to nose</b> with ${on}` : `<b>${f.place === "front" ? "In front" : "Behind"}</b> of ${on}`;
   };
   function hoverAt(L: { x: number; y: number; inside: boolean }) {
     if (!L.inside || viewStyle === "flat") return void (tip = null);

@@ -1,0 +1,132 @@
+// Side ports, nose to nose and turned parts (historic craft, HC1): a part at a port stands out along the port's facing
+// with its stern at the port; parts clipped onto a turned part follow its axes; a flipped part meets nose to nose; the
+// plans and the model draw a body across the ship at its length side on; a many-sided body and a wing draw.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { shipViews, type DesignRules } from "../src/ship-design.ts";
+import { buildLayout, buildPieces, frameOf, freePoints, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
+import { partShapes } from "../src/builder-shapes.ts";
+import { shipMesh } from "../src/ship-mesh.ts";
+import { type Propellants } from "../src/ship.ts";
+import { type PartsPalette } from "../../ui-contract/src/index.ts";
+
+const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
+const RULES = json("../../../packs/base-ships/pack.json").provides.other.ship_design as DesignRules;
+const STORE: Propellants = { hydrogen: [{ name: "liquid hydrogen", share: 1, kg_m3: 70.85, src: "nist-webbook" }] };
+// Test fixtures only: an octagonal bus and a tapered wing, as a historic pack would give them.
+const PALETTE: PartsPalette = {
+  ...BASE,
+  parts: [
+    ...BASE.parts,
+    { id: "t-bus", name: "octagonal bus", kind: "habitat", alone: true, figures: {}, points: [], shape: { hint: "lathe", length_m: 1, radius_m: 1, sides: 8 }, scale: { law: "fixed", stretch: false, widen: false, src: "test" } },
+    { id: "t-wing", name: "delta wing", kind: "wing", alone: false, figures: {}, points: [], shape: { hint: "panel", length_m: 10, radius_m: 0.3, span_m: 6, taper: 0.2, sweep_m: 6 }, scale: { law: "fixed", stretch: false, widen: false, src: "test" } },
+  ],
+} as PartsPalette;
+
+const near = (a: readonly number[], b: readonly number[], tol = 1e-9) => a.every((v, i) => Math.abs(v - b[i]!) < tol);
+
+const station: BuildRecipe = {
+  format: "sse.build/1",
+  name: "Test station",
+  parts: [
+    { key: "node", part: "node-4" },
+    { key: "lab", part: "habitat-4m", on: "node", place: "port", point: "port1" },
+    { key: "truss", part: "truss", on: "node", place: "port", point: "port2" },
+    { key: "end", part: "habitat-4m", on: "truss", place: "front" },
+    { key: "wing", part: "solar-panel", on: "truss", place: "hull", along: 0.5, clock_deg: 0 },
+    { key: "free", part: "node-4", on: "node", place: "port" },
+  ],
+};
+
+test("a part at a port stands out along the port's facing, its stern at the port", () => {
+  const { placed, notes } = placeBuild(station, PALETTE);
+  assert.deepEqual(notes, []);
+  const at = Object.fromEntries(placed.map((q) => [q.key, q]));
+  const node = frameOf(at.node!).c;
+  // port1 faces up (+z) from 1 m above the node's middle: the 8 m lab's centre is 4 m further up, its axis along +z.
+  assert.ok(near(at.lab!.c!, [node[0], 0, 1 + 4]), `${at.lab!.c}`);
+  assert.ok(near(at.lab!.m!.slice(0, 3), [0, 0, 1]));
+  // port2 faces +y: the 10 m truss runs across, and what clips in front of it carries on along +y.
+  assert.ok(near(at.truss!.m!.slice(0, 3), [0, 1, 0]));
+  assert.ok(near(at.end!.c!, [node[0], 1 + 10 + 4, 0]), `${at.end!.c}`);
+  assert.ok(near(at.end!.m!.slice(0, 3), [0, 1, 0]));
+  // On the turned truss's hull, at its top: the wing sits 0.5 m (its radius) above the truss's middle.
+  assert.ok(near(at.wing!.c!, [node[0], 1 + 5, 0.5]), `${at.wing!.c}`);
+  // With no point named, a part takes the first port nobody has: port3, facing down.
+  assert.ok(near(at.free!.m!.slice(0, 3), [0, 0, -1]));
+});
+
+test("a port asked for twice, or on a part with none, is left out and said so", () => {
+  const r: BuildRecipe = { ...station, parts: [...station.parts, { key: "x", part: "tank-2m", on: "lab", place: "port", point: "port9" }] };
+  const { notes } = placeBuild(r, PALETTE);
+  assert.ok(notes.some((n) => n.startsWith("x wants the port port9")), notes.join(" | "));
+});
+
+test("flipped, a part meets nose to nose", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "Docked pair", parts: [{ key: "a", part: "crew-capsule" }, { key: "b", part: "crew-capsule", on: "a", place: "front", flip: true }] };
+  const { placed } = placeBuild(r, PALETTE);
+  const [a, b] = placed;
+  assert.ok(near(b!.m!.slice(0, 3), [-1, 0, 0]), "b points back at a");
+  assert.ok(Math.abs(b!.c![0] - (a!.x0 + 3.5 + 1.75)) < 1e-9);
+  // Its first free front faces away from a now, and is offered by the nose-to-nose clip too.
+  const free = freePoints(r, placed);
+  assert.ok(free.some((f) => f.key === "b" && f.place === "front" && f.at[0] > b!.c![0] === false));
+  assert.ok(free.some((f) => f.key === "a" && f.flip === true) === false, "a's front is taken");
+});
+
+test("free points include each open side port, placed by the part's frame", () => {
+  const { placed } = placeBuild(station, PALETTE);
+  const free = freePoints(station, placed);
+  // The node used port1, port2 and port3 (the free node); port4 is open.
+  const ports = free.filter((f) => f.key === "node" && f.place === "port").map((f) => f.point);
+  assert.deepEqual(ports, ["port4"]);
+  // The lab stands up from the node: its own port1 (+z of the lab) points along -x of the build.
+  const lab = free.find((f) => f.key === "lab" && f.point === "port1")!;
+  const c = placed.find((q) => q.key === "lab")!.c!;
+  assert.ok(near(lab.at, [c[0] - 2, c[1], c[2]]), `${lab.at}`);
+});
+
+test("plans and model draw a body across the ship at its length side on, and as its round end in the other view", () => {
+  const l = buildLayout(station, PALETTE, STORE, RULES);
+  const truss = l.pieces.filter((p) => p.member === "truss");
+  assert.ok(truss.length >= 1 && truss.every((p) => p.axis === "y"));
+  const lab = l.pieces.filter((p) => p.member === "lab");
+  assert.ok(lab.every((p) => p.axis === "z"));
+  const v = shipViews(l, [800, 400]);
+  assert.ok(v.top.paths.length > 4 && v.side.paths.length > 4);
+  const m = shipMesh(l, { segments: 12, panel_m: 2 });
+  // The model reaches the end habitat, 1 + 10 + 8 m out along +y, and the solar wing on the truss 0.5 + 10 m up.
+  assert.ok(m.bounds[1][1] > 18.9 && m.bounds[1][1] < 19.1, `${m.bounds[1][1]}`);
+  assert.ok(m.bounds[1][2] > 10.4 && m.bounds[1][2] < 10.6, `${m.bounds[1][2]}`);
+});
+
+test("the builder's shapes turn with the part", () => {
+  const { placed } = placeBuild(station, PALETTE);
+  const lab = placed.find((q) => q.key === "lab")!;
+  const g = partShapes(lab, 12)[0]!.geometry;
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  assert.ok(Math.abs(bb.max.z - 9) < 0.05 && Math.abs(bb.min.z - 1) < 0.05, `${bb.min.z}..${bb.max.z}`);
+});
+
+test("a many-sided body draws with its sides, and a wing tapers and sweeps", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "Probe", parts: [{ key: "bus", part: "t-bus" }, { key: "w", part: "t-wing", on: "bus", place: "hull", clock_deg: 90 }] };
+  const { placed } = placeBuild(r, PALETTE);
+  const bus = partShapes(placed[0]!, 32)[0]!.geometry;
+  // A lathe of 8 sides: 9 columns of points (the seam repeats) per profile point.
+  assert.equal(bus.attributes.position!.count % 9, 0);
+  const w = partShapes(placed[1]!, 12)[0]!.geometry;
+  w.computeBoundingBox();
+  // Reaching out along +y from the bus's side, 6 m.
+  assert.ok(Math.abs(w.boundingBox!.max.y - 7) < 1e-6, `${w.boundingBox!.max.y}`);
+  const pieces = buildPieces(placed);
+  assert.ok(pieces.some((p) => p.shape === "panel" && p.sweep === 6));
+});
+
+test("a build with no turned parts lays out exactly as before", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "Stack", parts: [{ key: "hab", part: "habitat-4m" }, { key: "tank", part: "tank-4m", on: "hab", place: "behind" }] };
+  const { placed } = placeBuild(r, PALETTE);
+  assert.ok(placed.every((q) => q.m === undefined && q.c === undefined));
+});
