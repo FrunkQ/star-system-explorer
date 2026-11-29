@@ -107,7 +107,8 @@
   import { RUN_SCREENS } from "./run/screens.run.ts";
   import { ATLAS_SCREENS } from "./atlas/screens.atlas.ts";
   import { ROLLCALL_SCREENS } from "./rollcall/screens.rollcall.svelte.ts";
-  import { packFolder } from "./rollcall/feed.ts";
+  import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
+  import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
   import { tablePort } from "./run/table-port.ts";
@@ -901,6 +902,24 @@
     if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
     orbitsWant = { s, sc, at, at_s: Number(at - epoch), epoch, key };
     pumpOrbits();
+    shownSecond = at;
+  });
+  // Ships on the chart (TV5): every ship in the system shown at the date shown, from the kernel's ships_at, and each
+  // wanted ship's track. With the spaceflight history pack in the stack (or named by ?spaceflight=), its flights are
+  // drawn in the Solar System too, held beside the record (ships-feed.svelte.ts).
+  const shipsFeed = new ShipsFeed();
+  // The second the bodies are placed for (set beside the orbits' request above), so ships are read for the same one.
+  let shownSecond = $state<bigint | null>(null);
+  $effect(() => {
+    const s = session;
+    const sc = scene;
+    void status.stack;
+    const at = shownSecond;
+    const followed = ws.selection;
+    if (!s || at === null) return;
+    const folder = packFolder();
+    const held = sc.system === SOL ? (folder ? { key: folder, read: folderRead(folder) } : (() => { const h = heldRoll(s.stack().base); return h ? { key: `stack:${s.stack().hash}`, read: h.read } : null; })()) : null;
+    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held));
   });
   // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
   $effect(() => {
@@ -1839,7 +1858,7 @@
   }
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {

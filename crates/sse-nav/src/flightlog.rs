@@ -141,6 +141,48 @@ pub enum Course {
     Lambert { to: String, arrive_s: i64 },
     /// A NAV course or voyage leg as planned, kept as given.
     Planned { course: serde_json::Value },
+    /// A coast solved once, when the plan was written (TV1, ship flight
+    /// design section 6): the arc's own elements round `around` (the star),
+    /// so a read is one Kepler solve and never a Lambert search. The small
+    /// gap at each end (out of the arc's plane at the start, the window's
+    /// miss at the end) is closed in a straight line across the flight
+    /// (fudge register: "drawn coasts close their end gaps linearly").
+    Coast {
+        around: String,
+        elements: OrbitElements,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        from_off_m: V3,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        to_off_m: V3,
+    },
+    /// A torch flight (TV1): a straight line from `from_m` to `to_m` in the
+    /// star's frame, at a steady `accel_m_s2` for `burn_s`, a coast, and the
+    /// same braking at the end. The star's pull is checked by the planner,
+    /// not followed here (fudge register: "torch flights fly straight").
+    Torch {
+        from_m: V3,
+        to_m: V3,
+        accel_m_s2: f64,
+        burn_s: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+    },
+    /// A slow spiral under low thrust (TV1): from `from_m` to `to_m` round
+    /// the star, the speed changing evenly between the two circular speeds
+    /// (Edelbaum's constant-thrust spiral), turning `sweep_deg` in all.
+    Spiral {
+        from_m: V3,
+        to_m: V3,
+        sweep_deg: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+    },
+}
+
+fn is_zero(v: &V3) -> bool {
+    *v == [0.0; 3]
 }
 
 /// What a craft is doing over one piece of its log.
@@ -298,6 +340,10 @@ pub struct At {
     pub with: Option<String>,
     pub mark: Option<Mark>,
     pub words: String,
+    /// Between the stars: the share of the distance flown (0 to 1), when the
+    /// leg says enough to work it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<f64>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
@@ -309,6 +355,10 @@ pub trait Ephemeris {
     /// A body's GM, which does not change with the date.
     fn mu_of(&self, name: &str) -> Option<f64> {
         self.body(name, Instant::ORIGIN).map(|b| b.2)
+    }
+    /// A body's radius, where the ephemeris knows it (a parking orbit's size).
+    fn radius_of(&self, _name: &str) -> Option<f64> {
+        None
     }
 }
 
@@ -330,6 +380,9 @@ impl Ephemeris for NavSystem {
     }
     fn star_mu(&self) -> f64 {
         self.mu()
+    }
+    fn radius_of(&self, name: &str) -> Option<f64> {
+        NavSystem::body(self, name).map(|b| b.radius_m)
     }
 }
 
@@ -369,6 +422,7 @@ impl FlightLog {
                 v_m_s: None,
                 with: None,
                 mark: None,
+                progress: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -383,6 +437,7 @@ impl FlightLog {
             with,
             mark: Some(p.mark),
             words,
+            progress: None,
         };
         let t = Instant::seconds(t_s);
         match &p.state {
@@ -396,6 +451,7 @@ impl FlightLog {
                         with: Some(around.clone()),
                         mark: Some(p.mark),
                         words: format!("in orbit around {around}"),
+                        progress: None,
                     }
                 }
                 None => blank(
@@ -428,6 +484,7 @@ impl FlightLog {
                                     with: Some(to.clone()),
                                     mark: Some(p.mark),
                                     words: format!("on its way to {to}, solved to arrive on time"),
+                                    progress: None,
                                 }
                             }
                             None => blank(
@@ -452,6 +509,7 @@ impl FlightLog {
                     with: Some(body.clone()),
                     mark: Some(p.mark),
                     words: format!("on the ground on {body}"),
+                    progress: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
@@ -466,7 +524,14 @@ impl FlightLog {
                     _ => format!("carried on the hull of {to}"),
                 },
             ),
-            State::BetweenStars { .. } => blank("between_stars", None, "between stars".into()),
+            State::Course {
+                course: c @ (Course::Coast { .. } | Course::Torch { .. } | Course::Spiral { .. }),
+            } => crate::flightplan::at_solved(c, p, t_s, eph),
+            State::BetweenStars { leg } => {
+                let mut a = blank("between_stars", None, "between stars".into());
+                a.progress = crate::flightplan::star_progress(leg, p, t_s);
+                a
+            }
             State::Track { file } => blank("track", None, format!("on a recorded track ({file})")),
             State::Gone { how } => blank(
                 "gone",

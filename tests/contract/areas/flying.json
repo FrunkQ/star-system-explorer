@@ -1,0 +1,290 @@
+[
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics",
+   {
+    "format": "sse.pack/1",
+    "id": "test.flying-parking",
+    "version": "0.1.0",
+    "kind": [
+     "base-physics"
+    ],
+    "kernel_range": "^0.1",
+    "licence": "Apache-2.0",
+    "provides": {
+     "other": {
+      "about": "Area case only: the one nav setting a planned leg's solve reads (base-nav's parking_radii), so this area runs without the whole nav pack.",
+      "nav": {
+       "parking_radii": 1.1
+      }
+     }
+    }
+   }
+  ]
+ },
+ {
+  "op": "open_universe",
+  "id": "fly",
+  "seed": "fly"
+ },
+ {
+  "op": "solve_flight",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63118051200,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": "Earth",
+      "to": "Mars",
+      "course": "torch",
+      "wait_days": 20.0,
+      "home_days": 23.0,
+      "means": "course"
+     }
+    }
+   }
+  },
+  "fixture": "sol",
+  "accel_g": 0.1
+ },
+ {
+  "op": "solve_flight",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63118051200,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": "Earth",
+      "to": "Mars",
+      "course": "lambert",
+      "wait_days": 20.0,
+      "home_days": 23.0,
+      "means": "course"
+     }
+    }
+   }
+  },
+  "fixture": "sol"
+ },
+ {
+  "op": "log_flight",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63118051200,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": "Earth",
+      "to": "Mars",
+      "course": "torch",
+      "wait_days": 20.0,
+      "home_days": 23.0,
+      "means": "course"
+     }
+    }
+   }
+  },
+  "at_s": 63115200000
+ },
+ {
+  "op": "log_flight",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "name": "Beowulf",
+  "at_s": 63115200000
+ },
+ {
+  "op": "ships_at",
+  "at_s": 63117921600,
+  "fixture": "sol"
+ },
+ {
+  "op": "flight_track",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63117921600,
+  "fixture": "sol",
+  "points": 8
+ },
+ {
+  "op": "hold_flights",
+  "source": "sol-today",
+  "logs": [
+   {
+    "construct": "probe-1",
+    "name": "Probe 1",
+    "pieces": [
+     {
+      "from_s": 63116064000,
+      "to_s": 63118051200,
+      "mark": "recorded",
+      "state": {
+       "kind": "orbit",
+       "around": "u:sol/sys:sun",
+       "elements": {
+        "a_m": 180000000000.0,
+        "e": 0.2,
+        "i_deg": 1.0,
+        "epoch_s": 63116064000
+       }
+      }
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "op": "ships_at",
+  "at_s": 63116496000,
+  "fixture": "sol",
+  "audience": "players"
+ },
+ {
+  "op": "flight_track",
+  "construct": "probe-1",
+  "at_s": 63116496000,
+  "fixture": "sol",
+  "points": 8
+ },
+ {
+  "op": "hold_flights",
+  "source": "sol-today",
+  "logs": []
+ },
+ {
+  "op": "set_authored_batch",
+  "occurred_at_s": 0,
+  "edits": [
+   {
+    "address": "u:fly/sys:1",
+    "field": "system.age",
+    "value": 1.45e+17
+   },
+   {
+    "address": "u:fly/sys:1/star:0",
+    "field": "body.mass",
+    "value": 1.9884e+30
+   },
+   {
+    "address": "u:fly/sys:1/star:0",
+    "field": "star.effective_temperature",
+    "value": 5772.0
+   },
+   {
+    "address": "u:fly/sys:1/body:2",
+    "field": "body.mass",
+    "value": 5.9722e+24
+   },
+   {
+    "address": "u:fly/sys:1/body:2",
+    "field": "orbit.host",
+    "value": "u:fly/sys:1/star:0"
+   },
+   {
+    "address": "u:fly/sys:1/body:2",
+    "field": "orbit.semi_major_axis",
+    "value": 149600000000.0
+   },
+   {
+    "address": "u:fly/sys:1/body:2",
+    "field": "body.radius",
+    "value": 6371000.0
+   },
+   {
+    "address": "u:fly/sys:1/body:3",
+    "field": "body.mass",
+    "value": 6.4171e+23
+   },
+   {
+    "address": "u:fly/sys:1/body:3",
+    "field": "orbit.host",
+    "value": "u:fly/sys:1/star:0"
+   },
+   {
+    "address": "u:fly/sys:1/body:3",
+    "field": "orbit.semi_major_axis",
+    "value": 227900000000.0
+   },
+   {
+    "address": "u:fly/sys:1/body:3",
+    "field": "body.radius",
+    "value": 3389500.0
+   }
+  ]
+ },
+ {
+  "op": "solve_flight",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63132480000,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": "u:fly/sys:1/body:2",
+      "to": "u:fly/sys:1/body:3",
+      "course": "lambert",
+      "wait_days": 20.0,
+      "home_days": 190.0,
+      "means": "course"
+     }
+    }
+   }
+  },
+  "system": "u:fly/sys:1"
+ },
+ {
+  "op": "log_flight",
+  "construct": "u:fly/sys:1/ship:kestrel",
+  "piece": {
+   "from_s": 63116064000,
+   "to_s": 63132480000,
+   "mark": "planned",
+   "state": {
+    "kind": "course",
+    "course": {
+     "kind": "planned",
+     "course": {
+      "from": "u:fly/sys:1/body:2",
+      "to": "u:fly/sys:1/body:3",
+      "course": "lambert",
+      "wait_days": 20.0,
+      "home_days": 190.0,
+      "means": "course"
+     }
+    }
+   }
+  },
+  "at_s": 63115200000
+ },
+ {
+  "op": "ships_at",
+  "at_s": 63116496000,
+  "system": "u:fly/sys:1"
+ },
+ {
+  "op": "ships_at",
+  "at_s": 63124704000,
+  "system": "u:fly/sys:1"
+ },
+ {
+  "op": "flight_track",
+  "construct": "u:fly/sys:1/ship:kestrel",
+  "at_s": 63124704000,
+  "system": "u:fly/sys:1",
+  "points": 8
+ }
+]
