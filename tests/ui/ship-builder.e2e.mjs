@@ -194,8 +194,26 @@ try {
     await blank.locator('[data-palette-part="habitat-4m"]').click();
     await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) === 1);
 
+    // A laser turret clipped on the can's hull, for the Fit out tab's weapons.
+    if (phone && (await b.locator("aside.open").count())) await done();
+    await sheet("palette");
+    await blank.locator('[data-palette-part="laser-turret"]').click();
+    await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.markers) > 0);
+    {
+      const box = await model.boundingBox();
+      let hit = null;
+      for (let y = box.y + 50; y < box.y + box.height - 30 && !hit; y += 12)
+        for (let x = box.x + 12; x < box.x + box.width - 12 && !hit; x += 12) {
+          await gm.mouse.move(x, y);
+          if (await b.locator(".tip").count()) hit = [x, y];
+        }
+      assert.ok(hit, "a point on the can's hull answers the pointer");
+      await gm.mouse.click(hit[0], hit[1]);
+      await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) === 2);
+    }
+
     // Fit out (Alex 29 Nov 02:17): crew and their couches, shielding by g/cm2 weighed over the crew room's shell, the
-    // sensors fitted and the weapons said honestly.
+    // sensors fitted, and the weapon's range against a ship like this one from the kernel.
     if (phone && (await b.locator("aside.open").count())) await done();
     await sheet("inspector");
     await blank.locator("[data-tab=fit]").click();
@@ -205,8 +223,12 @@ try {
     await blank.locator("[data-shield]").fill("10");
     // The 4 m can's shell is 40 pi m2; 10 g/cm2 over it is 12.6 t.
     assert.match(await blank.locator("[data-shield-said]").innerText(), /^12\.6 t of shielding: 10 g\/cm2/);
-    await blank.locator("[data-fit-weapons]").waitFor();
+    await gm.waitForFunction(() => /in range out to/.test(document.querySelector("[data-builder] [data-fit-weapons] [data-weapon]")?.textContent ?? ""), null, { timeout: 30000 }).catch(async (e) => {
+      throw new Error(`no range for the laser: ${await blank.locator("[data-fit-weapons]").innerText()} (${e.message})`);
+    });
     await shot("fit-out");
+    await blank.locator("[data-fit-weapons]").scrollIntoViewIfNeeded();
+    await shot("fit-out-weapons");
     await done();
 
     if (phone) {

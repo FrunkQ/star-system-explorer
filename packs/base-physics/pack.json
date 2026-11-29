@@ -2027,6 +2027,20 @@
         "range": null
       },
       {
+        "description": "radius at which gas passed from one star settles into a ring round the other",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.circularisation_radius",
+        "range": null
+      },
+      {
         "description": "one component of a newborn remnant's kick speed",
         "dim": [
           1,
@@ -2038,6 +2052,20 @@
           0
         ],
         "id": "binary.kick_velocity",
+        "range": null
+      },
+      {
+        "description": "distance from a star to the inner Lagrange point between it and its partner",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.l1_distance",
         "range": null
       },
       {
@@ -3228,6 +3256,34 @@
           0
         ],
         "id": "feed.hot_lit_share",
+        "range": null
+      },
+      {
+        "description": "light given off where a stream of gas strikes a disc or a star",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.hot_spot_luminosity",
+        "range": null
+      },
+      {
+        "description": "speed of a stream of gas against what it strikes",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.impact_speed",
         "range": null
       },
       {
@@ -6619,6 +6675,104 @@
           0
         ],
         "id": "nebula.zone_share",
+        "range": null
+      },
+      {
+        "description": "time a nova takes to fade three magnitudes from its peak",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.decline_time",
+        "range": null
+      },
+      {
+        "description": "mass of a white dwarf's hydrogen layer when it ignites as a nova",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.ignition_mass",
+        "range": null
+      },
+      {
+        "description": "share of the gas a white dwarf is given that it keeps",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.kept_share",
+        "range": null
+      },
+      {
+        "description": "light a nova gives off at its peak",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.peak_luminosity",
+        "range": null
+      },
+      {
+        "description": "a nova's absolute magnitude at its peak",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.peak_magnitude",
+        "range": null
+      },
+      {
+        "description": "time between one nova and the next on the same white dwarf",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.recurrence_time",
+        "range": null
+      },
+      {
+        "description": "how a white dwarf burns the gas it is given: 0 novae, 1 steady, 2 with a wind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.regime",
         "range": null
       },
       {

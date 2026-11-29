@@ -230,6 +230,13 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       }
       add(lathe([V2(0, -L / 2 - R * 0.05), V2(R * 0.7, -L / 2), V2(R, -L / 2 + 0.3 * L), V2(R, L / 2), V2(0, L / 2)], seg), "shield");
       break;
+    case "weapon": {
+      // A mount on the hull and a barrel along the ship; a beam's barrel ends in its mirror, as wide as its aperture.
+      add(cylX(R, R, L * 0.25, seg).translate(-L * 0.375, 0, 0), "hull");
+      add(cylX(R * 0.3, R * 0.3, L * 0.75, 12).translate(L * 0.125, 0, 0), "dark");
+      if (q.part.weapon?.kind === "beam") add(cylX(R * 0.9, R * 0.9, Math.max(0.05, L * 0.04), seg).translate(L / 2, 0, 0), "drive");
+      break;
+    }
     case "legs":
       // A strut with its foot pad at the stern end (a lander stands on its tail).
       add(merge([cylX(R, R, L, 10), cylX(R * 4.5, R * 4.5, Math.max(0.05, L * 0.05), 16).translate(-L / 2, 0, 0)]), "spine");

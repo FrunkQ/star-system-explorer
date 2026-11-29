@@ -22,6 +22,8 @@
     to,
     now,
     campaignNow,
+    nowS,
+    campaignNowS,
     calendar,
     events = [],
     label = "Time",
@@ -37,6 +39,12 @@
     now: number;
     /** The campaign's own now; without it the ruler is a plain history slider. */
     campaignNow?: number;
+    /**
+     * The same two times in whole seconds on the session clock's axis (TP3), when the caller has them: the readouts
+     * then say the date from the seconds exactly, as the Run desk's clock does, so the two never differ by a minute.
+     */
+    nowS?: bigint;
+    campaignNowS?: bigint;
     calendar?: Calendar;
     events?: RulerEvent[];
     label?: string;
@@ -256,8 +264,8 @@
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
   });
-  const nowWords = $derived(timeWords(now, cal, span));
-  const campaignWords = $derived(campaignNow === undefined ? "" : timeWords(campaignNow, cal, Math.min(span, 1e4 - 1)));
+  const nowWords = $derived(timeWords(now, cal, span, nowS));
+  const campaignWords = $derived(campaignNow === undefined ? "" : timeWords(campaignNow, cal, Math.min(span, 1e4 - 1), campaignNowS));
 </script>
 
 <div class="ruler" class:compact data-span={span} data-from={wt.from} data-to={wt.to} data-linked={linked ? "yes" : "no"}>
