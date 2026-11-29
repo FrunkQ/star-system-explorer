@@ -1822,6 +1822,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.379,
+        "unit": "t",
+        "src": "wiki-lr87",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "half the 758 kg of the two-chamber LR87-11 assembly: GCAT counts each chamber as an engine (two on the stage)"
        }
       },
       "points": [
@@ -1879,7 +1887,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -1911,6 +1918,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.596,
+        "unit": "t",
+        "src": "purdue-lr91",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "1,314 lb, the page's weight, in kilograms"
        }
       },
       "points": [
@@ -1968,7 +1983,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -2441,6 +2455,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.131,
+        "unit": "t",
+        "src": "wiki-rl10",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the version table's RL10A-3C row, the nearest listed to the A-3 GCAT names"
        }
       },
       "points": [
@@ -2497,7 +2519,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -2921,6 +2942,13 @@
         "unit": "m",
         "src": "nssdca",
         "mark": "cited"
+       },
+       "area_m2": {
+        "v": 10.52088,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -3030,6 +3058,13 @@
         "unit": "m",
         "src": "nssdca",
         "mark": "cited"
+       },
+       "area_m2": {
+        "v": 1.814584,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -3078,6 +3113,13 @@
         "unit": "m",
         "src": "nssdca",
         "mark": "cited"
+       },
+       "area_m2": {
+        "v": 12.566371,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -4706,6 +4748,13 @@
         "src": "geometry",
         "mark": "derived",
         "why": "its diameter"
+       },
+       "area_m2": {
+        "v": 3.141593,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -4737,7 +4786,9 @@
        "law": "area",
        "stretch": false,
        "widen": true,
-       "with_area": [],
+       "with_area": [
+        "area_m2"
+       ],
        "src": "geometry"
       },
       "to_read": [
@@ -5110,6 +5161,14 @@
         "src": "geometry",
         "mark": "derived",
         "why": "its length"
+       },
+       "mass_kg": {
+        "v": 55.168,
+        "unit": "kg",
+        "src": "nasa-tnd6850",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs"
        }
       },
       "points": [
@@ -5613,6 +5672,15 @@
       "src": "wiki-mplm",
       "check": "unverified",
       "why": "the Multi-Purpose Logistics Module: 4,082 kg empty in a can 6.6 m long and 4.57 m across"
+     },
+     {
+      "kind": "dish",
+      "per": "area_m2",
+      "v": 4.838,
+      "unit": "kg m-2",
+      "src": "jpl-descanso-voyager",
+      "check": "unverified",
+      "why": "Voyager's high-gain antenna: 50.9 kg of structure with its main reflector, 3.66 m across"
      }
     ],
     "structure": {
@@ -5672,6 +5740,11 @@
     "wiki-mplm": "Wikipedia, Multi-Purpose Logistics Module, specifications: length 6.6 m, width 4.57 m, mass 4,082 kg empty, read 28 Nov 2026 (the body text says about 4,400 kg). https://en.wikipedia.org/wiki/Multi-Purpose_Logistics_Module (unverified).",
     "wiki-et": "Wikipedia, Space Shuttle external tank, read 29 Nov 2026: 'The Super Lightweight Tank (SLWT) was first flown in 1998 on STS-91'; the original tank 'was fabricated from 2219 aluminum alloy'; 'AL 2195 is an Al-Li alloy ... used for the SLW version of the ET'. https://en.wikipedia.org/wiki/Space_Shuttle_external_tank (unverified).",
     "eoportal-srtm": "eoPortal, SRTM (Shuttle Radar Topography Mission): 'The mast is a truss structure that consists of 87 cubical sections (referred to as bays) with a total mass of 360 kg', deployed 'to a length of 60 m'; Farr and Kobrick 2000 (NTRS 20000053500): bays 'each about 70x80 cm', carbon-fibre longerons with titanium wire cross-braces. https://www.eoportal.org/satellite-missions/srtm (unverified).",
+    "wiki-rl10": "Wikipedia, RL10, the versions table, read 29 Nov 2026: RL10A-3C dry mass '131 kg (289 lb)', RL10A-3S '134 kg (296 lb)'. https://en.wikipedia.org/wiki/RL10 (unverified).",
+    "wiki-lr87": "Wikipedia, Aerojet LR87, the engine table, read 29 Nov 2026: Mass row 'LR87-11 758 kg' for the two-chamber engine (Aerojet model AJ23-139). https://en.wikipedia.org/wiki/Aerojet_LR87 (unverified).",
+    "purdue-lr91": "Purdue School of Aeronautics and Astronautics propulsion pages, LR91-AJ-11: 'Weight 1314 lb'; 'similar to one chamber of the LR87-AJ-11'. https://engineering.purdue.edu/~propulsi/propulsion/rockets/liquids/lr91aj11.html (unverified).",
+    "nasa-tnd6850": "Rogers, W. F. 1972, Apollo experience report: lunar module landing gear subsystem, NASA TN D-6850, Table III, Apollo 11 landing-gear component weight summary: 'Total 486.5' lb for the four legs (the text says about 456 lb); footpad centres 167.57 in from the vehicle axis. https://www.nasa.gov/wp-content/uploads/static/history/alsj/tnD6850LMLandingGearSubsytem.pdf (unverified).",
+    "jpl-descanso-voyager": "Ludwig, R. and Taylor, J. 2002, Voyager telecommunications, JPL DESCANSO design and performance summary series, article 4: 'a 3.66-m diameter main reflector'; Table 3-3 'SXA structure, including main reflector 50.9' kg. https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf (unverified).",
     "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends"
    },
    "examples": [
