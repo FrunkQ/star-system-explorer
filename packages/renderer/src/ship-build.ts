@@ -47,6 +47,9 @@ export interface BuiltPart {
   across?: boolean;
   /** In front or behind, off the axis: this far out at `clock_deg` (an engine in a cluster under its stage). */
   ring_m?: number;
+  /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
+   * so the sum says so and does not count it twice. */
+  mass_in?: string;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
   /** A finish or a colour (#rrggbb). */
@@ -568,7 +571,10 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
     const m = kg(p);
     const wk = wallKey(q);
     const wall = wk ? walls[wk] : undefined;
-    if (m !== undefined) {
+    const within = q.built.mass_in ? placed.find((x) => x.key === q.built.mass_in) : undefined;
+    if (within && kg(within.part) !== undefined) {
+      t.mass_from[q.key] = `inside ${within.part.name}'s dry mass, which counts it, so not counted again`;
+    } else if (m !== undefined) {
       t.dry_t += m / 1e3;
       t.mass_from[q.key] = `${massWords(m)}, ${massSaid(p)}`;
     } else if (wall) {

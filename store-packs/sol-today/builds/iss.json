@@ -33,7 +33,8 @@
      "on": "zarya",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "zarya"
     }
    ],
    "src": "roscosmos-iss",
@@ -48,7 +49,8 @@
      "on": "zarya",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "zarya"
     }
    ],
    "src": "roscosmos-iss",
@@ -129,7 +131,8 @@
      "on": "zvezda",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "zvezda"
     }
    ],
    "src": "roscosmos-iss",
@@ -144,7 +147,8 @@
      "on": "zvezda",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "zvezda"
     }
    ],
    "src": "roscosmos-iss",
@@ -219,14 +223,16 @@
      "on": "p6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "p6"
     },
     {
      "from": "2007-11-03",
      "on": "p6",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "p6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -241,14 +247,16 @@
      "on": "p6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "p6"
     },
     {
      "from": "2007-11-03",
      "on": "p6",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "p6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -338,7 +346,8 @@
      "on": "s1",
      "place": "hull",
      "along": 0.5,
-     "clock_deg": 180
+     "clock_deg": 180,
+     "mass_in": "s1"
     }
    ],
    "src": "nasa-iss-atcs",
@@ -368,7 +377,8 @@
      "on": "p1",
      "place": "hull",
      "along": 0.5,
-     "clock_deg": 180
+     "clock_deg": 180,
+     "mass_in": "p1"
     }
    ],
    "src": "nasa-iss-atcs",
@@ -398,7 +408,8 @@
      "on": "p34",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "p34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -413,7 +424,8 @@
      "on": "p34",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "p34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -456,7 +468,8 @@
      "on": "s34",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "s34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -471,7 +484,8 @@
      "on": "s34",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "s34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -585,7 +599,8 @@
      "on": "s6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "s6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -600,7 +615,8 @@
      "on": "s6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "s6"
     }
    ],
    "src": "nasa-iss-ref",

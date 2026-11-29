@@ -1,5 +1,5 @@
 {
- "about": "Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses are not given yet: a part with none shows 'needs part masses'.",
+ "about": "Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses as launched for the modules and trusses; arrays and radiators weighed per square metre by their kind.",
  "sources": {
   "nasa-iss-ref": "NASA, International Space Station reference guide and assembly pages, https://www.nasa.gov/international-space-station/ (unverified until the 1 Dec paper search)",
   "roscosmos-iss": "Roscosmos and NASA mission pages for the Russian segment (unverified)",
@@ -13,7 +13,16 @@
    "name": "Zarya (FGB)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 19.323,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -98,7 +107,16 @@
    "name": "pressurized mating adapter",
    "kind": "node",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 1.589,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -173,7 +191,16 @@
    "name": "Unity (Node 1)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 11.612,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -318,7 +345,16 @@
    "name": "Zvezda service module",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 19.051,
+     "unit": "t",
+     "src": "roscosmos-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -457,7 +493,16 @@
    "name": "Z1 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 8.755,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -518,7 +563,16 @@
    "name": "P6 truss with arrays",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 15.824,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -579,7 +633,16 @@
    "name": "Destiny laboratory",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 14.515,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -664,7 +727,16 @@
    "name": "Quest airlock",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 6.064,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -727,7 +799,16 @@
    "name": "Pirs docking compartment",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 3.58,
+     "unit": "t",
+     "src": "roscosmos-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -792,7 +873,16 @@
    "name": "S0 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 13.97,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -853,7 +943,16 @@
    "name": "S1 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 14.124,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -914,7 +1013,16 @@
    "name": "P1 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 14.003,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -975,7 +1083,16 @@
    "name": "P3/P4 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 15.9,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1036,7 +1153,16 @@
    "name": "P5 spacer",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 1.864,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1097,7 +1223,16 @@
    "name": "S3/S4 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 16.183,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1158,7 +1293,16 @@
    "name": "S5 spacer",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 1.818,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1219,7 +1363,16 @@
    "name": "S6 truss",
    "kind": "truss",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 15.9,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1280,7 +1433,16 @@
    "name": "Harmony (Node 2)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 14.288,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1425,7 +1587,16 @@
    "name": "Columbus laboratory",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 10.3,
+     "unit": "t",
+     "src": "esa-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -1470,7 +1641,16 @@
    "name": "Kibo logistics module (ELM-PS)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 8.386,
+     "unit": "t",
+     "src": "jaxa-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -1515,7 +1695,16 @@
    "name": "Kibo pressurized module",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 15.9,
+     "unit": "t",
+     "src": "jaxa-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1600,7 +1789,16 @@
    "name": "Kibo exposed facility",
    "kind": "pod",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 4.1,
+     "unit": "t",
+     "src": "jaxa-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -1645,7 +1843,16 @@
    "name": "Poisk (MRM-2)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 3.67,
+     "unit": "t",
+     "src": "roscosmos-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1710,7 +1917,16 @@
    "name": "Tranquility (Node 3)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 15.5,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1835,7 +2051,16 @@
    "name": "Cupola",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 1.88,
+     "unit": "t",
+     "src": "esa-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -1895,7 +2120,16 @@
    "name": "Rassvet (MRM-1)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 5.075,
+     "unit": "t",
+     "src": "roscosmos-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -1960,7 +2194,16 @@
    "name": "Leonardo (PMM)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 4.082,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -2005,7 +2248,16 @@
    "name": "BEAM expandable module",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 1.413,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -2068,7 +2320,16 @@
    "name": "international docking adapter",
    "kind": "node",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 0.526,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -2134,7 +2395,16 @@
    "name": "Bishop airlock",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 1.089,
+     "unit": "t",
+     "src": "nasa-iss-ref",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "behind",
@@ -2193,7 +2463,16 @@
    "name": "Nauka (MLM)",
    "kind": "habitat",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 20.35,
+     "unit": "t",
+     "src": "roscosmos-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",
@@ -2276,7 +2555,16 @@
    "name": "Prichal node",
    "kind": "node",
    "alone": false,
-   "figures": {},
+   "figures": {
+    "dry_t": {
+     "v": 3.89,
+     "unit": "t",
+     "src": "roscosmos-iss",
+     "mark": "cited",
+     "check": "unverified",
+     "why": "its mass as launched, from the agency's element page"
+    }
+   },
    "points": [
     {
      "id": "front",

@@ -76,3 +76,16 @@ test("a pack in the stack hands its parts and assemblies to the builder", () => 
   assert.equal(got.parts.length, HIST.length);
   assert.equal(got.assemblies[0]?.id, "iss");
 });
+
+test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {
+  const { buildTotals } = await import("../src/ship-build.ts");
+  const { build } = assemblyAt(ISS, "2025-01-01");
+  const { placed } = placeBuild(build, PALETTE);
+  const t = buildTotals(build, placed, {}, BASE.mass_by_kind ?? []);
+  assert.deepEqual(t.unmassed, []);
+  // The elements as launched add to about 300 t; the real station is about 420 t with the racks and supplies carried
+  // up since, and its visiting craft, none of which is here yet.
+  assert.ok(t.dry_t > 280 && t.dry_t < 340, `${t.dry_t}`);
+  // Arrays are inside the truss that carried them up.
+  assert.match(t.mass_from["s6-wing-a"]!, /inside S6 truss/);
+});

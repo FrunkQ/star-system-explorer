@@ -13,4 +13,5 @@ Historic parts and builds live in the pack data (`store-packs/sol-today/`), not 
 | HC5 automatic probe builds from the catalogue's shape phrase and sizes (462 departed craft), about 25 hand builds | not started | |
 | HC6 Mir and Tiangong assembly like the ISS | not started | |
 | HC8 docking ports as construct facts with position and facing (`port.<id>.at_m`, `.facing`, `.part`), written when a build is kept; the ISS's from its assembly on the day; kernel `port_frame` | in review | packages/HC8-port-facts.md |
+| HC9 rockets and the ISS weighed (`mass_in`: engines inside their stage, arrays inside their truss; fairing mass by area; ISS launch masses); the Shuttle orbiter on its tank with wings, fin and main engines (hand stacks); launch counts from GCAT launch.tsv when present | done locally, next PR | packages/HC9-masses-shuttle.md |
 | HC7 a few small shared textures (tiles, foil, cells, panel lines) and paint schemes | not started | |

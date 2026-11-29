@@ -136,6 +136,22 @@ els=[
 sources={N:"NASA, International Space Station reference guide and assembly pages, https://www.nasa.gov/international-space-station/ (unverified until the 1 Dec paper search)",
  R_:"Roscosmos and NASA mission pages for the Russian segment (unverified)",E:"ESA, https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/International_Space_Station (unverified)",
  J:"JAXA, https://iss.jaxa.jp/en/kibo/ (unverified)","nasa-iss-atcs":"NASA ISS active thermal control system description (unverified)"}
-open('store-packs/sol-today/builds/parts.json','w').write(json.dumps({"about":"Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses are not given yet: a part with none shows 'needs part masses'.","sources":sources,"parts":parts},indent=1))
+# Each element's mass as launched (kg), from the agencies' element pages; unverified until the paper search
+# (1 Dec 2026). Pressurised modules as flown, before later racks; truss segments with what they carried up.
+MASS={"iss-zarya":19323,"iss-pma":1589,"iss-unity":11612,"iss-zvezda":19051,"iss-z1":8755,"iss-p6":15824,
+ "iss-destiny":14515,"iss-quest":6064,"iss-pirs":3580,"iss-s0":13970,"iss-s1":14124,"iss-p1":14003,"iss-p34":15900,
+ "iss-p5":1864,"iss-s34":16183,"iss-s5":1818,"iss-s6":15900,"iss-harmony":14288,"iss-columbus":10300,"iss-elm-ps":8386,
+ "iss-jem-pm":15900,"iss-jef":4100,"iss-poisk":3670,"iss-tranquility":15500,"iss-cupola":1880,"iss-rassvet":5075,
+ "iss-leonardo":4082,"iss-beam":1413,"iss-ida":526,"iss-bishop":1089,"iss-nauka":20350,"iss-prichal":3890}
+# Arrays and radiators went up on their truss or module and are inside its launch mass (mass_in on each placement,
+# below); on a build of one's own they are weighed per square metre by their kind's row in the parts pack.
+for p in parts:
+    m=MASS.get(p["id"])
+    if m: p["figures"]["dry_t"]={"v":m/1000,"unit":"t","src":p["credit"],"mark":"cited","check":"unverified","why":"its mass as launched, from the agency's element page"}
+open('store-packs/sol-today/builds/parts.json','w').write(json.dumps({"about":"Historic craft parts (track HC): station modules, trusses and arrays at the size they flew, drawn as plain shapes. Sizes from the agencies' pages, marked unverified until the paper search (1 Dec 2026). Masses as launched for the modules and trusses; arrays and radiators weighed per square metre by their kind.","sources":sources,"parts":parts},indent=1))
+# Every array and radiator went up on the module or truss it is on, whose launch mass counts it.
+for e in els:
+    if e["part"] in ("iss-saw","iss-radiator","iss-zarya-wing","iss-zvezda-wing"):
+        for pl in e["placements"]: pl["mass_in"]=pl["on"]
 open('store-packs/sol-today/builds/iss.json','w').write(json.dumps({"format":"sse.assembly/1","id":"iss","name":"International Space Station","log":"logs/iss.json","about":"The ISS built piece by piece: each element joins on the date it was berthed or docked, at the port it took, and moves when it was moved. An element is shown from its first placement until its 'until'. Dates are UTC days. x points forward (towards Harmony), y to starboard, z up (zenith).","sources":sources,"elements":els},indent=1))
 print(len(parts),len(els))

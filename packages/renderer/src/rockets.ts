@@ -12,6 +12,14 @@ export interface RocketStage {
   count?: number;
   /** The payload fairing, when the rocket had one. */
   fairing?: boolean;
+  /** Hand-checked stacks only (the pack's hand list, e.g. the Shuttle): the engines this stage carries instead of its
+   * part's own (an empty list for none: GCAT books the Shuttle's main engines on the tank, but they sit on the orbiter). */
+  engines?: { engine: string; count: number }[];
+  /** Rides on the side of the stage below instead of on top of it (the orbiter on its tank), its middle this share up
+   * it and at this clock. */
+  ride?: { along?: number; clock_deg?: number };
+  /** Parts on this stage's hull whose mass its own dry mass already counts (the orbiter's wings and fin). */
+  extras?: { key: string; part: string; along: number; clock_deg: number }[];
 }
 
 export interface Rocket {
@@ -71,12 +79,16 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
   const partOf = (id: string) => palette.parts.find((p) => p.id === id);
   const core = rk.stack.filter((s) => s.stage && s.no !== 0);
   const straps = rk.stack.filter((s) => s.stage && s.no === 0);
-  const engines = (key: string, stage: Part, sym: string) => {
-    const eid = (stage as Part & { engine?: string }).engine;
-    const n = Math.round(figure(stage, "engine_count") ?? 0);
-    if (!eid || !n || !partOf(eid)) return;
+  // Each engine's mass is inside its stage's dry mass (GCAT weighs a stage with its engines), so it is placed with
+  // mass_in naming the stage and the sum counts it once.
+  const engines = (key: string, stage: Part, sym: string, given?: { engine: string; count: number }[]) => {
+    const own = (stage as Part & { engine?: string }).engine;
+    const sets = given ?? (own ? [{ engine: own, count: Math.round(figure(stage, "engine_count") ?? 0) }] : []);
+    const n = sets.reduce((a, x) => a + (partOf(x.engine) ? x.count : 0), 0);
+    if (!n) return;
+    const ids = sets.flatMap((x) => (partOf(x.engine) ? Array<string>(x.count).fill(x.engine) : []));
     const { r, at } = engineRing(n, stage.shape.radius_m);
-    at.forEach((a, i) => parts.push({ key: `${key}-e${i + 1}`, part: eid, on: key, place: "behind", radius_m: r, length_m: 2.2 * r, ...(a.ring_m ? { ring_m: a.ring_m, clock_deg: a.clock_deg } : {}), sym: `${sym}-engines` }));
+    at.forEach((a, i) => parts.push({ key: `${key}-e${i + 1}`, part: ids[i]!, on: key, place: "behind", radius_m: r, length_m: 2.2 * r, ...(a.ring_m ? { ring_m: a.ring_m, clock_deg: a.clock_deg } : {}), sym: `${sym}-engines`, mass_in: key }));
   };
   let below: string | undefined;
   let top: Part | undefined;
@@ -87,8 +99,13 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
       return;
     }
     const key = `s${i + 1}`;
-    parts.push({ key, part: p.id, ...(below ? { on: below, place: "front" as const } : {}) });
-    engines(key, p, key);
+    if (s.ride && below) {
+      const under = partOf(parts.find((x) => x.key === below)!.part)!;
+      parts.push({ key, part: p.id, on: below, place: "hull", along: s.ride.along ?? Math.min(0.5, p.shape.length_m / 2 / under.shape.length_m), clock_deg: s.ride.clock_deg ?? 0 });
+    } else parts.push({ key, part: p.id, ...(below ? { on: below, place: "front" as const } : {}) });
+    engines(key, p, key, s.engines);
+    for (const x of s.extras ?? []) if (partOf(x.part)) parts.push({ key: `${key}-${x.key}`, part: x.part, on: key, place: "hull", along: x.along, clock_deg: x.clock_deg, mass_in: key });
+    if (s.ride) return;
     below = key;
     top = p;
   });
@@ -106,7 +123,7 @@ export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildR
     for (let i = 0; i < m; i++) {
       const key = `b${j + 1}-${i + 1}`;
       parts.push({ key, part: p.id, on: first.key, place: "hull", along, clock_deg: (i * 360) / m + (m === 2 ? 90 : 0), sym: `b${j + 1}` });
-      engines(key, p, `b${j + 1}`);
+      engines(key, p, `b${j + 1}`, s.engines);
     }
   }
   if (rk.stack.some((s) => s.fairing) && below && top && partOf("lv-fairing")) {
