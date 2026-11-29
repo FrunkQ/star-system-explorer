@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { desk as chooseDesk, go } from "./nav.mjs";
+import { desk as chooseDesk, go, more } from "./nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const args = process.argv.slice(2);
@@ -124,6 +124,23 @@ try {
     assert.ok(await b.locator("[data-what-can-it-do]").isDisabled(), "no verdicts from masses that are not known");
     await gm.waitForTimeout(1200);
     await shot("example");
+    // The light theme's builder follows the theme (light panels), and its stage is a blueprint: white lines on blue
+    // (Alex, 29 Nov 01:34). The Night chart keeps the dark bench.
+    const lum = (css) => { const m = css.match(/\d+(\.\d+)?/g).map(Number); return (0.3 * m[0] + 0.59 * m[1] + 0.11 * m[2]) / 255; };
+    const looks = () => b.evaluate((el) => { const st = el.querySelector("[data-builder-stage]"); const cs = getComputedStyle(st); return { panel: getComputedStyle(el).backgroundColor, line: cs.getPropertyValue("--sse-bench-stage-line").trim(), stage: cs.getPropertyValue("--sse-bench-stage").trim() }; });
+    const day = await looks();
+    assert.ok(lum(day.panel) > 0.6, `light theme panels are light (${day.panel})`);
+    assert.equal(day.line.toUpperCase(), "#EAF2FF", "white blueprint lines");
+    if (!phone) {
+      await more(gm, /Night chart/);
+      await gm.waitForFunction(() => document.documentElement.dataset.theme === "night-chart");
+      await gm.waitForTimeout(1200);
+      const night = await looks();
+      assert.ok(lum(night.panel) < 0.2, `night theme keeps the dark bench (${night.panel})`);
+      await shot("example-night");
+      await more(gm, /Night chart/);
+      await gm.waitForFunction(() => document.documentElement.dataset.theme === "chart-room");
+    }
     // Its tank's wall is weighed by the kernel's thin-wall flow, and the part says so (CM14c part 3).
     await sheet("part");
     await b.locator('[data-tab="tree"]').click();

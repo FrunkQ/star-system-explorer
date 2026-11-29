@@ -35,6 +35,9 @@ export interface BuilderShow {
   wire?: boolean;
   /** Reframe the camera on the build (a ship opened, or "Seen from" pressed). */
   frame?: boolean;
+  /** The blueprint's inks from the theme (bench-stage-line, bench-stage-ink): white lines on blue in a light theme,
+   * glowing blue on dark in a dark one. */
+  ink?: { line: string; label: string };
 }
 
 export interface BuilderCamera {
@@ -82,16 +85,16 @@ function ringTexture(): CanvasTexture {
   return t;
 }
 
-function textPlane(text: string, h: number): Mesh {
+function textPlane(text: string, h: number, colour = "#A9CBFF", weight = 500): Mesh {
   const c = document.createElement("canvas");
   const x = c.getContext("2d")!;
-  const font = '500 64px "IBM Plex Mono", ui-monospace, monospace';
+  const font = `${weight} 64px "IBM Plex Mono", ui-monospace, monospace`;
   x.font = font;
   const w = Math.ceil(x.measureText(text).width) + 20;
   c.width = w;
   c.height = 90;
   x.font = font;
-  x.fillStyle = "#A9CBFF";
+  x.fillStyle = colour;
   x.textBaseline = "middle";
   x.fillText(text, 10, 46);
   const t = new CanvasTexture(c);
@@ -190,8 +193,10 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
   const bgCam = new PerspectiveCamera(35, 1, 0.05, 1e6);
 
   const ghostMat = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.38, depthWrite: false });
-  const shadowFill = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });
-  const lineMat = (opacity: number) => new LineBasicMaterial({ color: ACCENT, transparent: true, opacity, depthWrite: false });
+  // The blueprint's inks (the theme's, through show): the room's lines, its drawings' fill and its lettering.
+  let ink = { line: new Color("#7FB2FF"), label: "#A9CBFF", key: "" };
+  const shadowFill = new MeshBasicMaterial({ color: ink.line, transparent: true, opacity: 0.06, depthWrite: false, side: DoubleSide });
+  const lineMat = (opacity: number) => new LineBasicMaterial({ color: ink.line, transparent: true, opacity, depthWrite: false });
 
   // The few looks the skin has no entry for yet: solar cells, windows and dark openings (fixed, named here).
   const cells = cellTexture();
@@ -217,6 +222,7 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
   let box = { lo: new Vector3(-5, -3, -3), hi: new Vector3(5, 3, 3) };
   let size = { w: 1, h: 1 };
   let roomFor = "";
+  let title = "";
 
   const geometryOf = (b: NonNullable<ReturnType<typeof shipMesh>["surfaces"][Surface]>) => {
     const g = new BufferGeometry();
@@ -247,6 +253,16 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
     const Y0 = -R;
     const Z0 = -R;
     const step = niceStep(Math.max(len, hy, hz) / 14);
+    // On a light blueprint (white lines on blue) the lines carry more; on the dark bench they glow faint.
+    const paper = ink.line.r * 0.3 + ink.line.g * 0.59 + ink.line.b * 0.11 > 0.75;
+    const op = (o: number) => Math.min(1, paper ? o * 2.2 : o);
+    const lines = (pts: number[], o: number) => {
+      const bgeo = new BufferGeometry();
+      bgeo.setAttribute("position", new Float32BufferAttribute(pts, 3));
+      const m = lineMat(op(o));
+      owned.push(bgeo, m);
+      return new LineSegments(bgeo, m);
+    };
     // A grid on a wall: (u, v) in [u0, u1] x [v0, v1] mapped into the room, every fifth line stronger, with its frame.
     const grid = (u0: number, u1: number, v0: number, v1: number, at: (u: number, v: number) => number[]) => {
       const minor: number[] = [];
@@ -255,13 +271,7 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
       for (let v = Math.ceil(v0 / step) * step; v <= v1; v += step) (Math.round(v / step) % 5 ? minor : major).push(...at(u0, v), ...at(u1, v));
       const frame = [...at(u0, v0), ...at(u1, v0), ...at(u1, v0), ...at(u1, v1), ...at(u1, v1), ...at(u0, v1), ...at(u0, v1), ...at(u0, v0)];
       const g = new Group();
-      for (const [pts, op] of [[minor, 0.07], [major, 0.17], [frame, 0.3]] as [number[], number][]) {
-        const bgeo = new BufferGeometry();
-        bgeo.setAttribute("position", new Float32BufferAttribute(pts, 3));
-        const m = lineMat(op);
-        owned.push(bgeo, m);
-        g.add(new LineSegments(bgeo, m));
-      }
+      g.add(lines(minor, 0.07), lines(major, 0.17), lines(frame, 0.3));
       return g;
     };
     // The build flattened onto a wall: its own parts, drawn as a faint fill.
@@ -271,35 +281,140 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
       return g;
     };
     const th = Math.max(0.6, len * 0.036);
-    // A label lying on a wall, facing `face`, its letters' up along `up`.
-    const label = (t: string, at: Vector3, face: Vector3, up: Vector3) => {
-      const m = textPlane(t, th);
-      owned.push(m.geometry, m.material as MeshBasicMaterial, (m.material as MeshBasicMaterial).map!);
-      m.position.copy(at);
+    // A label lying on a wall, facing `face`, its letters' up along `up`; centred on `at` when asked.
+    const label = (t: string, at: Vector3, face: Vector3, up: Vector3, o: { h?: number; centre?: boolean; bold?: boolean; fade?: number } = {}) => {
+      const m = textPlane(t, o.h ?? th, ink.label, o.bold ? 700 : 500);
+      const mat = m.material as MeshBasicMaterial;
+      mat.opacity = Math.min(1, (o.fade ?? 0.85) * (paper ? 1.1 : 1));
+      owned.push(m.geometry, mat, mat.map!);
+      const along = new Vector3().crossVectors(up, face).normalize();
+      m.geometry.computeBoundingBox();
+      const w = m.geometry.boundingBox!.max.x;
+      m.position.copy(at).addScaledVector(along, o.centre ? -w / 2 : 0);
       m.up.copy(up);
-      m.lookAt(at.clone().add(face));
+      m.lookAt(m.position.clone().add(face));
       return m;
     };
     const Z = new Vector3(0, 0, 1);
+    const Y = new Vector3(0, 1, 0);
+    const X = new Vector3(1, 0, 0);
+    // Drawing clutter, as a draughtsman leaves it: dimension lines with arrows and figures, dash-dot centre lines,
+    // construction circles, a ruler along the sheet's edge, a title block and notes. All from the build's own sizes.
+    const dash = (a: number[], b: number[], dashDot: boolean) => {
+      const pts: number[] = [];
+      const d = [b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!];
+      const L = Math.hypot(d[0]!, d[1]!, d[2]!);
+      const at = (t: number) => [a[0]! + (d[0]! * t) / L, a[1]! + (d[1]! * t) / L, a[2]! + (d[2]! * t) / L];
+      const long = step * 0.8;
+      const gap = step * 0.18;
+      for (let t = 0; t < L; t += long + gap * (dashDot ? 3 : 1)) {
+        pts.push(...at(t), ...at(Math.min(L, t + long)));
+        if (dashDot && t + long + gap * 1.5 < L) pts.push(...at(t + long + gap), ...at(t + long + gap * 1.6));
+      }
+      return pts;
+    };
+    // A dimension between a and b (wall coordinates), set off by `off`, with arrowheads and its figure.
+    const dimension = (at: (u: number, v: number) => number[], a: [number, number], b: [number, number], off: [number, number], text: string, face: Vector3, up: Vector3, along: Vector3) => {
+      const ext = 1.15;
+      const pa: [number, number] = [a[0] + off[0], a[1] + off[1]];
+      const pb: [number, number] = [b[0] + off[0], b[1] + off[1]];
+      const pts = [...at(a[0] + off[0] * 0.15, a[1] + off[1] * 0.15), ...at(a[0] + off[0] * ext, a[1] + off[1] * ext), ...at(b[0] + off[0] * 0.15, b[1] + off[1] * 0.15), ...at(b[0] + off[0] * ext, b[1] + off[1] * ext), ...at(...pa), ...at(...pb)];
+      const du = pb[0] - pa[0];
+      const dv = pb[1] - pa[1];
+      const L = Math.hypot(du, dv) || 1;
+      const [ux, uy] = [du / L, dv / L];
+      const ah = Math.min(th * 0.7, L * 0.12);
+      for (const [p, sgn] of [[pa, 1], [pb, -1]] as [[number, number], number][]) {
+        for (const k of [0.35, -0.35]) pts.push(...at(...p), ...at(p[0] + sgn * ah * (ux - k * uy), p[1] + sgn * ah * (uy + k * ux)));
+      }
+      const mid = at((pa[0] + pb[0]) / 2 + off[0] * 0.35, (pa[1] + pb[1]) / 2 + off[1] * 0.35);
+      const g = new Group();
+      g.add(lines(pts, 0.45), label(text, new Vector3(...mid), face, up, { h: th * 1.1, centre: along.lengthSq() > 0, fade: 0.9 }));
+      return g;
+    };
+    const clutter = new Group();
+    const ys = Y1 - 0.04;
+    const sideAt = (u: number, v: number) => [u, ys, v];
+    const floorAt = (u: number, v: number) => [u, v, Z0 + 0.04];
+    const endAt = (u: number, v: number) => [X0 + 0.04, u, v];
+    const gap = Math.max(th * 1.6, step * 1.2);
+    const cz = (lo.z + hi.z) / 2;
+    const cy = (lo.y + hi.y) / 2;
+    const toWall = new Vector3(0, -1, 0);
+    // Side wall: overall length below the drawing, height beyond its nose, the centre line through it.
+    clutter.add(dimension(sideAt, [lo.x, lo.z], [hi.x, lo.z], [0, -gap], `${fmt(len)}`, toWall, Z, X));
+    clutter.add(dimension(sideAt, [hi.x, lo.z], [hi.x, hi.z], [gap, 0], `${fmt(hz)}`, toWall, Z, new Vector3()));
+    clutter.add(lines(dash(sideAt(lo.x - pad * 0.6, cz), sideAt(hi.x + pad * 0.6, cz), true), 0.35));
+    // Floor: the width across, the centre line along.
+    clutter.add(dimension(floorAt, [hi.x, lo.y], [hi.x, hi.y], [gap, 0], `${fmt(hy)}`, Z, Y, new Vector3()));
+    clutter.add(lines(dash(floorAt(lo.x - pad * 0.6, cy), floorAt(hi.x + pad * 0.6, cy), true), 0.3));
+    // End wall: cross hairs on the axis and a construction circle round each part's section, dashed.
+    clutter.add(lines([...dash(endAt(cy - (hy / 2 + gap), cz), endAt(cy + hy / 2 + gap, cz), true), ...dash(endAt(cy, cz - (hz / 2 + gap)), endAt(cy, cz + hz / 2 + gap), true)], 0.35));
+    const circles: number[] = [];
+    for (const p of parts.slice(0, 40)) {
+      const b = p.mesh.geometry.boundingBox;
+      if (!b) continue;
+      const r = Math.max(b.max.y - b.min.y, b.max.z - b.min.z) / 2;
+      const c0 = [(b.max.y + b.min.y) / 2, (b.max.z + b.min.z) / 2];
+      if (!(r > step * 0.2)) continue;
+      const n = 48;
+      for (let i = 0; i < n; i += 2) {
+        const a0 = (i / n) * Math.PI * 2;
+        const a1 = ((i + 1) / n) * Math.PI * 2;
+        circles.push(...endAt(c0[0]! + r * Math.cos(a0), c0[1]! + r * Math.sin(a0)), ...endAt(c0[0]! + r * Math.cos(a1), c0[1]! + r * Math.sin(a1)));
+      }
+    }
+    if (circles.length) clutter.add(lines(circles, 0.22));
+    // A ruler along the side wall's foot: a tick each step, a figure each fifth, from the build's stern.
+    const ruler: number[] = [];
+    const rv = Z0 + th * 0.4;
+    for (let u = lo.x, i = 0; u <= X1 - th; u += step, i++) {
+      ruler.push(...sideAt(u, Z0), ...sideAt(u, Z0 + (i % 5 ? th * 0.25 : th * 0.5)));
+      if (i % 5 === 0 && i) clutter.add(label(fmt(i * step), new Vector3(...sideAt(u, rv + th * 0.35)), toWall, Z, { h: th * 0.75, centre: true, fade: 0.75 }));
+    }
+    clutter.add(lines(ruler, 0.4));
+    // The title block in the side wall's far corner, and notes on the floor.
+    const W = Math.min((X1 - X0) * 0.4, th * 24);
+    const rowH = th * 1.6;
+    const tu0 = X1 - W - th * 0.4;
+    const tu1 = X1 - th * 0.4;
+    const tv0 = Z0 + th * 1.4;
+    const rows = 4;
+    const tv1 = tv0 + rowH * rows;
+    const tb = [...sideAt(tu0, tv0), ...sideAt(tu1, tv0), ...sideAt(tu1, tv0), ...sideAt(tu1, tv1), ...sideAt(tu1, tv1), ...sideAt(tu0, tv1), ...sideAt(tu0, tv1), ...sideAt(tu0, tv0)];
+    for (let i = 1; i < rows; i++) tb.push(...sideAt(tu0, tv0 + rowH * i), ...sideAt(tu1, tv0 + rowH * i));
+    tb.push(...sideAt(tu0 + W * 0.5, tv0), ...sideAt(tu0 + W * 0.5, tv0 + rowH * 2));
+    clutter.add(lines(tb, 0.55));
+    const code = [...(title || "build")].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 9000, 7) + 1000;
+    const cell = (t: string, u: number, row: number, o: { bold?: boolean; h?: number } = {}) => clutter.add(label(t, new Vector3(...sideAt(u + th * 0.3, tv0 + rowH * (row + 0.5))), toWall, Z, { h: o.h ?? th * 0.85, bold: o.bold, fade: 0.95 }));
+    cell((title || "UNTITLED BUILD").toUpperCase().slice(0, 28), tu0, 3, { bold: true, h: th * 1.1 });
+    cell(`${parts.length} PARTS · ${fmt(len)} M OVERALL`, tu0, 2);
+    cell("SCALE  NTS", tu0, 1);
+    cell(`DWG  SSE-${code}`, tu0 + W * 0.5, 1);
+    cell("UNITS  METRES", tu0, 0);
+    cell("SHEET  1 OF 1", tu0 + W * 0.5, 0);
+    const nu = X0 + th;
+    const nv = Y0 + th * 1.2;
+    ["NOTES", "1. ALL DIMENSIONS IN METRES.", "2. DO NOT SCALE FROM THIS DRAWING.", "3. PARTS CLIP AT MARKED POINTS ONLY."].forEach((t, i) => clutter.add(label(t, new Vector3(...floorAt(nu, nv + th * 1.2 * (3 - i))), Z, Y, { h: th * 0.8, bold: i === 0, fade: 0.8 })));
     // The far wall: the side drawing (y flattened).
     const side = flat();
     side.scale.y = 0.0005;
     side.position.y = Y1 - 0.05;
     const sg = grid(X0, X1, Z0, R, (u, v) => [u, Y1, v]);
-    const sl = label(`SIDE · ${fmt(len)} m long · ${fmt(hz)} m high`, new Vector3(X0 + th, Y1 - 0.1, R - th * 1.2), new Vector3(0, -1, 0), Z);
+    const sl = label(`SIDE · ${fmt(len)} m long · ${fmt(hz)} m high`, new Vector3(X0 + th, Y1 - 0.1, R - th * 1.2), toWall, Z);
     // The floor: the top drawing (z flattened).
     const top = flat();
     top.scale.z = 0.0005;
     top.position.z = Z0 + 0.05;
     const tg = grid(X0, X1, Y0, Y1, (u, v) => [u, v, Z0]);
-    const tl = label(`TOP · ${fmt(len)} m long · ${fmt(hy)} m across`, new Vector3(X0 + th, Y1 - th * 1.6, Z0 + 0.1), Z, new Vector3(0, 1, 0));
+    const tl = label(`TOP · ${fmt(len)} m long · ${fmt(hy)} m across`, new Vector3(X0 + th, Y1 - th * 1.6, Z0 + 0.1), Z, Y);
     // The end wall: the front drawing (x flattened), at the far end from the viewer.
     const end = flat();
     end.scale.x = 0.0005;
     end.position.x = X0 + 0.05;
     const eg = grid(Y0, Y1, Z0, R, (u, v) => [X0, u, v]);
-    const el = label(`FRONT · ${fmt(Math.max(hy, hz))} m across`, new Vector3(X0 + 0.1, Y0 + th, R - th * 1.2), new Vector3(1, 0, 0), Z);
-    room.add(side, sg, sl, top, tg, tl, end, eg, el);
+    const el = label(`FRONT · ${fmt(Math.max(hy, hz))} m across`, new Vector3(X0 + 0.1, Y0 + th, R - th * 1.2), X, Z);
+    room.add(side, sg, sl, top, tg, tl, end, eg, el, clutter);
     // The fixed three-quarter camera that frames the room's corner from the viewer's side (the -y side, past the nose).
     const c = new Vector3(cx, 0, 0);
     const rr = 0.5 * Math.hypot(X1 - X0, 2 * R, 2 * R);
@@ -370,7 +485,12 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
       }
       if (!Number.isFinite(lo.x)) lo.set(-5, -3, -3), hi.set(5, 3, 3);
       box = { lo, hi };
-      const shape = `${[...lo.toArray(), ...hi.toArray()].map((v) => Math.round(v * 100))}|${parts.length}|${s.wire}|${s.cut}`;
+      if (s.ink && `${s.ink.line}|${s.ink.label}` !== ink.key) {
+        ink = { line: new Color(s.ink.line), label: s.ink.label, key: `${s.ink.line}|${s.ink.label}` };
+        shadowFill.color.copy(ink.line);
+      }
+      if ((s.name ?? "") !== title) title = s.name ?? "";
+      const shape = `${[...lo.toArray(), ...hi.toArray()].map((v) => Math.round(v * 100))}|${parts.length}|${s.wire}|${s.cut}|${ink.key}|${title}`;
       if (s.frame || roomFor !== shape) {
         centre = new Vector3((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2);
         radius = 0.5 * Math.hypot(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z);

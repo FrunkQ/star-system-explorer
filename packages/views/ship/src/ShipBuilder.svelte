@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, budgets, buildLayout, driveFacts, freePoints, fromLayout, designShip, readPropellants, readTankWalls, shipViews, startBuilder, wallKey, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, budgets, buildLayout, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
   import { eraOf, paletteByUse, sayNumber, shipRecordOf, verdictWords, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -116,7 +116,14 @@
   let sheet = $state<"palette" | "inspector" | null>(null);
 
   const style = $derived(pack ? (pack.styles.spine ?? Object.values(pack.styles)[0]!) : null);
-  const layout = $derived(pack && palette ? buildLayout(recipe, palette, fuels, pack.rules, walls) : null);
+  // Trusses weigh by the strongest structural alloy flown by the "Parts from" year (renderer ship-walls.ts trussMass).
+  let alloys = $state<Record<string, SheetAlloy>>({});
+  $effect(() => {
+    const rule = palette?.structure;
+    if (rule) void readAlloys(ctx.session, rule).then((a) => (alloys = a)).catch(() => {});
+  });
+  const truss = $derived(palette?.structure ? trussMass(palette.structure, alloys, year) : null);
+  const layout = $derived(pack && palette ? buildLayout(recipe, palette, fuels, pack.rules, walls, truss) : null);
   $effect(() => {
     const placed = layout?.placed ?? [];
     const have = untrack(() => walls);
@@ -315,6 +322,22 @@
     return () => ro.disconnect();
   });
   const markers = $derived<BuilderMarker[]>(free.map((f) => ({ at: f.at, kind: f.place === "hull" ? "hull" : f.place === "bay" ? "bay" : "end" })));
+  // The blueprint's inks from the theme; read again when the theme changes (the shell rewrites the root's style).
+  let ink = $state<{ line: string; label: string } | undefined>(undefined);
+  $effect(() => {
+    if (!stage) return;
+    const el = stage;
+    const read = () => {
+      const cs = getComputedStyle(el);
+      const line = cs.getPropertyValue("--sse-bench-stage-line").trim();
+      const label = cs.getPropertyValue("--sse-bench-stage-ink").trim();
+      if (line && label && (line !== ink?.line || label !== ink?.label)) ink = { line, label };
+    };
+    read();
+    const mo = new MutationObserver(read);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme"] });
+    return () => mo.disconnect();
+  });
   let lastFrame = 0;
   $effect(() => {
     const s = scene;
@@ -324,7 +347,7 @@
     for (const b of recipe.parts) if (b.paint?.startsWith("#")) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire", cut, frame });
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire", cut, frame, ...(ink ? { ink } : {}) });
     s.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, box.w, box.h);
   });
   // "Seen from": a short turn to the preset; a drag makes it Free.
@@ -775,7 +798,8 @@
     --b-accent: var(--sse-bench-accent); --b-accent-ink: var(--sse-bench-accent-ink); --b-line: var(--sse-bench-line); --b-good: var(--sse-bench-good); --b-warn: var(--sse-bench-warn); --b-bad: var(--sse-bench-bad); --b-violet: var(--sse-bench-violet);
     --b-ease: var(--sse-ease);
     --b-mono: var(--sse-font-mono);
-    color-scheme: dark; background: var(--b-ground); color: var(--b-ink); font-size: 13px; position: relative;
+    --b-stage: var(--sse-bench-stage);
+    background: var(--b-ground); color: var(--b-ink); font-size: 13px; position: relative;
     display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: min(760px, 90vh); min-height: 420px; border: 1px solid var(--b-line); border-radius: 8px; overflow: hidden; min-width: 0;
   }
   .builder:fullscreen { border-radius: 0; height: 100vh !important; }
@@ -823,7 +847,7 @@
   .seg button:last-child { border-right: 0; }
   .seg button[aria-pressed="true"] { background: color-mix(in srgb, var(--b-accent) 18%, transparent); color: var(--b-ink); }
   .seg button:disabled { color: var(--b-faint); cursor: not-allowed; }
-  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, var(--b-raised) 0%, var(--b-ground) 70%); }
+  .stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, color-mix(in srgb, var(--b-stage) 82%, white) 0%, var(--b-stage) 70%); }
   .stage.flat { --g1: color-mix(in srgb, var(--b-accent) 7%, transparent); --g2: color-mix(in srgb, var(--b-accent) 3.5%, transparent); background-color: var(--b-ground); background-image: linear-gradient(var(--g1) 1px, transparent 1px), linear-gradient(90deg, var(--g1) 1px, transparent 1px), linear-gradient(var(--g2) 1px, transparent 1px), linear-gradient(90deg, var(--g2) 1px, transparent 1px); background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
   .plans { position: absolute; inset: 52px 20px 20px; display: grid; grid-template-rows: 1fr 1fr; gap: 8px; }

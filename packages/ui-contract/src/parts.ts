@@ -146,7 +146,19 @@ export interface PartsPalette {
   /** What a part of a kind weighs per unit of one of its own figures, when nothing else gives its mass (CM14c part 3c):
    * one cited, editable row per kind, from a flown example. */
   mass_by_kind?: KindMass[];
+  /** How a truss weighs (CM14d): a share of its cylinder in the strongest structural alloy flown by the build's year. */
+  structure?: StructureRule;
   credits: string[];
+}
+
+export interface StructureRule {
+  kinds: PartKind[];
+  /** Share of the part's cylinder that is metal, for the reference alloy. */
+  fill: { v: number; unit: string; src: string; check?: "unverified"; why: string; cross_check?: string };
+  /** The alloy the share is set for, by the data sheet's mixtures id. */
+  ref_alloy: string;
+  /** Structural alloys by the data sheet's ids, with the year each first flew (none: always). */
+  alloys: { id: string; from?: number; why: string; src: string }[];
 }
 
 export interface KindMass {

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { buildTotals, placeBuild, type BuildRecipe } from "../src/ship-build.ts";
-import { readTankWalls, wallKey, type WallReader } from "../src/ship-walls.ts";
+import { readAlloys, readTankWalls, trussMass, wallKey, type WallReader } from "../src/ship-walls.ts";
 import type { DeriveRef, PartsPalette } from "../../ui-contract/src/index.ts";
 
 const PARTS = JSON.parse(readFileSync(new URL("../../../packs/base-parts/pack.json", import.meta.url), "utf8")).provides.other;
@@ -64,4 +64,21 @@ test("a generic part with no mass of its own weighs as its kind's cited row says
   assert.deepEqual(t.unmassed, []);
   assert.match(t.mass_from.h!, /^11\.8 t, by its kind: the ISS Destiny laboratory/);
   assert.match(t.mass_from.w!, /^66 kg, by its kind: a Dawn solar wing/);
+});
+
+test("a truss weighs a share of its cylinder in the strongest alloy flown by the year, thinner in a stronger one", async () => {
+  const rule = PALETTE.structure!;
+  const alloys = await readAlloys(reader, rule);
+  const r: BuildRecipe = { format: "sse.build/1", name: "spine", parts: [{ key: "s", part: "truss" }] };
+  const { placed } = placeBuild(r, PALETTE);
+  // 1990: 2219-T87, 1% of pi 0.5^2 10 m3 at 2840 kg/m3 is 223 kg.
+  const t90 = buildTotals(r, placed, {}, {}, [], trussMass(rule, alloys, 1990));
+  assert.ok(Math.abs(t90.dry_t * 1e3 - 223.05) < 0.5, `1990 truss ${t90.dry_t * 1e3} kg`);
+  assert.match(t90.mass_from.s!, /in aluminium tank alloy/);
+  // 2026: 2195-T8 (lower density over yield), the share scaled by 393/560, at 3000 kg/m3: 165 kg.
+  const t26 = buildTotals(r, placed, {}, {}, [], trussMass(rule, alloys, 2026));
+  assert.ok(Math.abs(t26.dry_t * 1e3 - 165.3) < 0.5, `2026 truss ${t26.dry_t * 1e3} kg`);
+  assert.match(t26.mass_from.s!, /aluminium-lithium alloy/);
+  assert.deepEqual(t26.unmassed, []);
+  assert.deepEqual(buildTotals(r, placed, {}, {}, [], null).unmassed, [placed[0]!.part.name], "with no alloy read, a truss still needs a mass");
 });

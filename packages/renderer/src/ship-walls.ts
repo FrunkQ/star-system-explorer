@@ -3,7 +3,7 @@
 // m = phi p V rho / sigma). The tank part carries its design pressure and design factors (cited figures in the parts
 // pack); the wall's density and strength are the master data sheet's row for the part's wall material. Nothing here
 // is typed in: a tank whose figures or material the sheet lacks gets no wall, and the build says it needs part masses.
-import { readRow, type DeriveRef, type MatterReader } from "../../ui-contract/src/index.ts";
+import { readRow, type DeriveRef, type MatterReader, type StructureRule } from "../../ui-contract/src/index.ts";
 import type { PlacedPart } from "./ship-build.ts";
 
 export const TANK_WALL_FLOW = "sse.base.ship-tank-wall";
@@ -78,4 +78,45 @@ export async function readTankWalls(k: WallReader, placed: readonly PlacedPart[]
     out[key] = { kg, said: `wall from the thin-wall pressure block (m = φ p V ρ / σ): ${Math.round(f.design_pressure_pa!.v / 1e3)} kPa in ${name} at ${Math.round(sigma / 1e6)} MPa allowed, weighed as a long cylinder` };
   }
   return out;
+}
+
+/** A structural alloy as the sheet gives it. */
+export interface SheetAlloy {
+  id: string;
+  name: string;
+  density: number;
+  yield: number;
+}
+
+/** The sheet's rows for the structure rule's alloys; an alloy the sheet lacks (or lacks density or yield) is left out. */
+export async function readAlloys(k: MatterReader, rule: StructureRule): Promise<Record<string, SheetAlloy>> {
+  const out: Record<string, SheetAlloy> = {};
+  for (const id of new Set([rule.ref_alloy, ...rule.alloys.map((a) => a.id)])) {
+    const a = (await readRow<Alloy>(k, "mixtures", id))?.row;
+    if (a?.density?.v && a.yield_strength?.v) out[id] = { id, name: a.names?.plain ?? id, density: a.density.v, yield: a.yield_strength.v };
+  }
+  return out;
+}
+
+/** How a truss weighs in a given year: kilograms per cubic metre of its cylinder, and why. */
+export interface TrussMass {
+  kinds: readonly string[];
+  kg_m3: number;
+  said: string;
+}
+
+/**
+ * The strongest structural alloy flown by `year` (the lowest density over yield strength), and the truss's mass per
+ * cubic metre of its cylinder in it: the rule's share, scaled by the reference alloy's yield over this one's (thinner
+ * members for the same load), times the alloy's density. Null when the sheet lacks the alloys.
+ */
+export function trussMass(rule: StructureRule, alloys: Readonly<Record<string, SheetAlloy>>, year: number): TrussMass | null {
+  const ref = alloys[rule.ref_alloy];
+  const flown = rule.alloys.filter((a) => (a.from ?? -Infinity) <= year && alloys[a.id]);
+  if (!ref || !flown.length) return null;
+  const best = flown.reduce((b, a) => (alloys[a.id]!.density / alloys[a.id]!.yield < alloys[b.id]!.density / alloys[b.id]!.yield ? a : b));
+  const al = alloys[best.id]!;
+  const share = rule.fill.v * (ref.yield / al.yield);
+  const kg_m3 = share * al.density;
+  return { kinds: rule.kinds, kg_m3, said: `a lattice of triangles: ${Math.round(share * 1000) / 10}% of its cylinder in ${al.name} (the strongest structural alloy flown by ${year}: ${best.why}), ${Math.round(kg_m3 * 10) / 10} kg/m3; the share is estimated (${rule.fill.why})` };
 }
