@@ -12,14 +12,16 @@ export const shipBuilder: ViewModule = {
   id: "sse.view.ship-builder",
   version: "0.1.0",
   tiers: ["gpu-basic", "canvas"],
-  inputs: [{ addresses: [], quantity_kinds: [] }],
+  inputs: [{ addresses: [], quantity_kinds: [], event_kinds: ["authored.set", "adopt.v3", "adopt.formation", "time.aged"] }],
   params: [],
   intents: [],
-  mount(el, ctx) {
-    const props = $state({ ctx });
+  mount(el, ctx, scene) {
+    const props = $state({ ctx, scene });
     const c = mount(BuilderScreen, { target: el, props });
     return {
-      update() {},
+      update(s) {
+        props.scene = s;
+      },
       dispose() {
         void unmount(c);
       },

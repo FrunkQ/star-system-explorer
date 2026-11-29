@@ -80,6 +80,17 @@
       "moves_onto_schedule": "FL5"
     },
     {
+      "id": "journey.nearby-unlit",
+      "where": "packages/views/cluster-map/src/Nearby.svelte coarse; packages/shell/src/journey/Journey.svelte",
+      "kinds": ["coarse"],
+      "moves_with": ["place"],
+      "numbers": ["sky_from_here galaxy_light false: each galaxy's place, drift, type, masses and shape"],
+      "proper": "the lit sky's galaxies, with their colours and magnitudes",
+      "register": { "file": "docs/fudges/0360-interface-and-player-views/FL-F5.md", "row": "FL-F5." },
+      "said": null,
+      "moves_onto_schedule": "FL5"
+    },
+    {
       "id": "world.finer-tiles",
       "where": "packages/renderer/src/texture-ladder.ts composeFaces",
       "kinds": ["coarse"],

@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { desk as chooseDesk, go } from "./nav.mjs";
+import { desk as chooseDesk, go, more } from "./nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const args = process.argv.slice(2);
@@ -124,6 +124,23 @@ try {
     assert.ok(await b.locator("[data-what-can-it-do]").isDisabled(), "no verdicts from masses that are not known");
     await gm.waitForTimeout(1200);
     await shot("example");
+    // The light theme's builder follows the theme (light panels), and its stage is a blueprint: white lines on blue
+    // (Alex, 29 Nov 01:34). The Night chart keeps the dark bench.
+    const lum = (css) => { const m = css.match(/\d+(\.\d+)?/g).map(Number); return (0.3 * m[0] + 0.59 * m[1] + 0.11 * m[2]) / 255; };
+    const looks = () => b.evaluate((el) => { const st = el.querySelector("[data-builder-stage]"); const cs = getComputedStyle(st); return { panel: getComputedStyle(el).backgroundColor, line: cs.getPropertyValue("--sse-bench-stage-line").trim(), stage: cs.getPropertyValue("--sse-bench-stage").trim() }; });
+    const day = await looks();
+    assert.ok(lum(day.panel) > 0.6, `light theme panels are light (${day.panel})`);
+    assert.equal(day.line.toUpperCase(), "#EAF2FF", "white blueprint lines");
+    if (!phone) {
+      await more(gm, /Night chart/);
+      await gm.waitForFunction(() => document.documentElement.dataset.theme === "night-chart");
+      await gm.waitForTimeout(1200);
+      const night = await looks();
+      assert.ok(lum(night.panel) < 0.2, `night theme keeps the dark bench (${night.panel})`);
+      await shot("example-night");
+      await more(gm, /Night chart/);
+      await gm.waitForFunction(() => document.documentElement.dataset.theme === "chart-room");
+    }
     // Its tank's wall is weighed by the kernel's thin-wall flow, and the part says so (CM14c part 3).
     await sheet("part");
     await b.locator('[data-tab="tree"]').click();
@@ -140,6 +157,34 @@ try {
     await gm.waitForTimeout(1200);
     await shot("cutaway");
     await b.locator("[data-cutaway]").click();
+
+    // The ship broker (CM16 part 1): the sentence and three choices draw a ship up from parts, the planner's push and the
+    // rocket equation over the builder's own masses, then the physics says where she can land. Past what the year's
+    // engines can do, it says why and offers ways out, never a refusal.
+    await b.locator("[data-broker]").click();
+    await b.locator("[data-broker-sentence]").waitFor();
+    await b.locator("[data-job-cargo]").fill("20");
+    await b.locator("[data-job-crew]").fill("3");
+    await b.locator("[data-job-from]").selectOption({ label: "Earth" });
+    await b.locator("[data-job-to]").selectOption({ label: "Mars" });
+    await b.locator("[data-job-year]").fill("1975");
+    await b.locator("[data-draw-up]").click();
+    await Promise.race([b.locator("[data-broker-said]").waitFor({ timeout: 60000 }), b.locator("[data-broker-no]").waitFor({ timeout: 60000 }).then(async () => assert.fail(await b.locator("[data-broker-no]").innerText()))]);
+    await b.locator("[data-broker-verdict] li").first().waitFor({ timeout: 30000 });
+    assert.match(await b.locator("[data-broker-said]").innerText(), /J-2/);
+    assert.ok(Number(await model.getAttribute("data-parts")) >= 5, "she is drawn from parts");
+    assert.ok(!(await b.locator("[data-what-can-it-do]").isDisabled()), "every part of hers has a mass");
+    await gm.waitForTimeout(1200);
+    await shot("broker");
+    await b.locator("[data-job-cargo]").fill("100000");
+    await b.locator("[data-draw-up]").click();
+    await b.locator("[data-broker-no]").waitFor({ timeout: 60000 });
+    assert.ok((await b.locator("[data-way-out]").count()) >= 2, "ways out offered");
+    await shot("broker-no");
+    await b.locator("[data-job-cargo]").fill("20");
+    await b.locator("[data-build-myself]").click();
+    await b.locator("[data-budget=tanks]").waitFor({ timeout: 60000 });
+    await shot("broker-budgets");
 
     // Example ships: a blank build, then a part starts it.
     await b.locator("[data-example-ships]").click();

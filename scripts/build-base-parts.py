@@ -56,6 +56,8 @@ SOURCES = {
     "nasa-iss-atcs": "NASA, International Space Station active thermal control system overview: 'Each Radiator ORU measures 76.4 feet (23.3 meters) by 11.2 feet (3.4 meters) and weighs 2,475 pounds (1,122.64 kilograms)'. https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf (unverified).",
     "jpl-dawn-launch": "NASA/JPL 2007, Dawn launch press kit, Quick Facts: 'Two 8.3-meter-by-2.3-meter (27-foot-by-8-foot) solar panels ... Each wing weighs almost 63 kilograms (139 pounds).' https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf (unverified).",
     "wiki-mplm": "Wikipedia, Multi-Purpose Logistics Module, specifications: length 6.6 m, width 4.57 m, mass 4,082 kg empty, read 28 Nov 2026 (the body text says about 4,400 kg). https://en.wikipedia.org/wiki/Multi-Purpose_Logistics_Module (unverified).",
+    "wiki-et": "Wikipedia, Space Shuttle external tank, read 29 Nov 2026: 'The Super Lightweight Tank (SLWT) was first flown in 1998 on STS-91'; the original tank 'was fabricated from 2219 aluminum alloy'; 'AL 2195 is an Al-Li alloy ... used for the SLW version of the ET'. https://en.wikipedia.org/wiki/Space_Shuttle_external_tank (unverified).",
+    "eoportal-srtm": "eoPortal, SRTM (Shuttle Radar Topography Mission): 'The mast is a truss structure that consists of 87 cubical sections (referred to as bays) with a total mass of 360 kg', deployed 'to a length of 60 m'; Farr and Kobrick 2000 (NTRS 20000053500): bays 'each about 70x80 cm', carbon-fibre longerons with titanium wire cross-braces. https://www.eoportal.org/satellite-missions/srtm (unverified).",
     "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends",
 }
 
@@ -93,6 +95,41 @@ MASS_BY_KIND = [
      "why": "the Multi-Purpose Logistics Module: 4,082 kg empty in a can 6.6 m long and 4.57 m across"},
 ]
 
+
+# Trusses (CM14d; Alex 29 Nov 01:37: "It will be a volume of triangles. A percentage of the total volume in the
+# strongest alloy available at that time ... high tech will have new alloys but nothing magical"). A truss weighs a
+# share of the cylinder it fills, in the strongest structural alloy flown by the build's year (the lowest density
+# over yield strength). The share is set for the reference alloy and scales as its strength over the chosen alloy's:
+# the same load in a stronger alloy needs thinner members. The share is authored (Alex: "Can be estimated"); the
+# flown cross-check is the SRTM mast, a carbon-fibre lattice carrying almost nothing: 360 kg in 60 m of 0.79 m bays,
+# 9.6 kg per cubic metre of its box, a third of what the share gives in 2219. Register: F-CM14d-truss-fill.
+STRUCTURE = {
+    "kinds": ["truss"],
+    "fill": {"v": 0.01, "unit": "", "src": "authored", "check": "unverified",
+             "why": "one hundredth of the truss's cylinder is metal, in the reference alloy (cross-check: the SRTM mast, 9.6 kg/m3 of its box in carbon fibre)",
+             "cross_check": "eoportal-srtm"},
+    "ref_alloy": "al-2219-t87",
+    "alloys": [
+        {"id": "al-2219-t87", "why": "the Saturn and Shuttle tank alloy; the original Shuttle external tank", "src": "wiki-et"},
+        {"id": "al-2195-t8", "from": 1998, "why": "first flown on the Shuttle's super lightweight external tank, STS-91, 1998", "src": "wiki-et"},
+    ],
+}
+
+
+# The ship broker (CM16 part 1, Alex 29 Nov 02:04 to 02:26: "Build it for me", a broker drawing the ship up from a plain
+# sentence). Its own choices, authored and said, read by renderer ship-broker.ts: how hard she pushes at the start of
+# the first burn by pace (engines are added until the push is reached), how long a tank grows before another goes
+# behind it, and when the sums are called runaway. Cross-check for the push: the third stage of a Moon rocket
+# leaving Earth orbit, one J-2 (1.023 MN, GCAT) under about 165 t, starts near 0.6 g. Register: F-CM16-broker-choices.
+BROKER = {
+    "start_g": {"cheap": 0.1, "fast": 0.3},
+    "tank_fineness": 3.0,
+    "runaway_ratio": 50.0,
+    "src": "authored",
+    "why": "the broker's own choices: a tenth of a g at the start for the cheap way and three tenths for the fast way "
+           "(a Moon rocket's third stage left Earth orbit near 0.6 g); tanks up to three times as long as they are wide; "
+           "past fifty times her own mass in propellant the sums are called runaway",
+}
 
 # Tank walls (CM14c part 3): what the thin-wall block sse.ship.tank_wall_mass reads besides the room. The design
 # pressure is a flown upper stage's oxygen tank limit (the higher of its two, so a hydrogen tank errs heavy); the
@@ -587,7 +624,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
             }

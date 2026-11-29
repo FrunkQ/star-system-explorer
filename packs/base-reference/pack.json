@@ -17259,6 +17259,38 @@
      "note": "typical values from the Aluminum Association, not design minimums; the product form and direction are not stated"
     },
     {
+     "id": "al-2195-t8",
+     "names": {
+      "physics": "aluminium-lithium alloy 2195-T8 (Al-Cu-Li)",
+      "plain": "aluminium-lithium alloy",
+      "story": "light alloy"
+     },
+     "recipe": {},
+     "by": "mass",
+     "density": {
+      "v": 3000.0,
+      "unit": "kg m-3",
+      "src": "makeitfrom-2195",
+      "check": "unverified",
+      "note": "3.0 g/cm3, to one decimal"
+     },
+     "yield_strength": {
+      "v": 560000000.0,
+      "unit": "Pa",
+      "src": "makeitfrom-2195",
+      "check": "unverified",
+      "note": "560 MPa, yield (proof)"
+     },
+     "tensile_strength": {
+      "v": 590000000.0,
+      "unit": "Pa",
+      "src": "makeitfrom-2195",
+      "check": "unverified",
+      "note": "590 MPa"
+     },
+     "note": "the Space Shuttle's super lightweight external tank (first flown 1998); the density is the source's, given to one decimal"
+    },
+    {
      "id": "polyethylene",
      "names": {
       "physics": "polyethylene (CH2)n",
@@ -20639,6 +20671,12 @@
      "text": "Lundberg, L. B. 1985, Refractory metals in the space age, LA-UR-85-4120 (DE86 003650), Los Alamos National Laboratory, Table 1: melting points W 3683 K, Re 3453 K, Ta 3269 K, Mo 2883 K, Nb 2741 K; tungsten heat shields operate near 2800 K",
      "status": "unverified",
      "url": "https://www.osti.gov/servlets/purl/6468954"
+    },
+    {
+     "id": "makeitfrom-2195",
+     "text": "MakeItFrom.com, 2195 (2195-T8) aluminum: density 3.0 g/cm3 (to one decimal); ultimate tensile strength 590 MPa; tensile yield (proof) strength 560 MPa",
+     "status": "unverified",
+     "url": "https://www.makeitfrom.com/material-properties/2195-2195-T8-Aluminum"
     },
     {
      "id": "mangano2005",

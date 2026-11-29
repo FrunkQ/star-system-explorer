@@ -31,6 +31,27 @@ export type Filter =
   | { kind: "tint"; colour: string; strength: number }
   | { kind: "flicker"; strength: number };
 
+/** The dark workbench (the mock-up's look): dark themes set it; light ones follow the theme with a blue blueprint. */
+export const DARK_BENCH: Readonly<Record<string, string>> = {
+  "bench-ground": "#16181C",
+  "bench-raised": "#1F2228",
+  "bench-raised-2": "#262A31",
+  "bench-ink": "#ECEFF4",
+  "bench-ink-muted": "#A6AEBB",
+  "bench-ink-faint": "#6B7380",
+  "bench-line": "#2E333B",
+  "bench-accent": "#7FB2FF",
+  "bench-accent-ink": "#A9CBFF",
+  "bench-on-accent": "#0E1420",
+  "bench-good": "#6FD39A",
+  "bench-warn": "#F2B35B",
+  "bench-bad": "#FF7A7A",
+  "bench-violet": "#C3A6FF",
+  "bench-stage": "#16181C",
+  "bench-stage-line": "#7FB2FF",
+  "bench-stage-ink": "#A9CBFF",
+};
+
 export const CHART_ROOM: ThemeDoc = {
   schema: "sse.theme/1",
   id: "chart-room",
@@ -112,20 +133,24 @@ export const CHART_ROOM: ThemeDoc = {
     "tag-radius": "0px",
     "text-glow": "none",
     "chart-ground": "#EFEAE0",
-    "bench-ground": "#16181C",
-    "bench-raised": "#1F2228",
-    "bench-raised-2": "#262A31",
-    "bench-ink": "#ECEFF4",
-    "bench-ink-muted": "#A6AEBB",
-    "bench-ink-faint": "#6B7380",
-    "bench-line": "#2E333B",
-    "bench-accent": "#7FB2FF",
-    "bench-accent-ink": "#A9CBFF",
-    "bench-on-accent": "#0E1420",
-    "bench-good": "#6FD39A",
-    "bench-warn": "#F2B35B",
-    "bench-bad": "#FF7A7A",
-    "bench-violet": "#C3A6FF",
+    // The workbench follows the light theme; its stage is a blueprint (white lines on blue).
+    "bench-ground": "#EFEAE0",
+    "bench-raised": "#F7F3EA",
+    "bench-raised-2": "#E6DFD1",
+    "bench-ink": "#1E2A33",
+    "bench-ink-muted": "#56626C",
+    "bench-ink-faint": "#7D8790",
+    "bench-line": "#D9D1C2",
+    "bench-accent": "#2D64A0",
+    "bench-accent-ink": "#1F4E89",
+    "bench-on-accent": "#F7F3EA",
+    "bench-good": "#2E7D5B",
+    "bench-warn": "#B35A12",
+    "bench-bad": "#B3261E",
+    "bench-violet": "#6B4FA0",
+    "bench-stage": "#1D4F8C",
+    "bench-stage-line": "#EAF2FF",
+    "bench-stage-ink": "#FFFFFF",
   },
 };
 
@@ -183,6 +208,7 @@ export const NIGHT_CHART: ThemeDoc = {
     "tag-ground": "#111A22",
     "tag-ink": "#8CCBFF",
     "chart-ground": "#0B1117",
+    ...DARK_BENCH,
   },
 };
 
