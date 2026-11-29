@@ -23,6 +23,7 @@ SOURCES = {
     "iaea-tecdoc1496": ("IAEA 2006, Thermophysical properties database of materials for light water reactors and heavy water reactors, IAEA-TECDOC-1496, section 6.1.1.1: UO2 melting point 3120 K", None, "https://www-pub.iaea.org/MTCD/Publications/PDF/te_1496_web.pdf", "unverified"),
     "panda-msfc": ("Panda, B., Hickman, R. R. and Shah, S., Solid solution carbides are the key fuels for future nuclear thermal propulsion, NASA Marshall Space Flight Center, NTRS 20060004773: UC melts at 2525 C, UC2 at 2480 C", None, "https://ntrs.nasa.gov/api/citations/20060004773/downloads/20060004773.pdf", "unverified"),
     "aerospacemetals-2219": ("Aerospace Metals, Aluminum 2219-T87 data sheet (Aluminum Association typical values, 'not for design'): density 2.84 g/cc; ultimate tensile strength 476 MPa (69000 psi); tensile yield strength 393 MPa (57000 psi)", None, "https://www.aerospacemetals.com/wp-content/uploads/2023/06/Aluminum-2219-T87.pdf", "unverified"),
+    "makeitfrom-2195": ("MakeItFrom.com, 2195 (2195-T8) aluminum: density 3.0 g/cm3 (to one decimal); ultimate tensile strength 590 MPa; tensile yield (proof) strength 560 MPa", None, "https://www.makeitfrom.com/material-properties/2195-2195-T8-Aluminum", "unverified"),
     "nist-srd126": ("Hubbell, J. H. and Seltzer, S. M., X-ray mass attenuation coefficients, NIST Standard Reference Database 126, Tables 1 and 2: densities W 19.30, Pb 11.35, polyethylene 0.930 g/cm3; hydrogen mass fraction of polyethylene 0.143716", None, "https://physics.nist.gov/PhysRefData/XrayMassCoef/tab2.html", "unverified"),
 }
 
@@ -104,6 +105,11 @@ def rows(val, const):
             density=val(2840.0, "kg m-3", "aerospacemetals-2219", U, note="2.84 g/cc"),
             yield_strength=val(393e6, "Pa", "aerospacemetals-2219", U, note="393 MPa (57000 psi), typical"),
             tensile_strength=val(476e6, "Pa", "aerospacemetals-2219", U, note="476 MPa (69000 psi), typical")),
+        mat("al-2195-t8", "aluminium-lithium alloy 2195-T8 (Al-Cu-Li)", "aluminium-lithium alloy", "light alloy",
+            note="the Space Shuttle's super lightweight external tank (first flown 1998); the density is the source's, given to one decimal",
+            density=val(3000.0, "kg m-3", "makeitfrom-2195", U, note="3.0 g/cm3, to one decimal"),
+            yield_strength=val(560e6, "Pa", "makeitfrom-2195", U, note="560 MPa, yield (proof)"),
+            tensile_strength=val(590e6, "Pa", "makeitfrom-2195", U, note="590 MPa")),
         # Shields: hydrogen slows neutrons; heavy metals stop gammas.
         mat("polyethylene", "polyethylene (CH2)n", "polyethylene plastic", "plastic",
             note="hydrogen-rich neutron shield; NIST gives one generic grade, not high-density polyethylene",

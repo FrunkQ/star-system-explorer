@@ -10,7 +10,7 @@
 import { stretchPart, type KindMass, type Part, type PartKind, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { driveFacts, type Propellants, type ShipRecord } from "./ship.ts";
-import { wallKey, type TankWall } from "./ship-walls.ts";
+import { wallKey, type TankWall, type TrussMass } from "./ship-walls.ts";
 import { needsOf, type DesignRules, type DesignShip, type Piece, type ShipLayout, type SystemKind } from "./ship-design.ts";
 
 /** The builder's paint swatches (the mock-up's): a build's own colours, kept in its recipe like its name. */
@@ -554,7 +554,7 @@ const massSaid = (p: Part): string => {
   return f ? `${f.unit === "kg" ? "" : "dry "}mass from ${f.src}${f.why ? ` (${f.why})` : ""}${f.check === "unverified" ? ", not yet checked against the source" : ""}` : "";
 };
 
-export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store: Propellants, walls: Readonly<Record<string, TankWall>> = {}, byKind: readonly KindMass[] = []): BuildTotals {
+export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store: Propellants, walls: Readonly<Record<string, TankWall>> = {}, byKind: readonly KindMass[] = [], truss: TrussMass | null = null): BuildTotals {
   const t: BuildTotals = { dry_t: 0, propellant_t: 0, tank_m3: {}, habitat_m3: 0, cargo_m3: 0, radiator_m2: 0, solar_m2: 0, electric_w: 0, thrust_n: 0, exhaust_km_s: 0, advances: [], length_m: 0, across_m: 0, missing: [], unmassed: [], mass_from: {} };
   const fuel0 = r.fuels?.[0] ?? "propellant";
   let thrustV = 0;
@@ -579,6 +579,10 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
       const k = row.v * per;
       if (!r.structure_t) t.dry_t += k / 1e3;
       t.mass_from[q.key] = `${massWords(k)}, by its kind: ${row.why} (${Math.round(row.v * 10) / 10} ${row.unit} from ${row.src}${row.check === "unverified" ? ", not yet checked against the source" : ""})${carried}`;
+    } else if (truss && truss.kinds.includes(p.kind)) {
+      const k = truss.kg_m3 * Math.PI * p.shape.radius_m ** 2 * p.shape.length_m;
+      if (!r.structure_t) t.dry_t += k / 1e3;
+      t.mass_from[q.key] = `${massWords(k)}, ${truss.said}${carried}`;
     } else noMass.push(p.name);
     if (f.propellant_t) t.propellant_t += f.propellant_t.v;
     const vol = f.volume_m3?.v ?? 0;
@@ -639,9 +643,9 @@ export function buildRecord(r: BuildRecipe, t: BuildTotals): DesignShip {
 }
 
 /** The build laid out as a designer layout, so the plans, call-outs and 3D model draw it. */
-export function buildLayout(r: BuildRecipe, palette: PartsPalette, store: Propellants, rules: DesignRules, walls: Readonly<Record<string, TankWall>> = {}): ShipLayout & { totals: BuildTotals; placed: PlacedPart[]; record: DesignShip } {
+export function buildLayout(r: BuildRecipe, palette: PartsPalette, store: Propellants, rules: DesignRules, walls: Readonly<Record<string, TankWall>> = {}, truss: TrussMass | null = null): ShipLayout & { totals: BuildTotals; placed: PlacedPart[]; record: DesignShip } {
   const { placed, notes } = placeBuild(r, palette);
-  const totals = buildTotals(r, placed, store, walls, palette.mass_by_kind ?? []);
+  const totals = buildTotals(r, placed, store, walls, palette.mass_by_kind ?? [], truss);
   const record = buildRecord(r, totals);
   const pieces = buildPieces(placed);
   return { name: r.name, style: "built", seed: 0, pieces, length_m: totals.length_m, across_m: totals.across_m, needs: needsOf(record, store, rules), notes: [...notes, ...totals.missing], totals, placed, record };
