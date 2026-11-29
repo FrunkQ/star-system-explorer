@@ -61,7 +61,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
         with: to.clone(),
         mark: Some(p.mark),
         words: match to {
-            Some(t) => format!("{how} on its way to {t}"),
+            Some(t) => format!("{how} on its way to {}", eph.name_of(t)),
             None => format!("{how} on its way"),
         },
         progress: None,
@@ -731,7 +731,7 @@ impl FlightLog {
                 What::Burn { dv_m_s, .. } => {
                     ("burn", format!("burn of {:.2} km/s", dv_m_s / 1000.0))
                 }
-                What::Flyby { body, .. } => ("flyby", format!("flew by {body}")),
+                What::Flyby { body, .. } => ("flyby", format!("flew by {}", eph.name_of(body))),
                 What::Split { into } => ("split", format!("split: {}", into.join(", "))),
                 What::Join { with } => ("join", format!("joined {with}")),
                 What::Entry => ("entry", "entered the air".into()),
@@ -770,7 +770,7 @@ impl FlightLog {
                         at_s: t,
                         kind: "burn".into(),
                         r_m: place(t - 1),
-                        words: format!("leaves its parking orbit round {around}"),
+                        words: format!("leaves its parking orbit round {}", eph.name_of(around)),
                         mark: p.mark,
                     });
                 }
@@ -886,6 +886,13 @@ impl Ephemeris for Lenient<'_> {
     fn radius_of(&self, name: &str) -> Option<f64> {
         let (n, _) = self.resolve(name)?;
         self.inner.radius_of(&n)
+    }
+    fn name_of(&self, name: &str) -> String {
+        match self.resolve(name) {
+            // A moon drawn at its planet keeps its own name in words.
+            Some((n, false)) => self.inner.name_of(&n),
+            _ => name.to_string(),
+        }
     }
 }
 

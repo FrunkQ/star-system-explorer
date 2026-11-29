@@ -66,6 +66,10 @@ try {
   const pens = await page.locator('.area-chart [data-track="voyager-2"] path').evaluateAll((ps) => ps.map((p) => p.getAttribute("data-pen")));
   assert.ok(pens.includes("ink"), `ink behind the date: ${pens}`);
   assert.ok((await page.locator('.area-chart [data-track="voyager-2"] [data-mark="flyby"]').count()) >= 2, "flybys marked");
+  // Its card says what the kernel says of it, in words.
+  const card = page.locator('[data-ship-card="voyager-2"]');
+  await card.waitFor({ timeout: 10000 });
+  assert.match(await card.textContent(), /From the star.*AU/s);
   // Not every pack craft has a track: only the followed one, so the chart is not a tangle.
   assert.ok(Number(await layer.getAttribute("data-tracks")) <= 12, "a few tracks, not one per craft");
   await shot(page, "chart-2d-1985-voyager-2-followed");

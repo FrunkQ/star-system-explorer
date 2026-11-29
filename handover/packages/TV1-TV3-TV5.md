@@ -24,3 +24,8 @@ F-TV1-two-body (accepted question 5), F-TV1-end-gaps, F-TV1-torch-straight, F-TV
 
 ## Left for later
 TV2 real ends (launch, capture and landing at the ends of a leg), TV6 the Flight HUD, the flight film (mock-up first), the history pack's 79 placeholder stretches (RS3b) which draw as dashed joins.
+
+## Follow-up (after PR 768)
+- A ship chosen on the chart opens its card (`BodyCard.svelte`): what `ships_at` says of it in words, its distance from the star and speed said by the units engine, the share of the way flown, and whose log it is.
+- Words name worlds by name, not address (`Ephemeris::name_of`): "in orbit around Sol", "on its way to Uranus". Only the `flying` area golden moves.
+- `tests/ui/ships.e2e.mjs` runs in CI (its own line, coordinator 29 Nov) and in `npm run ui:e2e`.

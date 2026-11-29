@@ -360,6 +360,10 @@ pub trait Ephemeris {
     fn radius_of(&self, _name: &str) -> Option<f64> {
         None
     }
+    /// The name a body goes by, for words (a log may name it by its address).
+    fn name_of(&self, name: &str) -> String {
+        name.to_string()
+    }
 }
 
 impl Ephemeris for NavSystem {
@@ -383,6 +387,12 @@ impl Ephemeris for NavSystem {
     }
     fn radius_of(&self, name: &str) -> Option<f64> {
         NavSystem::body(self, name).map(|b| b.radius_m)
+    }
+    fn name_of(&self, name: &str) -> String {
+        if name == "star" {
+            return self.name.clone();
+        }
+        NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }
 }
 
@@ -450,7 +460,7 @@ impl FlightLog {
                         v_m_s: Some(add(vb, v)),
                         with: Some(around.clone()),
                         mark: Some(p.mark),
-                        words: format!("in orbit around {around}"),
+                        words: format!("in orbit around {}", eph.name_of(around)),
                         progress: None,
                     }
                 }
