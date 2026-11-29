@@ -11,6 +11,8 @@ pub mod belts;
 pub mod binary;
 pub mod chem;
 pub mod common;
+#[cfg(test)]
+mod compiled_tests;
 pub mod convection;
 pub mod extinction;
 pub mod field;
