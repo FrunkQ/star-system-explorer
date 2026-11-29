@@ -157,12 +157,21 @@ Players never hand-pilot. A player seat asks the ship's computer for an aim and 
 
 Alex on V3's transit: "it didn't give people enough choice and was too confusing". V3 had two modes (Fast, Economy), a maximum g, an accelerate share and a brake share of the fuel, aerobraking, an assist, and hazards found along the path. The parts were right; the sliders were the confusion. SSE4 keeps the physics and changes the offer.
 
+**It is the ship's flight computer** (Alex, 29 Nov 02:54: "Maybe we portray this as a flight computer. Charting courses and offering options to the user GM or a player window with 'flight controls' enabled"). The course offer, the three dials, the plan strip and the Flight HUD are presented as one thing the ship has: its flight computer. It charts, it offers, it says why, and it flies what is chosen. It pairs with the ship broker the builder uses for "Build it for me".
+
+- **Who sees it.** The GM always. A player seat only when the GM grants that seat **flight controls** for that ship, a per-seat, per-ship permission on the Run desk (off by default, remembered with the campaign). A seat without it sees the Flight HUD and the chosen plan, read only.
+- **What a player with flight controls can do.** Turn the dials, read every offered course, and pick one. The pick is an intent like any other, so the GM's approval rules apply: it flies at once, or waits for the GM's yes, as the GM has set.
+- **It is not hand-piloting.** Nobody steers, throttles or times a burn. A person states what matters and chooses among courses the computer has already charted; the computer flies. The standing rule holds.
+- **What it knows is what the crew knows.** A player's flight computer plans from that crew's knowledge (surveyed fuel, known hazards, sensed ships), as programs already sense; the GM's sees the truth, with the difference marked.
+- **A ship with no working computer** (damage, a primitive craft, a pack's rule) offers only what its era could: fewer families, coarser figures. That is pack data on the ship, not a special case.
+
 **A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
 
 | Course | In plain words | Who can fly it |
 |---|---|---|
 | Cheapest | "Wait 7 months for the window, then coast" | any drive that can kick |
 | Cheapest leaving now | "Go today; costs more" | any |
+| Delay launch | "Leave in 43 days: arrive 2 months sooner on half the fuel" | any; shown only when waiting beats leaving now |
 | Slingshot past a world | "Swing by Venus for a free push: slower, cheaper, and you pass Venus" | any; the search finds which worlds help |
 | By way of a place | The user names a place to pass or stop at; the planner prices it | any |
 | Steady push | A long gentle burn out, a coast, a long burn in | sustained drives |
@@ -171,6 +180,8 @@ Alex on V3's transit: "it didn't give people enough choice and was too confusing
 | Slow spiral | Months of tiny thrust | electric drives, sails |
 | Brake in the air | Any of the above with the arrival burn swapped for a pass through the air | ships with a shield, worlds with air |
 | Jump or other FTL | The pack's rule, marked fictional | rated ships |
+
+**Delay launch is offered only when it is better** (Alex, 29 Nov 02:54: "One option is always 'delay launch' for a faster or more efficient move as things align. Doable as an option if it IS better?"). The window search already runs over departure dates. For each course family it compares the best later departure with leaving now, and adds a Delay launch row only when the later one arrives sooner, or uses less fuel, or carries less risk, by more than a small margin kept in `base-nav` (editable). The row says what the wait buys in the user's own terms, counted from now: "Leave in 43 days: arrive 2 months sooner on half the fuel", or "Leave in 5 months: same arrival, a third of the fuel". When waiting buys nothing the row is absent, and "Why no delay?" on the list says so in one line. The search looks ahead one full cycle of the two worlds' alignment, so the next window is always found. "Cheapest" in the table above is the limiting case of this row, the best wait for fuel alone; the two merge into one row when they are the same departure. A ship already in flight gets the same row as "coast on and burn later" when holding a burn is better.
 
 **"Most efficient that is enough" is the recommendation.** The user says what matters (be there by a date; keep a share of the fuel; no worse than this risk) and the planner recommends the cheapest course that meets it, saying which wish decided it.
 
