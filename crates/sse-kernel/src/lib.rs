@@ -2670,6 +2670,240 @@ impl Kernel {
         })
     }
 
+    /// `read_galaxy_events` (TF2): the nested event draw over a window and region
+    /// of the home galaxy, each burst checked against the charted worlds.
+    fn read_galaxy_events(
+        &mut self,
+        from_myr: f64,
+        to_myr: f64,
+        centre_pc: Option<[f64; 3]>,
+        radius_pc: Option<f64>,
+        limit: Option<u64>,
+        kinds: Option<Vec<String>>,
+    ) -> Result<serde_json::Value, Response> {
+        use sse_cosmos::event_tree::Span4;
+        use sse_cosmos::events::{Kind, SitePath, C_PC_MYR};
+        if !(from_myr.is_finite() && to_myr.is_finite() && from_myr < to_myr && from_myr >= 0.0) {
+            return Err(err(
+                "bad_request",
+                "the window must run forwards from the origin",
+            ));
+        }
+        let limit = limit.unwrap_or(20_000).min(200_000);
+        const KINDS: [&str; 4] = ["core_collapse", "type_ia", "kilonova", "gamma_ray_burst"];
+        let kinds = kinds.unwrap_or_else(|| KINDS.iter().map(|k| k.to_string()).collect());
+        if let Some(k) = kinds.iter().find(|k| !KINDS.contains(&k.as_str())) {
+            return Err(err(
+                "bad_request",
+                format!("unknown event kind {k}; kinds are {KINDS:?}"),
+            ));
+        }
+        let want = |k: &str| kinds.iter().any(|x| x == k);
+        let supernovae = want("core_collapse") || want("type_ia") || want("kilonova");
+        // A neutron-star merger is named by what is seen: a kilonova.
+        let name = |k: &Kind| match k {
+            Kind::NeutronStarMerger => "kilonova".to_string(),
+            k => adopt::json_name(k),
+        };
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        // Charted worlds: every star the campaign holds whole (slot stars and
+        // promoted stars), named by the system that holds it where there is one.
+        let mut charted = vec![];
+        for (addr, facts) in &state.facts {
+            if !matches!(facts.get(cosmos::STAR_DESCRIPTION), Some(Value::Text(_))) {
+                continue;
+            }
+            if let Some(pin) = slot::pinned(&state, addr) {
+                let system = match facts.get(slot::SLOT_OF) {
+                    Some(Value::Text(s)) => s.clone(),
+                    _ => addr.to_string(),
+                };
+                charted.push((system, addr.to_string(), pin.orbit.clone()));
+            }
+        }
+        let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        cosmos::with_world(&seed, &root, home.as_deref(), None, |st, w, now_myr| {
+            // The space weights depend on the galaxy and the settings alone.
+            let key = serde_json::to_string(&(
+                format!("{seed:?}"),
+                root.to_string(),
+                &home,
+                &w.cp.events,
+                &w.cp.envelope,
+            ))
+            .unwrap_or_default();
+            let ev = sse_cosmos::events::Events {
+                env: st.env,
+                halo: w.host,
+                edits: &[],
+                green: w.cp.green.clone(),
+                stars: st.params.clone(),
+                params: w.cp.events.clone(),
+                seed,
+            };
+            let p = &ev.params;
+            let mid = 0.5 * (from_myr + to_myr);
+            let (blo, bhi) = ev.tree_box();
+            let (lo, hi, sphere) = match (centre_pc, radius_pc) {
+                (Some(c), Some(r)) if r > 0.0 && r.is_finite() => {
+                    let g = ev.to_grid(c, mid);
+                    (
+                        [g[0] - r, g[1] - r, g[2] - r],
+                        [g[0] + r, g[1] + r, g[2] + r],
+                        Some((g, r)),
+                    )
+                }
+                (None, None) => (blo, bhi, None),
+                _ => {
+                    return Err(err(
+                        "bad_request",
+                        "give both centre_pc and radius_pc (a positive radius), or neither",
+                    ))
+                }
+            };
+            let mut expected = ev.tree_expected(lo, hi, from_myr, to_myr);
+            for (i, k) in ["core_collapse", "type_ia", "kilonova"].iter().enumerate() {
+                if !want(k) {
+                    expected[i] = 0.0;
+                }
+            }
+            let total = expected[0] + expected[1] + expected[2];
+            let per_myr = |x: f64| x / (to_myr - from_myr);
+            let region = match sphere {
+                Some((g, r)) => serde_json::json!({ "centre_grid_pc": g, "radius_pc": r }),
+                None => serde_json::json!({ "box_grid_pc": [blo, bhi] }),
+            };
+            let mut out = serde_json::json!({
+                "from_myr": from_myr,
+                "to_myr": to_myr,
+                "now_myr": now_myr + elapsed_myr,
+                "region": region,
+                "expected": {
+                    "core_collapse": expected[0],
+                    "type_ia": expected[1],
+                    "kilonova": expected[2],
+                },
+                "rate_per_myr": {
+                    "core_collapse": per_myr(expected[0]),
+                    "type_ia": per_myr(expected[1]),
+                    "kilonova": per_myr(expected[2]),
+                },
+                "kinds": kinds,
+                "charted": charted.len(),
+                "model": [
+                    "TF2's nested draw (sse-cosmos event_tree.rs): one keyed count per 100 Myr of the disc's expected supernovae and kilonovae, split by time and by space in proportion to the rings' rates, the arm and the texture; the same events a system's site history reads",
+                    "gamma-ray bursts from G6's 1 kpc columns, every burst drawn with a jet axis from its own key; one is a burst to a charted world only inside one of its two jets (TF1), otherwise it shows as the core-collapse supernova it is",
+                ],
+            });
+            if total > limit as f64 {
+                out["too_many"] = serde_json::json!(true);
+                out["events"] = serde_json::json!([]);
+                return Ok(out);
+            }
+            out["too_many"] = serde_json::json!(false);
+            let ask = Span4 {
+                lo: [lo[0], lo[1], lo[2], from_myr],
+                hi: [hi[0], hi[1], hi[2], to_myr],
+            };
+            let inside = |x: [f64; 3]| match sphere {
+                Some((g, r)) => {
+                    let d = [x[0] - g[0], x[1] - g[1], x[2] - g[2]];
+                    d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= r * r
+                }
+                None => true,
+            };
+            let mut found = vec![];
+            if supernovae {
+                cosmos::with_event_memo(&key, |memo| -> Result<(), Response> {
+                    let r0 = sse_core::math::floor(from_myr / p.tree_root_myr) as i64;
+                    let r1 = sse_core::math::ceil(to_myr / p.tree_root_myr) as i64;
+                    for r in r0..r1 {
+                        found.extend(
+                            ev.tree_events_kept(r, &[ask], memo)
+                                .map_err(|e| err("bad_request", e))?,
+                        );
+                    }
+                    Ok(())
+                })?;
+            }
+            // Bursts: every column the region covers, every bin the window touches.
+            let c = p.grb_cell_pc;
+            let g0 = sse_core::math::floor(from_myr / p.grb_bin_myr) as i64;
+            let g1 = sse_core::math::floor(to_myr / p.grb_bin_myr) as i64;
+            let cols = |k: usize| {
+                sse_core::math::floor(lo[k] / c) as i64..=sse_core::math::floor(hi[k] / c) as i64
+            };
+            for bin in (g0..=g1).filter(|_| want("gamma_ray_burst")) {
+                for i in cols(0) {
+                    for j in cols(1) {
+                        for b in ev
+                            .column_events([i, j], bin)
+                            .map_err(|e| err("bad_request", e))?
+                        {
+                            if ask.holds(b.grid_pc, b.t_myr) {
+                                found.push(b);
+                            }
+                        }
+                    }
+                }
+            }
+            found.retain(|x| inside(x.grid_pc) && want(&name(&x.kind)));
+            found.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
+            let reach = ev.env.params.grb_kpc * 1000.0;
+            let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+            let events: Vec<serde_json::Value> = found
+                .iter()
+                .map(|x| {
+                    let mut toward = vec![];
+                    if x.jet_axis.is_some() {
+                        for (system, star, orbit) in &charted {
+                            let s = ev.site_at(&SitePath::Orbit(orbit.clone()), x.t_myr);
+                            if x.aimed_at(p, s) {
+                                let v = [
+                                    s[0] - x.grid_pc[0],
+                                    s[1] - x.grid_pc[1],
+                                    s[2] - x.grid_pc[2],
+                                ];
+                                let d =
+                                    sse_core::math::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                                toward.push(serde_json::json!({
+                                    "system": system,
+                                    "star": star,
+                                    "distance_pc": d,
+                                    "arrives_myr": x.t_myr + d / C_PC_MYR,
+                                    "harmful": d <= reach,
+                                }));
+                            }
+                        }
+                    }
+                    let shows_as = match x.kind {
+                        Kind::GammaRayBurst if toward.is_empty() => "core_collapse".to_string(),
+                        k => name(&k),
+                    };
+                    *counts.entry(shows_as.clone()).or_insert(0) += 1;
+                    let mut e = serde_json::json!({
+                        "kind": name(&x.kind),
+                        "id": x.id,
+                        "t_myr": x.t_myr,
+                        "grid_pc": x.grid_pc,
+                        "galactic_pc": ev.from_grid(x.grid_pc, x.t_myr),
+                        "shows_as": shows_as,
+                    });
+                    if let Some(a) = x.jet_axis {
+                        e["jet_axis"] = serde_json::json!(a);
+                        e["toward"] = serde_json::json!(toward);
+                    }
+                    e
+                })
+                .collect();
+            out["counts"] = serde_json::json!(counts);
+            out["events"] = serde_json::json!(events);
+            Ok(out)
+        })
+    }
+
     /// `promote_star` (Y7a): draw a fill star once and store it whole.
     fn promote_star(&mut self, address: &str) -> Result<Response, Response> {
         let lib = self.observe.names.clone();
@@ -8386,6 +8620,17 @@ impl Kernel {
                 to_myr,
             } => Response::SiteHistory {
                 history: self.site_history(&system, from_myr, to_myr)?,
+            },
+            Request::ReadGalaxyEvents {
+                from_myr,
+                to_myr,
+                centre_pc,
+                radius_pc,
+                limit,
+                kinds,
+            } => Response::GalaxyEventsRead {
+                events: self
+                    .read_galaxy_events(from_myr, to_myr, centre_pc, radius_pc, limit, kinds)?,
             },
             Request::HaloCell {
                 cell,

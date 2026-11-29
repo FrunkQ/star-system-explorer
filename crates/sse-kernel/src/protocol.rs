@@ -2554,6 +2554,30 @@ pub enum Request {
         #[ts(optional)]
         to_myr: Option<f64>,
     },
+    /// TF2: the home galaxy's supernovae, kilonovae and gamma-ray bursts between
+    /// `from_myr` and `to_myr` (galaxy time, Myr), in a sphere of `radius_pc`
+    /// round `centre_pc` (the galaxy's frame at the window's middle, pc) or, with
+    /// no centre, the whole disc. Each burst names the charted worlds its jets
+    /// point at. More than `limit` expected events (default 20,000) returns the
+    /// expected counts alone, for a glow by rate. `kinds` narrows it to some of
+    /// core_collapse, type_ia, kilonova, gamma_ray_burst (bursts alone skip the
+    /// supernova draw, so a long window is cheap). Read only.
+    ReadGalaxyEvents {
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        centre_pc: Option<[f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        radius_pc: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u64>,
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
+    },
     /// GZ2: one read for the whole chain of places, from the cosmic web
     /// down to `address` (a system, a body in it, or with `lat_deg` and
     /// `lon_deg` a site on a body) at campaign time `at_s` (default the
@@ -3230,6 +3254,7 @@ impl Request {
             Request::StarSlot { .. } => "star_slot",
             Request::SetStarSlot { .. } => "set_star_slot",
             Request::SiteHistory { .. } => "site_history",
+            Request::ReadGalaxyEvents { .. } => "read_galaxy_events",
             Request::PlaceChain { .. } => "place_chain",
             Request::HaloCell { .. } => "halo_cell",
             Request::MatterBudget { .. } => "matter_budget",
@@ -3750,6 +3775,11 @@ pub fn ops() -> Vec<OpInfo> {
             "site_history",
             Cost::Heavy,
             "the event layer along the slot star's path over the window: every cell the path passes within reach of, per time bin; read only",
+        ),
+        o(
+            "read_galaxy_events",
+            Cost::Heavy,
+            "the nested event draw over the window and region: a whole disc's first read about a fifth of a second natively, then about a tenth per read of up to 100,000 years (space weights kept per galaxy); refuses windows that run backwards; past `limit` expected events, counts only",
         ),
         o(
             "place_chain",
@@ -5114,6 +5144,14 @@ pub enum Response {
     SiteHistory {
         #[ts(type = "unknown")]
         history: serde_json::Value,
+    },
+    /// `read_galaxy_events`: `{from_myr, to_myr, now_myr, region, expected,
+    /// too_many, counts, events: [{kind, id, t_myr, grid_pc, galactic_pc,
+    /// shows_as, jet_axis?, toward?: [{system, star, distance_pc, arrives_myr,
+    /// harmful}]}], charted, model}`.
+    GalaxyEventsRead {
+        #[ts(type = "unknown")]
+        events: serde_json::Value,
     },
     /// `place_chain`: `{address, system, at_s, t_galaxy_myr, rungs: [{rung
     /// ("web", "cluster", "galaxy", "stars", "system", "world"), target,
