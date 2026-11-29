@@ -309,6 +309,94 @@ fn index_text(x: f64) -> String {
     }
 }
 
+/// B3a: below this a white dwarf's helium shows no lines (DB down to about
+/// 11000 K; Bergeron et al. 2011, ApJ 737, 28). Unverified until the paper
+/// search returns (1 Dec 2026).
+pub const WD_HELIUM_LINES_K: f64 = 11000.0;
+/// B3a: above this a helium surface is ionised and shows He II (DO; Sion et
+/// al. 1983, the DO and DB split near 45000 K). Unverified, as above.
+pub const WD_IONISED_HELIUM_K: f64 = 45000.0;
+
+/// B3a: what a white dwarf's surface holds, as its atmosphere facts say
+/// (`sse-time` white_dwarf.rs): which gas is on top and which traces show.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct WhiteDwarfSurface {
+    /// Hydrogen on top (else helium).
+    pub hydrogen_on_top: bool,
+    /// Metals strong enough to show (calcium above its line's threshold).
+    pub metals_seen: bool,
+    /// Carbon strong enough to show (Swan bands or atomic carbon).
+    pub carbon_seen: bool,
+}
+
+/// B3a: a white dwarf's class from its surface facts (Sion et al. 1983): the
+/// main letter is what dominates the spectrum, A hydrogen, B neutral helium,
+/// O ionised helium, Q carbon, Z metals, C nothing; letters for the weaker
+/// features follow. A label only: nothing reads it back.
+pub fn white_dwarf_class(teff_k: f64, s: &WhiteDwarfSurface) -> StarClass {
+    let ix = wd_index(teff_k);
+    let lines = teff_k >= WD_FEATURELESS_K;
+    let (main, why_main) = if s.hydrogen_on_top {
+        if lines {
+            ("A", "hydrogen on top shows its Balmer lines")
+        } else if s.metals_seen {
+            (
+                "Z",
+                "hydrogen on top is too cool to show lines; metals show",
+            )
+        } else {
+            ("C", "hydrogen on top is too cool to show lines")
+        }
+    } else if teff_k >= WD_IONISED_HELIUM_K {
+        ("O", "helium on top, hot enough to be ionised")
+    } else if teff_k >= WD_HELIUM_LINES_K {
+        ("B", "helium on top shows its neutral lines")
+    } else if s.carbon_seen {
+        (
+            "Q",
+            "helium on top is too cool to show lines; carbon dredged from the core shows",
+        )
+    } else if s.metals_seen {
+        (
+            "Z",
+            "helium on top is too cool to show lines; metals from what fell in show",
+        )
+    } else {
+        (
+            "C",
+            "helium on top is too cool to show lines and nothing else shows",
+        )
+    };
+    let mut extra = String::new();
+    if s.carbon_seen && main != "Q" && !s.hydrogen_on_top {
+        extra.push('Q');
+    }
+    if s.metals_seen && main != "Z" {
+        extra.push('Z');
+    }
+    let kind = format!("D{main}{extra}");
+    StarClass {
+        code: format!("{kind} {}", index_text(ix)),
+        kind,
+        letter: "D".into(),
+        subclass: None,
+        luminosity: String::new(),
+        family: "white-dwarf",
+        why: format!(
+            "A white dwarf at {}: {why_main}{}; temperature index 50400 / T = {} (Sion et al. 1983).",
+            kelvin(teff_k),
+            match extra.as_str() {
+                "" => "",
+                "Q" => ", with carbon",
+                "Z" => ", with metals from what fell in",
+                _ => ", with carbon and metals",
+            },
+            index_text(ix)
+        ),
+        notes: vec![],
+    }
+}
+
 /// The class of a star from its life-line results: surface temperature,
 /// mass (solar, for the black hole bands and the words; and in kg with the
 /// radius in m, for surface gravity) and phase.

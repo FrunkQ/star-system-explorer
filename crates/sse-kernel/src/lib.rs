@@ -4814,6 +4814,22 @@ impl Kernel {
                 seed,
                 limit,
             } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
+            Request::ReadWhiteDwarf {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+            } => systems::read_white_dwarf(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+                self.time.as_ref(),
+            )?,
             Request::PairFlow {
                 node,
                 age_myr,

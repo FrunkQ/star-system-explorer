@@ -766,6 +766,28 @@ pub enum Request {
         #[ts(optional)]
         seed: Option<String>,
     },
+    /// B3a: a white dwarf's surface at its ages (Myr from the star's birth):
+    /// the star's birth `mass_msun`, `z` (the kernel's default when left out),
+    /// its `address` (its draws are keyed by it) and an optional `belt`
+    /// `{mass_me, onset_myr?}` scattered onto it. The answer is
+    /// `sse_time::white_dwarf::WhiteDwarfRead`: its hydrogen layer and
+    /// lineage, then per age the gas on top, the traces (rubble, dredged
+    /// carbon, mixed hydrogen), the pressure and density where the light
+    /// leaves and the class read off those facts.
+    ReadWhiteDwarf {
+        mass_msun: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        ages_myr: Vec<f64>,
+        address: String,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        belt: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
     /// Phase tables per kind of particle (K-e): each of `items` is
     /// `sse_light::scatter::Particle` `{id, radius_m, wavelength_m, n and k
     /// | substance (+ phase), medium_n?, spread?, angles_deg?}`, worked by
@@ -3187,6 +3209,7 @@ impl Request {
             Request::ReadBows { .. } => "read_bows",
             Request::AgePair { .. } => "age_pair",
             Request::ReadNovae { .. } => "read_novae",
+            Request::ReadWhiteDwarf { .. } => "read_white_dwarf",
             Request::PairFlow { .. } => "pair_flow",
             Request::HazardMap { .. } => "hazard_map",
             Request::ReadScattering { .. } => "read_scattering",
@@ -3451,6 +3474,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_novae",
             Cost::Light,
             "per pair: its line aged as age_pair, then one pass over its rows",
+        ),
+        o(
+            "read_white_dwarf",
+            Cost::Light,
+            "per star: its life line, then a few formula blocks per age asked (64 at most)",
         ),
         o(
             "pair_flow",
@@ -4275,6 +4303,11 @@ pub enum Response {
     PairAged {
         #[ts(type = "unknown")]
         line: serde_json::Value,
+    },
+    /// `read_white_dwarf`: `white_dwarf` is `sse_time::white_dwarf::WhiteDwarfRead`.
+    WhiteDwarfRead {
+        #[ts(type = "unknown")]
+        white_dwarf: serde_json::Value,
     },
     /// `read_novae`: `novae` is `sse_time::pair::NovaRead`.
     NovaeRead {
