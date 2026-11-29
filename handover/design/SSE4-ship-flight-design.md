@@ -207,7 +207,7 @@ Pointing at a row lays that course over the main view in pencil beside the one b
 
 **Three dials, not a panel of sliders:**
 
-- **Push**: the most g to use, up to the crew's limit (8B) or past it, with what that does to them.
+- **Push**: the most g to use. It is a slider that runs only as far as this ship can go, with marks along it that say what each level means (Alex, 29 Nov 03:02: the g limits offered are "in line with the ship capability", and a slider "with information ticks is easier for that"). The marks come from the ship and its crew, never from a fixed list: comfortable for the whole burn; home gravity; the crew's limit for this burn's length in the seats fitted; the limit in liquid couches if the ship has them; the structure's limit; the engine's most at full tanks and at near-empty tanks. The slider ends at the least of the engine's most and the structure's limit. A limit the engine cannot reach (a crew limit of 4 g on a ship that can push 0.9 g) is said beside the slider, not put on it, because only a pass through the air can push that hard, and that is judged against the crew and structure limits directly. Past the crew's limit stays allowed where the ship can reach it, with what it does to them (8B).
 - **Fuel to spend**: the share of the tank this trip may use. Less fuel means a longer coast in the middle. Burning the whole budget with no coast is the "burn to halfway" case, and braking takes less fuel than speeding up because the ship is lighter by then. That is one block (burn, coast, burn under the rocket equation), not a special course.
 - **Risk accepted**: Safe, Some, Any.
 
