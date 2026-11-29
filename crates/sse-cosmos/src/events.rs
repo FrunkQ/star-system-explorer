@@ -12,7 +12,7 @@
 //!
 //! | Event | Drawn from | What a site feels |
 //! |---|---|---|
-//! | core-collapse supernova | the envelope's core-collapse rate per pc^3, in 100 pc cells and 10 Myr bins | harm within the sterilising distance; the remnant bubble passes within `remnant_pc` for `remnant_myr` (fresh metals, Al-26 for a cluster forming there) |
+//! | core-collapse supernova | the envelope's core-collapse rate per pc^3, drawn top down in 100 Myr roots split by time and then by space (event_tree.rs, TF2) | harm within the sterilising distance; the remnant bubble passes within `remnant_pc` for `remnant_myr` (fresh metals, Al-26 for a cluster forming there) |
 //! | type Ia supernova | the type Ia rate, as above | as above (iron, no Al-26) |
 //! | neutron-star merger | `nsm_per_ia` x the type Ia rate (both follow a 1/t delay) | a kilonova: an r-process lump, harm as a supernova |
 //! | long gamma-ray burst | the envelope's lethal-burst rate over the beaming fraction per pc^2 (every burst, aimed or not), in 1 kpc columns and 100 Myr bins; each with a jet axis | harmful within `grb_kpc` when the site lies in one of its two jets |
@@ -46,9 +46,29 @@ pub struct EventParams {
     /// The event grid co-rotates with the disc at this rate (km/s/kpc), as the star grid does (G5).
     /// A frame convention like the star grid's, kept at its first value (DM4 log).
     pub grid_rotation_kms_kpc: f64,
-    /// Supernova-scale cells (pc) and time bins (Myr).
-    pub sn_cell_pc: f64,
+    /// The step (Myr) a site's path is swept in when its supernova-scale events are
+    /// asked for (the boxes the nested draw is asked about).
     pub sn_bin_myr: f64,
+    /// TF2's nested draw (event_tree.rs): a root's span (Myr; the widest event bin, so
+    /// an edit leaves every root before it untouched), how many parsecs of side weigh
+    /// as much as a megayear of span when a part chooses its split, the most events a
+    /// part holds before it splits, the smallest part (pc, Myr), the box
+    /// width above which a part's weight ignores the arm and the texture (pc), and
+    /// the rejection tries for a place.
+    #[serde(default = "default_tree_root_myr")]
+    pub tree_root_myr: f64,
+    #[serde(default = "default_tree_pc_per_myr")]
+    pub tree_pc_per_myr: f64,
+    #[serde(default = "default_tree_space_leaf")]
+    pub tree_space_leaf: f64,
+    #[serde(default = "default_tree_min_pc")]
+    pub tree_min_pc: f64,
+    #[serde(default = "default_tree_min_myr")]
+    pub tree_min_myr: f64,
+    #[serde(default = "default_tree_arm_pc")]
+    pub tree_arm_pc: f64,
+    #[serde(default = "default_tree_tries")]
+    pub tree_tries: u64,
     /// A remnant's bubble: radius (pc), shock speed (km/s) and how long it lasts (Myr).
     /// Tens of parsecs for about a million years (galaxy design section 9).
     pub remnant_pc: f64,
@@ -80,6 +100,27 @@ pub struct EventParams {
 fn default_jet_half_angle() -> f64 {
     5.0
 }
+fn default_tree_root_myr() -> f64 {
+    100.0
+}
+fn default_tree_pc_per_myr() -> f64 {
+    20.0
+}
+fn default_tree_space_leaf() -> f64 {
+    64.0
+}
+fn default_tree_min_pc() -> f64 {
+    25.0
+}
+fn default_tree_min_myr() -> f64 {
+    1.0e-6
+}
+fn default_tree_arm_pc() -> f64 {
+    2000.0
+}
+fn default_tree_tries() -> u64 {
+    256
+}
 
 impl EventParams {
     /// The start of the widest draw bin holding time t (Myr): every event drawn before
@@ -88,7 +129,8 @@ impl EventParams {
         let w = self
             .sn_bin_myr
             .max(self.grb_bin_myr)
-            .max(self.encounter_bin_myr);
+            .max(self.encounter_bin_myr)
+            .max(self.tree_root_myr);
         m::floor(t_myr / w) * w
     }
     /// The share of all directions both jets of a burst cover: 1 - cos(half angle).
@@ -101,8 +143,14 @@ impl Default for EventParams {
     fn default() -> Self {
         EventParams {
             grid_rotation_kms_kpc: 26.83,
-            sn_cell_pc: 100.0,
             sn_bin_myr: 10.0,
+            tree_root_myr: default_tree_root_myr(),
+            tree_pc_per_myr: default_tree_pc_per_myr(),
+            tree_space_leaf: default_tree_space_leaf(),
+            tree_min_pc: default_tree_min_pc(),
+            tree_min_myr: default_tree_min_myr(),
+            tree_arm_pc: default_tree_arm_pc(),
+            tree_tries: default_tree_tries(),
             remnant_pc: 50.0,
             remnant_kms: 200.0,
             remnant_myr: 1.0,
@@ -147,14 +195,6 @@ impl Kind {
             Kind::ArmExit => "galaxy.arm.exit",
             Kind::Merger => "galaxy.merger",
             Kind::Starburst => "galaxy.starburst",
-        }
-    }
-    fn slot(self) -> u64 {
-        match self {
-            Kind::CoreCollapse => 0,
-            Kind::TypeIa => 1,
-            Kind::NeutronStarMerger => 2,
-            _ => 3,
         }
     }
 }
@@ -288,7 +328,7 @@ impl Events<'_> {
             x[2],
         ]
     }
-    fn place(&self, g: [f64; 3], t_myr: f64) -> Place {
+    pub(crate) fn place(&self, g: [f64; 3], t_myr: f64) -> Place {
         let [x, y, z] = self.from_grid(g, t_myr);
         Place {
             r_kpc: m::hypot(x, y) / 1000.0,
@@ -309,56 +349,6 @@ impl Events<'_> {
             .address
             .child_key(kind, key)
             .map_err(|e| format!("{e:?}"))
-    }
-
-    /// Expected core-collapse, type Ia and neutron-star-merger events in a cell and bin
-    /// (the envelope at the cell centre and bin middle).
-    pub fn expected_cell(&self, cell: [i64; 3], bin: i64) -> [f64; 3] {
-        let (c, b) = (self.params.sn_cell_pc, self.params.sn_bin_myr);
-        let mid = |i: i64| (i as f64 + 0.5) * c;
-        let t = (bin as f64 + 0.5) * b;
-        let l = self.env.local(
-            self.place([mid(cell[0]), mid(cell[1]), mid(cell[2])], t),
-            &self.green,
-        );
-        let vol_gyr = c * c * c * b / 1000.0;
-        [
-            l.cc_gyr_pc3 * vol_gyr,
-            l.ia_gyr_pc3 * vol_gyr,
-            self.params.nsm_per_ia * l.ia_gyr_pc3 * vol_gyr,
-        ]
-    }
-
-    /// The supernovae and neutron-star mergers in one cell and bin: the same
-    /// whoever asks, in whatever order.
-    pub fn cell_events(&self, cell: [i64; 3], bin: i64) -> Result<Vec<GalaxyEvent>, String> {
-        let name = format!("{}.{}.{}", cell[0], cell[1], cell[2]);
-        let addr = self.key("event_cell", &name)?;
-        let count = Draws::new(self.seed, addr.clone(), stream("cosmos.events.count.v1"));
-        let d = Draws::new(self.seed, addr, stream("cosmos.events.v1"));
-        let (c, b) = (self.params.sn_cell_pc, self.params.sn_bin_myr);
-        let lam = self.expected_cell(cell, bin);
-        let mut out = vec![];
-        for kind in [Kind::CoreCollapse, Kind::TypeIa, Kind::NeutronStarMerger] {
-            let s = kind.slot();
-            let bi = bin.max(0) as u64;
-            let n = poisson(&count, bi * 4 + s, lam[s as usize]).min(1 << 16);
-            for j in 0..n {
-                let i = |q: u64| (bi << 24) | (s << 20) | (j * 8 + q);
-                out.push(GalaxyEvent {
-                    kind,
-                    id: format!("{name}/{}/{bin}/{j}", s),
-                    t_myr: (bin as f64 + d.unit(i(0))) * b,
-                    grid_pc: [
-                        (cell[0] as f64 + d.unit(i(1))) * c,
-                        (cell[1] as f64 + d.unit(i(2))) * c,
-                        (cell[2] as f64 + d.unit(i(3))) * c,
-                    ],
-                    jet_axis: None,
-                });
-            }
-        }
-        Ok(out)
     }
 
     /// Expected lethal gamma-ray bursts born in one column and bin.
@@ -481,31 +471,31 @@ impl Events<'_> {
         let mut hits = vec![];
         let keep = |h: &Hit| h.activated_myr < to_myr && h.until_myr >= from_myr;
 
-        // Supernova-scale events from every cell the site's path comes within reach of.
-        let mut cache: BTreeMap<([i64; 3], i64), Vec<GalaxyEvent>> = BTreeMap::new();
+        // Supernova-scale events from the nested draw (event_tree.rs): the boxes the
+        // site's path sweeps, step by step, asked of each root they fall in.
         let b0 = m::floor((from_myr - lag) / p.sn_bin_myr) as i64;
         let b1 = m::floor(to_myr / p.sn_bin_myr) as i64;
+        let mut asks: BTreeMap<i64, Vec<crate::event_tree::Span4>> = BTreeMap::new();
         for bin in b0..=b1 {
-            let (lo, hi) = self.sweep(&site.path, bin as f64 * p.sn_bin_myr, p.sn_bin_myr, reach);
-            let c = p.sn_cell_pc;
-            let cr = |k: usize| m::floor(lo[k] / c) as i64..=m::floor(hi[k] / c) as i64;
-            for i in cr(0) {
-                for j in cr(1) {
-                    for k in cr(2) {
-                        if let std::collections::btree_map::Entry::Vacant(v) =
-                            cache.entry(([i, j, k], bin))
-                        {
-                            v.insert(self.cell_events([i, j, k], bin)?);
-                        }
-                    }
-                }
+            let t0 = bin as f64 * p.sn_bin_myr;
+            let t1 = t0 + p.sn_bin_myr;
+            let (lo, hi) = self.sweep(&site.path, t0, p.sn_bin_myr, reach);
+            let ask = crate::event_tree::Span4 {
+                lo: [lo[0], lo[1], lo[2], t0],
+                hi: [hi[0], hi[1], hi[2], t1],
+            };
+            let r0 = m::floor(t0 / p.tree_root_myr) as i64;
+            let r1 = m::ceil(t1 / p.tree_root_myr) as i64;
+            for r in r0..r1 {
+                asks.entry(r).or_default().push(ask);
             }
         }
-        let mut seen = std::collections::BTreeSet::new();
-        for ev in cache.values().flatten() {
-            if !seen.insert(ev.id.clone()) {
-                continue;
-            }
+        let mut found = vec![];
+        let mut memo = crate::event_tree::Memo::new();
+        for (root, a) in &asks {
+            found.extend(self.tree_events_kept(*root, a, &mut memo)?);
+        }
+        for ev in &found {
             let s = self.site_at(&site.path, ev.t_myr);
             let d = dist(s, ev.grid_pc);
             if d > reach {

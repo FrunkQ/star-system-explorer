@@ -323,6 +323,13 @@ content leans on.
    unwatched tests can break silently.
 3. **Time between dates: TP3, then TP6, then TP5 and TP8.** The clock, "what is due", flashes, flight, binaries and
    tidal orbits all wait on them.
+   From the controls walk (`handover/status/controls-walk-2026-11-29.md`), owner the time track throughout:
+   - Row 1: dragging the ruler moves orbits only; no screen reads a system at the time in view (TP11 part 2).
+   - Row 3: Look ahead's scrubber ages the star, not the planets' temperature, seas or surface (TP11 part 2).
+   - Row 5: True draws today's Sun and worlds at any date or look-ahead (after TP11 part 2).
+   - Row 6: Life, Cutaway, Hazard map, Sector map, World codes, Galaxy 3D never take the time.
+   - Row 7: the Run desk's "What is due" always says "Nothing due" (TP6).
+   - Row 8: the main ruler does not move the galaxy and web maps' own time sliders (TP8, TP10).
 4. **Heat inside worlds: land HF4b.2 with HF7.1, then HF2 and HF4c.** It is the cause behind Io, Mars's field,
    surface looks and life's vents. It waits on the 1 Dec paper search.
 5. **Oxygen history (F2, F3, L2-feed).** Same date dependency; every Earth story reads it.
@@ -334,6 +341,10 @@ content leans on.
 9. **The conserved chain's star field (CC3 then CC6).** Before the real Milky Way pack, Local stars and catalogue
    import.
 10. **Then the interface refresh plan** (section 6), so the refresh starts once the screens' contents stop moving.
+
+Also from the controls walk, with no owner yet: row 13, everything on the Solar System waits a minute or more
+behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or
+surfaces go to a second worker).
 
 Content that can carry on safely meanwhile: anything inside one system's picture that is already backed by
 kernel numbers (giants, surfaces, weather, stars' faces), the Traveller pack's data, the spaceflight pack's logs and

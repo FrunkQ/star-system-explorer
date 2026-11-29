@@ -17,6 +17,11 @@ export interface Calendar {
   label: string;
   /** Where day 1 of the first year falls, in years since the universe's origin. */
   epoch_yr: number;
+  /**
+   * The same, in whole seconds on the session clock's axis (TP3), when known: a date given in seconds is then counted
+   * from it exactly, so a jump of 14 days lands on the same minute at any age.
+   */
+  epoch_s?: bigint;
   /** The number of the epoch's year (a pack's, e.g. 1105 for the Imperial calendar); 1 by default. */
   epoch_year?: number;
   /** Length of a day and of a year (in days), in this calendar. */
@@ -40,13 +45,20 @@ export function defaultCalendar(epoch_yr: number): Calendar {
   return { id: "sse.calendar.standard", label: "Standard (days and years from the campaign's start)", epoch_yr, day_s: DAY_S, year_days: 365.25 };
 }
 
+/** The default calendar from the campaign's start in whole seconds on the session clock's axis (TP3). */
+export function defaultCalendarAt(epoch_s: bigint): Calendar {
+  const whole = epoch_s / BigInt(YEAR_S);
+  return { ...defaultCalendar(Number(whole) + Number(epoch_s - whole * BigInt(YEAR_S)) / YEAR_S), epoch_s };
+}
+
 /**
  * A pack's calendar as the kernel serves it (`provides.other.calendar`), for the ruler. Its epoch is a universe second;
  * the ruler's years count from the viewed system's birth second (`birth_s`), so the epoch is taken from there.
  */
 export function fromPackCalendar(pc: { name: string; epoch_s: number; epoch_year?: number; day_s: number; year_days: number; months?: { name: string; days: number }[]; leap?: Calendar["leap"]; leap_month?: number; format: string }, birth_s: bigint | null = null): Calendar {
-  const epoch_s = birth_s === null ? pc.epoch_s : Number(BigInt(Math.round(pc.epoch_s)) - birth_s);
-  return { id: `pack.calendar.${pc.name}`, label: pc.name, epoch_yr: epoch_s / YEAR_S, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), ...(pc.leap ? { leap: pc.leap, leap_month: pc.leap_month ?? 1 } : {}), format: pc.format };
+  const exact = BigInt(Math.round(pc.epoch_s)) - (birth_s ?? 0n);
+  const epoch_s = birth_s === null ? pc.epoch_s : Number(exact);
+  return { id: `pack.calendar.${pc.name}`, label: pc.name, epoch_yr: epoch_s / YEAR_S, epoch_s: exact, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), ...(pc.leap ? { leap: pc.leap, leap_month: pc.leap_month ?? 1 } : {}), format: pc.format };
 }
 
 /** Problems with a calendar document, as sentences; empty when usable. */
@@ -107,10 +119,25 @@ function yearAndDay(c: Calendar, days: number): { years: number; dayIndex: numbe
   return { years, dayIndex: left };
 }
 
-/** A time as calendar parts. Exact enough for hours at any universe age (f64 years carry about 30 s at 14 Gyr). */
-export function dateParts(yr: number, c: Calendar): DateParts {
-  // Whole minutes since the epoch first: f64 years carry about 30 s at 14 Gyr, so rounding to the minute is honest and stops 11:59 for noon.
-  const totalMin = Math.round(((yr - c.epoch_yr) * YEAR_S) / 60);
+/**
+ * Whole minutes from the calendar's start. A time in whole seconds (`bigint`, the session clock's axis) is counted
+ * exactly from `epoch_s`; a time in years carries about 30 s at 14 Gyr, so rounding it to the minute is honest and
+ * stops 11:59 for noon.
+ */
+function minutesFrom(at: number | bigint, c: Calendar): number {
+  if (typeof at === "bigint") {
+    const from = c.epoch_s ?? BigInt(Math.round(c.epoch_yr * YEAR_S));
+    const d = at - from;
+    // To the nearest minute, as a time in years is: the ruler and the clock read the same minute.
+    const m = d >= 0n ? (d + 30n) / 60n : -((-d + 29n) / 60n);
+    return Number(m);
+  }
+  return Math.round(((at - c.epoch_yr) * YEAR_S) / 60);
+}
+
+/** A time as calendar parts: years (good to about 30 s at 14 Gyr), or whole seconds on the session clock's axis (exact). */
+export function dateParts(at: number | bigint, c: Calendar): DateParts {
+  const totalMin = minutesFrom(at, c);
   const perDay = c.day_s / 60;
   const dayPos = totalMin / perDay;
   let years: number, dayIndex: number, minutes: number;
@@ -144,8 +171,8 @@ export function dateParts(yr: number, c: Calendar): DateParts {
 }
 
 /** A date in words, in the calendar's format. With `time`, the hour too. */
-export function dateWords(yr: number, c: Calendar, time = false): string {
-  const p = dateParts(yr, c);
+export function dateWords(at: number | bigint, c: Calendar, time = false): string {
+  const p = dateParts(at, c);
   const fmt = c.format ?? (p.month ? "{mday} {month}, year {year}" : "Year {year}, day {day}");
   const pad = (n: number, w: number) => String(n).padStart(w, "0");
   const s = fmt.replace(/\{(\w+)(?::0(\d))?\}/g, (_, k: string, w?: string) => {
@@ -160,9 +187,10 @@ export function dateWords(yr: number, c: Calendar, time = false): string {
  * on screen: deep time ("4.61 Gyr") when the window spans more than 10,000
  * years, a date otherwise, with the hour when the window is under 30 days.
  */
-export function timeWords(yr: number, c: Calendar, span_yr: number): string {
+export function timeWords(yr: number, c: Calendar, span_yr: number, at_s?: bigint): string {
   if (span_yr > 10_000) return formatYears(yr);
-  return dateWords(yr, c, span_yr < 30 * dayYr(c));
+  // A date read from whole seconds when the caller has them (TP3): exact at any age.
+  return dateWords(at_s ?? yr, c, span_yr < 30 * dayYr(c));
 }
 
 /** A length of time in plain words: "3 days", "6 hours", "2.5 years", "40 Myr". */

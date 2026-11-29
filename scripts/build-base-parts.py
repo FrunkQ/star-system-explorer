@@ -155,6 +155,12 @@ FITTINGS = [
     {"id": "berth", "name": "sleep berth", "does": "a bunk for the long coast; no help under a hard push"},
 ]
 
+# The ship a weapon's rings are drawn against on the Fit out tab (CM14g): one the same size and push as the build, under a
+# skin of aluminium. The skin's thickness is a starting value, the GM's to change; the kernel works out what it
+# takes to burn through from the sheet's heats. Register: F-CM14g-weapon-target.
+WEAPON_TARGET = {"material": "aluminium", "thickness_m": 0.003, "src": "authored",
+                 "why": "a ship the size of this one, pushing as hard, under 3 mm of aluminium (the sheet gives pure aluminium every heat it takes to burn through; the tank wall alloy has only its strength and density)"}
+
 # Tank walls (CM14c part 3): what the thin-wall block sse.ship.tank_wall_mass reads besides the room. The design
 # pressure is a flown upper stage's oxygen tank limit (the higher of its two, so a hydrogen tank errs heavy); the
 # wall stress is the alloy's strength over NASA-STD-5001B's factors; the alloy is the master data sheet's row.
@@ -445,6 +451,28 @@ def generic_parts():
                 "shape": {"hint": "dish", "length_m": 0.5, "radius_m": 1.0},
                 "scale": {"law": "area", "stretch": False, "widen": True, "with_area": ["area_m2"], "src": "geometry"},
                 "to_read": ["aperture sized from the link it must carry (the link budget block, CM13 part 2)"]})
+    # Weapons (fit-out, CM14g; Alex 29 Nov 02:17). What each sends is the kernel's reach block's own terms, so the range
+    # rings are worked out (effect_at_range), never typed. The figures are starting values for play, the GM's to change:
+    # a megawatt-class laser on a neodymium line and a one-kilogram coilgun slug at 3 km/s. No masses: none is cited.
+    out.append({"id": "laser-turret", "name": "laser turret", "kind": "weapon", "alone": False,
+                "figures": {"beam_power_w": fig(1e6, "W", "authored", "authored", why="a starting value for play"),
+                            "aperture_m": fig(1.0, "m", "authored", "authored", why="its mirror's diameter"),
+                            "wavelength_m": fig(1.064e-6, "m", "authored", "authored", why="the neodymium laser line"),
+                            "efficiency": fig(0.3, "", "authored", "authored", why="light out over electricity in; the rest is heat")},
+                "weapon": {"kind": "beam", "beam_power_w": 1e6, "wavelength_m": 1.064e-6, "aperture_m": 1.0, "efficiency": 0.3},
+                "points": [{"id": "mount", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [1.0, 0, -0.5], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": 2.0, "radius_m": 0.5},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                "to_read": ["its mass, from its optics, laser and the power it draws"]})
+    out.append({"id": "coilgun", "name": "coilgun", "kind": "weapon", "alone": False,
+                "figures": {"slug_kg": fig(1.0, "kg", "authored", "authored", why="a starting value for play"),
+                            "muzzle_m_s": fig(3000.0, "m s-1", "authored", "authored", why="a starting value for play"),
+                            "face_m2": fig(0.01, "m2", "authored", "authored", why="the slug's face, 10 cm square")},
+                "weapon": {"kind": "projectile", "mass_kg": 1.0, "muzzle_m_s": 3000.0, "face_m2": 0.01},
+                "points": [{"id": "mount", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [3.0, 0, -0.3], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": 6.0, "radius_m": 0.3},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                "to_read": ["its mass, from its coils, capacitors and the power it draws"]})
     # Crew capsule, docking port, heat and shadow shields and landing legs (CM14c part 2): the mock-up's example ships
     # are assembled from these. Geometry only; their masses are read like every other part's (none typed here).
     cap = [[0, 1], [0.1, 1], [0.9, 0.36], [1, 0.3]]
@@ -651,7 +679,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
             }

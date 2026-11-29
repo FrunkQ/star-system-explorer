@@ -216,29 +216,11 @@ fn g6_event_rates_follow_the_rings() {
     let e = env(&s, &g, &d);
     let ev = events(&s, &e, &[]);
     let p = &s.cp.events;
-    let c = p.sn_cell_pc;
-    // The whole disc now: expected events per Gyr summed over annuli (32 azimuths, a
-    // 2 kpc column) against the rings' own present rates (section 6).
-    let bin = m::floor(13_700.0 / p.sn_bin_myr) as i64;
-    let (mut cc, mut ia) = (0.0, 0.0);
-    for ring in &d.rings {
-        let r = ring.radius_kpc * 1000.0;
-        let area =
-            m::PI * (ring.outer_kpc * ring.outer_kpc - ring.inner_kpc * ring.inner_kpc) * 1.0e6;
-        let (mut a, mut b) = (0.0, 0.0);
-        for q in 0..32 {
-            let phi = m::TAU * f64::from(q) / 32.0;
-            let (x, y) = (r * m::cos(phi), r * m::sin(phi));
-            for k in -10..10 {
-                let x = ev.expected_cell([m::floor(x / c) as i64, m::floor(y / c) as i64, k], bin);
-                a += x[0];
-                b += x[1];
-            }
-        }
-        let per_gyr = 1000.0 / p.sn_bin_myr / (32.0 * c * c);
-        cc += a * per_gyr * area;
-        ia += b * per_gyr * area;
-    }
+    // The whole disc now: the nested draw's expected events per Gyr against the
+    // rings' own present rates (section 6).
+    let (blo, bhi) = ev.tree_box();
+    let x = ev.tree_expected(blo, bhi, 13_650.0, 13_750.0);
+    let (cc, ia) = (x[0] * 10.0, x[1] * 10.0);
     let (cc_rings, ia_rings) = (d.core_collapse_rate() * 1.0e9, d.ia_rate() * 1.0e9);
     println!(
         "disc now: core collapse {:.3} per century (rings {:.3}), type Ia {:.3} (rings {:.3})",
@@ -256,33 +238,32 @@ fn g6_event_rates_follow_the_rings() {
         "type Ia {ia} against {ia_rings}"
     );
 
-    // Drawn against expected, over a block of cells near the Sun across 1 Gyr.
+    // Drawn against expected, in a 400 x 100 x 400 pc block near the Sun across 1 Gyr.
     let r0 = e.sun_radius_kpc() * 1000.0;
-    let (mut want, mut got) = ([0.0; 3], [0.0; 3]);
-    for i in 0..4 {
-        for k in -2..2 {
-            for b in 0..100 {
-                let cell = [m::floor(r0 / c) as i64 + i, 0, k];
-                let bin = 1270 + b;
-                let x = ev.expected_cell(cell, bin);
-                for kind in ev.cell_events(cell, bin).unwrap() {
-                    let s = match kind.kind {
-                        Kind::CoreCollapse => 0,
-                        Kind::TypeIa => 1,
-                        _ => 2,
-                    };
-                    got[s] += 1.0;
-                    // Every event inside its cell and bin.
-                    assert!((kind.t_myr / p.sn_bin_myr).floor() as i64 == bin);
-                    assert!((kind.grid_pc[2] / c).floor() as i64 == k);
-                }
-                for s in 0..3 {
-                    want[s] += x[s];
-                }
-            }
+    let (lo, hi) = ([r0, 0.0, -200.0], [r0 + 400.0, 100.0, 200.0]);
+    let (t0, t1) = (12_700.0, 13_700.0);
+    let ask = crate::event_tree::Span4 {
+        lo: [lo[0], lo[1], lo[2], t0],
+        hi: [hi[0], hi[1], hi[2], t1],
+    };
+    let want = ev.tree_expected(lo, hi, t0, t1);
+    let mut got = [0.0; 3];
+    for root in 127..137 {
+        for x in ev.tree_events(root, &[ask]).unwrap() {
+            let s = match x.kind {
+                Kind::CoreCollapse => 0,
+                Kind::TypeIa => 1,
+                _ => 2,
+            };
+            got[s] += 1.0;
+            assert!(
+                ask.holds(x.grid_pc, x.t_myr),
+                "every event inside what was asked"
+            );
+            assert_eq!(m::floor(x.t_myr / p.tree_root_myr) as i64, root);
         }
     }
-    println!("drawn near the Sun, 16 cells x 1 Gyr: core collapse {} (expected {:.1}), Ia {} ({:.1}), kilonovae {} ({:.2})", got[0], want[0], got[1], want[1], got[2], want[2]);
+    println!("drawn near the Sun, 400 x 100 x 400 pc x 1 Gyr: core collapse {} (expected {:.1}), Ia {} ({:.1}), kilonovae {} ({:.2})", got[0], want[0], got[1], want[1], got[2], want[2]);
     for s in 0..3 {
         assert!(
             (got[s] - want[s]).abs() <= 4.0 * m::sqrt(want[s]) + 2.0,
@@ -651,4 +632,65 @@ fn g6_ink_a_merger_reproduces_from_its_manifest() {
 fn g6_pack_holds_the_defaults() {
     let cp = CosmologyPack::from_packs(&[base_cosmology_pack()]).unwrap();
     assert_eq!(cp.events, crate::events::EventParams::default());
+}
+
+#[test]
+fn tf2_a_map_and_a_site_read_the_same_supernovae() {
+    let s = setup();
+    let (g, d) = grow(&s, &[]);
+    let e = env(&s, &g, &d);
+    let ev = events(&s, &e, &[]);
+    let (blo, bhi) = ev.tree_box();
+    let span = |lo: [f64; 3], hi: [f64; 3], t0: f64, t1: f64| crate::event_tree::Span4 {
+        lo: [lo[0], lo[1], lo[2], t0],
+        hi: [hi[0], hi[1], hi[2], t1],
+    };
+    // A map: the whole disc for a thousand years.
+    let (t0, t1) = (13_650.0, 13_650.001);
+    let map = ev.tree_events(136, &[span(blo, bhi, t0, t1)]).unwrap();
+    let want = ev.tree_expected(blo, bhi, t0, t1);
+    let total = want[0] + want[1] + want[2];
+    println!(
+        "whole disc, 1000 yr: {} events (expected {total:.1})",
+        map.len()
+    );
+    assert!(total > 10.0, "enough to test: {total}");
+    assert!((map.len() as f64 - total).abs() <= 4.0 * m::sqrt(total) + 2.0);
+    // A site: a 2 kpc box round the first of them, for the root's whole 100 Myr.
+    let c = map[0].grid_pc;
+    let (lo, hi) = (
+        [c[0] - 1000.0, c[1] - 1000.0, c[2] - 1000.0],
+        [c[0] + 1000.0, c[1] + 1000.0, c[2] + 1000.0],
+    );
+    let site = ev
+        .tree_events(136, &[span(lo, hi, 13_600.0, 13_700.0)])
+        .unwrap();
+    println!("2 kpc box, 100 Myr: {} events", site.len());
+    // Every map event in the box is one of the site's, the same in every field.
+    let inside: Vec<_> = map
+        .iter()
+        .filter(|x| (0..3).all(|k| x.grid_pc[k] >= lo[k] && x.grid_pc[k] < hi[k]))
+        .collect();
+    assert!(!inside.is_empty());
+    for x in &inside {
+        assert!(site.contains(x), "{} missing from the site's read", x.id);
+    }
+    // And the site's events in the map's thousand years are exactly those.
+    let back = site
+        .iter()
+        .filter(|x| x.t_myr >= t0 && x.t_myr < t1)
+        .count();
+    assert_eq!(back, inside.len());
+    // Order and grouping of asks never matter.
+    let a = span(lo, hi, 13_600.0, 13_650.0);
+    let b = span(lo, hi, 13_650.0, 13_700.0);
+    let mut two = ev.tree_events(136, &[b, a]).unwrap();
+    let mut one = ev.tree_events(136, &[a]).unwrap();
+    one.extend(ev.tree_events(136, &[b]).unwrap());
+    two.sort_by(|x, y| x.id.cmp(&y.id));
+    one.sort_by(|x, y| x.id.cmp(&y.id));
+    let mut all = site.clone();
+    all.sort_by(|x, y| x.id.cmp(&y.id));
+    assert_eq!(two, one);
+    assert_eq!(two, all);
 }

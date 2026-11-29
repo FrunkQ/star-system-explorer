@@ -638,6 +638,91 @@
    }
   },
   {
+   "id": "sse.orbit.circularisation_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass_ratio",
+     "letter": "q"
+    },
+    {
+     "port": "separation",
+     "letter": "a"
+    },
+    {
+     "port": "l1_distance",
+     "letter": "b1"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "circularisation_radius",
+     "letter": "rc"
+    }
+   ],
+   "positive": [
+    {
+     "port": "separation",
+     "says": "separation"
+    },
+    {
+     "port": "l1_distance",
+     "says": "distance to the inner Lagrange point"
+    }
+   ],
+   "references": [
+    "Frank, J., King, A. and Raine, D. 2002, Accretion Power in Astrophysics, 3rd edn, Cambridge University Press, section 4.5, eq. 4.20 https://ui.adsabs.harvard.edu/abs/2002apa..book.....F",
+    "Lubow, S. H. and Shu, F. H. 1975, Gas dynamics of semidetached binaries, ApJ 198, 383 https://ui.adsabs.harvard.edu/abs/1975ApJ...198..383L"
+   ],
+   "shown": "R_circ = a (1 + q) (b₁/a)⁴",
+   "equation": {
+    "name": "How far from the fed star the stream settles into a ring",
+    "formula": "x = b1 / a\nrc = a * (1 + max(q, 0)) * x * x * x * x",
+    "inputs": {
+     "q": {
+      "kind": "binary.mass_ratio",
+      "unit": "1",
+      "name": "the donor's mass over the fed star's"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance between the two stars"
+     },
+     "b1": {
+      "kind": "binary.l1_distance",
+      "unit": "m",
+      "name": "distance from the fed star to the inner Lagrange point"
+     }
+    },
+    "outputs": {
+     "rc": {
+      "kind": "binary.circularisation_radius",
+      "unit": "m",
+      "name": "radius of the circle the gas settles on"
+     }
+    },
+    "source": {
+     "text": "Frank, King and Raine 2002, eq. 4.20",
+     "url": "https://ui.adsabs.harvard.edu/abs/2002apa..book.....F",
+     "where": "section 4.5: the gas keeps the spin it had at the inner Lagrange point, b1² Ω, and settles where a circular orbit round the fed star has that spin"
+    },
+    "explain": {
+     "curious": "Gas spilling from one star carries the spin of the orbit with it, so it cannot fall straight in. It swings round the other star and settles into a ring at the distance where that spin is a circular orbit. If the star is bigger than the ring, the stream hits the star itself.",
+     "science": "Angular momentum per unit mass at L1 is b1² Ω with Ω² = G(M1 + M2)/a³; a circular orbit round M1 with it has R_circ = b1⁴ Ω² / (G M1) = a (1 + q)(b1/a)⁴, q = M2/M1. Exact under its assumption (gas leaves L1 at rest in the rotating frame and keeps its angular momentum)."
+    },
+    "examples": [
+     {
+      "q": 0.5,
+      "a": 10000000000.0,
+      "b1": 5000000000.0,
+      "rc": 937500000.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.orbit.overflow_rate",
    "version": "1.0.0",
    "cost": "trivial",

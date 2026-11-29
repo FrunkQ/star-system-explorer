@@ -9,6 +9,7 @@ pub mod birth;
 pub mod cosmology;
 pub mod envelope;
 pub mod epochs;
+pub mod event_tree;
 pub mod events;
 pub mod feed;
 pub mod galaxy;
