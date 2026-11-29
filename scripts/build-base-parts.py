@@ -143,6 +143,18 @@ BROKER = {
            "past fifty times her own mass in propellant the sums are called runaway",
 }
 
+# Crew fittings (fit-out, CM14f; Alex 29 Nov 02:17: "high-g couches ... best done on the ship designer itself"). Each
+# holds one person and is fitted by count; the crew limits (ship flight design 8B, TV17) read which are fitted. The g
+# a person takes in each comes from TV17's cited tolerance table, not from here; only Alex's liquid-couch figure is
+# said, marked as his and unverified (ship flight design question 18, accepted 29 Nov 02:26). No masses typed.
+FITTINGS = [
+    {"id": "seat", "name": "seat", "does": "sits a person upright for a burn"},
+    {"id": "couch", "name": "reclined couch", "does": "lays a person back against the push, so the blood stays in the head"},
+    {"id": "liquid-couch", "name": "liquid couch", "does": "floats a person in fluid, so the push spreads over the whole body",
+     "g_said": "about 10 g (Alex's figure, 29 Nov 2026, unverified until the crew limits read a source)"},
+    {"id": "berth", "name": "sleep berth", "does": "a bunk for the long coast; no help under a hard push"},
+]
+
 # Tank walls (CM14c part 3): what the thin-wall block sse.ship.tank_wall_mass reads besides the room. The design
 # pressure is a flown upper stage's oxygen tank limit (the higher of its two, so a hydrogen tank errs heavy); the
 # wall stress is the alloy's strength over NASA-STD-5001B's factors; the alloy is the master data sheet's row.
@@ -639,7 +651,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
             }

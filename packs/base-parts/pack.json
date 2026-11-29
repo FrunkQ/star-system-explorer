@@ -5720,6 +5720,29 @@
      "src": "authored",
      "why": "the broker's own choices: a tenth of a g at the start for the cheap way and three tenths for the fast way (a Moon rocket's third stage left Earth orbit near 0.6 g); tanks up to three times as long as they are wide; past fifty times her own mass in propellant the sums are called runaway"
     },
+    "fittings": [
+     {
+      "id": "seat",
+      "name": "seat",
+      "does": "sits a person upright for a burn"
+     },
+     {
+      "id": "couch",
+      "name": "reclined couch",
+      "does": "lays a person back against the push, so the blood stays in the head"
+     },
+     {
+      "id": "liquid-couch",
+      "name": "liquid couch",
+      "does": "floats a person in fluid, so the push spreads over the whole body",
+      "g_said": "about 10 g (Alex's figure, 29 Nov 2026, unverified until the crew limits read a source)"
+     },
+     {
+      "id": "berth",
+      "name": "sleep berth",
+      "does": "a bunk for the long coast; no help under a hard push"
+     }
+    ],
     "credits": [
      "GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0 (stage and engine figures, launch dates), via the Sol today pack (store-packs/sol-today/parts.json, catalogue.json).",
      "NASA Space Science Data Coordinated Archive and each craft's own source as the Sol today pack's craft.json names it (store-packs/sol-today/craft.json)."
