@@ -185,7 +185,7 @@
     const p = preview;
     if (!p) return;
     untrack(() => {
-      ws.now_yr = p.now_yr;
+      ws.setTime(p.now_yr);
       ws.selection = null;
     });
     for (const h of handles) h.update(p);
