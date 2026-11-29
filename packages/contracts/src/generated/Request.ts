@@ -220,7 +220,7 @@ route_audience?: unknown,
 /**
  * The routes' "Known to" rung (as `set_link`'s `tier`).
  */
-route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, body: string, reroll: boolean, apply: boolean, at_s: bigint, } | { "op": "export_sector", scope: string, format: string, sheet?: string, at_s: bigint, } | { "op": "sector_map", scope: string, sheet?: string, at_s: bigint, } | { "op": "home_galaxy" } | { "op": "set_home", halo?: string, } | { "op": "star_slot", system: string, } | { "op": "set_star_slot", system: string, star?: string, } | { "op": "site_history", system: string, from_myr?: number, to_myr?: number, } | { "op": "halo_cell", cell?: [bigint, bigint, bigint], min_mass_msun?: number, limit?: number, } | { "op": "matter_budget", cell?: [bigint, bigint, bigint], } | { "op": "star_cell", cell?: [bigint, bigint, bigint], t_myr?: number, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
+route_tier?: string, at_s: bigint, } | { "op": "roll_profile", program: string, body: string, reroll: boolean, apply: boolean, at_s: bigint, } | { "op": "export_sector", scope: string, format: string, sheet?: string, at_s: bigint, } | { "op": "sector_map", scope: string, sheet?: string, at_s: bigint, } | { "op": "home_galaxy" } | { "op": "set_home", halo?: string, } | { "op": "star_slot", system: string, } | { "op": "set_star_slot", system: string, star?: string, } | { "op": "site_history", system: string, from_myr?: number, to_myr?: number, } | { "op": "place_chain", address: string, at_s?: bigint, lat_deg?: number, lon_deg?: number, } | { "op": "halo_cell", cell?: [bigint, bigint, bigint], min_mass_msun?: number, limit?: number, } | { "op": "matter_budget", cell?: [bigint, bigint, bigint], } | { "op": "star_cell", cell?: [bigint, bigint, bigint], t_myr?: number, } | { "op": "sky_from_here", observer?: string, position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, cone?: SkyCone, 
 /**
  * Most stars listed, brightest first (default 20,000, the phone
  * tier of ruling 12; desktops ask 200,000). A cut list says
@@ -241,7 +241,25 @@ stars?: boolean,
  * since infall, in `galaxy_walk.satellites.paths`, and the group's
  * edge in `galaxy_walk.group_edge` (default false).
  */
-satellite_paths?: boolean, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
+satellite_paths?: boolean, 
+/**
+ * GZ15b: the galaxies' light (default true). False lists every
+ * galaxy in reach nearest first with its place, drift, type and
+ * masses only: no magnitudes, colours or dust, and no `limit_mag`
+ * cut. The coarse picture of Galaxies nearby.
+ */
+galaxy_light?: boolean, 
+/**
+ * GZ15b: galaxies in haloes lighter than this (solar masses) are
+ * left out before they are grown (default none).
+ */
+min_halo_msun?: number, 
+/**
+ * GZ15b: list galaxies out to this distance from home (Mpc), at
+ * most the sky's own reach (the default). Fewer halo cells are
+ * read, which is most of a first read's cost.
+ */
+galaxy_reach_mpc?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
 /**
  * In-system voyages (part 3b): give one of a NAV `fixture`, an
  * inline `nav` system or an adopted `system` (read at `at_s`, with
