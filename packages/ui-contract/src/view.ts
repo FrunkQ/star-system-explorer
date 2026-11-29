@@ -223,6 +223,11 @@ export interface ViewContext {
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */
   rangeRings?(): readonly { holder: string; label: string; rings: readonly import("./range-rings.ts").RangeRing[] }[];
+  /**
+   * Ships on the chart (TV5): every ship in the system shown, at the date shown (kernel `ships_at`, read by the shell
+   * as the clock moves), and the tracks asked for so far (kernel `flight_track`), by construct. Null: none to draw.
+   */
+  ships?(): { now: import("./ships.ts").ShipsAt; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track> } | null;
 }
 
 /** What a shell offers views about style documents. Presentation only: kept on the device, never in the universe. */

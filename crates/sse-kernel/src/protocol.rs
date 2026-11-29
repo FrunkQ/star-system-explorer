@@ -2093,6 +2093,104 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV1: a planned flight-log piece (a course whose `course` is a voyage
+    /// leg: `from`, `to`, `course`, `wait_days`) solved into the pieces that
+    /// place the ship at any second of it: the wait in the planner's parking
+    /// orbit, then a coast with its own elements, a torch flight or a
+    /// spiral, each ending on the world it meets (checked in metres). Writes
+    /// nothing: the screens write the pieces with `log_flight`, so the plan's
+    /// numbers are kept and never solved again. With a NAV `fixture`, an
+    /// inline `nav` system or a universe `system`; `accel_g` is the ship's
+    /// own thrust for a torch flight (absent: the least that crosses in time).
+    SolveFlight {
+        #[ts(type = "unknown")]
+        piece: serde_json::Value,
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV3: a construct's track for drawing, read at `at_s` (the date the
+    /// screen shows): each travelling piece as points, in ink behind the date
+    /// and pencil ahead, stretches with words only as "not recorded" joins,
+    /// marks (burns, flybys, turnover, stops) with their places, and ticks at
+    /// even steps of time. By default the voyage under way (or the last) and
+    /// the one before, with the plan ahead; `from_s` and `to_s`, or `all`,
+    /// widen it. The construct's log on the record, or one held with
+    /// `hold_flights`. Writes nothing.
+    FlightTrack {
+        construct: String,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        from_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        to_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        all: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV3: every ship in a system at `at_s` (ship flight design section 7):
+    /// each construct with a flight log on the record, and each log held
+    /// with `hold_flights`, placed by one closed-form read of its log. A read
+    /// only: nothing about a ship depends on whether it was asked for. With
+    /// `audience` (absent: the GM), players get the constructs their scene
+    /// of the system shows, and held logs marked public.
+    ShipsAt {
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV3: hold flight logs for drawing, beside the record (a pack's
+    /// recorded flights, such as Sol today's): kept in the open universe's
+    /// memory under `source`, never in the record, read by `ships_at` and
+    /// `flight_track`. The same source again replaces its logs; an empty
+    /// list lets them go. `public` (default true): every audience may see
+    /// them, as published history. With `system`, the logs are read only in
+    /// that system (a pack's logs name its own copy of the Solar System's
+    /// worlds); absent, in any.
+    HoldFlights {
+        source: String,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[ts(type = "unknown[]")]
+        logs: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        public: Option<bool>,
+    },
     /// ST1: whether the orbits at or under `system` last (Hill spacing,
     /// angular momentum deficit, moon limits, Kozai-Lidov swings, binary
     /// limits), each check a formula block shown with its numbers. Reads the
@@ -3166,6 +3264,10 @@ impl Request {
             Request::ShipPower { .. } => "ship_power",
             Request::LogFlight { .. } => "log_flight",
             Request::FlightLog { .. } => "flight_log",
+            Request::SolveFlight { .. } => "solve_flight",
+            Request::FlightTrack { .. } => "flight_track",
+            Request::ShipsAt { .. } => "ships_at",
+            Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
             Request::CampaignNow => "campaign_now",
             Request::Calendar => "calendar",
@@ -3615,6 +3717,10 @@ pub fn ops() -> Vec<OpInfo> {
         o("ship_power", Cost::Trivial, "linear in the ship's parts"),
         o("log_flight", Cost::Trivial, "one record event, and one for each construct a split or join touches"),
         o("flight_log", Cost::Light, "linear in the record events; with where_at, one Kepler or Lambert solve"),
+        o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
+        o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
+        o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
+        o("hold_flights", Cost::Light, "parses the logs; solved on the first read in each system"),
         o(
             "orbit_stability",
             Cost::Light,
@@ -4812,6 +4918,45 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         at: Option<serde_json::Value>,
+    },
+    /// `solve_flight`: the pieces to write in place of the planned one, and
+    /// notes (why a leg could not be solved; it is then returned unchanged).
+    FlightSolved {
+        #[ts(type = "unknown[]")]
+        pieces: Vec<serde_json::Value>,
+        notes: Vec<String>,
+    },
+    /// `flight_track`: `{construct, name, from_s, to_s, runs: [{from_s,
+    /// to_s, pen, recorded, mark, points: [{t_s, r_m}], words}], marks:
+    /// [{at_s, kind, r_m?, words, mark}], ticks, tick_s, notes}`.
+    FlightTrackIs {
+        #[ts(type = "unknown")]
+        track: serde_json::Value,
+    },
+    /// `ships_at`: each ship placed here (`{construct, name, source, kind,
+    /// r_m, v_m_s?, with?, stood_in?, mark, words}`; every record ship, and
+    /// held craft travelling or round the star), held craft at a world
+    /// gathered there, the record's ships that are not placed here
+    /// (`elsewhere`, with words), how many held craft are elsewhere, and notes.
+    ShipsAre {
+        at_s: i64,
+        #[ts(type = "unknown[]")]
+        ships: Vec<serde_json::Value>,
+        #[ts(type = "unknown[]")]
+        elsewhere: Vec<serde_json::Value>,
+        /// Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
+        /// `{with, count, kinds, names, r_m, stood_in}`.
+        #[ts(type = "unknown[]")]
+        gathered: Vec<serde_json::Value>,
+        held_elsewhere: usize,
+        notes: Vec<String>,
+    },
+    /// `hold_flights`: how many logs the source holds now, and the ones that
+    /// could not be read, with why.
+    FlightsHeld {
+        source: String,
+        held: usize,
+        skipped: Vec<String>,
     },
     /// `orbit_stability`: `verdict` (`lasts`, `watch` or `unstable`, the
     /// worst check), `checks` (`{check, block, around, bodies, level, says,
