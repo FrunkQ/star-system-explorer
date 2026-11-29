@@ -288,6 +288,7 @@
        "join_constructs",
      "mount_construct",
      "release_construct",
+       "transfer_propellant",
        "intent_decide",
        "programs",
        "attach_program",
@@ -305,6 +306,27 @@
        "flight_log"
       ],
       "how": "Every authored event is dated in the chronicle; what is true, known or held at a date is a read of the events up to it, so any date is a read and nothing is stepped. It has no pace of its own in physics: it moves when the GM or the rules write."
+     },
+     {
+      "id": "flight.plan",
+      "says": "A ship flying its plan",
+      "shape": "line",
+      "anchor": "orbit.epoch_s",
+      "tau": {
+       "marks": "the plan's own dated marks: departure, each burn, turnover, a flyby, arrival, entry and landing, a release or capture"
+      },
+      "marks": [
+       "a departure",
+       "a burn or turnover",
+       "a flyby",
+       "an arrival"
+      ],
+      "ops": [
+       "solve_flight",
+       "flight_track",
+       "ships_at"
+      ],
+      "how": "The plan is the state (ship flight design, TV1): each piece of a flight log keeps the numbers that place the ship at any second of its span (a coast's elements, a torch flight's line and burn, a spiral's ends and sweep), so where a ship is at any date is one closed-form read from its piece's own start, never stepped, and the same whether it was watched or not."
      }
     ]
    },

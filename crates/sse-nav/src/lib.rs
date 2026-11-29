@@ -18,6 +18,7 @@ pub mod descent;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
+pub mod flightplan;
 pub mod ftl;
 pub mod hazards;
 pub mod insystem;

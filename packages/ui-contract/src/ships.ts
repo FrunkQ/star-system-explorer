@@ -1,0 +1,157 @@
+// Ships on the chart (TV5, ship flight design sections 7 and 9.1): the kernel's `ships_at` (every ship in a system
+// at a date, each placed by one closed-form read of its flight log) and `flight_track` (a ship's track for drawing:
+// ink behind the date, pencil ahead, "not recorded" joins, marks and ticks), typed for views, and the pure steps
+// the chart needs. Nothing here works out where a ship is: positions are the kernel's (rendering rule 5); this file
+// only splits a track at the date and picks which tracks to ask for.
+import type { Json } from "./json.ts";
+
+export type V3 = [number, number, number];
+
+/** One ship placed in the system, as `ships_at` gives it. */
+export interface ShipNow {
+  construct: string;
+  name: string;
+  /** "record" for the campaign's own ships, else the source a pack's logs were held under ("sol-today"). */
+  source: string;
+  /** The piece in force: orbit, course, landed, docked, mounted, between_stars, track. */
+  kind: string;
+  r_m: V3;
+  v_m_s?: V3;
+  with?: string;
+  /** Round a moon this system's flight figures do not hold: drawn at its planet. */
+  stood_in?: boolean;
+  mark?: string | null;
+  words: string;
+  progress?: number;
+}
+
+/** Craft at one world (a pack's, round a planet or moon, on its ground or docked there), counted. */
+export interface ShipsGathered {
+  with: string;
+  count: number;
+  kinds: Record<string, number>;
+  names: string[];
+  r_m: V3 | null;
+  stood_in?: boolean;
+}
+
+export interface ShipsAt {
+  at_s: number;
+  ships: ShipNow[];
+  elsewhere: { construct: string; name: string; kind: string; words: string; progress?: number }[];
+  gathered: ShipsGathered[];
+  held_elsewhere: number;
+  notes: string[];
+}
+
+export interface TrackPoint {
+  t_s: number;
+  r_m: V3;
+}
+export interface TrackRun {
+  from_s: number;
+  to_s: number;
+  pen: "ink" | "pencil";
+  recorded: boolean;
+  mark: string;
+  points: TrackPoint[];
+  words: string;
+}
+export interface TrackMark {
+  at_s: number;
+  kind: string;
+  r_m?: V3;
+  words: string;
+  mark: string;
+}
+export interface Track {
+  construct: string;
+  name: string;
+  from_s: number;
+  to_s: number;
+  runs: TrackRun[];
+  marks: TrackMark[];
+  ticks: TrackPoint[];
+  tick_s: number;
+  notes: string[];
+}
+
+/** The reply of `ships_at`, read defensively (missing lists are empty). */
+export function shipsFrom(r: Json): ShipsAt {
+  const o = (r ?? {}) as Record<string, unknown>;
+  const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+  return {
+    at_s: Number(o.at_s ?? 0),
+    ships: list<ShipNow>(o.ships).filter((s) => Array.isArray(s.r_m) && s.r_m.length === 3 && s.r_m.every((x) => Number.isFinite(x))),
+    elsewhere: list(o.elsewhere),
+    gathered: list<ShipsGathered>(o.gathered),
+    held_elsewhere: Number(o.held_elsewhere ?? 0),
+    notes: list<string>(o.notes),
+  };
+}
+
+/** One stretch of a track to draw: points in order, its pen at the date shown, and whether the log records it. */
+export interface DrawnRun {
+  pen: "ink" | "pencil";
+  recorded: boolean;
+  points: V3[];
+  words: string;
+}
+
+/**
+ * A track's runs split at `now_s`, so a track asked for once stays right as the clock moves: what lies behind the
+ * date is ink (the clock has carried the ship there), what lies ahead is pencil (still the plan). The cut point is
+ * placed between the samples either side of it, which is a drawing's join, not a position read; the ship's own
+ * mark is always where `ships_at` puts it.
+ */
+export function splitAtNow(track: Track, now_s: number): DrawnRun[] {
+  const out: DrawnRun[] = [];
+  for (const run of track.runs) {
+    const pts = run.points;
+    if (pts.length < 2) continue;
+    if (!run.recorded) {
+      out.push({ pen: run.to_s <= now_s ? "ink" : "pencil", recorded: false, points: pts.map((p) => p.r_m), words: run.words });
+      continue;
+    }
+    if (now_s <= run.from_s || now_s >= run.to_s) {
+      out.push({ pen: now_s >= run.to_s ? "ink" : "pencil", recorded: true, points: pts.map((p) => p.r_m), words: run.words });
+      continue;
+    }
+    const k = pts.findIndex((p) => p.t_s > now_s);
+    const a = pts[k - 1]!;
+    const b = pts[k]!;
+    const f = (now_s - a.t_s) / (b.t_s - a.t_s);
+    const cut: V3 = [a.r_m[0] + (b.r_m[0] - a.r_m[0]) * f, a.r_m[1] + (b.r_m[1] - a.r_m[1]) * f, a.r_m[2] + (b.r_m[2] - a.r_m[2]) * f];
+    out.push({ pen: "ink", recorded: true, points: [...pts.slice(0, k).map((p) => p.r_m), cut], words: run.words });
+    out.push({ pen: "pencil", recorded: true, points: [cut, ...pts.slice(k).map((p) => p.r_m)], words: run.words });
+  }
+  return out;
+}
+
+/** Whether a track asked for at some date still covers `now_s` (else ask again: the ship is on another voyage). */
+export function trackCovers(track: Track | undefined, now_s: number): boolean {
+  return !!track && now_s >= track.from_s && now_s <= Math.max(track.to_s, track.from_s);
+}
+
+/**
+ * Which ships get a track drawn: every one of the campaign's own (they are few and each is someone's), and of a pack's
+ * historic craft only the one followed, unless there are few enough travelling to draw them all without a tangle.
+ */
+export function tracksWanted(ships: readonly ShipNow[], followed: string | null, few = 12): string[] {
+  const own = ships.filter((s) => s.source === "record").map((s) => s.construct);
+  const held = ships.filter((s) => s.source !== "record" && (s.kind === "course" || s.kind === "orbit"));
+  const pick = held.length <= few ? held.map((s) => s.construct) : held.filter((s) => s.construct === followed).map((s) => s.construct);
+  return [...new Set([...own, ...pick, ...(followed && ships.some((s) => s.construct === followed) ? [followed] : [])])];
+}
+
+/** A pack's flight-log index rows (`logs/index.json`): which logs cover a date, give or take `margin_s`. */
+export function logsAlive(rows: readonly { construct: string; path: string; from_s: number | null; to_s: number | null }[], at_s: number, margin_s: number): { construct: string; path: string }[] {
+  return rows.filter((r) => (r.from_s ?? -Infinity) <= at_s + margin_s && (r.to_s ?? Infinity) >= at_s - margin_s);
+}
+
+/** A ship's mark direction on a chart from above: the angle of its velocity in the plane, degrees (none when still). */
+export function headingDeg(v: V3 | undefined): number | null {
+  if (!v) return null;
+  const s = Math.hypot(v[0], v[1]);
+  return s > 0 ? (Math.atan2(v[1], v[0]) * 180) / Math.PI : null;
+}

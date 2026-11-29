@@ -16,6 +16,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+#[cfg(test)]
+mod budget_tests;
+mod budgets;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -39,6 +42,8 @@ mod fields;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod flying_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
@@ -176,6 +181,10 @@ struct Universe {
     /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
     /// reuse before computing. A cache only; dropped with the universe.
     orbits: adopt::OrbitCache,
+    /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
+    /// pack's recorded flights), and every log solved once per system. A
+    /// cache only; dropped with the universe; never hashed.
+    flights: flights::Drawn,
 }
 
 /// Event kind for a pack stack change in an open universe.
@@ -4184,6 +4193,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
                     orbits: vec![],
+                    flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
                 self.universe = Some(u);
@@ -5822,6 +5832,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record,
                     orbits: vec![],
+                    flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {
                     root: root.to_string(),
@@ -7561,6 +7572,31 @@ impl Kernel {
                     state_hash: latest_hash(&u.chronicle),
                 }
             }
+            Request::TransferPropellant {
+                from,
+                to,
+                t,
+                tank,
+                writer,
+                reason,
+                at_s,
+            } => {
+                let reg = self.observe.record.clone();
+                let u = self.universe()?;
+                let a = in_universe(&u.root, &from)?;
+                let b = in_universe(&u.root, &to)?;
+                budgets::transfer_propellant(
+                    u,
+                    &reg,
+                    &a,
+                    &b,
+                    t,
+                    tank.as_deref(),
+                    writer,
+                    reason,
+                    at_s,
+                )?
+            }
             Request::Sift {
                 sifters,
                 audience,
@@ -7915,6 +7951,113 @@ impl Kernel {
                     log: serde_json::to_value(&log).expect("plain"),
                     entries: es.iter().map(flights::entry_json).collect(),
                     at,
+                }
+            }
+            Request::SolveFlight {
+                piece,
+                accel_g,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved { pieces, notes }
+            }
+            Request::FlightTrack {
+                construct,
+                at_s,
+                from_s,
+                to_s,
+                all,
+                points,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let track = flights::track(
+                    u,
+                    &construct,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    flights::TrackAsk {
+                        at_s,
+                        from_s,
+                        to_s,
+                        all: all.unwrap_or(false),
+                        points: points.unwrap_or(48),
+                    },
+                )?;
+                Response::FlightTrackIs { track }
+            }
+            Request::ShipsAt {
+                at_s,
+                audience,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                // What the audience's scene of the system shows (players see only constructs they have been shown).
+                let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
+                    (None | Some("gm"), _) => None,
+                    (Some(a), Some(sys)) => {
+                        match self.scene_op(a.into(), sys.into(), None, at_s, None)? {
+                            Response::Scene { scene, .. } => Some(
+                                scene["subjects"]
+                                    .as_array()
+                                    .map(|v| {
+                                        v.iter()
+                                            .filter_map(|x| {
+                                                x["address"].as_str().map(str::to_string)
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
+                            ),
+                            other => return Err(other),
+                        }
+                    }
+                    (Some(_), None) => Some(vec![]),
+                };
+                let u = self.universe()?;
+                let (ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    at_s,
+                    shown.as_deref(),
+                );
+                Response::ShipsAre {
+                    at_s,
+                    ships,
+                    elsewhere,
+                    gathered,
+                    held_elsewhere,
+                    notes,
+                }
+            }
+            Request::HoldFlights {
+                source,
+                system,
+                logs,
+                public,
+            } => {
+                let u = self.universe()?;
+                let (held, skipped) =
+                    u.flights
+                        .hold(&source, system.as_deref(), &logs, public.unwrap_or(true));
+                Response::FlightsHeld {
+                    source,
+                    held,
+                    skipped,
                 }
             }
             Request::OrbitStability {

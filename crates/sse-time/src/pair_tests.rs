@@ -276,7 +276,6 @@ fn braking_and_waves_make_a_cataclysmic_variable() {
     let top = above.fold(0.0, f64::max);
     assert!((1e-9..1e-7).contains(&top), "{top}");
     // Below it, gravitational waves alone: about 1e-11 to 1e-10.
-    // The rows catch the flow at moments of a step, so the middle value is read.
     let mut below: Vec<f64> = fed
         .iter()
         .filter(|r| mass(r) < 0.2 && mass(r) > 0.08)
@@ -285,11 +284,7 @@ fn braking_and_waves_make_a_cataclysmic_variable() {
     assert!(!below.is_empty());
     below.sort_by(f64::total_cmp);
     let mid = below[below.len() / 2];
-    // BX4: the white dwarf now burns steadily through the first rush of gas and
-    // grows from 0.45 to 0.50; the stepper then creeps back into contact below
-    // the gap at falling rates for about 1 Gyr (a stepping fault, logged in
-    // BX4), which pulls the middle value just under 1e-11 (8.9e-12).
-    assert!((5e-12..1e-9).contains(&mid), "{mid}");
+    assert!((1e-11..1e-9).contains(&mid), "{mid}");
     assert!(below.iter().all(|x| *x < 1e-9));
     // The period minimum (observed near 80 minutes) and the bounce.
     let after: Vec<&PairRow> = l.rows.iter().filter(|r| r.age_myr > cv.age_myr).collect();
@@ -670,4 +665,42 @@ fn the_novae_of_a_pair_are_read_by_date() {
     assert_eq!(novae_in(&l, 0.0, 13_700.0, &seed, 50), all);
     let other = novae_in(&l, 0.0, 13_700.0, &sse_core::Seed::from_text("other"), 50);
     assert_ne!(other.outbursts[0].age_myr, first.age_myr);
+}
+
+/// BX3: a dwarf fed to a white dwarf by the orbit's loss stays at its lobe.
+/// Each step gives what leaves it there by the same star model the next step
+/// reads, so from first contact down to the hydrogen-burning limit it never
+/// comes away and the flow never stops (it once detached for about 47 Myr in
+/// every 58, each time the dwarf was rebuilt at a mass 1 percent lower).
+#[test]
+fn a_driven_dwarf_never_comes_away_from_its_lobe() {
+    let l = two(2.0, 0.4, 1.0, 0.0, 13_700.0, &[]);
+    let cv = l
+        .events
+        .iter()
+        .find(|e| e.kind == "cataclysmic-variable")
+        .expect("a cataclysmic variable");
+    let driven: Vec<&PairRow> = l
+        .rows
+        .iter()
+        .filter(|r| {
+            let m = r.b.as_ref().unwrap().mass_msun;
+            r.age_myr > cv.age_myr + 10.0 && m < 0.3 && m > 0.09
+        })
+        .collect();
+    assert!(driven.len() > 20, "{}", driven.len());
+    for r in &driven {
+        let b = r.b.as_ref().unwrap();
+        assert!(
+            r.transfer_msun_yr > 0.0,
+            "the flow stopped at {} Myr: {r:?}",
+            r.age_myr
+        );
+        assert!(
+            (b.lobe_fill - 1.0).abs() < 1e-3,
+            "fill {} at {} Myr",
+            b.lobe_fill,
+            r.age_myr
+        );
+    }
 }

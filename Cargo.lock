@@ -813,6 +813,7 @@ dependencies = [
  "sse-core",
  "sse-light-door",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]

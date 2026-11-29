@@ -176,11 +176,37 @@
   async function writeLog(construct: string, p: SystemVoyagePlan | null, at_s: number) {
     if (!p) return;
     const entries = voyageLogEntries(p, fromScene.nav?.bodies ?? []);
-    let n = 0;
+    // Each leg is solved once into the pieces that place the ship at any second of it (TV1), and those are written,
+    // so the plan's numbers are kept: the chart reads them and nothing is worked out again until the plan changes.
+    const where = !scene.fixture && ctx.session.seat.authority === "gm" ? { system: scene.system } : fromScene.nav ? { nav: fromScene.nav } : null;
+    const accel = party && typeof party.nav === "object" ? party.nav.accel_g : undefined;
+    const solved: typeof entries = [];
+    const unsolved: string[] = [];
     for (const e of entries) {
+      const raw = "piece" in e ? e.piece : null;
+      const piece = raw as { state?: { kind?: string; course?: { kind?: string } } } | null;
+      if (!raw || piece?.state?.kind !== "course" || piece.state.course?.kind !== "planned" || !where || !ctx.session.solveFlight) {
+        solved.push(e);
+        continue;
+      }
+      const r = await ctx.session.solveFlight({ piece: raw, ...where, ...(typeof accel === "number" ? { accel_g: accel } : {}) });
+      if (r.ok) {
+        for (const q of r.pieces) solved.push({ piece: q });
+        unsolved.push(...r.notes);
+      } else {
+        solved.push(e);
+        unsolved.push(r.message);
+      }
+    }
+    let n = 0;
+    for (const e of solved) {
       const r = await ctx.session.logFlight({ construct, at_s, ...e });
       if (!r.ok) return void (logged = `Not written to the flight log: ${r.message}`);
       n++;
+    }
+    if (unsolved.length) {
+      logged = `${n} entr${n === 1 ? "y" : "ies"} written to ${party?.name ?? "the ship"}'s flight log; not drawn on the chart: ${unsolved.join("; ")}.`;
+      return;
     }
     logged = `${n} entr${n === 1 ? "y" : "ies"} written to ${party?.name ?? "the ship"}'s flight log.`;
   }
