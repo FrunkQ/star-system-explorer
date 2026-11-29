@@ -8,15 +8,20 @@
 //! No construct ever holds less than nothing, and reading each compound from
 //! its root counts every construct exactly once.
 //!
-//! Propellant joins the sum when it can cross a mount (CM3: burns drawing
-//! tanks, transfers with both ends); until then a construct's propellant is
-//! inside its `construct.mass_kg` and moves only by a split or a merge.
+//! A construct's propellant is inside its `construct.mass_kg`; how much of
+//! it is propellant is the kept `fuel.propellant_t`. CM3 lets propellant
+//! cross a mount with a propellant line, moving both together, so the
+//! check also holds the fleet's propellant to the tonne: the kept levels
+//! sum to the start, and no tank is ever below zero. Burns drawing tanks
+//! join the sum with staging (CM5).
 
 use crate::Kernel;
 use serde_json::{json, Value as J};
 use sse_core::cbor::Value;
 
 const START_KG: f64 = 3_000_000.0;
+/// The fleet's propellant at the start, tonnes (inside `START_KG`).
+const START_T: f64 = 400.0;
 const FLEET: usize = 8;
 const STEPS: u64 = 600;
 
@@ -51,6 +56,13 @@ fn mass(row: &std::collections::BTreeMap<String, Value>) -> Option<f64> {
 /// event seconds, and how many of each op were made (not refused).
 fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u32>) {
     let mut k = Kernel::new();
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let packs = crate::contract::load_packs(&root.join("tests/fixtures/packs"));
+    let r = ask(
+        &mut k,
+        json!({"op":"load_stack","packs":[packs["fuel-tanks"]]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
     let r = ask(
         &mut k,
         json!({"op":"open_universe","id":"cm4","seed":"conservation"}),
@@ -83,6 +95,21 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
         json!({"op":"set_authored_batch","occurred_at_s":0,"edits":edits}),
     );
     assert_eq!(r["type"], "authored", "{r}");
+    // Propellant, START_T in all, the last ship taking the rest.
+    let mut left_t = START_T;
+    for (i, s) in ships.iter().enumerate() {
+        let t = if i + 1 == FLEET {
+            left_t
+        } else {
+            (d.next() % 40) as f64 + 0.5
+        };
+        left_t -= t;
+        let r = ask(
+            &mut k,
+            json!({"op":"set_kept","address":s,"kind":"fuel.propellant_t","value":t,"at_s":0}),
+        );
+        assert_eq!(r["type"], "kept_set", "{r}");
+    }
     let places = ["front", "behind", "inside", "hull", "outside"];
     let mut times = vec![0];
     let mut docks: Vec<(String, String)> = vec![];
@@ -91,11 +118,14 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
         let t = step as i64 * 60;
         let a = d.pick(&ships).clone();
         let b = d.pick(&ships).clone();
-        let q = match d.next() % 7 {
+        let q = match d.next() % 10 {
             0 | 1 => {
                 let place = *d.pick(&places);
                 let mut q =
                     json!({"op":"mount_construct","address":a,"on":b,"place":place,"at_s":t});
+                if !d.next().is_multiple_of(3) {
+                    q["lines"] = json!(["propellant"]);
+                }
                 match place {
                     "front" | "behind" => q["port"] = (*d.pick(&["a", "b"])).into(),
                     "hull" => q["clock_deg"] = ((d.next() % 360) as f64).into(),
@@ -119,6 +149,27 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
                 json!({"op":"join_constructs","address":h,"with":w,"how":"undock","at_s":t})
             }
             5 => json!({"op":"join_constructs","address":b,"with":a,"how":"dock","at_s":t}),
+            6..=8 => {
+                // Mostly between a construct and its carrier, either way.
+                let st = k
+                    .universe()
+                    .ok()
+                    .unwrap()
+                    .chronicle
+                    .state_at(sse_chronicle::UniverseTime::seconds(t));
+                let on = st
+                    .facts
+                    .get(&a.parse().unwrap())
+                    .and_then(sse_trigger::mount::mount_of)
+                    .map(|m| m.on);
+                let (from, to) = match on {
+                    Some(c) if d.next().is_multiple_of(2) => (c, a.clone()),
+                    Some(c) => (a.clone(), c),
+                    None => (a.clone(), b.clone()),
+                };
+                json!({"op":"transfer_propellant","from":from,"to":to,
+                       "t":(d.next() % 30_000) as f64 / 1000.0 + 0.001,"at_s":t})
+            }
             _ => json!({"op":"join_constructs","address":b,"with":a,"how":"merge","at_s":t}),
         };
         let r = ask(&mut k, q.clone());
@@ -150,9 +201,31 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
 }
 
 /// The check itself, at one second: the fleet's mass to the kilogram, no
-/// construct below zero, and each construct counted once across compounds.
+/// construct below zero, each construct counted once across compounds, and
+/// the fleet's propellant to the tonne with no tank below zero.
 fn check(k: &mut Kernel, t: i64) -> Result<(), String> {
     let u = k.universe().ok().unwrap();
+    // Propellant: every kept level, retired hulls too (a merge leaves the
+    // merged ship's level where it was: compound-ships status, CM3).
+    let rec = u.record.state_at(sse_chronicle::UniverseTime::seconds(t));
+    let mut fuel = 0.0;
+    for (a, row) in &rec.facts {
+        if let Some(x) = match row.get("fuel.propellant_t") {
+            Some(Value::Float(x)) => Some(*x),
+            Some(Value::Int(i)) => Some(*i as f64),
+            _ => None,
+        } {
+            if x < 0.0 {
+                return Err(format!("{a}'s tank holds {x} t at {t} s"));
+            }
+            fuel += x;
+        }
+    }
+    if (fuel - START_T).abs() >= 1e-3 {
+        return Err(format!(
+            "at {t} s the fleet's tanks hold {fuel} t; they started with {START_T} t"
+        ));
+    }
     let st = u
         .chronicle
         .state_at(sse_chronicle::UniverseTime::seconds(t));
@@ -208,6 +281,7 @@ fn a_compound_history_neither_makes_nor_loses_a_kilogram() {
             "join_constructs:dock",
             "join_constructs:undock",
             "join_constructs:merge",
+            "transfer_propellant",
         ] {
             assert!(
                 made.get(op).copied().unwrap_or(0) >= 3,
