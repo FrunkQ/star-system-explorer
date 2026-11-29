@@ -157,6 +157,14 @@ Players never hand-pilot. A player seat asks the ship's computer for an aim and 
 
 Alex on V3's transit: "it didn't give people enough choice and was too confusing". V3 had two modes (Fast, Economy), a maximum g, an accelerate share and a brake share of the fuel, aerobraking, an assist, and hazards found along the path. The parts were right; the sliders were the confusion. SSE4 keeps the physics and changes the offer.
 
+**It is the ship's flight computer** (Alex, 29 Nov 02:54: "Maybe we portray this as a flight computer. Charting courses and offering options to the user GM or a player window with 'flight controls' enabled"). The course offer, the three dials, the plan strip and the Flight HUD are presented as one thing the ship has: its flight computer. It charts, it offers, it says why, and it flies what is chosen. It pairs with the ship broker the builder uses for "Build it for me".
+
+- **Who sees it.** The GM always. A player seat only when the GM grants that seat **flight controls** for that ship, a per-seat, per-ship permission on the Run desk (off by default, remembered with the campaign). A seat without it sees the Flight HUD and the chosen plan, read only.
+- **What a player with flight controls can do.** Turn the dials, read every offered course, and pick one. The pick is an intent like any other, so the GM's approval rules apply: it flies at once, or waits for the GM's yes, as the GM has set.
+- **It is not hand-piloting.** Nobody steers, throttles or times a burn. A person states what matters and chooses among courses the computer has already charted; the computer flies. The standing rule holds.
+- **What it knows is what the crew knows.** A player's flight computer plans from that crew's knowledge (surveyed fuel, known hazards, sensed ships), as programs already sense; the GM's sees the truth, with the difference marked.
+- **A ship with no working computer** (damage, a primitive craft, a pack's rule) offers only what its era could: fewer families, coarser figures. That is pack data on the ship, not a special case.
+
 **A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
 
 | Course | In plain words | Who can fly it |
