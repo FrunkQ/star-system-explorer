@@ -109,9 +109,16 @@
         {@const s = packSummary(p)}
         <li class="layer" class:fictional={s.fictional} data-pack={p.id}>
           <div class="lhead">
-            <span class="name">{p.id}</span>
+            <span class="name" title={s.title ? p.id : undefined}>{s.title ?? p.id}</span>
             <span class="k">{s.kinds.join(", ")}{s.fictional ? " · fictional" : ""}</span>
           </div>
+          {#if s.summary}<div class="sum">{s.summary}</div>{/if}
+          <ul class="touches" data-pack-touches={p.id}>
+            {#each s.lines as line (line)}<li class:phys={line.startsWith("Changes physics")}>{line}</li>{/each}
+          </ul>
+          {#if s.kinds_added.length}
+            <div class="muted" data-pack-added={s.kinds_added.join(" ")}>Its contents also make it {s.kinds_added.join(" and ")}{s.physics_from.length && s.kinds_added.includes("physics") ? ` (it carries ${s.physics_from.join(", ")})` : ""}.</div>
+          {/if}
           <div class="muted">
             v{s.version} · {ROLE[role]} · {s.flows.length} flows{s.quantity_kinds ? `, ${s.quantity_kinds} quantity kinds` : ""}{s.other.length ? `, ${s.other.join(", ")}` : ""}
           </div>
@@ -321,11 +328,24 @@
   }
   .notice {
     margin-top: 4px;
-    font-size: 0.85em;
+    font-size: 12px;
   }
   .notice summary {
     cursor: pointer;
     color: var(--sse-ink-muted);
+  }
+  .sum {
+    font-size: 12px;
+    margin: 2px 0;
+  }
+  .touches {
+    list-style: none;
+    margin: 3px 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .touches .phys {
+    color: var(--sse-alert);
   }
   .rep {
     font-family: var(--sse-font-mono);

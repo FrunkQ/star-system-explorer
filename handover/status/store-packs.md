@@ -1,6 +1,19 @@
 # Status: store packs (track SP)
 
-Owner thread: "Design store packs" (Fable, design only, 27 Nov 2026) for the note. Explorers builder: thread "Build store packs on Explorers" (SP14 to SP17, Explorers halves).
+Owner thread: "Build store packs in the app" (from 29 Nov 2026; builds the app halves and owns this file). The note was written by "Design store packs" (Fable, design only, 27 Nov 2026). Explorers builder: thread "Build store packs on Explorers" (SP14 to SP17, Explorers halves). The coordinator also gave this thread ER3, "a pack replacing a built-in block" (edits-reach design; asked for by the megastructures design), which had no owner.
+
+## Where it stands (29 Nov 2026)
+
+Alex, 29 Nov 19:42 UTC: "Go parallel" (this runs beside the other join-up work); small pieces that each land on their own, this note current at every step, so a pause of days loses nothing.
+
+Order of pieces (each one PR, landed before the next opens):
+1. SP1 and SP3, app side: kinds from contents, the `about` block. **In review** (branch `claude/project-thread-quf0k4`).
+2. Explorers reads the same table and cases, and `about.label`/`text` (SP1 and SP3 store side; fixes F3 there).
+3. SP9 `scripts/pack.mjs check|bundle|listing`. The CI step it adds is a CI change: shown to Alex before it is switched on.
+4. SP2 one layering rule (warnings first).
+5. SP4 resolve route (Explorers) and the "this needs" sheet; then SP5 library and pins, SP6 Packs screen in three parts.
+6. ER3 blocks from the stack: needs one slot in the core golden lane (asked of the coordinator when ready).
+7. SP7, SP8, SP10, SP11 after those.
 Design: `design/SSE4-store-packs-design.md`, **ACCEPTED by Alex 27 Nov 2026 12:02 to 12:05 UTC**; his rulings are in the note's section 13A (question 1 changed: kind is a label read from the contents, nothing refused). Builders may take the packages in order.
 
 What it is, in one line: one way to make, find, stack, update and publish a pack. Kind becomes a label worked out from the contents; the shelf is read from the contents; one `about` block; prerequisites fetched from Explorers on one "this needs" sheet and checked by fingerprint; one layering rule for data as for flows; campaigns pin exact versions and updates are offered, never applied unasked; Make a pack and Publish from the Packs screen; V3 items marked and opened through the importer.
@@ -11,9 +24,9 @@ Only the owner thread edits this file. Build threads update their rows in the sa
 
 | Package | State | Log |
 |---|---|---|
-| SP1 kind as a label worked out from contents | accepted, not started | |
+| SP1 kind as a label worked out from contents | app half built: one table `crates/sse-pack/pack-contents.json`, kernel `label.rs`, app `pack-label.ts`, shared cases, card lines on the Packs screen. Store half next | `packages/SP1-SP3-pack-label.md` |
 | SP2 one layering rule for data | accepted, not started | |
-| SP3 the `about` block, `suggests`, `changes` | accepted, not started | |
+| SP3 the `about` block, `suggests`, `changes` | app half built: `PackManifest.about` and `suggests`, `about_of` reads every older spelling; no hash moves. Store reading `label`/`text` next | `packages/SP1-SP3-pack-label.md` |
 | SP4 resolve route and the "this needs" sheet | accepted, not started | |
 | SP5 library and pins; updates | accepted, not started | |
 | SP6 Packs screen in three parts | accepted, not started | |
