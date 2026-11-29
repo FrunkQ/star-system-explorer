@@ -73,6 +73,13 @@ pub fn nova_ignition(m: f64, r: f64, md: f64, pc: f64) -> (f64, f64) {
     (dm, if md <= 0.0 { 0.0 } else { dm / md })
 }
 
+/// BX4: the Eddington luminosity (W) of a body of mass `m` kg and the feeding
+/// rate (kg/s) that gives it at efficiency `eta` (`sse.feed.eddington`).
+pub fn eddington(m: f64, eta: f64) -> (f64, f64) {
+    let le = 4.0 * m::PI * G * m * sse_core::sheet::M_P * C / sse_core::sheet::SIGMA_T;
+    (le, if eta <= 0.0 { 0.0 } else { le / (eta * C * C) })
+}
+
 /// BX4: a nova's peak absolute magnitude, its decline time (s, three
 /// magnitudes) and its peak luminosity (W) from its white dwarf's mass `m`
 /// kg (Livio 1992, `sse.star.nova_peak`). `p` holds the block's models in

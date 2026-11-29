@@ -2074,3 +2074,21 @@ fn white_dwarf_burning_block_matches_its_sum() {
     let (eta, r) = b::white_dwarf_burning(msun, rate(9e-7), b::WHITE_DWARF_BURNING);
     assert!((eta - 0.5).abs() < 1e-12 && r == 2, "{eta} {r}");
 }
+
+/// BX4: the pair stepper's Eddington mirror is `sse.feed.eddington`'s sum.
+#[test]
+fn eddington_mirror_matches_its_block() {
+    let msun = sse_core::sheet::M_SUN;
+    for x in [[1.4 * msun, 0.1], [10.0 * msun, 0.057], [msun, 0.0]] {
+        let got = run("sse.feed.eddington", &x);
+        let (le, me) = crate::binary::eddington(x[0], x[1]);
+        assert!((got[0] / le - 1.0).abs() <= 1e-12, "{got:?} against {le}");
+        assert!(
+            (got[1] - me).abs() <= 1e-12 * me.abs().max(1.0),
+            "{got:?} against {me}"
+        );
+    }
+    // Absolute: one solar mass shines at most about 1.26e31 W.
+    let (le, _) = crate::binary::eddington(msun, 0.1);
+    assert!((le / 1.257e31 - 1.0).abs() < 0.01, "{le}");
+}

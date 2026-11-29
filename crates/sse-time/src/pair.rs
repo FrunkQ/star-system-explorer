@@ -670,8 +670,7 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
     } else {
         G * m_kg / (set.neutron_star_radius_km * 1e3 * c2)
     };
-    let l_edd = 4.0 * m::PI * G * m_kg * sse_core::sheet::M_P * C / sse_core::sheet::SIGMA_T;
-    let edd = l_edd / (eta * c2);
+    let (_, edd) = bx::eddington(m_kg, eta);
     let kept_rate = rate.min(edd);
     out.kind = "x_ray".into();
     out.kept_share = if rate > 0.0 { kept_rate / rate } else { 0.0 };
