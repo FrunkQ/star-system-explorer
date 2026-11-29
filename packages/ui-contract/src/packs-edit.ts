@@ -8,11 +8,25 @@ import type { SystemScene } from "./scene.ts";
 import { sig } from "./derivation.ts";
 import type { PackDoc } from "./physics.ts";
 import { readable } from "./physics-edit.ts";
+import { aboutOf, labelOf, type PackAbout } from "./pack-label.ts";
 
 export interface PackSummary {
   id: string;
   version: string;
+  /** Every kind it is, written and worked out from its contents (SP1), physics first. */
   kinds: string[];
+  /** Kinds its contents give that its author did not write. */
+  kinds_added: string[];
+  /** One line of words per kind: what it will touch. */
+  lines: string[];
+  /** What made it physics, when it is. */
+  physics_from: string[];
+  /** Its shelves on the store, main first. */
+  shelves: string[];
+  /** Its title from the `about` block (SP3), else undefined (show the id). */
+  title?: string;
+  summary?: string;
+  about: PackAbout;
   fictional: boolean;
   licence: string;
   flows: string[];
@@ -32,17 +46,26 @@ function noticeOf(other: Record<string, unknown> | undefined): PackSummary["noti
 
 export function packSummary(p: PackDoc): PackSummary {
   const prov = (p.provides ?? {}) as { flows?: { id: string }[]; quantity_kinds?: unknown[]; other?: Record<string, unknown> };
+  const label = labelOf(p);
+  const about = aboutOf(p);
   return {
     id: p.id,
     version: p.version,
-    kinds: p.kind,
+    kinds: label.kinds,
+    kinds_added: label.added,
+    lines: label.lines,
+    physics_from: label.physics_from,
+    shelves: label.shelves,
+    ...(about.title ? { title: about.title } : {}),
+    ...(about.summary ? { summary: about.summary } : {}),
+    about,
     fictional: !!p.fictional,
     licence: p.licence,
     flows: (prov.flows ?? []).map((f) => f.id),
     quantity_kinds: (prov.quantity_kinds ?? []).length,
     replaces: (p.replaces ?? []).map((r) => `${r.flow} from ${r.pack} ${r.range}`),
     other: Object.keys(prov.other ?? {}).filter((k) => k !== "notice"),
-    ...(noticeOf(prov.other) ? { notice: noticeOf(prov.other)! } : {}),
+    ...(about.notice ? { notice: about.notice } : noticeOf(prov.other) ? { notice: noticeOf(prov.other)! } : {}),
   };
 }
 

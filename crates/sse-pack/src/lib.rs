@@ -14,7 +14,10 @@ use sse_flow::FlowDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod label;
 pub mod trust;
+
+pub use label::{about_of, label_of, About, PackLabel};
 
 pub const PACK_FORMAT: &str = "sse.pack/1";
 
@@ -109,6 +112,20 @@ pub struct PackManifest {
     pub kind: Vec<PackKind>,
     #[serde(default)]
     pub requires: Vec<Requirement>,
+    /// SP3: packs this one "looks better with", offered unticked on the
+    /// "this needs" sheet and never required. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggests: Vec<Requirement>,
+    /// SP3: the one `about` block (title, summary, maker, shelf, credits,
+    /// notice, fan setting, downloaded data, changes). Only an object is
+    /// read; left out when empty, so existing packs keep their hashes. Read
+    /// it through [`about_of`], which also takes the older spellings.
+    #[serde(
+        default,
+        deserialize_with = "label::about_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub about: Option<About>,
     pub kernel_range: String,
     /// Invented physics: everything downstream is labelled fictional.
     #[serde(default)]
@@ -537,6 +554,8 @@ fn uses_fictional_box(
     })
 }
 
+#[cfg(test)]
+mod label_tests;
 #[cfg(test)]
 mod tests;
 
