@@ -295,6 +295,35 @@ Fit-out happens in the ship builder (Alex, 02:17: "they're best done on the ship
 
 **The hauler follows from that list with no special rule.** A million-tonne ice hauler asked to land on an Earth-like world gets its answer from four sums already in the kernel or named above: its engines' thrust is far under its weight there, so it cannot hover or lift off; with no shield it cannot survive the entry; its legs and frame, sized for a few hundredths of a g, fail under one g standing still; and the ground under its feet fails too. The builder's "What can it do?" asks `can_fly` and shows those reasons in words, worst first. The designer never forbids the build; it says what the ship is for. Emptied of cargo and fuel the same ship gets a different, honest answer.
 
+## 10B. The history of spaceflight, flying (Alex, 29 Nov 02:19: "will we see the missions on the history of spaceflight once all of this lands?")
+
+**Yes, and mostly from step 1 alone.** A recorded flight is a flight log like any other, so the same reads (TV3) and the same Tracks layer (TV5) draw it. A historic mission never goes through the planner: its log says where it went, so the one-slingshot limit of question 14 does not apply to it. Voyager 2's four flybys are four recorded arcs, each solved between two dated meetings.
+
+What the optional Sol today pack holds, counted on main (1,277 logs):
+
+| Pieces | Count | Position today |
+|---|---|---|
+| Orbits (round Earth, the Moon, a planet, the Sun) | 2,542 | yes |
+| On the ground | 594 | yes |
+| Docked | 535 | yes, with what it is docked to |
+| Arcs solved between two dated meetings (cruises and flybys) | 134 | yes, but solved again on every read (TV1 keeps the answer) |
+| Placeholder stretches with words only ("falling to Luna", "around the Sun", "ascent", "entry", "powered descent") | 79 | **no** |
+| Gone (burnt up, struck, lost) | 440 | an end, with a date |
+
+Events: 799 launches, 571 landings, 362 entries, 252 flybys, 82 splits, 21 burns.
+
+So with TV1, TV3 and TV5, and the pack loaded, the ruler at any date shows every craft in orbit, cruising, landed or docked, with its track: Voyager 2 swinging past four planets, Cassini to Saturn, the stations going round, stages falling away at their splits.
+
+What does not show yet, and what each needs:
+
+1. **The 79 placeholder stretches** (the fall to the Moon, upper stages left round the Sun, short ascents and descents). The pack needs elements for each, or the stretch is drawn as a dashed "not recorded" join between its ends, said as such. Proposed as pack work, **RS3b**, by the spaceflight pack thread.
+2. **Ascent and descent as flown** (the first twelve minutes of a launch, Eagle's powered descent). These need RS5's ascent block and the descent march run on the craft's own figures (CM9, CM10). Until then a launch is a cut from the pad to the parking orbit.
+3. **Accuracy.** Big burns and flybys only: the pack's own measure against Horizons is 0.4 to 5% of the distance from the Sun in cruise for most craft, worse for a few (MESSENGER 23%), and low orbits drift. The tracks are honest in shape and date, not to the kilometre. A recorded-track piece (`Track`, a Horizons file) exists in the log as a yardstick only; drawing from it directly for the showcase craft is the route to exact paths, and is a pack choice (question 19).
+4. **Seeing them at all in True.** At real scale every craft is a point of light or nothing; Chart and Wireframe are where the history reads.
+5. **The film.** A recorded landing can play as a flight film (section 9.3) only where the pack has the descent's figures; Apollo 11 and Curiosity are the first candidates, through CM9.
+
+The "SSE4 says" line (CM10) is separate and later: the same mission flown by SSE4's own sums beside the recorded one. That is where chained slingshots in the planner would matter.
+
 ## 11. Packages
 
 Small, in order. "Area" is the golden area; none is expected to move the core golden except where said.
@@ -322,6 +351,7 @@ Small, in order. "Area" is the golden area; none is expected to move the core go
 | **TV17** | Crew limits: tolerance curves per species, equipment parts that move them, the ship's limit derived from who is aboard; replaces the entry-only curve | manifest (MC) for who is aboard | manifest thread with travel | area `nav`; core lane if `ship_at_world` lines move |
 | **TV18** | Spin gravity: the block; spin on a part, a construct or a boom-held pair; pull in the member feeding truss mass; angular momentum in the conservation check; release from a spinning arm; the builder's Spin reading | CM1, CM4 on main; CM13 part masses | kernel with the builder thread | area `compound` |
 | **TV19** | Drive kinds as one description deciding which course families a ship is offered | CM13 | pack thread with travel | none |
+| **RS3b** | The pack's 79 placeholder stretches given elements, or drawn as a stated "not recorded" join | TV1 | spaceflight pack thread | none (pack data) |
 | **RS5** | Ascent through air: its own short design after CM5 | CM5 | travel | later |
 
 Order. **Step 1** (ships visibly travel with tracks): TV1, TV3, TV5. **Step 2** (fly A to B to C on the clock): TV2, TV10, with TV7 then TV6 beside them. **Step 3** (other ships on autopilot): CM3, CM5, CM6, TP6, TV4, TV8, TV9; this is the long pole, because it waits on three unstarted packages owned elsewhere. **Step 4** (the film): the mock-up, then TV11, TV12, TV13. TV14 can follow TV2 for single ships and grows with CM5. **Beside steps 2 and 3**, each on its own: TV15 (the biggest change to how travel feels, and it needs nothing unbuilt but TV7), then TV16, TV17, TV19; TV18 with the builder thread whenever it has room.
@@ -348,6 +378,8 @@ Later, not in these packages: ships sensing each other between ticks and chance 
 16. **Spin gravity in 4.0** as the block, spin on parts and boom-held pairs, the pull sizing the truss, and release from a spinning arm; turning a spinning ship is a time cost only, the wobble not modelled. Recommended: yes.
 17. **Structure limits come from the parts**: each part kind carries a strength, the builder sums the weakest path, and a journey reads the result (most g along and across, leg load). Until parts carry strengths the verdict says "structure limit not known" in place of a number. Recommended: yes; the builder thread to add strengths with the part masses.
 18. **Species tolerance and couch figures** start from a published human table and your 10 g for liquid couches, marked unverified, and are checked when the paper search returns on 1 Dec. Recommended: yes.
+
+19. **Historic missions draw from their logs as they are** (solved arcs, honest to a few percent), with exact recorded paths for the showcase craft a later pack choice. Recommended: yes.
 
 ## 13. Not in this design
 
