@@ -99,7 +99,7 @@ Following Alex's note today that not everything needs to be editable and that lo
    calls, same bits. This removes speed as a reason for copies. Benchmark before and after per family.
 4. **Convert the 72 copies** to calls through the door, area by area as each thread is in its code (the same
    "as touched" rule as the side-door ledger).
-5. **A copies ledger that only shrinks**, like `packages/ER-side-doors.txt`: a script lists every block id that
+5. **Built 29 Nov (BC1, `packages/BC1-block-copies.md`): a copies ledger that only shrinks**, like `packages/ER-side-doors.txt`: a script lists every block id that
    non-test Rust names without running it, plus every `*_match_their_sums`-style test; the check fails if the
    list grows. A new block comes with no Rust twin from day one.
 6. **The in-app Equation editor** (design section 8): edit the text, new letters appear as new ports asking for
@@ -147,7 +147,13 @@ from the papers too; that is the honest test.
 - New-physics demo (B3 builds facts, Orac builds the colour): holds, but the facts themselves are not yet
   rebuildable by Orac (section 6).
 
-## 8. Questions for Alex
+## 8. Questions for Alex: all answered yes, 29 Nov
+
+Alex, 21:29 UTC: "i agree with your logic chain. Some will be inputs and outputs to core SSE4, effectively acting as
+an API." So a fixed engine keeps a named boundary of facts in and out that blocks plug into. Ruling in
+`decisions/0020-rulings-during-the-build/2026-11-29-equation-blocks.md`. Question 2 goes with ER3 (thread "Build store
+packs in the app"); 1 and 3 are built by this thread; 4 and 5 are standing rules for the areas.
+
 
 1. Should a new block ever ship with a Rust copy? Recommended: no; a shrink-only copies ledger in
    `scripts/check.sh` from now, the 72 copies moved as each area is touched.
