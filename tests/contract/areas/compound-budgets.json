@@ -123,5 +123,45 @@
     "to": "u:cm3/sys:0/ship:tanker",
     "t": 1.0,
     "at_s": 600
+  },
+  {
+    "op": "log_flight",
+    "construct": "u:cm3/sys:0/ship:tanker",
+    "at_s": 450,
+    "event": {
+      "at_s": 450,
+      "kind": "burn",
+      "dv_m_s": 120.0,
+      "propellant_t": 7.0,
+      "tanks": [
+        {
+          "tank": "u:cm3/sys:0/ship:depot",
+          "t": 5.0
+        },
+        {
+          "tank": "tanker",
+          "t": 2.0
+        }
+      ],
+      "mark": "authored"
+    }
+  },
+  {
+    "op": "log_flight",
+    "construct": "u:cm3/sys:0/ship:ship",
+    "at_s": 450,
+    "event": {
+      "at_s": 450,
+      "kind": "burn",
+      "dv_m_s": 10.0,
+      "propellant_t": 1.0,
+      "tanks": [
+        {
+          "tank": "u:cm3/sys:0/ship:tanker",
+          "t": 1.0
+        }
+      ],
+      "mark": "authored"
+    }
   }
 ]

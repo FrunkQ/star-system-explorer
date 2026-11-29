@@ -7866,8 +7866,15 @@ impl Kernel {
                 reason,
                 at_s,
             } => {
+                let reg = self.observe.record.clone();
                 let u = self.universe()?;
                 let root = u.root.clone();
+                let writer = writer.unwrap_or_else(|| "gm".into());
+                // CM5: a burn that names its tanks is checked before anything is written.
+                let draws = match in_universe(&root, &construct) {
+                    Ok(c) => budgets::check_burn(u, &reg, &c, event.as_ref(), &writer)?,
+                    Err(_) => None,
+                };
                 let (event_id, seeded, notes) = flights::write(
                     &mut u.record,
                     flights::Write {
@@ -7878,15 +7885,21 @@ impl Kernel {
                         name,
                         about,
                         withdraw,
-                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        writer: writer.clone(),
                         reason,
                         at_s,
                     },
                 )?;
+                let (drawn, burn_event) = match &draws {
+                    Some(d) => budgets::take_burn(u, &reg, d, &writer)?,
+                    None => (vec![], None),
+                };
                 Response::FlightLogged {
                     event_id,
                     seeded,
                     notes,
+                    drawn,
+                    burn_event,
                     record_hash: record_hash(u),
                 }
             }
