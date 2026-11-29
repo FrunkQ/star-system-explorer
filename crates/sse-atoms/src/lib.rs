@@ -29,6 +29,7 @@ pub mod orbit;
 pub mod planet;
 pub mod reach;
 pub mod redox;
+pub mod remnant;
 pub mod shield;
 pub mod star;
 #[cfg(test)]
@@ -533,6 +534,19 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("nova.peak_luminosity", "light a nova gives off at its peak"),
     ("nova.kept_share", "share of the gas a white dwarf is given that it keeps"),
     ("nova.regime", "how a white dwarf burns the gas it is given: 0 novae, 1 steady, 2 with a wind"),
+    ("remnant.hydrogen_layer_mass", "mass of the hydrogen a white dwarf keeps on top of its helium"),
+    ("remnant.settling_time", "time an element takes to sink out of a white dwarf's outer mixed layer"),
+    ("remnant.mixed_mass", "mass of a white dwarf's outer mixed layer (its convection zone, or the layer above where the light leaves)"),
+    ("atmosphere.mean_opacity", "mean opacity of the gas where a star's light leaves"),
+    ("atmosphere.particle_mass", "mean mass of one particle of a gas"),
+    ("atmosphere.photosphere_pressure", "pressure where a star's light leaves (optical depth two thirds)"),
+    ("atmosphere.photosphere_density", "density where a star's light leaves (optical depth two thirds)"),
+    ("atmosphere.trace_mass_fraction", "share by mass of one element in the surface layer"),
+    ("atmosphere.carbon_to_helium", "carbon atoms per helium atom at the surface"),
+    ("debris.belt_mass", "mass of an asteroid belt that feeds a white dwarf"),
+    ("debris.time_since_onset", "time since a belt began to be scattered onto its star"),
+    ("debris.accretion_rate", "mass of rubble reaching a white dwarf each second"),
+    ("debris.element_accretion_rate", "mass of one element reaching a white dwarf each second"),
     ("binary.total_mass", "both bodies' mass together"),
     ("binary.kick_velocity", "one component of a newborn remnant's kick speed"),
     ("orbit.distance", "distance between two orbiting bodies at one moment"),
