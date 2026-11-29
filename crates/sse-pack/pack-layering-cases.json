@@ -1,0 +1,46 @@
+{
+  "about": "Shared cases for the one layering rule for data (SP2, warnings first). Each stack is bottom first; each pack gives its id, its `provides.other` and its `replaces`. Run by crates/sse-pack (layering_tests in label_tests.rs) and packages/ui-contract (pack-layering.test.ts).",
+  "cases": [
+    { "name": "two packs defining one engine differently: the higher wins, said out loud",
+      "stack": [
+        { "id": "acme.drives", "other": { "engines": { "acme.torch": { "isp_s": 900 } } } },
+        { "id": "zed.drives", "other": { "engines": { "acme.torch": { "isp_s": 1200 } } } }
+      ],
+      "clashes": [ { "thing": "engines/acme.torch", "packs": ["acme.drives", "zed.drives"], "wins": "zed.drives", "on_purpose": false } ],
+      "one_at_a_time": [] },
+    { "name": "named in replaces, the clash is on purpose",
+      "stack": [
+        { "id": "acme.drives", "other": { "engines": { "acme.torch": { "isp_s": 900 } } } },
+        { "id": "zed.drives", "other": { "engines": { "acme.torch": { "isp_s": 1200 } } },
+          "replaces": [ { "flow": "engines/acme.torch", "pack": "acme.drives", "range": "^1" } ] }
+      ],
+      "clashes": [ { "thing": "engines/acme.torch", "packs": ["acme.drives", "zed.drives"], "wins": "zed.drives", "on_purpose": true } ],
+      "one_at_a_time": [] },
+    { "name": "the same id with the same content is one thing",
+      "stack": [
+        { "id": "acme.tags", "other": { "tags": { "tags": [ { "id": "ship", "label": "Ship" } ] } } },
+        { "id": "zed.tags", "other": { "tags": { "tags": [ { "id": "ship", "label": "Ship" } ] } } }
+      ],
+      "clashes": [], "one_at_a_time": [] },
+    { "name": "ids one level down in a family's own map",
+      "stack": [
+        { "id": "acme.set", "other": { "templates": { "templates": [ { "id": "outpost", "kind": "station" } ] } } },
+        { "id": "zed.set", "other": { "templates": { "templates": [ { "id": "outpost", "kind": "base" } ] } } }
+      ],
+      "clashes": [ { "thing": "templates/templates/outpost", "packs": ["acme.set", "zed.set"], "wins": "zed.set", "on_purpose": false } ],
+      "one_at_a_time": [] },
+    { "name": "two calendars: the highest is in force",
+      "stack": [
+        { "id": "acme.time", "other": { "calendar": { "name": "Imperial" } } },
+        { "id": "zed.time", "other": { "calendar": { "name": "Gregorian" } } }
+      ],
+      "clashes": [],
+      "one_at_a_time": [ { "family": "calendar", "packs": ["acme.time", "zed.time"], "in_force": "zed.time" } ] },
+    { "name": "maps whose keys are not ids are settings, not things",
+      "stack": [
+        { "id": "acme.a", "other": { "climate": { "albedo": { "value": 0.3 } } } },
+        { "id": "zed.b", "other": { "climate": { "albedo": { "value": 0.4 } } } }
+      ],
+      "clashes": [], "one_at_a_time": [] }
+  ]
+}
