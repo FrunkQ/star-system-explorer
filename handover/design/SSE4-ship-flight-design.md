@@ -165,6 +165,26 @@ Alex on V3's transit: "it didn't give people enough choice and was too confusing
 - **What it knows is what the crew knows.** A player's flight computer plans from that crew's knowledge (surveyed fuel, known hazards, sensed ships), as programs already sense; the GM's sees the truth, with the difference marked.
 - **A ship with no working computer** (damage, a primitive craft, a pack's rule) offers only what its era could: fewer families, coarser figures. That is pack data on the ship, not a special case.
 
+**First, where to and what to do there** (Alex, 29 Nov 03:01: "the user needs to pick a destination and (optionally) what to do there: dock, hold, fly past (to drop off missiles, no brake burn)"). The flight computer asks two things before it charts anything: the destination, and the aim on arrival. The aim is optional; left alone it is Hold. It changes the plan, the fuel and the risk, so every course in the list is priced for it.
+
+| On arrival | What the computer plans | What it costs or risks |
+|---|---|---|
+| Hold | Brake into an orbit at a stated height, or keep station beside a named construct | the capture burn (or a pass through the air) |
+| Dock | Hold, then a rendezvous and capture at a named port (CM2's capture check) | a little more fuel and time; a miss costs another turn |
+| Land | Hold or go straight in, then entry and landing at a site | shield, legs, landing fuel; `ship_at_world`'s dangers |
+| Fly past | No brake burn. The closest distance and the passing speed are stated, and anything may be released at closest approach | far less fuel; the ship cannot stop there, and the list says where it goes next and when it could next stop |
+
+These are one mechanism, not four: an arrival is a wanted state relative to the target (matched and touching for Dock; matched at a distance or in orbit for Hold; on the ground for Land; unmatched for Fly past). V3 had the seed of this as a single "intercept speed" where zero meant dock. Each stop of an itinerary (section 10) carries its own aim.
+
+A release on a fly past is CM2's release from a course: the dropped construct (a probe, a lander, a cargo pod, a missile) starts its own log from the carrier's state at that second plus the push, and flies its own plan from there. A missile is a construct with a drive like any other; what it does on arrival is a game pack's business, and this design stops at the range rings.
+
+**Every course is drawn, not only listed** (Alex, same message: "The course used to show diagrammatic views. That should be adopted here"). V3 drew the path on the map and a graph of the stress along the journey with its burns. Here each row of the list carries a small picture with two parts:
+
+- **The path**: the course from above, with the worlds' orbits, where each world is at departure and at arrival, any world passed, and the arrival drawn by its aim (a ring for Hold, a square for Dock, a foot for Land, a line straight through for Fly past).
+- **The strip**: the course along time, left to right. A wait is hatched, burns are solid blocks as wide as they last and as tall as their push, coasts are a line, hazards are marks where they fall, and the fuel left runs along the bottom.
+
+Pointing at a row lays that course over the main view in pencil beside the one being flown, so two courses can be compared in place. The pictures are chart grammar marks drawn from the course's own pieces (section 6), so they need no second code path and follow the view style.
+
 **A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
 
 | Course | In plain words | Who can fly it |
@@ -357,7 +377,7 @@ Small, in order. "Area" is the golden area; none is expected to move the core go
 | **TV12** | Ships in True: point of light by real brightness, the plume-light block, chase and ride-along cameras | TV3 | renderer with light | none (block cited) |
 | **TV13** | The flight film: shots as data on the journey mechanism, clock-paced; the descent moved onto the campaign clock; glow driven through the descent | mock-up accepted; TV6, TV11 or TV12, TP7 for pacing | renderer, landing, Run desk | none |
 | **TV14** | `can_fly`: the verdict op for the builder's spec and "What can it do?", reading the ship through the one list of section 10A (structure limits and crew fittings named when missing) | TV2; CM5 for staged ships | travel with the builder thread | area `nav` |
-| **TV15** | The course offer: named families, the three dials (push, fuel to spend, risk accepted) on `plan_route` and `plan_voyage`, the burn-coast-burn block, every hazard dated on the course, the recommendation that says which wish decided it; Route and Voyages show the list | TV7 for the block | travel | area `nav` |
+| **TV15** | The course offer, presented as the flight computer: destination and aim on arrival (Hold, Dock, Land, Fly past with a release), the path and strip picture on every row, named families, the three dials (push, fuel to spend, risk accepted) on `plan_route` and `plan_voyage`, the burn-coast-burn block, every hazard dated on the course, the recommendation that says which wish decided it; Route and Voyages show the list | TV7 for the block | travel | area `nav` |
 | **TV16** | Slingshots: the flyby leg-maker, one pass, powered pass where it pays; "by way of" a named place | TV1 (the hyperbola piece), TV15 | travel (kernel side) | area `nav` |
 | **TV17** | Crew limits: tolerance curves per species, equipment parts that move them, the ship's limit derived from who is aboard; replaces the entry-only curve | manifest (MC) for who is aboard | manifest thread with travel | area `nav`; core lane if `ship_at_world` lines move |
 | **TV18** | Spin gravity: the block; spin on a part, a construct or a boom-held pair; pull in the member feeding truss mass; angular momentum in the conservation check; release from a spinning arm; the builder's Spin reading | CM1, CM4 on main; CM13 part masses | kernel with the builder thread | area `compound` |
