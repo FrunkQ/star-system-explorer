@@ -24,6 +24,7 @@ G6 drew supernovae and kilonovae per 100 pc cell per 10 Myr bin, each cell keyed
 
 - `g6_event_rates_follow_the_rings`: the disc's expected core-collapse rate is 3.85 per century against the rings' 3.78, Ia 0.786 against 0.775. Drawn against expected in a 400 x 100 x 400 pc block near the Sun over 1 Gyr: 1,333 core-collapse against 1,398, 151 Ia against 165 (4 sigma).
 - New `tf2_a_map_and_a_site_read_the_same_supernovae`: a whole-disc read of 1,000 years against its expectation; every map event inside a 2 kpc box is in the box's 100 Myr read, identical, and the counts match both ways; asks in any order or grouping give the same events.
+- `read_galaxy_events` has a chunk in `packages/ui-contract/src/perf-chunks.json` (Galaxy and cosmic web), which `perf.test.ts` requires of every new op; `npm run ui:test` and `ui:check` pass.
 - New kernel test `a_map_s_events_are_the_site_history_s_events`: an adopted Sol's first supernova hit is on the whole-disc map of its megayear (70,149 events against 70,021 expected); over the star's life 34,669 bursts are drawn, 128 aimed at it, and the harmful aimed ones arriving in the window are exactly its history's burst hits (4); too-many and refusals.
 - New area `transients` (`tests/contract/areas/transients.json`, golden `tests/golden/areas/transients.jsonl`).
 
