@@ -1,0 +1,390 @@
+# SSE4: ships flying between places, seen and remembered (track TV)
+
+Status: **PROPOSED, 29 Nov 2026.** Not accepted; the questions in section 12 are open. Review and design only; nothing here is built. Written at the coordinator's word for Alex's ask of 29 Nov 02:11 UTC: "Ships need to travel and need to remember where they've been. It would be great to see them visually travelling and be able to see track marks on the HUD ... the landing sequence and everything pulled together a bit like a movie ... We've got lots of pieces of this built, but we've not actually pulled everything together so you can actually fly from A to B to C and have perhaps autopilots running on other ships ... The only ones you need to keep up to the clock all the time are the ones in the visual scene. Does that make all sense? Do we need to do a bit more design work?" And his addition of 02:16 UTC: "All the drive types. Offering cheap slingshots and options to pass other places. I was never entirely happy with the transit system before. I felt it didn't give people enough choice and was too confusing ... risk, so some routes are more hazardous ... but they're faster or slower ... pick the max burn rate and choose how much fuel you use ... crash couches ... spin ships for gravity on long journeys ... one part of the ship attached to another part of the ship but away from it and spinning ... accurately simulate that within the whole compound vessels and centripetal forces." And at 02:17 UTC: fit-out (high-g couches, sensors, shields, weapons) is done on the ship designer itself, and a million-tonne ice hauler trying to land on an Earth-like world "is going to be ridiculous and impossible to take off ... a flimsy beast. But I guess we have all the physics in place to actually work that out." TV is a code only, never shown in the product.
+
+Read against main at `4992ae7d` (PR 759). Every figure in this note that is not already cited on main is **unverified**: the Consensus paper search is out until 1 Dec 2026.
+
+## 1. The short answer
+
+1. **Your picture is right, and the kernel is already shaped for it.** A ship's flight log is a list of dated pieces (orbit, course, landed, mounted, between stars). Where the ship is at any date is one look-up and one solve, with nothing stepped. That is exactly "only revisit them on course changes". It is deterministic for free, because the answer never depends on who was watching or how the clock got there.
+2. **The planning is strong.** Courses, windows, torch flights, slow spirals, jumps, relativistic flight, fuel and refuelling, aerocapture, entry and landing with dangers, power, the flight log, mounts, release and capture are all on main and tested.
+3. **The flying is missing.** Five gaps stop A to B to C today:
+   - A ship on a planned course has **no position**. The log answers "on a planned course" with no place, so a ship in flight cannot be drawn. Only orbits, landings and one kind of solved arc give a position.
+   - **No main view draws a ship.** The system chart, system 3D and True show no ships and no tracks. Ships appear only on the Voyages card, Roll call's list and the Land screen.
+   - **"Fly" is a cut, not a flight.** Pressing "Fly Beowulf there" writes the log and puts the party at the destination at once. The clock does not carry the ship.
+   - **Autopilots cannot travel.** Programs (J6 part 1) run, but their "go" arrives at once; J6 part 2 (travel through the planner) is not built. The sequence that would fly burns, releases and landings in order (CM6) is not built either.
+   - **Nothing wakes a ship when something is due.** The one op for "what happens between two dates" (`happenings`, TP6) is not built, so the clock cannot slow for a burn or tick an unseen ship at the right second.
+4. **Do we need more design work? A little, and this note is most of it.** The physics, the data shapes, the clock rules and the stand-in rules are all designed and accepted elsewhere. What was missing is the join, which is sections 5 to 10 here. Two things still need their own short piece before they are built: a **mock-up of the flight film and the flight HUD** (section 9; you judge these by eye), and **ascent from the ground** (RS5, already agreed to be designed after CM5). Everything else can go to builders from this note.
+5. **Choice of course is thin today.** The planner prefers Fastest, Save fuel or Balanced, with one g limit per ship. There are no slingshots, no "go by way of", no say over how much fuel to spend, no crew limits that depend on couches or species, and no spin gravity in the physics (a station's spin is only a look). Section 8A to 8C design these: a short list of named courses in plain words, three dials, hazards dated along the track, crew limits from who and what is aboard, and spin worked out for any spinning part or compound.
+6. **First visible win is small.** Three packages (TV1, TV3, TV5) put every ship that has a log on the chart, moving on the clock, with its track behind it and its plan ahead. None of them needs the sequence, the programs or the marks.
+
+## 2. Words
+
+| Word | Means |
+|---|---|
+| Piece | One dated stretch of a flight log during which the ship does one thing (an orbit, a coast, a burn arc, on the ground) |
+| Plan | The pieces ahead of now, marked `planned` |
+| Track | The pieces behind now: where the ship has been |
+| Course change | Anything that makes the plan wrong: a new order, a fuel edit, an edit that moves a world the plan meets, a missed capture, the GM writing over it |
+| Sequence | CM6's ordered steps (burn until, release, capture, coast, transfer, land, launch) that the planner turns into pieces |
+| Program | J6's state machine that decides what a ship does next (explorer, miner, patrol) |
+| Autopilot | Program, planner and sequence together. Players and GMs give it an aim; it flies |
+| Followed ship | The one ship a view is watching |
+
+## 3. Review: what is on main
+
+| Piece | Where | State |
+|---|---|---|
+| Courses in a system: Hohmann and Lambert with windows, torch with turnover, patched escape and capture, hazards, dose, light delay, difficulty | `sse-nav` `plan`, op `plan_route` | built, tested |
+| Slow spirals for low thrust, thrust following the starlight | `sse-nav` spiral (RK5 parts 1, 2a) | built; beamed leg not |
+| Voyages: one finder over bodies, belts and star systems; fuel carried, refuel stops, gambles with odds, refusals in words | `sse-nav` `voyage.rs`, op `plan_voyage` | built |
+| Jumps and other FTL as pack rules (six fields), relativistic flight with both clocks | `ftl.rs`, `voyage.rs`, op `jump_map` | built |
+| Ship at a world: aerocapture, entry, runway and powered landing, take-off from small airless worlds, dangers and rough chances, nothing refused | `entry.rs`, op `ship_at_world` | built |
+| Descent flown second by second with telemetry (height, speed, g, heating, phase, thrust) | `descent.rs`, op `plan_descent` | built |
+| Choice of course: prefer Fastest, Save fuel or Balanced; one `g_limit` and a fuel reserve per ship; hazards listed per course (some dated) | `sse-nav` `RouteRequest`, `hazards.rs` | built; thin (section 8A) |
+| Brief g tolerance by duration, for entry | `entry.rs` `brief_g`, pack points | built; entry only |
+| Slingshots | a `flyby` event exists in the log for recorded flights | not in the planner |
+| Spin gravity | `station-design.ts` `spin` (a look) | not in the physics |
+| Power ledger, heat, radiators | `power.rs`, op `ship_power` | built |
+| Flight log: dated pieces and events on any construct, position from the log, split and join | `flightlog.rs`, ops `log_flight`, `flight_log` | built; no position on planned courses or between stars |
+| Mounts: carry, release with a push, capture with reach and speed checked | CM1, CM2, CM4 | built |
+| Real flown logs (Apollo 11, Cassini, Voyager 2 and about 1,270 more) | Sol today pack | built; a pack, optional |
+| Drift and ways out when the tanks are dry | `drift.rs` | built |
+| Programs: states, picks from what the crew has sensed, intents, replay | J6 part 1 | built; travel is instant |
+| Voyages and Route screens, At-world card, fuel gauges and draw-down | `views/voyage`, `views/route` | built |
+| Land: the descent flown as a camera with a telemetry line, the lander on the ground, players follow | `views/surface` | built; plays on the wall clock, not the campaign's |
+| Entry glow: shield temperature and a bow shock from peak heating | `renderer/ship-abilities.ts` `passGlow` | built for a still pass; not driven through a descent |
+| Ship pictures from parts, the builder | CM13, CM14a to c | built |
+| Range rings as a HUD layer | RK12 part 2 | built; not mounted on the chart |
+| One clock for all motion, still when stopped | CLK1, CLK2 | built |
+| Whole-second dates, process declarations, pace ladder | TP1, TP2a, TP4 | built |
+| Stand-in pictures while things move | FL0, FL1 (FL2 in review) | built |
+| Travelled changes of place (the journey) | GZ design; crash zoom FL5 | partly built |
+
+Not built, already designed: CM3 budgets across mounts, CM5 staging block, CM6 the sequence, CM8; J6 part 2; TP3 the clock object, TP6 `happenings`, TP7 pacing; RS5 ascent; RK3's travel share (flight formulas as named Equations); the view styles (Wireframe is on the control but answers "coming with the view styles"); V8's player console and course requests; the Motion layer (GZ).
+
+Three smaller findings:
+
+- **Two records of where the party is.** The screens keep `party.at` in the workspace; the kernel keeps the flight log. "Fly" writes both. They can disagree after a reload or an edit.
+- **Arrival is assumed.** Every arrival is "parked 300 km up (assumed)". The capture burn is priced, but the orbit it leaves is not kept.
+- **A solved arc is solved again on every read**, from the piece before it. That is slow for a long log and, worse, the past moves if someone edits the world it met.
+
+## 4. What is missing, in one list
+
+1. A position for every kind of piece.
+2. Departure and arrival as real pieces (out of the parking orbit, into a stated one).
+3. Reads for drawing: a ship's track, and every ship in a system at a date.
+4. Ships and tracks on the chart, in each view style.
+5. The clock carrying the ship; arrival as something that happens.
+6. An itinerary: A to B to C with what happens at each stop.
+7. Flight formulas as visible blocks (the autopilot's maths in plain sight).
+8. The sequence (CM6) and programs that travel (J6 part 2).
+9. Marks for flight events, and unseen ships ticked only when something is due (needs TP6).
+10. The flight HUD: Δv, braking distance, time to burn, closing speed.
+11. The flight film: departure to touchdown as shots on the clock, with the entry glow following the descent.
+12. A verdict the ship builder's plain spec can ask for ("carry this from here to there and back").
+13. Ascent from a world with air (RS5).
+14. A real choice of course in plain words: named courses, slingshots, by way of a place, the user's say over thrust, fuel and risk.
+15. Crew limits on acceleration from species and equipment.
+16. Spin gravity, for a ship, a station and a spinning part of a compound.
+
+## 5. The design in one idea
+
+**The plan is the state.** A ship's whole future is written once, as pieces. Each piece can say where the ship is at any second of its span from its own stored numbers. Nothing about a ship is worked out again until its plan changes.
+
+Everything Alex asked for falls out of that:
+
+- **Remembering** is the log itself; it only grows.
+- **Tracks** are the pieces drawn.
+- **Dozens of ships** cost nothing while unseen, and one cheap solve a picture while seen.
+- **Determinism** holds because position is a function of the log and the date alone.
+- **Scrubbing time** backward and forward gives the same answer every time, so a look-ahead equals the committed run.
+
+In the time design's words: a flight plan is a **line**; a descent or an ascent is a **march** inside its own window from its own anchor; a release, a capture and a jump are **jumps**. Nothing new is needed from the time design.
+
+## 6. Position on every piece (TV1, TV2)
+
+Each piece keeps the numbers that give position, written when the plan is made, never solved again:
+
+| Piece | Keeps | Position at a second |
+|---|---|---|
+| Orbit | elements round a body (as now) | Kepler, as now |
+| Coast (Hohmann, Lambert) | the arc's own elements round the star, solved once at writing | Kepler |
+| Torch burn | start and end states, thrust over mass at start, turnover second | closed form: straight line under steady thrust, flip, brake, with the mass falling by the rocket equation |
+| Slow spiral | checkpoints from the spiral leg-maker (it already marches once to price the leg) | interpolate between checkpoints, which are a fixed lattice of the piece's own time |
+| Escape and capture | a hyperbola round the world, joined to the star-centred arc at the world's sphere of influence | Kepler round the world |
+| Between stars, flown | start and end places, proper acceleration, turnover, coast speed | the relativistic closed form `voyage.rs` already uses for time and fuel; both clocks read from it |
+| Between stars, jumped | the pack rule's answer: in transit with no place, or a straight line, as the rule says | by the rule; marked fictional |
+| Descent, ascent | the kept telemetry of the flown march | interpolate |
+| Landed, mounted | as now | the world's, or the carrier's |
+
+Rules:
+
+- **The past never moves.** A flown piece carries its own elements, so editing a world later does not drag old tracks about. A **planned** piece that names a world records which facts it read; when an edit reaches those facts (the ER door already knows), the piece is flagged stale and the plan is made again. That is a course change, and it is the only time a plan is recalculated.
+- **Ends meet.** Each piece's end state is the next piece's start, checked absolutely in metres and metres per second when the plan is written. A plan that does not join is refused with the gap said.
+- **Arrival is real.** The capture burn already priced leaves an orbit; that orbit is kept (its height from the planner's parking rule in `base-nav`, editable), in place of "300 km (assumed)".
+- **One record of where the party is.** The flight log is the truth; the screens' `party.at` becomes a read of it.
+
+Honest limits, each a fudge register row: two-body conics patched at the ends (no n-body for ships; the fresh n-body Alex ruled on is later); coasting burns are instant kicks at the piece ends, as the log already says ("big burns and flybys only"); a torch flies a straight line with the star's pull checked, not followed; no steering losses.
+
+## 7. Many ships, lazily (TV3, TV8, TV9)
+
+**The rule: nothing a ship does may depend on whether it was on screen.**
+
+- **Seen ships** (in the scene a view is drawing): the view asks `ships_at {system, at}` once a picture and gets every ship there with position, velocity, piece kind and honesty mark. Each is one closed-form solve. This is a read; it writes nothing.
+- **Unseen ships**: nothing is computed. Each ship's plan publishes its **marks** (depart, burn, turnover, arrive, entry, landing, release, capture, stop work done, stuck) through `happenings`. The kernel keeps the next due mark per ship in an ordered list. When the clock passes a mark, that ship's program is ticked once ("when its current action finishes", as J6 part 2 already plans), in order of date then address. A tick may write a new plan. Then it sleeps again.
+- **Chance** (a solar storm, a part failing) is a keyed draw made when the piece is written, with the dose and the odds already on the course. It is never rolled per picture or per step.
+- **Jumping the clock a year** passes every due mark in order, exactly as playing through it would. The check: one fixture fleet run three ways (every ship watched; none watched; the clock jumped in one go) must give the same record head, and the check is seen to fail first with a deliberate on-screen dependence put in.
+- **Ships in systems nobody has opened** keep star-level places until a piece needs a world's position; then the system resolves the night sky way, from its seed, the same for everyone.
+- **Ships meeting ships.** In 4.0 two ships meet only where a plan says so: at a place both are parked, or by a planned rendezvous (CM2's capture already offers one). A patrol sensing a passing ship is decided at its ticks from what its crew has been shown, as J6 senses now. Two plans crossing by chance in deep space are not looked for (question 4).
+- **Cost.** Dozens of ships in view are dozens of Kepler solves a picture, which is nothing. A bench row holds 200 ships in one system inside the picture budget on the phone tier; past the device's limit the far ships draw as their last sample moved along a straight line between reads, which is a registered stand-in under the flourish rules (presentation only, the followed ship always true).
+
+## 8. Autopilots on blocks (TV7, CM5, CM6, J6 part 2)
+
+Three layers, each in plain sight:
+
+| Layer | What it is | Where it shows |
+|---|---|---|
+| **Flight blocks** | Small cited Equations in the flow: rocket equation, staging sum (CM5), Hohmann pair, Lambert arc, steady-thrust flight time and turnover, capture and escape burns, plane change, braking distance (v² over twice the thrust over mass), suicide-burn height, entry heating at the nose, aerocapture corridor, parking height | The flow editor; "Why?" on every HUD figure opens the block that made it |
+| **The sequence** (CM6) | Steps as data that the planner turns into pieces | The plan strip under the ship; editable by the GM, writable by Orac from a sentence |
+| **The program** (J6) | Which aim comes next; explorer, courier, miner, trader, patrol and pirate as data in a ship-roles pack | The ship's card: its state, its next step, "stuck" or "needs your decision" with the exact reason |
+
+Most flight formulas are in `sse-nav` as Rust today. Moving them into named Equations is RK3's unstarted travel share; TV7 is that work, listed in the fudge register's "candidates to move into flows" until done. The planner's searches (the window grid, the voyage finder) stay as Big Blocks with a reason, each with a view (the Window screen and the Route console already are those views).
+
+Players never hand-pilot. A player seat asks the ship's computer for an aim and reads the plan (V8 part 5); the GM's approval rules apply as for any intent.
+
+## 8A. Choosing a course (TV15, TV16, TV19)
+
+Alex on V3's transit: "it didn't give people enough choice and was too confusing". V3 had two modes (Fast, Economy), a maximum g, an accelerate share and a brake share of the fuel, aerobraking, an assist, and hazards found along the path. The parts were right; the sliders were the confusion. SSE4 keeps the physics and changes the offer.
+
+**A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
+
+| Course | In plain words | Who can fly it |
+|---|---|---|
+| Cheapest | "Wait 7 months for the window, then coast" | any drive that can kick |
+| Cheapest leaving now | "Go today; costs more" | any |
+| Slingshot past a world | "Swing by Venus for a free push: slower, cheaper, and you pass Venus" | any; the search finds which worlds help |
+| By way of a place | The user names a place to pass or stop at; the planner prices it | any |
+| Steady push | A long gentle burn out, a coast, a long burn in | sustained drives |
+| Hard burn | "Burn to the halfway point, turn, burn to stop" | torch drives |
+| As hard as the crew can take | The hard burn at the crew's limit for that long (8B) | torch drives |
+| Slow spiral | Months of tiny thrust | electric drives, sails |
+| Brake in the air | Any of the above with the arrival burn swapped for a pass through the air | ships with a shield, worlds with air |
+| Jump or other FTL | The pack's rule, marked fictional | rated ships |
+
+**"Most efficient that is enough" is the recommendation.** The user says what matters (be there by a date; keep a share of the fuel; no worse than this risk) and the planner recommends the cheapest course that meets it, saying which wish decided it.
+
+**Three dials, not a panel of sliders:**
+
+- **Push**: the most g to use, up to the crew's limit (8B) or past it, with what that does to them.
+- **Fuel to spend**: the share of the tank this trip may use. Less fuel means a longer coast in the middle. Burning the whole budget with no coast is the "burn to halfway" case, and braking takes less fuel than speeding up because the ship is lighter by then. That is one block (burn, coast, burn under the rocket equation), not a special course.
+- **Risk accepted**: Safe, Some, Any.
+
+Turning a dial reorders the list. It never empties it: a course over a limit stays, marked with what it breaks ("needs 4 g for 2 hours: over this crew's limit"). Steer, never stop.
+
+**Hazards live on the track.** Each hazard has a date on the course (the kernel dates some today): time in a radiation belt, a close pass of the star, storm odds from the star's activity, a belt crossing, dose, heating, months weightless, a gamble on fuel. They show as marks on the plan, in the Flight HUD as "next hazard", and as the course's risk level. A game pack maps a hazard to its own task or roll, as X3h does for landings. Nothing is rolled by the planner; it states chances and consequences.
+
+**Every drive type from one description.** A drive is its thrust, exhaust speed, power source, fuel, throttle range, restarts, and whether it needs starlight or a beam. From those the planner knows which families it can fly: chemical and nuclear thermal kick; electric and sails spiral; fusion and antimatter torches push all the way; pulse drives push in steps; beamed drives depend on their sender (RK5 part 2b); FTL is a pack rule. A family a ship cannot fly is shown as refused with the reason. Drive kinds come from the palette (CM13) under their physics names.
+
+**Slingshots (TV16).** A new leg-maker: a patched-conic flyby, where the turn comes from the approach speed and how close the pass is, limited by the world's surface, its air and its radiation belts (each a hazard on the pass). A burn at closest approach is offered where it pays. The search is over which world and which window, one flyby at first (question 14). The pass is a hyperbola piece round the world, the same piece shape as a capture (section 6), so it draws and plays like any other. Passing a world is also an opening for play: a survey, a drop, a message at short delay.
+
+## 8B. What the crew can take (TV17)
+
+Today a ship has one `g_limit`, and entry has a brief-g curve. The general form:
+
+- **A tolerance curve** of g against duration, from seconds to months, per species, as cited pack data (a published human table as the fallback; figures unverified until 1 Dec). A species from a heavier world starts higher.
+- **Equipment moves the curve**: plain seats, reclined couches, pressure suits, liquid-filled couches where the body floats in fluid (Alex's example: about 10 g), drugs, cold sleep. Each is a part with a count, so it only helps the people it holds; the manifest says who is aboard.
+- **The ship's limit is derived**, not typed: the least of its structure's limit and what everyone aboard can take for that burn's length with the equipment fitted. An uncrewed ship has only the structure's limit.
+- **Past the limit is allowed and priced**: the course says the chance and kind of harm, per person, and the GM decides. Nothing is refused.
+- The same curve serves entry and landing, replacing the entry-only one.
+
+## 8C. Spin gravity, for ships, stations and compounds (TV18)
+
+One block: felt gravity at radius r is the spin rate squared times r, with the rim speed, the difference from head to foot, and the sideways push on a moving person. Comfort ranges for spin rate are cited pack data (unverified until 1 Dec), editable.
+
+It applies to anything given a spin about an axis: a ring on a ship, a whole station, a whole ship tumbling end over end, or two parts of a compound held apart by a boom or tether and swung round their shared centre of mass. The last is a mount in the `outside` place with a spin; no named ship is needed to describe it.
+
+What the kernel works out, all from conservation:
+
+- **Gravity at each floor** from its own distance to the centre of mass, so two unequal ends feel different gravities.
+- **Pull in the boom or tether** (mass times spin rate squared times radius). This sizes the member, and so its mass: the builder's truss rule ("the lightest member that carries the stress") reads this block.
+- **Spin-up and spin-down** cost propellant or need a counter-turning part; the angular momentum is a kept budget that only a stated torque changes (CM4's check gains this term).
+- **Under thrust** the felt gravity is thrust and spin added as arrows, so floors tilt; the plan says so, or despins first when thrust is not along the spin axis.
+- **Turning a spinning ship** takes time; the planner adds it to turnover. The wobble itself is not modelled (a registered fudge).
+- **Letting go from a spinning arm** gives the released construct the arm's rim speed, through CM2's release push. A spinning carrier is a sling.
+
+On a voyage, months weightless is a hazard on the track (8A); spin removes it. In the builder a section's Selected panel gains Spin, with the reading "0.38 g at the floor, 2 turns a minute". On screen the part turns on the campaign clock like everything else; when the clock runs faster than the pictures the note says so.
+
+## 9. Seeing it
+
+### 9.1 Tracks and the flight HUD (TV5, TV6)
+
+Two HUD layers, on every view style:
+
+- **Tracks.** Behind the ship, the flown track in ink; ahead, the plan in pencil (the chart grammar's pencil and ink already carry that meaning). Small ticks at even steps of time, so speed reads from their spacing. A mark at each burn, turnover, flyby and stop, named on hover. The whole log is kept; the chart draws the current voyage and the one before by default, with "all" a press away on the ship's card.
+- **Flight**, for the followed ship: Δv left and Δv the plan still needs; time to the next burn and its length; speed relative to the target and range to it; **braking distance** at full thrust against range to go, which is the one figure that says "we are committed"; g now and peak; light delay home; ship clock beside home clock when they differ. Every figure comes from the kernel through the figures door, with "Why?".
+
+Ships on the chart are marks from the chart grammar (it already has a construct mark), one click to follow. Players see their own ship always and other ships only as their crew has sensed them.
+
+### 9.2 Each view style
+
+| Style | A ship in flight |
+|---|---|
+| **Chart 2D** | Diagram from above: mark, name, track and plan, ticks, burn marks. Sizes are symbols. The planning view |
+| **Chart 3D** | The same diagram with tilt: tracks rise out of the plane, drop lines to it, the transfer's shape is clear |
+| **Wireframe** | The screen-in-a-film look: the ship as a wire model built from its own parts, worlds as wire globes, the track as a bright line, figures beside it. Cheap enough for any phone, and the base for in-universe looks (green CRT). The default for the players' flight screen |
+| **True** | Real space travel. At true scale a ship is far smaller than a pixel, so from outside it is a point of light as bright as it really is: sunlight off its hull, and its drive plume when burning (a new cited block for plume light from jet power and temperature). Close up or from the chase camera it is its real model with real lighting and shadows. No lines unless the HUD is on. Nothing streaks or whooshes; near light speed the stars bunch and shift colour, which the exotic objects track already works out |
+
+The view styles note was held "until it makes most sense". Travel is where Wireframe makes sense; question 6 asks to release its first step.
+
+True never enlarges a ship to make it visible. When the ship is too small to see, the view offers "Ride along" (the chase camera) instead.
+
+### 9.3 The flight film (TV11 to TV13; mock-up first)
+
+A flight shown "a bit like a movie" is a **journey** in the grand zoom's sense, made of shots tied to the flight's marks:
+
+1. Departure: the burn from the parking orbit, the world falling behind.
+2. The coast, with the clock run fast and the track drawing; Catch slows it for anything due.
+3. Turnover or the mid-course burn.
+4. Arrival: the capture burn, or the aerocapture pass with the glow.
+5. Orbit, the world turning below, the site coming round.
+6. Entry: heating rising, the bow shock, the plasma sheath, the wake.
+7. Descent: chutes or engines, the ground coming up.
+8. Touchdown, dust, engines off, the lander standing where it stopped.
+
+Rules:
+
+- **All of it runs on the campaign clock.** The film never plays on wall time. The director sets the clock's rate per shot from the pace ladder, so a seven-month coast takes seconds and a seven-minute descent takes seven minutes, or less if the GM says so. Stopped is still. The Land screen's descent, which plays on the wall clock today, moves onto the clock.
+- **Every number on screen is the kernel's**, read at the clock's second from the same telemetry the picture is drawn from: height, speed, g, heating, shield temperature, Δv left, braking distance, range to the site.
+- **The glow is physics.** Shield temperature from the heating at that second (radiative balance, as `passGlow` does for the peak), the shock stand-off already cited, colour from the temperature and from the air's own gases through the light blocks. The shock layer's brightness stays a registered display choice until a cited block replaces it.
+- **Shots are data**: a camera rule (chase, ride along, from the ground, from orbit, the wireframe screen), a view style, which HUD layers, and the mark that ends the shot. A default film ships; a GM can reorder shots; the Run desk sends it to the table as a Show step.
+- **Stand-ins** follow the flourish design: while the clock runs too fast for the proper picture the cheap one shows, and it settles on stop. The followed ship's place is always true.
+- **Players watch.** The GM can stop the clock on any second and the picture holds.
+
+This is the part to mock up before building. The physics under it needs no more design.
+
+## 10. A to B to C (TV10), and the ship spec's verdict (TV14)
+
+- **An itinerary** is a list of stops, each with what to do there (park, land, refuel, load, wait until a date, survey). The Voyages screen gains the list; the finder already chains legs with fuel carried.
+- **Fly** commits the plan as `planned` pieces and returns to the chart. The clock carries the ship. Pieces become the track as the clock passes them. **Skip to arrival** is a clock jump that Catch may interrupt for anything due. Fuel is drawn at each burn's mark, not all at the press.
+- **Changing your mind** mid-flight is a course change: the plan from now is made again from the ship's true state at that second (place, speed, fuel left). The flown track stays.
+- **Leaving again** from the ground: the powered take-off that exists for small airless worlds; ascent through air waits for RS5.
+- **The verdict.** One op, `can_fly {ship, itinerary, cargo}`, runs the same planner on the ship's own numbers and answers yes or no with margins and the first thing that fails, in words ("reaches Mars orbit with 4% Δv left; cannot land: no shield"). The ship builder's "What can it do?" and its plain spec ("carry what from here to there and back") ask this op and nothing else, so the builder and the flight never disagree.
+
+## 10A. What a journey reads from a ship
+
+Fit-out happens in the ship builder (Alex, 02:17: "they're best done on the ship designer itself"). The builder thread owns that side. A journey reads only the list below, through one read of the ship's record, so the builder knows exactly what to supply. Anything missing is said by name ("no structure limit given: assumed from the weakest part"), never guessed silently.
+
+| A journey reads | Used for | On main today |
+|---|---|---|
+| Mass now: dry, each tank's contents, cargo, people | every burn, staging, the verdict | yes (`Ship`, kept tank levels); per tank across mounts waits on CM3 |
+| Each engine: thrust, exhaust speed, fuel, throttle range, restarts, power drawn, needs starlight or a beam | which course families are offered; thrust against weight | mostly (`Ship`, RK9 power); throttle and restarts not |
+| Thrust against weight at a named world | can it land under power, can it lift off | worked out in `ship_at_world` and LR1 |
+| Structure limits: most g along the axis and across it, most load on the legs, most pull in each boom or tether | hard burns, landing, standing on the ground, spin | not as facts; to come from part strengths in the builder |
+| Heat shield: area, how much heating and total heat it takes, nose radius | entry, braking in the air | yes (`Shield`, `Aero`) |
+| Shape in the air: drag area, lift, wings, chutes | entry, runway landing | yes |
+| Legs or gear, and how it lands (tail, belly, runway) | touchdown speed allowed, ground pressure | gear yes; landing pose not |
+| Crew fittings: seats, couches, liquid couches, sleep berths, each with a count | the crew's g limit (8B) | no |
+| Who is aboard, by species | the same; dose; months weightless | manifest (MC) |
+| Shielding against radiation | dose along the track | yes (a single figure) |
+| Refuel fittings: scoop, ice cracker, docking | refuel stops | yes (capabilities) |
+| Sensors | what the crew knows on the way, surveys at stops | partly (sse-sense) |
+| Spin: which parts turn, at what radius | spin gravity, the pull in the member, turnover time | no (8C) |
+| Mounts: what is carried, where, what can be released | staging, landers, drop tanks | yes (CM1, CM2) |
+| Weapons, as ranges and loads | range rings only; no combat here | rings built |
+
+**The hauler follows from that list with no special rule.** A million-tonne ice hauler asked to land on an Earth-like world gets its answer from four sums already in the kernel or named above: its engines' thrust is far under its weight there, so it cannot hover or lift off; with no shield it cannot survive the entry; its legs and frame, sized for a few hundredths of a g, fail under one g standing still; and the ground under its feet fails too. The builder's "What can it do?" asks `can_fly` and shows those reasons in words, worst first. The designer never forbids the build; it says what the ship is for. Emptied of cargo and fuel the same ship gets a different, honest answer.
+
+## 10B. The history of spaceflight, flying (Alex, 29 Nov 02:19: "will we see the missions on the history of spaceflight once all of this lands?")
+
+**Yes, and mostly from step 1 alone.** A recorded flight is a flight log like any other, so the same reads (TV3) and the same Tracks layer (TV5) draw it. A historic mission never goes through the planner: its log says where it went, so the one-slingshot limit of question 14 does not apply to it. Voyager 2's four flybys are four recorded arcs, each solved between two dated meetings.
+
+What the optional Sol today pack holds, counted on main (1,277 logs):
+
+| Pieces | Count | Position today |
+|---|---|---|
+| Orbits (round Earth, the Moon, a planet, the Sun) | 2,542 | yes |
+| On the ground | 594 | yes |
+| Docked | 535 | yes, with what it is docked to |
+| Arcs solved between two dated meetings (cruises and flybys) | 134 | yes, but solved again on every read (TV1 keeps the answer) |
+| Placeholder stretches with words only ("falling to Luna", "around the Sun", "ascent", "entry", "powered descent") | 79 | **no** |
+| Gone (burnt up, struck, lost) | 440 | an end, with a date |
+
+Events: 799 launches, 571 landings, 362 entries, 252 flybys, 82 splits, 21 burns.
+
+So with TV1, TV3 and TV5, and the pack loaded, the ruler at any date shows every craft in orbit, cruising, landed or docked, with its track: Voyager 2 swinging past four planets, Cassini to Saturn, the stations going round, stages falling away at their splits.
+
+What does not show yet, and what each needs:
+
+1. **The 79 placeholder stretches** (the fall to the Moon, upper stages left round the Sun, short ascents and descents). The pack needs elements for each, or the stretch is drawn as a dashed "not recorded" join between its ends, said as such. Proposed as pack work, **RS3b**, by the spaceflight pack thread.
+2. **Ascent and descent as flown** (the first twelve minutes of a launch, Eagle's powered descent). These need RS5's ascent block and the descent march run on the craft's own figures (CM9, CM10). Until then a launch is a cut from the pad to the parking orbit.
+3. **Accuracy.** Big burns and flybys only: the pack's own measure against Horizons is 0.4 to 5% of the distance from the Sun in cruise for most craft, worse for a few (MESSENGER 23%), and low orbits drift. The tracks are honest in shape and date, not to the kilometre. A recorded-track piece (`Track`, a Horizons file) exists in the log as a yardstick only; drawing from it directly for the showcase craft is the route to exact paths, and is a pack choice (question 19).
+4. **Seeing them at all in True.** At real scale every craft is a point of light or nothing; Chart and Wireframe are where the history reads.
+5. **The film.** A recorded landing can play as a flight film (section 9.3) only where the pack has the descent's figures; Apollo 11 and Curiosity are the first candidates, through CM9.
+
+The "SSE4 says" line (CM10) is separate and later: the same mission flown by SSE4's own sums beside the recorded one. That is where chained slingshots in the planner would matter.
+
+## 11. Packages
+
+Small, in order. "Area" is the golden area; none is expected to move the core golden except where said.
+
+| Package | What | Needs | Owner (proposed) | Golden |
+|---|---|---|---|---|
+| **TV0** | This note, status file, START-HERE row | | this thread | none |
+| **TV1** | Position on every piece: planned coasts keep their solved elements, torch and between-stars closed forms, spiral checkpoints; ends-meet check; `flight_log` `where_at` answers for all kinds; solved arcs no longer re-solved per read | | travel (kernel side) | area `nav` |
+| **TV2** | Real ends: escape from and capture into a kept parking orbit; frame hand-over at the sphere of influence; `party.at` read from the log | TV1 | travel | area `nav` |
+| **TV3** | Reads for drawing: `flight_track {construct, from, to}` (points per piece, marks, pencil or ink) and `ships_at {system, at}`, both by audience; declared as lines in base-time | TV1 | travel | area `nav`, `time` |
+| **TV5** | Ships and the Tracks layer on Chart 2D and 3D; follow a ship; mounted on the chart with the range rings | TV3 | chart room | none |
+| **TV10** | The itinerary and flying on the clock: stops list, Fly commits, Skip to arrival, fuel drawn at burns, course change mid-flight | TV2, TV3 | travel | none |
+| **TV7** | Flight formulas as named Equations, family `sse.flight` (RK3's travel share), with braking distance and suicide-burn height added; cited | | kernel | **core lane** if any output moves |
+| **TV6** | The Flight HUD layer for the followed ship, every figure with "Why?" | TV5, TV7 | chart room | none |
+| **TV4** | Flight marks into `happenings` | TP6 | kernel | area `time` |
+| **CM3, CM5, CM6** | Budgets across mounts, the staging block, the sequence (as designed in the compound ships note) | CM1, CM2 on main | manifest, kernel, travel | as that note |
+| **TV8** | J6 part 2: programs travel through the planner, tick at their marks; the due list; the seen-or-unseen check, seen red first | TV1, TV4, CM6 | kernel | area `kernel` |
+| **TV9** | The ship-roles pack (explorer, courier, miner, trader, patrol, pirate) and each ship's card showing state and next step | TV8 | pack thread with travel | none |
+| **TV11** | Wireframe at system and ship scale (the view styles note's first step) | TV5 | renderer | none |
+| **TV12** | Ships in True: point of light by real brightness, the plume-light block, chase and ride-along cameras | TV3 | renderer with light | none (block cited) |
+| **TV13** | The flight film: shots as data on the journey mechanism, clock-paced; the descent moved onto the campaign clock; glow driven through the descent | mock-up accepted; TV6, TV11 or TV12, TP7 for pacing | renderer, landing, Run desk | none |
+| **TV14** | `can_fly`: the verdict op for the builder's spec and "What can it do?", reading the ship through the one list of section 10A (structure limits and crew fittings named when missing) | TV2; CM5 for staged ships | travel with the builder thread | area `nav` |
+| **TV15** | The course offer: named families, the three dials (push, fuel to spend, risk accepted) on `plan_route` and `plan_voyage`, the burn-coast-burn block, every hazard dated on the course, the recommendation that says which wish decided it; Route and Voyages show the list | TV7 for the block | travel | area `nav` |
+| **TV16** | Slingshots: the flyby leg-maker, one pass, powered pass where it pays; "by way of" a named place | TV1 (the hyperbola piece), TV15 | travel (kernel side) | area `nav` |
+| **TV17** | Crew limits: tolerance curves per species, equipment parts that move them, the ship's limit derived from who is aboard; replaces the entry-only curve | manifest (MC) for who is aboard | manifest thread with travel | area `nav`; core lane if `ship_at_world` lines move |
+| **TV18** | Spin gravity: the block; spin on a part, a construct or a boom-held pair; pull in the member feeding truss mass; angular momentum in the conservation check; release from a spinning arm; the builder's Spin reading | CM1, CM4 on main; CM13 part masses | kernel with the builder thread | area `compound` |
+| **TV19** | Drive kinds as one description deciding which course families a ship is offered | CM13 | pack thread with travel | none |
+| **RS3b** | The pack's 79 placeholder stretches given elements, or drawn as a stated "not recorded" join | TV1 | spaceflight pack thread | none (pack data) |
+| **RS5** | Ascent through air: its own short design after CM5 | CM5 | travel | later |
+
+Order. **Step 1** (ships visibly travel with tracks): TV1, TV3, TV5. **Step 2** (fly A to B to C on the clock): TV2, TV10, with TV7 then TV6 beside them. **Step 3** (other ships on autopilot): CM3, CM5, CM6, TP6, TV4, TV8, TV9; this is the long pole, because it waits on three unstarted packages owned elsewhere. **Step 4** (the film): the mock-up, then TV11, TV12, TV13. TV14 can follow TV2 for single ships and grows with CM5. **Beside steps 2 and 3**, each on its own: TV15 (the biggest change to how travel feels, and it needs nothing unbuilt but TV7), then TV16, TV17, TV19; TV18 with the builder thread whenever it has room.
+
+Later, not in these packages: ships sensing each other between ticks and chance crossings; escort formation; players' course requests (V8 part 5); n-body for ships; beamed legs (RK5 part 2b); chains of several slingshots; the wobble of a turning spinning ship; combat.
+
+## 12. Questions for Alex, each with a recommendation
+
+1. **Flying takes clock time.** "Fly" commits the plan and the clock carries the ship; "Skip to arrival" jumps the clock and stops for anything due. Today it is an instant cut. Recommended: yes.
+2. **True shows ships at their real size.** A distant ship is a point of light at its real brightness; "Ride along" gives the close view; nothing is enlarged. Chart and Wireframe are where ships are always readable. Recommended: yes.
+3. **Unseen ships do nothing between marks.** All chance (storms, failures) is drawn when a piece is written, never while watching, so seen and unseen give the same history. Recommended: yes.
+4. **Ships meet only by plan in 4.0**: at a shared place or a planned rendezvous. Chance crossings in deep space are not looked for until later. Recommended: yes.
+5. **Two-body flight in 4.0**, patched at each end, registered as a fudge; the fresh n-body later. Recommended: yes.
+6. **Release Wireframe now** (held since 22 Nov "until it makes most sense"), as the players' flight screen and the base for the in-universe looks. Recommended: yes, first step only.
+7. **A mock-up of the flight film and the flight HUD before TV13 is built**, on Fable, as with the ship builder. Recommended: yes; it is the one piece here best judged by eye.
+8. **Start step 1 now** (TV1, TV3, TV5) without waiting for the sequence, the programs or the marks. Recommended: yes.
+9. **Move `happenings` (TP6) and CM3, CM5, CM6 up**, since other ships on autopilot wait on all four. CM3, CM5 and CM6 were asked on 28 Nov. Recommended: yes to starting them.
+10. **Players see only tracks their crew has sensed**, and always their own ship's. Recommended: yes.
+11. **The whole log is kept for ever**; the chart draws the current voyage and the one before unless asked for all. Recommended: yes.
+12. **One verdict op (`can_fly`) for the builder's spec**, so "What can it do?" and the real flight are the same sums. Recommended: yes.
+13. **Courses as a short named list with three dials** (push, fuel to spend, risk accepted) in place of V3's modes and sliders; the list reorders and never empties. Recommended: yes.
+14. **Slingshots: one flyby per leg in 4.0**, chains of several later (the search grows fast). Recommended: yes.
+15. **Past the crew's limit is allowed**, with the chance and kind of harm said per person, never refused. Recommended: yes.
+16. **Spin gravity in 4.0** as the block, spin on parts and boom-held pairs, the pull sizing the truss, and release from a spinning arm; turning a spinning ship is a time cost only, the wobble not modelled. Recommended: yes.
+17. **Structure limits come from the parts**: each part kind carries a strength, the builder sums the weakest path, and a journey reads the result (most g along and across, leg load). Until parts carry strengths the verdict says "structure limit not known" in place of a number. Recommended: yes; the builder thread to add strengths with the part masses.
+18. **Species tolerance and couch figures** start from a published human table and your 10 g for liquid couches, marked unverified, and are checked when the paper search returns on 1 Dec. Recommended: yes.
+
+19. **Historic missions draw from their logs as they are** (solved arcs, honest to a few percent), with exact recorded paths for the showcase craft a later pack choice. Recommended: yes.
+
+## 13. Not in this design
+
+- Ascent physics (RS5): its own design after CM5.
+- Combat, pursuit and evasion; weapons beyond the range rings that exist.
+- The economy that would drive traders.
+- Deck plans and interiors (ruled out in the compound ships note).
+- Any named ship from film, television or games; any hand-piloting.
