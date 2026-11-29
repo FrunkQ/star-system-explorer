@@ -803,6 +803,7 @@ dependencies = [
  "serde_json",
  "sse-core",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]

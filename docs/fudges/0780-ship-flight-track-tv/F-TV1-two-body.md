@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV1-two-body | `flightplan.rs` `coast`, `solve_leg` | A coast between worlds is a two-body orbit round the star alone (Lambert in the departure world's plane, half-turn legs as a Hohmann ellipse), patched at each end to the worlds' places; no world pulls the ship on the way | Accepted for 4.0 (ship flight design question 5, Alex 29 Nov 2026); the fresh n-body is not written yet | The n-body integrator, solved once per course change and stored as elements per stretch | approximation, accepted |
