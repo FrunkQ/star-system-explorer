@@ -95,7 +95,8 @@
       "ops": [
        "orbits_at",
        "elements_in",
-       "orbit_stability"
+       "orbit_stability",
+       "place_chain"
       ],
       "how": "A Kepler orbit read at any date from its own epoch, the angle formed exactly in whole seconds (TP1, Instant::angle_since)."
      },
