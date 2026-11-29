@@ -42,8 +42,8 @@
       "from": "Earth",
       "to": "Mars",
       "course": "torch",
-      "wait_days": 20.0,
-      "home_days": 23.0,
+      "wait_days": 20,
+      "home_days": 23,
       "means": "course"
      }
     }
@@ -66,8 +66,8 @@
       "from": "Earth",
       "to": "Mars",
       "course": "lambert",
-      "wait_days": 20.0,
-      "home_days": 23.0,
+      "wait_days": 20,
+      "home_days": 23,
       "means": "course"
      }
     }
@@ -90,8 +90,8 @@
       "from": "Earth",
       "to": "Mars",
       "course": "torch",
-      "wait_days": 20.0,
-      "home_days": 23.0,
+      "wait_days": 20,
+      "home_days": 23,
       "means": "course"
      }
     }
@@ -237,8 +237,8 @@
       "from": "u:fly/sys:1/body:2",
       "to": "u:fly/sys:1/body:3",
       "course": "lambert",
-      "wait_days": 20.0,
-      "home_days": 190.0,
+      "wait_days": 20,
+      "home_days": 190,
       "means": "course"
      }
     }
@@ -261,8 +261,8 @@
       "from": "u:fly/sys:1/body:2",
       "to": "u:fly/sys:1/body:3",
       "course": "lambert",
-      "wait_days": 20.0,
-      "home_days": 190.0,
+      "wait_days": 20,
+      "home_days": 190,
       "means": "course"
      }
     }
