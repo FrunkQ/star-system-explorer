@@ -1,0 +1,33 @@
+# Status: Star census (B2 to B6)
+
+Owner thread for B3 (stellar remnants): "Build white dwarfs and pulsars" (from 29 Nov 2026). B2, B4, B5 and B6 have no owner yet; their rows are here so nothing is planned twice (systems audit 29 Nov, question 8). B1 (one body) is the proven core's (`status/proven-core.md`).
+
+Design: `handover/design/SSE4-star-census.md` sections 2 to 4 (catalogue, one-body rule, order). The white dwarf half of ND1 (`handover/design/SSE4-new-physics-demo.md` section 3) rides inside B3: facts only, no colour, so the coloured white dwarf showcase stays Orac's to build. Pulsar and magnetar fields are MF11 (`handover/design/SSE4-magnetic-fields-design.md`); their pictures are XO10 to XO12 (`status/exotic-objects.md`).
+
+Rules this track keeps: physics in formula blocks with sources; published tables only as a cited fallback with a fudge row; class is a label read off facts and never fed back; every figure written before 1 Dec 2026 is unverified (paper search out) and listed below for checking.
+
+## B3 remnants
+
+| Package | State | Needs |
+|---|---|---|
+| B3a white dwarf surfaces: hydrogen layer at birth with the last thermal pulse drawn from the seed; which gas is on top as it cools (float-up, dilution, mixing); metals from a belt raining in (from the pollution event's date); carbon dredged up; pressure and density where the light leaves; D type read off those facts (DA, DB, DO, DQ, DZ, DC and their extra letters). Op `read_white_dwarf`, area golden `remnants` | **built 29 Nov, PR open** (log `handover/packages/B3a.md`) | none |
+| B3b white dwarf cooling by core: A per composition (helium 4, carbon-oxygen 15, oxygen-neon 17 in Mestel's law, closing F-S23 against a cooling grid), crystallisation and its latent heat (the Gaia Q branch), black dwarfs past 10^15 yr with TP9 | next after B3a; moves core golden lines (every white dwarf's light), so it needs the core lane | B3a; the core lane |
+| B3c neutron stars: radius from an equation of state table; birth spin and field drawn from the seed; magnetic dipole spin-down (P, Pdot, age), the death line, pulsar or not; magnetar field decay. Op to read a neutron star at dates. MF11 part 1 | can start beside B3a (own area) | none |
+| B3d recycled pulsars: spin-up by accretion from BX4's feed to the spin equilibrium line; millisecond pulsars; MF11 part 2 | waiting on B3c | B3c, BX4 (built) |
+| B3e facts on the star's row: the white dwarf's atmosphere facts and the neutron star's spin and field on `star.*` and `atmosphere.*` so every reader (class atlas, Data sheet, light) sees them; the class atlas gains DA to DZ and pulsar kinds | after B3a and B3c; moves core lines | B3a, B3c; the core lane |
+| B3f stellar black hole spin from the collapse and from feeding (XO7's spin) | later | B3c |
+
+Already built by other tracks, so not B3's: supernova and nova events (BX2 part 2 kicks, BX4 novae, type Ia and X-ray binaries, TF1 and TF2 galaxy events). Nebulae round remnants are track O (`read_nebulae`).
+
+## B2, B4, B5, B6 (no owner)
+
+| Package | State | Same work under another name |
+|---|---|---|
+| B2 evolved stars: horizontal branch, AGB, carbon and S stars, Wolf-Rayet, LBV, variables by instability strip | not started | XO19 (pulsating stars, PR 780), XO14 (winds) |
+| B4 binaries fed back: blue stragglers, CVs, X-ray binaries, microquasars, TZOs, sdB, R CrB | partly, as BX1 to BX5 (`status/binaries.md`) | BX track |
+| B5 birth and first stars: protostars, Pop III, dark stars, quasi-stars | not started | G track's early universe |
+| B6 deep time and exotics: black dwarfs, iron stars, exotic EOS pack | not started | TP9, TP10 |
+
+## Figures to check after the paper search returns (1 Dec 2026)
+
+B3a: Renedo et al. 2010 and Romero et al. 2019 (hydrogen layer 1e-4 at 0.6 solar masses, about 3 dex per solar mass); Iben 1984 and Blöcker 2001 (a fifth leave late in the pulse cycle); Herwig et al. 1999, Bédard et al. 2023 (residual hydrogen to 1e-17); Rolland, Bergeron and Fontaine 2018, Bédard et al. 2022 (the surface-needs table); Koester 2009, Koester, Gänsicke and Farihi 2014 (mixed mass and sinking time table); Zuckerman et al. 2003 and 2010 (calcium thresholds); Pelletier et al. 1986, Dufour et al. 2005 (carbon line and threshold); Bonsor, Mustill and Wyatt 2011, Mustill et al. 2018 (one percent over 1 Gyr); the opacity table (order of magnitude, against Bergeron, Saumon and Wesemael 1995 and Kowalski and Saumon 2006); Bergeron et al. 2011 and Sion et al. 1983 (11000 K and 45000 K line limits).

@@ -1,0 +1,7 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics", "$pack:base-time"]},
+ {"op": "read_white_dwarf", "mass_msun": 2.0, "address": "u:remnants/sys:0/star:0", "ages_myr": [1500, 2500, 6000, 13000]},
+ {"op": "read_white_dwarf", "mass_msun": 3.0, "address": "u:remnants/sys:1/star:0", "seed": "remnants", "ages_myr": [600, 1000, 4000], "belt": {"mass_me": 0.05}},
+ {"op": "read_white_dwarf", "mass_msun": 2.0, "address": "u:remnants/sys:0/star:0", "ages_myr": [100]},
+ {"op": "read_white_dwarf", "mass_msun": 20.0, "address": "u:remnants/sys:2/star:0", "ages_myr": [100]}
+]
