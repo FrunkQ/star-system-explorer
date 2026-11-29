@@ -368,6 +368,14 @@ Also from the controls walk, with no owner yet: row 13, everything on the Solar 
 behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or
 surfaces go to a second worker).
 
+Also from writing the front page walks (GW2, `handover/packages/GW2.md`, 29 Nov), with no owner yet:
+- **Stories in the Solar System shows the sample campaign's stories.** Story finder lists "A garden world", "Ruins of
+  someone who came before" and "Danger where people live" on `body:3` (Mars's address in Sol), from Kestrel's
+  authored tags. The "Find tonight's story" walk is held until Stories reads the Solar System's own facts.
+- **Land on Mars shows an invented landscape**: generated landmark names ("Thuis Crater", "Mount Telhalpeak") in
+  place of Mars's real features. Land works, but a visitor may take the names as real.
+- **Route cannot keep a course as a voyage**, so the "Plan a trip" walk stops at choosing a course.
+
 Content that can carry on safely meanwhile: anything inside one system's picture that is already backed by
 kernel numbers (giants, surfaces, weather, stars' faces), the Traveller pack's data, the spaceflight pack's logs and
 crews, citations from 1 Dec, and design notes.
