@@ -320,12 +320,114 @@ fn g6_event_rates_follow_the_rings() {
             }
         }
     }
+    // Columns hold every burst, aimed or not; the share aimed at any one site is the
+    // beaming fraction, and that share is the envelope's lethal rate.
     let per_gyr = sum * 1000.0 / p.grb_bin_myr;
+    let aimed = per_gyr * p.grb_beaming_fraction();
     println!(
-        "lethal bursts at the Sun now: {per_gyr:.3} per Gyr from columns (envelope {:.3})",
+        "bursts within reach of the Sun now: {per_gyr:.3} per Gyr from columns, {aimed:.3} aimed at it (envelope {:.3})",
         l.grb_per_gyr
     );
-    assert!((per_gyr / l.grb_per_gyr - 1.0).abs() < 0.35);
+    assert!((aimed / l.grb_per_gyr - 1.0).abs() < 0.35);
+    assert!(
+        per_gyr > 100.0 * l.grb_per_gyr,
+        "every burst is drawn, not only the aimed ones"
+    );
+}
+
+#[test]
+fn g6_burst_jets_point_every_way_and_pick_their_hits() {
+    let s = setup();
+    let (g, d) = grow(&s, &[]);
+    let e = env(&s, &g, &d);
+    let ev = events(&s, &e, &[]);
+    let p = &ev.params;
+    // Axes: unit vectors, isotropic (mean of each component near 0, of its square near 1/3),
+    // with no lean to the disc's spin (the z axis).
+    let (mut n, mut sum, mut sq) = (0.0, [0.0; 3], [0.0; 3]);
+    for i in -12..12 {
+        for j in -12..12 {
+            for bin in 120..138 {
+                for b in ev.column_events([i, j], bin).unwrap() {
+                    let a = b.jet_axis.expect("a burst has jets");
+                    assert!((a[0] * a[0] + a[1] * a[1] + a[2] * a[2] - 1.0).abs() < 1e-12);
+                    for k in 0..3 {
+                        sum[k] += a[k];
+                        sq[k] += a[k] * a[k];
+                    }
+                    n += 1.0;
+                }
+            }
+        }
+    }
+    println!("{n} bursts; axis means {sum:?}, squares {sq:?}");
+    assert!(n > 2000.0, "enough bursts to test: {n}");
+    for k in 0..3 {
+        assert!(
+            (sum[k] / n).abs() < 4.0 / m::sqrt(n),
+            "component {k} leans: {}",
+            sum[k] / n
+        );
+        assert!(
+            (sq[k] / n - 1.0 / 3.0).abs() < 0.05,
+            "component {k}: {}",
+            sq[k] / n
+        );
+    }
+    // The cone: along the axis (either way) inside, across it outside, at the edge by the angle.
+    let b = crate::events::GalaxyEvent {
+        kind: Kind::GammaRayBurst,
+        id: "test".into(),
+        t_myr: 0.0,
+        grid_pc: [10.0, 20.0, 30.0],
+        jet_axis: Some([0.0, 0.0, 1.0]),
+    };
+    let half = p.grb_jet_half_angle_deg * m::PI / 180.0;
+    let at = |ang: f64, sign: f64| {
+        [
+            10.0 + 500.0 * m::sin(ang),
+            20.0,
+            30.0 + sign * 500.0 * m::cos(ang),
+        ]
+    };
+    assert!(b.aimed_at(p, at(0.0, 1.0)) && b.aimed_at(p, at(0.0, -1.0)));
+    assert!(b.aimed_at(p, at(half * 0.99, 1.0)) && b.aimed_at(p, at(half * 0.99, -1.0)));
+    assert!(!b.aimed_at(p, at(half * 1.01, 1.0)) && !b.aimed_at(p, at(m::PI / 2.0, 1.0)));
+    let sn = crate::events::GalaxyEvent {
+        jet_axis: None,
+        ..b
+    };
+    assert!(!sn.aimed_at(p, at(0.0, 1.0)), "no jets, no aim");
+
+    // Hits: over many sites near the Sun's radius and 4 Gyr, the bursts that reach a site
+    // come at the envelope's lethal rate (absolute count against its expectation).
+    let r0 = e.sun_radius_kpc() * 1000.0;
+    let (mut got, mut want) = (0.0, 0.0);
+    for q in 0..24 {
+        let ang = 2.0 * m::PI * f64::from(q) / 24.0;
+        let x = [r0 * m::cos(ang), r0 * m::sin(ang), 0.0];
+        let st = site(&format!("burst-{q}"), x);
+        let hits = ev.exposure(&st, 9_750.0, 13_750.0).unwrap();
+        got += hits.count(Kind::GammaRayBurst) as f64;
+        for t in [10_250.0, 11_250.0, 12_250.0, 13_250.0] {
+            let l = e.local(
+                crate::envelope::Place {
+                    r_kpc: r0 / 1000.0,
+                    phi: ang,
+                    z_pc: 0.0,
+                    t_gyr: t / 1000.0,
+                },
+                &s.cp.green,
+            );
+            want += l.grb_per_gyr;
+        }
+    }
+    println!("burst hits at 24 sites over 4 Gyr: {got} (expected about {want:.1})");
+    assert!(want > 10.0, "enough expected hits to test: {want}");
+    assert!(
+        (got - want).abs() <= 4.0 * m::sqrt(want) + 2.0,
+        "{got} against {want}"
+    );
 }
 
 #[test]
