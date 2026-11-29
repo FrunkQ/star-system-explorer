@@ -8737,6 +8737,20 @@
         "range": null
       },
       {
+        "description": "a stack's whole mass when that stage's propellant is spent",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.burnout_mass",
+        "range": null
+      },
+      {
         "description": "people aboard",
         "dim": [
           0,
@@ -8776,6 +8790,20 @@
           0
         ],
         "id": "ship.data_rate",
+        "range": null
+      },
+      {
+        "description": "change of speed a burn gives",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.delta_v",
         "range": null
       },
       {
@@ -9014,6 +9042,20 @@
           0
         ],
         "id": "ship.split_surface",
+        "range": null
+      },
+      {
+        "description": "a stack's whole mass when a stage lights",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.start_mass",
         "range": null
       },
       {

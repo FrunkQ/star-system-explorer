@@ -102,6 +102,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("sse.ship.split_surface", Reach::Follows(&[])),
     ("sse.ship.dish_gain", Reach::Follows(&[])),
     ("sse.ship.link_rate", Reach::Follows(&["k_B"])),
+    // Staging (CM5 part 2): a closed form.
+    ("sse.ship.stage_dv", Reach::Follows(&[])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).
