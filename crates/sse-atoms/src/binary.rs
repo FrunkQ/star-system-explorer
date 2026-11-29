@@ -61,3 +61,63 @@ pub fn kick_jump(ma: f64, r: f64, vt: f64, vr: f64, k: [f64; 3]) -> (f64, f64) {
     let h2 = r * r * (ut * ut + k[2] * k[2]);
     (1.0 / inv, m::sqrt((1.0 - h2 * inv / (G * ma)).max(0.0)))
 }
+
+/// BX4: a white dwarf of `m` kg and radius `r` m fed `md` kg/s ignites its
+/// hydrogen layer when the layer's base pressure reaches `pc` Pa (Fujimoto
+/// 1982; Truran and Livio 1986; Townsley and Bildsten 2004,
+/// `sse.star.nova_ignition`). Returns (the
+/// layer's mass at ignition, kg; the time between novae, s, 0 unfed).
+pub fn nova_ignition(m: f64, r: f64, md: f64, pc: f64) -> (f64, f64) {
+    let r2 = r * r;
+    let dm = 4.0 * m::PI * r2 * r2 * pc / (G * m);
+    (dm, if md <= 0.0 { 0.0 } else { dm / md })
+}
+
+/// BX4: the Eddington luminosity (W) of a body of mass `m` kg and the feeding
+/// rate (kg/s) that gives it at efficiency `eta` (`sse.feed.eddington`).
+pub fn eddington(m: f64, eta: f64) -> (f64, f64) {
+    let le = 4.0 * m::PI * G * m * sse_core::sheet::M_P * C / sse_core::sheet::SIGMA_T;
+    (le, if eta <= 0.0 { 0.0 } else { le / (eta * C * C) })
+}
+
+/// BX4: a nova's peak absolute magnitude, its decline time (s, three
+/// magnitudes) and its peak luminosity (W) from its white dwarf's mass `m`
+/// kg (Livio 1992, `sse.star.nova_peak`). `p` holds the block's models in
+/// order (a, b, t0 days, L0 W, Mch solar masses).
+pub fn nova_peak(m: f64, p: [f64; 5]) -> (f64, f64, f64) {
+    let [a, b, t0, l0, mch] = p;
+    let mm = m / sse_core::sheet::M_SUN;
+    let x = mm / mch;
+    let mb = a + b * m::log10(mm);
+    let t3 = t0
+        * DAY
+        * m::pow(mm, -0.5)
+        * m::pow((m::pow(x, -2.0 / 3.0) - m::pow(x, 2.0 / 3.0)).max(0.0), 1.5);
+    (mb, t3, l0 * m::pow(10.0, -0.4 * mb))
+}
+
+/// BX4: the nova blocks' models as shipped (`sse.star.nova_peak`).
+pub const NOVA_PEAK: [f64; 5] = [-8.3, -10.0, 51.3, 3.0128e28, 1.4];
+/// BX4: the ignition pressure as shipped (`sse.star.nova_ignition`), Pa.
+pub const NOVA_IGNITION_PA: f64 = 2e18;
+
+/// BX4: what a white dwarf of `m` kg keeps of gas given at `md` kg/s, and how
+/// it burns it (0 novae, 1 steady, 2 with a wind; Hachisu, Kato and Nomoto
+/// 1996; Nomoto et al. 2007, `sse.star.white_dwarf_burning`). `p` holds the
+/// block's models (k, m0, s).
+pub fn white_dwarf_burning(m: f64, md: f64, p: [f64; 3]) -> (f64, u8) {
+    let [k, m0, s] = p;
+    let msun = sse_core::sheet::M_SUN;
+    let up = k * (m / msun - m0).max(0.0) * msun / sse_core::sheet::YR_JULIAN;
+    let lo = s * up;
+    if md <= lo {
+        (0.0, 0)
+    } else if md <= up {
+        (1.0, 1)
+    } else {
+        (up / md, 2)
+    }
+}
+
+/// BX4: the burning block's models as shipped.
+pub const WHITE_DWARF_BURNING: [f64; 3] = [7.5e-7, 0.4, 0.5];
