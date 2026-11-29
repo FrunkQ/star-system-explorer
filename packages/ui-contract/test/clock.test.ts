@@ -80,3 +80,24 @@ test("a save from before TP3 is read from its years once; a clock with a rounded
   const bad = clockFromSave({ schema: CLOCK_SCHEMA, now_s: 1.5e17, view_s: "1", epoch_s: "1", pace: "free" }, { view: 3, now: 3, epoch: 3 });
   assert.equal(bad.view_s, fromYears(3));
 });
+
+test("the kernel is moved by the campaign's span, never sent the screens' own axis", async () => {
+  const { campaignWrites } = await import("../src/clock.ts");
+  const present = 435_494_880_000_000_000n;
+  assert.deepEqual(campaignWrites(undefined, present, 0n), []);
+  // Never set: the universe's present first, so the kernel's elapsed time is the campaign's.
+  assert.deepEqual(campaignWrites(undefined, present, 14n * DAY), [present, present + 14n * DAY]);
+  // Set by the Sol door on its own axis: moved from there, so the axes never mix.
+  const sol = 63_115_200_000n + 27n * YEAR_S;
+  assert.deepEqual(campaignWrites(sol, present, -3600n), [sol - 3600n]);
+});
+
+test("the universe's present is read from the stack's cosmology, exactly", async () => {
+  const { presentSecond } = await import("../src/clock.ts");
+  const { readFileSync } = await import("node:fs");
+  const text = readFileSync(new URL("../../../packs/base-cosmology/pack.json", import.meta.url), "utf8");
+  const digits = text.match(/"present_s":\s*(\d+)/)![1]!;
+  assert.equal(presentSecond([{ id: "x" }, JSON.parse(text)]), BigInt(digits));
+  assert.equal(presentSecond([{ provides: { other: { cosmology: { params: { present_s: 1.5 } } } } }]), null);
+  assert.equal(presentSecond([]), null);
+});
