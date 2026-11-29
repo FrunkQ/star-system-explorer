@@ -70,6 +70,8 @@ try {
   // Let go on the Switchboard; it stays where it was left.
   await gm.locator("header.bar [data-on-air]").click();
   await gm.locator("[data-switchboard]").waitFor();
+  // The Switchboard draws its lines after it opens: wait for the driven one before counting (CI raced it, 29 Nov).
+  await gm.locator("[data-line].driving").first().waitFor({ timeout: 10000 }).catch(() => {});
   assert.equal(await gm.locator("[data-line].driving").count(), 1, "the driven line is drawn in accent");
   await shot(gm, "steer-switchboard");
   await gm.locator("[data-switchboard] [data-driving] [data-let-go]").click();
