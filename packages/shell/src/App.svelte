@@ -15,6 +15,7 @@
   import YourData from "./YourData.svelte";
   import { clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
+  import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, checkPackDoc, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -63,7 +64,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, formatYears, fromPackCalendar } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -267,7 +268,7 @@
     ws.select(b.selected);
     if (b.scale) railScale = b.scale as RailScale;
     ws.screen = b.instrument;
-    if (b.at_yr !== null) ws.now_yr = b.at_yr;
+    if (b.at_yr !== null) ws.setTime(b.at_yr);
     if (b.view) setView({ ...b.view, framed: (ws.view?.framed ?? 0) + 1 });
     ws.aim = b.pose ?? null;
   }
@@ -463,9 +464,9 @@
     ws.applied = save.workspace.applied;
     ws.undo = save.workspace.undo;
     ws.redo = save.workspace.redo;
-    ws.now_yr = save.workspace.now_yr;
-    ws.campaign_now_yr = save.workspace.campaign_now_yr ?? save.workspace.now_yr;
-    ws.campaign_epoch_yr = save.workspace.campaign_epoch_yr ?? base.now_yr;
+    // The clock as kept (sse.clock/1), or a save from before it read from its years once (TP3).
+    const w = save.workspace;
+    reanchor(clockFromSave(w.clock, { view: w.now_yr, now: w.campaign_now_yr ?? w.now_yr, epoch: w.campaign_epoch_yr ?? base.now_yr }));
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
@@ -492,7 +493,7 @@
       root: ROOT,
       state_hash: await s.stateHash(),
       export: ex.export,
-      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, campaign_now_yr: ws.campaign_now_yr, campaign_epoch_yr: ws.campaign_epoch_yr, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
+      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
     });
@@ -996,17 +997,66 @@
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
   // The Run desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
-  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendar(ws.campaign_epoch_yr ?? campaignYr));
-  function stepCampaign(yr: number) {
-    ws.setTime(yr);
-    ws.setCampaignNow?.(yr);
+  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
+  /** The Run desk's clock moved the campaign to this second (whole seconds, TP3b). */
+  function stepCampaign(s: bigint) {
+    ws.stepCampaign?.(s - ws.time!.now_s);
   }
+
+  // The kernel is told the campaign's now (TP3b; time scales audit finding 2), so weather, clouds, records, sectors and
+  // world codes read the same date as the chart, and every system the campaign holds ages with it. The kernel keeps its
+  // own now on the universe axis; it is moved by the campaign's span since it was last told (`campaignWrites`), never
+  // sent the screens' axis. A clock re-anchored without moving the story (a save reopened, a kept look-ahead) is the new
+  // baseline. Written once the clock has been still for a moment: Run ▸ would otherwise record four times a second.
+  let kernelTold = 0n;
+  let kernelBusy = false;
+  let kernelTimer: ReturnType<typeof setTimeout> | undefined;
+  function reanchor(c: SessionClock) {
+    ws.setClock?.(c);
+    kernelTold = clockElapsed(c);
+  }
+  // The universe's present (base-cosmology's present_s, served beside the shell by scripts/build-shell.sh; the kernel
+  // compiles the same pack in): where a kernel clock nobody has set starts. Read, never typed.
+  let present: Promise<bigint | null> | null = null;
+  const presentS = () =>
+    (present ??= fetch(document.baseURI.replace(/[^/]*$/, "") + "packs/base-cosmology.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (d ? presentSecond([d]) : null))
+      .catch(() => null));
+  async function tellKernel() {
+    const s = session;
+    if (!s || kernelBusy || s.seat.authority !== "gm") return;
+    const want = clockElapsed(ws.time!);
+    if (want === kernelTold) return;
+    kernelBusy = true;
+    const present = await presentS();
+    kernelBusy = false;
+    if (present === null) return void (whatNote = "The campaign's date could not be given to the universe: the cosmology pack did not load.");
+    kernelBusy = true;
+    try {
+      const now = await s.campaignNow();
+      if (!now.ok) return;
+      for (const at of campaignWrites(now.at_s, present, want - kernelTold)) {
+        const r = await s.setCampaignNow(at);
+        if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
+      }
+      kernelTold = want;
+      ws.revision++;
+    } finally {
+      kernelBusy = false;
+    }
+    if (clockElapsed(ws.time!) !== kernelTold) void tellKernel();
+  }
+  $effect(() => {
+    void ws.time!.now_s;
+    void ws.time!.epoch_s;
+    clearTimeout(kernelTimer);
+    kernelTimer = setTimeout(() => void tellKernel(), 750);
+    return () => clearTimeout(kernelTimer);
+  });
   /** Move the campaign's clock to another system's present, keeping the time elapsed in the campaign. */
   function shiftCampaign(present: number) {
-    const elapsed = campaignYr - (ws.campaign_epoch_yr ?? ws.now_yr);
-    ws.campaign_epoch_yr = present;
-    ws.campaign_now_yr = present + elapsed;
-    ws.now_yr = ws.campaign_now_yr;
+    ws.setClock?.(shiftTo(ws.time!, fromYears(present)));
   }
 
   // Scenes come from the kernel's derivations over the authored values; any
@@ -2096,7 +2146,7 @@
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
         <!-- The Run desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
-        <div class="ruler-view"><CampaignClock campaignNow={campaignYr} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
+        <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
       {/if}
       <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Run only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
@@ -2110,7 +2160,7 @@
             <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && (ws.now_yr = ws.campaign_now_yr = ws.campaign_epoch_yr = now_myr * 1e6), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
         </span>{/if}

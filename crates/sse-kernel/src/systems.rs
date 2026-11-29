@@ -1221,3 +1221,52 @@ pub(crate) fn age_pair(
         line: serde_json::to_value(line).expect("plain data"),
     })
 }
+
+/// BX4: the novae of a pair between two of its ages.
+pub(crate) fn read_novae(
+    node: serde_json::Value,
+    from_myr: f64,
+    to_myr: f64,
+    z: Option<f64>,
+    seed: Option<String>,
+    limit: Option<u32>,
+    time: Option<&sse_time::epoch::TimeSettings>,
+) -> Out {
+    use sse_time::pair::*;
+    if !(from_myr.is_finite() && to_myr.is_finite() && to_myr > from_myr && from_myr >= 0.0) {
+        return Err(err(
+            "bad_window",
+            "from_myr and to_myr must be ages with from_myr < to_myr",
+        ));
+    }
+    let node: Node =
+        serde_json::from_value(node).map_err(|e| err("bad_pair", format!("node: {e}")))?;
+    let time = time.ok_or_else(|| {
+        err(
+            "no_time_settings",
+            "no pack in the stack provides time settings",
+        )
+    })?;
+    let seed = sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4"));
+    let line = age_node(
+        &node,
+        z.unwrap_or(crate::adopt::DEFAULT_Z),
+        to_myr,
+        &[],
+        &time.star,
+        &sse_time::binary::BinaryRules::default(),
+        &PairSettings::default(),
+        &seed,
+    )
+    .map_err(|e| err("bad_pair", e))?;
+    let read = novae_in(
+        &line,
+        from_myr,
+        to_myr,
+        &seed,
+        limit.unwrap_or(100) as usize,
+    );
+    Ok(Response::NovaeRead {
+        novae: serde_json::to_value(read).expect("plain data"),
+    })
+}

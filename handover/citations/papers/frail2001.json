@@ -1,0 +1,1 @@
+{"key": "frail2001", "citation": "Frail et al. 2001 find a few degrees", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-cosmos/src/events.rs"], "claims": ["/// burst from, only what lies inside a cone (Frail et al. 2001 find a few degrees;"], "tier": 3}

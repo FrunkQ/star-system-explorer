@@ -117,7 +117,7 @@ test("the era reading keeps what had flown by then, and every generic part", () 
 
 test("the parts list groups the palette by what parts are for, every part once, shapes first then by first flight", () => {
   const groups = paletteByUse(PAL);
-  assert.deepEqual(groups.map((g) => g.label), ["Crew and rooms", "Tanks and stages", "Drives", "Power and heat", "Structure", "Sensors and dishes"]);
+  assert.deepEqual(groups.map((g) => g.label), ["Crew and rooms", "Tanks and stages", "Drives", "Power and heat", "Structure", "Sensors and dishes", "Weapons"]);
   const all = groups.flatMap((g) => g.parts.map((p) => p.id));
   assert.equal(all.length, PAL.parts.length);
   assert.equal(new Set(all).size, PAL.parts.length);

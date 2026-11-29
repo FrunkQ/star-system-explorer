@@ -4567,6 +4567,14 @@ impl Kernel {
                 planets,
                 seed,
             } => systems::age_pair(node, to_myr, z, planets, seed, self.time.as_ref())?,
+            Request::ReadNovae {
+                node,
+                from_myr,
+                to_myr,
+                z,
+                seed,
+                limit,
+            } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
             Request::ReadScattering { items } => systems::read_scattering(items)?,
             Request::ReadShadowLight { items } => {
                 systems::read_shadow_light(items, &self.observe.reference)?

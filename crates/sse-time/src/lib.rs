@@ -21,6 +21,8 @@ mod binary_tests;
 #[cfg(test)]
 mod generated_tests;
 #[cfg(test)]
+mod lone_death_tests;
+#[cfg(test)]
 mod pair_tests;
 #[cfg(test)]
 mod series_tests;

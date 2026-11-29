@@ -120,6 +120,11 @@ export interface Piece {
    * (y, z) and its face along (sin roll, cos roll). Missing is 0, flat in the x-y plane. Bodies need none: their axis
    * stays parallel to x whichever way a construct is turned. */
   roll_deg?: number;
+  /** A body on the y or z axis (a module at a side port, a truss across): it runs from a0 (radius r0) to a1 (radius
+   * r1) along that axis through (x, y, z), x at the middle of x0..x1, which span its widest radius. Missing is along x. */
+  axis?: "y" | "z";
+  a0?: number;
+  a1?: number;
   /** The part id, for a bay. */
   part?: string;
   /** In a compound, which construct the piece belongs to (its address). */
@@ -374,7 +379,19 @@ export function shipViews(l: ShipLayout & { ports?: readonly PortMark[] }, size:
     for (const p of l.pieces) {
       let d: string;
       let at: [number, number];
-      if (p.shape === "body") {
+      if (p.shape === "body" && p.axis) {
+        // A body across the ship: at its length in the view that sees it side on, as its round end in the other.
+        const xm = (p.x0 + p.x1) / 2;
+        const a0 = p.a0 ?? 0;
+        const a1 = p.a1 ?? 0;
+        if (lat === p.axis) d = `M${f(X(xm - p.r0))} ${f(Y(a0))} L${f(X(xm - p.r1))} ${f(Y(a1))} L${f(X(xm + p.r1))} ${f(Y(a1))} L${f(X(xm + p.r0))} ${f(Y(a0))} Z`;
+        else {
+          const c = lat === "y" ? p.y : p.z;
+          const r = Math.max(p.r0, p.r1);
+          d = `M${f(X(xm - r))} ${f(Y(c + r))} L${f(X(xm + r))} ${f(Y(c + r))} L${f(X(xm + r))} ${f(Y(c - r))} L${f(X(xm - r))} ${f(Y(c - r))} Z`;
+        }
+        at = [X(xm), Y(lat === p.axis ? (a0 + a1) / 2 : lat === "y" ? p.y : p.z)];
+      } else if (p.shape === "body") {
         const c = lat === "y" ? p.y : p.z;
         d = `M${f(X(p.x0))} ${f(Y(c + p.r0))} L${f(X(p.x1))} ${f(Y(c + p.r1))} L${f(X(p.x1))} ${f(Y(c - p.r1))} L${f(X(p.x0))} ${f(Y(c - p.r0))} Z`;
         at = [X((p.x0 + p.x1) / 2), Y(c)];
