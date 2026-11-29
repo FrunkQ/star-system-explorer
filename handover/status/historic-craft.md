@@ -12,4 +12,5 @@ Historic parts and builds live in the pack data (`store-packs/sol-today/`), not 
 | HC4 every launcher from the catalogue's stage and engine tables (429 variants), famous ones hand-checked (N1, Saturn V and IB, R-7 family, Proton, Energia, Ariane, Atlas, Titan, Delta, Long March, H-II, Falcon Heavy, SLS, Starship) | in review: 565 variants from GCAT stages and engines; Shuttle orbiter waits on HC3, deep-space launches on GCAT launch.tsv | packages/HC4-rockets.md |
 | HC5 automatic probe builds from the catalogue's shape phrase and sizes (462 departed craft), about 25 hand builds | not started | |
 | HC6 Mir and Tiangong assembly like the ISS | not started | |
+| HC8 docking ports as construct facts with position and facing (`port.<id>.at_m`, `.facing`, `.part`), written when a build is kept; the ISS's from its assembly on the day; kernel `port_frame` | in review | packages/HC8-port-facts.md |
 | HC7 a few small shared textures (tiles, foil, cells, panel lines) and paint schemes | not started | |

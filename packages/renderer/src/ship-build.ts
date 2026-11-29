@@ -107,6 +107,11 @@ export interface FreePoint {
   /** A port point's id, for a part dropped there; `flip` for the nose-to-nose offer at a free front. */
   point?: string;
   flip?: boolean;
+  /** Which way it faces in the layout frame (a unit vector): a front along the part's axis, a behind against it, a port
+   * as the part gives it. Hull stations face out from the axis. */
+  facing?: [number, number, number];
+  /** What may pass across it, as the part gives it. */
+  lines?: string[];
   label: string;
 }
 
@@ -143,6 +148,10 @@ const rad = (d: number) => (d * Math.PI) / 180;
 
 // Axes as columns: m·v, m·n, and the few fixed turns a joint makes.
 const mv = (m: Axes, v: readonly number[]): [number, number, number] => [m[0] * v[0]! + m[3] * v[1]! + m[6] * v[2]!, m[1] * v[0]! + m[4] * v[1]! + m[7] * v[2]!, m[2] * v[0]! + m[5] * v[1]! + m[8] * v[2]!];
+const unit = (v: readonly number[]): [number, number, number] => {
+  const n = Math.hypot(v[0]!, v[1]!, v[2]!) || 1;
+  return [v[0]! / n, v[1]! / n, v[2]! / n];
+};
 const mm = (a: Axes, b: Axes): Axes => [...mv(a, b.slice(0, 3)), ...mv(a, b.slice(3, 6)), ...mv(a, b.slice(6, 9))] as Axes;
 const cross = (a: readonly number[], b: readonly number[]): [number, number, number] => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
 /** End for end about the part's own up: along and across reversed, up kept. */
@@ -413,18 +422,22 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
     // its frame.
     const sq = isSquare(q.m);
     const w = (x: number, y: number, z: number): [number, number, number] => (sq ? [q.x0 + x, q.y + y, q.z + z] : partToBuild(q, [x, y, z]));
+    const d = (v: readonly number[]): [number, number, number] => (sq ? [v[0]!, v[1]!, v[2]!] : unit(mv(q.m!, v)));
     for (const c of q.part.points) {
-      // The end a part was joined by: its stern when it went in front, its nose when behind; the other way flipped.
-      const joined = !q.built.on || (q.built.place !== "front" && q.built.place !== "behind") ? null : (q.built.place === "front") !== (q.built.flip === true) ? "behind" : "front";
+      // The end a part was joined by: its stern when it went in front or at a port, its nose when behind; the other way
+      // flipped.
+      // A part at a side port stands out from it by its stern, like a part in front.
+      const pl = q.built.place;
+      const joined = !q.built.on || (pl !== "front" && pl !== "behind" && pl !== "port") ? null : (pl === "front" || pl === "port") !== (q.built.flip === true) ? "behind" : "front";
       if (c.place === "front" && !used("front") && joined !== "front") {
-        out.push({ key: q.key, place: "front", at: w(s.length_m, 0, 0), size_m: c.size_m, label: `In front of ${q.part.name}` });
+        out.push({ key: q.key, place: "front", at: w(s.length_m, 0, 0), size_m: c.size_m, facing: d([1, 0, 0]), lines: [...c.lines], label: `In front of ${q.part.name}` });
         // Nose to nose (a CSM docked to its lander): offered at crew parts' free fronts.
         if (q.part.kind === "habitat" || q.part.kind === "node") out.push({ key: q.key, place: "front", flip: true, at: w(s.length_m, 0, 0), size_m: c.size_m, label: `Nose to nose with ${q.part.name}` });
       }
-      if (c.place === "behind" && !used("behind") && joined !== "behind") out.push({ key: q.key, place: "behind", at: w(0, 0, 0), size_m: c.size_m, label: `Behind ${q.part.name}` });
+      if (c.place === "behind" && !used("behind") && joined !== "behind") out.push({ key: q.key, place: "behind", at: w(0, 0, 0), size_m: c.size_m, facing: d([-1, 0, 0]), lines: [...c.lines], label: `Behind ${q.part.name}` });
       if (c.place === "bay" && !used("bay")) out.push({ key: q.key, place: "bay", at: w(s.length_m / 2, 0, 0), size_m: c.size_m, label: `Inside ${q.part.name}` });
       if (c.place === "port" && !placed.some((p) => p.built.on === q.key && p.point === c.id))
-        out.push({ key: q.key, place: "port", point: c.id, at: sq ? [q.x0 + c.at[0], q.y + c.at[1], q.z + c.at[2]] : partToBuild(q, c.at), size_m: c.size_m, label: `At ${q.part.name}'s ${c.id.replace(/(\d+)$/, " $1")}` });
+        out.push({ key: q.key, place: "port", point: c.id, at: sq ? [q.x0 + c.at[0], q.y + c.at[1], q.z + c.at[2]] : partToBuild(q, c.at), size_m: c.size_m, facing: d(c.facing), lines: [...c.lines], label: `At ${q.part.name}'s ${c.id.replace(/(\d+)$/, " $1")}` });
     }
     // An engine's only point is its top; an engine at the root has its top free.
     if (q.part.kind === "engine" && !q.built.on && !used("front")) out.push({ key: q.key, place: "front", at: w(s.length_m, 0, 0), size_m: q.part.points[0]?.size_m ?? 2 * s.radius_m, label: `In front of ${q.part.name}` });
@@ -440,6 +453,38 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
     }
   }
   // Points clip only where nothing sits already: a front on the axis taken by the stern of another part is not free.
+  return out;
+}
+
+/** A build's free ports as construct facts, for keeping the build (and for a station's assembly on a date): each free
+ * front, behind or side port is `port.<id>.place`, `.size_m`, `.lines`, and where it is, `.at_m` (metres in the build's
+ * frame: x from the stern forward, y to starboard, z up) and `.facing` (a unit vector out of the port), and `.part` (the
+ * placed part it is on). The id is the part's key and its point's id. Place is front or behind for a port on the ship's
+ * own axis facing along it, otherwise hull, with `.station.along_m` and `.clock_deg` for pictures that read those.
+ * Hull clip-on stations, bays and joints that pass only power (truss ends) are not docking ports and are not written. Nothing here is checked for reach or attitude:
+ * a docking reads these with the ships' own attitudes. */
+export function portFacts(r: BuildRecipe, placed: readonly PlacedPart[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const r4 = (x: number) => Math.round(x * 1e4) / 1e4 + 0;
+  for (const f of freePoints(r, placed)) {
+    if (f.flip || !f.facing || (f.place !== "front" && f.place !== "behind" && f.place !== "port")) continue;
+    if (!(f.lines ?? []).some((l) => l !== "power")) continue;
+    const id = `${f.key}-${f.point ?? f.place}`.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+    const [fx, fy, fz] = f.facing;
+    const onAxis = Math.abs(f.at[1]) < 1e-6 && Math.abs(f.at[2]) < 1e-6;
+    const place = onAxis && fx > 0.999 ? "front" : onAxis && fx < -0.999 ? "behind" : "hull";
+    const k = `port.${id}.`;
+    out[k + "place"] = place;
+    out[k + "size_m"] = r4(f.size_m);
+    out[k + "lines"] = [...(f.lines ?? [])].sort();
+    out[k + "at_m"] = f.at.map(r4);
+    out[k + "facing"] = [fx, fy, fz].map(r4);
+    out[k + "part"] = f.key;
+    if (place === "hull") {
+      out[k + "station.along_m"] = r4(f.at[0]);
+      out[k + "station.clock_deg"] = r4((((Math.atan2(f.at[1], f.at[2]) * 180) / Math.PI) + 360) % 360);
+    }
+  }
   return out;
 }
 

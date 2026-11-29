@@ -18,3 +18,4 @@ Thread "Build historic spacecraft in 3D", 29 Nov 2026. Alex: "Have every rocket 
 - The Shuttle stacks its orbiter as a stage; it needs the orbiter build (HC3) riding on the tank's side.
 - Launch counts come from the pack's launch list, which leaves out deep-space launches, so SLS is missing and the Saturn V shows 3. GCAT `launch.tsv` would fix it (fetch through the PC again).
 - Engines have no mass yet, so delta-v says "needs part masses". Paint is plain (HC7). All figures unverified until the 1 Dec paper search.
+- `scripts/citations.py` warns about five rocket names that read like an author and a year (Conestoga 1620, Delta 1604, 1900, 1910, 1914). They are model numbers, not papers: do not `--add` them. A warning only; the check passes.

@@ -640,26 +640,6 @@
       0,
       1
      ]
-    },
-    {
-     "id": "port3",
-     "place": "port",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      4.265,
-      0.0,
-      -2.135
-     ],
-     "facing": [
-      0,
-      0,
-      -1
-     ]
     }
    ],
    "shape": {
@@ -686,26 +666,6 @@
    "alone": false,
    "figures": {},
    "points": [
-    {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      5.5,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
     {
      "id": "behind",
      "place": "behind",
@@ -760,7 +720,7 @@
    "year_src": "first flight",
    "credit": "nasa-iss-ref",
    "check": "unverified",
-   "size_src": "5.5 m long, 4 m across the equipment lock; the crew lock's narrower can estimated"
+   "size_src": "5.5 m long, 4 m across the equipment lock; the crew lock's narrower can estimated; its outer hatch is for spacewalks, not a docking port"
   },
   {
    "id": "iss-pirs",
@@ -1468,26 +1428,6 @@
    "figures": {},
    "points": [
     {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      6.9,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
-    {
      "id": "behind",
      "place": "behind",
      "size_m": 1.27,
@@ -1532,26 +1472,6 @@
    "alone": false,
    "figures": {},
    "points": [
-    {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      4.2,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
     {
      "id": "behind",
      "place": "behind",
@@ -1682,26 +1602,6 @@
    "alone": false,
    "figures": {},
    "points": [
-    {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      5.0,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
     {
      "id": "behind",
      "place": "behind",
@@ -1938,26 +1838,6 @@
    "figures": {},
    "points": [
     {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      1.5,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
-    {
      "id": "behind",
      "place": "behind",
      "size_m": 1.27,
@@ -2083,26 +1963,6 @@
    "figures": {},
    "points": [
     {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      6.4,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
-    {
      "id": "behind",
      "place": "behind",
      "size_m": 1.27,
@@ -2147,26 +2007,6 @@
    "alone": false,
    "figures": {},
    "points": [
-    {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      4.0,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
     {
      "id": "behind",
      "place": "behind",
@@ -2296,26 +2136,6 @@
    "alone": false,
    "figures": {},
    "points": [
-    {
-     "id": "front",
-     "place": "front",
-     "size_m": 1.27,
-     "lines": [
-      "air",
-      "people",
-      "power"
-     ],
-     "at": [
-      2.0,
-      0,
-      0
-     ],
-     "facing": [
-      1,
-      0,
-      0
-     ]
-    },
     {
      "id": "behind",
      "place": "behind",
@@ -2497,6 +2317,86 @@
       0,
       0
      ]
+    },
+    {
+     "id": "port1",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      0.0,
+      1.65
+     ],
+     "facing": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "id": "port2",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      1.65,
+      0.0
+     ],
+     "facing": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "id": "port3",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      0.0,
+      -1.65
+     ],
+     "facing": [
+      0,
+      0,
+      -1
+     ]
+    },
+    {
+     "id": "port4",
+     "place": "port",
+     "size_m": 0.8,
+     "lines": [
+      "air",
+      "people",
+      "power"
+     ],
+     "at": [
+      2.455,
+      -1.65,
+      0.0
+     ],
+     "facing": [
+      0,
+      -1,
+      0
+     ]
     }
    ],
    "shape": {
@@ -2514,7 +2414,7 @@
    "year_src": "first flight",
    "credit": "roscosmos-iss",
    "check": "unverified",
-   "size_src": "length and diameter as the agency gives them"
+   "size_src": "a ball node with six ports: one on Nauka, five free; drawn as a short can"
   },
   {
    "id": "iss-saw",
