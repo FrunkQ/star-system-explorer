@@ -24,6 +24,9 @@
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
+  import Walk from "./guide/Walk.svelte";
+  import { walkById } from "./guide/walks.ts";
+  import { WALKED_PREF, withWalked, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -1458,7 +1461,9 @@
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
-  let startOpen = $state(!spaceflightDoor && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
+  // A walk asked for by address (?walk=<id>, GW1): it opens where the walk begins, with no start sheet.
+  const walkAsked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("walk");
+  let startOpen = $state(!spaceflightDoor && !walkAsked && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
   $effect(() => {
     ws.held = startOpen || entering;
   });
@@ -1523,6 +1528,29 @@
       else if ("link" in a) window.open(a.link, "_blank", "noopener");
     });
   }
+  // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
+  // its steps on the real app. Finishing or leaving it marks it walked on this device.
+  let walking = $state<GuideDoc | null>(null);
+  const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
+  function startWalk(g: GuideDoc) {
+    if (!guideShown(g, STARTED)) return;
+    walking = null;
+    if (g.opens) fromStart(g.opens);
+    else startOpen = false;
+    void tick().then(() => (walking = g));
+  }
+  function endWalk() {
+    if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
+    walking = null;
+  }
+  let walkOpened = false;
+  $effect(() => {
+    if (!walkAsked || walkOpened || !session) return;
+    walkOpened = true;
+    const g = walkById(walkAsked);
+    if (g) untrack(() => startWalk(g));
+    else whatNote = `There is no walk called "${walkAsked}".`;
+  });
   const agentContext = $derived.by(() => {
     const sub = scene.subjects.find((x) => x.address === ws.selection);
     const head = `${scene.title}: ${scene.subtitle}.`;
@@ -1995,6 +2023,7 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
+{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} onopen={fromStart} onfresh={openFresh} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
