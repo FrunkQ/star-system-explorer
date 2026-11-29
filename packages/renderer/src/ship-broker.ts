@@ -5,7 +5,7 @@
 // the propellant from the rocket equation over those numbers. The broker's own choices (how hard she pushes at the
 // start, how long a tank may be) are pack data, said in words and in the fudge register. It never refuses: when the
 // sums run away it says why and offers ways out.
-import { constant, readRow, type MatterReader, type NavShip, type BrokerRules, type Part, type PartsPalette, type Prefer } from "../../ui-contract/src/index.ts";
+import { constant, readRow, sayNumber, type MatterReader, type NavShip, type BrokerRules, type Part, type PartsPalette, type Prefer } from "../../ui-contract/src/index.ts";
 import { fuelDensity, type BuildRecipe, type BuiltPart } from "./ship-build.ts";
 import type { Propellants } from "./ship.ts";
 import type { DesignRules } from "./ship-design.ts";
@@ -305,6 +305,6 @@ export function enginesThatFit(palette: PartsPalette, tank_m3: number, rules: Br
   return tank ? 1 + Math.floor((Math.PI * (tank.shape.radius_m + re)) / re) : 1;
 }
 
-const tonnes = (x: number) => `${x >= 100 ? Math.round(x).toLocaleString("en-GB") : Math.round(x * 10) / 10} t`;
+const tonnes = (x: number) => `${sayNumber(x, 0, { decimals: x >= 100 ? 0 : 1 })} t`;
 
 const round = (x: number, d = 2) => Math.round(x * 10 ** d) / 10 ** d;
