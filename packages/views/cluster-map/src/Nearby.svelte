@@ -38,6 +38,9 @@
     onchart,
     aim = null,
     onread,
+    coarse = false,
+    oncoarse,
+    picture = "proper",
   }: {
     session: ViewSession;
     seen: NearbySeen;
@@ -53,6 +56,15 @@
     aim?: { reach_mpc: number; turn: NearbyTurn } | null;
     /** Told once the kernel's sky is read and everything here can draw (the journey port's "ready"). */
     onread?: (ok: boolean) => void;
+    /**
+     * The journey's coarse picture (visual flourish FL5): read the galaxies without their light first (kernel
+     * `galaxy_light: false`, GZ15b), every galaxy the lit sky can show at the same place, type and masses, drawn
+     * plainly (no colour, one brightness), then the lit sky. Told through `oncoarse` with how many it holds.
+     */
+    coarse?: boolean;
+    oncoarse?: (galaxies: number) => void;
+    /** Which picture to draw once both are in: the journey keeps the coarse one until it rests (design 6). */
+    picture?: "proper" | "coarse";
   } = $props();
 
   // Free (GZ5 part 2): the turn the viewer has dragged to, starting from Tilted.
@@ -71,7 +83,9 @@
   };
   const up = () => (drag = null);
 
-  let read = $state<NearbyRead | null>(null);
+  let full = $state.raw<NearbyRead | null>(null);
+  let plain = $state.raw<NearbyRead | null>(null);
+  const read = $derived(picture === "coarse" && plain ? plain : (full ?? plain));
   let failed = $state<string | null>(null);
   let reach = $state<NearbyReach>("group");
   let picked = $state<string | null>(null);
@@ -80,19 +94,27 @@
   $effect(() => {
     const s = session;
     untrack(() => {
-      read = null;
+      full = null;
+      plain = null;
       failed = null;
     });
-    void s.stateHash().then((hash) => {
+    const plainFirst = untrack(() => coarse);
+    void s.stateHash().then(async (hash) => {
       const had = kept.get(hash);
-      if (had) return void ((read = had), onread?.(true));
+      if (had) return void ((full = had), onread?.(true));
+      if (plainFirst) {
+        // The kernel keeps the neighbourhood it grew (GZ15c), so the lit read after this one costs only the light.
+        const d = await s.skyFromHere({ stars: false, galaxies: true, galaxy_light: false });
+        const got = d.ok ? readNearby(d.sky) : null;
+        if (got) ((plain = got), oncoarse?.(got.galaxies.length));
+      }
       return s.skyFromHere({ stars: false, galaxies: true, limit_mag: 30, satellite_paths: true }).then((r) => {
         if (!r.ok) return void ((failed = r.message), onread?.(false));
         const got = readNearby(r.sky);
         if (!got) return void ((failed = "the sky came back with no galaxies"), onread?.(false));
         kept.set(hash, got);
         if (kept.size > KEPT) kept.delete(kept.keys().next().value!);
-        read = got;
+        full = got;
         onread?.(true);
       });
     });

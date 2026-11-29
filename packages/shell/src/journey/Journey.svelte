@@ -59,6 +59,14 @@
     if (r.note) notes = [...notes, r.note];
     if (!r.ok) failed = r.note ?? "a level could not be read";
   };
+  // A level's coarse picture is in: every galaxy its proper picture can show, at the same places (the kernel's
+  // unlit list holds every galaxy the lit sky does, GZ15b), so it is offered with its own count as the proper's.
+  const coarseOf = (i: number) => (n: number) => {
+    if (ready[i] === true) return;
+    const next = [...ready];
+    next[i] = { state: "coarse", things: n, of: n };
+    ready = next;
+  };
   const proper = (i: number) => ready[i] === true;
   const allReady = $derived(!!plan && plan.path.every((_, i) => proper(i)));
   // Went early: Go pressed at the start before every level was ready (never for film).
@@ -172,7 +180,7 @@
     }
   }
   const readingWords = (entry: number) => `Reading ${RUNG_WORDS[plan!.path[entry]!.rung].toLowerCase()}…`;
-  const reading = $derived(opened.find((i) => ready[i] === undefined));
+  const reading = $derived(opened.find((i) => ready[i] !== true && ready[i] !== false));
   const waitLine = $derived(plan && !allReady ? (void clock, journeyWaitLine(plan, ready, times, reading !== undefined ? performance.now() - (began[reading] ?? performance.now()) : 0)) : null);
   const gettingReady = $derived(!allReady && atStop && t === 0 && !done);
   // The web's camera turned by the start's slow turn.
@@ -211,14 +219,15 @@
     {:else if plan}
       <div class="square" style:width="{side}px" style:height="{side}px" style:background={SPACE_CSS}>
         {#each plan.path as e, i (i)}
-          <div class="layer" class:hidden={!layerShown(i)} style:opacity={layerOpacity(i)} style:z-index={layerZ(i)} data-journey-layer={e.rung} data-ready={proper(i) ? "" : undefined} data-picture={layerShown(i) ? picture(i) : undefined}>
+          {@const pic = layerShown(i) ? picture(i) : null}
+          <div class="layer" class:hidden={!layerShown(i)} style:opacity={layerOpacity(i)} style:z-index={layerZ(i)} data-journey-layer={e.rung} data-ready={proper(i) ? "" : undefined} data-picture={pic ?? undefined}>
             {#if !mayRead(i)}
               <!-- Not read yet: its turn in the warm-up comes after the levels needed before it. -->
             {:else if e.rung === "web"}
               <JourneyWeb {session} cam={turned(webBehind ? (camOf(i + 1) ?? camFor(i)) : camFor(i))} onready={readyOf(i)} inner={webBehind ? { radius_mpc: NEARBY_MPC, alpha: camOf(i)?.opacity ?? 0 } : null} />
             {:else if e.rung === "cluster"}
               {@const c = camFor(i)}
-              <Nearby {session} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
+              <Nearby {session} coarse oncoarse={coarseOf(i)} picture={pic === "coarse" ? "coarse" : "proper"} seen="free" scale="real" hud={false} look="true" onchart={() => {}} aim={c ? nearbyAim(c, 560) : nearbyAim({ width_m: e.stop_m, eye_dir: [0.85, 0, 0.52] }, 560)} onread={(ok) => readyOf(i)({ ok, note: ok ? "" : "the galaxies nearby could not be read" })} />
             {/if}
           </div>
         {/each}

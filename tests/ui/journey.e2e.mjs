@@ -93,23 +93,39 @@ try {
   await page.waitForSelector("[data-journey-layer=cluster][data-ready]", { timeout: 60000, state: "attached" });
   assert.match(await page.locator("[data-journey-go]").innerText(), /Zoom in/);
 
-  // Gone early, on a fresh visit: the web is in, the galaxies nearby are not; with no coarse picture of them the
-  // journey travels the web and holds before the seam (never half-faded), then goes on once they are read.
+  // Gone early, on a fresh visit: the web is in, the galaxies nearby are not. The journey travels the web and holds
+  // before the seam until the galaxies nearby's coarse picture is in (the same galaxies without their light, GZ15b),
+  // travels on it, and settles onto the lit picture once at rest. For film it never shows the coarse picture.
   for (const film of [false, true]) {
     const p2 = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     p2.on("pageerror", (e) => errors.push(e.message));
     await p2.goto(base + `#chart/cluster?from=web${film ? "&film=1" : ""}`);
-    await p2.waitForSelector("[data-journey-layer=web][data-ready]", { timeout: 120000 });
+    await p2.waitForSelector("[data-journey-layer=web][data-ready]", { timeout: 120000, state: "attached" });
     assert.equal(await p2.locator("[data-journey-layer=cluster][data-ready]").count(), 0, "the galaxies nearby still reading");
+    // Every picture any layer shows from here on, as it changes.
+    await p2.evaluate(() => {
+      const seen = (window.__pictures = []);
+      const note = () => document.querySelectorAll("[data-journey-layer=cluster][data-picture]").forEach((el) => seen.push(el.getAttribute("data-picture")));
+      new MutationObserver(note).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-picture"], childList: true });
+    });
     await p2.keyboard.press("Space");
     const pl = p2.locator("[data-journey-player]");
     assert.equal(await pl.getAttribute("data-journey-early"), film ? null : "", film ? "film never goes early" : "went early");
     await p2.waitForFunction(() => document.querySelector("[data-journey-player]")?.getAttribute("data-journey-waiting") === "1", null, { timeout: 60000 });
-    if (!(await p2.locator("[data-journey-layer=cluster][data-ready]").count())) assert.match(await p2.locator("[data-journey-reading]").innerText(), /^Reading galaxies nearby…/);
     assert.equal(await p2.locator("[data-journey-layer=cluster][data-picture]").count(), 0, "held before the seam: the galaxies nearby not shown");
-    // Every frame from here to the end: no stand-in (none is declared yet, and film never takes one).
-    await p2.waitForSelector("[data-journey-done]", { timeout: 120000 });
-    assert.equal(await p2.locator("[data-picture=coarse]").count(), 0);
+    await p2.waitForSelector("[data-journey-done]", { timeout: 180000 });
+    if (!film) {
+      if (!(await p2.locator("[data-journey-layer=cluster][data-ready]").count())) {
+        assert.equal(await p2.locator("[data-journey-layer=cluster]").getAttribute("data-picture"), "coarse", "arrived on the coarse picture");
+        assert.ok(Number(await p2.locator("[data-nearby]").getAttribute("data-nearby")) > 0, "the coarse picture holds the galaxies");
+        await shot(p2, "4-coarse");
+      }
+      await p2.waitForSelector("[data-journey-layer=cluster][data-picture=proper]", { timeout: 120000, state: "attached" });
+      await shot(p2, "5-settled");
+    }
+    const pics = await p2.evaluate(() => window.__pictures);
+    if (film) assert.ok(!pics.includes("coarse"), "film never shows the coarse picture");
+    else assert.ok(pics.includes("coarse"), "gone early, it travelled on the coarse picture");
     assert.equal(await p2.locator("[data-journey-layer=cluster]").getAttribute("data-picture"), "proper");
     await p2.context().close();
   }

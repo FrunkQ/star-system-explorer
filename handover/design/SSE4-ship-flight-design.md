@@ -157,12 +157,41 @@ Players never hand-pilot. A player seat asks the ship's computer for an aim and 
 
 Alex on V3's transit: "it didn't give people enough choice and was too confusing". V3 had two modes (Fast, Economy), a maximum g, an accelerate share and a brake share of the fuel, aerobraking, an assist, and hazards found along the path. The parts were right; the sliders were the confusion. SSE4 keeps the physics and changes the offer.
 
+**It is the ship's flight computer** (Alex, 29 Nov 02:54: "Maybe we portray this as a flight computer. Charting courses and offering options to the user GM or a player window with 'flight controls' enabled"). The course offer, the three dials, the plan strip and the Flight HUD are presented as one thing the ship has: its flight computer. It charts, it offers, it says why, and it flies what is chosen. It pairs with the ship broker the builder uses for "Build it for me".
+
+- **Who sees it.** The GM always. A player seat only when the GM grants that seat **flight controls** for that ship, a per-seat, per-ship permission on the Run desk (off by default, remembered with the campaign). A seat without it sees the Flight HUD and the chosen plan, read only.
+- **What a player with flight controls can do.** Turn the dials, read every offered course, and pick one. The pick is an intent like any other, so the GM's approval rules apply: it flies at once, or waits for the GM's yes, as the GM has set.
+- **It is not hand-piloting.** Nobody steers, throttles or times a burn. A person states what matters and chooses among courses the computer has already charted; the computer flies. The standing rule holds.
+- **What it knows is what the crew knows.** A player's flight computer plans from that crew's knowledge (surveyed fuel, known hazards, sensed ships), as programs already sense; the GM's sees the truth, with the difference marked.
+- **A ship with no working computer** (damage, a primitive craft, a pack's rule) offers only what its era could: fewer families, coarser figures. That is pack data on the ship, not a special case.
+
+**First, where to and what to do there** (Alex, 29 Nov 03:01: "the user needs to pick a destination and (optionally) what to do there: dock, hold, fly past (to drop off missiles, no brake burn)"). The flight computer asks two things before it charts anything: the destination, and the aim on arrival. The aim is optional; left alone it is Hold. It changes the plan, the fuel and the risk, so every course in the list is priced for it.
+
+| On arrival | What the computer plans | What it costs or risks |
+|---|---|---|
+| Hold | Brake into an orbit at a stated height, or keep station beside a named construct | the capture burn (or a pass through the air) |
+| Dock | Hold, then a rendezvous and capture at a named port (CM2's capture check) | a little more fuel and time; a miss costs another turn |
+| Land | Hold or go straight in, then entry and landing at a site | shield, legs, landing fuel; `ship_at_world`'s dangers |
+| Fly past | No brake burn. The closest distance and the passing speed are stated, and anything may be released at closest approach | far less fuel; the ship cannot stop there, and the list says where it goes next and when it could next stop |
+
+These are one mechanism, not four: an arrival is a wanted state relative to the target (matched and touching for Dock; matched at a distance or in orbit for Hold; on the ground for Land; unmatched for Fly past). V3 had the seed of this as a single "intercept speed" where zero meant dock. Each stop of an itinerary (section 10) carries its own aim.
+
+A release on a fly past is CM2's release from a course: the dropped construct (a probe, a lander, a cargo pod, a missile) starts its own log from the carrier's state at that second plus the push, and flies its own plan from there. A missile is a construct with a drive like any other; what it does on arrival is a game pack's business, and this design stops at the range rings.
+
+**Every course is drawn, not only listed** (Alex, same message: "The course used to show diagrammatic views. That should be adopted here"). V3 drew the path on the map and a graph of the stress along the journey with its burns. Here each row of the list carries a small picture with two parts:
+
+- **The path**: the course from above, with the worlds' orbits, where each world is at departure and at arrival, any world passed, and the arrival drawn by its aim (a ring for Hold, a square for Dock, a foot for Land, a line straight through for Fly past).
+- **The strip**: the course along time, left to right. A wait is hatched, burns are solid blocks as wide as they last and as tall as their push, coasts are a line, hazards are marks where they fall, and the fuel left runs along the bottom.
+
+Pointing at a row lays that course over the main view in pencil beside the one being flown, so two courses can be compared in place. The pictures are chart grammar marks drawn from the course's own pieces (section 6), so they need no second code path and follow the view style.
+
 **A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
 
 | Course | In plain words | Who can fly it |
 |---|---|---|
 | Cheapest | "Wait 7 months for the window, then coast" | any drive that can kick |
 | Cheapest leaving now | "Go today; costs more" | any |
+| Delay launch | "Leave in 43 days: arrive 2 months sooner on half the fuel" | any; shown only when waiting beats leaving now |
 | Slingshot past a world | "Swing by Venus for a free push: slower, cheaper, and you pass Venus" | any; the search finds which worlds help |
 | By way of a place | The user names a place to pass or stop at; the planner prices it | any |
 | Steady push | A long gentle burn out, a coast, a long burn in | sustained drives |
@@ -172,11 +201,13 @@ Alex on V3's transit: "it didn't give people enough choice and was too confusing
 | Brake in the air | Any of the above with the arrival burn swapped for a pass through the air | ships with a shield, worlds with air |
 | Jump or other FTL | The pack's rule, marked fictional | rated ships |
 
+**Delay launch is offered only when it is better** (Alex, 29 Nov 02:54: "One option is always 'delay launch' for a faster or more efficient move as things align. Doable as an option if it IS better?"). The window search already runs over departure dates. For each course family it compares the best later departure with leaving now, and adds a Delay launch row only when the later one arrives sooner, or uses less fuel, or carries less risk, by more than a small margin kept in `base-nav` (editable). The row says what the wait buys in the user's own terms, counted from now: "Leave in 43 days: arrive 2 months sooner on half the fuel", or "Leave in 5 months: same arrival, a third of the fuel". When waiting buys nothing the row is absent, and "Why no delay?" on the list says so in one line. The search looks ahead one full cycle of the two worlds' alignment, so the next window is always found. "Cheapest" in the table above is the limiting case of this row, the best wait for fuel alone; the two merge into one row when they are the same departure. A ship already in flight gets the same row as "coast on and burn later" when holding a burn is better.
+
 **"Most efficient that is enough" is the recommendation.** The user says what matters (be there by a date; keep a share of the fuel; no worse than this risk) and the planner recommends the cheapest course that meets it, saying which wish decided it.
 
 **Three dials, not a panel of sliders:**
 
-- **Push**: the most g to use, up to the crew's limit (8B) or past it, with what that does to them.
+- **Push**: the most g to use. It is a slider that runs only as far as this ship can go, with marks along it that say what each level means (Alex, 29 Nov 03:02: the g limits offered are "in line with the ship capability", and a slider "with information ticks is easier for that"). The marks come from the ship and its crew, never from a fixed list: comfortable for the whole burn; home gravity; the crew's limit for this burn's length in the seats fitted; the limit in liquid couches if the ship has them; the structure's limit; the engine's most at full tanks and at near-empty tanks. The slider ends at the engine's most. Where the engine can push past the structure's limit, that last stretch of the slider is red (Alex, 29 Nov 03:03: "That last zone will be red!"): it can still be chosen, and the computer says what gives way first and what that costs, in the same way as going past the crew's limit. A ship's structure limit can differ by state (radiators and booms out or folded); the slider shows the one for the state the burn is flown in. A limit the engine cannot reach (a crew limit of 4 g on a ship that can push 0.9 g) is said beside the slider, not put on it, because only a pass through the air can push that hard, and that is judged against the crew and structure limits directly. Past the crew's limit stays allowed where the ship can reach it, with what it does to them (8B).
 - **Fuel to spend**: the share of the tank this trip may use. Less fuel means a longer coast in the middle. Burning the whole budget with no coast is the "burn to halfway" case, and braking takes less fuel than speeding up because the ship is lighter by then. That is one block (burn, coast, burn under the rocket equation), not a special course.
 - **Risk accepted**: Safe, Some, Any.
 
@@ -346,7 +377,7 @@ Small, in order. "Area" is the golden area; none is expected to move the core go
 | **TV12** | Ships in True: point of light by real brightness, the plume-light block, chase and ride-along cameras | TV3 | renderer with light | none (block cited) |
 | **TV13** | The flight film: shots as data on the journey mechanism, clock-paced; the descent moved onto the campaign clock; glow driven through the descent | mock-up accepted; TV6, TV11 or TV12, TP7 for pacing | renderer, landing, Run desk | none |
 | **TV14** | `can_fly`: the verdict op for the builder's spec and "What can it do?", reading the ship through the one list of section 10A (structure limits and crew fittings named when missing) | TV2; CM5 for staged ships | travel with the builder thread | area `nav` |
-| **TV15** | The course offer: named families, the three dials (push, fuel to spend, risk accepted) on `plan_route` and `plan_voyage`, the burn-coast-burn block, every hazard dated on the course, the recommendation that says which wish decided it; Route and Voyages show the list | TV7 for the block | travel | area `nav` |
+| **TV15** | The course offer, presented as the flight computer: destination and aim on arrival (Hold, Dock, Land, Fly past with a release), the path and strip picture on every row, named families, the three dials (push, fuel to spend, risk accepted) on `plan_route` and `plan_voyage`, the burn-coast-burn block, every hazard dated on the course, the recommendation that says which wish decided it; Route and Voyages show the list | TV7 for the block | travel | area `nav` |
 | **TV16** | Slingshots: the flyby leg-maker, one pass, powered pass where it pays; "by way of" a named place | TV1 (the hyperbola piece), TV15 | travel (kernel side) | area `nav` |
 | **TV17** | Crew limits: tolerance curves per species, equipment parts that move them, the ship's limit derived from who is aboard; replaces the entry-only curve | manifest (MC) for who is aboard | manifest thread with travel | area `nav`; core lane if `ship_at_world` lines move |
 | **TV18** | Spin gravity: the block; spin on a part, a construct or a boom-held pair; pull in the member feeding truss mass; angular momentum in the conservation check; release from a spinning arm; the builder's Spin reading | CM1, CM4 on main; CM13 part masses | kernel with the builder thread | area `compound` |
@@ -376,7 +407,7 @@ Later, not in these packages: ships sensing each other between ticks and chance 
 14. **Slingshots: one flyby per leg in 4.0**, chains of several later (the search grows fast). Recommended: yes.
 15. **Past the crew's limit is allowed**, with the chance and kind of harm said per person, never refused. Recommended: yes.
 16. **Spin gravity in 4.0** as the block, spin on parts and boom-held pairs, the pull sizing the truss, and release from a spinning arm; turning a spinning ship is a time cost only, the wobble not modelled. Recommended: yes.
-17. **Structure limits come from the parts**: each part kind carries a strength, the builder sums the weakest path, and a journey reads the result (most g along and across, leg load). Until parts carry strengths the verdict says "structure limit not known" in place of a number. Recommended: yes; the builder thread to add strengths with the part masses.
+17. **Structure limits come from the parts**: each part kind carries a strength, the builder sums the weakest path, and a journey reads the result (most g along and across, leg load). Until parts carry strengths the verdict says "structure limit not known" in place of a number. Recommended: yes; the builder thread to add strengths with the part masses. Accepted. How the first figure is worked out (Alex, 29 Nov 03:03, asked whether a reasonable limit can be had from what we hold): along the thrust, at each join between parts, the mass on the far side of the join from the engine times the acceleration, over the load-carrying cross-section there (a tank's or hull's wall, or the alloy share of a truss), against the allowed stress of that material. The join that gives way at the lowest acceleration sets the limit and is named ("the radiator booms bend first"). The data is already held: wall materials carry tensile and yield strength in the master data sheet, tank walls are sized from them with safety factors (`sse.ship.wall_stress`, `packages/renderer/src/ship-walls.ts`), and trusses are a share of their volume in the strongest alloy of the year (PR 761). What is new is the walk along the ship and a cross-section for each join. It is an estimate and says so: no bending, buckling or vibration at first, so long thin ships read stronger than they are; that shortfall goes in the fudge register. Across the axis, leg load and boom pull follow by the same sum once along-thrust works.
 18. **Species tolerance and couch figures** start from a published human table and your 10 g for liquid couches, marked unverified, and are checked when the paper search returns on 1 Dec. Recommended: yes.
 
 19. **Historic missions draw from their logs as they are** (solved arcs, honest to a few percent), with exact recorded paths for the showcase craft a later pack choice. Recommended: yes.
