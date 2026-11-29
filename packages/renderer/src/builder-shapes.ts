@@ -47,8 +47,20 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
     }
     add(lathe(pts, seg), finish);
   };
+  // The radius at a point along (x from -L/2): the profile's, so bands sit on a taper or a nose cone.
+  const radiusAt = (x: number) => {
+    const prof = s.profile && s.profile.length > 1 ? s.profile : null;
+    if (!prof) return R;
+    const a = (x + L / 2) / L;
+    for (let i = 1; i < prof.length; i++) {
+      const [a0, r0] = prof[i - 1]!;
+      const [a1, r1] = prof[i]!;
+      if (a <= a1) return R * (a1 > a0 ? r0 + ((r1 - r0) * (a - a0)) / (a1 - a0) : r1);
+    }
+    return R * prof[prof.length - 1]![1];
+  };
   const bands = (xs: number[], finish: Finish) => {
-    const gs = xs.map((x) => new TorusGeometry(R * 1.005, Math.max(0.03, R * 0.025), 6, seg).rotateY(Math.PI / 2).translate(x, 0, 0));
+    const gs = xs.map((x) => new TorusGeometry(radiusAt(x) * 1.005, Math.max(0.03, R * 0.025), 6, seg).rotateY(Math.PI / 2).translate(x, 0, 0));
     if (gs.length) add(merge(gs), finish);
   };
   if (s.look === "capsule") {
@@ -86,7 +98,10 @@ function local(q: PlacedPart, seg: number, cut: boolean): ShapePiece[] {
       domed(R * 0.7, "tanks");
       break;
     case "stage": {
-      domed(R * 0.5, "tanks");
+      // A stage with its own profile (a real stage: flush ends, a taper or a nose cone) follows it; one without has
+      // the mock-up's domed ends.
+      if (s.profile && s.profile.length > 1) add(lathe([V2(0, -L / 2), ...s.profile.map(([a, r]) => V2(r * R, -L / 2 + a * L)), V2(0, L / 2)], seg), "tanks");
+      else domed(R * 0.5, "tanks");
       const n = Math.max(1, Math.min(6, Math.round(L / (4 * R))));
       bands(Array.from({ length: n + 1 }, (_, i) => -L / 2 + R * 0.5 + (i * (L - R)) / n), "spine");
       break;

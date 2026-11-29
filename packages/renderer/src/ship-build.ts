@@ -45,6 +45,8 @@ export interface BuiltPart {
   /** At a port: lying across it instead of standing out from it, centred on the port and resting on it (a truss on
    * its saddle over a lab). It runs along the carrier's across axis, or its up when the port faces across. */
   across?: boolean;
+  /** In front or behind, off the axis: this far out at `clock_deg` (an engine in a cluster under its stage). */
+  ring_m?: number;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
   /** A finish or a colour (#rrggbb). */
@@ -213,8 +215,11 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
       if (!carrier) at = { key: b.key, part: p, x0: 0, y: 0, z: 0, roll_deg: b.turn_deg ?? 0, built: b };
       else {
         const c = carrier.part.shape;
-        if (place === "front") at = { key: b.key, part: p, x0: carrier.x0 + c.length_m, y: carrier.y, z: carrier.z, roll_deg: 0, built: b };
-        else if (place === "behind") at = { key: b.key, part: p, x0: carrier.x0 - L, y: carrier.y, z: carrier.z, roll_deg: 0, built: b };
+        // A ring of copies (an engine cluster) sits off the axis at its clock; one on the axis has none.
+        const ry = b.ring_m ? b.ring_m * Math.sin(rad(b.clock_deg ?? 0)) : 0;
+        const rz = b.ring_m ? b.ring_m * Math.cos(rad(b.clock_deg ?? 0)) : 0;
+        if (place === "front") at = { key: b.key, part: p, x0: carrier.x0 + c.length_m, y: carrier.y + ry, z: carrier.z + rz, roll_deg: 0, built: b };
+        else if (place === "behind") at = { key: b.key, part: p, x0: carrier.x0 - L, y: carrier.y + ry, z: carrier.z + rz, roll_deg: 0, built: b };
         else if (place === "bay") {
           at = { key: b.key, part: p, x0: carrier.x0 + (c.length_m - L) / 2, y: carrier.y, z: carrier.z, roll_deg: 0, built: b };
           if (L > c.length_m || R > c.radius_m) notes.push(`${b.key} is bigger than the bay it sits in (${p.name} in ${carrier.part.name}): the bay wants stretching.`);
@@ -244,8 +249,10 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
           return [cf.c[0] + d[0], cf.c[1] + d[1], cf.c[2] + d[2]] as [number, number, number];
         };
         m = cf.m;
-        if (place === "front") c = off([Lc / 2 + L / 2, 0, 0]);
-        else if (place === "behind") c = off([-Lc / 2 - L / 2, 0, 0]);
+        const ry = b.ring_m ? b.ring_m * Math.sin(rad(b.clock_deg ?? 0)) : 0;
+        const rz = b.ring_m ? b.ring_m * Math.cos(rad(b.clock_deg ?? 0)) : 0;
+        if (place === "front") c = off([Lc / 2 + L / 2, ry, rz]);
+        else if (place === "behind") c = off([-Lc / 2 - L / 2, ry, rz]);
         else if (place === "bay") {
           c = cf.c;
           if (L > Lc || R > cs.radius_m) notes.push(`${b.key} is bigger than the bay it sits in (${p.name} in ${carrier.part.name}): the bay wants stretching.`);

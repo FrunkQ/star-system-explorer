@@ -4,6 +4,7 @@
 // Tiangong), read from pack data, never a special per station.
 import { heldFiles, type Part } from "../../ui-contract/src/index.ts";
 import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
+import type { Rocket } from "./rockets.ts";
 
 /** Where an element sat from a day on: a build part's joining fields. */
 export interface Placement extends Omit<BuiltPart, "key" | "part"> {
@@ -71,22 +72,24 @@ export function assemblySteps(a: Assembly): { day: string; key: string; what: "j
   return out.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
 }
 
-/** The historic parts and assemblies the packs in a stack hold (`provides.other.builds`: a parts file and assembly
- * files, held in the pack as Sol today holds its logs). Later packs add to earlier ones; a part id given twice keeps
- * the later pack's. */
-export function heldBuilds(packs: readonly unknown[]): { parts: Part[]; assemblies: Assembly[] } {
+/** The historic parts, assemblies and rockets the packs in a stack hold (`provides.other.builds`: parts files,
+ * assembly files and a rockets file, held in the pack as Sol today holds its logs). Later packs add to earlier ones; a
+ * part id given twice keeps the later pack's. */
+export function heldBuilds(packs: readonly unknown[]): { parts: Part[]; assemblies: Assembly[]; rockets: Rocket[] } {
   const parts = new Map<string, Part>();
   const assemblies: Assembly[] = [];
+  const rockets: Rocket[] = [];
+  const list = (v: unknown): string[] => (typeof v === "string" ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
   for (const p of packs) {
     const held = heldFiles(p);
-    const b = (p as { provides?: { other?: { builds?: { parts?: unknown; assemblies?: unknown } } } }).provides?.other?.builds;
+    const b = (p as { provides?: { other?: { builds?: { parts?: unknown; assemblies?: unknown; rockets?: unknown } } } }).provides?.other?.builds;
     if (!held || !b) continue;
-    const pf = typeof b.parts === "string" ? (held(b.parts) as { parts?: Part[] } | null) : null;
-    for (const x of pf?.parts ?? []) if (x && typeof x.id === "string") parts.set(x.id, x);
-    for (const f of Array.isArray(b.assemblies) ? b.assemblies : []) {
-      const a = typeof f === "string" ? (held(f) as Assembly | null) : null;
+    for (const f of list(b.parts)) for (const x of (held(f) as { parts?: Part[] } | null)?.parts ?? []) if (x && typeof x.id === "string") parts.set(x.id, x);
+    for (const f of list(b.assemblies)) {
+      const a = held(f) as Assembly | null;
       if (a && a.format === "sse.assembly/1" && Array.isArray(a.elements)) assemblies.push(a);
     }
+    for (const f of list(b.rockets)) for (const r of (held(f) as { rockets?: Rocket[] } | null)?.rockets ?? []) if (r && typeof r.id === "string" && Array.isArray(r.stack)) rockets.push(r);
   }
-  return { parts: [...parts.values()], assemblies };
+  return { parts: [...parts.values()], assemblies, rockets };
 }

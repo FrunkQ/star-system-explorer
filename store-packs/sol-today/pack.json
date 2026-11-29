@@ -103,10 +103,14 @@
         "about": "Days start at midnight UTC on J2000's day, counted on the universe clock (TT); TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
       },
       "builds": {
-        "parts": "builds/parts.json",
+        "parts": [
+          "builds/parts.json",
+          "builds/rockets.json"
+        ],
         "assemblies": [
           "builds/iss.json"
-        ]
+        ],
+        "rockets": "builds/rockets.json"
       }
     }
   }
