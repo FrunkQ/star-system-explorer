@@ -573,9 +573,9 @@
    },
    "models": {
     "Pc": {
-     "value": 1e+19,
+     "value": 2e+18,
      "grade": "fitted",
-     "source": "Fujimoto 1982; Townsley and Bildsten 2004: hydrogen ignites when the pressure at the base of the accreted layer reaches about 10^20 dyn cm^-2 (10^19 Pa)"
+     "source": "Truran and Livio 1986; Fujimoto 1982: hydrogen ignites when the pressure at the base of the accreted layer reaches about 2e19 dyn cm^-2 (2e18 Pa)"
     }
    },
    "positive": [
@@ -590,6 +590,7 @@
    ],
    "references": [
     "Fujimoto, M. Y. 1982, A theory of hydrogen shell flashes on accreting white dwarfs, ApJ 257, 767: the accreted layer ignites at a critical pressure at its base. https://ui.adsabs.harvard.edu/abs/1982ApJ...257..767F",
+    "Truran, J. W. and Livio, M. 1986, On the frequency of occurrence of oxygen-neon-magnesium white dwarfs in classical nova systems, ApJ 308, 721: ignition at a base pressure of about 2e19 dyn cm^-2. https://doi.org/10.1086/164545",
     "Townsley, D. M. and Bildsten, L. 2004, Classical novae as a probe of the cataclysmic variable population, ApJ 600, 390: ignition mass from the base pressure, and recurrence from the transfer rate. https://doi.org/10.1086/379647"
    ],
    "shown": "ΔM_ign = 4π R⁴ P_crit / (G M),  t_rec = ΔM_ign / Ṁ",
@@ -642,28 +643,28 @@
     },
     "explain": {
      "curious": "Gas from a companion piles up on a white dwarf. When the layer's weight squeezes its base hard enough, the hydrogen there ignites all at once: a nova. Then it starts piling up again.",
-     "science": "The layer's base pressure is its weight over its area, G M ΔM / (4π R⁴). Ignition at a critical pressure gives the layer's mass; dividing by the feeding rate gives the time between novae. A heavy, small white dwarf needs far less gas, so it goes off far more often: the recurrent novae. Unverified until the paper search returns."
+     "science": "The layer's base pressure is its weight over its area, G M ΔM / (4π R⁴). Ignition at a critical pressure gives the layer's mass; dividing by the feeding rate gives the time between novae. With the base pressure near 2e18 Pa a white dwarf near the heaviest gathers a few millionths of a solar mass and, fed fast, goes off every few decades (RS Ophiuchi). A heavy, small white dwarf needs far less gas, so it goes off far more often: the recurrent novae. Unverified until the paper search returns."
     },
     "examples": [
      {
       "M": 1.6e+30,
       "R": 8500000.0,
       "Md": 3000000000000000.0,
-      "dM": 6.142707849991598e+27,
-      "trec": 2047569283330.5327
+      "dM": 1.2285415699983196e+27,
+      "trec": 409513856666.10657
      },
      {
       "M": 2.6e+30,
       "R": 4000000.0,
       "Md": 6e+16,
-      "dM": 1.8538336358384738e+26,
-      "trec": 3089722726.397456
+      "dM": 3.707667271676947e+25,
+      "trec": 617944545.2794912
      },
      {
       "M": 2e+30,
       "R": 7000000.0,
       "Md": 0.0,
-      "dM": 2.2603011435713391e+27,
+      "dM": 4.520602287142678e+26,
       "trec": 0
      }
     ]

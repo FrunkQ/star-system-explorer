@@ -64,7 +64,8 @@ pub fn kick_jump(ma: f64, r: f64, vt: f64, vr: f64, k: [f64; 3]) -> (f64, f64) {
 
 /// BX4: a white dwarf of `m` kg and radius `r` m fed `md` kg/s ignites its
 /// hydrogen layer when the layer's base pressure reaches `pc` Pa (Fujimoto
-/// 1982; Townsley and Bildsten 2004, `sse.star.nova_ignition`). Returns (the
+/// 1982; Truran and Livio 1986; Townsley and Bildsten 2004,
+/// `sse.star.nova_ignition`). Returns (the
 /// layer's mass at ignition, kg; the time between novae, s, 0 unfed).
 pub fn nova_ignition(m: f64, r: f64, md: f64, pc: f64) -> (f64, f64) {
     let r2 = r * r;
@@ -81,14 +82,17 @@ pub fn nova_peak(m: f64, p: [f64; 5]) -> (f64, f64, f64) {
     let mm = m / sse_core::sheet::M_SUN;
     let x = mm / mch;
     let mb = a + b * m::log10(mm);
-    let t3 = t0 * DAY * m::pow(mm, -0.5) * m::pow((m::pow(x, -2.0 / 3.0) - m::pow(x, 2.0 / 3.0)).max(0.0), 1.5);
+    let t3 = t0
+        * DAY
+        * m::pow(mm, -0.5)
+        * m::pow((m::pow(x, -2.0 / 3.0) - m::pow(x, 2.0 / 3.0)).max(0.0), 1.5);
     (mb, t3, l0 * m::pow(10.0, -0.4 * mb))
 }
 
 /// BX4: the nova blocks' models as shipped (`sse.star.nova_peak`).
 pub const NOVA_PEAK: [f64; 5] = [-8.3, -10.0, 51.3, 3.0128e28, 1.4];
 /// BX4: the ignition pressure as shipped (`sse.star.nova_ignition`), Pa.
-pub const NOVA_IGNITION_PA: f64 = 1e19;
+pub const NOVA_IGNITION_PA: f64 = 2e18;
 
 /// BX4: what a white dwarf of `m` kg keeps of gas given at `md` kg/s, and how
 /// it burns it (0 novae, 1 steady, 2 with a wind; Hachisu, Kato and Nomoto
