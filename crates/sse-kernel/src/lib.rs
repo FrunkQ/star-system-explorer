@@ -51,6 +51,10 @@ mod glow;
 #[cfg(test)]
 mod gz15_tests;
 #[cfg(test)]
+mod gz15b_tests;
+#[cfg(test)]
+mod gz15c_tests;
+#[cfg(test)]
 mod home_tests;
 #[cfg(test)]
 mod hooks_tests;
@@ -79,6 +83,9 @@ mod pace;
 mod pace_tests;
 #[cfg(test)]
 mod physics_tests;
+mod place_chain;
+#[cfg(test)]
+mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
 pub mod protocol;
@@ -8234,6 +8241,14 @@ impl Kernel {
                         .hex(),
                 }
             }
+            Request::PlaceChain {
+                address,
+                at_s,
+                lat_deg,
+                lon_deg,
+            } => Response::PlaceChain {
+                chain: self.place_chain(&address, at_s, lat_deg, lon_deg)?,
+            },
             Request::SiteHistory {
                 system,
                 from_myr,
@@ -8284,6 +8299,9 @@ impl Kernel {
                 galaxies,
                 stars,
                 satellite_paths,
+                galaxy_light,
+                min_halo_msun,
+                galaxy_reach_mpc,
             } => {
                 let u = self.universe()?;
                 let pins =
@@ -8312,6 +8330,9 @@ impl Kernel {
                                 galaxies: galaxies.unwrap_or(true),
                                 stars: stars.unwrap_or(true),
                                 satellite_paths: satellite_paths.unwrap_or(false),
+                                galaxy_light: galaxy_light.unwrap_or(true),
+                                min_halo_msun: min_halo_msun.unwrap_or(0.0),
+                                galaxy_reach_mpc,
                             },
                         )
                     },

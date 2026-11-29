@@ -2671,6 +2671,34 @@
         "range": null
       },
       {
+        "description": "all the water a young world was built with",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.bulk_water",
+        "range": null
+      },
+      {
+        "description": "1 when the world's magma ocean was inside the runaway limit and its steam escaped to space, else 0",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.desiccated",
+        "range": null
+      },
+      {
         "description": "methane's share by moles of the gas a magma ocean gave off",
         "dim": [
           0,
@@ -2780,6 +2808,20 @@
           0
         ],
         "id": "early.outgassed_pressure",
+        "range": null
+      },
+      {
+        "description": "water a young world's magma ocean left in its air and oceans",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.surface_water",
         "range": null
       },
       {
@@ -4858,6 +4900,20 @@
         "range": null
       },
       {
+        "description": "water held in the mantle's rock",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.mantle_water",
+        "range": null
+      },
+      {
         "description": "metal's mass share of a separated body's metal and silicate",
         "dim": [
           0,
@@ -6227,6 +6283,62 @@
           0
         ],
         "id": "melt.viscosity",
+        "range": null
+      },
+      {
+        "description": "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_kept_share",
+        "range": null
+      },
+      {
+        "description": "how solubility grows with steam pressure (the power of the pressure)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_solubility_exponent",
+        "range": null
+      },
+      {
+        "description": "the reference steam pressure the solubility is quoted at",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_solubility_pressure",
+        "range": null
+      },
+      {
+        "description": "water's solubility in the melt, mass fraction, at the reference pressure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_solubility_ref",
         "range": null
       },
       {

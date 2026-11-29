@@ -608,3 +608,28 @@ export interface SiteHistory {
   hits: { kind: string; id: string; occurred_myr: number; activated_myr: number; until_myr: number; distance_pc: number; harmful: boolean; remnant: boolean; shower: boolean; dose: number; passage?: [number, number, number]; why: string }[];
   model: string[];
 }
+
+/** GZ2: one rung of the chain of places (kernel `place_chain`). */
+export interface PlaceRung {
+  rung: "web" | "cluster" | "galaxy" | "stars" | "system" | "world";
+  target: string;
+  parent: string;
+  frame: string;
+  position: { value: [number, number, number]; unit: string };
+  velocity: { value: [number, number, number] | null; unit: "km/s" };
+  size: { value: number | null; unit: string; is: string };
+  orientation: { pole: [number, number, number] | null; is: string };
+  /** Wherever a number is authored, chosen, found by a search, drawn by a key, a shortcut, or not modelled. */
+  marks: { on: string; mark: string; why: string }[];
+}
+
+/** GZ2: the whole chain from the cosmic web down to a system, a body or a site. */
+export interface PlaceChain {
+  address: string;
+  system: string;
+  at_s: number;
+  t_galaxy_myr: number;
+  rungs: PlaceRung[];
+  marks: { on: string; mark: string; why: string }[];
+  model: string[];
+}

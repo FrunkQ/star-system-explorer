@@ -34,6 +34,7 @@ pub mod star;
 #[cfg(test)]
 #[path = "test/mod.rs"]
 mod was;
+pub mod water;
 pub mod weathering;
 
 use sse_core::{Dimension, QuantityKind};
@@ -56,6 +57,7 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
         .chain(aurora::atoms())
         .chain(belts::atoms())
         .chain(chem::atoms())
+        .chain(water::atoms())
         .collect()
 }
 
@@ -854,6 +856,14 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("melt.processed_share", "share of the mantle that passed through the melting zone this step"),
     ("melt.kept_factor", "share of the mantle's fertile rock, water and heat-making elements left behind"),
     ("body.surface_area", "area of the world's surface"),
+    ("early.bulk_water", "all the water a young world was built with"),
+    ("early.desiccated", "1 when the world's magma ocean was inside the runaway limit and its steam escaped to space, else 0"),
+    ("early.surface_water", "water a young world's magma ocean left in its air and oceans"),
+    ("interior.mantle_water", "water held in the mantle's rock"),
+    ("melt.water_kept_share", "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)"),
+    ("melt.water_solubility_ref", "water's solubility in the melt, mass fraction, at the reference pressure"),
+    ("melt.water_solubility_pressure", "the reference steam pressure the solubility is quoted at"),
+    ("melt.water_solubility_exponent", "how solubility grows with steam pressure (the power of the pressure)"),
     ("melt.erupted_rate", "melt erupted at the surface, volume per second"),
     ("melt.intruded_rate", "melt frozen inside the lid, volume per second"),
     ("heat.melt_mantle_loss", "heat the mantle loses to the melt"),
