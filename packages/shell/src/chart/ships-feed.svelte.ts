@@ -3,13 +3,13 @@
 // once per voyage. With the spaceflight history pack in the stack and the Solar System shown, the logs of the craft
 // flying around the date are read from the pack (its `logs/index.json` says which) and held beside the record for
 // drawing (`hold_flights`, never in the record). Every position is the kernel's; nothing here places a ship.
-import { logsAlive, trackCovers, tracksWanted, type Json, type ShipsAt, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { constant, logsAlive, trackCovers, tracksWanted, type Json, type ShipsAt, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
 
 /** A pack's files by path (its held files, or a folder on a server). */
 export type PackRead = (path: string) => Promise<Json | null>;
 
 /** Logs read around the date shown, either side: a flight starting or ending just off the ruler is ready to draw. */
-const ALIVE_MARGIN_S = 60 * 86_400;
+const ALIVE_MARGIN_S = 60 * constant("day");
 /** Logs fetched per round, so a jump across decades does not ask for a thousand files at once. */
 const FETCH_ROUND = 48;
 

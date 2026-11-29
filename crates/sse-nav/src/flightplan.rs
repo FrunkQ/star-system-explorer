@@ -22,7 +22,6 @@ use sse_core::math as m;
 use sse_core::time::Instant;
 
 const DAY_S: f64 = sse_core::sheet::DAY;
-const C_M_S: f64 = sse_core::sheet::C;
 const PC_M: f64 = sse_core::sheet::PC;
 
 /// How close the ends of a solved leg must meet the worlds they join, in
@@ -400,7 +399,8 @@ pub(crate) fn star_progress(leg: &serde_json::Value, p: &Piece, t_s: i64) -> Opt
         return None;
     }
     let t = ((t_s - p.from_s) as f64).clamp(0.0, span);
-    let c = C_M_S;
+    // The speed of light in force (the physics door), so an edited sheet reaches the flight.
+    let c = sse_physics::in_force().constants().c;
     let w = m::atanh(beta);
     let (ch, sh) = (m::cosh(w), m::sinh(w));
     let coasting = leg["coast"].as_bool().unwrap_or(false);
@@ -575,16 +575,16 @@ fn tick_step(span: f64, n: f64) -> i64 {
     const STEPS: [f64; 12] = [
         3600.0,
         6.0 * 3600.0,
-        86400.0,
-        2.0 * 86400.0,
-        5.0 * 86400.0,
-        10.0 * 86400.0,
-        30.0 * 86400.0,
-        60.0 * 86400.0,
-        100.0 * 86400.0,
-        182.5 * 86400.0,
-        365.25 * 86400.0,
-        3652.5 * 86400.0,
+        DAY_S,
+        2.0 * DAY_S,
+        5.0 * DAY_S,
+        10.0 * DAY_S,
+        30.0 * DAY_S,
+        60.0 * DAY_S,
+        100.0 * DAY_S,
+        182.5 * DAY_S,
+        365.25 * DAY_S,
+        3652.5 * DAY_S,
     ];
     let want = span / n;
     for s in STEPS {
