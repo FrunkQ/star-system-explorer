@@ -7,7 +7,7 @@ Historic parts and builds live in the pack data (`store-packs/sol-today/`), not 
 | Package | State | Log |
 |---|---|---|
 | HC1 the joins real craft need: a part at a side port with its axis turned to the port's facing, nose to nose (`flip`), parts on turned parts following their axes, many-sided bodies (`sides`), wings (kind `wing`, `taper`, `sweep_m`); plans and model draw bodies across the ship | in review | packages/HC1-joins.md |
-| HC2 the ISS assembly list: every element, its date, what it joined and at which port, cited; the ISS shown with what had arrived by the clock's date | next | |
+| HC2 the ISS assembly list: 49 elements (modules, truss, arrays, radiators) with the day each joined, the port it took and where it moved, written by `scripts/spaceflight/build_iss_assembly.py` into `store-packs/sol-today/builds/`; `assemblyAt` gives the station on any day; the builder offers it under "From the history of spaceflight" with a slider through the days it changed, when Sol today is in the campaign. Pack version 0.2.0, not uploaded | in review | packages/HC2-iss.md |
 | HC3 family builds for crewed, cargo and station craft (770 flights, 69 catalogue vehicle types) | not started | |
 | HC4 every launcher from the catalogue's stage and engine tables (429 variants), famous ones hand-checked (N1, Saturn V and IB, R-7 family, Proton, Energia, Ariane, Atlas, Titan, Delta, Long March, H-II, Falcon Heavy, SLS, Starship) | not started; Alex said yes 29 Nov 02:35 | |
 | HC5 automatic probe builds from the catalogue's shape phrase and sizes (462 departed craft), about 25 hand builds | not started | |

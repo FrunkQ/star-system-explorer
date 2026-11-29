@@ -93,6 +93,8 @@ export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildRecord, buildTo
 export { allowedStress, readTankWalls, TANK_SHAPE_FACTOR, TANK_WALL_FLOW, wallKey } from "./ship-walls.ts";
 export type { TankWall, WallReader } from "./ship-walls.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
+export { assemblyAt, assemblySteps, dayOf, heldBuilds } from "./assembly.ts";
+export type { Assembly, AssemblyElement, Placement as AssemblyPlacement } from "./assembly.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.
 export { brightnessAt, edgeOnPaths, faceOnPaths, heightAt, markStrengthAt, SCAR_SHAPES, scarsAt, scarWords } from "./galaxy-marks.ts";

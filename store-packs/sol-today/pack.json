@@ -1,7 +1,7 @@
 {
   "format": "sse.pack/1",
   "id": "sse.sol-today",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "kind": [
     "universe"
   ],
@@ -34,7 +34,8 @@
         "logs": "logs/",
         "crews": "crews.json",
         "in_memory": "in-memory.json",
-        "memorials": "memorials.json"
+        "memorials": "memorials.json",
+        "builds": "builds/"
       },
       "calendar": {
         "name": "Gregorian (UTC days, read on TT)",
@@ -100,6 +101,12 @@
         "leap_month": 1,
         "format": "{mday} {month} {year}",
         "about": "Days start at midnight UTC on J2000's day, counted on the universe clock (TT); TT runs about a minute ahead of UTC since 1972 (64.2 s in 2000), so a time within that minute of midnight may read as the next day. Years before 2000 count back with the same leap rule (proleptic Gregorian)."
+      },
+      "builds": {
+        "parts": "builds/parts.json",
+        "assemblies": [
+          "builds/iss.json"
+        ]
       }
     }
   }

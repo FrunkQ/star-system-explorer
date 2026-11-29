@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, budgets, buildLayout, driveFacts, freePoints, fromLayout, designShip, readPropellants, readTankWalls, shipViews, startBuilder, wallKey, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, type Assembly, budgets, buildLayout, driveFacts, freePoints, fromLayout, designShip, readPropellants, readTankWalls, shipViews, startBuilder, wallKey, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
   import { eraOf, paletteByUse, sayNumber, shipRecordOf, verdictWords, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -48,12 +48,54 @@
     void Promise.all([read(SHIPS_PACK), read(PARTS_PACK)])
       .then(([s, p]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, { provides: { other: { palette: PartsPalette; examples?: Example[]; sources?: Record<string, string> } } }]) => {
         pack = { rules: s.provides.other.ship_design, styles: s.provides.other.ship_styles };
-        palette = p.provides.other.palette;
+        palette = withHeld(p.provides.other.palette);
         partSources = p.provides.other.sources ?? {};
         examples = p.provides.other.examples ?? [];
       })
       .catch((e) => (missing = `The parts could not be read (${e instanceof Error ? e.message : String(e)}).`));
   });
+
+  // Historic craft (track HC): the parts and station assemblies held by packs in the campaign (Sol today, once added),
+  // joined to the palette, and each station opened as it stood on a day, stepped through the days it changed.
+  let assemblies = $state<Assembly[]>([]);
+  function withHeld(pal: PartsPalette): PartsPalette {
+    let held: ReturnType<typeof heldBuilds> = { parts: [], assemblies: [] };
+    try {
+      held = heldBuilds(ctx.session.stack().base);
+    } catch {
+      // No campaign behind this builder (a card off its desk): the base parts alone.
+    }
+    assemblies = held.assemblies;
+    const have = new Set(pal.parts.map((x) => x.id));
+    return { ...pal, parts: [...pal.parts, ...held.parts.filter((x) => !have.has(x.id))] };
+  }
+  let station = $state<{ a: Assembly; days: string[]; i: number } | null>(null);
+  const stationDay = $derived(station ? station.days[station.i]! : "");
+  const stationNews = $derived(station ? assemblySteps(station.a).filter((x) => x.day === stationDay) : []);
+  function openStation(a: Assembly) {
+    const days = [...new Set(assemblySteps(a).map((x) => x.day))];
+    station = { a, days, i: days.length - 1 };
+    push();
+    showStation();
+    reframe++;
+    toast(`${a.name} opened as it stands now. Step back through the days it changed with the slider.`);
+  }
+  function showStation() {
+    if (!station) return;
+    const got = assemblyAt(station.a, stationDay);
+    recipe = got.build;
+    notes = got.notes;
+    opened = `assembly:${station.a.id}`;
+    selected = null;
+    placing = null;
+    const y = Number(stationDay.slice(0, 4));
+    if (y > year) year = y;
+  }
+  /** An element's name in words: its part's, so "Destiny laboratory joined". */
+  const nameOf = (k: string) => {
+    const e = station?.a.elements.find((x) => x.key === k);
+    return (e && palette?.parts.find((x) => x.id === e.part)?.name) ?? k;
+  };
 
   // Example ships assembled from parts (the parts pack's, as the mock-up's): each is only a recipe, opened as it is.
   type Example = { id: string; name: string; about: string; year?: number; build: BuildRecipe };
@@ -586,7 +628,8 @@
       <label class="namefield"><span class="lbl">Name</span><input value={recipe.name} maxlength="40" aria-label="Ship name" oninput={(e) => (recipe = { ...recipe, name: e.currentTarget.value })} data-name /></label>
       <label class="era"><span class="lbl">Parts from</span><input type="range" min="1940" max="2250" step="1" bind:value={year} aria-label="Parts flown by this year" data-year /><b data-year-out>{year}</b>{#if year > NOW}<span class="tag">predicted parts</span>{/if}</label>
       <div class="grow"></div>
-      {#if (catalogue.length || examples.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
+      {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
+      {#if (catalogue.length || examples.length || assemblies.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
       {#if onkeep}<button type="button" class="btn" onclick={() => onkeep?.($state.snapshot(recipe) as BuildRecipe)} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
@@ -735,6 +778,8 @@
           <div class="ships">
             {#if examples.length}<span class="lbl">Assembled from parts</span>{/if}
             {#each examples as e (e.id)}<button type="button" onclick={() => ((pop = null), openExample(e))} data-example-ship={e.id}><b>{e.name}</b><span>{e.about}{e.year !== undefined ? ` · ${e.year}` : ""}</span></button>{/each}
+            {#if assemblies.length}<span class="lbl">From the history of spaceflight</span>{/if}
+            {#each assemblies as a (a.id)}<button type="button" onclick={() => ((pop = null), openStation(a))} data-assembly={a.id}><b>{a.name}</b><span>built piece by piece, {a.elements.length} pieces; step through the days it grew</span></button>{/each}
             {#if catalogue.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
             {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
             <button type="button" onclick={() => ((pop = null), onopen?.(""))} data-catalogue-ship=""><b>Nothing</b><span>a blank build</span></button>
