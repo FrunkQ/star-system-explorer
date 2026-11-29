@@ -48,7 +48,8 @@ test("the drive is the year's best with thrust, exhaust, mass and a storable fue
   assert.deepEqual(fuels["hydrogen-oxygen"]?.slice().sort(), ["h2", "o2"]);
   const drives = brokerDrives(PALETTE, fuels);
   assert.equal(driveFor(drives, 1960), null, "nothing before the J-2 has every figure");
-  assert.equal(driveFor(drives, 1975)?.part.id, "engine-j-2");
+  assert.equal(driveFor(drives, 1970)?.part.id, "engine-j-2");
+  assert.equal(driveFor(drives, 1975)?.part.id, "engine-rl10a-3", "the RL10A-3 (1974) has the faster exhaust");
   assert.equal(driveFor(drives, 1990)?.part.id, "engine-ssme");
   assert.equal(driveFor(drives, 1975)?.fuel, "hydrogen-oxygen");
   const outs = waysOut(job({ pace: "fast" }), drives).map((o) => o.id);
@@ -86,10 +87,10 @@ test("a drawn-up ship carries the propellant its own ledger's masses need, and e
   assert.ok(Math.abs(L.propellant_t - r.propellant_t) <= 0.005 * r.propellant_t, `tanks ${L.propellant_t} t vs needed ${r.propellant_t} t`);
   assert.ok(r.propellant_t > 10, `${r.propellant_t} t`);
   assert.equal(L.unmassed.length, 0, `unmassed: ${L.unmassed.join(", ")}`);
-  assert.ok(r.recipe.parts.some((b) => b.part === "engine-j-2"));
+  assert.ok(r.recipe.parts.some((b) => b.part === "engine-rl10a-3"));
   assert.ok(r.recipe.parts.some((b) => b.part.startsWith("pod-")), "cargo room drawn");
   // The push at the start is at least the cheap way's tenth of a g.
-  const thrust = r.recipe.parts.filter((b) => b.part === "engine-j-2").length * 1.023e6;
+  const thrust = r.recipe.parts.filter((b) => b.part === "engine-rl10a-3").length * 65600;
   assert.ok(thrust / (r.start_t * 1e3 * 9.80665) >= PALETTE.broker!.start_g.cheap - 1e-9);
 });
 
@@ -109,6 +110,6 @@ test("a 100,000 t hauler on 1975 engines needs more of them than fit round her s
   const r = await drawUp(job({ cargo_t: 100000, loaded: "back" }), PALETTE, RULES, PALETTE.broker!, drives, store, d);
   assert.equal(r.ok, false);
   if (r.ok) return;
-  assert.match(r.why, /would need \d+ J-2 engines .* only 12 fit round her stern/);
+  assert.match(r.why, /would need \d+ RL10A-3 engines .* only 22 fit round her stern/);
   assert.ok(r.outs.length >= 2);
 });
