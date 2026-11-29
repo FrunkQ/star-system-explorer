@@ -16,7 +16,7 @@ A white dwarf now has atmosphere facts at any date of its cooling, worked from i
 
 ## Where
 
-`packs/base-physics/formulas/remnant.json` (five blocks), `crates/sse-atoms/src/remnant.rs` (their Rust copies, held by `remnant_blocks_match_their_sums`, and the sheet rows used), `crates/sse-time/src/white_dwarf.rs` (the reader and `WhiteDwarfSettings`, shipped in `packs/base-time` `time.white_dwarf`; `shipped_pack_matches_the_defaults` holds pack and default together), `crates/sse-formation/src/spectral.rs` (`white_dwarf_class`), the kernel op in `protocol.rs`, `lib.rs`, `systems.rs`.
+`packs/base-physics/formulas/remnant.json` (five blocks), `crates/sse-atoms/src/remnant.rs` (the sheet rows used; no Rust copies of the blocks: the reader runs them through `sse_physics::run`, so an edit to a block reaches it, Alex's 29 Nov ruling that no new block ships with a Rust copy), `crates/sse-time/src/white_dwarf.rs` (the reader and `WhiteDwarfSettings`, shipped in `packs/base-time` `time.white_dwarf`; `shipped_pack_matches_the_defaults` holds pack and default together), `crates/sse-formation/src/spectral.rs` (`white_dwarf_class`), the kernel op in `protocol.rs`, `lib.rs`, `systems.rs`.
 
 ## Goldens
 

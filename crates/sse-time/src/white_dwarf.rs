@@ -264,6 +264,11 @@ pub struct WhiteDwarfRead {
     pub blocks: Vec<&'static str>,
 }
 
+/// One block in force (`sse_physics::run`), so an edit to it reaches this read.
+fn block(id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
+    sse_physics::run(id, inputs)
+}
+
 /// Linear in temperature between rows (hottest first), held at the ends.
 fn lerp(rows: &[Row], t: f64) -> f64 {
     let n = rows.len();
@@ -321,7 +326,7 @@ pub fn read(
     );
     let phase = draws.unit(0);
     let mwd = line.remnant_mass * M_SUN;
-    let thick = m::log10(rb::hydrogen_layer(mwd, rb::HYDROGEN_LAYER) / mwd);
+    let thick = m::log10(block("sse.remnant.hydrogen_layer", &[mwd])?[0] / mwd);
     let late = phase > 1.0 - s.late_pulse_share;
     let log_q = if late {
         let depth = (phase - (1.0 - s.late_pulse_share)) / s.late_pulse_share;
@@ -380,7 +385,7 @@ pub fn read(
         let tau = m::exp(m::ln(10.0) * log_tau_yr) * JULIAN_YEAR;
         let rubble = match (&input.belt, onset) {
             (Some(b), Some(on)) => {
-                rb::debris_supply(b.mass_me * M_EARTH, (age - on) * MYR, rb::DEBRIS_SUPPLY)
+                block("sse.remnant.debris_supply", &[b.mass_me * M_EARTH, (age - on) * MYR])?[0]
             }
             _ => 0.0,
         };
@@ -389,7 +394,7 @@ pub fn read(
         let per_atom = |x: f64, a: f64| m::log10((x / a) / (1.0 / a_gas)).max(-99.0);
         if rubble > 0.0 {
             for (el, share, a) in rb::debris_elements() {
-                let x = rb::settled_trace(rubble * share, tau, mixed);
+                let x = block("sse.remnant.settled_trace", &[rubble * share, tau, mixed])?[0];
                 if x > 0.0 {
                     taken += x;
                     traces.push(Trace {
@@ -403,7 +408,7 @@ pub fn read(
         }
         let mut carbon_seen = false;
         if !hydrogen {
-            let c = rb::carbon_dredge(t, rb::CARBON_DREDGE);
+            let c = block("sse.remnant.carbon_dredge", &[t])?[0];
             if c > 0.0 {
                 let x = c * rb::CARBON_WEIGHT / a_gas;
                 taken += x;
@@ -434,7 +439,8 @@ pub fn read(
         let mut gases = BTreeMap::new();
         gases.insert(if hydrogen { "h" } else { "he" }, (1.0 - taken).max(0.0));
         let kappa = m::exp(m::ln(10.0) * lerp(opacity, t));
-        let (p, rho) = rb::photosphere(g, kappa, t, rb::particle_mass(a_gas));
+        let ph = block("sse.remnant.photosphere", &[g, kappa, t, rb::particle_mass(a_gas)])?;
+        let (p, rho) = (ph[0], ph[1]);
         let cls = white_dwarf_class(
             t,
             &WhiteDwarfSurface {

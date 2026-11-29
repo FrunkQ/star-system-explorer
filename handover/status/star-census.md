@@ -17,6 +17,8 @@ Rules this track keeps: physics in formula blocks with sources; published tables
 | B3e facts on the star's row: the white dwarf's atmosphere facts and the neutron star's spin and field on `star.*` and `atmosphere.*` so every reader (class atlas, Data sheet, light) sees them; the class atlas gains DA to DZ and pulsar kinds | after B3a and B3c; moves core lines | B3a, B3c; the core lane |
 | B3f stellar black hole spin from the collapse and from feeding (XO7's spin) | later | B3c |
 
+Ruled 29 Nov (Alex, 21:03 and 21:15): the white dwarf surface processes run only on white dwarfs (switched on by the life line's degenerate remnant phase, a physical state, not the class), since on other stars they make no visible difference; the photosphere, settling and rubble blocks would already work on any star if a real need appears. In the end every white dwarf piece is to live in general equation blocks with no private Rust, shippable as a pack that can be removed, so the Orac demo (no rush) can rebuild it from the paper with ours kept as the answer. Keep new white dwarf pieces easy to lift into such a pack.
+
 Already built by other tracks, so not B3's: supernova and nova events (BX2 part 2 kicks, BX4 novae, type Ia and X-ray binaries, TF1 and TF2 galaxy events). Nebulae round remnants are track O (`read_nebulae`).
 
 ## B2, B4, B5, B6 (no owner)

@@ -1016,6 +1016,7 @@ dependencies = [
  "sse-flow",
  "sse-formation",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]
