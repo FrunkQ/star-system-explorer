@@ -858,6 +858,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         planets,
         debris: None,
         sources: "facts of the open universe".into(),
+        seed: None,
     })
 }
 

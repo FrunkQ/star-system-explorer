@@ -232,7 +232,7 @@ pub struct PairLine {
 
 const G_AU: f64 = 4.0 * m::PI * m::PI; // au³ per solar mass per year², by Kepler's law in these units
 
-fn msun_kg() -> f64 {
+pub(crate) fn msun_kg() -> f64 {
     GM_SUN / G
 }
 fn rsun_au() -> f64 {
@@ -240,7 +240,7 @@ fn rsun_au() -> f64 {
 }
 
 /// BX2: a line ending in a neutron star or black hole ends in a collapse.
-fn collapses(p: Phase) -> bool {
+pub(crate) fn collapses(p: Phase) -> bool {
     matches!(p, Phase::NeutronStar | Phase::BlackHole)
 }
 
@@ -537,20 +537,21 @@ fn fill(d: &Star, acc: &Star, t: f64, peri: f64) -> f64 {
 
 /// BX2: the draws for one body's death or jump, keyed by its address.
 fn kick_draws(seed: &Seed, address: &str) -> Draws {
+    draws_on(seed, address, "time.pair.kick.v1")
+}
+
+/// BX2: the draws for one body on a named stream, keyed by its address.
+pub(crate) fn draws_on(seed: &Seed, address: &str, stream: &str) -> Draws {
     let at = address
         .parse::<Address>()
         .unwrap_or_else(|_| Address::universe("pair").expect("a valid address"));
-    Draws::new(
-        *seed,
-        at,
-        Stream::new("time.pair.kick.v1").expect("a valid stream"),
-    )
+    Draws::new(*seed, at, Stream::new(stream).expect("a valid stream"))
 }
 
 /// BX2: where a body is on an orbit of `a_au` and `e` round `m_msun` at the
 /// mean anomaly `turn` (a share of the orbit): the distance (m) and the
 /// relative speed across and along the line between them (m/s).
-fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64) {
+pub(crate) fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64) {
     let mean = 2.0 * m::PI * turn;
     let mut ea = if e > 0.8 { m::PI } else { mean };
     for _ in 0..50 {
@@ -567,7 +568,7 @@ fn place(a_au: f64, e: f64, m_msun: f64, turn: f64) -> (f64, f64, f64) {
 /// BX2: a kick (m/s, in the orbits' plane and out of it) seen from an orbit
 /// whose line between the two points at `angle` (radians): (along the
 /// motion, outward, out of the plane).
-fn kick_on(k: [f64; 3], angle: f64, sign: f64) -> [f64; 3] {
+pub(crate) fn kick_on(k: [f64; 3], angle: f64, sign: f64) -> [f64; 3] {
     let (c, sn) = (m::cos(angle), m::sin(angle));
     [
         sign * (-k[0] * sn + k[1] * c),
