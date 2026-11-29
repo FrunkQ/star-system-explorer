@@ -171,7 +171,7 @@ try {
     await b.locator("[data-draw-up]").click();
     await Promise.race([b.locator("[data-broker-said]").waitFor({ timeout: 60000 }), b.locator("[data-broker-no]").waitFor({ timeout: 60000 }).then(async () => assert.fail(await b.locator("[data-broker-no]").innerText()))]);
     await b.locator("[data-broker-verdict] li").first().waitFor({ timeout: 30000 });
-    assert.match(await b.locator("[data-broker-said]").innerText(), /J-2/);
+    assert.match(await b.locator("[data-broker-said]").innerText(), /RL10A-3/);
     assert.ok(Number(await model.getAttribute("data-parts")) >= 5, "she is drawn from parts");
     assert.ok(!(await b.locator("[data-what-can-it-do]").isDisabled()), "every part of hers has a mass");
     await gm.waitForTimeout(1200);
