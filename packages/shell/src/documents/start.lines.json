@@ -241,7 +241,8 @@
    "headline": "Ten billion years on one slider.",
    "sentence": "Age the Sun and watch what happens to Earth.",
    "opens": {
-    "door": "sol"
+    "door": "sol",
+    "then": "ahead"
    },
    "weight": "common",
    "needs": [
@@ -473,7 +474,8 @@
    "verb": "Age the Sun",
    "hint": "Ten billion years on one slider",
    "opens": {
-    "door": "sol"
+    "door": "sol",
+    "then": "ahead"
    },
    "needs": [
     "sol"
