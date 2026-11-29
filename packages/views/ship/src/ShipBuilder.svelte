@@ -178,7 +178,7 @@
   let placing = $state<string | null>(null);
   let sym = $state(1);
   let hover = $state<number | null>(null);
-  let tab = $state<"part" | "tree" | "paint">("part");
+  let tab = $state<"part" | "tree" | "fit" | "paint">("part");
   let viewStyle = $state<"flat" | "3d" | "wire">("3d");
   let cut = $state(false);
   let seen = $state<"above" | "tilted" | "edge" | "free">("tilted");
@@ -242,6 +242,22 @@
     void shipRecordOf(ctx.session, id).then((r) => planId === id && (planShip = r.ok ? (r.ship as unknown as DesignShip) : null));
   });
   const bars = $derived(planShip && layout && pack ? budgets({ ...planShip, ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) }, layout.totals, fuels, pack.rules) : []);
+
+  // --- fit-out (Alex 29 Nov 02:17: couches, sensors, shields and weapons are fitted on the designer) ---
+  const seats = $derived(Object.values(recipe.fittings ?? {}).reduce((a, n) => a + n, 0) - (recipe.fittings?.berth ?? 0));
+  const sensors = $derived((layout?.placed ?? []).filter((q) => q.part.kind === "dish"));
+  function setShield(g: number) {
+    recipe = { ...recipe, shield_g_cm2: g > 0 ? g : undefined };
+  }
+  function setFitting(id: string, n: number) {
+    const f = { ...(recipe.fittings ?? {}) };
+    if (n > 0) f[id] = Math.round(n);
+    else delete f[id];
+    recipe = { ...recipe, fittings: Object.keys(f).length ? f : undefined };
+  }
+  function setCrew(n: number) {
+    recipe = { ...recipe, crew: n > 0 ? Math.round(n) : undefined };
+  }
 
   // --- editing, with undo ---
   let undo: string[] = [];
@@ -840,6 +856,7 @@
         <div class="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "part"} onclick={() => (tab = "part")} data-tab="part">Selected</button>
           <button type="button" role="tab" aria-selected={tab === "tree"} onclick={() => (tab = "tree")} data-tab="tree">Build tree</button>
+          <button type="button" role="tab" aria-selected={tab === "fit"} onclick={() => (tab = "fit")} data-tab="fit">Fit out</button>
           <button type="button" role="tab" aria-selected={tab === "paint"} onclick={() => (tab = "paint")} data-tab="paint">Paint and name</button>
           <button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button>
         </div>
@@ -886,6 +903,31 @@
               <button type="button" class:sel={groupOf(selected).includes(r.key)} style="padding-left: {4 + r.depth * 12}px" onclick={() => ((selected = r.key), (tab = "part"))}><span>{r.name}</span><span class="pl">{r.where}</span></button>
             {:else}<p class="note">Nothing yet.</p>{/each}
           </div></div>
+        {:else if tab === "fit"}
+          <div class="sect" data-fit-crew>
+            <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>
+            <span class="lbl">Crew fittings</span>
+            {#each palette?.fittings ?? [] as f (f.id)}
+              <div class="row fitrow"><label for="b-fit-{f.id}" title={f.does}>{f.name}</label><input id="b-fit-{f.id}" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.fittings?.[f.id] ?? 0} onfocus={push} oninput={(e) => setFitting(f.id, +e.currentTarget.value)} data-fitting={f.id} /></div>
+              {#if f.g_said && (recipe.fittings?.[f.id] ?? 0) > 0}<p class="note">{f.name}: {f.g_said}.</p>{/if}
+            {/each}
+            {#if (recipe.crew ?? 0) > seats}<p class="note" data-fit-short>{(recipe.crew ?? 0) - seats} of the crew {(recipe.crew ?? 0) - seats === 1 ? "has" : "have"} no seat or couch for a burn. Allowed: the flight says what a hard push does to them.</p>{/if}
+            <p class="note">What each lets a person take is read by the crew limits on the flight (still to come); fittings carry no mass until one is cited.</p>
+          </div>
+          <div class="sect" data-fit-shield>
+            <div class="row"><label for="b-shield">Shielding</label><input id="b-shield" type="range" min="0" max="50" step="0.5" value={recipe.shield_g_cm2 ?? 0} onpointerdown={push} oninput={(e) => setShield(+e.currentTarget.value)} data-shield /><output>{sayNumber(recipe.shield_g_cm2 ?? 0, 3, { upTo: 1 })} g/cm²</output></div>
+            <p class="note" data-shield-said>{layout?.totals.shield_said || "Radiation shielding round the crew rooms, as aluminium-equivalent grams per square centimetre. Its mass is that times the rooms' outer shell; the route planner reads it for the dose on the way."}</p>
+          </div>
+          <div class="sect" data-fit-sensors>
+            <span class="lbl">Sensors and comms</span>
+            {#each sensors as q (q.key)}
+              <p class="note">{q.part.name}{q.part.figures.aperture_m ? `, ${sayNumber(q.part.figures.aperture_m.v, 3, { decimals: 2 })} m across` : ""}</p>
+            {:else}<p class="note">None fitted: clip a dish on the hull from the parts list (Sensors and comms).</p>{/each}
+          </div>
+          <div class="sect" data-fit-weapons>
+            <span class="lbl">Weapons</span>
+            <p class="note">The base parts carry no weapons yet. A weapon will be a part with its beam, burst or projectile figures, and the chart draws its range rings from them.</p>
+          </div>
         {:else}
           <div class="sect">
             <label class="lbl" for="b-name">Name</label>
@@ -1003,7 +1045,7 @@
                   <ul class="verdicts" data-broker-verdict>{#each brokerWorlds as w (w.body)}<li>{landingWords(w)}</li>{/each}</ul>
                 {:else if brokerAskFailed}<p class="note">{brokerAskFailed}</p>{:else}<p class="note">Asking the physics about landing...</p>{/if}
                 {#if d.notes.length}<ul class="notes">{#each d.notes as w, i (i)}<li>{w}</li>{/each}</ul>{/if}
-                <p class="note">Travel on the clock is not built yet, so these are the planner's courses, not a flight. Landing legs, shields, dishes and power are fit-out: add them on the builder, and ask "What can it do?" again.</p>
+                <p class="note">Travel on the clock is not built yet, so these are the planner's courses, not a flight. Landing legs, a heat shield, dishes and power clip on from the parts list; couches and radiation shielding are on the Fit out tab. Then ask "What can it do?" again.</p>
               </div>
               <label class="namefield ask"><span>"What will you call her?"</span><input class="inp" value={recipe.name} maxlength="40" aria-label="Her name" oninput={(e) => (recipe = { ...recipe, name: e.currentTarget.value })} data-broker-ship-name /></label>
             {:else}
@@ -1125,6 +1167,8 @@
   .sect { padding: 10px 12px 12px; border-bottom: 1px solid var(--b-line); display: grid; gap: 8px; }
   .sect:last-child { border-bottom: 0; }
   .row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; }
+  .row.fitrow { grid-template-columns: 1fr 6em; }
+  .row.fitrow label { text-transform: none; }
   .row label { color: var(--b-muted); font-size: 12px; }
   .row input[type="range"] { width: 100%; accent-color: var(--b-accent); }
   .row output { font-family: var(--b-mono); font-size: 11.5px; min-width: 4.5em; text-align: right; }

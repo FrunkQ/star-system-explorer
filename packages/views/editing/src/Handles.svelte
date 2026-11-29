@@ -39,6 +39,9 @@
   // The kernel's facts and results for every body of this system, reread after each change.
   let facts = $state.raw<Record<string, Record<string, Json>>>({});
   let surfaces = $state.raw<unknown>(null);
+  // While the read is out (it can wait seconds behind a system's surface reads), an empty figure is "reading…", not
+  // "not set": the body has the value, the strip just has not been told it yet.
+  let reading = $state(false);
   // On a what-if, the branch's own line (kernel BC1): the exact figures and results there, nothing committed (ED1 part 3).
   const branchId = $derived(ws.branch?.id);
   $effect(() => {
@@ -48,8 +51,11 @@
     void (b ? ws.branch?.edits.length : 0);
     if (!sys || scene.fixture) return;
     let live = true;
+    reading = true;
     void ctx.session.resolvedSystem(sys, undefined, b).then((r) => {
-      if (!live || !r.ok) return;
+      if (!live) return;
+      reading = false;
+      if (!r.ok) return;
       facts = r.result.facts as Record<string, Record<string, Json>>;
       surfaces = (r.result as { surfaces?: unknown }).surfaces ?? null;
     });
@@ -266,7 +272,7 @@
         }}
       >
         <span class="label">{depth === "curious" ? h.names.curious : h.names.science}</span>
-        <span class="value">{#if built}{built}{:else if fig}{fig.main.text}{#if fig.also}, {fig.also.text}{/if}{:else if waits}soon{:else}not set{/if}</span>
+        <span class="value">{#if built}{built}{:else if fig}{fig.main.text}{#if fig.also}, {fig.also.text}{/if}{:else if waits}soon{:else if reading && !Object.keys(mine).length}reading…{:else}not set{/if}</span>
       </button>
     {/each}
     <!-- Typing every input in from a source is setting a game up: Build's. -->

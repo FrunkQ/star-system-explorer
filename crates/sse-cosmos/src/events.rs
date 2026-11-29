@@ -15,7 +15,7 @@
 //! | core-collapse supernova | the envelope's core-collapse rate per pc^3, in 100 pc cells and 10 Myr bins | harm within the sterilising distance; the remnant bubble passes within `remnant_pc` for `remnant_myr` (fresh metals, Al-26 for a cluster forming there) |
 //! | type Ia supernova | the type Ia rate, as above | as above (iron, no Al-26) |
 //! | neutron-star merger | `nsm_per_ia` x the type Ia rate (both follow a 1/t delay) | a kilonova: an r-process lump, harm as a supernova |
-//! | long gamma-ray burst | the envelope's lethal-burst rate per pc^2, in 1 kpc columns and 100 Myr bins | harmful within `grb_kpc` |
+//! | long gamma-ray burst | the envelope's lethal-burst rate over the beaming fraction per pc^2 (every burst, aimed or not), in 1 kpc columns and 100 Myr bins; each with a jet axis | harmful within `grb_kpc` when the site lies in one of its two jets |
 //! | active nucleus episode | the galaxy's own episodes (G3) | a dose (G4's measure) along the line from the centre |
 //! | close stellar encounter | the envelope's encounter rate at the site, 10 Myr bins | passage distance, speed and the passing star's mass; a comet shower inside `shower_pc` |
 //! | arm crossing | the site's path against the spiral pattern | higher gas, star formation and hazard rates while inside |
@@ -69,6 +69,16 @@ pub struct EventParams {
     /// while the density wave's cos(phase) is above `arm_cos`.
     pub arm_step_myr: f64,
     pub arm_cos: f64,
+    /// A long gamma-ray burst's jets: half-opening angle (degrees) of each of the two
+    /// opposite cones along the dying star's spin axis. A burst harms, and is seen as a
+    /// burst from, only what lies inside a cone (Frail et al. 2001 find a few degrees;
+    /// unverified until the paper search). One angle for every burst: fudge register.
+    #[serde(default = "default_jet_half_angle")]
+    pub grb_jet_half_angle_deg: f64,
+}
+
+fn default_jet_half_angle() -> f64 {
+    5.0
 }
 
 impl EventParams {
@@ -80,6 +90,10 @@ impl EventParams {
             .max(self.grb_bin_myr)
             .max(self.encounter_bin_myr);
         m::floor(t_myr / w) * w
+    }
+    /// The share of all directions both jets of a burst cover: 1 - cos(half angle).
+    pub fn grb_beaming_fraction(&self) -> f64 {
+        1.0 - m::cos(self.grb_jet_half_angle_deg * m::PI / 180.0)
     }
 }
 
@@ -99,6 +113,7 @@ impl Default for EventParams {
             shower_pc: 0.05,
             arm_step_myr: 1.0,
             arm_cos: 0.5,
+            grb_jet_half_angle_deg: default_jet_half_angle(),
         }
     }
 }
@@ -153,6 +168,32 @@ pub struct GalaxyEvent {
     pub id: String,
     pub t_myr: f64,
     pub grid_pc: [f64; 3],
+    /// A beamed event's jet axis (a unit vector in the event grid; the jets run both
+    /// ways along it). Drawn from the event's own key, so it points the same way for
+    /// everyone; star spins in a galaxy point every way, not along the disc's spin.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jet_axis: Option<[f64; 3]>,
+}
+
+impl GalaxyEvent {
+    /// Whether a point (grid pc) lies inside one of this event's jets: always false for
+    /// an event without jets.
+    pub fn aimed_at(&self, p: &EventParams, x: [f64; 3]) -> bool {
+        let Some(a) = self.jet_axis else {
+            return false;
+        };
+        let v = [
+            x[0] - self.grid_pc[0],
+            x[1] - self.grid_pc[1],
+            x[2] - self.grid_pc[2],
+        ];
+        let d = m::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        if d <= 0.0 {
+            return true;
+        }
+        let c = (v[0] * a[0] + v[1] * a[1] + v[2] * a[2]).abs() / d;
+        c >= m::cos(p.grb_jet_half_angle_deg * m::PI / 180.0)
+    }
 }
 
 /// An event as one site feels it.
@@ -313,6 +354,7 @@ impl Events<'_> {
                         (cell[1] as f64 + d.unit(i(2))) * c,
                         (cell[2] as f64 + d.unit(i(3))) * c,
                     ],
+                    jet_axis: None,
                 });
             }
         }
@@ -326,8 +368,13 @@ impl Events<'_> {
         let g = [(col[0] as f64 + 0.5) * c, (col[1] as f64 + 0.5) * c, 0.0];
         let l = self.env.local(self.place(g, t), &self.green);
         let reach = self.env.params.grb_kpc * 1000.0;
-        // The envelope gives bursts per Gyr within grb_kpc; per unit area that is / (pi R^2).
-        l.grb_per_gyr / (m::PI * reach * reach) * c * c * b / 1000.0
+        // The envelope gives the lethal bursts per Gyr within grb_kpc: those whose jets
+        // reach a site there, which is every burst's share of directions, the beaming
+        // fraction. Every burst is drawn here, aimed or not, so the count is that rate
+        // over the fraction; the cone test in `exposure` picks out the hits again. Per
+        // unit area that is / (pi R^2).
+        l.grb_per_gyr / self.params.grb_beaming_fraction() / (m::PI * reach * reach) * c * c * b
+            / 1000.0
     }
 
     /// The gamma-ray bursts in one column and bin, near the mid-plane (gas scale height).
@@ -348,6 +395,10 @@ impl Events<'_> {
             .map(|j| {
                 let i = |q: u64| (bi << 24) | (j * 8 + q);
                 let side = if d.unit(i(3)) < 0.5 { -1.0 } else { 1.0 };
+                // An isotropic axis: cos(polar angle) uniform in [-1, 1], azimuth uniform.
+                let cz = 2.0 * d.unit(i(5)) - 1.0;
+                let sz = m::sqrt((1.0 - cz * cz).max(0.0));
+                let az = 2.0 * m::PI * d.unit(i(6));
                 GalaxyEvent {
                     kind: Kind::GammaRayBurst,
                     id: format!("{name}/{bin}/{j}"),
@@ -357,6 +408,7 @@ impl Events<'_> {
                         (col[1] as f64 + d.unit(i(2))) * c,
                         -side * h * m::ln(1.0 - d.unit(i(4))),
                     ],
+                    jet_axis: Some([sz * m::cos(az), sz * m::sin(az), cz]),
                 }
             })
             .collect())
@@ -379,6 +431,7 @@ impl Events<'_> {
                     id: format!("merger/{i}"),
                     t_myr: mg.t_gyr * 1000.0,
                     grid_pc: [0.0; 3],
+                    jet_axis: None,
                 });
             }
         }
@@ -394,6 +447,7 @@ impl Events<'_> {
                     id: format!("edit/{i}"),
                     t_myr: t * 1000.0,
                     grid_pc: [0.0; 3],
+                    jet_axis: None,
                 });
             }
         }
@@ -404,6 +458,7 @@ impl Events<'_> {
                     id: format!("nucleus/{i}"),
                     t_myr: t * 1000.0,
                     grid_pc: [0.0; 3],
+                    jet_axis: None,
                 });
             }
         }
@@ -514,8 +569,10 @@ impl Events<'_> {
                         if !gseen.insert(ev.id.clone()) {
                             continue;
                         }
-                        let d = dist(self.site_at(&site.path, ev.t_myr), ev.grid_pc);
-                        if d > grb {
+                        let at_site = self.site_at(&site.path, ev.t_myr);
+                        let d = dist(at_site, ev.grid_pc);
+                        // Only a burst whose jets point at the site reaches it.
+                        if d > grb || !ev.aimed_at(p, at_site) {
                             continue;
                         }
                         let at = ev.t_myr + d / C_PC_MYR;
@@ -531,7 +588,7 @@ impl Events<'_> {
                             shower: false,
                             dose: 0.0,
                             passage: None,
-                            why: format!("a dying massive star beams a gamma-ray burst across the site from {:.2} kpc; it strips ozone and sterilises surfaces facing it", d / 1000.0),
+                            why: format!("a dying massive star {:.2} kpc away fires a gamma-ray burst along its spin axis, and its jet points straight at the site; it strips ozone and sterilises surfaces facing it", d / 1000.0),
                         };
                         if keep(&h) {
                             hits.push(h);

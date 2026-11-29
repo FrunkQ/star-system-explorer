@@ -304,6 +304,8 @@
      [0.0, "red"]
     ],
     "pollution_delay_myr": 100.0,
+    "kick_sigma_kms": 265.0,
+    "kick_reference_msun": 1.4,
     "sources": {
      "reimers_eta": "Reimers 1975; eta near 0.5 fits the red giant branch mass loss implied by horizontal branch stars in globular clusters (McDonald and Zijlstra 2015 give 0.477)",
      "window_hill": "2 sqrt(3) mutual Hill radii: Gladman 1993's stability limit for two planets on circular orbits",
@@ -312,7 +314,9 @@
      "horizon_myr": "Laskar 1989 and 1994: the inner Solar System's Lyapunov time is about 5 Myr, so individual orbits are unpredictable beyond some tens of Myr",
      "runaway_greenhouse_flux": "Kopparapu et al. 2014 (ApJL 787, L29, table 1): runaway greenhouse at 1.107 times Earth's insolation for an Earth-mass planet round a Sun-like star (the 2013 paper's 1.06 was corrected there); 1.1 used as the point oceans are lost (Wolf and Toon 2015 find a stable moist state up to about 1.1)",
      "colours": "blackbody colour names by effective temperature (pack data, change freely)",
-     "pollution_delay_myr": "Mustill et al. 2018 and Veras 2016: scattering onto white dwarfs begins within about 100 Myr of the planetary nebula and continues for Gyr"
+     "pollution_delay_myr": "Mustill et al. 2018 and Veras 2016: scattering onto white dwarfs begins within about 100 Myr of the planetary nebula and continues for Gyr",
+     "kick_sigma_kms": "Hobbs et al. 2005 (MNRAS 360, 974): newborn neutron stars are kicked with a Maxwellian spread of 265 km/s in each direction",
+     "kick_reference_msun": "a black hole's kick is the neutron star's spread times this mass over its own (the same momentum; a stand-in for fallback, as in the pair stepper)"
     }
    }
   }

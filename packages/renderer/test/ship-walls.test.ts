@@ -46,12 +46,23 @@ test("a 4 m tank's wall comes from its cited pressure and factors and the sheet'
 });
 
 test("an engine with a cited dry mass counts it; a part with none still needs one", () => {
-  const r: BuildRecipe = { format: "sse.build/1", name: "pair", parts: [{ key: "e", part: "engine-j-2" }, { key: "l", part: "landing-leg", on: "e", place: "hull", along: 0.5, clock_deg: 90 }] };
+  const r: BuildRecipe = { format: "sse.build/1", name: "pair", parts: [{ key: "e", part: "engine-j-2" }, { key: "s", part: "heat-shield", on: "e", place: "front" }] };
   const { placed } = placeBuild(r, PALETTE);
   const t = buildTotals(r, placed, {}, {}, PALETTE.mass_by_kind);
   assert.ok(Math.abs(t.dry_t - 1.438) < 1e-9, `J-2 ${t.dry_t} t`);
   assert.match(t.mass_from.e!, /^1\.4 t, dry mass from wiki-engines/);
-  assert.deepEqual(t.unmassed, [placed[1]!.part.name], "legs have no kind row, so they still need a mass");
+  assert.deepEqual(t.unmassed, [placed[1]!.part.name], "shields have no kind row, so they still need a mass");
+});
+
+test("a landing leg weighs one Apollo lunar module leg; a dish weighs Voyager's by the disc of its aperture", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "lander", parts: [{ key: "h", part: "habitat-4m" }, { key: "l", part: "landing-leg", on: "h", place: "hull", along: 0.1, clock_deg: 90 }, { key: "d", part: "dish-voyager-2", on: "h", place: "hull", along: 0.5, clock_deg: 270 }, { key: "e", part: "engine-rl10a-3", on: "h", place: "behind" }] };
+  const { placed } = placeBuild(r, PALETTE);
+  const t = buildTotals(r, placed, {}, {}, PALETTE.mass_by_kind);
+  assert.deepEqual(t.unmassed, []);
+  // 486.5 lb over four legs is 55.2 kg; Voyager's 50.9 kg of dish structure is its own dish's mass exactly; the RL10A-3C is 131 kg.
+  assert.match(t.mass_from.l!, /^55 kg, mass from nasa-tnd6850/);
+  assert.match(t.mass_from.d!, /^51 kg, by its kind: Voyager's high-gain antenna/);
+  assert.match(t.mass_from.e!, /^131 kg, dry mass from wiki-rl10/);
 });
 
 test("a generic part with no mass of its own weighs as its kind's cited row says, by its own figure", () => {
