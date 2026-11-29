@@ -4796,6 +4796,152 @@
       ]
      },
      {
+      "id": "laser-turret",
+      "name": "laser turret",
+      "kind": "weapon",
+      "alone": false,
+      "figures": {
+       "beam_power_w": {
+        "v": 1000000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a starting value for play"
+       },
+       "aperture_m": {
+        "v": 1.0,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "its mirror's diameter"
+       },
+       "wavelength_m": {
+        "v": 1.064e-06,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the neodymium laser line"
+       },
+       "efficiency": {
+        "v": 0.3,
+        "unit": "",
+        "src": "authored",
+        "mark": "authored",
+        "why": "light out over electricity in; the rest is heat"
+       }
+      },
+      "weapon": {
+       "kind": "beam",
+       "beam_power_w": 1000000.0,
+       "wavelength_m": 1.064e-06,
+       "aperture_m": 1.0,
+       "efficiency": 0.3
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.0,
+         0,
+         -0.5
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.0,
+       "radius_m": 0.5
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics, laser and the power it draws"
+      ]
+     },
+     {
+      "id": "coilgun",
+      "name": "coilgun",
+      "kind": "weapon",
+      "alone": false,
+      "figures": {
+       "slug_kg": {
+        "v": 1.0,
+        "unit": "kg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a starting value for play"
+       },
+       "muzzle_m_s": {
+        "v": 3000.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a starting value for play"
+       },
+       "face_m2": {
+        "v": 0.01,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the slug's face, 10 cm square"
+       }
+      },
+      "weapon": {
+       "kind": "projectile",
+       "mass_kg": 1.0,
+       "muzzle_m_s": 3000.0,
+       "face_m2": 0.01
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.0,
+         0,
+         -0.3
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 0.3
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its coils, capacitors and the power it draws"
+      ]
+     },
+     {
       "id": "crew-capsule",
       "name": "crew capsule",
       "kind": "habitat",
@@ -5743,6 +5889,12 @@
       "does": "a bunk for the long coast; no help under a hard push"
      }
     ],
+    "weapon_target": {
+     "material": "aluminium",
+     "thickness_m": 0.003,
+     "src": "authored",
+     "why": "a ship the size of this one, pushing as hard, under 3 mm of aluminium (the sheet gives pure aluminium every heat it takes to burn through; the tank wall alloy has only its strength and density)"
+    },
     "credits": [
      "GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0 (stage and engine figures, launch dates), via the Sol today pack (store-packs/sol-today/parts.json, catalogue.json).",
      "NASA Space Science Data Coordinated Archive and each craft's own source as the Sol today pack's craft.json names it (store-packs/sol-today/craft.json)."
