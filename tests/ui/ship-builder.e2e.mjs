@@ -158,6 +158,34 @@ try {
     await shot("cutaway");
     await b.locator("[data-cutaway]").click();
 
+    // The ship broker (CM16 part 1): the sentence and three choices draw a ship up from parts, the planner's push and the
+    // rocket equation over the builder's own masses, then the physics says where she can land. Past what the year's
+    // engines can do, it says why and offers ways out, never a refusal.
+    await b.locator("[data-broker]").click();
+    await b.locator("[data-broker-sentence]").waitFor();
+    await b.locator("[data-job-cargo]").fill("20");
+    await b.locator("[data-job-crew]").fill("3");
+    await b.locator("[data-job-from]").selectOption({ label: "Earth" });
+    await b.locator("[data-job-to]").selectOption({ label: "Mars" });
+    await b.locator("[data-job-year]").fill("1975");
+    await b.locator("[data-draw-up]").click();
+    await Promise.race([b.locator("[data-broker-said]").waitFor({ timeout: 60000 }), b.locator("[data-broker-no]").waitFor({ timeout: 60000 }).then(async () => assert.fail(await b.locator("[data-broker-no]").innerText()))]);
+    await b.locator("[data-broker-verdict] li").first().waitFor({ timeout: 30000 });
+    assert.match(await b.locator("[data-broker-said]").innerText(), /J-2/);
+    assert.ok(Number(await model.getAttribute("data-parts")) >= 5, "she is drawn from parts");
+    assert.ok(!(await b.locator("[data-what-can-it-do]").isDisabled()), "every part of hers has a mass");
+    await gm.waitForTimeout(1200);
+    await shot("broker");
+    await b.locator("[data-job-cargo]").fill("100000");
+    await b.locator("[data-draw-up]").click();
+    await b.locator("[data-broker-no]").waitFor({ timeout: 60000 });
+    assert.ok((await b.locator("[data-way-out]").count()) >= 2, "ways out offered");
+    await shot("broker-no");
+    await b.locator("[data-job-cargo]").fill("20");
+    await b.locator("[data-build-myself]").click();
+    await b.locator("[data-budget=tanks]").waitFor({ timeout: 60000 });
+    await shot("broker-budgets");
+
     // Example ships: a blank build, then a part starts it.
     await b.locator("[data-example-ships]").click();
     await b.locator('[data-catalogue-ship=""]').click();

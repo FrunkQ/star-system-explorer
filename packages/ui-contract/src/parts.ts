@@ -148,6 +148,8 @@ export interface PartsPalette {
   mass_by_kind?: KindMass[];
   /** How a truss weighs (CM14d): a share of its cylinder in the strongest structural alloy flown by the build's year. */
   structure?: StructureRule;
+  /** The ship broker's own choices (CM16). */
+  broker?: BrokerRules;
   credits: string[];
 }
 
@@ -159,6 +161,18 @@ export interface StructureRule {
   ref_alloy: string;
   /** Structural alloys by the data sheet's ids, with the year each first flew (none: always). */
   alloys: { id: string; from?: number; why: string; src: string }[];
+}
+
+/** base-parts `palette.broker`: the broker's own choices, authored and said. */
+export interface BrokerRules {
+  /** Push at the start of the first burn, in standard gravities, by pace. */
+  start_g: { fast: number; cheap: number };
+  /** A tank's length over its width before the broker adds another tank behind it. */
+  tank_fineness: number;
+  /** Propellant over dry mass past which the broker calls the sums run away. */
+  runaway_ratio: number;
+  src: string;
+  why: string;
 }
 
 export interface KindMass {

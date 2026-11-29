@@ -116,6 +116,21 @@ STRUCTURE = {
 }
 
 
+# The ship broker (CM16 part 1, Alex 29 Nov 02:04 to 02:26: "Build it for me", a broker drawing the ship up from a plain
+# sentence). Its own choices, authored and said, read by renderer ship-broker.ts: how hard she pushes at the start of
+# the first burn by pace (engines are added until the push is reached), how long a tank grows before another goes
+# behind it, and when the sums are called runaway. Cross-check for the push: the third stage of a Moon rocket
+# leaving Earth orbit, one J-2 (1.023 MN, GCAT) under about 165 t, starts near 0.6 g. Register: F-CM16-broker-choices.
+BROKER = {
+    "start_g": {"cheap": 0.1, "fast": 0.3},
+    "tank_fineness": 3.0,
+    "runaway_ratio": 50.0,
+    "src": "authored",
+    "why": "the broker's own choices: a tenth of a g at the start for the cheap way and three tenths for the fast way "
+           "(a Moon rocket's third stage left Earth orbit near 0.6 g); tanks up to three times as long as they are wide; "
+           "past fifty times her own mass in propellant the sums are called runaway",
+}
+
 # Tank walls (CM14c part 3): what the thin-wall block sse.ship.tank_wall_mass reads besides the room. The design
 # pressure is a flown upper stage's oxygen tank limit (the higher of its two, so a hydrogen tank errs heavy); the
 # wall stress is the alloy's strength over NASA-STD-5001B's factors; the alloy is the master data sheet's row.
@@ -609,7 +624,7 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sources": SOURCES,
                 "examples": EXAMPLES,
             }

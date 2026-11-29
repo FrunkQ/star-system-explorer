@@ -5642,6 +5642,16 @@
       }
      ]
     },
+    "broker": {
+     "start_g": {
+      "cheap": 0.1,
+      "fast": 0.3
+     },
+     "tank_fineness": 3.0,
+     "runaway_ratio": 50.0,
+     "src": "authored",
+     "why": "the broker's own choices: a tenth of a g at the start for the cheap way and three tenths for the fast way (a Moon rocket's third stage left Earth orbit near 0.6 g); tanks up to three times as long as they are wide; past fifty times her own mass in propellant the sums are called runaway"
+    },
     "credits": [
      "GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0 (stage and engine figures, launch dates), via the Sol today pack (store-packs/sol-today/parts.json, catalogue.json).",
      "NASA Space Science Data Coordinated Archive and each craft's own source as the Sol today pack's craft.json names it (store-packs/sol-today/craft.json)."

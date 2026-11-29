@@ -10,8 +10,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, budgets, buildLayout, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
-  import { eraOf, paletteByUse, sayNumber, shipRecordOf, verdictWords, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
+  import { eraOf, navFromScene, paletteByUse, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -21,6 +21,7 @@
     readonly = false,
     catalogue = [],
     onopen,
+    scene: chart = null,
   }: {
     ctx: ViewContext;
     /** The ship to open as parts when nothing is saved: a catalogue ship, or a construct's record. */
@@ -34,6 +35,8 @@
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
     catalogue?: readonly { id: string; name: string; drive?: string }[];
     onopen?: (id: string) => void;
+    /** The system on the chart: the ship broker's places, and the worlds its verdict is asked at. */
+    scene?: SystemScene | null;
   } = $props();
 
   type Pack = { rules: DesignRules; styles: Record<string, ShipStyle> };
@@ -169,7 +172,7 @@
     const id = planId;
     if (id === "") return void (planShip = null);
     if (id === "this") return void (planShip = ship);
-    if (id === "saved") return;
+    if (id === "saved" || id === "broker") return;
     void shipRecordOf(ctx.session, id).then((r) => planId === id && (planShip = r.ok ? (r.ship as unknown as DesignShip) : null));
   });
   const bars = $derived(planShip && layout && pack ? budgets({ ...planShip, ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) }, layout.totals, fuels, pack.rules) : []);
@@ -273,7 +276,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => (toastText = null), 3600);
   }
-  let pop = $state<"ships" | "can" | "notes" | null>(null);
+  let pop = $state<"ships" | "can" | "notes" | "broker" | null>(null);
 
   // "What can it do?": the kernel judges the build as it stands at a few worlds; nothing is refused.
   const WORLDS = ["Earth", "Mars", "Venus"];
@@ -290,6 +293,122 @@
     if (r.ok) report = { ship: r.report.ship, worlds: r.report.worlds };
     else askFailed = r.message;
   }
+
+  // --- the ship broker (CM16 part 1): "Build it for me" from a plain sentence; "I'll build her myself" sets the same sums as
+  // budgets on a blank build. The sums are renderer ship-broker.ts drawUp: the planner's courses, the ledger's masses
+  // and the rocket equation. The broker's name is the GM's to change, kept per device.
+  const BROKER_KEY = "sse.builder.broker-name";
+  const storedBroker = () => { try { return localStorage.getItem(BROKER_KEY); } catch { return null; } };
+  let brokerName = $state(storedBroker() || "Halvard Yards");
+  const keepBroker = (v: string) => { brokerName = v; try { localStorage.setItem(BROKER_KEY, v); } catch { /* per device only */ } };
+  const where = $derived(chart ? navFromScene(chart) : null);
+  const places = $derived(where?.bodies ?? []);
+  const placeName = (a: string) => places.find((b) => b.address === a)?.label ?? a;
+  let job = $state<BrokerJob>({ name: "", what: "cargo", cargo_t: 50, crew: 3, from: "", to: "", back: true, loaded: "out", reuse: true, refuel: false, pace: "cheap", year: untrack(() => year) });
+  $effect(() => {
+    const bs = places;
+    if (bs.length < 2) return;
+    untrack(() => {
+      if (!bs.some((b) => b.address === job.from)) job.from = bs[Math.min(2, bs.length - 1)]!.address;
+      if (!bs.some((b) => b.address === job.to) || job.to === job.from) job.to = bs.find((b) => b.address !== job.from)!.address;
+    });
+  });
+  let brokering = $state(false);
+  let brokerSaid = $state<BrokerResult | null>(null);
+  let brokerWorlds = $state<ShipAtWorld[] | null>(null);
+  let brokerAskFailed = $state<string | null>(null);
+  let fuelRecipes: Record<string, string[]> | null = null;
+  const herName = (j: BrokerJob) => j.name.trim() || `${placeName(j.to)} ${j.back ? "runner" : "one-way"}`;
+  async function drawHerUp(j: BrokerJob, mine = false) {
+    const nav = where?.nav;
+    if (!pack || !palette?.broker || !nav || !j.from || !j.to || j.from === j.to) return;
+    job = j;
+    year = j.year;
+    brokering = true;
+    brokerSaid = null;
+    brokerWorlds = null;
+    brokerAskFailed = null;
+    try {
+      fuelRecipes ??= await readFuelRecipes(ctx.session);
+      const drives = brokerDrives(palette, fuelRecipes);
+      const store = await readPropellants(ctx.session, [...new Set(drives.map((d) => d.fuel))]);
+      const have: Record<string, TankWall> = { ...walls };
+      const trussNow = palette.structure ? trussMass(palette.structure, alloys, j.year) : null;
+      const totalsOf = async (r: BuildRecipe) => {
+        const { placed } = placeBuild(r, palette!);
+        Object.assign(have, await readTankWalls(ctx.session, placed, have));
+        return buildTotals(r, placed, store, have, palette!.mass_by_kind ?? [], trussNow);
+      };
+      const named = { ...j, name: herName(j) };
+      const got = await drawUp(named, palette, pack.rules, palette.broker, drives, store, {
+        async route(from, to, s, prefer) {
+          const r = await ctx.session.planRoute({ nav, ship: s, from, to, prefer, window_days: 365 });
+          if (!r.ok) return { ok: false, why: r.message };
+          const c = r.plan.candidates[r.plan.recommended ?? 0];
+          if (!c) return { ok: false, why: r.plan.refused[0]?.why ?? `The planner found no course from ${placeName(from)} to ${placeName(to)}.` };
+          const reserve = (r.plan.ship as { reserve?: number }).reserve;
+          if (typeof reserve !== "number") return { ok: false, why: "The planner did not say how much push it keeps back." };
+          return { ok: true, course: { from, to, dv_m_s: c.dv_m_s, days: c.days, label: c.label }, reserve };
+        },
+        async ledger(r) {
+          const t = await totalsOf(r);
+          return { dry_t: t.dry_t, propellant_t: t.propellant_t, unmassed: t.unmassed };
+        },
+      });
+      brokerSaid = got;
+      walls = { ...untrack(() => walls), ...have };
+      if (!got.ok) return;
+      const record = buildRecord(got.recipe, await totalsOf(got.recipe));
+      push();
+      notes = [];
+      selected = null;
+      placing = null;
+      if (mine) {
+        // The same questions, a blank canvas: the drawn-up ship becomes the plan whose needs set the budgets.
+        recipe = { format: "sse.build/1", name: named.name, parts: [], fuels: [got.drive.fuel], ...(j.crew > 0 ? { crew: j.crew } : {}), ...(j.cargo_t > 0 ? { cargo_t: j.cargo_t } : {}) };
+        planShip = { ...record, name: named.name };
+        planId = "broker";
+        opened = "broker:mine";
+        pop = null;
+        toast(`The budgets are ${named.name}'s, as ${brokerName} would draw her. Fill them part by part.`);
+      } else {
+        recipe = got.recipe;
+        planId = "";
+        opened = "broker";
+        reframe++;
+        // The system's own record carries each world's air, as the Route screen asks it; a fixture chart or a player's
+        // seat asks the inline system, which has none.
+        const at = chart && !chart.fixture && ctx.session.seat.authority === "gm" ? { system: chart.system } : { nav };
+        const w = await ctx.session.shipAtWorld({ ...at, ship: record as unknown as NavShip, worlds: [j.to, j.from] });
+        if (w.ok) brokerWorlds = w.report.worlds;
+        else brokerAskFailed = w.message;
+      }
+    } catch (e) {
+      brokerSaid = { ok: false, why: `The broker could not finish the sums: ${e instanceof Error ? e.message : String(e)}`, outs: [] };
+    } finally {
+      brokering = false;
+    }
+  }
+  const kmsOf = (m_s: number) => `${sayNumber(m_s / 1e3, 0, { decimals: 1 })} km/s`;
+  const tonnes = (x: number) => `${sayNumber(x, 0, { decimals: x >= 100 || Number.isInteger(x) ? 0 : 1 })} t`;
+  /** The broker's verdict on one world: can she land and take off there, in words. The reason is the check's worst
+   * danger as the kernel words it (what goes wrong, and the figures). */
+  const worst = (c: WorldCheck | undefined): string => {
+    const d = c?.dangers?.find((x) => x.level === "danger") ?? c?.dangers?.find((x) => x.level === "caution");
+    return d ? `${d.if_wrong} (${d.why})` : (c?.why.at(-1) ?? "");
+  };
+  function landingWords(w: ShipAtWorld): string {
+    const land = w.checks.filter((c) => c.id === "powered-landing" || c.id === "runway-landing" || c.id === "entry");
+    const up = w.checks.find((c) => c.id === "take-off");
+    const can = land.find((c) => c.verdict === "safe" || c.verdict === "risky");
+    if (!can) {
+      const why = worst(land.find((c) => c.id === "powered-landing") ?? land[0]);
+      return `She can't land on ${w.name}${why ? `: ${why}` : ""}. She waits in orbit there.`;
+    }
+    if (!up || up.verdict === "not-here" || up.verdict === "dangerous") return `She could get down onto ${w.name}, but not back up${up ? `: ${worst(up)}` : ""}.`;
+    return `She can land on ${w.name} and lift off again (${verdictWords(up.verdict)}).`;
+  }
+
 
   // --- the stage: 3D over the fixed blueprint room ---
   let stage = $state<HTMLElement | null>(null);
@@ -611,6 +730,7 @@
       <div class="grow"></div>
       {#if (catalogue.length || examples.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
       {#if onkeep}<button type="button" class="btn" onclick={() => onkeep?.($state.snapshot(recipe) as BuildRecipe)} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
+      {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
     </header>
@@ -716,6 +836,7 @@
           <option value="">Nothing set: show what it can do</option>
           {#if ship}<option value="this">As capable as {ship.name}</option>{/if}
           {#if saved?.plan}<option value="saved">The kept plan ({saved.plan.name})</option>{/if}
+          {#if planId === "broker" && planShip}<option value="broker">The broker's plan ({planShip.name})</option>{/if}
           {#each catalogue.filter((c) => c.name !== ship?.name) as c (c.id)}<option value={c.id}>As capable as {c.name}</option>{/each}
         </select>
       </div>
@@ -750,7 +871,7 @@
     </footer>
 
     {#if pop}
-      <div class="pop" role="dialog" aria-label={pop === "ships" ? "Example ships" : pop === "can" ? "What can it do?" : "Notes on this build"}>
+      <div class="pop" class:wide={pop === "broker"} role="dialog" aria-label={pop === "ships" ? "Example ships" : pop === "can" ? "What can it do?" : pop === "broker" ? "Build it for me" : "Notes on this build"}>
         <button type="button" class="close" aria-label="Close" onclick={() => (pop = null)}>×</button>
         {#if pop === "ships"}
           <h3>Example ships</h3>
@@ -762,6 +883,54 @@
             {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
             <button type="button" onclick={() => ((pop = null), onopen?.(""))} data-catalogue-ship=""><b>Nothing</b><span>a blank build</span></button>
           </div>
+        {:else if pop === "broker"}
+          <div class="broker-h"><input class="brokername" value={brokerName} maxlength="40" aria-label="The broker's name, yours to change" title="The broker's name, yours to change" onchange={(e) => keepBroker(e.currentTarget.value.trim() || "Halvard Yards")} data-broker-name /></div>
+          <div class="sub">"Evening. Tell me what she has to do and I'll draw her up."</div>
+          <p class="sentence" data-broker-sentence>
+            I need a ship that carries
+            <input type="number" min="0" step="1" class="inp num" bind:value={job.cargo_t} aria-label="Tonnes she carries" data-job-cargo /> t of
+            <input class="inp word" bind:value={job.what} maxlength="24" aria-label="What she carries" />
+            and <input type="number" min="0" max="500" step="1" class="inp num" bind:value={job.crew} aria-label="Crew aboard" data-job-crew /> crew
+            from <select class="inp" bind:value={job.from} aria-label="From" data-job-from>{#each places as b (b.address)}<option value={b.address}>{b.label}</option>{/each}</select>
+            to <select class="inp" bind:value={job.to} aria-label="To" data-job-to>{#each places.filter((b) => b.address !== job.from) as b (b.address)}<option value={b.address}>{b.label}</option>{/each}</select>
+            <label class="tick"><input type="checkbox" bind:checked={job.back} data-job-back /> and back</label>,
+            with <input type="number" min="1940" max="2250" step="1" class="inp num" bind:value={job.year} aria-label="Parts flown by this year" data-job-year /> parts.
+          </p>
+          <div class="asks">
+            {#if job.back}
+              <div class="ask"><span>"Loaded which way?"</span><div class="seg" role="group" aria-label="Loaded which way">{#each [["out", "Out"], ["back", "Back"], ["both", "Both ways"]] as const as [v, l] (v)}<button type="button" aria-pressed={job.loaded === v} onclick={() => (job.loaded = v)} data-job-loaded={v}>{l}</button>{/each}</div></div>
+            {/if}
+            <div class="ask"><span>"One trip, or will you fly her again?"</span><div class="seg" role="group" aria-label="One trip or reusable"><button type="button" aria-pressed={!job.reuse} onclick={() => (job.reuse = false)}>One trip</button><button type="button" aria-pressed={job.reuse} onclick={() => (job.reuse = true)}>Fly her again</button></div></div>
+            {#if job.back}
+              <div class="ask"><span>"Same fuel there and back, or do you refuel out there?"</span><div class="seg" role="group" aria-label="Refuel"><button type="button" aria-pressed={!job.refuel} onclick={() => (job.refuel = false)}>Same fuel</button><button type="button" aria-pressed={job.refuel} onclick={() => (job.refuel = true)} data-job-refuel>Refuel there</button></div></div>
+            {/if}
+            <div class="ask"><span>"Fast, or cheap?"</span><div class="seg" role="group" aria-label="Fast or cheap"><button type="button" aria-pressed={job.pace === "fast"} onclick={() => (job.pace = "fast")}>Fast</button><button type="button" aria-pressed={job.pace === "cheap"} onclick={() => (job.pace = "cheap")}>Cheap</button></div></div>
+          </div>
+          <div class="row">
+            <button type="button" class="btn primary" onclick={() => drawHerUp($state.snapshot(job) as BrokerJob)} disabled={brokering} data-draw-up>{brokering ? "Drawing her up..." : "Draw her up"}</button>
+            <button type="button" class="btn" onclick={() => drawHerUp($state.snapshot(job) as BrokerJob, true)} disabled={brokering} title="The same sums as budgets on a blank build" data-build-myself>I'll build her myself</button>
+            <button type="button" class="btn" onclick={() => (pop = null)} data-just-build>Just let me build</button>
+          </div>
+          {#if brokerSaid}
+            {#if brokerSaid.ok}
+              {@const d = brokerSaid}
+              <div class="said" data-broker-said>
+                <p>"Here she is. {d.recipe.name}: {tonnes(d.dry_t)} empty, {tonnes(d.propellant_t)} of {d.drive.fuel.replace(/-/g, " and ")}, {d.size.engines} {d.drive.part.name.replace(/ engine$/, "")} engine{d.size.engines > 1 ? "s" : ""}{job.cargo_t > 0 ? `, room for ${tonnes(job.cargo_t)} of ${job.what}` : ""}."</p>
+                <ul class="verdicts">
+                  {#each d.courses as c (c.from + c.to)}<li>{placeName(c.from)} to {placeName(c.to)}: {kmsOf(c.dv_m_s)} of push, about {sayNumber(c.days, 0, { decimals: 0 })} days: {c.label.toLowerCase()}</li>{/each}
+                </ul>
+                {#if brokerWorlds}
+                  <ul class="verdicts" data-broker-verdict>{#each brokerWorlds as w (w.body)}<li>{landingWords(w)}</li>{/each}</ul>
+                {:else if brokerAskFailed}<p class="note">{brokerAskFailed}</p>{:else}<p class="note">Asking the physics about landing...</p>{/if}
+                {#if d.notes.length}<ul class="notes">{#each d.notes as w, i (i)}<li>{w}</li>{/each}</ul>{/if}
+                <p class="note">Travel on the clock is not built yet, so these are the planner's courses, not a flight. Landing legs, shields, dishes and power are fit-out: add them on the builder, and ask "What can it do?" again.</p>
+              </div>
+              <label class="namefield ask"><span>"What will you call her?"</span><input class="inp" value={recipe.name} maxlength="40" aria-label="Her name" oninput={(e) => (recipe = { ...recipe, name: e.currentTarget.value })} data-broker-ship-name /></label>
+            {:else}
+              <p class="said" data-broker-no>"{brokerSaid.why}"</p>
+              {#if brokerSaid.outs.length}<div class="row">{#each brokerSaid.outs as o (o.id)}<button type="button" class="btn" onclick={() => drawHerUp(o.job)} data-way-out={o.id}>{o.label}</button>{/each}</div>{/if}
+            {/if}
+          {/if}
         {:else if pop === "can"}
           <h3>What can it do?</h3>
           <div class="sub">The physics' verdict on {recipe.name} as built, at a few worlds. It never refuses a build.</div>
@@ -917,7 +1086,19 @@
   .notesbtn { margin-left: auto; }
   .pop { box-sizing: border-box; position: absolute; z-index: 50; right: 16px; top: 52px; background: var(--b-raised); border: 1px solid var(--b-line); border-radius: 12px; box-shadow: var(--sse-card-shadow); width: min(420px, calc(100% - 24px)); max-height: min(70%, 680px); overflow: auto; padding: 14px 16px; animation: grow 0.18s var(--b-ease); transform-origin: 90% 0; }
   @keyframes grow { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+  .pop.wide { width: min(640px, calc(100% - 24px)); max-height: min(86%, 820px); }
   .pop h3 { margin: 0 0 2px; font-size: 16px; }
+  .brokername { font: inherit; font-size: 16px; font-weight: 600; color: var(--b-ink); background: transparent; border: 0; border-bottom: 1px dashed var(--b-line); padding: 0 0 2px; width: 80%; }
+  .sentence { font-size: 13.5px; line-height: 2.1; margin: 6px 0 10px; }
+  .sentence .inp { display: inline-block; width: auto; padding: 2px 6px; }
+  .sentence .num { width: 6.5em; }
+  .sentence .word { width: 7em; }
+  .sentence .tick { white-space: nowrap; }
+  .asks { display: grid; gap: 8px; margin-bottom: 10px; }
+  .ask { display: grid; gap: 4px; font-size: 12.5px; color: var(--b-muted); }
+  .pop .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .said { font-size: 13px; margin: 8px 0; }
+  .said > p { margin: 0 0 6px; }
   .pop .sub { color: var(--b-muted); font-size: 12px; margin-bottom: 10px; }
   .pop .close { position: absolute; top: 8px; right: 10px; background: transparent; border: 0; color: var(--b-muted); font-size: 18px; }
   .ships { display: grid; gap: 6px; }
