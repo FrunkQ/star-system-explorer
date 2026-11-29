@@ -90,8 +90,9 @@ export const TOKENS: readonly TokenSpec[] = [
   { name: "tag-radius", type: "length", meaning: "Rounding of tag chips." },
   { name: "text-glow", type: "shadow", meaning: "Glow around text (phosphor screens); none for print." },
   { name: "chart-ground", type: "colour", meaning: "Ground behind an orbital chart drawing." },
-  // The workbench (ship builder, CM14b; the mock-up Alex accepted): a dark blueprint ground for building things, kept
-  // dark in every theme so the drawn build and its glowing connection points read the same everywhere.
+  // The workbench (ship builder, CM14b; the mock-up Alex accepted): its panels follow the theme (light in a light
+  // theme, Alex 29 Nov 01:34), and its stage is a blueprint: white lines and drawing clutter on blue in a light theme,
+  // glowing blue lines on near black in a dark one.
   { name: "bench-ground", type: "colour", meaning: "Ground of a builder's working screen (the blueprint)." },
   { name: "bench-raised", type: "colour", meaning: "Raised controls and fields on the workbench." },
   { name: "bench-raised-2", type: "colour", meaning: "Tips and tracks on the workbench, a step above raised." },
@@ -106,6 +107,9 @@ export const TOKENS: readonly TokenSpec[] = [
   { name: "bench-warn", type: "colour", meaning: "Overshoot and marks on the workbench." },
   { name: "bench-bad", type: "colour", meaning: "A danger verdict on the workbench." },
   { name: "bench-violet", type: "colour", meaning: "Bay connection points and predicted parts on the workbench." },
+  { name: "bench-stage", type: "colour", meaning: "Ground of the builder's 3D stage: the blueprint paper behind the build." },
+  { name: "bench-stage-line", type: "colour", meaning: "The blueprint's lines on the stage: grids, dimensions, the drawings' outlines." },
+  { name: "bench-stage-ink", type: "colour", meaning: "The blueprint's lettering on the stage: labels, figures, the title block.", text_on: ["bench-stage"] },
 
   // Motion (dynamic minimalism, handover/interface-style.md): motion explains
   // a change of state and never delays input. Reduced-motion settings make

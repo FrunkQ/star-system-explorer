@@ -2,7 +2,7 @@
 // in a genre's spirit with a generic name; none copies a franchise's artwork,
 // fonts, colours or logos. A theme is tokens, frame parts and a filter chain:
 // it restyles every view without the view knowing, and never changes data.
-import { CHART_ROOM, NIGHT_CHART, type ThemeDoc } from "../../chart-room/src/index.ts";
+import { CHART_ROOM, DARK_BENCH, NIGHT_CHART, type ThemeDoc } from "../../chart-room/src/index.ts";
 import { STARTER_DELIVERIES } from "../../../ui-contract/src/index.ts";
 
 const MONO = "'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace";
@@ -36,6 +36,7 @@ export const PAPER: ThemeDoc = {
     // The workbench in one colour: print and e-ink draw the builder as ink on paper.
     "bench-ground": "#FFFFFF", "bench-raised": "#F2F2F2", "bench-raised-2": "#E6E6E6", "bench-ink": "#111111", "bench-ink-muted": "#444444", "bench-ink-faint": "#777777", "bench-line": "#BBBBBB",
     "bench-accent": "#111111", "bench-accent-ink": "#333333", "bench-on-accent": "#FFFFFF", "bench-good": "#111111", "bench-warn": "#555555", "bench-bad": "#111111", "bench-violet": "#555555",
+    "bench-stage": "#FFFFFF", "bench-stage-line": "#111111", "bench-stage-ink": "#111111",
     // One colour: every map slot is the ink, and the slot's pattern carries the answer (OV4).
     "map-1": "#111111",
     "map-2": "#111111",
@@ -103,6 +104,7 @@ export const DECK: ThemeDoc = {
   palette: ["#3BB4A9", "#F0A23B", "#E2675A", "#6FA8E8", "#C9D46B", "#D98BC0", "#E8ECF2"],
   tokens: {
     ground: "#0D0F14",
+    ...DARK_BENCH,
     // A dark ground takes the Night chart's map palette (OV4).
     "map-1": "#E39B41",
     "map-2": "#57AEFF",
@@ -191,6 +193,7 @@ export const PHOSPHOR: ThemeDoc = {
     // The workbench in one colour: the screen's own green.
     "bench-ground": "#050A06", "bench-raised": "#07100A", "bench-raised-2": "#0C1A10", "bench-ink": "#5CFF8A", "bench-ink-muted": "#2FBF5C", "bench-ink-faint": "#1F8A42", "bench-line": "#134D25",
     "bench-accent": "#5CFF8A", "bench-accent-ink": "#8DFFAE", "bench-on-accent": "#050A06", "bench-good": "#5CFF8A", "bench-warn": "#2FBF5C", "bench-bad": "#8DFFAE", "bench-violet": "#2FBF5C",
+    "bench-stage": "#050A06", "bench-stage-line": "#5CFF8A", "bench-stage-ink": "#8DFFAE",
     // One colour: every map slot is the ink, and the slot's pattern carries the answer (OV4).
     "map-1": "#5CFF8A",
     "map-2": "#5CFF8A",
