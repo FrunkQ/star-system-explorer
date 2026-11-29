@@ -300,11 +300,12 @@ pub(crate) fn fill_belts(
     }
 }
 
-/// Starlight at a body of the system, W/m² (none: not a body there).
+/// Starlight at a body of the system, W/m² (none: not a body there),
+/// through the light door (LD1).
 fn flux_at(sys: &NavSystem, place: &serde_json::Value) -> Option<f64> {
     let b = sys.body(place.as_str()?)?;
     let r = b.a_au * sse_core::sheet::AU;
-    (r > 0.0).then(|| sys.luminosity_w() / (4.0 * sse_core::math::PI * r * r))
+    (r > 0.0).then(|| sys.starlight_w_m2(r))
 }
 
 /// Tolerance of the power books: what the stated figures need may exceed

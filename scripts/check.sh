@@ -41,6 +41,15 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-side-doors.py --check
 fi
+# LD1: no new code works out light at a place for itself; it asks the light door
+# (crates/sse-light-door). The ledger of sites still doing so may only shrink: move a
+# site to the door, then run `python3 scripts/audit-light-door.py --shrink`.
+python3 scripts/test-audit-light-door.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-light-door.py --check --base origin/main
+else
+  python3 scripts/audit-light-door.py --check
+fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).
 python3 scripts/test-citations.py >/dev/null
