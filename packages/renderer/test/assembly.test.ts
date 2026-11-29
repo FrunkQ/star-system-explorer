@@ -89,3 +89,21 @@ test("today's ISS weighs about what the real one does without its visitors, ever
   // Arrays are inside the truss that carried them up.
   assert.match(t.mass_from["s6-wing-a"]!, /inside S6 truss/);
 });
+
+test("the robot arms: Canadarm2 on Destiny from 2001, on the truss's base from 2002 and bent over it; Kibo's and Nauka's stowed", () => {
+  const at = (d: string) => {
+    const { build } = assemblyAt(ISS, d);
+    const { placed } = placeBuild(build, PALETTE);
+    return (k: string) => placed.find((q) => q.key === k);
+  };
+  const y01 = at("2001-05-01");
+  assert.equal(y01("arm-a")!.built.on, "destiny");
+  const now = at("2025-01-01");
+  assert.equal(now("arm-a")!.built.on, "s0");
+  // The first boom stands up off the truss; the second turns off at the elbow, level, at the first one's top.
+  const s0 = frameOf(now("s0")!).c, a = frameOf(now("arm-a")!).c, b = frameOf(now("arm-b")!).c;
+  assert.ok(a[2] > s0[2] + 3, `${a} ${s0}`);
+  assert.ok(Math.abs(b[2] - (a[2] + 3.8)) < 0.6 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 3, `${a} ${b}`);
+  for (const k of ["jemrms", "era", "dextre"]) assert.ok(now(k), k);
+  assert.ok(!at("2008-03-01")("dextre") && at("2008-03-20")("dextre"));
+});
