@@ -22,8 +22,9 @@ const facts: AuthoredFacts = json("packages/shell/src/documents/kestrel.player-f
 const universe = { id: "kestrel", seed: "kestrel reach campaign" };
 const TARN = "u:kestrel/sys:1/body:3";
 const settle = () => new Promise((r) => setTimeout(r, 30));
-async function until(f: () => boolean, what: string) {
-  for (let i = 0; i < 400; i++) {
+// Waits on state, never a fixed pause. A V3 adopt is replayed by the phone's own kernel: seconds on a slow runner.
+async function until(f: () => boolean, what: string, ms = 4000) {
+  for (let i = 0; i < ms / 10; i++) {
     if (f()) return;
     await new Promise((r) => setTimeout(r, 10));
   }
@@ -134,7 +135,7 @@ test("players replay the GM's events and agree by state hash; GM drop goes read-
     const added = await gm.adopt({ import_v3: readFileSync(new URL("tests/fixtures/v3/synthetic-sol.json", root), "utf8") });
     assert.ok(added.ok, added.ok ? "" : added.message);
     const sys = added.ok ? added.result.systems[0]! : "";
-    await until(() => phone.p.status.state === "live" && (phone.p.status as { seq: number }).seq === host.state().seq, "phone has the adopt");
+    await until(() => phone.p.status.state === "live" && (phone.p.status as { seq: number }).seq === host.state().seq, "phone has the adopt", 30_000);
     assert.equal(await phone.p.session!.stateHash(), await gm.stateHash(), "the adopt replays to the same state");
     const theirs = await phone.p.session!.scene(sys, { audience: "everyone" });
     assert.ok(theirs.ok, theirs.ok ? "" : `the player's kernel has the imported system: ${theirs.message}`);

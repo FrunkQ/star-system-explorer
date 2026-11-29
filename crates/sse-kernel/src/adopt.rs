@@ -1383,6 +1383,10 @@ pub(crate) struct Worlds {
     pub at_s: i64,
     /// How far past the system's own "now" the asked date is, Gyr.
     pub shift_gyr: f64,
+    /// The star's age at the date its facts were measured or resolved, Myr
+    /// (the spec's age before the clock moved it): where its life line is
+    /// anchored (TP11).
+    pub measured_myr: Option<f64>,
 }
 
 pub(crate) fn worlds_at(
@@ -1466,6 +1470,7 @@ pub(crate) fn worlds_at(
     // older at every date; campaign time elapsed makes "now" later.
     let age_shift = crate::clock::age_shift_myr(&all, system);
     let elapsed = crate::clock::elapsed_myr(ch);
+    let measured_myr = spec.as_ref().map(|sp| sp.age_myr);
     shift_gyr += age_shift / 1000.0;
     if at_s == i64::MAX {
         shift_gyr += elapsed / 1000.0;
@@ -1487,7 +1492,60 @@ pub(crate) fn worlds_at(
         facts,
         at_s,
         shift_gyr,
+        measured_myr,
     })
+}
+
+/// TP11 (time scales design section 6, march rule point 1): a system whose
+/// facts were measured (or resolved) at one date, read `shift_gyr` later or
+/// earlier. Its primary is a line anchored at the measured date: its light,
+/// radius and temperature are the measured values carried by its own life
+/// line's change since (the rule the surface's starlight already follows,
+/// `sse_surface::starlight`), so the measured date reads back to the bit.
+/// Each world's mean temperature is its climate at that date
+/// (`sse_surface::t_surface_at`), which answers to the same light.
+fn aged_at(
+    facts: &mut Facts,
+    bodies: &[sse_surface::Body],
+    sp: &SystemSpec,
+    then_myr: f64,
+    shift_gyr: f64,
+    s: &sse_surface::SurfaceSettings,
+) {
+    let now_myr = (then_myr + shift_gyr * 1000.0).max(0.0);
+    let fits = sse_formation::hurley::Fits::new(sp.z);
+    if let (Ok(star), Ok(life)) = (
+        sp.star_address.parse::<Address>(),
+        sse_formation::lifeline::LifeLine::new(&fits, sp.star_mass),
+    ) {
+        let (a, b) = (
+            life.state_at(&fits, then_myr),
+            life.state_at(&fits, now_myr),
+        );
+        if let Some(row) = facts.get_mut(&star) {
+            for (k, was, is) in [
+                ("star.luminosity", a.luminosity, b.luminosity),
+                ("body.radius", a.radius, b.radius),
+                ("star.effective_temperature", a.teff, b.teff),
+            ] {
+                if let Some(v) = row.get(k).and_then(as_f64) {
+                    if was > 0.0 && is > 0.0 {
+                        row.insert(k.to_string(), f(v * is / was));
+                    }
+                }
+            }
+        }
+    }
+    for b in bodies {
+        if let Some(row) = facts.get_mut(&b.address) {
+            if row.contains_key("planet.surface_temperature") {
+                let t = sse_surface::t_surface_at(s, b, (b.age_gyr + shift_gyr).max(0.0));
+                if t.is_finite() && t > 0.0 {
+                    row.insert("planet.surface_temperature".to_string(), f(t));
+                }
+            }
+        }
+    }
 }
 
 /// SOL5: a world's measured air, from its `atmosphere.composition.<gas>`
@@ -1644,6 +1702,7 @@ pub(crate) fn resolved_system(
         mut facts,
         at_s,
         shift_gyr,
+        measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
     let envelopes: Vec<sse_surface::SurfaceEnvelope> = bodies
         .iter()
@@ -1685,6 +1744,13 @@ pub(crate) fn resolved_system(
                 .or_default()
                 .entry("body.moment_of_inertia_factor".to_string())
                 .or_insert(f(c));
+        }
+    }
+    // TP11: read at another date than the one its facts hold, a system's
+    // star and worlds are read there too, not left at the catalogue's values.
+    if shift_gyr != 0.0 && source != "formation" {
+        if let (Some(sp), Some(then)) = (&spec, measured_myr) {
+            aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
         }
     }
     // Every star's formal class at the date read (sse_formation::spectral):
