@@ -166,8 +166,22 @@ pub(crate) fn galaxies_seen(
     ask: GalaxyAsk,
 ) -> Result<(Vec<(f64, serde_json::Value)>, serde_json::Value), Response> {
     let ssp = Ssp::of(&st.params);
-    // GZ12: home is our own halo's place in the web.
-    let home = host.position;
+    // GZ12: home is our own halo's place in the web; GZ15: every halo at
+    // its one place at the observer's time, the web's own Zel'dovich step
+    // (as the web cube), with the drift that step gives.
+    // The campaign's time is on our galaxy's clock, whose now is its last
+    // history step; the web's now is the cosmology's age. The place is read
+    // that long after the web's now, so at the campaign's default date the
+    // sky and every other level read the web's now.
+    let since_gyr = ask.t_myr / 1000.0 - st.env.galaxy.now.t_gyr;
+    let a_obs = if since_gyr == 0.0 {
+        1.0
+    } else {
+        c.scale_of_time((c.age_gyr() + since_gyr).max(1.0e-3))
+    };
+    let mut cache = sse_cosmos::web::Cache::default();
+    let home_at = hs.place(&mut cache, host, a_obs);
+    let home = home_at.position;
     let side = hs.params.cell_mpc;
     let reach = sky.galaxy_reach_mpc;
     let lo = |v: f64| m::floor((v - reach) / side) as i64;
@@ -207,8 +221,9 @@ pub(crate) fn galaxies_seen(
                     if h.address == host.address {
                         continue;
                     }
+                    let at = hs.place(&mut cache, h, a_obs);
                     if let Some(v) = seen(
-                        c, gp, st, sky, &ssp, h, home, pc_m, now_gyr, t_obs_gyr, &ask,
+                        c, gp, st, sky, &ssp, h, &at, &home_at, pc_m, now_gyr, t_obs_gyr, &ask,
                     )? {
                         out.push(v);
                     }
@@ -290,18 +305,15 @@ fn seen(
     sky: &SkyParams,
     ssp: &Ssp,
     h: &Halo,
-    home: [f64; 3],
+    at: &sse_cosmos::haloes::Place,
+    home: &sse_cosmos::haloes::Place,
     pc_m: f64,
     now_gyr: f64,
     t_obs_gyr: f64,
     ask: &GalaxyAsk,
 ) -> Result<Option<(f64, serde_json::Value)>, Response> {
     let o = ask.observer_pc;
-    let rel = [
-        (h.position[0] - home[0]) * 1.0e6 - o[0],
-        (h.position[1] - home[1]) * 1.0e6 - o[1],
-        (h.position[2] - home[2]) * 1.0e6 - o[2],
-    ];
+    let rel = [0, 1, 2].map(|i| (at.position[i] - home.position[i]) * 1.0e6 - o[i]);
     let d_pc = m::sqrt(dot(rel, rel));
     let d_mpc = d_pc / 1.0e6;
     // Inside our own halo's reach: taken to be part of us (fudge F37).
@@ -328,6 +340,8 @@ fn seen(
             halo_mass: h.mass,
             stars_kept: 1.0,
             return_fraction: gp.return_fraction,
+            drift_kms: Some([0, 1, 2].map(|i| at.velocity_kms[i] - home.velocity_kms[i])),
+            start_mpc: Some(at.start),
         },
         pc_m,
         now_gyr,
@@ -348,6 +362,11 @@ struct Look<'a> {
     stars_kept: f64,
     /// G3's share of a formed mass handed back by dying stars.
     return_fraction: f64,
+    /// GZ15: its drift against ours (km/s), from the web's displacement;
+    /// none for a satellite (its orbit is its motion).
+    drift_kms: Option<[f64; 3]>,
+    /// GZ15: where its matter started in the web (the catalogue's key).
+    start_mpc: Option<[f64; 3]>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -375,7 +394,13 @@ fn look(
     // When its light left: the light cone, on the web's clock, shifted to
     // the campaign's own now.
     let a_emit = c.scale_at_comoving(d_mpc);
-    let z = 1.0 / a_emit - 1.0;
+    let z_cos = 1.0 / a_emit - 1.0;
+    // GZ15: its drift along the line of sight adds a Doppler shift to the
+    // expansion's, (1 + z) = (1 + z_cos)(1 + v/c): a near neighbour falling
+    // toward us is blueshifted (as Andromeda is).
+    let v_los = lk.drift_kms.map_or(0.0, |v| dot(v, dir));
+    let c_kms = sse_core::quantity::consts::C / 1000.0;
+    let z = (1.0 + z_cos) * (1.0 + v_los / c_kms) - 1.0;
     let lookback = now_gyr - c.time_of_scale(a_emit);
     let t_emit = t_obs_gyr - lookback;
     if t_emit <= 0.0 {
@@ -412,9 +437,10 @@ fn look(
             .map(|(age, mass)| mass * ssp.at(*age, lam))
             .sum()
     };
-    // Observed flux density: L_λ(λ/(1+z)) / (4π d_L² (1+z)), d_L = (1+z) D_M.
+    // Observed flux density: L_λ(λ/(1+z)) / (4π d_L² (1+z)), d_L = (1+z) D_M
+    // (the expansion's z in d_L; the whole z stretches the light).
     let dm_m = d_mpc * MPC_M;
-    let dl = (1.0 + z) * dm_m;
+    let dl = (1.0 + z_cos) * dm_m;
     let fl = |lam: f64| l_rest(lam / (1.0 + z)) / (4.0 * m::PI * dl * dl * (1.0 + z));
     // Our galaxy's dust, out to where the disc has none left (four legs, so
     // the thin dust layer near us is sampled finely).
@@ -485,7 +511,7 @@ fn look(
         cos_i.max(0.15)
     };
     let r_half_kpc = 1.678 * then.disc_kpc;
-    let d_a_kpc = d_mpc * 1000.0 / (1.0 + z);
+    let d_a_kpc = d_mpc * 1000.0 / (1.0 + z_cos);
     let ang_arcmin = (r_half_kpc / d_a_kpc).to_degrees() * 60.0;
     let (l, b) = crate::sky::lb(ask.axes, dir);
     Ok(Some((
@@ -495,6 +521,10 @@ fn look(
             "halo_mass_msun": lk.halo_mass,
             "distance_mpc": d_mpc,
             "redshift": z,
+            "redshift_expansion": z_cos,
+            "drift_kms": lk.drift_kms,
+            "radial_kms": lk.drift_kms.map(|_| v_los),
+            "start_mpc": lk.start_mpc,
             "lookback_myr": lookback * 1000.0,
             "seen_at_gyr": t_emit,
             "l_deg": l,
@@ -617,6 +647,8 @@ pub(crate) fn satellites_seen(
                 halo_mass: p.mass_at_infall_msun,
                 stars_kept: fate.stars_kept,
                 return_fraction: gp.return_fraction,
+                drift_kms: None,
+                start_mpc: None,
             },
             pc_m,
             now_gyr,
