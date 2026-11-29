@@ -1563,3 +1563,79 @@ fn catalogued_earth_goes_into_a_look_ahead_with_its_oceans() {
         lost[0]
     );
 }
+
+/// TP11 (time scales design section 6, march rule point 1): a catalogued
+/// system read at another date than the one it was measured at. The
+/// measured star is a line anchored at its measured date: its light, size
+/// and temperature follow its own life line from the catalogue's values, and
+/// each world's mean temperature answers to that light. Moving the campaign
+/// 3 Gyr on brightens the Sun and warms Earth; moving it back gives the
+/// catalogue to the bit.
+#[test]
+fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
+    let mut k = open_sol(&[]);
+    let read = |k: &mut crate::Kernel| {
+        let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        let facts = r["facts"].as_object().unwrap().clone();
+        let sun = facts
+            .values()
+            .find(|f| f.get("star.effective_temperature").is_some())
+            .cloned()
+            .expect("the Sun");
+        let earth = facts
+            .values()
+            .find(|f| f["name"] == "Earth")
+            .cloned()
+            .expect("Earth");
+        let n = |f: &serde_json::Value, k: &str| f[k].as_f64().unwrap_or(f64::NAN);
+        (
+            n(&sun, "star.luminosity"),
+            n(&sun, "body.radius"),
+            n(&sun, "star.effective_temperature"),
+            n(&earth, "planet.surface_temperature"),
+        )
+    };
+    let today = read(&mut k);
+    assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
+    let start = 63_115_200_000_i64;
+    let gyr3 = 3_000_000_000_i64 * 31_557_600;
+    for at in [start, start + gyr3] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"set_campaign_now","at_s":at}),
+        );
+        assert_eq!(r["type"], "campaign_now_is", "{r}");
+    }
+    let later = read(&mut k);
+    assert!(
+        later.0 > 1.2 * today.0,
+        "the Sun brightens: {today:?} then {later:?}"
+    );
+    assert!(later.1 > today.1, "and grows: {today:?} then {later:?}");
+    assert!(
+        later.3 > today.3 + 10.0,
+        "Earth warms: {today:?} then {later:?}"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_campaign_now","at_s":start}),
+    );
+    assert_eq!(r["type"], "campaign_now_is", "{r}");
+    let back = read(&mut k);
+    assert_eq!(
+        (
+            back.0.to_bits(),
+            back.1.to_bits(),
+            back.2.to_bits(),
+            back.3.to_bits()
+        ),
+        (
+            today.0.to_bits(),
+            today.1.to_bits(),
+            today.2.to_bits(),
+            today.3.to_bits()
+        ),
+        "back at the measured date, the catalogue to the bit"
+    );
+}

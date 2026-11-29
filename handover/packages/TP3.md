@@ -31,3 +31,7 @@ How:
 Checks: two more cases in `clock.test.ts` (the writes from an unset and a set kernel; `present_s` read exactly as the pack's digits). `tests/ui/time.e2e.mjs` now asserts that the jump lands on the same minute, and that the universe's state hash moves once the jump is made. That assertion was seen red with the kernel write switched off (a 15 s timeout) and green with it on.
 
 Not done here: an adopted system read back at a time in view other than now. The kernel only turns a date there into `shift_gyr`, which does not age a catalogued star, so it waits for TP11.
+
+## Found while closing loops: a cleared campaign kept again (29 Nov 2026)
+
+Main's campaign and fresh browser checks failed on CI after TP3b ("no campaign to carry on"; a kept note after "Clear all data…"). The cause was not the kernel write (it never fires in those flows, checked with a log), but an older race that slower CI loads exposed: an autosave already past its timer when the GM pressed Start fresh, Clear everything or Clear all data finished after the clear and before the reload, writing the forgotten campaign back. "Clear all data…" did not stop the autosave at all. Now `clearStored` marks the page as forgetting and `writeStored` refuses every later write until the page reloads; `clearAll` calls it first. Check: `tests/ui/forget-campaign.test.ts`, seen red without the guard. The p2p unit test's wait for the phone's replay of a V3 adopt now waits on state for up to 30 s (it timed out at 4 s on a slow runner); its assertions are unchanged.
