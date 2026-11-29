@@ -148,3 +148,11 @@ test("a build with no turned parts lays out exactly as before", () => {
   const { placed } = placeBuild(r, PALETTE);
   assert.ok(placed.every((q) => q.m === undefined && q.c === undefined));
 });
+
+test("across counts a part standing out at a side port to its far end", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "Arm", parts: [{ key: "node", part: "node-4" }, { key: "lab", part: "habitat-4m", on: "node", place: "port", point: "port1" }] };
+  const t = buildLayout(r, PALETTE, STORE, RULES).totals;
+  // The lab's stern is at the port 1 m above the axis and it runs 8 m upward: the rim of its far end is 9 m up and 2 m
+  // to the side, hypot(9, 2) = 9.22 m from the ship's axis, so the ship is 18.44 m across (not the lab's 4 m width).
+  assert.ok(Math.abs(t.across_m - 2 * Math.hypot(9, 2)) < 1e-9, `${t.across_m}`);
+});

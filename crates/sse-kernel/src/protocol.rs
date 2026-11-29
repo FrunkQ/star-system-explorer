@@ -729,6 +729,26 @@ pub enum Request {
         #[ts(optional)]
         seed: Option<String>,
     },
+    /// BX4: the novae of a pair between two of its ages (Myr since its
+    /// birth): `node`, `z` and `seed` as for `age_pair`, aged to `to_myr`;
+    /// the answer is every span of novae with its recurrence and peak
+    /// (absolute magnitude, light, days to fade three magnitudes), the first
+    /// `limit` novae dated (100 if left out) and how many go off in all.
+    ReadNovae {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u32>,
+    },
     /// Phase tables per kind of particle (K-e): each of `items` is
     /// `sse_light::scatter::Particle` `{id, radius_m, wavelength_m, n and k
     /// | substance (+ phase), medium_n?, spread?, angles_deg?}`, worked by
@@ -3006,6 +3026,7 @@ impl Request {
             Request::FogOfWar { .. } => "fog_of_war",
             Request::ReadBows { .. } => "read_bows",
             Request::AgePair { .. } => "age_pair",
+            Request::ReadNovae { .. } => "read_novae",
             Request::HazardMap { .. } => "hazard_map",
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
@@ -3258,6 +3279,11 @@ pub fn ops() -> Vec<OpInfo> {
             "age_pair",
             Cost::Light,
             "per pair: up to a few thousand steps of both life lines, a few formula blocks each",
+        ),
+        o(
+            "read_novae",
+            Cost::Light,
+            "per pair: its line aged as age_pair, then one pass over its rows",
         ),
         o(
             "read_scattering",
@@ -4068,6 +4094,11 @@ pub enum Response {
     PairAged {
         #[ts(type = "unknown")]
         line: serde_json::Value,
+    },
+    /// `read_novae`: `novae` is `sse_time::pair::NovaRead`.
+    NovaeRead {
+        #[ts(type = "unknown")]
+        novae: serde_json::Value,
     },
     /// `read_bows`: each of `items` is `sse_light::bows::Bows`.
     BowsRead {
