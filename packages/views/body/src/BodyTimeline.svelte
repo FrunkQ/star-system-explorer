@@ -114,11 +114,18 @@
   });
 
   // Play steps through the keyframes, about two a second, from where the scrubber is (from the start at the end).
-  let timer: ReturnType<typeof setInterval> | null = null;
+  // The next step is asked for only once the last one has been drawn (two animation frames after it was set) and a
+  // beat has passed: a fixed interval kept setting keyframes faster than a slow canvas could draw them, and the page
+  // was then too busy to take the press on Pause.
+  const STEP_MS = 480;
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let frame = 0;
   let playing = $state(false);
   function stop() {
-    if (timer) clearInterval(timer);
+    if (timer) clearTimeout(timer);
+    if (frame) cancelAnimationFrame(frame);
     timer = null;
+    frame = 0;
     playing = false;
   }
   function play() {
@@ -127,12 +134,18 @@
     let i = times.findIndex((t) => t > lapse.t_myr + 1e-6);
     if (i < 0) i = 0;
     playing = true;
-    lapse.setTime(times[i]!);
-    timer = setInterval(() => {
+    const show = () => {
+      lapse.setTime(times[i]!);
+      frame = requestAnimationFrame(() => (frame = requestAnimationFrame(() => ((frame = 0), (timer = setTimeout(next, STEP_MS))))));
+    };
+    const next = () => {
+      timer = null;
+      if (!playing) return;
       i++;
       if (i >= times.length) return stop();
-      lapse.setTime(times[i]!);
-    }, 480);
+      show();
+    };
+    show();
   }
   $effect(() => () => untrack(stop));
   $effect(() => {
