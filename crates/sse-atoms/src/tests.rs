@@ -2092,3 +2092,28 @@ fn eddington_mirror_matches_its_block() {
     let (le, _) = crate::binary::eddington(msun, 0.1);
     assert!((le / 1.257e31 - 1.0).abs() < 0.01, "{le}");
 }
+
+/// BX5: the circularisation mirror is its block's sum.
+#[test]
+fn circularisation_mirror_matches_its_block() {
+    for x in [[0.5, 1e10, 5e9], [0.1, 3e9, 2.1e9], [2.0, 1e11, 4.1e10]] {
+        let got = run("sse.orbit.circularisation_radius", &x);
+        let want = crate::binary::circularisation_radius(x[0], x[1], x[2]);
+        assert!(
+            (got[0] / want - 1.0).abs() <= 1e-12,
+            "{got:?} against {want}"
+        );
+    }
+    // Absolute: L1 halfway between equal stars gives a ring at an eighth of the separation.
+    assert_eq!(crate::binary::circularisation_radius(1.0, 8.0, 4.0), 1.0);
+}
+
+/// BX5: the hot spot mirror is its block's sum.
+#[test]
+fn hot_spot_mirror_matches_its_block() {
+    for x in [[1e14, 1e6], [3e12, 4.5e5], [0.0, 1e6]] {
+        let got = run("sse.feed.hot_spot", &x);
+        assert_eq!(got[0], crate::binary::hot_spot(x[0], x[1]), "{x:?}");
+    }
+    assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
+}
