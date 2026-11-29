@@ -132,7 +132,9 @@ try {
     await shot(gm, "af1-clear-everything");
     await Promise.all([gm.waitForNavigation({ timeout: 120000 }), fd.locator("[data-fresh-everything]").click()]);
     await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 120000 });
-    assert.ok(await gm.locator('[data-door="carry"]').getByText(/Open the sample campaign/).isVisible(), "no campaign to carry on");
+    const sample = gm.locator('[data-door="carry"]').getByText(/Open the sample campaign/);
+    await sample.waitFor({ timeout: 30000 }).catch(() => {});
+    assert.ok(await sample.isVisible(), "no campaign to carry on");
     assert.equal((await store())["sse4.agents.key.test"], undefined, "keys forgotten too");
 
     assert.deepEqual(errors, []);
