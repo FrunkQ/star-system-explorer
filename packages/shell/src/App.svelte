@@ -15,6 +15,7 @@
   import YourData from "./YourData.svelte";
   import { clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
+  import { clockFromSave, clockSaved, fromYears, reopenAt, shiftTo } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, checkPackDoc, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -266,7 +267,7 @@
     ws.select(b.selected);
     if (b.scale) railScale = b.scale as RailScale;
     ws.screen = b.instrument;
-    if (b.at_yr !== null) ws.now_yr = b.at_yr;
+    if (b.at_yr !== null) ws.setTime(b.at_yr);
     if (b.view) setView({ ...b.view, framed: (ws.view?.framed ?? 0) + 1 });
     ws.aim = b.pose ?? null;
   }
@@ -462,9 +463,9 @@
     ws.applied = save.workspace.applied;
     ws.undo = save.workspace.undo;
     ws.redo = save.workspace.redo;
-    ws.now_yr = save.workspace.now_yr;
-    ws.campaign_now_yr = save.workspace.campaign_now_yr ?? save.workspace.now_yr;
-    ws.campaign_epoch_yr = save.workspace.campaign_epoch_yr ?? base.now_yr;
+    // The clock as kept (sse.clock/1), or a save from before it read from its years once (TP3).
+    const w = save.workspace;
+    ws.setClock?.(clockFromSave(w.clock, { view: w.now_yr, now: w.campaign_now_yr ?? w.now_yr, epoch: w.campaign_epoch_yr ?? base.now_yr }));
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
@@ -491,7 +492,7 @@
       root: ROOT,
       state_hash: await s.stateHash(),
       export: ex.export,
-      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, campaign_now_yr: ws.campaign_now_yr, campaign_epoch_yr: ws.campaign_epoch_yr, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
+      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
     });
@@ -984,10 +985,7 @@
   }
   /** Move the campaign's clock to another system's present, keeping the time elapsed in the campaign. */
   function shiftCampaign(present: number) {
-    const elapsed = campaignYr - (ws.campaign_epoch_yr ?? ws.now_yr);
-    ws.campaign_epoch_yr = present;
-    ws.campaign_now_yr = present + elapsed;
-    ws.now_yr = ws.campaign_now_yr;
+    ws.setClock?.(shiftTo(ws.time!, fromYears(present)));
   }
 
   // Scenes come from the kernel's derivations over the authored values; any
@@ -2091,7 +2089,7 @@
             <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && (ws.now_yr = ws.campaign_now_yr = ws.campaign_epoch_yr = now_myr * 1e6), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
         </span>{/if}
