@@ -1,0 +1,149 @@
+//! BX5: the flow between two stars at a date (op `pair_flow`).
+
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+fn pack(p: &str) -> Value {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    serde_json::from_str(&std::fs::read_to_string(root.join(p)).unwrap()).unwrap()
+}
+
+fn send(k: &mut crate::Kernel, v: Value) -> Value {
+    serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
+}
+
+fn kernel() -> crate::Kernel {
+    let mut k = crate::Kernel::new();
+    let r = send(
+        &mut k,
+        json!({"op": "load_stack", "packs": [pack("packs/base-physics/pack.json"), pack("packs/base-time/pack.json")]}),
+    );
+    assert_eq!(r["type"], "stack_loaded", "{r}");
+    k
+}
+
+fn pair(sys: u32, ma: f64, mb: f64, sep: f64) -> Value {
+    json!({"node": "pair",
+        "a": {"node": "star", "address": format!("u:f/sys:{sys}/star:0"), "mass_msun": ma},
+        "b": {"node": "star", "address": format!("u:f/sys:{sys}/star:1"), "mass_msun": mb},
+        "separation_au": sep})
+}
+
+fn flow_at(k: &mut crate::Kernel, node: &Value, t: f64) -> Value {
+    let r = send(k, json!({"op": "pair_flow", "node": node, "age_myr": t}));
+    assert_eq!(r["type"], "pair_flowed", "{r}");
+    r["flows"]["flows"][0].clone()
+}
+
+fn num(v: &Value) -> f64 {
+    v.as_f64().unwrap_or_else(|| panic!("not a number: {v}"))
+}
+
+/// An Algol-like pair (3 and 1.5 solar masses, 0.08 au): while the bigger
+/// star spills onto the smaller, the stream leaves the inner Lagrange point
+/// the line puts between them and ends at the disc's rim, glowing there with
+/// the stream's kinetic energy.
+#[test]
+fn an_algol_streams_from_its_inner_lagrange_point() {
+    let mut k = kernel();
+    let node = pair(0, 3.0, 1.5, 0.08);
+    let before = flow_at(&mut k, &node, 378.0);
+    assert!(before.get("stream").is_none(), "{before}");
+    assert!(num(&before["fill"][0]) < 1.0);
+    let mut discs = 0;
+    for t in [380.5, 381.0, 381.5, 382.0, 384.0, 388.0] {
+        let f = flow_at(&mut k, &node, t);
+        let s = &f["stream"];
+        assert_eq!(s["donor"], "u:f/sys:0/star:0", "{f}");
+        assert!(num(&f["fill"][0]) >= 1.0, "{f}");
+        // L1 from each star adds up to the separation.
+        let sep = num(&f["separation_au"]);
+        let l1_fed = num(&s["points_au"][0][0]);
+        assert!(
+            (num(&f["l1_from_a_au"]) + l1_fed - sep).abs() < 1e-9 * sep,
+            "{f}"
+        );
+        let spot = &s["hot_spot"];
+        if s["ends"] == "disc" {
+            discs += 1;
+            let r = sse_core::math::hypot(num(&spot["at_au"][0]), num(&spot["at_au"][1]));
+            let rim = num(&s["disc"]["outer_au"]);
+            assert!((r / rim - 1.0).abs() < 0.02, "spot at {r}, rim {rim}");
+        }
+        // The spot glows with half the stream's kinetic energy per second.
+        let md = num(&s["rate_msun_yr"]) * 1.98847e30 / (365.25 * 86400.0);
+        let v = num(&spot["speed_kms"]) * 1e3;
+        let l = num(&spot["luminosity_w"]);
+        assert!((l / (0.5 * md * v * v) - 1.0).abs() < 1e-3, "{l}");
+        assert!(v > 2e4 && v < 2e6, "{v}");
+    }
+    assert!(discs >= 4, "{discs}");
+}
+
+/// A cataclysmic variable (a white dwarf fed by a 2.2 solar mass subgiant):
+/// the stream curls round the white dwarf into a disc whose inner edge is
+/// its surface and whose hottest ring is over a hundred thousand kelvin.
+#[test]
+fn a_white_dwarf_is_fed_through_a_hot_disc() {
+    let mut k = kernel();
+    let f = flow_at(&mut k, &pair(1, 5.0, 2.2, 5.0), 893.6);
+    let s = &f["stream"];
+    assert_eq!(s["fed"], "u:f/sys:1/star:0", "{f}");
+    assert_eq!(s["ends"], "disc", "{f}");
+    let d = &s["disc"];
+    assert_eq!(d["inner_set_by"], "surface", "{d}");
+    let hot = num(&d["hottest_k"]);
+    assert!(hot > 1e5 && hot < 3e5, "hottest ring {hot} K");
+    assert!(num(&d["rim_k"]) < hot);
+    assert!(num(&s["circularisation_au"]) < num(&d["outer_au"]), "{s}");
+    // At 2e-7 solar masses a year it burns the gas as it lands (BX4).
+    assert_eq!(f["accretion"]["kind"], "steady_burning", "{f}");
+}
+
+/// Ages are refused below zero.
+#[test]
+fn a_flow_needs_an_age() {
+    let mut k = kernel();
+    let r = send(
+        &mut k,
+        json!({"op": "pair_flow", "node": pair(2, 1.0, 0.5, 1.0), "age_myr": -1}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+}
+
+#[test]
+#[ignore]
+fn show_flows() {
+    let mut k = kernel();
+    let node = pair(0, 3.0, 1.5, 0.08);
+    let mut t = 378.0;
+    while t < 392.0 {
+        let r = send(
+            &mut k,
+            json!({"op": "pair_flow", "node": node, "age_myr": t}),
+        );
+        let f = &r["flows"]["flows"][0];
+        let s = &f["stream"];
+        println!(
+            "{t:.1} row {} sep {:.4} q {} rc {} ends {} fill {}",
+            f["age_myr"],
+            f["separation_au"].as_f64().unwrap_or(0.0),
+            s["mass_ratio"],
+            s["circularisation_au"],
+            s["ends"],
+            f["fill"]
+        );
+        t += 0.5;
+    }
+}
+
+#[test]
+#[ignore]
+fn dump_cv_line() {
+    let mut k = kernel();
+    let r = send(
+        &mut k,
+        json!({"op": "age_pair", "node": pair(1, 5.0, 2.2, 5.0), "to_myr": 1500}),
+    );
+    std::fs::write(std::env::var("DUMP").unwrap(), r.to_string()).unwrap();
+}

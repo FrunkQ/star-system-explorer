@@ -84,6 +84,8 @@ mod pace;
 #[cfg(test)]
 mod pace_tests;
 #[cfg(test)]
+mod pair_flow_tests;
+#[cfg(test)]
 mod physics_tests;
 mod place_chain;
 #[cfg(test)]
@@ -4575,6 +4577,12 @@ impl Kernel {
                 seed,
                 limit,
             } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
+            Request::PairFlow {
+                node,
+                age_myr,
+                z,
+                seed,
+            } => systems::pair_flow(node, age_myr, z, seed, self.time.as_ref())?,
             Request::ReadScattering { items } => systems::read_scattering(items)?,
             Request::ReadShadowLight { items } => {
                 systems::read_shadow_light(items, &self.observe.reference)?

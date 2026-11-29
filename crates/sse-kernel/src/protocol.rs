@@ -749,6 +749,23 @@ pub enum Request {
         #[ts(optional)]
         limit: Option<u32>,
     },
+    /// BX5: the flow between the stars of a pair at one of its ages (Myr
+    /// since its birth): `node`, `z` and `seed` as for `age_pair`. For each
+    /// pair in the tree, its lobe fills and inner Lagrange point; where one
+    /// star is passing gas, the stream's path from L1, where it would settle
+    /// into a ring, the disc (or the fed star's surface) it strikes, the hot
+    /// spot there, and what the fed star does with the gas (BX4).
+    PairFlow {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
+        age_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
     /// Phase tables per kind of particle (K-e): each of `items` is
     /// `sse_light::scatter::Particle` `{id, radius_m, wavelength_m, n and k
     /// | substance (+ phase), medium_n?, spread?, angles_deg?}`, worked by
@@ -3125,6 +3142,7 @@ impl Request {
             Request::ReadBows { .. } => "read_bows",
             Request::AgePair { .. } => "age_pair",
             Request::ReadNovae { .. } => "read_novae",
+            Request::PairFlow { .. } => "pair_flow",
             Request::HazardMap { .. } => "hazard_map",
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
@@ -3386,6 +3404,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_novae",
             Cost::Light,
             "per pair: its line aged as age_pair, then one pass over its rows",
+        ),
+        o(
+            "pair_flow",
+            Cost::Light,
+            "per pair: its line aged as age_pair, then a few thousand steps of one stream and the feed's blocks",
         ),
         o(
             "read_scattering",
@@ -4205,6 +4228,11 @@ pub enum Response {
     NovaeRead {
         #[ts(type = "unknown")]
         novae: serde_json::Value,
+    },
+    /// `pair_flow`: each of `flows` is one pair's flow at the date.
+    PairFlowed {
+        #[ts(type = "unknown")]
+        flows: serde_json::Value,
     },
     /// `read_bows`: each of `items` is `sse_light::bows::Bows`.
     BowsRead {

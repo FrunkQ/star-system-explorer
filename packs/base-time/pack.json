@@ -143,6 +143,20 @@
       "how": "The pair's line (sse-time pair.rs) gives each white dwarf's spans of accretion with their recurrence and peak; novae_in lays outbursts on those spans with a phase drawn from the seed, so any window is read without stepping. The op still takes ages in Myr as doubles (TP1b)."
      },
      {
+      "id": "pair.flow",
+      "says": "Gas passing between two stars",
+      "shape": "line",
+      "anchor": "system.birth_s",
+      "tau": {
+       "driver": "orbit.kepler"
+      },
+      "marks": [],
+      "ops": [
+       "pair_flow"
+      ],
+      "how": "Read at a date from the pair's line (sse-time flow.rs): the stream from the inner Lagrange point, the ring it would settle on, the disc or star it strikes and the hot spot. The pattern is steady in the frame turning with the orbit, so it moves at the orbit's pace; its shape changes as the line's rows do. The op still takes an age in Myr as a double (TP1b)."
+     },
+     {
       "id": "cosmos.expansion",
       "says": "The universe expanding",
       "shape": "line",
