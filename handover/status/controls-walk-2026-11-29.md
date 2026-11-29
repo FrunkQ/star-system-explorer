@@ -64,11 +64,12 @@ Kinds: **silent** (does less than it promises and says nothing), **wrong** (show
 | 6 | Screens with no date at all: Life, Cutaway, Hazard map, Sector map, World codes, Galaxy 3D (code-read: none reads the time in view); globe weather, True clouds, Aboard, Constructs read day 0 (time track's finding) | Follow the clock like the chart | Moving the ruler changes nothing on them (seen for Life, Cutaway, Hazard, Land, Sky from here, Sizes on Earth at 8.57 Gyr) | They never take the workspace's time | silent | Time track's next part (it is fixing the day-0 views); the rest follow once row 1's read takes a date |
 | 7 | Run desk clock: "What is due" and "Jump to a date…" | What happens between now and then | Always "Nothing due"; a jump moves the date and finds nothing on the way | No `happenings` op (TP6); built against an empty reply (`ui-contract/src/due.ts`) | honest-ish (says "Nothing due", which reads as a fact) | Time track: TP6. Suggest the empty list says "nothing is listed yet: the events between dates are not worked out" until then |
 | 8 | Main ruler at the galaxy, Galaxies nearby and web scales (code-read) | Time moves there too | Those maps keep their own time sliders (Galaxy chart's epoch, Nearby's "When", the web's "Time since the Big Bang"), which do work; the main ruler does not move them, and galaxies stop at the present | Two time controls on one screen; galaxies are not run past now (TP10) | silent | Time track: TP8 (follow, jump, window between scales) and TP10 |
-| 9 | Body card's quick row on a Solar System body (How far out, How heavy, Seas, Air, Day and tilt) | The body's figures | Reads "not set" for seconds after a body is picked, though the card below shows them (Earth: 1 AU, 1 Earth mass) | The strip's own `resolvedSystem` read waits its turn on the kernel; until it returns, empty reads as "not set" (`views/editing/src/Handles.svelte`) | wrong while loading | Simple fix, next PR from this thread: say "reading…" until the read is back |
-| 10 | Atlas on the Solar System | The players' book of what they know | "0 pages, as known to the GM. Opening the Atlas…" for 15 s and more | Its `scene` read queues on the kernel behind the Solar System's 42 surface reads ("a few seconds each") | slow | Row 13's cause. Not proven to finish; to recheck on a GPU machine |
+| 9 | Body card's quick row on a Solar System body (How far out, How heavy, Seas, Air, Day and tilt) | The body's figures | Read "not set" for 18 to 48 s after a body is picked, though the card below showed them (Earth: 1 AU, 1 Earth mass) | The strip's own `resolvedSystem` read waits its turn on the kernel; until it returned, empty read as "not set" (`views/editing/src/Handles.svelte`) | wrong while loading | **Fixed, PR 783**: "reading…" until the read is back |
+| 10 | Atlas on the Solar System | The players' book of what they know | "0 pages, as known to the GM. Opening the Atlas…" for 15 s and more after the Solar System opens; it does open later (seen on the Run desk a minute in: the system, its belts and rings listed) | Its `scene` read queues on the kernel behind the Solar System's 42 surface reads ("a few seconds each") | slow | Row 13's cause |
 | 11 | Look ahead "Throw away" | Closes the look-ahead | Took several seconds with nothing shown | Same kernel queue | slow | **Fixed, PR 781**: reads "Throwing away…" meanwhile |
 | 12 | Look ahead small faults | | "Engulfed: Mercury, Sun" named the star; a red giant kept the class "G2 V"; "Now" read the ruler's time, not the system's present | Name filter compared with the first subject, not the star; the class label was kept; `nowGyr` from the chart's time | wrong | **Fixed, PR 781** |
 | 13 | Everything on the Solar System in its first minute or two (Atlas, Look ahead keep or throw, the card's strip, Life's "Reading the biosphere…") | Answers within a second or so | Waits behind "Reading surfaces: N of 42 worlds (a few seconds each)" | One kernel worker answers in order, so interactive asks queue behind background surface reads | slow | Performance track: let a press jump the queue, or read surfaces in a second worker. Needs an owner |
+| 13b | Object menu "Describe it" and the card's "Describe ›" with no model linked | A description of the body | Opens Minerva, which says "No model is linked for Describing. Link one under Link models." | Describing is Minerva's job; no key, no writer | honest | Working as planned; a no-key fallback to the card's own prose would be kinder (suggestion, not a fault) |
 | 14 | Life board's knobs | Turn a dial, see life change | Read only | `life_view` takes no dials (audit, section 4) | honest | Life track (LE) |
 | 15 | Air mix on Build ("Air" box) | Change the air | Kept and shown; "does not change the climate yet (that waits on the kernel's air chain)" | Kernel air chain | honest | Climate track |
 | 16 | Wireframe view style (every screen but Sizes and Land) | A wireframe drawing | Disabled, "Wireframe is coming with the view styles" | Not drawn | honest | Renderer track; the ship flight design makes it the players' flight screen |
@@ -77,13 +78,18 @@ Kinds: **silent** (does less than it promises and says nothing), **wrong** (show
 | 19 | How it formed, on the Solar System | Its formation story | "No formation history for The Solar System... written fact by fact" | It was catalogued, not grown | honest | Working as planned |
 | 20 | Ship builder "What can it do?" travel | Fly it | "Travel on the clock is not built yet, so these are the planner's courses, not a flight" | TV1, TV3, TV10, TV14; CM3, CM5, CM6 | honest | Ship flight track |
 
-Not walked this time: the Run desk's own screens beyond the clock (the walk's Run pass found its rail folded and
-did not press it), every context menu action one by one, phones, and anything needing a GPU (True's look). The
-walk's script is kept in the thread's scratch, not the repo; it can be run again on request.
+Also walked after the first pass: the Run desk (its folded rail: Chart, Sky from here, Route, Voyages, Hazard map,
+Atlas, Switchboard all open with no errors; the clock's steps move the campaign; "What is due" row 7), and every
+object menu action on Mars one by one, each in a fresh page: Open, Describe it (row 13b), Copy a link (the
+headless browser refused the clipboard and the menu said so and printed the link), Open in the Atlas, Show the
+players (disabled until shared, and says so), Copy, Land on Mars, On Build and On Run (each switches desk): all do
+what they say. Not walked: Build's Paste, Add here and Cut on the real campaign, phones, and anything needing a GPU
+(True's look).
 
 ## What was fixed here
 
 - PR 778 (kernel): catalogued Earth goes into Look ahead with its oceans (row 4).
+- PR 783 (screens): the card's strip says "reading…" while its read is out (row 9).
 - PR 781 (screens): "Age the Sun" opens Look ahead and runs it; the ruler says plainly it does not age a system
   the universe holds yet and offers "Look ahead to <age>"; Throw away says it is working; the star is no longer
   named among the engulfed; a look-ahead drops the star's present class; "Now" is the system's present (rows 2,
@@ -92,6 +98,5 @@ walk's script is kept in the thread's scratch, not the repo; it can be run again
 
 ## Next from this thread
 
-- Row 9 (the card's strip says "reading…" while it waits).
 - Row 7's wording, if the time track agrees.
-- Walk the Run desk's screens and the context menus, and phones.
+- Phones, and a GPU look at True on Alex's PC when it is online.
