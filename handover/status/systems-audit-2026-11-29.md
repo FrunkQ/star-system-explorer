@@ -341,6 +341,12 @@ content leans on.
 9. **The conserved chain's star field (CC3 then CC6).** Before the real Milky Way pack, Local stars and catalogue
    import.
 10. **Then the interface refresh plan** (section 6), so the refresh starts once the screens' contents stop moving.
+11. **Equation blocks that really run and can be edited** (`handover/status/equation-blocks-audit-2026-11-29.md`,
+   29 Nov). Of 238 physics blocks, 118 run from their formula; 72 are shown while a Rust copy runs (BX, B3a, MP6,
+   MF2 and others), 37 run nowhere, 16 are Rust. No check stops new copies; callers pass numbers by position, so an
+   added letter cannot be wired; there is no in-app Equation editor; compile at load is not built. Before the
+   white dwarf showcase: a shrink-only copies ledger, named-fact calls with ER3, compile at load, then the general
+   blocks of that note's section 6 (star history, nature's draw, interpolated tables, results on an object).
 
 Also from the controls walk, with no owner yet: row 13, everything on the Solar System waits a minute or more
 behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or
