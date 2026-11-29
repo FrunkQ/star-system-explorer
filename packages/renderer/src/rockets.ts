@@ -1,0 +1,117 @@
+// Every rocket as a build (track HC4): a rocket is its stages in order with their strap-ons by count, as GCAT lists
+// them (store-packs/sol-today/builds/rockets.json); this lays it out with the builder's own joins. Stages go end to
+// end, strap-ons round the first stage with their bottoms level with it, each stage's engines in rings under it, a
+// fairing on top when the rocket had one. One mechanism for all 565 launchers, flown or studied; nothing per rocket.
+import type { Part, PartsPalette } from "../../ui-contract/src/index.ts";
+import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
+
+export interface RocketStage {
+  /** GCAT's stage number: 0 for strap-ons, then 1, 2... in order; a letter for an interstage. */
+  no?: number | string;
+  stage?: string;
+  count?: number;
+  /** The payload fairing, when the rocket had one. */
+  fairing?: boolean;
+}
+
+export interface Rocket {
+  id: string;
+  name: string;
+  family?: string;
+  year?: number;
+  launches?: number;
+  stack: RocketStage[];
+}
+
+/** Where n engines sit under a stage of radius R: each bell's radius, and each one's distance out and clock. The
+ * bells fill rings from the edge in, an odd cluster of five or more keeping one in the middle (as the Saturn V's
+ * five and Falcon 9's nine do). A drawing estimate only: no figure depends on it. */
+export function engineRing(n: number, R: number): { r: number; at: { ring_m: number; clock_deg: number }[] } {
+  // Start from bells that share the base's area, and shrink them until the rings hold them apart.
+  for (let r = Math.min(0.6, 0.75 / Math.sqrt(Math.max(1, n))) * R; ; r *= 0.95) {
+    const at = layout(n, R, r);
+    if (r < R * 0.02 || clear(at, r)) return { r, at };
+  }
+}
+
+function layout(n: number, R: number, r: number): { ring_m: number; clock_deg: number }[] {
+  if (n <= 1) return [{ ring_m: 0, clock_deg: 0 }];
+  const at: { ring_m: number; clock_deg: number }[] = [];
+  const centre = n >= 5 && n % 2 === 1 ? 1 : 0;
+  let left = n - centre;
+  for (let k = 0; left > 0; k++) {
+    const rho = R - 1.05 * r - k * 2.1 * r;
+    if (rho < r) {
+      // No room for another ring: the rest share the middle (and the bells shrink until they need not).
+      for (let i = 0; i < left; i++) at.push({ ring_m: 0, clock_deg: 0 });
+      break;
+    }
+    const cap = Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, (1.02 * r) / rho))));
+    // An outer ring takes what fits, leaving at least three for the next unless all fit.
+    const take = left <= cap ? left : left - cap >= 3 ? cap : left - 3;
+    for (let i = 0; i < take; i++) at.push({ ring_m: rho, clock_deg: (i * 360) / take + (k % 2 ? 180 / take : 0) });
+    left -= take;
+  }
+  if (centre) at.push({ ring_m: 0, clock_deg: 0 });
+  return at;
+}
+
+function clear(at: readonly { ring_m: number; clock_deg: number }[], r: number): boolean {
+  const p = at.map((a) => [a.ring_m * Math.sin((a.clock_deg * Math.PI) / 180), a.ring_m * Math.cos((a.clock_deg * Math.PI) / 180)] as const);
+  for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) if (Math.hypot(p[i]![0] - p[j]![0], p[i]![1] - p[j]![1]) < 2 * r) return false;
+  return true;
+}
+
+const figure = (p: Part, id: string) => p.figures[id]?.v;
+
+/** A rocket laid out as a build of its stages and engines. Stages its palette does not have are left out and named. */
+export function rocketRecipe(rk: Rocket, palette: PartsPalette): { build: BuildRecipe; notes: string[] } {
+  const notes: string[] = [];
+  const parts: BuiltPart[] = [];
+  const partOf = (id: string) => palette.parts.find((p) => p.id === id);
+  const core = rk.stack.filter((s) => s.stage && s.no !== 0);
+  const straps = rk.stack.filter((s) => s.stage && s.no === 0);
+  const engines = (key: string, stage: Part, sym: string) => {
+    const eid = (stage as Part & { engine?: string }).engine;
+    const n = Math.round(figure(stage, "engine_count") ?? 0);
+    if (!eid || !n || !partOf(eid)) return;
+    const { r, at } = engineRing(n, stage.shape.radius_m);
+    at.forEach((a, i) => parts.push({ key: `${key}-e${i + 1}`, part: eid, on: key, place: "behind", radius_m: r, length_m: 2.2 * r, ...(a.ring_m ? { ring_m: a.ring_m, clock_deg: a.clock_deg } : {}), sym: `${sym}-engines` }));
+  };
+  let below: string | undefined;
+  let top: Part | undefined;
+  core.forEach((s, i) => {
+    const p = partOf(s.stage!);
+    if (!p) {
+      notes.push(`${rk.name}: the stage ${s.stage} is not on the palette, so it is left out.`);
+      return;
+    }
+    const key = `s${i + 1}`;
+    parts.push({ key, part: p.id, ...(below ? { on: below, place: "front" as const } : {}) });
+    engines(key, p, key);
+    below = key;
+    top = p;
+  });
+  const first = parts[0];
+  const firstPart = first ? partOf(first.part) : undefined;
+  for (const [j, s] of straps.entries()) {
+    const p = partOf(s.stage!);
+    if (!p || !first || !firstPart) {
+      notes.push(`${rk.name}: the strap-on ${s.stage} has no stage to hold it, so it is left out.`);
+      continue;
+    }
+    const m = Math.max(1, s.count ?? 1);
+    // Bottoms level with the first stage's: its middle half its own length up the core.
+    const along = Math.min(0.5, p.shape.length_m / 2 / firstPart.shape.length_m);
+    for (let i = 0; i < m; i++) {
+      const key = `b${j + 1}-${i + 1}`;
+      parts.push({ key, part: p.id, on: first.key, place: "hull", along, clock_deg: (i * 360) / m + (m === 2 ? 90 : 0), sym: `b${j + 1}` });
+      engines(key, p, `b${j + 1}`);
+    }
+  }
+  if (rk.stack.some((s) => s.fairing) && below && top && partOf("lv-fairing")) {
+    const R = top.shape.radius_m;
+    parts.push({ key: "fairing", part: "lv-fairing", on: below, place: "front", radius_m: R, length_m: Math.max(1.5, 4 * R) });
+  }
+  return { build: { format: "sse.build/1", name: rk.name, parts }, notes };
+}

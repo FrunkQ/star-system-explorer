@@ -89,12 +89,16 @@ export type { Callout, DesignBay, DesignOverrides, DesignRecipe, DesignRules, De
 export { compoundMesh, panelTexture, PANEL_UNIT, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
 export { baysFromFacts, designCompound, mountFromFacts, placeCompound, portsFromFacts, reachOf, ringPoints, sizeBays } from "./compound-layout.ts";
 export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFacts, MountPlace, PlacedMember, PortFacts, PortMark } from "./compound-layout.ts";
-export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildRecord, buildTotals, freePoints, fromLayout, fuelDensity, partAsBuilt, placeBuild } from "./ship-build.ts";
+export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildRecord, buildTotals, freePoints, fromLayout, fuelDensity, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
 export { allowedStress, readAlloys, readTankWalls, TANK_SHAPE_FACTOR, TANK_WALL_FLOW, trussMass, wallKey } from "./ship-walls.ts";
 export type { SheetAlloy, TankWall, TrussMass, WallReader } from "./ship-walls.ts";
 export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesFor, enginesThatFit, jobLegs, jobRoom, legsPropellant, readFuelRecipes, waysOut } from "./ship-broker.ts";
 export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
+export { assemblyAt, assemblySteps, dayOf, heldBuilds } from "./assembly.ts";
+export type { Assembly, AssemblyElement, Placement as AssemblyPlacement } from "./assembly.ts";
+export { engineRing, rocketRecipe } from "./rockets.ts";
+export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.
 export { brightnessAt, edgeOnPaths, faceOnPaths, heightAt, markStrengthAt, SCAR_SHAPES, scarsAt, scarWords } from "./galaxy-marks.ts";
