@@ -361,8 +361,12 @@ crews, citations from 1 Dec, and design notes.
 
 ## 8. Questions for Alex
 
-All nine answered yes, 29 Nov 12:49 UTC (see the note at the top). Question 2 is done in CI (the ui job's
-`e2e group` steps); question 4's check is `scripts/status-vs-merges.py`, run by `scripts/check.sh` as a warning;
+All nine answered yes, 29 Nov 12:49 UTC (see the note at the top). Question 2 is done in CI: the `ui-more` job runs
+the 38 in three groups in Chromium. Run here on main 2e0e55ed, 34 passed and four were red, now expected failures
+with owners: `editing` (a locked handle never appears; "Build planet and star editing"), `view-controls` (Galaxies
+nearby is 3D now but the test still expects it flat; "Build galaxy charts and histories"), `galaxy` (the home
+galaxy from the web is not always a barred spiral, so the lede check fails; same owner) and `surface` (no stars
+over the Land screen at night; "Build photoreal renderer", SL-night); question 4's check is `scripts/status-vs-merges.py`, run by `scripts/check.sh` as a warning;
 question 8's file is `status/star-census.md`; question 9's owners are the last column of section 4A.
 
 1. Hold new content (packs, historic craft, showcase pieces, trailer shots) until items 1 to 6 of section 7 are
