@@ -539,6 +539,434 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.star.nova_ignition",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "transfer_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ignition_mass",
+     "letter": "dM"
+    },
+    {
+     "port": "recurrence",
+     "letter": "trec"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "models": {
+    "Pc": {
+     "value": 1e+19,
+     "grade": "fitted",
+     "source": "Fujimoto 1982; Townsley and Bildsten 2004: hydrogen ignites when the pressure at the base of the accreted layer reaches about 10^20 dyn cm^-2 (10^19 Pa)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Fujimoto, M. Y. 1982, A theory of hydrogen shell flashes on accreting white dwarfs, ApJ 257, 767: the accreted layer ignites at a critical pressure at its base. https://ui.adsabs.harvard.edu/abs/1982ApJ...257..767F",
+    "Townsley, D. M. and Bildsten, L. 2004, Classical novae as a probe of the cataclysmic variable population, ApJ 600, 390: ignition mass from the base pressure, and recurrence from the transfer rate. https://doi.org/10.1086/379647"
+   ],
+   "shown": "ΔM_ign = 4π R⁴ P_crit / (G M),  t_rec = ΔM_ign / Ṁ",
+   "equation": {
+    "name": "How much gas a white dwarf gathers before it goes off as a nova",
+    "formula": "dM = 4 * pi * R^4 * Pc / (G * M)\ntrec = if Md <= 0 then 0 else dM / Md",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "white dwarf's radius"
+     },
+     "Md": {
+      "kind": "binary.transfer_rate",
+      "unit": "kg s-1",
+      "name": "gas it gathers each second"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "Pc": {
+      "kind": "model.nova_ignition_pressure",
+      "unit": "Pa",
+      "name": "pressure at the layer's base where hydrogen ignites"
+     }
+    },
+    "outputs": {
+     "dM": {
+      "kind": "nova.ignition_mass",
+      "unit": "kg",
+      "name": "hydrogen layer's mass when it ignites"
+     },
+     "trec": {
+      "kind": "nova.recurrence_time",
+      "unit": "s",
+      "name": "time between one nova and the next (0 when nothing is fed)"
+     }
+    },
+    "source": {
+     "text": "Townsley, D. M. and Bildsten, L. 2004, ApJ 600, 390",
+     "url": "https://doi.org/10.1086/379647",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "Gas from a companion piles up on a white dwarf. When the layer's weight squeezes its base hard enough, the hydrogen there ignites all at once: a nova. Then it starts piling up again.",
+     "science": "The layer's base pressure is its weight over its area, G M ΔM / (4π R⁴). Ignition at a critical pressure gives the layer's mass; dividing by the feeding rate gives the time between novae. A heavy, small white dwarf needs far less gas, so it goes off far more often: the recurrent novae. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 1.6e+30,
+      "R": 8500000.0,
+      "Md": 3000000000000000.0,
+      "dM": 6.142707849991598e+27,
+      "trec": 2047569283330.5327
+     },
+     {
+      "M": 2.6e+30,
+      "R": 4000000.0,
+      "Md": 6e+16,
+      "dM": 1.8538336358384738e+26,
+      "trec": 3089722726.397456
+     },
+     {
+      "M": 2e+30,
+      "R": 7000000.0,
+      "Md": 0.0,
+      "dM": 2.2603011435713391e+27,
+      "trec": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.nova_peak",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "peak_magnitude",
+     "letter": "Mb"
+    },
+    {
+     "port": "decline_time",
+     "letter": "t3"
+    },
+    {
+     "port": "peak_luminosity",
+     "letter": "Lp"
+    }
+   ],
+   "constants": {
+    "M_sun": "sheet/M_sun",
+    "day": "sheet/day"
+   },
+   "models": {
+    "a": {
+     "value": -8.3,
+     "grade": "fitted",
+     "source": "Livio 1992: peak blue absolute magnitude at one solar mass"
+    },
+    "b": {
+     "value": -10.0,
+     "grade": "fitted",
+     "source": "Livio 1992: peak magnitude per decade of white dwarf mass"
+    },
+    "t0": {
+     "value": 51.3,
+     "grade": "fitted",
+     "source": "Livio 1992: decline time scale, days"
+    },
+    "L0": {
+     "value": 3.0128e+28,
+     "grade": "measured",
+     "source": "IAU 2015 Resolution B2: the luminosity of bolometric absolute magnitude zero, W (the peak's colour taken as bolometric)"
+    },
+    "Mch": {
+     "value": 1.4,
+     "grade": "assumed",
+     "source": "Livio 1992: the Chandrasekhar mass the decline scales with, solar masses"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Livio, M. 1992, Classical novae and the extragalactic distance scale, ApJ 393, 516: a nova's peak brightness and decline time from its white dwarf's mass. https://doi.org/10.1086/171524",
+    "Mamajek, E. E. et al. 2015, IAU 2015 Resolution B2 on recommended zero points for the absolute and apparent bolometric magnitude scales, arXiv:1510.06262. https://arxiv.org/abs/1510.06262"
+   ],
+   "shown": "M_max = −8.3 − 10 log(M/M☉),  t₃ = 51.3 d (M/M☉)^−½ ((M/M_Ch)^−⅔ − (M/M_Ch)^⅔)^{3/2}",
+   "equation": {
+    "name": "How bright a nova gets and how fast it fades",
+    "formula": "m = M / M_sun\nx = m / Mch\nMb = a + b * log10(m)\nt3 = t0 * day * m^(-1/2) * max(0, x^(-2/3) - x^(2/3))^(3/2)\nLp = L0 * 10^(-2/5 * Mb)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "solar mass"
+     },
+     "day": {
+      "kind": "constant.day",
+      "unit": "s",
+      "name": "one day"
+     },
+     "a": {
+      "kind": "model.nova_magnitude_offset",
+      "unit": "1",
+      "name": "peak magnitude at one solar mass"
+     },
+     "b": {
+      "kind": "model.nova_magnitude_slope",
+      "unit": "1",
+      "name": "peak magnitude per decade of mass"
+     },
+     "t0": {
+      "kind": "model.nova_decline_scale",
+      "unit": "1",
+      "name": "decline time scale in days"
+     },
+     "L0": {
+      "kind": "model.bolometric_zero_point",
+      "unit": "W",
+      "name": "luminosity of absolute magnitude zero"
+     },
+     "Mch": {
+      "kind": "model.nova_chandrasekhar_mass",
+      "unit": "1",
+      "name": "heaviest a white dwarf can be, in solar masses"
+     }
+    },
+    "outputs": {
+     "Mb": {
+      "kind": "nova.peak_magnitude",
+      "unit": "1",
+      "name": "absolute magnitude at the peak"
+     },
+     "t3": {
+      "kind": "nova.decline_time",
+      "unit": "s",
+      "name": "time to fade three magnitudes from the peak"
+     },
+     "Lp": {
+      "kind": "nova.peak_luminosity",
+      "unit": "W",
+      "name": "light given off at the peak"
+     }
+    },
+    "source": {
+     "text": "Livio, M. 1992, ApJ 393, 516",
+     "url": "https://doi.org/10.1086/171524",
+     "where": "equations 8 and 9"
+    },
+    "explain": {
+     "curious": "A nova on a heavy white dwarf flares brighter and fades faster: a nova near the heaviest a white dwarf can be outshines a hundred thousand Suns for a few days.",
+     "science": "The peak sits near the white dwarf's Eddington luminosity, which grows with its mass; the envelope it must blow off shrinks with mass, so the light falls faster. Livio's fit to theory and observed novae; the peak's colour is taken as bolometric. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 1.2e+30,
+      "Mb": -6.106753358394151,
+      "t3": 7329758.168123094,
+      "Lp": 8.349714885114622e+30
+     },
+     {
+      "M": 2e+30,
+      "Mb": -8.325240854557716,
+      "t3": 1309537.010218441,
+      "Lp": 6.442681238514375e+31
+     },
+     {
+      "M": 2.6e+30,
+      "Mb": -9.464674377626082,
+      "t3": 106567.2948007906,
+      "Lp": 1.8400941885320882e+32
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.white_dwarf_burning",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "transfer_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept_share",
+     "letter": "eta"
+    },
+    {
+     "port": "regime",
+     "letter": "regime"
+    }
+   ],
+   "constants": {
+    "M_sun": "sheet/M_sun",
+    "yr": "sheet/yr_julian"
+   },
+   "models": {
+    "k": {
+     "value": 7.5e-07,
+     "grade": "fitted",
+     "source": "Hachisu, Kato and Nomoto 1996: the highest rate burnt steadily, 0.75e-6 (M/M_sun - 0.40) M_sun a year"
+    },
+    "m0": {
+     "value": 0.4,
+     "grade": "fitted",
+     "source": "Hachisu, Kato and Nomoto 1996: the mass where the steady band closes, solar masses"
+    },
+    "s": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "Nomoto et al. 2007: the lowest steady rate is about half the highest (from their figure; a stand-in)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Hachisu, I., Kato, M. and Nomoto, K. 1996, A new model for progenitor systems of type Ia supernovae, ApJ 470, L97: above a critical rate a white dwarf burns what it can and blows the rest off in an optically thick wind. https://doi.org/10.1086/310303",
+    "Nomoto, K., Saio, H., Kato, M. and Hachisu, I. 2007, Thermal stability of white dwarfs accreting hydrogen-rich matter and progenitors of type Ia supernovae, ApJ 663, 1269: the steady burning band and the novae below it. https://doi.org/10.1086/518465",
+    "Yaron, O., Prialnik, D., Shara, M. M. and Kovetz, A. 2005, An extended grid of nova models. II, ApJ 623, 398: below the band a nova blows off about what was gathered. https://doi.org/10.1086/428435"
+   ],
+   "shown": "Ṁ_cr = 0.75×10⁻⁶ (M/M☉ − 0.40) M☉/yr;  kept: 0 below ½Ṁ_cr (novae), all up to Ṁ_cr (steady), Ṁ_cr/Ṁ above (wind)",
+   "equation": {
+    "name": "What a white dwarf keeps of the gas it is given",
+    "formula": "m = M / M_sun\nup = k * max(0, m - m0) * M_sun / yr\nlo = s * up\neta = if Md <= lo then 0 else if Md <= up then 1 else up / Md\nregime = if Md <= lo then 0 else if Md <= up then 1 else 2",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "Md": {
+      "kind": "binary.transfer_rate",
+      "unit": "kg s-1",
+      "name": "gas it is given each second"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "solar mass"
+     },
+     "yr": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "one year"
+     },
+     "k": {
+      "kind": "model.steady_burning_scale",
+      "unit": "1",
+      "name": "highest steady rate per solar mass, solar masses a year"
+     },
+     "m0": {
+      "kind": "model.steady_burning_mass",
+      "unit": "1",
+      "name": "mass where the steady band closes"
+     },
+     "s": {
+      "kind": "model.steady_burning_floor",
+      "unit": "1",
+      "name": "lowest steady rate over the highest"
+     }
+    },
+    "outputs": {
+     "eta": {
+      "kind": "nova.kept_share",
+      "unit": "1",
+      "name": "share of the gas the white dwarf keeps"
+     },
+     "regime": {
+      "kind": "nova.regime",
+      "unit": "1",
+      "name": "0 novae, 1 steady burning, 2 burning with a wind"
+     }
+    },
+    "source": {
+     "text": "Nomoto, K. et al. 2007, ApJ 663, 1269",
+     "url": "https://doi.org/10.1086/518465",
+     "where": "section 4"
+    },
+    "explain": {
+     "curious": "Fed slowly, a white dwarf saves gas up and blows it off in novae, keeping almost nothing. Fed within a narrow band it burns the hydrogen as it arrives and grows. Fed faster still, it keeps what it can burn and a wind blows off the rest.",
+     "science": "Hydrogen burns steadily only between about half and all of a critical rate that grows with the white dwarf's mass (Hachisu, Kato and Nomoto 1996; Nomoto et al. 2007). Below it, shell flashes eject about what was gathered (Yaron et al. 2005), taken here as all of it. Growing towards the Chandrasekhar mass needs the band or the wind. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 1.6e+30,
+      "Md": 100000000000000.0,
+      "eta": 0,
+      "regime": 0
+     },
+     {
+      "M": 2e+30,
+      "Md": 1.6e+16,
+      "eta": 1,
+      "regime": 1
+     },
+     {
+      "M": 2.4e+30,
+      "Md": 1e+17,
+      "eta": 0.38135886087363574,
+      "regime": 2
+     }
+    ]
+   }
   }
  ]
 }
