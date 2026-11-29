@@ -26,8 +26,14 @@ export function readStored(root: string): { save: CampaignSave | null; problem: 
   }
 }
 
+// Once this page has begun to forget the campaign (Start fresh, Clear everything, Clear all data), nothing it still has
+// in flight may write it back: an autosave already past its timer when the GM pressed would otherwise land after the
+// clear and before the reload, and the campaign the GM forgot reopens. Only a new page keeps saves again.
+let forgetting = false;
+
 /** Keep a save; null when kept, else a sentence on why not. */
 export function writeStored(save: CampaignSave): string | null {
+  if (forgetting) return "this campaign is being forgotten";
   try {
     localStorage.setItem(CAMPAIGN_KEY, JSON.stringify(save));
     return null;
@@ -47,7 +53,9 @@ export function setAside(): void {
   }
 }
 
+/** Forget the kept save, for good on this page: later writes are refused until the page reloads. */
 export function clearStored(): void {
+  forgetting = true;
   try {
     localStorage.removeItem(CAMPAIGN_KEY);
   } catch {

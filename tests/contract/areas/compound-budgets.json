@@ -1,0 +1,127 @@
+[
+  {
+    "op": "load_stack",
+    "packs": [
+      "$pack:base-physics",
+      "$pack:fuel-tanks"
+    ]
+  },
+  {
+    "op": "open_universe",
+    "id": "cm3",
+    "seed": "cm3"
+  },
+  {
+    "op": "set_authored_batch",
+    "occurred_at_s": 100,
+    "edits": [
+      {
+        "address": "u:cm3/sys:0/ship:depot",
+        "field": "construct.mass_kg",
+        "value": 400000.0
+      },
+      {
+        "address": "u:cm3/sys:0/ship:tanker",
+        "field": "construct.mass_kg",
+        "value": 30000.0
+      },
+      {
+        "address": "u:cm3/sys:0/ship:tanker",
+        "field": "port.nose.place",
+        "value": "front"
+      },
+      {
+        "address": "u:cm3/sys:0/ship:ship",
+        "field": "construct.mass_kg",
+        "value": 12000.0
+      }
+    ]
+  },
+  {
+    "op": "set_kept",
+    "address": "u:cm3/sys:0/ship:depot",
+    "kind": "fuel.propellant_t",
+    "value": 200.0,
+    "at_s": 100
+  },
+  {
+    "op": "set_kept",
+    "address": "u:cm3/sys:0/ship:tanker",
+    "kind": "fuel.propellant_t",
+    "value": 5.0,
+    "at_s": 100
+  },
+  {
+    "op": "set_kept",
+    "address": "u:cm3/sys:0/ship:ship",
+    "kind": "fuel.propellant_t",
+    "value": 1.0,
+    "at_s": 100
+  },
+  {
+    "op": "transfer_propellant",
+    "from": "u:cm3/sys:0/ship:depot",
+    "to": "u:cm3/sys:0/ship:tanker",
+    "t": 10.0,
+    "at_s": 150
+  },
+  {
+    "op": "mount_construct",
+    "address": "u:cm3/sys:0/ship:tanker",
+    "on": "u:cm3/sys:0/ship:depot",
+    "place": "hull",
+    "clock_deg": 90.0,
+    "lines": [
+      "propellant"
+    ],
+    "at_s": 200
+  },
+  {
+    "op": "mount_construct",
+    "address": "u:cm3/sys:0/ship:ship",
+    "on": "u:cm3/sys:0/ship:tanker",
+    "place": "front",
+    "port": "nose",
+    "at_s": 200
+  },
+  {
+    "op": "transfer_propellant",
+    "from": "u:cm3/sys:0/ship:depot",
+    "to": "u:cm3/sys:0/ship:tanker",
+    "t": 60.0,
+    "at_s": 300
+  },
+  {
+    "op": "transfer_propellant",
+    "from": "u:cm3/sys:0/ship:tanker",
+    "to": "u:cm3/sys:0/ship:ship",
+    "t": 1.0,
+    "at_s": 300
+  },
+  {
+    "op": "transfer_propellant",
+    "from": "u:cm3/sys:0/ship:tanker",
+    "to": "u:cm3/sys:0/ship:depot",
+    "t": 500.0,
+    "at_s": 310
+  },
+  {
+    "op": "transfer_propellant",
+    "from": "u:cm3/sys:0/ship:tanker",
+    "to": "u:cm3/sys:0/ship:depot",
+    "t": 15.0,
+    "at_s": 400
+  },
+  {
+    "op": "release_construct",
+    "address": "u:cm3/sys:0/ship:tanker",
+    "at_s": 500
+  },
+  {
+    "op": "transfer_propellant",
+    "from": "u:cm3/sys:0/ship:depot",
+    "to": "u:cm3/sys:0/ship:tanker",
+    "t": 1.0,
+    "at_s": 600
+  }
+]

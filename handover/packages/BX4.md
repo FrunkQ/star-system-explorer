@@ -51,7 +51,7 @@ Between two rows the white dwarf fills its layer at that row's rate and goes off
   - `the_novae_of_a_pair_are_read_by_date`.
 - Area `pairs` gains two `read_novae` cases (one refused for a bad window). The pair lines' references and stand-ins grew (the new blocks, Whelan and Iben, the Eddington feed); no number in them moved, and the core golden did not move.
 - `read_novae` takes a date, so it is declared in `packs/base-time` as process `pair.novae` (a stream paced by each fed white dwarf's own recurrence). That moves the time golden's manifest digest only (`tests/golden/time.json`); its run digest and events are unchanged.
-- `braking_and_waves_make_a_cataclysmic_variable`: the middle rate below the gap is now read from 5e-12, not 1e-11. The white dwarf now grows through the first rush, and the stepper then creeps back into contact below the gap at falling rates for about 1 Gyr. That is a stepping fault and is listed below. It reads 8.9e-12.
+- `braking_and_waves_make_a_cataclysmic_variable`: for a while its bound on the middle rate below the gap was read from 5e-12, not 1e-11, because of a stepping fault. The fault was closed on 29 Nov and the bound is back at 1e-11 (see BX3.md, "The driven dwarf's radius").
 
 Fudge row: `docs/fudges/0300-.../sse-time-pair-rs-accretors-bx4-novae-and-x-rays.md`. All values are unverified until the paper search returns on 1 Dec 2026.
 
@@ -59,5 +59,4 @@ Fudge row: `docs/fudges/0300-.../sse-time-pair-rs-accretors-bx4-novae-and-x-rays
 
 - Nova pictures (the star close-up and the system view): next.
 - Retention by rate and mass from model grids; a hot white dwarf's radius; helium novae; dwarf novae (disc instability) and X-ray transients.
-- The stepper's creeping re-contact below the period gap (BX3).
 - Novae for systems the flash layer has not aged: a population read (how many cataclysmic variables a region holds) waits on the binary fraction joining the stars.

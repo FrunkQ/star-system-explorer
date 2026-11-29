@@ -289,6 +289,7 @@
        "join_constructs",
      "mount_construct",
      "release_construct",
+       "transfer_propellant",
        "intent_decide",
        "programs",
        "attach_program",

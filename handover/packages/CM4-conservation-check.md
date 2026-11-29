@@ -19,6 +19,6 @@ At every event's second, and half a minute after each:
 
 ## What it does not cover yet
 
-Propellant drawn by burns and amounts crossing a mount are CM3. Today a construct's propellant is inside its `construct.mass_kg` and moves only by a split or a merge, so this check already covers it. When CM3 lands, the sum gains "plus every burn's recorded propellant since the start" and the no-tank-below-zero check, as design 5.4 says; the test is built so those terms add to `check`.
+Propellant crossing a mount arrived with CM3 part 1 (`packages/CM3-propellant-across-mounts.md`): the check now also holds the fleet's kept propellant levels to the tonne, with no tank below zero. Burns drawing tanks join the sum with CM5, as design 5.4 says.
 
 No golden moves.
