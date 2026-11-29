@@ -64,3 +64,22 @@ Wait line seen in the cloud: the first-time estimate (8.7 s, a desktop's) counts
 cloud's slower read runs on (about 20 s there); from the second journey it tells this device's own time.
 Screens: project files `sse4/handover-screens/FL5-screens/` (0-getting-ready: the web in, Go reading "Getting
 ready…", the wait line in the caption, the place line inking in).
+
+## Part 2, 29 Nov: the galaxies nearby's coarse picture (after GZ15b and GZ15c, PR 759)
+
+- `Nearby.svelte` takes `coarse` (journey only): it reads the galaxies without their light first (`sky_from_here`
+  `galaxy_light: false`), draws them plainly (no colours or magnitudes are read, so one colour and one brightness, the
+  view's own fallbacks), and tells `oncoarse(n)`; then the lit sky, which the kernel's kept neighbourhood makes cost only
+  the light. `picture` says which to draw once both are in.
+- `Journey.svelte` answers the level coarse with `of` equal to its own count: the unlit list holds every galaxy the lit
+  sky can show, at the same place, drift, type, masses and shape (`gz15b_tests`), plus the few too faint for its
+  limit. Measured in Node on seed "cmp": 1392 unlit against 1385 lit, none missing; within 2 and 5 Mpc 52 against 51
+  and 284 against 280; same reach and home. Register row FL-F5, declared use `journey.nearby-unlit`; FL-F3's status now
+  says the wait holds only until the coarse picture is in.
+- Cloud timings, Go pressed as soon as the web is in: the journey travels the web, holds before the seam, goes on the
+  coarse picture 12 s later, and the lit picture is in at 19 s; the journey (4 s of travel) settles onto it at its end.
+- Cost: waiting for the whole way down is about 3 s longer than reading the lit sky alone (unlit 16 s, then the light 8 s
+  against the lit 22 s, GZ15b and GZ15c tables), the price of going early sooner. Phones: GZ15c keeps one world's cells
+  and galaxies in the kernel; no memory cap yet (its note).
+- e2e: gone early, the cluster layer shows coarse at some frame and is proper at the end; for film no frame is coarse.
+  Screens `4-coarse`, `5-settled`.
