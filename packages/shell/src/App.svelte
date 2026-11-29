@@ -29,7 +29,7 @@
   import Journey from "./journey/Journey.svelte";
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
-  import { listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
+  import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import lightDoc from "./documents/light.recipes.json";
   import { SYMBOLS, checkLightRecipe, describeLight, lightForBand, litFromSystem, paint, readLight, recipeBand, baseBand, type ViewBand, type BandRecipe, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -857,6 +857,20 @@
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
+  // The Look ahead panel, opened by "Age the Sun" (start sheet) and by the ruler's note when it is moved into deep time.
+  let aheadOpen = $state(false);
+  let aheadTarget = $state(0);
+  let lookAhead = $state<{ run: (showEnd?: boolean) => Promise<void> } | null>(null);
+  // "Age the Sun": once the Solar System is on the chart with its own spec, age it ten billion years in one run, so the
+  // look-ahead's scrubber is the one slider the start sheet promises.
+  let ageSunPending = $state(false);
+  $effect(() => {
+    if (!ageSunPending || viewing?.system !== SOL || !viewingSpec || !lookAhead) return;
+    ageSunPending = false;
+    aheadTarget = Math.round((campaignYr / 1e9 + 10) * 100) / 100;
+    aheadOpen = true;
+    void lookAhead.run();
+  });
   // The device's tier on the page, so basic devices drop motion (U12).
   $effect(() => {
     if (status.tier) document.documentElement.dataset.tier = status.tier;
@@ -965,6 +979,11 @@
   // The campaign's now, read in one place: the clock, the share and the players' screens all take it from here, so the
   // move to whole seconds (time scales design, TP3) is one edit in this file.
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
+  // A system the universe holds (the Solar System, an adopted world) is read at the kernel's present: moving the ruler
+  // moves its worlds round their orbits but does not age them yet (the time track's "a catalogued system read at any
+  // date", after TP3b). Until then the ruler says so plainly once it is a million years or more from now, and offers
+  // Look ahead, which does age the star. Remove this note when that package lands.
+  const RULER_AGES_NOT = "The ruler moves the worlds round their orbits; it does not age them yet.";
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
     if (share?.state.link) share.setClock(campaignYr);
@@ -1063,6 +1082,7 @@
   // V13 part 2: systems adopted into the campaign this session, and the one on the chart (null: the campaign's own).
   let adoptedSystems = $state<{ system: string; title: string }[]>([]);
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
+  const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
   // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
   let viewAnchor = $state<bigint | null>(null);
   let skyPresent: number | null = null;
@@ -1436,7 +1456,7 @@
     // After the desk's parts are drawn, so a control such as Light is there to press.
     void tick().then(() => {
       if ("door" in a) {
-        if (a.door === "sol") void openSol();
+        if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
@@ -2091,9 +2111,10 @@
             <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && (ws.now_yr = ws.campaign_now_yr = ws.campaign_epoch_yr = now_myr * 1e6), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && (ws.now_yr = ws.campaign_now_yr = ws.campaign_epoch_yr = now_myr * 1e6), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
+          {#if rulerAgesNot}<span class="note ages-not" role="status" data-ruler-ages-not>{RULER_AGES_NOT}{#if deriveNow > campaignYr + 1e6} <button type="button" class="linkbtn" data-ruler-look-ahead onclick={() => ((aheadTarget = Math.round((deriveNow / 1e9) * 100) / 100), (aheadOpen = true), void lookAhead?.run(true))}>Look ahead to {fmtAge(deriveNow / 1e6)}</button>{/if}</span>{/if}
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
@@ -2636,6 +2657,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--sse-ink);
+  }
+  .ruler-side .note.ages-not {
+    white-space: normal;
   }
   .ruler-side .motion-say {
     font-size: 11px;

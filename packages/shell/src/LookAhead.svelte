@@ -20,6 +20,8 @@
     writeBack = false,
     canKeep = true,
     onbuild,
+    open = $bindable(false),
+    target = $bindable(0),
   }: {
     session: ViewSession;
     scene: SystemScene;
@@ -32,22 +34,25 @@
     canKeep?: boolean;
     /** Switch to the Build desk, leaving this look-ahead open there. */
     onbuild?: () => void;
+    /** Whether the panel is open: the shell opens it for "Age the Sun" and from the ruler's note. */
+    open?: boolean;
+    /** The age to look ahead to, Gyr; 0 means five billion years on from now. */
+    target?: number;
   } = $props();
 
-  let open = $state(false);
   let busy = $state(false);
   let problem = $state<string | null>(null);
   // A system the universe holds brings the kernel's own spec (resolved_system); the fixture chart builds one from its facts.
   const prepared = $derived(given ? { spec: given, assumed: ["the system as the universe holds it"] } : specFromScene(scene));
   const nowGyr = $derived(scene.now_yr / 1e9);
-  let target = $state(0);
   $effect(() => {
     if (!target) target = Math.round((nowGyr + 5) * 100) / 100;
   });
   let why = $state<number | null>(null);
   const id = $props.id();
 
-  async function run() {
+  /** Run the look-ahead to `target`; `showEnd` puts the scrubber on the target age rather than on now. */
+  export async function run(showEnd = false) {
     if ("error" in prepared) return void (problem = prepared.error);
     busy = true;
     problem = null;
@@ -56,7 +61,7 @@
     busy = false;
     if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(scene.now_yr / 1e6)}).` : r.message), (ahead = null));
     ahead = r.result;
-    at = 0;
+    at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
   async function drop() {
     if (ahead) await session.discardBranch(ahead.branch);
@@ -96,7 +101,7 @@
         <span class="presets">
           {#each [1, 5, 20] as d (d)}<button type="button" class="chip" onclick={() => (target = Math.round((nowGyr + d) * 100) / 100)}>+{d} Gyr</button>{/each}
         </span>
-        <button type="button" class="go" onclick={run} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
+        <button type="button" class="go" onclick={() => run()} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
       </div>
       <p class="note">
         Now {fmtAge(scene.now_yr / 1e6)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}

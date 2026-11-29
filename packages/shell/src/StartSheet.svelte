@@ -15,7 +15,7 @@
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
 
-  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart" };
+  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" };
   interface AtlasEntry {
     verb: string;
     hint: string;
