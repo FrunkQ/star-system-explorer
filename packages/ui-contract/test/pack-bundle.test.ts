@@ -32,10 +32,12 @@ test("Sol today bundles into one pack holding every file it names, and nothing e
   const folder = readJson("pack.json") as { provides: { other: Record<string, Json> } };
   const r = bundled();
   assert.deepEqual(r.problems, []);
-  // Every log in the folder, plus the eight named files besides the logs folder.
+  // Every log in the folder, every file in its other named folders (builds/, track HC), plus the named files.
   const logs = walk("logs");
   assert.ok(logs.length > 1200, `${logs.length} logs`);
-  assert.equal(r.paths.length, logs.length + namedFiles(folder).filter((n) => !n.endsWith("/")).length);
+  const named = namedFiles(folder);
+  const inFolders = named.filter((n) => n.endsWith("/") && n !== "logs/").reduce((a, d) => a + walk(d.replace(/\/$/, "")).length, 0);
+  assert.equal(r.paths.length, logs.length + inFolders + named.filter((n) => !n.endsWith("/")).length);
   const held = heldFiles(r.pack)!;
   assert.ok(held, "the bundle holds its files");
   for (const p of ["crews.json", "in-memory.json", "memorials.json", "catalogue.json", "logs/index.json", "logs/apollo-11.json", "logs/departed/" + walk("logs/departed")[0]!.split("/").pop()]) {

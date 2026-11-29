@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
   import { eraOf, navFromScene, paletteByUse, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -29,7 +29,8 @@
     /** A build kept before. */
     saved?: BuildRecipe | null;
     /** Keep the build with its ship (offered on the Build desk). */
-    onkeep?: (r: BuildRecipe) => void;
+    /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
+    onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
     /** The picture alone: a card off its edit desk. */
     readonly?: boolean;
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
@@ -51,12 +52,77 @@
     void Promise.all([read(SHIPS_PACK), read(PARTS_PACK)])
       .then(([s, p]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, { provides: { other: { palette: PartsPalette; examples?: Example[]; sources?: Record<string, string> } } }]) => {
         pack = { rules: s.provides.other.ship_design, styles: s.provides.other.ship_styles };
-        palette = p.provides.other.palette;
+        palette = withHeld(p.provides.other.palette);
         partSources = p.provides.other.sources ?? {};
         examples = p.provides.other.examples ?? [];
       })
       .catch((e) => (missing = `The parts could not be read (${e instanceof Error ? e.message : String(e)}).`));
   });
+
+  // Historic craft (track HC): the parts and station assemblies held by packs in the campaign (Sol today, once added),
+  // joined to the palette, and each station opened as it stood on a day, stepped through the days it changed.
+  let assemblies = $state<Assembly[]>([]);
+  let rockets = $state<Rocket[]>([]);
+  let rocketFind = $state("");
+  // The rockets whose name has every word typed, the most flown first; a few dozen at a time.
+  const rocketsShown = $derived.by(() => {
+    const words = rocketFind.toLowerCase().split(/\s+/).filter(Boolean);
+    const hit = rockets.filter((r) => words.every((w) => `${r.name} ${r.family ?? ""}`.toLowerCase().includes(w)));
+    return hit.sort((a, b) => (b.launches ?? 0) - (a.launches ?? 0)).slice(0, 40);
+  });
+  function openRocket(rk: Rocket) {
+    if (!palette) return;
+    push();
+    const got = rocketRecipe(rk, palette);
+    recipe = got.build;
+    notes = got.notes;
+    opened = `rocket:${rk.id}`;
+    station = null;
+    selected = null;
+    placing = null;
+    if (rk.year !== undefined && rk.year > year) year = rk.year;
+    reframe++;
+    toast(`${rk.name} opened from its real stages${rk.year ? `, first flown ${rk.year}` : ""}. Every stage and engine can be picked, swapped or removed.`);
+  }
+  function withHeld(pal: PartsPalette): PartsPalette {
+    let held: ReturnType<typeof heldBuilds> = { parts: [], assemblies: [], rockets: [] };
+    try {
+      held = heldBuilds(ctx.session.stack().base);
+    } catch {
+      // No campaign behind this builder (a card off its desk): the base parts alone.
+    }
+    assemblies = held.assemblies;
+    rockets = held.rockets;
+    const have = new Set(pal.parts.map((x) => x.id));
+    return { ...pal, parts: [...pal.parts, ...held.parts.filter((x) => !have.has(x.id))] };
+  }
+  let station = $state<{ a: Assembly; days: string[]; i: number } | null>(null);
+  const stationDay = $derived(station ? station.days[station.i]! : "");
+  const stationNews = $derived(station ? assemblySteps(station.a).filter((x) => x.day === stationDay) : []);
+  function openStation(a: Assembly) {
+    const days = [...new Set(assemblySteps(a).map((x) => x.day))];
+    station = { a, days, i: days.length - 1 };
+    push();
+    showStation();
+    reframe++;
+    toast(`${a.name} opened as it stands now. Step back through the days it changed with the slider.`);
+  }
+  function showStation() {
+    if (!station) return;
+    const got = assemblyAt(station.a, stationDay);
+    recipe = got.build;
+    notes = got.notes;
+    opened = `assembly:${station.a.id}`;
+    selected = null;
+    placing = null;
+    const y = Number(stationDay.slice(0, 4));
+    if (y > year) year = y;
+  }
+  /** An element's name in words: its part's, so "Destiny laboratory joined". */
+  const nameOf = (k: string) => {
+    const e = station?.a.elements.find((x) => x.key === k);
+    return (e && palette?.parts.find((x) => x.id === e.part)?.name) ?? k;
+  };
 
   // Example ships assembled from parts (the parts pack's, as the mock-up's): each is only a recipe, opened as it is.
   type Example = { id: string; name: string; about: string; year?: number; build: BuildRecipe };
@@ -112,7 +178,7 @@
   let placing = $state<string | null>(null);
   let sym = $state(1);
   let hover = $state<number | null>(null);
-  let tab = $state<"part" | "tree" | "paint">("part");
+  let tab = $state<"part" | "tree" | "fit" | "paint">("part");
   let viewStyle = $state<"flat" | "3d" | "wire">("3d");
   let cut = $state(false);
   let seen = $state<"above" | "tilted" | "edge" | "free">("tilted");
@@ -156,7 +222,7 @@
   const ghostParts = (f: FreePoint, p: Part): BuiltPart[] => {
     const n = f.place === "hull" ? sym : 1;
     const g = n > 1 ? `sym-${recipe.parts.length}` : undefined;
-    return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
+    return Array.from({ length: n }, (_, i) => ({ key: i ? `ghost-${i}` : "ghost", part: p.id, on: f.key, place: f.place, ...(f.point ? { point: f.point } : {}), ...(f.flip ? { flip: true } : {}), ...(f.place === "hull" ? { along: f.along ?? 0.5, clock_deg: ((f.clock_deg ?? 0) + (i * 360) / n) % 360 } : {}), ...(g ? { sym: g } : {}) }));
   };
   const shown = $derived.by(() => {
     if (!pack || !palette || !layout) return null;
@@ -176,6 +242,22 @@
     void shipRecordOf(ctx.session, id).then((r) => planId === id && (planShip = r.ok ? (r.ship as unknown as DesignShip) : null));
   });
   const bars = $derived(planShip && layout && pack ? budgets({ ...planShip, ...(recipe.crew !== undefined ? { crew: recipe.crew } : {}) }, layout.totals, fuels, pack.rules) : []);
+
+  // --- fit-out (Alex 29 Nov 02:17: couches, sensors, shields and weapons are fitted on the designer) ---
+  const seats = $derived(Object.values(recipe.fittings ?? {}).reduce((a, n) => a + n, 0) - (recipe.fittings?.berth ?? 0));
+  const sensors = $derived((layout?.placed ?? []).filter((q) => q.part.kind === "dish"));
+  function setShield(g: number) {
+    recipe = { ...recipe, shield_g_cm2: g > 0 ? g : undefined };
+  }
+  function setFitting(id: string, n: number) {
+    const f = { ...(recipe.fittings ?? {}) };
+    if (n > 0) f[id] = Math.round(n);
+    else delete f[id];
+    recipe = { ...recipe, fittings: Object.keys(f).length ? f : undefined };
+  }
+  function setCrew(n: number) {
+    recipe = { ...recipe, crew: n > 0 ? Math.round(n) : undefined };
+  }
 
   // --- editing, with undo ---
   let undo: string[] = [];
@@ -227,7 +309,7 @@
     recipe = { ...recipe, parts: [...recipe.parts, ...parts], ...(placingPart.kind === "tank" && !recipe.fuels?.length && (planShip ?? ship)?.fuels ? { fuels: [...(planShip ?? ship)!.fuels!] } : {}) };
     report = null;
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name ?? "the build";
-    toast(`${placingPart.name}${parts.length > 1 ? ` ×${parts.length}` : ""} clipped ${f.place === "hull" ? "on the hull" : f.place === "bay" ? "inside" : f.place === "front" ? "in front" : "behind"} of ${on.toLowerCase()}.`);
+    toast(`${placingPart.name}${parts.length > 1 ? ` ×${parts.length}` : ""} clipped ${f.place === "hull" ? "on the hull" : f.place === "bay" ? "inside" : f.place === "port" ? "at a side port" : f.flip ? "nose to nose" : f.place === "front" ? "in front" : "behind"} of ${on.toLowerCase()}.`);
     // The part stays picked after clipping (the mock-up's default), and the next drop clips the same part again.
     selected = parts[0]!.key;
     tab = "part";
@@ -501,7 +583,7 @@
   const pickAt = (x: number, y: number) => scene?.pick(x, y, box.w, box.h) ?? { marker: null, part: null };
   const placeWords = (f: FreePoint) => {
     const on = layout?.placed.find((q) => q.key === f.key)?.part.name.toLowerCase() ?? "";
-    return f.place === "hull" ? `<b>On the hull</b> of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}` : f.place === "bay" ? `<b>Inside</b> ${on}` : `<b>${f.place === "front" ? "In front" : "Behind"}</b> of ${on}`;
+    return f.place === "hull" ? `<b>On the hull</b> of ${on} · ${Math.round(f.clock_deg ?? 0)}° round, ${Math.round((f.along ?? 0.5) * 100)}% along${sym > 1 ? ` · ×${sym}` : ""}` : f.place === "bay" ? `<b>Inside</b> ${on}` : f.place === "port" ? `<b>At a side port</b> of ${on}` : f.flip ? `<b>Nose to nose</b> with ${on}` : `<b>${f.place === "front" ? "In front" : "Behind"}</b> of ${on}`;
   };
   function hoverAt(L: { x: number; y: number; inside: boolean }) {
     if (!L.inside || viewStyle === "flat") return void (tip = null);
@@ -614,7 +696,14 @@
 
   // --- the parts list, by what parts are for (the mock-up's groups), every part shown; those not yet flown by the year are faint ---
   const fromYear = (p: Part) => p.year ?? (palette?.eras ? eraOf(p, palette.eras)?.from : undefined);
-  const groups = $derived(palette ? paletteByUse(palette) : []);
+  // Rocket stages and engines (some 1,200, from the history pack) are listed only while the build uses them; every one
+  // still resolves, so a rocket opens whole. The base and station parts are always listed.
+  const listed = $derived.by(() => {
+    if (!palette) return null;
+    const used = new Set((recipe.parts).map((x) => x.part));
+    return { ...palette, parts: palette.parts.filter((x) => !x.id.startsWith("lv-") || used.has(x.id)) };
+  });
+  const groups = $derived(listed ? paletteByUse(listed) : []);
   const later = (p: Part) => (fromYear(p) ?? -Infinity) > year;
   const predicted = (p: Part) => (fromYear(p) ?? -Infinity) > NOW;
   const dryOf = (p: Part) => p.figures.dry_t?.v ?? p.figures.mass_t?.v;
@@ -728,8 +817,9 @@
       <label class="namefield"><span class="lbl">Name</span><input value={recipe.name} maxlength="40" aria-label="Ship name" oninput={(e) => (recipe = { ...recipe, name: e.currentTarget.value })} data-name /></label>
       <label class="era"><span class="lbl">Parts from</span><input type="range" min="1940" max="2250" step="1" bind:value={year} aria-label="Parts flown by this year" data-year /><b data-year-out>{year}</b>{#if year > NOW}<span class="tag">predicted parts</span>{/if}</label>
       <div class="grow"></div>
-      {#if (catalogue.length || examples.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
-      {#if onkeep}<button type="button" class="btn" onclick={() => onkeep?.($state.snapshot(recipe) as BuildRecipe)} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
+      {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
+      {#if (catalogue.length || examples.length || assemblies.length || rockets.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
+      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
       {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>
@@ -737,7 +827,7 @@
 
     <div class="work">
       <aside class="palette" class:open={sheet === "palette"} aria-label="Parts" data-palette>
-        <div class="panel-h"><h2>Parts</h2><span class="lbl">{palette?.parts.length ?? 0} parts</span><button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button></div>
+        <div class="panel-h"><h2>Parts</h2><span class="lbl">{listed?.parts.length ?? 0} parts</span><button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button></div>
         <div class="symrow"><span class="lbl">Clip on</span>
           <div class="seg" role="group" aria-label="Copies round the hull">
             {#each [1, 2, 3, 4] as k (k)}<button type="button" aria-pressed={sym === k} onclick={() => (sym = k)} data-sym={k}>×{k}</button>{/each}
@@ -766,6 +856,7 @@
         <div class="tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "part"} onclick={() => (tab = "part")} data-tab="part">Selected</button>
           <button type="button" role="tab" aria-selected={tab === "tree"} onclick={() => (tab = "tree")} data-tab="tree">Build tree</button>
+          <button type="button" role="tab" aria-selected={tab === "fit"} onclick={() => (tab = "fit")} data-tab="fit">Fit out</button>
           <button type="button" role="tab" aria-selected={tab === "paint"} onclick={() => (tab = "paint")} data-tab="paint">Paint and name</button>
           <button type="button" class="btn small sheetclose" onclick={() => (sheet = null)}>Done</button>
         </div>
@@ -812,6 +903,31 @@
               <button type="button" class:sel={groupOf(selected).includes(r.key)} style="padding-left: {4 + r.depth * 12}px" onclick={() => ((selected = r.key), (tab = "part"))}><span>{r.name}</span><span class="pl">{r.where}</span></button>
             {:else}<p class="note">Nothing yet.</p>{/each}
           </div></div>
+        {:else if tab === "fit"}
+          <div class="sect" data-fit-crew>
+            <div class="row fitrow"><label for="b-crew">Crew aboard</label><input id="b-crew" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.crew ?? 0} onfocus={push} oninput={(e) => setCrew(+e.currentTarget.value)} data-fit-crew-count /></div>
+            <span class="lbl">Crew fittings</span>
+            {#each palette?.fittings ?? [] as f (f.id)}
+              <div class="row fitrow"><label for="b-fit-{f.id}" title={f.does}>{f.name}</label><input id="b-fit-{f.id}" type="number" class="inp num" min="0" max="10000" step="1" value={recipe.fittings?.[f.id] ?? 0} onfocus={push} oninput={(e) => setFitting(f.id, +e.currentTarget.value)} data-fitting={f.id} /></div>
+              {#if f.g_said && (recipe.fittings?.[f.id] ?? 0) > 0}<p class="note">{f.name}: {f.g_said}.</p>{/if}
+            {/each}
+            {#if (recipe.crew ?? 0) > seats}<p class="note" data-fit-short>{(recipe.crew ?? 0) - seats} of the crew {(recipe.crew ?? 0) - seats === 1 ? "has" : "have"} no seat or couch for a burn. Allowed: the flight says what a hard push does to them.</p>{/if}
+            <p class="note">What each lets a person take is read by the crew limits on the flight (still to come); fittings carry no mass until one is cited.</p>
+          </div>
+          <div class="sect" data-fit-shield>
+            <div class="row"><label for="b-shield">Shielding</label><input id="b-shield" type="range" min="0" max="50" step="0.5" value={recipe.shield_g_cm2 ?? 0} onpointerdown={push} oninput={(e) => setShield(+e.currentTarget.value)} data-shield /><output>{sayNumber(recipe.shield_g_cm2 ?? 0, 3, { upTo: 1 })} g/cm²</output></div>
+            <p class="note" data-shield-said>{layout?.totals.shield_said || "Radiation shielding round the crew rooms, as aluminium-equivalent grams per square centimetre. Its mass is that times the rooms' outer shell; the route planner reads it for the dose on the way."}</p>
+          </div>
+          <div class="sect" data-fit-sensors>
+            <span class="lbl">Sensors and comms</span>
+            {#each sensors as q (q.key)}
+              <p class="note">{q.part.name}{q.part.figures.aperture_m ? `, ${sayNumber(q.part.figures.aperture_m.v, 3, { decimals: 2 })} m across` : ""}</p>
+            {:else}<p class="note">None fitted: clip a dish on the hull from the parts list (Sensors and comms).</p>{/each}
+          </div>
+          <div class="sect" data-fit-weapons>
+            <span class="lbl">Weapons</span>
+            <p class="note">The base parts carry no weapons yet. A weapon will be a part with its beam, burst or projectile figures, and the chart draws its range rings from them.</p>
+          </div>
         {:else}
           <div class="sect">
             <label class="lbl" for="b-name">Name</label>
@@ -879,6 +995,12 @@
           <div class="ships">
             {#if examples.length}<span class="lbl">Assembled from parts</span>{/if}
             {#each examples as e (e.id)}<button type="button" onclick={() => ((pop = null), openExample(e))} data-example-ship={e.id}><b>{e.name}</b><span>{e.about}{e.year !== undefined ? ` · ${e.year}` : ""}</span></button>{/each}
+            {#if assemblies.length}<span class="lbl">From the history of spaceflight</span>{/if}
+            {#each assemblies as a (a.id)}<button type="button" onclick={() => ((pop = null), openStation(a))} data-assembly={a.id}><b>{a.name}</b><span>built piece by piece, {a.elements.length} pieces; step through the days it grew</span></button>{/each}
+            {#if rockets.length}<span class="lbl">Every rocket flown ({rockets.length})</span>
+              <input type="search" class="find" placeholder="Find a rocket: N1, Saturn, Soyuz..." bind:value={rocketFind} aria-label="Find a rocket" data-rocket-find />
+              {#each rocketsShown as r (r.id)}<button type="button" onclick={() => ((pop = null), openRocket(r))} data-rocket={r.id}><b>{r.name}</b><span>{r.year ? `first flew ${r.year}` : ""}{r.launches ? ` · ${r.launches} launch${r.launches === 1 ? "" : "es"} in the pack` : ""}</span></button>{/each}
+            {/if}
             {#if catalogue.length}<span class="lbl">From the catalogue (converted from the old layout)</span>{/if}
             {#each catalogue as c (c.id)}<button type="button" onclick={() => ((pop = null), onopen?.(c.id))} data-catalogue-ship={c.id}><b>{c.name}</b>{#if c.drive}<span>{c.drive}</span>{/if}</button>{/each}
             <button type="button" onclick={() => ((pop = null), onopen?.(""))} data-catalogue-ship=""><b>Nothing</b><span>a blank build</span></button>
@@ -923,7 +1045,7 @@
                   <ul class="verdicts" data-broker-verdict>{#each brokerWorlds as w (w.body)}<li>{landingWords(w)}</li>{/each}</ul>
                 {:else if brokerAskFailed}<p class="note">{brokerAskFailed}</p>{:else}<p class="note">Asking the physics about landing...</p>{/if}
                 {#if d.notes.length}<ul class="notes">{#each d.notes as w, i (i)}<li>{w}</li>{/each}</ul>{/if}
-                <p class="note">Travel on the clock is not built yet, so these are the planner's courses, not a flight. Landing legs, shields, dishes and power are fit-out: add them on the builder, and ask "What can it do?" again.</p>
+                <p class="note">Travel on the clock is not built yet, so these are the planner's courses, not a flight. Landing legs, a heat shield, dishes and power clip on from the parts list; couches and radiation shielding are on the Fit out tab. Then ask "What can it do?" again.</p>
               </div>
               <label class="namefield ask"><span>"What will you call her?"</span><input class="inp" value={recipe.name} maxlength="40" aria-label="Her name" oninput={(e) => (recipe = { ...recipe, name: e.currentTarget.value })} data-broker-ship-name /></label>
             {:else}
@@ -1045,6 +1167,8 @@
   .sect { padding: 10px 12px 12px; border-bottom: 1px solid var(--b-line); display: grid; gap: 8px; }
   .sect:last-child { border-bottom: 0; }
   .row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 8px; }
+  .row.fitrow { grid-template-columns: 1fr 6em; }
+  .row.fitrow label { text-transform: none; }
   .row label { color: var(--b-muted); font-size: 12px; }
   .row input[type="range"] { width: 100%; accent-color: var(--b-accent); }
   .row output { font-family: var(--b-mono); font-size: 11.5px; min-width: 4.5em; text-align: right; }
@@ -1105,6 +1229,7 @@
   .ships button { display: grid; text-align: left; background: var(--b-ground); border: 1px solid var(--b-line); border-radius: 9px; padding: 8px 10px; }
   .ships button:hover { border-color: var(--b-accent); }
   .ships b { font-size: 13.5px; }
+  .ships .find { background: var(--b-ground); border: 1px solid var(--b-line); border-radius: 9px; padding: 7px 10px; color: inherit; font: inherit; }
   .ships span { color: var(--b-muted); font-size: 11.5px; }
   .verdicts, .notes { margin: 0; padding-left: 1.2em; font-size: 12.5px; display: grid; gap: 4px; }
   .verdicts .dangerous { color: var(--b-bad); }

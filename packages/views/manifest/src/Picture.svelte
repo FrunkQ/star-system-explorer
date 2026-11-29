@@ -61,12 +61,26 @@
   });
   const views = $derived(station ? [{ id: "station", label: "Design" }] : ship && pack ? [{ id: "ship", label: "Ship" }] : []);
 
-  async function keep(value: Json, kept: string) {
-    const s = await session.send({ kind: "set_value", address: construct.address, field: DESIGN_FIELD, value, at_yr: ws.campaign_now_yr ?? ws.now_yr });
-    if (s.status === "applied") ((note = kept), ws.revision++);
+  // The build and its free docking ports in one change: each port `port.<id>.*` with where it is and which way it faces
+  // (track HC, 29 Nov 2026), so a docking can aim at it. A port the last keep wrote that the build no longer has is
+  // cleared (its facts set to nothing, which the kernel reads as no port).
+  async function keepBuild(r: BuildRecipe, ports: Record<string, unknown>) {
+    const at = construct.address;
+    const was = construct.facts.filter((f) => f.field.startsWith("port.") && f.value !== null && !(f.field in ports) && portBuilt(f.field));
+    const edits = [
+      { address: at, field: DESIGN_FIELD, value: { build: r } as unknown as Json },
+      ...Object.entries(ports).map(([field, value]) => ({ address: at, field, value: value as Json })),
+      ...was.map((f) => ({ address: at, field: f.field, value: null })),
+    ];
+    const s = await session.send({ kind: "set_values", edits, at_yr: ws.campaign_now_yr ?? ws.now_yr });
+    if (s.status === "applied") ((note = "Build kept with the ship, with its free ports."), ws.revision++);
     else note = s.status === "refused" ? s.reason : "Sent to the game master.";
   }
-  const keepBuild = (r: BuildRecipe) => keep({ build: r } as unknown as Json, "Build kept with the ship.");
+  // Only ports a build wrote (they carry `.part`) are cleared; a port set by hand or by a template stays.
+  const portBuilt = (field: string) => {
+    const id = field.split(".")[1];
+    return construct.facts.some((f) => f.field === `port.${id}.part` && f.value !== null);
+  };
 </script>
 
 <Pictures {ctx} subject={construct} {name} {editing} {views} hint={station ? "The shape and remix are kept with it." : views.length ? "Built from parts; the build is kept with the ship." : undefined}>
