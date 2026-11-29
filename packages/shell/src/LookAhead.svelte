@@ -44,7 +44,9 @@
   let problem = $state<string | null>(null);
   // A system the universe holds brings the kernel's own spec (resolved_system); the fixture chart builds one from its facts.
   const prepared = $derived(given ? { spec: given, assumed: ["the system as the universe holds it"] } : specFromScene(scene));
-  const nowGyr = $derived(scene.now_yr / 1e9);
+  // The system's own present: the kernel's spec when the universe holds it (the chart's time follows the ruler, which
+  // can be anywhere), else the chart's.
+  const nowGyr = $derived(given ? given.age_myr / 1000 : scene.now_yr / 1e9);
   $effect(() => {
     if (!target) target = Math.round((nowGyr + 5) * 100) / 100;
   });
@@ -59,12 +61,16 @@
     if (ahead) await session.discardBranch(ahead.branch);
     const r = await session.lookAhead(prepared.spec, target * 1000);
     busy = false;
-    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(scene.now_yr / 1e6)}).` : r.message), (ahead = null));
+    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
     ahead = r.result;
     at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
+  // Throwing away waits its turn on the kernel (behind a system's surfaces, it can take seconds): say so meanwhile.
+  let dropping = $state(false);
   async function drop() {
+    dropping = true;
     if (ahead) await session.discardBranch(ahead.branch);
+    dropping = false;
     ahead = null;
     at = 0;
   }
@@ -104,7 +110,7 @@
         <button type="button" class="go" onclick={() => run()} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
       </div>
       <p class="note">
-        Now {fmtAge(scene.now_yr / 1e6)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
+        Now {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
       </p>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       {#if ahead && snap}
@@ -117,7 +123,7 @@
           {#each ahead.events as e, i (i)}
             <li data-kind={e.kind}>
               <button type="button" class="linkbtn" onclick={() => jump(e.age_myr)}>{fmtAge(e.age_myr)}</button>
-              {KIND_WORDS[e.kind] ?? e.kind}{#if e.kind === "engulfed" || e.kind === "oceans_lost"}: {subjectNames(scene, e).filter((n) => n !== scene.subjects[0]?.label).join(", ")}{/if}
+              {KIND_WORDS[e.kind] ?? e.kind}{#if e.kind === "engulfed" || e.kind === "oceans_lost"}: {subjectNames(scene, e).join(", ")}{/if}
               {#if e.plausible_future}<span class="pf">plausible</span>{/if}
               <button type="button" class="linkbtn" aria-label="Why: {KIND_WORDS[e.kind] ?? e.kind} at {fmtAge(e.age_myr)}" onclick={() => (why = why === i ? null : i)}>why?</button>
               {#if why === i}<p class="why">{e.why}</p>{/if}
@@ -125,7 +131,7 @@
           {/each}
         </ol>
         <div class="row actions">
-          <button type="button" class="linkbtn" onclick={drop}>Throw away</button>
+          <button type="button" class="linkbtn" onclick={drop} disabled={dropping}>{dropping ? "Throwing away…" : "Throw away"}</button>
           {#if canKeep}
             <button type="button" class="linkbtn" onclick={() => keep(false)} title="The future events join the chronicle; now stays where it is">Keep as history</button>
             <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {fmtAge(snap.age_myr)}</button>

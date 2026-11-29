@@ -152,7 +152,8 @@ export function sceneAt(scene: SystemScene, r: LookedAhead, snap: FateSnapshot):
   const subjects = scene.subjects
     .map((s) => {
       if (s === star) {
-        const keep = s.facts.filter((f) => !["mass_sun", "luminosity_sun", "radius_sun", "teff_k"].includes(f.field));
+        // Its class is a label read off the star now (a G2 V Sun is not a G2 V red giant): it goes with the figures.
+        const keep = s.facts.filter((f) => !["mass_sun", "luminosity_sun", "radius_sun", "teff_k"].includes(f.field) && f.field !== "spectral");
         return {
           ...s,
           subtitle: `${PHASE_WORDS[snap.star.phase] ?? snap.star.phase}, ${snap.star.colour}`,
@@ -224,7 +225,9 @@ export function fmtAge(myr: number): string {
 }
 
 /** Names for subjects in event text: the scene's labels, by address. */
+/** The worlds an event names, without the star or the system it happens in (an engulfing names its star too). */
 export function subjectNames(scene: SystemScene, e: FateEvent): string[] {
-  return e.subjects.map((a) => scene.subjects.find((s) => s.address === a)?.label ?? a);
+  const star = primaryOf(scene)?.address;
+  return e.subjects.filter((a) => a !== star && a !== scene.system).map((a) => scene.subjects.find((s) => s.address === a)?.label ?? a);
 }
 
