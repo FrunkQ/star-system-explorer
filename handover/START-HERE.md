@@ -117,6 +117,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/kernel.md` | Build kernel resolve and rules | K, J, C, T1, T2, G, L, E, the kernel side of Y, TG, GH, DM2 to DM5, ND3, ND3b, ND6, ED kernel asks K1 to K17, the golden split |
 | `status/kernel-handoffs.md` | Build galaxy arm fix and atmosphere advice | kernel packages handed off by the kernel thread: arm sign fix, GH3 leading arm, ATMOS, V3 bary nodes on import |
 | `status/proven-core.md` | Build SSE4 proven core | P, F, S, SF, B, T3, S5, the source side of MF (MF1 to MF3, MF10), MP19, MP20, ND1 |
+| `status/star-census.md` | Build white dwarfs and pulsars (from 29 Nov) | B3 stellar remnants (B3a to B3f), the white dwarf half of ND1, the remnant side of MF11; rows for the unowned B2, B4 to B6 |
 | `status/chart-room.md` | Make the SSE4 test drive work end to end (was "Rebuild the chart room's top level") | U (not U6, U8), V (not V8, V9), N, the screen side of MP10, MF14b, ND5, ND7 |
 | `status/navigation.md` | Build object selector and menus (now "Build look transitions for screens") | NV (selector part 2, object menu, find by tag, notes); AT15a screen delivery (how a screen arrives and leaves) |
 | `status/run-desk.md` | Build Run desk playbook and players' side | the players' page, `shell/src/run/`, Bookmarks, Playbook and Switchboard (RD, PB) |

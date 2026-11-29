@@ -1347,3 +1347,41 @@ pub(crate) fn read_novae(
         novae: serde_json::to_value(read).expect("plain data"),
     })
 }
+
+/// B3a: a white dwarf's surface at its ages.
+pub(crate) fn read_white_dwarf(
+    mass_msun: f64,
+    z: Option<f64>,
+    ages_myr: Vec<f64>,
+    address: String,
+    belt: Option<serde_json::Value>,
+    seed: Option<String>,
+    time: Option<&sse_time::epoch::TimeSettings>,
+) -> Out {
+    use sse_time::white_dwarf::*;
+    let time = time.ok_or_else(|| {
+        err(
+            "no_time_settings",
+            "no pack in the stack provides time settings",
+        )
+    })?;
+    let belt: Option<BeltIn> = match belt {
+        Some(b) => {
+            Some(serde_json::from_value(b).map_err(|e| err("bad_belt", format!("belt: {e}")))?)
+        }
+        None => None,
+    };
+    let input = WhiteDwarfIn {
+        mass_msun,
+        z: z.unwrap_or(crate::adopt::DEFAULT_Z),
+        ages_myr,
+        address,
+        belt,
+    };
+    let seed = sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4"));
+    let r = read(&input, &seed, time.pollution_delay_myr, &time.white_dwarf)
+        .map_err(|e| err("bad_white_dwarf", e))?;
+    Ok(Response::WhiteDwarfRead {
+        white_dwarf: serde_json::to_value(r).expect("plain data"),
+    })
+}

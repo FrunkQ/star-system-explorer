@@ -1,0 +1,294 @@
+use crate::white_dwarf::*;
+use sse_core::draw::Seed;
+
+fn input(mass: f64, ages: &[f64], address: &str, belt: Option<BeltIn>) -> WhiteDwarfIn {
+    WhiteDwarfIn {
+        mass_msun: mass,
+        z: 0.0142,
+        ages_myr: ages.to_vec(),
+        address: address.into(),
+        belt,
+    }
+}
+
+fn settings() -> WhiteDwarfSettings {
+    WhiteDwarfSettings::default()
+}
+
+/// Born at, from a first read.
+fn born(mass: f64) -> f64 {
+    let r = read(
+        &input(mass, &[1e5], "u:wd/sys:0/star:0", None),
+        &Seed::from_text("sse4"),
+        100.0,
+        &settings(),
+    )
+    .unwrap();
+    r.born_myr
+}
+
+#[test]
+fn shipped_pack_matches_the_defaults() {
+    let packed = crate::scenario::settings().white_dwarf;
+    if std::env::var("SSE_PRINT_WD").is_ok() {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&WhiteDwarfSettings::default()).unwrap()
+        );
+    }
+    assert_eq!(
+        packed,
+        WhiteDwarfSettings::default(),
+        "packs/base-time time.white_dwarf must hold the defaults"
+    );
+}
+
+#[test]
+fn a_usual_white_dwarf_keeps_its_hydrogen_on_top_and_cools_to_featureless() {
+    // Find a star whose draw is the usual lineage.
+    let s = settings();
+    let seed = Seed::from_text("sse4");
+    let b = born(2.0);
+    let mut found = None;
+    for i in 0..40 {
+        let a = format!("u:wd/sys:{i}/star:0");
+        let r = read(
+            &input(2.0, &[b + 1.0, b + 1e3, b + 1e4], &a, None),
+            &seed,
+            100.0,
+            &s,
+        )
+        .unwrap();
+        if r.lineage == "usual" {
+            found = Some(r);
+            break;
+        }
+    }
+    let r = found.expect("four in five draws are usual");
+    assert!(r.hydrogen_log_q > -6.0, "{}", r.hydrogen_log_q);
+    for row in &r.rows {
+        assert_eq!(row.on_top, "hydrogen", "{row:?}");
+        assert!(row.traces.is_empty(), "no belt, no metals: {row:?}");
+    }
+    assert!(r.rows[0].class.starts_with("DA"), "{}", r.rows[0].class);
+    let last = r.rows.last().unwrap();
+    assert!(last.teff_k < r.rows[0].teff_k);
+    // A white dwarf's gravity: log g near 8.
+    assert!(
+        r.rows[0].log_g > 7.5 && r.rows[0].log_g < 9.0,
+        "{}",
+        r.rows[0].log_g
+    );
+    // Cooler than 5000 K it shows nothing: DC.
+    if last.teff_k < 5000.0 {
+        assert!(last.class.starts_with("DC"), "{}", last.class);
+    }
+}
+
+#[test]
+fn about_a_fifth_lose_their_hydrogen_and_show_helium() {
+    let s = settings();
+    let seed = Seed::from_text("sse4");
+    let b = born(2.0);
+    let (mut late, n) = (0, 200);
+    let mut he_seen = false;
+    for i in 0..n {
+        let a = format!("u:wd/sys:{i}/star:0");
+        let r = read(&input(2.0, &[b + 3000.0], &a, None), &seed, 100.0, &s).unwrap();
+        if r.lineage == "late pulse" {
+            late += 1;
+            assert!(r.hydrogen_log_q < -4.0);
+            if r.rows[0].on_top == "helium" {
+                he_seen = true;
+            }
+        }
+    }
+    let share = late as f64 / n as f64;
+    assert!((0.12..0.28).contains(&share), "{share}");
+    assert!(he_seen, "some hydrogen-poor stars show helium");
+}
+
+#[test]
+fn the_draw_is_the_stars_own() {
+    let s = settings();
+    let b = born(2.0);
+    let i = input(2.0, &[b + 10.0], "u:wd/sys:7/star:0", None);
+    let a = read(&i, &Seed::from_text("sse4"), 100.0, &s).unwrap();
+    let a2 = read(&i, &Seed::from_text("sse4"), 100.0, &s).unwrap();
+    assert_eq!(a, a2);
+    let c = read(&i, &Seed::from_text("other"), 100.0, &s).unwrap();
+    assert_ne!(a.pulse_phase, c.pulse_phase);
+}
+
+#[test]
+fn a_belt_raining_in_shows_its_metals_and_they_fade_with_the_supply() {
+    let s = settings();
+    let seed = Seed::from_text("sse4");
+    let b = born(2.0);
+    let belt = Some(BeltIn {
+        mass_me: 0.05,
+        onset_myr: None,
+    });
+    let r = read(
+        &input(
+            2.0,
+            &[b + 50.0, b + 500.0, b + 5000.0],
+            "u:wd/sys:3/star:0",
+            belt,
+        ),
+        &seed,
+        100.0,
+        &s,
+    )
+    .unwrap();
+    // Before the scattering begins nothing falls.
+    assert_eq!(r.rubble_onset_myr, Some(b + 100.0));
+    assert_eq!(r.rows[0].rubble_kg_s, 0.0);
+    assert!(r.rows[1].rubble_kg_s > r.rows[2].rubble_kg_s);
+    let ca = |row: &WhiteDwarfRow| {
+        row.traces
+            .iter()
+            .find(|t| t.element == "ca")
+            .map(|t| t.log_per_atom)
+    };
+    assert!(ca(&r.rows[0]).is_none());
+    assert!(ca(&r.rows[1]).is_some());
+    // Steady state, absolute: the calcium share is its rate times its
+    // sinking time over the mixed mass, read back from the row.
+    let row = &r.rows[1];
+    let x = row
+        .traces
+        .iter()
+        .find(|t| t.element == "ca")
+        .unwrap()
+        .mass_fraction;
+    let gas = if row.on_top == "hydrogen" {
+        &s.retention_hydrogen
+    } else {
+        &s.retention_helium
+    };
+    let ca_share = sse_atoms::remnant::debris_elements()
+        .iter()
+        .find(|e| e.0 == "ca")
+        .unwrap()
+        .1;
+    let (lq, lt) = {
+        // The row's temperature between two table rows.
+        let t = row.teff_k;
+        let w = gas.windows(2).find(|w| t <= w[0].0 && t >= w[1].0);
+        match w {
+            Some(w) => {
+                let f = (t - w[1].0) / (w[0].0 - w[1].0);
+                (
+                    w[1].1 + f * (w[0].1 - w[1].1),
+                    w[1].2 + f * (w[0].2 - w[1].2),
+                )
+            }
+            None if t > gas[0].0 => (gas[0].1, gas[0].2),
+            None => (gas[gas.len() - 1].1, gas[gas.len() - 1].2),
+        }
+    };
+    let mwd = r.mass_msun * sse_core::quantity::consts::GM_SUN / sse_core::quantity::consts::G;
+    let want = row.rubble_kg_s
+        * ca_share
+        * sse_core::math::pow(10.0, lt)
+        * sse_core::quantity::consts::JULIAN_YEAR
+        / (mwd * sse_core::math::pow(10.0, lq));
+    assert!((x / want - 1.0).abs() < 1e-9, "{x} {want}");
+}
+
+#[test]
+fn a_cool_helium_white_dwarf_dredges_carbon_and_a_fed_one_shows_metals() {
+    let s = settings();
+    let seed = Seed::from_text("sse4");
+    let b = born(2.0);
+    // Find a hydrogen-poor star.
+    let mut addr = None;
+    for i in 0..200 {
+        let a = format!("u:wd/sys:{i}/star:0");
+        let r = read(&input(2.0, &[b + 1.0], &a, None), &seed, 100.0, &s).unwrap();
+        if r.hydrogen_log_q < -15.0 {
+            addr = Some(a);
+            break;
+        }
+    }
+    let a = addr.expect("a very late pulse among 200");
+    let ages: Vec<f64> = [300.0, 1000.0, 3000.0, 8000.0]
+        .iter()
+        .map(|x| b + x)
+        .collect();
+    let r = read(&input(2.0, &ages, &a, None), &seed, 100.0, &s).unwrap();
+    let cool: Vec<&WhiteDwarfRow> = r
+        .rows
+        .iter()
+        .filter(|x| x.teff_k < 11000.0 && x.teff_k > 5500.0)
+        .collect();
+    assert!(
+        !cool.is_empty(),
+        "{:?}",
+        r.rows.iter().map(|x| x.teff_k).collect::<Vec<_>>()
+    );
+    for row in &cool {
+        assert_eq!(row.on_top, "helium");
+        assert!(row
+            .traces
+            .iter()
+            .any(|t| t.element == "c" && t.from == "core"));
+        assert!(row.class.starts_with("DQ"), "{}", row.class);
+    }
+    // The same star fed by a belt shows metals: a DZ or DQZ.
+    let fed = read(
+        &input(
+            2.0,
+            &ages,
+            &a,
+            Some(BeltIn {
+                mass_me: 0.1,
+                onset_myr: None,
+            }),
+        ),
+        &seed,
+        100.0,
+        &s,
+    )
+    .unwrap();
+    assert!(
+        fed.rows.iter().any(|x| x.class.contains('Z')),
+        "{:?}",
+        fed.rows.iter().map(|x| &x.class).collect::<Vec<_>>()
+    );
+    // A cool helium surface is far denser where the light leaves than a
+    // hydrogen one at the same temperature.
+    assert!(
+        cool[0].photosphere_kg_m3 > 1.0,
+        "{}",
+        cool[0].photosphere_kg_m3
+    );
+}
+
+#[test]
+fn it_refuses_what_is_not_a_white_dwarf() {
+    let s = settings();
+    let seed = Seed::from_text("sse4");
+    assert!(read(
+        &input(20.0, &[100.0], "u:wd/sys:0/star:0", None),
+        &seed,
+        100.0,
+        &s
+    )
+    .is_err());
+    assert!(read(
+        &input(1.0, &[100.0], "u:wd/sys:0/star:0", None),
+        &seed,
+        100.0,
+        &s
+    )
+    .is_err());
+    assert!(read(
+        &input(1.0, &[], "u:wd/sys:0/star:0", None),
+        &seed,
+        100.0,
+        &s
+    )
+    .is_err());
+}
