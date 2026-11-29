@@ -442,6 +442,71 @@
    }
   },
   {
+   "id": "sse.feed.hot_spot",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rate",
+     "letter": "Md"
+    },
+    {
+     "port": "impact_speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hot_spot_luminosity",
+     "letter": "L"
+    }
+   ],
+   "references": [
+    "Frank, J., King, A. and Raine, D. 2002, Accretion Power in Astrophysics, 3rd edn, Cambridge University Press, section 5.8 https://ui.adsabs.harvard.edu/abs/2002apa..book.....F",
+    "Smak, J. 1970, Light variability of cataclysmic binaries, Acta Astron. 20, 311 https://ui.adsabs.harvard.edu/abs/1970AcA....20..311S"
+   ],
+   "shown": "L_spot = ½ Ṁ Δv²",
+   "equation": {
+    "name": "How bright the spot glows where the stream strikes",
+    "formula": "L = 1/2 * max(Md, 0) * v * v",
+    "inputs": {
+     "Md": {
+      "kind": "feed.rate",
+      "unit": "kg/s",
+      "name": "gas the stream carries"
+     },
+     "v": {
+      "kind": "feed.impact_speed",
+      "unit": "m/s",
+      "name": "the stream's speed against what it strikes"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "feed.hot_spot_luminosity",
+      "unit": "W",
+      "name": "light given off where the stream strikes"
+     }
+    },
+    "source": {
+     "text": "Frank, King and Raine 2002, section 5.8",
+     "url": "https://ui.adsabs.harvard.edu/abs/2002apa..book.....F",
+     "where": "the stream's kinetic energy against the disc's rim (or the star) is shocked and radiated where it strikes"
+    },
+    "explain": {
+     "curious": "The stream slams into the edge of the disc, or into the star itself, much faster than the gas it meets. That crash is turned into heat and glows as a bright spot.",
+     "science": "The kinetic energy of the stream relative to the gas it meets, ½ Ṁ Δv², is thermalised in a shock and radiated (an upper bound: some is carried into the disc). Δv is from the ballistic stream (Lubow and Shu 1975) against a circular orbit at the rim."
+    },
+    "examples": [
+     {
+      "Md": 100000000000000.0,
+      "v": 1000000.0,
+      "L": 5e+25
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.feed.flow_strengths",
    "version": "1.0.0",
    "cost": "trivial",

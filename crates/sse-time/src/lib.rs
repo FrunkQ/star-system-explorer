@@ -7,6 +7,7 @@ pub mod binary;
 pub mod branch;
 pub mod earth;
 pub mod epoch;
+pub mod flow;
 pub mod generated;
 pub mod kepler;
 pub mod nbody;
@@ -18,6 +19,8 @@ pub mod star;
 
 #[cfg(test)]
 mod binary_tests;
+#[cfg(test)]
+mod flow_tests;
 #[cfg(test)]
 mod generated_tests;
 #[cfg(test)]

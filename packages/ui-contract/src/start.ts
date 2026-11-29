@@ -7,7 +7,7 @@
 // here so it can be tested without a browser.
 
 /** What Show me does: a screen at system scale, a world screen, a desk, a dialog (`orac` writes a request into Orac, for "ask Orac to create it"), a door of the sheet, a control, or a link. */
-export type StartOpens = { screen: string } | { world: string } | { desk: "explore" | "build" | "run" } | { dialog: string; orac?: string } | { door: string } | { control: string } | { link: string };
+export type StartOpens = { screen: string } | { world: string } | { desk: "explore" | "build" | "run" } | { dialog: string; orac?: string } | { door: string; then?: "ahead" } | { control: string } | { link: string };
 
 export interface StartLine {
   id: string;
@@ -76,7 +76,9 @@ export function checkStartLines(doc: StartLinesDoc): string[] {
     if (!l.headline || !l.sentence) out.push(`${l.id}: needs a headline and a sentence`);
     if (l.headline.split(/\s+/).length > 12) out.push(`${l.id}: headline longer than twelve words`);
     if (!(l.weight in WEIGHT)) out.push(`${l.id}: unknown weight ${l.weight}`);
-    if (!l.opens || Object.keys(l.opens).length !== 1) out.push(`${l.id}: opens must name one thing`);
+    // One thing opened; a door may add what to do once it is open ("then": "ahead" opens Look ahead on it).
+    const keys = l.opens ? Object.keys(l.opens).filter((k) => !("door" in l.opens && k === "then")) : [];
+    if (keys.length !== 1) out.push(`${l.id}: opens must name one thing`);
   }
   return out;
 }

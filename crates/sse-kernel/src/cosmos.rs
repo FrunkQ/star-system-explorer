@@ -140,6 +140,31 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+thread_local! {
+    /// TF2: the nested event draw's space weights for the last galaxy read, so a
+    /// map reading window after window pays for them once. They are a pure
+    /// function of the key, so keeping them changes no answer. Dropped past
+    /// `EVENT_MEMO_CAP` entries (about 40 bytes each).
+    static EVENT_MEMO: std::cell::RefCell<(String, sse_cosmos::event_tree::Memo)> =
+        const { std::cell::RefCell::new((String::new(), std::collections::BTreeMap::new())) };
+}
+const EVENT_MEMO_CAP: usize = 250_000;
+
+/// Run `f` with the kept space weights for the galaxy named by `key`.
+pub(crate) fn with_event_memo<R>(
+    key: &str,
+    f: impl FnOnce(&mut sse_cosmos::event_tree::Memo) -> R,
+) -> R {
+    EVENT_MEMO.with(|m| {
+        let mut m = m.borrow_mut();
+        if m.0 != key || m.1.len() > EVENT_MEMO_CAP {
+            m.0 = key.to_string();
+            m.1.clear();
+        }
+        f(&mut m.1)
+    })
+}
+
 /// A galaxy fed by its assembly tree (GH3), with authored edits.
 pub(crate) fn fed_galaxy(
     c: &Cosmology,

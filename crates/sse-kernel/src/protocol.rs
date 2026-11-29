@@ -749,6 +749,23 @@ pub enum Request {
         #[ts(optional)]
         limit: Option<u32>,
     },
+    /// BX5: the flow between the stars of a pair at one of its ages (Myr
+    /// since its birth): `node`, `z` and `seed` as for `age_pair`. For each
+    /// pair in the tree, its lobe fills and inner Lagrange point; where one
+    /// star is passing gas, the stream's path from L1, where it would settle
+    /// into a ring, the disc (or the fed star's surface) it strikes, the hot
+    /// spot there, and what the fed star does with the gas (BX4).
+    PairFlow {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
+        age_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
     /// Phase tables per kind of particle (K-e): each of `items` is
     /// `sse_light::scatter::Particle` `{id, radius_m, wavelength_m, n and k
     /// | substance (+ phase), medium_n?, spread?, angles_deg?}`, worked by
@@ -2439,6 +2456,30 @@ pub enum Request {
         #[ts(optional)]
         to_myr: Option<f64>,
     },
+    /// TF2: the home galaxy's supernovae, kilonovae and gamma-ray bursts between
+    /// `from_myr` and `to_myr` (galaxy time, Myr), in a sphere of `radius_pc`
+    /// round `centre_pc` (the galaxy's frame at the window's middle, pc) or, with
+    /// no centre, the whole disc. Each burst names the charted worlds its jets
+    /// point at. More than `limit` expected events (default 20,000) returns the
+    /// expected counts alone, for a glow by rate. `kinds` narrows it to some of
+    /// core_collapse, type_ia, kilonova, gamma_ray_burst (bursts alone skip the
+    /// supernova draw, so a long window is cheap). Read only.
+    ReadGalaxyEvents {
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        centre_pc: Option<[f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        radius_pc: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u64>,
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
+    },
     /// GZ2: one read for the whole chain of places, from the cosmic web
     /// down to `address` (a system, a body in it, or with `lat_deg` and
     /// `lon_deg` a site on a body) at campaign time `at_s` (default the
@@ -3027,6 +3068,7 @@ impl Request {
             Request::ReadBows { .. } => "read_bows",
             Request::AgePair { .. } => "age_pair",
             Request::ReadNovae { .. } => "read_novae",
+            Request::PairFlow { .. } => "pair_flow",
             Request::HazardMap { .. } => "hazard_map",
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
@@ -3110,6 +3152,7 @@ impl Request {
             Request::StarSlot { .. } => "star_slot",
             Request::SetStarSlot { .. } => "set_star_slot",
             Request::SiteHistory { .. } => "site_history",
+            Request::ReadGalaxyEvents { .. } => "read_galaxy_events",
             Request::PlaceChain { .. } => "place_chain",
             Request::HaloCell { .. } => "halo_cell",
             Request::MatterBudget { .. } => "matter_budget",
@@ -3284,6 +3327,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_novae",
             Cost::Light,
             "per pair: its line aged as age_pair, then one pass over its rows",
+        ),
+        o(
+            "pair_flow",
+            Cost::Light,
+            "per pair: its line aged as age_pair, then a few thousand steps of one stream and the feed's blocks",
         ),
         o(
             "read_scattering",
@@ -3621,6 +3669,11 @@ pub fn ops() -> Vec<OpInfo> {
             "site_history",
             Cost::Heavy,
             "the event layer along the slot star's path over the window: every cell the path passes within reach of, per time bin; read only",
+        ),
+        o(
+            "read_galaxy_events",
+            Cost::Heavy,
+            "the nested event draw over the window and region: a whole disc's first read about a fifth of a second natively, then about a tenth per read of up to 100,000 years (space weights kept per galaxy); refuses windows that run backwards; past `limit` expected events, counts only",
         ),
         o(
             "place_chain",
@@ -4099,6 +4152,11 @@ pub enum Response {
     NovaeRead {
         #[ts(type = "unknown")]
         novae: serde_json::Value,
+    },
+    /// `pair_flow`: each of `flows` is one pair's flow at the date.
+    PairFlowed {
+        #[ts(type = "unknown")]
+        flows: serde_json::Value,
     },
     /// `read_bows`: each of `items` is `sse_light::bows::Bows`.
     BowsRead {
@@ -4941,6 +4999,14 @@ pub enum Response {
     SiteHistory {
         #[ts(type = "unknown")]
         history: serde_json::Value,
+    },
+    /// `read_galaxy_events`: `{from_myr, to_myr, now_myr, region, expected,
+    /// too_many, counts, events: [{kind, id, t_myr, grid_pc, galactic_pc,
+    /// shows_as, jet_axis?, toward?: [{system, star, distance_pc, arrives_myr,
+    /// harmful}]}], charted, model}`.
+    GalaxyEventsRead {
+        #[ts(type = "unknown")]
+        events: serde_json::Value,
     },
     /// `place_chain`: `{address, system, at_s, t_galaxy_myr, rungs: [{rung
     /// ("web", "cluster", "galaxy", "stars", "system", "world"), target,

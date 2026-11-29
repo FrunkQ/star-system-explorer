@@ -250,3 +250,126 @@ fn no_adopted_system_is_without_a_place() {
         assert!(aged["type"] != "error", "{aged}");
     }
 }
+
+/// TF2: the galaxy's events as a map reads them are the events a site history
+/// reads, and a burst names a charted world exactly when that world's history
+/// counts it as a hit.
+#[test]
+fn a_map_s_events_are_the_site_history_s_events() {
+    let mut k = open("gz13");
+    let r = adopt(&mut k, &sol(Some([0.0, 0.0, 0.0])));
+    let sys = r["systems"][0].as_str().unwrap().to_string();
+    let h = send(&mut k, json!({"op": "site_history", "system": sys}))["history"].clone();
+    let star = h["star"].as_str().unwrap().to_string();
+    let hits = h["hits"].as_array().unwrap();
+
+    // Supernovae: the first core-collapse hit, read back from a whole-disc map of
+    // the megayear round it.
+    let sn = hits
+        .iter()
+        .find(|x| x["kind"] == "core_collapse")
+        .expect("a supernova hit");
+    let t = sn["occurred_myr"].as_f64().unwrap();
+    let m = send(
+        &mut k,
+        json!({"op": "read_galaxy_events", "from_myr": t - 0.5, "to_myr": t + 0.5, "limit": 200000}),
+    );
+    assert_eq!(m["type"], "galaxy_events_read", "{m}");
+    let ev = &m["events"];
+    assert_eq!(ev["too_many"], false);
+    let list = ev["events"].as_array().unwrap();
+    let total: f64 = ["core_collapse", "type_ia", "kilonova"]
+        .iter()
+        .map(|k| ev["expected"][k].as_f64().unwrap())
+        .sum();
+    println!(
+        "TF2 map: {} events in a megayear (expected {total:.0})",
+        list.len()
+    );
+    assert!(((list.len() as f64) - total).abs() < 5.0 * total.sqrt() + 50.0);
+    let same = list
+        .iter()
+        .find(|x| x["id"] == sn["id"])
+        .expect("the site's supernova is on the map");
+    assert_eq!(same["t_myr"], sn["occurred_myr"]);
+
+    // Bursts: over the star's life, the harmful ones aimed at it are its burst hits.
+    let from = h["from_myr"].as_f64().unwrap();
+    let to = h["to_myr"].as_f64().unwrap();
+    let b = send(
+        &mut k,
+        json!({"op": "read_galaxy_events", "from_myr": from - 0.1, "to_myr": to, "kinds": ["gamma_ray_burst"]}),
+    );
+    let bursts = b["events"]["events"].as_array().unwrap().clone();
+    let aimed: Vec<_> = bursts
+        .iter()
+        .filter(|x| {
+            x["toward"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|w| w["star"] == star.as_str())
+        })
+        .collect();
+    println!(
+        "TF2 bursts over the star's life: {} drawn, {} aimed at it, {} harmful",
+        bursts.len(),
+        aimed.len(),
+        aimed
+            .iter()
+            .filter(|x| x["toward"][0]["harmful"] == true)
+            .count()
+    );
+    assert!(bursts.len() > 100, "every burst is drawn: {}", bursts.len());
+    for x in &bursts {
+        let toward = x["toward"].as_array().unwrap();
+        let shows = if toward.is_empty() {
+            "core_collapse"
+        } else {
+            "gamma_ray_burst"
+        };
+        assert_eq!(x["shows_as"], shows, "{x}");
+    }
+    let history: Vec<_> = hits
+        .iter()
+        .filter(|x| x["kind"] == "gamma_ray_burst")
+        .map(|x| x["id"].clone())
+        .collect();
+    let harmful: Vec<_> = aimed
+        .iter()
+        .filter(|x| {
+            x["toward"].as_array().unwrap().iter().any(|w| {
+                w["star"] == star.as_str()
+                    && w["harmful"] == true
+                    && w["arrives_myr"].as_f64().unwrap() >= from
+                    && w["arrives_myr"].as_f64().unwrap() < to
+            })
+        })
+        .map(|x| x["id"].clone())
+        .collect();
+    assert_eq!(
+        history, harmful,
+        "the history's burst hits are the map's harmful aimed bursts"
+    );
+
+    // Too many to list: counts and rates only.
+    let wide = send(
+        &mut k,
+        json!({"op": "read_galaxy_events", "from_myr": 13000.0, "to_myr": 13100.0}),
+    );
+    assert_eq!(wide["events"]["too_many"], true, "{wide}");
+    assert!(
+        wide["events"]["rate_per_myr"]["core_collapse"]
+            .as_f64()
+            .unwrap()
+            > 1.0e3
+    );
+    // Refusals.
+    for bad in [
+        json!({"op": "read_galaxy_events", "from_myr": 5.0, "to_myr": 4.0}),
+        json!({"op": "read_galaxy_events", "from_myr": 4.0, "to_myr": 5.0, "kinds": ["nova"]}),
+        json!({"op": "read_galaxy_events", "from_myr": 4.0, "to_myr": 5.0, "radius_pc": 10.0}),
+    ] {
+        assert_eq!(send(&mut k, bad)["type"], "error");
+    }
+}

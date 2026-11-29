@@ -80,6 +80,20 @@ pub fn eddington(m: f64, eta: f64) -> (f64, f64) {
     (le, if eta <= 0.0 { 0.0 } else { le / (eta * C * C) })
 }
 
+/// BX5: where gas leaving the inner Lagrange point `b1` from the fed star
+/// settles into a ring round it (`sse.orbit.circularisation_radius`); `q`
+/// is the donor's mass over the fed star's, `a` the separation.
+pub fn circularisation_radius(q: f64, a: f64, b1: f64) -> f64 {
+    let x = b1 / a;
+    a * (1.0 + q.max(0.0)) * x * x * x * x
+}
+
+/// BX5: the light (W) where a stream carrying `md` kg/s strikes at `v` m/s
+/// (`sse.feed.hot_spot`).
+pub fn hot_spot(md: f64, v: f64) -> f64 {
+    0.5 * md.max(0.0) * v * v
+}
+
 /// BX4: a nova's peak absolute magnitude, its decline time (s, three
 /// magnitudes) and its peak luminosity (W) from its white dwarf's mass `m`
 /// kg (Livio 1992, `sse.star.nova_peak`). `p` holds the block's models in
