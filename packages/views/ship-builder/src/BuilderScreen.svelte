@@ -6,10 +6,10 @@
 -->
 <script lang="ts">
   import { readPropellants, type DesignShip } from "../../../renderer/src/index.ts";
-  import { STOCK_SHIPS, shipRecordOf, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { STOCK_SHIPS, shipRecordOf, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
 
-  let { ctx }: { ctx: ViewContext } = $props();
+  let { ctx, scene = null }: { ctx: ViewContext; scene?: SystemScene | null } = $props();
   let pick = $state<string>(STOCK_SHIPS[0]?.id ?? "");
   let ship = $state<DesignShip | null>(null);
   let note = $state<string | null>(null);
@@ -45,7 +45,7 @@
 
 <section class="screen" data-builder-screen data-opened={pick} bind:this={el} style={fillH ? `height: ${fillH}px` : ""}>
   {#if note}<p class="note">{note}</p>{/if}
-  {#key pick}<ShipBuilder {ctx} {ship} catalogue={STOCK_SHIPS} onopen={(id) => (pick = id)} />{/key}
+  {#key pick}<ShipBuilder {ctx} {ship} {scene} catalogue={STOCK_SHIPS} onopen={(id) => (pick = id)} />{/key}
 </section>
 
 <style>
