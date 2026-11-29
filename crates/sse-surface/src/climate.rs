@@ -184,7 +184,13 @@ pub fn conditions(
         } else {
             Vec::new()
         },
+        shade: b.shade.clone(),
     };
+    // SH1: how much of the year's light gets past what is in the way.
+    let mut c = c;
+    if !c.shade.is_empty() {
+        c.shade.kept = Some(sse_climate::shade::year_kept(&s.climate, &c));
+    }
     (c, assumed)
 }
 

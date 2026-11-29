@@ -40,6 +40,12 @@
      "spin_up_years": 6,
      "source": "Seasonal energy balance with heat capacity, C dT/dt (North and Coakley 1979; North, Cahalan and Coakley 1981). C is the sea's mixed layer (about 50 m of water) over the sea fraction, the ground's seasonal skin, thermal inertia I times sqrt(year / pi) (Pierrehumbert 2010, ch. 7), over the land, plus the air column c_p p / g. One ground inertia (1500 SI, between dry regolith near 200 and wet rock near 2500) on every world until cover publishes it per cell (docs/fudges.md)."
     },
+    "shade": {
+     "orbit_steps": 48,
+     "node_steps": 8,
+     "hour_steps": 48,
+     "source": "SH1: how finely the climate sums the light a body or a ring in the way takes. orbit_steps: points across the stretch of a relative orbit where the two discs can overlap; node_steps: positions of a tilted orbit's turning node, averaged over because the node turns in years to centuries; hour_steps: points across the sunlit half of a day under a ring. Quadrature resolution, not physics (handover/packages/SH1.md)."
+    },
     "wind10": {
      "gust_share": 0.5,
      "source": "The 10 m wind is the circulation's prevailing wind plus storms as an isotropic Gaussian vector wind (Monahan 2006, J. Climate 19, 497): each component spreads by gust_share x the eddy wind x the eddies' share of the heat transport (1 - exp(-x^2/sigma^2), the moisture block's Hadley width), slower as the cube root of the air's density over Earth's. gust_share is fitted to Earth's storm-track spread of about 5 to 6 m/s: docs/fudges.md."

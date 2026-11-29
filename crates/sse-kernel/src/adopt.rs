@@ -921,6 +921,94 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
     Some(out[0] * (1.0 + 0.5 * wf)).filter(|x| x.is_finite() && *x > 0.0)
 }
 
+/// SH1: what passes between the world at `a` and its star, from the facts:
+/// its planet (when `host` is a planet, not the star), its own moons, and
+/// its rings with their optical depth. Angles on record are radians; a
+/// moon's inclination is to its planet's equator, as the catalogues give it.
+fn shade_of(
+    a: &Address,
+    host: &Address,
+    around_star: bool,
+    facts: &Facts,
+) -> sse_climate::shade::Shade {
+    use sse_climate::shade::{Body, Ring, Shade};
+    let num = |r: &BTreeMap<String, Value>, k: &str| r.get(k).and_then(as_f64);
+    let deg = |r: &BTreeMap<String, Value>, k: &str| num(r, k).map(|x| x * 180.0 / m::PI);
+    let name = |x: &Address, r: &BTreeMap<String, Value>| {
+        r.get("name")
+            .or_else(|| r.get("v3.name"))
+            .and_then(as_text)
+            .map(str::to_string)
+            .unwrap_or_else(|| x.to_string())
+    };
+    let host_of = |r: &BTreeMap<String, Value>| -> Option<Address> {
+        r.get("orbit.host").and_then(as_text)?.parse().ok()
+    };
+    let is_ring =
+        |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
+    let mut out = Shade::default();
+    let me = &facts[a];
+    // Its planet, whose shadow it passes through.
+    if !around_star {
+        if let (Some(hr), Some(d)) = (facts.get(host), num(me, "orbit.semi_major_axis")) {
+            if let Some(rp) = num(hr, "body.radius").filter(|x| *x > 0.0) {
+                out.bodies.push(Body {
+                    label: format!("{}'s shadow", name(host, hr)),
+                    radius_m: rp,
+                    orbit_m: d,
+                    equator_tilt_deg: Some(
+                        deg(hr, "body.obliquity")
+                            .or_else(|| deg(hr, "body.axial_tilt"))
+                            .unwrap_or(0.0),
+                    ),
+                    inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
+                });
+            }
+        }
+    }
+    // Its own moons and rings.
+    for (x, r) in facts
+        .iter()
+        .filter(|(x, r)| *x != a && host_of(r).as_ref() == Some(a))
+    {
+        if is_ring(r) {
+            if let (Some(i), Some(o), Some(tau)) = (
+                num(r, "body.radius_inner"),
+                num(r, "body.radius_outer"),
+                num(r, "ring.optical_depth"),
+            ) {
+                if o > i && tau > 0.0 {
+                    out.rings.push(Ring {
+                        label: name(x, r),
+                        inner_m: i,
+                        outer_m: o,
+                        tau,
+                    });
+                }
+            }
+            continue;
+        }
+        if r.contains_key("star.effective_temperature")
+            || r.get("body.engulfed") == Some(&Value::Bool(true))
+        {
+            continue;
+        }
+        if let (Some(rm), Some(d)) = (
+            num(r, "body.radius").filter(|x| *x > 0.0),
+            num(r, "orbit.semi_major_axis").filter(|x| *x > 0.0),
+        ) {
+            out.bodies.push(Body {
+                label: name(x, r),
+                radius_m: rm,
+                orbit_m: d,
+                equator_tilt_deg: None,
+                inclination_deg: deg(r, "orbit.inclination").unwrap_or(0.0),
+            });
+        }
+    }
+    out
+}
+
 fn bodies_from_facts(
     facts: &Facts,
     catalogued: &Facts,
@@ -1082,6 +1170,7 @@ fn bodies_from_facts(
             // A moon's sunlight is its planet's distance from the star (HV2c).
             star_au: (host != star).then_some(a_star / AU),
             star_e: e_star,
+            shade: shade_of(a, &host, host == star, facts),
             bond_albedo: measured_albedo,
             oceans,
             deep_envelope: mass_earth > 10.0 && density < 2500.0,

@@ -14,6 +14,9 @@
 //! - [`saltation`] (W9): `sse.wind.saltation`, how often the wind moves sand.
 //! - [`forcing`] (W9 part 2): the spin axis under the orbit's secular wobble,
 //!   summer energy and the ice ages it drives.
+//! - [`shade`] (SH1): the starlight a body or a ring in the way takes, by
+//!   latitude and season (a moon in its planet's shadow, a ring's shadow on
+//!   the winter hemisphere).
 //!
 //! `sse-surface` (wear, cover) and `sse-weather` (both blocks) depend on this
 //! crate and compute none of it themselves.
@@ -26,6 +29,7 @@ pub mod exchange;
 pub mod forcing;
 pub mod saltation;
 pub mod settings;
+pub mod shade;
 pub mod strengths;
 pub mod water;
 pub mod wind;
@@ -54,6 +58,8 @@ mod exchange_tests;
 mod forcing_tests;
 #[cfg(test)]
 mod land_sea_tests;
+#[cfg(test)]
+mod shade_tests;
 #[cfg(test)]
 mod species_tests;
 #[cfg(test)]

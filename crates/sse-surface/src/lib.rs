@@ -348,6 +348,11 @@ pub struct Body {
     /// `body.albedo`). The climate reads it before any estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bond_albedo: Option<f64>,
+    /// SH1: the bodies and rings that pass between the world and its star
+    /// (its planet, its own moons, its rings), which its climate's sunlight
+    /// is shaded by.
+    #[serde(default, skip_serializing_if = "sse_climate::shade::Shade::is_empty")]
+    pub shade: sse_climate::shade::Shade,
 }
 
 /// A body's makeup as mass shares of the whole (`makeup.metal`, `rock`,
@@ -907,6 +912,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 water_from_density: false,
                 star_au: None,
                 star_e: None,
+                shade: Default::default(),
                 bond_albedo: None,
             }
         })
