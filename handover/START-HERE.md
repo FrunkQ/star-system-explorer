@@ -150,6 +150,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/atomic-rockets.md` | Build ship flow and power views | RK13 Flow view and Power card, RK12 rings, RK10, RK3 ship sizing |
 | `status/paper-spacecraft.md` | Build Paper spacecraft pack | RK6 (plan: Atomic Rockets plan section 6) |
 | `status/citations.md` | Verify every cited paper | CR: the Consensus check of every cited paper, the master list in `handover/citations/` and its check |
+| `status/paper-search-order.md` | any thread (shared list) | The order Consensus paper searches go in after each allowance reset: work in transit first, the reference run-through last |
 | `status/spaceflight.md` | Build real spaceflight history pack | RS |
 | `status/spaceflight-history.md` | none yet: to be opened as "Build roll call and In memory" (design: "Design spaceflight history view and memorial") | SH: Roll call (who was in space on any day), the count on the ruler, In memory, the real memorials where they are; accepted 25 Nov; SH is a code only, never shown in the product |
 | `status/performance.md` | no live owner (thread finished) | PF |
