@@ -16,6 +16,7 @@ pub mod scenario;
 pub mod secular;
 pub mod series;
 pub mod star;
+pub mod white_dwarf;
 
 #[cfg(test)]
 mod binary_tests;
@@ -31,3 +32,5 @@ mod pair_tests;
 mod series_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod white_dwarf_tests;

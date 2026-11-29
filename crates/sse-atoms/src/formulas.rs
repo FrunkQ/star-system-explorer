@@ -163,6 +163,10 @@ pub const FILES: &[(&str, &str)] = &[
         "feed",
         include_str!("../../../packs/base-physics/formulas/feed.json"),
     ),
+    (
+        "remnant",
+        include_str!("../../../packs/base-physics/formulas/remnant.json"),
+    ),
 ];
 
 /// Read every formula file once: parsed, unit-checked and its worked
