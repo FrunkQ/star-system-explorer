@@ -81,6 +81,7 @@ Areas, one per owning thread (create the file the first time):
 | `orac` | Build Orac, Minerva and Tars |
 | `editing` | Build planet and star editing |
 | `proven-core` | Build SSE4 proven core |
+| `transients` | Flash supernovae on large maps (track TF) |
 
 ## 27 Nov 2026: the reach lists, one file per block
 `tests/golden/contract-reach.txt` became `tests/golden/reach/<constant>/<block>.txt`, one file per block, holding
