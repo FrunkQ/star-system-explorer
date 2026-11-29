@@ -788,6 +788,23 @@ pub enum Request {
         #[ts(optional)]
         seed: Option<String>,
     },
+    /// B3c: a neutron star's spin and field at its ages (Myr from the star's
+    /// birth): the star's birth `mass_msun`, `z`, its `address` (its birth spin
+    /// and field are drawn keyed by it) and `seed`. The answer is
+    /// `sse_time::neutron_star::NeutronStarRead`: radius, moment of inertia,
+    /// birth period and field, then per age P, Pdot, spin-down power,
+    /// characteristic age, light cylinder and whether it is still a radio pulsar.
+    ReadNeutronStar {
+        mass_msun: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        ages_myr: Vec<f64>,
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
     /// Phase tables per kind of particle (K-e): each of `items` is
     /// `sse_light::scatter::Particle` `{id, radius_m, wavelength_m, n and k
     /// | substance (+ phase), medium_n?, spread?, angles_deg?}`, worked by
@@ -3210,6 +3227,7 @@ impl Request {
             Request::AgePair { .. } => "age_pair",
             Request::ReadNovae { .. } => "read_novae",
             Request::ReadWhiteDwarf { .. } => "read_white_dwarf",
+            Request::ReadNeutronStar { .. } => "read_neutron_star",
             Request::PairFlow { .. } => "pair_flow",
             Request::HazardMap { .. } => "hazard_map",
             Request::ReadScattering { .. } => "read_scattering",
@@ -3474,6 +3492,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_novae",
             Cost::Light,
             "per pair: its line aged as age_pair, then one pass over its rows",
+        ),
+        o(
+            "read_neutron_star",
+            Cost::Light,
+            "per star: its life line, then three formula blocks per age asked (64 at most)",
         ),
         o(
             "read_white_dwarf",
@@ -4303,6 +4326,11 @@ pub enum Response {
     PairAged {
         #[ts(type = "unknown")]
         line: serde_json::Value,
+    },
+    /// `read_neutron_star`: `neutron_star` is `sse_time::neutron_star::NeutronStarRead`.
+    NeutronStarRead {
+        #[ts(type = "unknown")]
+        neutron_star: serde_json::Value,
     },
     /// `read_white_dwarf`: `white_dwarf` is `sse_time::white_dwarf::WhiteDwarfRead`.
     WhiteDwarfRead {
