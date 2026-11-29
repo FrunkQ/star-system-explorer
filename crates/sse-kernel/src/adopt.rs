@@ -842,7 +842,13 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
                 node_deg: node,
                 varpi_deg: varpi,
                 mean_longitude_deg: varpi + rad(r, "orbit.mean_anomaly_at_epoch"),
-                oceans: r.get("body.oceans") == Some(&Value::Bool(true)),
+                // Formation adoption writes whether there are oceans; imports
+                // and the catalogue (base-sol's Earth) write how much surface
+                // water in Earth oceans. Either one means seas the star can boil.
+                oceans: r.get("body.oceans") == Some(&Value::Bool(true))
+                    || r.get("body.surface_water_oceans")
+                        .and_then(as_f64)
+                        .is_some_and(|x| x > 0.0),
             })
         })
         .collect();

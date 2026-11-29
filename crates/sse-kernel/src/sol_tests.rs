@@ -1505,3 +1505,61 @@ fn sol_moons_and_rings_shade_the_climate() {
     assert!(1.0 - before < 0.001, "moons alone take {}", 1.0 - before);
     assert!(1.0 - after > 0.02, "with the B ring {}", 1.0 - after);
 }
+
+/// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's
+/// own spec. Base-sol's Earth carries its water as `body.surface_water_oceans`
+/// (1 Earth ocean), not the formation's `body.oceans` flag; the spec read only
+/// the flag, so Earth went into the look-ahead dry and the Sun's brightening
+/// never boiled its seas (found by the controls walk, 29 Nov 2026).
+#[test]
+fn catalogued_earth_goes_into_a_look_ahead_with_its_oceans() {
+    let time: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-time/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let mut k = open_sol_with(&[time], &[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    assert_eq!(r["type"], "system_resolved", "{r}");
+    let spec = r["spec"].clone();
+    let earth = spec["planets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Earth")
+        .expect("Earth in the spec")
+        .clone();
+    assert_eq!(earth["oceans"], true, "{earth}");
+    let mars = spec["planets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Mars")
+        .expect("Mars in the spec")
+        .clone();
+    assert_eq!(mars["oceans"], false, "dry Mars stays dry: {mars}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"look_ahead","system":spec,"target_myr":9000.0}),
+    );
+    assert_eq!(r["type"], "looked_ahead", "{r}");
+    let lost: Vec<&serde_json::Value> = r["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "oceans_lost")
+        .collect();
+    assert_eq!(lost.len(), 1, "{:?}", r["events"]);
+    let earth_addr = earth["address"].as_str().unwrap();
+    assert!(
+        lost[0]["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a == earth_addr),
+        "{}",
+        lost[0]
+    );
+}
