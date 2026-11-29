@@ -58,6 +58,22 @@ test("a part at a port stands out along the port's facing, its stern at the port
   assert.ok(near(at.free!.m!.slice(0, 3), [0, 0, -1]));
 });
 
+test("across a port, a truss lies centred on it and rests on it", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "Lab and truss", parts: [{ key: "lab", part: "habitat-4m" }, { key: "s0", part: "truss", on: "lab", place: "port", point: "port1", across: true }, { key: "s1", part: "truss", on: "s0", place: "front" }, { key: "wing", part: "solar-panel", on: "s1", place: "hull", along: 0.5, clock_deg: 90 }] };
+  const { placed, notes } = placeBuild(r, PALETTE);
+  assert.deepEqual(notes, []);
+  const at = Object.fromEntries(placed.map((q) => [q.key, q]));
+  // port1 is up, 2 m above the lab's middle; the 0.5 m truss rests on it, running along +y.
+  const x = frameOf(at.lab!).c[0];
+  assert.ok(near(at.s0!.c!, [x, 0, 2.5]), `${at.s0!.c}`);
+  assert.ok(near(at.s0!.m!.slice(0, 3), [0, 1, 0]));
+  assert.ok(near(at.s1!.c!, [x, 10, 2.5]));
+  // A wing at clock 90 on the truss reaches aft (-x), as an array on a station's truss does.
+  const p = buildPieces(placed).find((q) => q.member === "wing")!;
+  // Its root is on the truss's aft face, half a metre back from the middle.
+  assert.ok(Math.abs(p.x1 - p.x0 - 10) < 1e-9 && Math.abs(p.x1 - (x - 0.5)) < 1e-9, `${p.x0}..${p.x1} x ${x}`);
+});
+
 test("a port asked for twice, or on a part with none, is left out and said so", () => {
   const r: BuildRecipe = { ...station, parts: [...station.parts, { key: "x", part: "tank-2m", on: "lab", place: "port", point: "port9" }] };
   const { notes } = placeBuild(r, PALETTE);
@@ -72,7 +88,9 @@ test("flipped, a part meets nose to nose", () => {
   assert.ok(Math.abs(b!.c![0] - (a!.x0 + 3.5 + 1.75)) < 1e-9);
   // Its first free front faces away from a now, and is offered by the nose-to-nose clip too.
   const free = freePoints(r, placed);
-  assert.ok(free.some((f) => f.key === "b" && f.place === "front" && f.at[0] > b!.c![0] === false));
+  // b's own front is its nose, which faces a: it is taken by the join, so b offers only its stern, on the far side.
+  const bStern = free.find((f) => f.key === "b" && f.place === "behind");
+  assert.ok(bStern && bStern.at[0] > b!.c![0], `${bStern?.at}`);
   assert.ok(free.some((f) => f.key === "a" && f.flip === true) === false, "a's front is taken");
 });
 

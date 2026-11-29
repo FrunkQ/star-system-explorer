@@ -42,6 +42,9 @@ export interface BuiltPart {
   /** Turned end for end: nose to nose in front, tail to tail behind, nose first into a port (a CSM docked to its
    * lander, a Soyuz on a station's aft port). */
   flip?: boolean;
+  /** At a port: lying across it instead of standing out from it, centred on the port and resting on it (a truss on
+   * its saddle over a lab). It runs along the carrier's across axis, or its up when the port faces across. */
+  across?: boolean;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
   /** A finish or a colour (#rrggbb). */
@@ -263,7 +266,14 @@ export function placeBuild(r: BuildRecipe, palette: PartsPalette): { placed: Pla
           point = pt.id;
           const base = partToBuild(carrier, pt.at);
           const out = mv(cf.m, pt.facing);
-          if (flat) {
+          if (b.across && !flat) {
+            const lf = pt.facing;
+            const fl = Math.hypot(lf[0], lf[1], lf[2]) || 1;
+            const z = [lf[0] / fl, lf[1] / fl, lf[2] / fl];
+            const x = Math.abs(z[1]!) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+            m = mm(cf.m, [...x, ...cross(z, x), ...z] as Axes);
+            c = [base[0] + out[0] * R, base[1] + out[1] * R, base[2] + out[2] * R];
+          } else if (flat) {
             // A wing or dish at a port reaches straight out along the port's facing from where it meets it.
             m = mm(mm(cf.m, facingAxes(pt.facing)), [0, -1, 0, 1, 0, 0, 0, 0, 1]);
             c = base;
@@ -376,9 +386,7 @@ function turnedPieces(q: PlacedPart, system: SystemKind, label: string): Piece[]
     } else {
       const rm = Math.max(r0, r1);
       const k = ax.k;
-      const y = k === 1 ? c[1] : c[1];
-      const z = k === 2 ? c[2] : c[2];
-      out.push({ system, shape: "body", x0: c[0] - rm, x1: c[0] + rm, r0, r1, y, z, axis: k === 1 ? "y" : "z", a0: c[k] + e0[k]!, a1: c[k] + e1[k]!, label, part: q.key, member: q.key });
+      out.push({ system, shape: "body", x0: c[0] - rm, x1: c[0] + rm, r0, r1, y: c[1], z: c[2], axis: k === 1 ? "y" : "z", a0: c[k] + e0[k]!, a1: c[k] + e1[k]!, label, part: q.key, member: q.key });
     }
   }
   return out;
@@ -399,12 +407,14 @@ export function freePoints(r: BuildRecipe, placed: readonly PlacedPart[], o: { s
     const sq = isSquare(q.m);
     const w = (x: number, y: number, z: number): [number, number, number] => (sq ? [q.x0 + x, q.y + y, q.z + z] : partToBuild(q, [x, y, z]));
     for (const c of q.part.points) {
-      if (c.place === "front" && !used("front") && !(q.built.on && q.built.place === "behind")) {
+      // The end a part was joined by: its stern when it went in front, its nose when behind; the other way flipped.
+      const joined = !q.built.on || (q.built.place !== "front" && q.built.place !== "behind") ? null : (q.built.place === "front") !== (q.built.flip === true) ? "behind" : "front";
+      if (c.place === "front" && !used("front") && joined !== "front") {
         out.push({ key: q.key, place: "front", at: w(s.length_m, 0, 0), size_m: c.size_m, label: `In front of ${q.part.name}` });
         // Nose to nose (a CSM docked to its lander): offered at crew parts' free fronts.
         if (q.part.kind === "habitat" || q.part.kind === "node") out.push({ key: q.key, place: "front", flip: true, at: w(s.length_m, 0, 0), size_m: c.size_m, label: `Nose to nose with ${q.part.name}` });
       }
-      if (c.place === "behind" && !used("behind") && !(q.built.on && q.built.place === "front")) out.push({ key: q.key, place: "behind", at: w(0, 0, 0), size_m: c.size_m, label: `Behind ${q.part.name}` });
+      if (c.place === "behind" && !used("behind") && joined !== "behind") out.push({ key: q.key, place: "behind", at: w(0, 0, 0), size_m: c.size_m, label: `Behind ${q.part.name}` });
       if (c.place === "bay" && !used("bay")) out.push({ key: q.key, place: "bay", at: w(s.length_m / 2, 0, 0), size_m: c.size_m, label: `Inside ${q.part.name}` });
       if (c.place === "port" && !placed.some((p) => p.built.on === q.key && p.point === c.id))
         out.push({ key: q.key, place: "port", point: c.id, at: sq ? [q.x0 + c.at[0], q.y + c.at[1], q.z + c.at[2]] : partToBuild(q, c.at), size_m: c.size_m, label: `At ${q.part.name}'s ${c.id.replace(/(\d+)$/, " $1")}` });
