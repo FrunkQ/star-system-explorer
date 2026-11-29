@@ -649,7 +649,16 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
   if (t.advances.length) t.missing.push(`${[...new Set(t.advances)].join(", ")}: the drive's figures are the tech advance's at the setting's level, which this sum does not read yet.`);
   const bodies = buildPieces(placed);
   t.length_m = Math.max(0, ...bodies.map((b) => b.x1));
-  t.across_m = Math.max(0, ...bodies.map((b) => 2 * (Math.hypot(b.y, b.z) + (b.shape === "panel" ? Math.abs(b.span ?? 0) : Math.max(b.r0, b.r1)))));
+  // A body lying across the axis (a part at a side port) reaches from the axis to its far end, plus its radius there.
+  const reach = (b: (typeof bodies)[number]): number => {
+    if (b.axis && b.a0 !== undefined && b.a1 !== undefined) {
+      const other = b.axis === "y" ? b.z : b.y;
+      // Its rim at each end: out along the axis it lies on, and its radius sideways off the ship's own axis.
+      return Math.max(Math.hypot(b.a0, Math.abs(other) + b.r0), Math.hypot(b.a1, Math.abs(other) + b.r1));
+    }
+    return Math.hypot(b.y, b.z) + (b.shape === "panel" ? Math.abs(b.span ?? 0) : Math.max(b.r0, b.r1));
+  };
+  t.across_m = Math.max(0, ...bodies.map((b) => 2 * reach(b)));
   return t;
 }
 
