@@ -863,6 +863,37 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         prominences: Option<serde_json::Value>,
     },
+    /// A star's light now and its light curve (XO19, exotic objects design
+    /// 15.2 to 15.5): for each of `stars` (`read_activity`'s star conditions
+    /// plus `metallicity_z`, the Sun's when left out), whether a heat valve
+    /// works in it (helium, iron or the slow iron valve, read off its
+    /// temperature, light and metals), the modes it rings in with periods
+    /// from its own mean density, their swing and shape, the star at `at_s`
+    /// (default its age), its light now with every modulator, and with
+    /// `from_s`, `to_s` and `samples` that many samples between. Each mode's
+    /// phase at a date t is the fraction part of t / period + phase_offset
+    /// (0 at its greatest heat); `light_curve` carries the first mode's
+    /// period, swing and a date of phase 0 for readers that only draw.
+    ReadLightCurve {
+        #[ts(type = "unknown[]")]
+        stars: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+        /// A date in seconds: a whole number is read exactly (TP1).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<sse_core::time::Seconds>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        from_s: Option<sse_core::time::Seconds>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        to_s: Option<sse_core::time::Seconds>,
+        #[serde(default)]
+        #[ts(optional)]
+        samples: Option<usize>,
+    },
     /// What stops the wind at each body (MF6 part 1): for each of `bodies`
     /// (radius, dipole moment, air, the star's wind there, the host for a
     /// moon, conducting layers), the obstacle (own field, air or bare
@@ -2990,6 +3021,7 @@ impl Request {
             Request::ReadNebulae { .. } => "read_nebulae",
             Request::SurveyPlanets { .. } => "survey_planets",
             Request::ReadActivity { .. } => "read_activity",
+            Request::ReadLightCurve { .. } => "read_light_curve",
             Request::ReadField { .. } => "read_field",
             Request::ReadComposition { .. } => "read_composition",
             Request::ReadInventory { .. } => "read_inventory",
@@ -3303,6 +3335,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_activity",
             Cost::Light,
             "per star: a few block evaluations; flares are one draw per time bin per energy decade, capped at 2000 listed",
+        ),
+        o(
+            "read_light_curve",
+            Cost::Light,
+            "per star: about 700 formula block runs and 128 visible-band integrals to settle each mode, then one block run per mode and one band integral per sample (at most 4096)",
         ),
         o(
             "read_field",
@@ -4121,6 +4158,13 @@ pub enum Response {
     /// `read_activity`: each of `stars` is `{ activity, moment, flares? }`
     /// with `sse_activity::Activity`, `Moment` and `Flares`.
     ActivityRead {
+        #[ts(type = "unknown[]")]
+        stars: Vec<serde_json::Value>,
+    },
+    /// `read_light_curve`: each of `stars` is `{ address, pulsation, now,
+    /// light_now, light_curve, samples? }` with `sse_activity::pulse`'s
+    /// `Pulsation`, `Now` and `LightNow`.
+    LightCurveRead {
         #[ts(type = "unknown[]")]
         stars: Vec<serde_json::Value>,
     },

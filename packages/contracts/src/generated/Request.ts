@@ -98,7 +98,11 @@ seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "rea
 /**
  * A date in seconds: a whole number is read exactly (TP1).
  */
-at_s?: number, window?: unknown, prominences?: unknown, } | { "op": "read_field", bodies: unknown[], fixture?: string, 
+at_s?: number, window?: unknown, prominences?: unknown, } | { "op": "read_light_curve", stars: unknown[], seed?: string, 
+/**
+ * A date in seconds: a whole number is read exactly (TP1).
+ */
+at_s?: number, from_s?: number, to_s?: number, samples?: number, } | { "op": "read_field", bodies: unknown[], fixture?: string, 
 /**
  * An adopted system: every planet read from its facts, each with a
  * `glance` (what holds off the wind, bubble size, shielded or not,

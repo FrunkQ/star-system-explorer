@@ -8,6 +8,7 @@ import { bigCellContrast, cellsAcross, churningBigCells, churningGranules, granu
 import { addEjections, ejectionsAt, flareBoost, flareWhiteLight, narrateEvents, patchContrast, patchRadiusDeg, shownFlares, type EjectionNow, type ShownFlare } from "./star-events.ts";
 import { addProminences, narrateProminences, prominencesAt, type ProminenceNow } from "./star-prominences.ts";
 import { drawGlow, glareProfile, haloReachDeg, narrateGlow } from "./star-glow.ts";
+import { narratePulse, pulseAt, type PulseNow } from "./star-pulse.ts";
 
 export interface StarNowAsk {
   /** Star time, seconds of age. */
@@ -39,6 +40,9 @@ export interface StarNow {
   limb: number;
   /** The star's light now over its quiet light. */
   boost: number;
+  /** Its pulsation now (XO19): light, radius and temperature over its steady self; all 1 for a steady star. A view
+   * scales the drawn disc by `radius`. */
+  pulse: PulseNow;
   /** The halo's half-width in stellar radii (on the picture's plane: tan of its reach over tan of the disc's radius). */
   reach: number;
   /** Words for the note beside the view. */
@@ -87,6 +91,10 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
       ...(wl ? { patch: { radius_deg: patchRadiusDeg(wl.area_m2, s.radius), contrast: patchContrast(wl.t_k, s.teff), k } } : {}),
     };
   });
+  // A pulsating star swells, brightens and whitens together on the campaign clock (star-pulse.ts): its colour from
+  // its temperature now, its glow from its light now. Held steady under reduced motion or a beat too fast to show.
+  const pulse = pulseAt(s.pulse, ask.t, ask.clock, ask.calm);
+  const teffNow = s.teff * pulse.teff;
   const showCells = !!conv && light === "visible" && granulesShow(conv.granules_across, discPx);
   // Under reduced motion the cells hold still at the star's present.
   const cellT = ask.calm ? s.age_s : ask.t;
@@ -96,8 +104,8 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const bigN = Number(conv?.network_cells ?? 0);
   const bigDt = conv && light === "visible" ? bigCellContrast(conv) : 0;
   const bigCells = bigDt > 0 && bigN > 0 && granulesShow(cellsAcross(Math.max(4, bigN)), discPx) ? { granules: churningBigCells(s.address, bigN, cellT, conv!.supergranule_lifetime_s), dt: bigDt * (!ask.calm ? granuleBlur(conv!.supergranule_lifetime_s, ask.span) : 1) } : null;
-  drawStar(face, { teff_k: s.teff, spots, lon_deg: turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
-  const boost = flareBoost(s, shown);
+  drawStar(face, { teff_k: teffNow, spots, lon_deg: turnAt(s, ask.t), lat_deg: lat, light, corona_h: coronaScaleHeight(s.mass, s.radius), flares, granules, granuleContrast: showCells && !ask.calm ? granuleBlur(conv!.granule_lifetime_s, ask.span) : 1, bigCells, lumps }, disc);
+  const boost = flareBoost(s, shown) * pulse.light;
   const discDeg = Math.max(1e-4, ask.disc_deg ?? 0.25);
   const reachDeg = ask.reach_deg ?? haloReachDeg(discDeg);
   const rad = Math.PI / 180;
@@ -108,8 +116,8 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const words: string[] = [];
   if (halo && light === "visible") {
     const profile = profileFor(discDeg, reachDeg);
-    drawGlow(halo, { teff_k: s.teff, disc_deg: discDeg, exposure: ask.exposure ?? 1, boost, profile, reach_deg: reachDeg });
-    const rgb = (thermalColour(s.teff).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255)) as [number, number, number];
+    drawGlow(halo, { teff_k: teffNow, disc_deg: discDeg, exposure: ask.exposure ?? 1, boost, profile, reach_deg: reachDeg });
+    const rgb = (thermalColour(teffNow).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255)) as [number, number, number];
     addEjections(halo, ejections, reach, rgb, lat);
     limb = addProminences(halo, prominences, s.radius, reach, lat);
     words.push(narrateGlow(profile, ask.exposure ?? 1, reachDeg));
@@ -117,10 +125,12 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const lumpWords = light === "visible" && granules ? narrateLumps(lumps, discPx) : "";
   if (lumpWords) words.push(lumpWords);
   words.push(s.reading ? "Its spots, flares and prominences are still being read from the kernel." : narrateEvents(s, shown, light === "visible" ? ejections : [], !!ask.calm));
+  const pulseWords = narratePulse(s.pulse, pulse);
+  if (pulseWords) words.push(pulseWords);
   const promWords = light === "visible" && halo ? narrateProminences(s, prominences, limb, reach) : "";
   if (promWords) words.push(promWords);
   const round = light === "visible" && !(granules && Math.min(LUMP_MAX, Math.max(0, lumps ?? 0)) * (discPx / 2) >= 0.25);
-  return { shown, ejections, prominences, limb, boost, reach, words, round };
+  return { shown, ejections, prominences, limb, boost, reach, words, round, pulse };
 }
 
 /**
@@ -143,7 +153,7 @@ export function liveFace(key: string, s: LiveStar, ask: StarNowAsk & { px: numbe
   let f = faces.get(key);
   if (!f || f.width !== width) {
     if (faces.size > 64) faces.clear();
-    f = { width, data: new Uint8ClampedArray(width * width * 4), version: 0, drawn: "", now: { shown: [], ejections: [], prominences: [], limb: 0, boost: 1, reach: 0, words: [] } };
+    f = { width, data: new Uint8ClampedArray(width * width * 4), version: 0, drawn: "", now: { shown: [], ejections: [], prominences: [], limb: 0, boost: 1, reach: 0, words: [], pulse: { light: 1, radius: 1, teff: 1, phase: 0, held: null } } };
     faces.set(key, f);
   }
   if (f.drawn !== drawn) {

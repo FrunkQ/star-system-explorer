@@ -4,5 +4,8 @@
  {"op": "hazard_map", "fixture": "solar-system", "body": "jupiter", "line": "sideways"},
  {"op": "read_light_paths", "fixture": "black-holes"},
  {"op": "read_light_paths", "bodies": [{"address": "test/bare-hole", "mass_kg": 1.988409870698051e31, "viewer": {"distance_m": 3.0e19, "tilt_deg": 60}}]},
- {"op": "read_light_paths", "fixture": "nowhere"}
+ {"op": "read_light_paths", "fixture": "nowhere"},
+ {"op": "read_light_curve", "stars": [{"address": "u:t/sys:8/star:0", "mass_kg": 8.947844e30, "radius_m": 3.06108e10, "luminosity_w": 8.0927e29, "teff_k": 5900, "age_s": 3.0e15, "metallicity_z": 0.0142}], "at_s": 1000000000, "from_s": 1000000000, "to_s": 1000463609, "samples": 9},
+ {"op": "read_light_curve", "stars": [{"address": "u:t/sys:2/star:0", "mass_kg": 3.579e30, "radius_m": 1.2303e9, "luminosity_w": 4.583e27, "teff_k": 8074, "age_s": 1.578e16}, {"address": "u:t/sys:5/star:0", "mass_kg": 2.386e31, "radius_m": 3.534e9, "luminosity_w": 4.45e30, "teff_k": 26590, "age_s": 1.578e14, "metallicity_z": 0.0003}, {"address": "u:sol/sys:0/star:0", "mass_kg": 1.988409870698051e30, "radius_m": 6.957e8, "luminosity_w": 3.828e26, "teff_k": 5772, "age_s": 1.4422e17}]},
+ {"op": "read_light_curve", "stars": [{"address": "u:t/sys:1/star:0", "mass_kg": 1e30, "radius_m": 7e8, "luminosity_w": 3e26, "teff_k": 5000, "age_s": 1e16}], "samples": 4}
 ]

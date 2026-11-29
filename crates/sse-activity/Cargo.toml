@@ -10,6 +10,8 @@ authors.workspace = true
 sse-core.workspace = true
 sse-atoms.workspace = true
 sse-flow.workspace = true
+sse-physics.workspace = true
+sse-reference.workspace = true
 sse-light = { path = "../sse-light" }
 serde.workspace = true
 serde_json.workspace = true
