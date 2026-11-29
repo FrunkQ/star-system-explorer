@@ -194,6 +194,21 @@ try {
     await blank.locator('[data-palette-part="habitat-4m"]').click();
     await gm.waitForFunction(() => Number(document.querySelector("[data-builder] canvas[data-ship-model]")?.dataset.parts) === 1);
 
+    // Fit out (Alex 29 Nov 02:17): crew and their couches, shielding by g/cm2 weighed over the crew room's shell, the
+    // sensors fitted and the weapons said honestly.
+    if (phone && (await b.locator("aside.open").count())) await done();
+    await sheet("inspector");
+    await blank.locator("[data-tab=fit]").click();
+    await blank.locator("[data-fit-crew-count]").fill("3");
+    await blank.locator('[data-fitting="liquid-couch"]').fill("2");
+    assert.match(await blank.locator("[data-fit-short]").innerText(), /^1 of the crew has no seat/);
+    await blank.locator("[data-shield]").fill("10");
+    // The 4 m can's shell is 40 pi m2; 10 g/cm2 over it is 12.6 t.
+    assert.match(await blank.locator("[data-shield-said]").innerText(), /^12\.6 t of shielding: 10 g\/cm2/);
+    await blank.locator("[data-fit-weapons]").waitFor();
+    await shot("fit-out");
+    await done();
+
     if (phone) {
       const wide = await gm.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       assert.ok(!wide, "no sideways scroll on a phone");

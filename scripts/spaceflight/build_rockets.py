@@ -11,7 +11,7 @@ Exhaust speed is Isp times g0 from the master data sheet. What GCAT does not giv
 drawing estimates (bell sizes, nose cones, tapers, fairings) are marked as such. HAND lists the launchers whose
 shape was checked by hand against photographs, with what was changed.
 """
-import json, os, re, sys
+import math, json, os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SHEET = json.load(open(os.path.join(ROOT, "packs/base-reference/pack.json"), encoding="utf-8"))["provides"]["reference"]
@@ -24,7 +24,35 @@ HAND = {
     "N-1 Blok-A": {"taper_to_m": 10.3, "why": "the N1's first stage is a cone from 14 m (some sources 15.8 m at the base skirt) to 10.3 m"},
     "N-1 Blok-B": {"taper_to_m": 6.4, "why": "the second stage carries the cone on up to 6.4 m"},
     "N-1 Blok-V": {"taper_to_m": 4.4, "why": "the third stage narrows towards the Blok G and D"},
+    # profile: [share along from the bottom, share of the diameter], as a lathe takes it.
+    "ET": {"profile": [[0, 1], [0.78, 1], [0.92, 0.6], [1, 0.08]], "why": "the external tank's ogive nose over its top fifth"},
+    "OV": {"profile": [[0, 0.95], [0.08, 1], [0.8, 1], [0.92, 0.78], [1, 0.3]], "why": "the orbiter's fuselage: a blunt tail, a straight body and the nose rounding in over its last fifth"},
 }
+
+# Hand-checked stacks (HC4b): where GCAT's stage list cannot say how the stages sit. The Shuttle: GCAT books the three
+# main engines on the external tank (they burn its propellant) but they sit on the orbiter, which rides on the tank's
+# side, belly to it, with its wings and fin. Keyed by GCAT LV_Name; each entry adds fields to that stage of the stack.
+HAND_STACK = {
+    "Space Shuttle": {
+        "ET": {"engines": []},
+        "OV": {"ride": {"clock_deg": 0}, "engines": [{"engine": "lv-engine-ssme", "count": 3}, {"engine": "lv-engine-aj10-190", "count": 2}],
+               "extras": [{"key": "wing-r", "part": "lv-orbiter-wing", "along": 0.3, "clock_deg": 90},
+                          {"key": "wing-l", "part": "lv-orbiter-wing", "along": 0.3, "clock_deg": 270},
+                          {"key": "fin", "part": "lv-orbiter-fin", "along": 0.12, "clock_deg": 0}]},
+    },
+}
+# The orbiter's wings and fin: shapes only, their mass inside the orbiter's dry mass. Sizes are estimates read from the
+# orbiter's published span (23.79 m tip to tip), length and tail height; unverified until the paper search.
+ORBITER_PARTS = [
+    {"id": "lv-orbiter-wing", "name": "orbiter wing", "kind": "wing", "alone": False, "figures": {}, "points": [],
+     "shape": {"hint": "panel", "length_m": 18.0, "radius_m": 0.6, "span_m": 9.2, "taper": 0.2, "sweep_m": 9.0,
+               "shape_src": "estimated: about 18 m root chord, 9.2 m out from the fuselage side (23.79 m span), 45 degree sweep, tip about a fifth of the root"},
+     "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"}, "credit": "authored", "check": "unverified"},
+    {"id": "lv-orbiter-fin", "name": "orbiter fin", "kind": "wing", "alone": False, "figures": {}, "points": [],
+     "shape": {"hint": "panel", "length_m": 9.0, "radius_m": 0.4, "span_m": 8.0, "taper": 0.4, "sweep_m": 6.0,
+               "shape_src": "estimated: the vertical tail, about 8 m tall on a 9 m root, swept back"},
+     "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"}, "credit": "authored", "check": "unverified"},
+]
 
 def rd(path):
     rows, head = [], None
@@ -66,9 +94,23 @@ engines = {r["Name"]: r for r in rd(os.path.join(src, "engines.tsv"))}
 cat = json.load(open(os.path.join(PACK, "catalogue.json"), encoding="utf-8"))
 first = {}
 count = {}
-for l in cat["launches"]:
-    first.setdefault(l[2], l[1][:4])
-    count[l[2]] = count.get(l[2], 0) + 1
+# GCAT's own launch list, when it is beside the tables, counts every orbital and deep-space launch (the pack's
+# catalogue leaves deep-space launches out, so SLS and most Saturn V flights were missing). Else the catalogue.
+if os.path.exists(os.path.join(src, "launch.tsv")):
+    for l in rd(os.path.join(src, "launch.tsv")):
+        code = l.get("Launch_Code", "")
+        if not code or code[0] not in "OD":
+            continue
+        y = l.get("Launch_Date", "")[:4]
+        if not y.isdigit():
+            continue
+        lvn = l["LV_Type"]
+        first[lvn] = min(first.get(lvn, y), y)
+        count[lvn] = count.get(lvn, 0) + 1
+else:
+    for l in cat["launches"]:
+        first.setdefault(l[2], l[1][:4])
+        count[l[2]] = count.get(l[2], 0) + 1
 
 parts, rockets, used_stages, used_engines, seen = [], [], {}, {}, set()
 for r in lv:
@@ -89,7 +131,15 @@ for r in lv:
         if st["Engine"] not in ("", "-") and st["Engine"] in engines:
             used_engines[st["Engine"]] = engines[st["Engine"]]
         n_ = int(no) if no.isdigit() else no
-        stack.append({"no": n_, "stage": "lv-stage-" + slug(st["Stage_Name"]) + ("-strap-on" if n_ == 0 else ""), "count": int(num(s["Multiplicity"]) or 1)})
+        entry = {"no": n_, "stage": "lv-stage-" + slug(st["Stage_Name"]) + ("-strap-on" if n_ == 0 else ""), "count": int(num(s["Multiplicity"]) or 1)}
+        hand = HAND_STACK.get(name, {}).get(st["Stage_Name"])
+        if hand:
+            entry.update(hand)
+            for e in hand.get("engines", []):
+                ename = next((k for k in engines if "lv-engine-" + slug(k) == e["engine"]), None)
+                if ename:
+                    used_engines[ename] = engines[ename]
+        stack.append(entry)
     if not any("stage" in x for x in stack):
         continue
     rid = slug(name + ("" if variant in ("-", "") else " " + variant))
@@ -151,7 +201,7 @@ for s, (sid, is_strap) in [(s, x) for s in used_stages.values() for x in stage_p
     shape = {"hint": "lathe", "length_m": L, "radius_m": D / 2}
     h = HAND.get(s["Stage_Name"])
     if h:
-        shape["profile"] = [[0, 1], [1, round(h["taper_to_m"] / D, 4)]]
+        shape["profile"] = h["profile"] if "profile" in h else [[0, 1], [1, round(h["taper_to_m"] / D, 4)]]
         shape["shape_src"] = "checked by hand: " + h["why"]
     elif is_strap:
         # A strap-on ends in a nose cone (R-7 boosters taper over most of their length).
@@ -173,9 +223,24 @@ for s, (sid, is_strap) in [(s, x) for s in used_stages.values() for x in stage_p
         part["engine"] = "lv-engine-" + slug(s["Engine"])
     parts.append(part)
 
-parts.append({"id": "lv-fairing", "name": "payload fairing", "kind": "shield", "alone": False, "figures": {}, "points": [{"id": "behind", "place": "behind", "size_m": 4, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
+# The fairing's mass follows its outer area (stretched or widened, the figure follows by the area law), from one
+# fairing weighed and measured: Falcon 9's, about 1,900 kg, 13.1 m long and 5.2 m across (SpaceX user's guide;
+# unverified until the paper search). Per square metre of this profile's area, applied to the 8 m by 2 m drawing.
+FAIRING_PROFILE = [[0, 1], [0.45, 1], [0.8, 0.7], [1, 0.12]]
+def lathe_area(L, R, prof):
+    a = 0.0
+    for (x0, r0), (x1, r1) in zip(prof, prof[1:]):
+        h, ra, rb = (x1 - x0) * L, r0 * R, r1 * R
+        a += math.pi * (ra + rb) * math.hypot(h, rb - ra)
+    return a + math.pi * R * R * (prof[0][1] ** 2 + prof[-1][1] ** 2)
+kg_m2 = 1900 / lathe_area(13.1, 2.6, FAIRING_PROFILE)
+fairing_t = round(kg_m2 * lathe_area(8, 2, FAIRING_PROFILE) / 1000, 4)
+parts.append({"id": "lv-fairing", "name": "payload fairing", "kind": "shield", "alone": False,
+              "figures": {"dry_t": {"v": fairing_t, "unit": "t", "src": "spacex-f9-users-guide", "mark": "derived", "check": "unverified",
+                                    "why": f"Falcon 9's fairing, about 1,900 kg over its outer area: {round(kg_m2, 2)} kg per square metre, on this drawing's area; it follows the area when stretched or widened"}}, "points": [{"id": "behind", "place": "behind", "size_m": 4, "lines": [], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
               "shape": {"hint": "lathe", "length_m": 8, "radius_m": 2, "profile": [[0, 1], [0.45, 1], [0.8, 0.7], [1, 0.12]], "shape_src": "estimated: GCAT names a fairing but gives no size; drawn as wide as the top stage and twice as long"},
-              "scale": {"law": "volume", "stretch": True, "widen": True, "src": "a drawing size only"}, "credit": "authored"})
+              "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["dry_t"], "src": "the fairing's mass follows its outer area"}, "credit": "authored"})
+parts.extend(ORBITER_PARTS)
 
 out = {"about": "Every launcher variant in Sol today's launch list, as stacks of their real stages and engines (track HC4), from GCAT's launch vehicle, stage and engine tables. Generated by scripts/spaceflight/build_rockets.py; do not edit by hand.",
        "credit": "Launch vehicle, stage and engine data from GCAT, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0. Exhaust speed is GCAT's Isp times the master data sheet's g0.",

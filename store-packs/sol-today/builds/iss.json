@@ -9,7 +9,9 @@
   "roscosmos-iss": "Roscosmos and NASA mission pages for the Russian segment (unverified)",
   "esa-iss": "ESA, https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/International_Space_Station (unverified)",
   "jaxa-iss": "JAXA, https://iss.jaxa.jp/en/kibo/ (unverified)",
-  "nasa-iss-atcs": "NASA ISS active thermal control system description (unverified)"
+  "nasa-iss-atcs": "NASA ISS active thermal control system description (unverified)",
+  "csa-canadarm2": "Canadian Space Agency, Canadarm2 pages, https://www.asc-csa.gc.ca/eng/iss/canadarm2/ (unverified)",
+  "csa-dextre": "Canadian Space Agency, Dextre pages, https://www.asc-csa.gc.ca/eng/iss/dextre/ (unverified)"
  },
  "elements": [
   {
@@ -33,7 +35,8 @@
      "on": "zarya",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "zarya"
     }
    ],
    "src": "roscosmos-iss",
@@ -48,7 +51,8 @@
      "on": "zarya",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "zarya"
     }
    ],
    "src": "roscosmos-iss",
@@ -129,7 +133,8 @@
      "on": "zvezda",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "zvezda"
     }
    ],
    "src": "roscosmos-iss",
@@ -144,7 +149,8 @@
      "on": "zvezda",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "zvezda"
     }
    ],
    "src": "roscosmos-iss",
@@ -219,14 +225,16 @@
      "on": "p6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "p6"
     },
     {
      "from": "2007-11-03",
      "on": "p6",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "p6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -241,14 +249,16 @@
      "on": "p6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "p6"
     },
     {
      "from": "2007-11-03",
      "on": "p6",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "p6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -316,6 +326,42 @@
    "why": "STS-110"
   },
   {
+   "key": "arm-a",
+   "part": "iss-canadarm2-boom",
+   "placements": [
+    {
+     "from": "2001-04-22",
+     "on": "destiny",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 270
+    },
+    {
+     "from": "2002-06-10",
+     "on": "s0",
+     "place": "port",
+     "point": "port1"
+    }
+   ],
+   "src": "csa-canadarm2",
+   "mark": "estimated",
+   "why": "STS-100 left it on Destiny's grapple fixture; from STS-111 it rode the Mobile Base System on the truss. Drawn as one pose, bent over the truss"
+  },
+  {
+   "key": "arm-b",
+   "part": "iss-canadarm2-boom",
+   "placements": [
+    {
+     "from": "2001-04-22",
+     "on": "arm-a",
+     "place": "port",
+     "point": "elbow"
+    }
+   ],
+   "src": "csa-canadarm2",
+   "mark": "estimated"
+  },
+  {
    "key": "s1",
    "part": "iss-s1",
    "placements": [
@@ -338,7 +384,8 @@
      "on": "s1",
      "place": "hull",
      "along": 0.5,
-     "clock_deg": 180
+     "clock_deg": 180,
+     "mass_in": "s1"
     }
    ],
    "src": "nasa-iss-atcs",
@@ -368,7 +415,8 @@
      "on": "p1",
      "place": "hull",
      "along": 0.5,
-     "clock_deg": 180
+     "clock_deg": 180,
+     "mass_in": "p1"
     }
    ],
    "src": "nasa-iss-atcs",
@@ -398,7 +446,8 @@
      "on": "p34",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "p34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -413,7 +462,8 @@
      "on": "p34",
      "place": "hull",
      "along": 0.3,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "p34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -456,7 +506,8 @@
      "on": "s34",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "s34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -471,7 +522,8 @@
      "on": "s34",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "s34"
     }
    ],
    "src": "nasa-iss-ref",
@@ -563,6 +615,38 @@
    "why": "STS-124"
   },
   {
+   "key": "jemrms",
+   "part": "iss-jemrms",
+   "placements": [
+    {
+     "from": "2008-06-03",
+     "on": "jem-pm",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 0
+    }
+   ],
+   "src": "jaxa-iss",
+   "mark": "estimated",
+   "why": "came up with the pressurized module, drawn stowed on top of it"
+  },
+  {
+   "key": "dextre",
+   "part": "iss-dextre",
+   "placements": [
+    {
+     "from": "2008-03-18",
+     "on": "destiny",
+     "place": "hull",
+     "along": 0.6,
+     "clock_deg": 90
+    }
+   ],
+   "src": "csa-dextre",
+   "mark": "estimated",
+   "why": "STS-123; parked on Destiny's grapple fixture between jobs (it moves about)"
+  },
+  {
    "key": "s6",
    "part": "iss-s6",
    "placements": [
@@ -585,7 +669,8 @@
      "on": "s6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 90
+     "clock_deg": 90,
+     "mass_in": "s6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -600,7 +685,8 @@
      "on": "s6",
      "place": "hull",
      "along": 0.7,
-     "clock_deg": 270
+     "clock_deg": 270,
+     "mass_in": "s6"
     }
    ],
    "src": "nasa-iss-ref",
@@ -775,6 +861,22 @@
    ],
    "src": "roscosmos-iss",
    "mark": "recorded"
+  },
+  {
+   "key": "era",
+   "part": "iss-era",
+   "placements": [
+    {
+     "from": "2021-07-29",
+     "on": "nauka",
+     "place": "hull",
+     "along": 0.55,
+     "clock_deg": 90
+    }
+   ],
+   "src": "esa-iss",
+   "mark": "estimated",
+   "why": "came up on Nauka, stowed along it"
   },
   {
    "key": "prichal",

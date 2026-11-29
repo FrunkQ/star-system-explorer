@@ -156,7 +156,20 @@ export interface PartsPalette {
   structure?: StructureRule;
   /** The ship broker's own choices (CM16). */
   broker?: BrokerRules;
+  /** Crew fittings for the fit-out (seats, couches, berths), each fitted by count. */
+  fittings?: Fitting[];
   credits: string[];
+}
+
+/** A crew fitting: holds one person, and what it does for them in words until the crew limits read it (ship flight
+ * design 8B, TV17). No mass until one is cited. */
+export interface Fitting {
+  id: string;
+  name: string;
+  /** What it is for, in a few words. */
+  does: string;
+  /** What it lets a person take, as far as is known, with its source. */
+  g_said?: string;
 }
 
 export interface StructureRule {
