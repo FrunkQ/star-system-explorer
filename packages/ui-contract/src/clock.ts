@@ -121,3 +121,29 @@ export function clockFromSave(saved: unknown, old: { view: number; now: number; 
   }
   return { schema: CLOCK_SCHEMA, view_s: fromYears(old.view), now_s: fromYears(old.now), epoch_s: fromYears(old.epoch), rate: 0, pace: "free" };
 }
+
+/**
+ * What to tell the kernel when the campaign's now moved by `moved_s` (TP3b). The kernel keeps its own campaign now on
+ * the universe axis and ages every system by its latest setting less its first (`sse-kernel/src/clock.rs`), so the
+ * screens never send their own axis: they move the kernel's now by the same span. A kernel that has never been set
+ * starts at the universe's present (`present_s`, base-cosmology), written first, so the span counts from there.
+ */
+export function campaignWrites(kernel_now_s: bigint | undefined, present_s: bigint, moved_s: bigint): bigint[] {
+  if (moved_s === 0n) return [];
+  return kernel_now_s === undefined ? [present_s, present_s + moved_s] : [kernel_now_s + moved_s];
+}
+
+/**
+ * The universe's present to the second, as the stack's cosmology states it (`present_s`, ruling 12A.1): read, never
+ * typed. A JSON reader holds it as a double; the stated number is a whole multiple of the double's step there, so it
+ * reads exactly, and anything that is not a whole number is refused.
+ */
+export function presentSecond(packs: readonly unknown[]): bigint | null {
+  for (const p of [...packs].reverse()) {
+    const v = (p as { provides?: { other?: { cosmology?: { params?: { present_s?: unknown } } } } })?.provides?.other?.cosmology?.params?.present_s;
+    if (typeof v === "bigint") return v;
+    if (typeof v === "number" && Number.isInteger(v)) return BigInt(v);
+    if (typeof v === "string" && DIGITS.test(v)) return BigInt(v);
+  }
+  return null;
+}
