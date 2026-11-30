@@ -100,7 +100,7 @@ export function knownChangedWords(l: Landmark, audienceLabel: string, held: bool
   return held ? `Hidden from ${who}.` : `Hidden from ${who}. They have already seen it.`;
 }
 
-/** The marks show on the Build and Run desks only, and not until they matter (design 4, question 10). */
+/** The marks show on the Edit and Play desks only, and not until they matter (design 4, question 10). */
 export function eyesShow(desk: Desk | undefined, relevant: boolean): boolean {
   return !!desk && partShows("eyes", desk) && relevant;
 }

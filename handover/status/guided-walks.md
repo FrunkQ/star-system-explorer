@@ -14,10 +14,10 @@ Standing rule for every walk: a walk never promises what the app does not do. A 
 | GW1 the guide system: `sse.guide/1` documents (`ui-contract/src/guide.ts`), the walk component (`shell/src/guide/Walk.svelte`, `find.ts`), `?walk=<id>`, one walk (Zoom all the way out) | merged 29 Nov 2026, PR 805 (`packages/GW1.md`) | this thread |
 | GW2 the walks as data: one per option of the new ten, and Grow a new system, each played to its end on the build by `tests/ui/walks.e2e.mjs` | built 29 Nov 2026, in review with GW3 (`packages/GW2.md`); Find tonight's story held (fault 1 there) | this thread |
 | GW3 the front page: the new ten by desk, first press walks, "Walk me through it" after; options open in the Solar System unless a campaign is open; the 42 lines checked | built 29 Nov 2026, in review with GW2 (`packages/GW3.md`); nine of ten show (Find tonight's story held) | this thread |
-| GW4 the desk rename (Build to Edit, Run to Play) in the app's bar | with or after GW3; touches the three desks' words, told to their owner | this thread |
+| GW4 the desk rename (Build to Edit, Run to Play) in the app's bar | built 29 Nov 2026, after GW2 and GW3 (`packages/GW4.md`); words only, desk ids unchanged | this thread |
 
 ## Next
-- GW2 and GW3 are in review together. Then GW4, the desk rename.
+- GW2 and GW3 are in review together; GW4 goes up after them.
 - Find tonight's story ships once Stories in the Solar System reads the Solar System's own facts (GW2 fault 1).
 - Press the walks on the live site on Alex's PC (GPU), and on a phone.
 - Captions follow Tars's humour setting in the design; GW1 has one plain voice (noted in `packages/GW1.md`).

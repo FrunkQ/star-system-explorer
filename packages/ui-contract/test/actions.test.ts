@@ -1,4 +1,4 @@
-// The one action list (V3 gap 38): the object menu, the Build tools and More read it; the menu follows the desk.
+// The one action list (V3 gap 38): the object menu, the Edit tools and More read it; the menu follows the desk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { OBJECT_ACTIONS, actionById, keyWords, listWords, menuFor, type ActionTarget } from "../src/actions.ts";
@@ -22,8 +22,8 @@ test("Explore offers looking and the table; nothing that changes the universe", 
   assert.ok(m.items.every((i) => !i.why));
   assert.equal(m.items[0]!.label, "Open Tarn");
   assert.deepEqual(m.elsewhere, [
-    { desk: "build", words: "On Build: Paste here, Add here and Cut" },
-    { desk: "run", words: "On Run: Voyage" },
+    { desk: "build", words: "On Edit: Paste here, Add here and Cut" },
+    { desk: "run", words: "On Play: Voyage" },
   ]);
 });
 

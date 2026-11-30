@@ -12,12 +12,12 @@ test("the three shipped desks are valid records, in the switch's order, with the
   for (const d of SHIPPED_DESKS) assert.deepEqual(checkDesk(d), [], d.id);
   assert.deepEqual(SHIPPED_DESKS.map((d) => [d.label, d.writes, d.time]), [
     ["Explore", "try", "look"],
-    ["Build", "campaign", "set"],
-    ["Run", "play", "clock"],
+    ["Edit", "campaign", "set"],
+    ["Play", "play", "clock"],
   ]);
   // The keys are distinct, and the menu's desk words come from the same records.
   assert.equal(new Set(SHIPPED_DESKS.map((d) => d.key)).size, 3);
-  assert.deepEqual(DESK_WORDS, { explore: "Explore", build: "Build", run: "Run" });
+  assert.deepEqual(DESK_WORDS, { explore: "Explore", build: "Edit", run: "Play" });
 });
 
 test("only Build keeps changes today, and each desk opens with its lens (Explore: the device's)", () => {
@@ -39,8 +39,8 @@ test("shows(): left out means every desk; a list means those desks only", () => 
   for (const d of DESKS) assert.ok(shows({}, d) && shows(undefined, d));
   assert.deepEqual(DESKS.filter((d) => shows({ desks: ["build", "run"] }, d)), ["build", "run"]);
   assert.equal(deskWords({}), "");
-  assert.equal(deskWords({ desks: ["build", "run"] }), "Build and Run");
-  assert.equal(deskWords({ desks: ["run"] }), "Run");
+  assert.equal(deskWords({ desks: ["build", "run"] }), "Edit and Play");
+  assert.equal(deskWords({ desks: ["run"] }), "Play");
   assert.deepEqual(checkDesks(undefined, "x"), []);
   assert.equal(checkDesks([], "x").length, 1);
   assert.deepEqual(checkDesks(["run", "play", "run"], "x"), ["x: unknown desk play", "x: a desk is listed twice"]);
@@ -54,7 +54,7 @@ test("the shell's parts say which desks each is on now", () => {
     assert.deepEqual(checkDesks(p.desks, p.id), []);
     for (const c of p.controls ?? []) assert.deepEqual(checkDesks(c.desks, `${p.id}.${c.id}`), []);
   }
-  // The eyes are Build's and Run's (the SV ruling); the depth dial and the Workshop door are off Run (TM2b) and the rail
+  // The eyes are Build's and Run's (the SV ruling); the depth dial and the Workshop door are off Play (TM2b) and the rail
   // folds there (TM2c, design 3.1).
   assert.deepEqual(SHELL_PARTS.filter((p) => p.desks).map((p) => [p.id, p.desks]), [
     ["stepper", ["run"]],
@@ -68,7 +68,7 @@ test("the shell's parts say which desks each is on now", () => {
     ["fill-screen", ["run"]],
     ["card-sheet", ["run"]],
   ]);
-  // The stage's edit tools are Build's; Select and Keyboard shortcuts are off Run; the ruler is on every desk until TM3.
+  // The stage's edit tools are Build's; Select and Keyboard shortcuts are off Play; the ruler is on every desk until TM3.
   assert.deepEqual(DESKS.filter((d) => partShows("tools", d, "cut")), ["build"]);
   assert.deepEqual(DESKS.filter((d) => partShows("tools", d, "select")), ["explore", "build"]);
   assert.deepEqual(DESKS.filter((d) => partShows("tools", d, "keys")), ["explore", "build"]);
@@ -87,7 +87,7 @@ test("the shell's parts say which desks each is on now", () => {
 });
 
 test("a part's control line names its desks when it is not on all three", () => {
-  assert.equal(controlLines(shellPart("tools").controls!.filter((c) => c.id === "select" || c.id === "copy")), "- select (button, on by default, on Explore and Build only): Select\n- copy (button, on by default, on Build only): Copy");
+  assert.equal(controlLines(shellPart("tools").controls!.filter((c) => c.id === "select" || c.id === "copy")), "- select (button, on by default, on Explore and Edit only): Select\n- copy (button, on by default, on Edit only): Copy");
 });
 
 const screens: Record<string, Pick<ScreenDoc, "rail">> = {
@@ -154,15 +154,15 @@ test("a start-sheet verb lands on a desk that has what it opens (TM9c): the desk
   const sky = { rail: [{ scale: "world", group: "look", label: "Sky", order: 1 }] } as Pick<ScreenDoc, "rail">;
   assert.deepEqual(DESKS.map((d) => screenOnDesk(life, d)), [true, true, false]);
   assert.ok(DESKS.every((d) => screenOnDesk(sky, d) && screenOnDesk({}, d)), "no desks: every desk; no rail entry: every desk");
-  assert.equal(deskFor("run", (d) => screenOnDesk(life, d)), "explore", "Life from Run lands on Explore");
+  assert.equal(deskFor("run", (d) => screenOnDesk(life, d)), "explore", "Life from Play lands on Explore");
   assert.equal(deskFor("build", (d) => screenOnDesk(life, d)), "build", "the desk in front keeps it when it has it");
   assert.equal(deskFor("run", (d) => screenOnDesk(sky, d)), "run");
   assert.equal(deskFor("explore", (d) => d === "run"), "run", "only Run has it: Run");
   assert.equal(deskFor("build", () => false), "build", "nowhere: stay");
-  assert.equal(deskFor("run", (d) => partShows("light", d)), "explore", "Light is off Run");
+  assert.equal(deskFor("run", (d) => partShows("light", d)), "explore", "Light is off Play");
 });
 
-test("See as on Run: three kinds only (design 3.1): Game master, The table, each role", async () => {
+test("See as on Play: three kinds only (design 3.1): Game master, The table, each role", async () => {
   const { SHIPPED_LENSES, playerLenses, tableLenses } = await import("../src/lens.ts");
   const plan = { audiences: [{ id: "everyone", label: "Everyone" }, { id: "crew", label: "The crew" }] } as never;
   const setup = { views: [{ id: "scan", label: "Scanner" }] } as never;

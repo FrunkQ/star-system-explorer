@@ -11,7 +11,7 @@
 // fields keep their meaning and only the anchor moves.
 //
 // Years are a display only: `clockYears` reads them, and nothing writes the clock in years except the hand-overs
-// still marked TP3 (the ruler, the Run desk's clock and the players' copy), each through `fromYears`.
+// still marked TP3 (the ruler, the Play desk's clock and the players' copy), each through `fromYears`.
 import { YEAR_S, yearsToSeconds } from "./intent.ts";
 
 export const CLOCK_SCHEMA = "sse.clock/1";
@@ -62,7 +62,7 @@ export function makeNow(c: SessionClock, now_s: bigint): SessionClock {
   return { ...c, now_s };
 }
 
-/** Move the campaign's now by a span and look at it there (a step, a jump or a tick of Run on the Run desk's clock). */
+/** Move the campaign's now by a span and look at it there (a step, a jump or a tick of Run on the Play desk's clock). */
 export function stepBy(c: SessionClock, span_s: bigint): SessionClock {
   const now_s = c.now_s + span_s;
   return { ...c, now_s, view_s: now_s };

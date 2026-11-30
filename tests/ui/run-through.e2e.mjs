@@ -72,7 +72,7 @@ try {
   if ((await row.getAttribute("aria-pressed")) !== "true") await row.click();
   await yard.locator("[data-party-ship]").click();
   await yard.locator("[data-party]").first().waitFor();
-  await desk(gm, "Run");
+  await desk(gm, "Play");
 
   // 2. The table joins.
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);

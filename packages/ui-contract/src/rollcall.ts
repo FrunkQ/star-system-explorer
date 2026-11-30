@@ -144,7 +144,7 @@ export interface RollCall {
 export interface RollOptions {
   /** A body's name for the words ("Earth", "Moon"); the address's last part when absent. */
   nameOf?: (address: string) => string;
-  /** Where space starts, km, overriding the source's (the Build desk's value). */
+  /** Where space starts, km, overriding the source's (the Edit desk's value). */
   edge_km?: number | null;
 }
 

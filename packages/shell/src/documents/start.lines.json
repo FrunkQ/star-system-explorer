@@ -308,7 +308,7 @@
   {
    "id": "l28",
    "headline": "What if Mars were closer?",
-   "sentence": "Move it on the Build desk and see what follows. Undo puts it back.",
+   "sentence": "Move it on the Edit desk and see what follows. Undo puts it back.",
    "opens": {
     "walk": "build-a-world"
    },

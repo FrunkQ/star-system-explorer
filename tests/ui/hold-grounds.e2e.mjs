@@ -98,7 +98,7 @@ try {
   await shot(gm, "pc5-make-opens-wall");
 
   // On air: a screen joins and is sent the place; then held with a quote on the postcard's ground.
-  await desk(gm, "Run");
+  await desk(gm, "Play");
   await go(gm, "switchboard"); // On Run the rail is folded into the view controls (three desks design 3.1).
   await gm.locator("[data-switchboard]").waitFor();
   await gm.locator("[data-go-on-air]").click();

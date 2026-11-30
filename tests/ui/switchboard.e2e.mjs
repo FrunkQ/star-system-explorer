@@ -33,7 +33,7 @@ try {
   gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
   await gm.goto(base + "#chart");
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-  await desk(gm, "Run");
+  await desk(gm, "Play");
 
   // The rail's Table group opens the Switchboard; it goes on air from there.
   await go(gm, "switchboard"); // On Run the rail is folded into the view controls (three desks design 3.1).

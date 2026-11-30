@@ -19,7 +19,7 @@ export async function go(page, id) {
     }
     throw new Error(`no way up to ${id}`);
   }
-  // On the Run desk the rail is folded to one button at the head of the view controls (three desks design 3.1): open it
+  // On the Play desk the rail is folded to one button at the head of the view controls (three desks design 3.1): open it
   // before each press. Its Workshop door is in More.
   const unfold = async () => {
     const fold = page.locator("[data-rail-fold]").first();

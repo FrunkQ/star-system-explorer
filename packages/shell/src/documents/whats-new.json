@@ -2,6 +2,15 @@
   "about": "What's new, newest first (V3 gap 31). One entry per stage end or notable release, in plain words for a keen amateur. The Help door in More shows these; a dot on Help marks an entry the device has not seen. The chart room thread adds an entry as each stage of handover/design/SSE4-coming-together.md lands.",
   "entries": [
     {
+      "id": "2026-11-30-walks",
+      "date": "2026-11-30",
+      "title": "A new front page, with guided walks",
+      "items": [
+        "The front page lists ten things to do, grouped by desk: Edit, Play and Explore. The first time you press one, a short walk shows you how, on the real app, then hands it to you. After that, Walk me through it sits beside it.",
+        "The desks are renamed: Build is now Edit, and Run is now Play. The keys stay the same (V, E, R)."
+      ]
+    },
+    {
       "id": "2026-11-27-overnight",
       "date": "2026-11-27",
       "title": "New this week, and where to find it",

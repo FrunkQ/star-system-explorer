@@ -213,8 +213,8 @@ try {
     await clu.locator("[data-halo-dot]").first().waitFor({ timeout: 30000 });
     const nearbyNote = `galaxies nearby: ${inGroup} in the group, ${inHood} in the neighbourhood (${morphs.join(", ")}), ${pairsSeen} bound pairs, the group's edge at ${edgeMpc} Mpc, ${streamsNow} streams, Play with ${midGhosts} satellites halfway, True with ${typePictures} pictures and our real face, ${realFaces} neighbours' real faces, web threads, Free turned to ${turned}`;
 
-    // Make this home (GZ12 set_home), on the Build desk only: another halo becomes home, and its cell takes the name.
-    await desk(gm, "Build");
+    // Make this home (GZ12 set_home), on the Edit desk only: another halo becomes home, and its cell takes the name.
+    await desk(gm, "Edit");
     const dots = await clu.locator("[data-halo-dot]").evaluateAll((ds) => ds.map((d) => d.getAttribute("data-halo-dot")));
     const fresh = dots.find((k) => k !== null);
     await clu.locator(`[data-halo-dot='${fresh}']`).dispatchEvent("click");

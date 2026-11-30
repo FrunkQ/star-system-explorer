@@ -780,7 +780,7 @@
     const st = s?.stack();
     return allLenses(mine, st ? [...st.base, ...st.added] : [], st ? observeOf(st.base)?.setup : undefined, share?.state.plan);
   });
-  // On Run, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
+  // On Play, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
   const lensChoices = $derived(partShows("see-as", desk, "every-lens") ? lenses : tableLenses(lenses));
   const lens = $derived(lensChoices.find((l) => l.id === lensId) ?? lensChoices.find((l) => l.id === deskLensDefault(desk)) ?? lenses.find((l) => l.id === defaultLens(session?.device()?.tier))!);
   $effect(() => {
@@ -814,7 +814,7 @@
     void ws.revision;
     const l = lens;
     const s = session;
-    // Pencil and ink (track SV): on the Build and Run desks the GM's chart always knows what the table knows, so an
+    // Pencil and ink (track SV): on the Edit and Play desks the GM's chart always knows what the table knows, so an
     // unknown body is drawn in pencil whatever the lens; a player lens looks through its own audience.
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
@@ -1012,15 +1012,15 @@
     if (share?.state.link) share.setClock(campaignYr);
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
-  // campaign shifted to another system's present); play and the Run desk's clock set its rate.
+  // campaign shifted to another system's present); play and the Play desk's clock set its rate.
   $effect(() => ws.followClock?.());
   // Physics changes over thousands of years, not hours: scenes re-derive when the viewed time moves by a kyr or more,
   // so stepping and playing through days does not call the kernel's derivations at every frame.
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
-  // The Run desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
+  // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
-  /** The Run desk's clock moved the campaign to this second (whole seconds, TP3b). */
+  /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
   }
@@ -1302,7 +1302,7 @@
     if (i > 0 && railScale !== "system") toScale(PLACE_SCALES[i - 1]!);
   }
   const recentElsewhere = $derived(place ? recent.filter((r) => !samePlace(r, place)) : recent);
-  // Fill the screen (TM9a, three desks design question 11): on the Run desk F leaves the picture alone, full screen when
+  // Fill the screen (TM9a, three desks design question 11): on the Play desk F leaves the picture alone, full screen when
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
@@ -1723,7 +1723,7 @@
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
-  // clipboard; Paste reads one on the Build desk, shows where it would land, and places it as one change (the kernel's
+  // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
   let clipDialog: HTMLDialogElement | undefined = $state();
@@ -1737,7 +1737,7 @@
     return c ? { text: c.text, words: c.words, left: c.left } : null;
   }
   function copiedNote(c: { words: string; left: string[] }) {
-    clipNote = `Copied ${c.words}. Paste it on the Build desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
+    clipNote = `Copied ${c.words}. Paste it on the Edit desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
   }
   async function copyBody() {
     const c = copyText();
@@ -1773,7 +1773,7 @@
     void withdrawBodies(session!, ws, { roots: [a], words: c.words }).then((r) => {
       if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
       ws.select(null);
-      clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+      clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
     });
   }
   function onpaste(e: ClipboardEvent) {
@@ -1799,8 +1799,8 @@
   }
   function pasteText(text: string) {
     const r = readClip(text);
-    if (desk === "explore") return void (clipNote = "Paste works on the Build desk. Press E to switch to Build.");
-    if (desk === "run") return void (clipNote = "On the Run desk only ships and stations from stock can be pasted. Press E to paste on the Build desk.");
+    if (desk === "explore") return void (clipNote = "Paste works on the Edit desk. Press E to switch to Edit.");
+    if (desk === "run") return void (clipNote = "On the Play desk only ships and stations from stock can be pasted. Press E to paste on the Edit desk.");
     if (!r.ok) return void (clipNote = r.why);
     const sel = scene.subjects.find((x) => x.address === ws.selection);
     const primary = primaryOf(scene);
@@ -1921,7 +1921,7 @@
     const r = await withdrawBodies(session, ws, { roots: [a], words: c.words });
     if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
     ws.select(null);
-    clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+    clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
   }
 
   // The menu on any object (V3 gap 38): right-click, or press and hold, on anything carrying `data-address`. Its items
@@ -2159,7 +2159,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <!-- How (2.2): every way of looking at the place in view, in words, built from the screens' own rail entries. On the
-         Run desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
+         Play desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
     {#snippet railNav(inMenu: boolean)}
       <Rail
         {railScale}
@@ -2213,10 +2213,10 @@
       {#if partShows("ruler", desk)}
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
-        <!-- The Run desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
+        <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
         <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
       {/if}
-      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Run only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
+      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
         {#if partShows("ruler", desk) || ws.branch}<span class="whatif" data-branch={ws.branch?.id}>
           {#if ws.branch}
@@ -2602,7 +2602,7 @@
     grid-template-columns: 172px minmax(0, 1fr);
     min-height: 0;
   }
-  /* The Run desk's rail is folded into the view controls: the picture gets the width. */
+  /* The Play desk's rail is folded into the view controls: the picture gets the width. */
   .middle[data-rail-folded] {
     grid-template-columns: minmax(0, 1fr);
   }
