@@ -102,16 +102,18 @@ try {
       rec.frameOk = (await page.locator(chart).getAttribute("data-frame"))?.split("/").length === (s.inside ? 4 : 3);
       await view(page, "Exposure", s.exposure ?? "Eye").catch((e) => (rec.exposureNote = String(e.message).slice(0, 120)));
       await view(page, "HUD", "Off");
-      // Only the drawing from here on: every overlay (the world's card, the notes, the controls) hidden, so the
-      // measure and the snap see the world alone. The camera is driven by its keys (+ and -) meanwhile.
-      await page.addStyleTag({ content: "body *:not(canvas){visibility:hidden !important} canvas.gpu{visibility:visible !important}" });
-      await page.locator(chart).focus();
+      // The measure and the snap see the drawing alone: every overlay (the world's card, the notes, the controls)
+      // hidden while they look, shown again for the zoom buttons.
+      const ALONE = "body *:not(canvas){visibility:hidden !important} canvas.gpu{visibility:visible !important}";
+      const alone = () => page.addStyleTag({ content: ALONE });
       // Come in or out until the world's disc spans `fill` of the frame: the disc is measured on the canvas as the
       // run of non-black pixels through the centre row (the world sits at the centre of its own frame).
       for (let i = 0; i < 30; i++) {
         await settle(page);
         // Measured on a screenshot of the canvas (a WebGPU canvas cannot be read back once presented).
+        const tag = await alone();
         const png = (await page.locator(`${chart} canvas.gpu`).screenshot()).toString("base64");
+        await tag.evaluate((t) => t.remove());
         const span = await page.evaluate(async (b64) => {
           const img = new Image();
           img.src = `data:image/png;base64,${b64}`;
@@ -129,9 +131,13 @@ try {
         const want = s.fill ?? 0.8;
         if (span <= 0 || Math.abs(span - want) < 0.12) break;
         const before = await page.locator(chart).getAttribute("data-dist");
-        await page.keyboard.press(span < want ? "+" : "-");
-        if ((await page.locator(chart).getAttribute("data-dist")) === before) break;
+        const btn = page.locator(chart).getByRole("button", { name: span < want ? "Zoom in" : "Zoom out" });
+        if (await btn.isDisabled()) break;
+        await btn.click();
+        const moved = await page.waitForFunction(([c, b]) => document.querySelector(c)?.getAttribute("data-dist") !== b, [chart, before], { timeout: 5000 }).then(() => true, () => false);
+        if (!moved) break;
       }
+      if (s.keys?.length) await page.locator(chart).focus();
       for (const k of s.keys ?? []) await page.keyboard.press(k);
       await settle(page);
       // Every world's surface read (the one kernel worker answers in order, about a minute on the Solar System), then
@@ -140,6 +146,8 @@ try {
       await page.waitForTimeout(Number(arg("--settle", "3000")));
       await page.waitForFunction((c) => /\|sharp\|/.test(document.querySelector(`${c} canvas.gpu`)?.getAttribute("data-quality") ?? ""), chart, { timeout: 30000 }).catch(() => (rec.sharpNote = "never sharp"));
       const el = page.locator(chart);
+      await alone();
+      await page.waitForTimeout(300);
       Object.assign(rec, await el.evaluate((n) => ({
         tier: n.getAttribute("data-tier"),
         look: n.getAttribute("data-look"),
