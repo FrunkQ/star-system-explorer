@@ -61,13 +61,14 @@ Small packages, biggest visible win first. "Judged against" names the folder in 
 
 | # | Package | Kind | Done when | Judged against | State |
 |---|---|---|---|---|---|
+| PQ0 | **Crisp relief without waiting** (Alex's main disappointment, 30 Nov; see section 4A). Finer tiles by a world's size on screen, for every world drawn large, not only the chosen one; nearest face first; the same in Sizes' portraits and on the Body globe; cloudy worlds keep relief under their cloud layer; surface reads stop queueing behind 42 others (audit section 7, controls walk row 13). Baked faces stay inside the existing budget (`BAKE_BUDGET`, least recently used dropped), tiles dropped once baked. | renderer, hand-off | The Moon, Mercury and Callisto show sharp craters catching the light along the terminator within about 3 s of filling a third of the screen, with no press and without being chosen. | `mercury-messenger`, `callisto-colour`, and Alex's own side-by-side (the right-hand globe) | not started |
 | PQ1 | **Portraits on Sizes.** A third choice beside Readable and Real that gives every world of the system the same disc size in a grid, in True, each at three-quarter light. Sizes already draws every world through `trueLook` (Lineup3D), so this is a layout, not a new renderer. One GPU context, face pictures capped (256 a face in the grid), a pressed world gets the full ladder. Low-power devices draw the grid once as a still, kept in memory only. | view | All 42 Solar System bodies on one screen, each at least 180 px across on a desk, 2 across on a phone; one screenshot replaces the PC shoot. | it is the judging tool | not started |
 | PQ2 | **Land PR 659** (aurorae in system True): merge main, settle the one conflict, green, merge. Then check the Body globe draws its aurora without a press. | renderer | Earth's green oval on its night side in the system view; Jupiter's and Saturn's ovals. | `jupiter-webb-aurora`, `neptune-hubble-webb-aurora` (shape only) | needs an owner |
 | PQ3 | **The kernel's albedo sets the brightness.** Bare ground's brightness is the tile's own albedo; the sheet row gives only the hue. One rule for rock and ice. Gate: each world's disc-mean reflectance within 10% of the kernel's mean albedo (absolute, seen red first), and a table of kernel mean against the catalogue's measured geometric albedo printed in the log. | renderer | Callisto and Ganymede dark grey-brown with bright young craters; Europa stays bright. | `callisto-colour`, `ganymede-juno`, `rhea-full` | not started |
 | PQ4 | **Haze in the picture** (VP-A5 for system True): the weather's aerosols in the air shell with their colour and depth, and their colour carried onto the ground's light. Removes the fudge row for the dropped haze colour. | renderer | Titan orange with a soft limb; Venus cream; no blue rim on either. | `titan-webb` is infrared, so the matching thread adds a natural-colour Titan; `venus-mariner10` for the disc only | not started |
 | PQ5 | **Titan's weather.** Find why every cell holds a methane thunderstorm deck and correct the rule's cause (never a cap). | physics (weather) | Titan about 1% cloud; lightning near none. | Titan's card and PQ4's picture | not started |
 | PQ6 | **Mars's colour from a measured spectrum.** A laboratory reflectance row for oxidised Martian soil (as MP35 did for lunar soil) for the `ferric-oxide` stain, and the right bare-ground row under it; stains said in the system view's note. Needs the paper search (1 Dec). | data sheet | Mars ochre with darker basalt regions; Earth's deserts tan, not rust. | `mars-viking-global`, `mars-2003-close-approach` | waits for 1 Dec |
-| PQ7 | **Lava plains follow the ground.** In the kernel a plain floods its basin to a level, so its edge is the terrain's contour and its tone varies with age. Then one shared roughening for every edge (coasts, ice, plains, frost), which is the existing natural-outlines step given a second, larger scale keyed to the feature's own size. Changes goldens. | physics, then drawing | No circular patches on Mercury, the Moon, Mars or Io; maria with bays and islands. | `mercury-messenger`, `earth-and-moon-galileo` | not started |
+| PQ7 | **Lava plains follow the ground.** In the kernel a plain floods its basin to a level, so its edge is the terrain's contour and its tone varies with age. Then one shared roughening for every edge (coasts, ice, plains, frost), which is the existing natural-outlines step given a second, larger scale keyed to the feature's own size. The roughening takes one number, its roughness (Alex, 30 Nov): low for a coast, higher for a lava or frost edge, high enough to turn a circle into an abstract shape for rubble and small bodies. It is set per use in data, keyed on place, never on time, and it moves no fact: each cell keeps its own side at its centre. Changes goldens. | physics, then drawing | No circular patches on Mercury, the Moon, Mars or Io; maria with bays and islands. | `mercury-messenger`, `earth-and-moon-galileo` | not started |
 | PQ8 | **Small bodies as their own shapes in system True**, and the four that have no surface. | hand-off | Phobos a cratered potato, not a ball. | `phobos-hirise` | not started |
 | PQ9 | **Fresh ground.** Why maturity is saturated; young craters bright with rays as the weathering block already allows. | physics (weathering) | Ray craters on the Moon and Mercury. | `mercury-messenger` | not started |
 | PQ10 | **Ice that is not clean:** radiation-darkened and salty ice (Europa's brown lines along cracks), nitrogen and methane frost from the climate (Pluto, Triton), Pluto's haze. A short design first; papers after 1 Dec. | physics, design first | Europa cream with brown lineae; Pluto with bright frost plains and dark tholin belt. | `europa`, `pluto-colour`, `triton-voyager` | design not started |
@@ -78,9 +79,29 @@ Gallery or postcards first? The gallery is far cheaper (a layout over what Sizes
 at once, so it comes first. Postcards are the better test, because they fix date, phase and framing, but they lean on
 three unfinished systems. Both ship: postcards as the "real picture" set, the gallery as where they are browsed.
 
+## 4A. Where the crisp craters went (Alex's side-by-side, 30 Nov)
+
+Alex's picture is VP3's own before and after (`packages/VP3.md`, "VP3-moon-old-vs-level2-relief"): the Moon from the
+old 128 by 64 picture on the left, and on the right the cube faces baked from **level 2 tiles** with relief normals,
+lit from the side. Read from the code on main; a builder should confirm in the browser.
+
+- The relief is still generated and still wired. Nothing was removed.
+- It is drawn at level 2 only for **the one chosen world, in the system view, after it has stayed chosen**: 1.2 s of
+  settling, then level 1, a 1.5 s pause, then level 2, four tiles a request. VP3 measured 28 s to level 2; with 42
+  surface reads now queued on one kernel worker it is longer.
+- Every other world, the Sizes lineup and the Body globe stay at **level 0**: 256 samples across a face, about
+  11 km a sample on the Moon, a quarter of level 2's detail each way. Craters under about 30 km vanish and the rest
+  are dimples. That is today's look.
+- Ground colour is then blurred over two cells (`softenGround`), which softens it further.
+- The shoot snapped each world within a few seconds, at three-quarter light, mostly small. So it photographed level 0.
+- VP3's log says a world with clouds painted on lost its relief until clouds became their own layer (VP-A4 part 1,
+  merged). Not checked that Mars, Earth and Titan keep relief today; PQ0 checks it.
+
+So the capability is real and the default path does not use it. PQ0 makes it the default.
+
 ## 5. Questions for Alex
 
-1. Start PQ1 to PQ5 now as separate small jobs? Recommended: yes; PQ2 first as it is already written.
+1. Decided by the coordinator under Alex's priority ruling (30 Nov): PQ1, PQ2 and PQ3 then PQ4 have builders; PQ5 follows.
 2. Mars's red needs a measured spectrum, and paper search returns on 1 Dec. Wait the one day (recommended), or put an
    unverified row in now?
 3. The Moon is as dark as the real one. Add "expose for the framed world" as a labelled camera choice, with the one
@@ -89,7 +110,7 @@ three unfinished systems. Both ship: postcards as the "real picture" set, the ga
    lunar maria. Do we want measured maps for the real Solar System, as a catalogued layer like measured air (one small
    map a world, a few megabytes in all)? Recommended: yes, later and optional, after PQ3 to PQ7, because the mechanisms
    must look right on invented worlds first.
-5. Which mock-up were you comparing against? I could not tell which one shows worlds in more detail.
+5. Answered 30 Nov: the comparison is VP3's Moon at level 2 (section 4A, package PQ0).
 
 ## 6. Reviews
 
