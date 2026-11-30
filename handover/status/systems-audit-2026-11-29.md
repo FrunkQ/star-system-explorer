@@ -347,9 +347,10 @@ content leans on.
    added letter cannot be wired; there is no in-app Equation editor; compile at load is not built. Before the
    white dwarf showcase: a shrink-only copies ledger, named-fact calls with ER3, compile at load, then the general
    blocks of that note's section 6 (star history, nature's draw, interpolated tables, results on an object).
-12. **One lens system** (`handover/design/SSE4-one-lens-design.md`, track LN, proposed 29 Nov, waiting on Alex).
+12. **One lens system** (`handover/design/SSE4-one-lens-design.md`, track LN, accepted by Alex 30 Nov;
+   builder thread "Build the one lens system").
    "How am I seeing this" has seven choosers (See as, Band, Light, Composite, Exposure, the telescope's sensor, the
-   globe's recipe), six places of state and four lists. Gaps, none with a builder yet:
+   globe's recipe), six places of state and four lists. Gaps, for that builder:
    - Band and Light are two controls for one question, held in step by glue; recipes paint only the flat chart,
      Composite works only in 3D and True (LN1).
    - System 3D and True draw Visible under the names Ultraviolet and Radio; the globe and the ground refuse every

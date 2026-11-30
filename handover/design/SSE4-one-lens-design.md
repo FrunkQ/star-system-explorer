@@ -1,6 +1,7 @@
 # One lens system (track LN)
 
-Status: PROPOSED 29 Nov 2026, for Alex (question 6 answered 30 Nov; eight still open). Design only, no code. Written by the thread "Unify the lens system" (Fable).
+Status: **ACCEPTED by Alex 30 Nov 2026** (question 6 at 01:16 UTC in his own words; the other eight at 01:21 UTC,
+"All suggestions look sensible", read by the coordinator as yes to each recommendation). Proposed 29 Nov. Design only, no code. Written by the thread "Unify the lens system" (Fable).
 Audit made from `main` at `53923225`.
 
 Alex, 29 Nov 2026, in his words:
@@ -313,7 +314,7 @@ audit and should come before more picture content. Builder on Opus; LN5 onward c
 
 Wireframe looks (WF1) should be built on the same view-choice pattern at the same time, so there is not an eighth chooser.
 
-## 5. Questions for Alex
+## 5. Questions for Alex (all answered 30 Nov 2026: yes to each recommendation; question 6 in his own words)
 
 1. **The word.** "Lens" means how a picture is seen (light, colours, exposure); today's Basic, Running and "As the
    table sees it" keep their on-screen name, See as. Recommend yes.
