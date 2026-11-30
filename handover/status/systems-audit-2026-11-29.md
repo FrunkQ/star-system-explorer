@@ -347,16 +347,17 @@ content leans on.
    added letter cannot be wired; there is no in-app Equation editor; compile at load is not built. Before the
    white dwarf showcase: a shrink-only copies ledger, named-fact calls with ER3, compile at load, then the general
    blocks of that note's section 6 (star history, nature's draw, interpolated tables, results on an object).
-12. **One lens system** (`handover/design/SSE4-one-lens-design.md`, track LN, proposed 29 Nov, waiting on Alex).
+12. **One lens system** (`handover/design/SSE4-one-lens-design.md`, track LN, accepted by Alex 30 Nov;
+   builder thread "Build the one lens system").
    "How am I seeing this" has seven choosers (See as, Band, Light, Composite, Exposure, the telescope's sensor, the
-   globe's recipe), six places of state and four lists. Gaps, none with a builder yet:
+   globe's recipe), six places of state and four lists. Gaps, for that builder:
    - Band and Light are two controls for one question, held in step by glue; recipes paint only the flat chart,
      Composite works only in 3D and True (LN1).
    - System 3D and True draw Visible under the names Ultraviolet and Radio; the globe and the ground refuse every
      band but Visible; six views declare no bands at all (LN2, LN5, LN6, LN9).
    - Exposure is obeyed by the system view and the black hole only; the ground and globe go their own way; a
      second copy sits on the bookmark's camera with an amount that is never set (LN3).
-   - A photograph is a second drawing from fewer inputs, on three different paths, and is missing for stars, the
+   - A picture taken of a view (to be "Take a postcard" only, Alex 30 Nov) is a second drawing from fewer inputs, on three different paths, and is missing for stars, the
      ground, the sky, galaxies, black holes and ships; a world's postcard loses its band, aurora and the viewer's
      settings (LN4, which is PC2).
    - A seat's sensors do not limit its bands: the rule is written and nothing passes it; the telescope picks its

@@ -1,6 +1,7 @@
 # One lens system (track LN)
 
-Status: PROPOSED 29 Nov 2026, for Alex. Design only, no code. Written by the thread "Unify the lens system" (Fable).
+Status: **ACCEPTED by Alex 30 Nov 2026** (question 6 at 01:16 UTC in his own words; the other eight at 01:21 UTC,
+"All suggestions look sensible", read by the coordinator as yes to each recommendation). Proposed 29 Nov. Design only, no code. Written by the thread "Unify the lens system" (Fable).
 Audit made from `main` at `53923225`.
 
 Alex, 29 Nov 2026, in his words:
@@ -12,6 +13,8 @@ Alex, 29 Nov 2026, in his words:
   customisable system. Player views may be different based on their sensor tech but that is just a simple filter"
 - "Roll in see it in another light as that can be built into the take a photo for their postcard workflow and tests
   whether that works for a user"
+- 30 Nov, ruling on question 6: "Take a POSTCARD. Postcards are the only picture (and metadata) carrier. What do we
+  need photos too. A postcard is just a sent photo."
 
 ## 1. The short answer
 
@@ -19,7 +22,7 @@ He is right: it has splintered. The pieces were each built to a sound design, by
 
 - There are **seven separate choosers** for "how am I seeing this", holding their state in **six different places**,
   with **four different lists** of what can be chosen.
-- A photograph is **not** the current view today. It is a second drawing, made by a different piece of code from
+- A picture taken of a view is **not** the current view today. It is a second drawing, made by a different piece of code from
   fewer inputs, so it can differ from what was on screen (and does: band, aurora, the viewer's settings).
 - Long exposure **is already** a view option in True, and is the default (his ruling of 24 Nov). But only two views
   obey it. The ground view and the globe each do their own thing.
@@ -30,7 +33,7 @@ He is right: it has splintered. The pieces were each built to a sound design, by
   controls) and is **connected to nothing**.
 
 The proposal is one lens: one record, one list, one control, one filter for players, one rule for every view, and a
-photograph that is the view itself drawn again larger from the same record.
+postcard whose front is the view itself drawn again larger from the same record.
 
 ## 2. What exists today (the audit)
 
@@ -77,7 +80,7 @@ to one question. Wireframe's looks (WF1) are accepted and not built, and would b
 So the same press of "Infrared" gives a painted mark, a grey ball, a refusal, a different star catalogue filter, or
 nothing, by screen. And one of them quietly shows Visible under another band's name, which breaks "never fake a fact".
 
-### 2.4 Photographs
+### 2.4 Pictures taken of a view (today's code calls them photographs)
 
 There are three ways a picture is taken, none of which is "the view".
 
@@ -88,7 +91,7 @@ There are three ways a picture is taken, none of which is "the view".
 | Postcard front, a system | `photograph-view.ts`: a hidden second copy of the whole view is mounted off the page and forced to True, free camera, HUD off | whatever style and HUD the view had. Closest to right, and costly |
 | Everything else (stars, ground, sky, galaxy, black hole, ships) | not built: "comes with the renderer's next step" | everything |
 
-Settings that exist **only** for photographs today:
+Settings that exist **only** for taken pictures today:
 
 - how many frames are averaged (1 to 64) and how long to spend refining (6 s for a globe, 30 s for a system);
 - size in pixels;
@@ -229,35 +232,44 @@ the globe joining it.
 - **Stays honest:** Long is never called "actual". The line reads "Long exposure: faint light lifted about 1,000
   times. To the eye the night side would be black."
 - **Not now:** movement during the exposure (star trails, a moon's smear). While the clock is stopped nothing moves,
-  so it only matters for a photograph taken while playing. Banked. (Question 7.)
+  so it only matters for a postcard taken while playing. Banked. (Question 7.)
 
 Long stays the default in True (his ruling of 24 Nov). The control is already there; this makes every True view obey
 it, including the ground and the globe.
 
-### 3.8 A photograph is the view
+### 3.8 Take a postcard: the picture is the view
+
+**Ruled by Alex, 30 Nov 2026:** the action is **"Take a postcard"**. A postcard is the only carrier of a picture and
+its metadata. There is no separate "photo" or "photograph" in the product, on screen or as a kept thing. A postcard is
+a photo that can be sent.
 
 Answer to "could it be anything else?": only in size and patience. So:
 
-> A photograph is the current view, drawn again by the same code from the same record (place, date, camera, view
-> choice with its lens), at the size asked, refined for longer.
+> A postcard's front is the current view, drawn again by the same code from the same record (place, date, camera,
+> view choice with its lens), at the size asked, refined for longer.
 
+- **One action on every view: "Take a postcard".** It makes a postcard (a bookmark with its camera and date fixed, as
+  the postcards design has it) and nothing else. "Save as PNG" is an action on the card.
 - Every view gets one optional method, `still(size)`, which runs its own drawing into an off-screen target (PC2 as
   agreed). No second drawing code, no hidden copy of the screen.
 - The live view is already most of the way there: a True view left alone for half a second keeps refining itself
-  ("sharpen at rest", `renderer/still.ts`, up to 32 averaged frames). A photograph is that same refinement at a
+  ("sharpen at rest", `renderer/still.ts`, up to 32 averaged frames). A postcard's front is that same refinement at a
   larger size.
-- What is on screen is what is taken: lens, exposure, HUD on or off, style. A photograph in Chart or Wireframe is
-  allowed, since the view can draw it. True with HUD off is simply the default state of True. (Question 4.)
-- **Nothing is photograph-only.** Size and refining time are the only differences, and they are not settings of the
-  picture. Exposure amount and stretch become live lens settings. Field of view and framing are already the live
-  camera.
-- A postcard is a bookmark with its camera and date fixed: no change. Its back reads the lens line from the lens.
-- **"See it in another light" is not a separate feature.** On a postcard's front and in "Take a photo", it is the
+- What is on screen is what is taken: lens, exposure, HUD on or off, style. A postcard of a Chart or Wireframe view
+  is allowed, since the view can draw it. True with HUD off is simply the default state of True. (Question 4.)
+- **Nothing belongs to the postcard alone.** Size and refining time are the only differences, and they are not
+  settings of the picture. Exposure amount and stretch become live lens settings. Field of view and framing are
+  already the live camera.
+- The back reads the lens line from the lens.
+- **"See it in another light" is not a separate feature.** On a postcard's front and before taking one, it is the
   same Lens control acting on the same record. One browser test covers the whole journey as a user would do it: open
-  a world in True, press Infrared, take a photo, turn the card over. The front must match the view and the back must
-  say Infrared and the step it was drawn at. That test is the proof the system is joined.
-- The globe's own "Take photograph" and its store of kept pictures in the browser go. One "Take a photo" on every
-  view makes a postcard; "Save as PNG" stays on the card. (Question 6.)
+  a world in True, press Infrared, take a postcard, turn the card over. The front must match the view and the back
+  must say Infrared and the step it was drawn at. That test is the proof the system is joined.
+- **What goes:** the globe's "Take photograph" button, its store of kept pictures in the browser
+  (`renderer/media.ts`: `keepPhoto`, `listPhotos`, `removePhoto`) and the "Keep as postcard" second step beside it.
+  Pictures already kept there are offered once as "Save as PNG" before the store is removed, so nothing a user made
+  is lost silently. In code, `photograph` and `Photo` are renamed with the work (the function becomes the view's
+  `still`), so the word does not creep back.
 
 ### 3.9 Players and sensors: one filter
 
@@ -293,7 +305,7 @@ audit and should come before more picture content. Builder on Opus; LN5 onward c
 | **LN1** | The lens record and list (sheet bands; recipes and Composite mixes converted). Lens in the view choice; `light.gm`, `light.players` and the App glue removed. One Lens control replacing Band and Light, with press-again. "lens" in code renamed to See as. A shrink-only ledger of private band lists (system 3D, galaxy 3D, sky, globe, ground) | none |
 | **LN2** | The whole-body step, written once on the light door, used by every 3D, True and Wireframe view. The line under the picture. A check that fails when a view names one lens and draws another | LD1 (PR 796) |
 | **LN3** | Exposure in `finish` from the lens for every True view: Eye with adaptation and colour loss, Long with its stated factor, the amount. Ground and globe obey it | LN1 |
-| **LN4** | A photograph is the view: `still()` on the view contract (PC2), globe and system first; `photograph`'s separate inputs and the hidden second view retired; one "Take a photo"; the walk test of 3.8 | LN1, LN3 |
+| **LN4** | Take a postcard: `still()` on the view contract (PC2), globe and system first; `photograph`'s separate inputs, the hidden second view, the globe's "Take photograph" and its kept-picture store retired; one "Take a postcard" on every view; the walk test of 3.8 | LN1, LN3 |
 | **LN5** | The globe mapped: thermal Infrared from the temperature map, then Ultraviolet, Radio and X-ray with their honest darkness and aurorae | LN2 |
 | **LN6** | Ground and sky take the lens; the telescope's band is the lens; instruments as shared data | LN2, LN3 |
 | **LN7** | Seats: a role's instruments filter its lenses on the players' page and the Run desk; ship "Sensor views" read the same list | LN1, sensor parts |
@@ -302,7 +314,7 @@ audit and should come before more picture content. Builder on Opus; LN5 onward c
 
 Wireframe looks (WF1) should be built on the same view-choice pattern at the same time, so there is not an eighth chooser.
 
-## 5. Questions for Alex
+## 5. Questions for Alex (all answered 30 Nov 2026: yes to each recommendation; question 6 in his own words)
 
 1. **The word.** "Lens" means how a picture is seen (light, colours, exposure); today's Basic, Running and "As the
    table sees it" keep their on-screen name, See as. Recommend yes.
@@ -310,12 +322,12 @@ Wireframe looks (WF1) should be built on the same view-choice pattern at the sam
    in that band, as Wireframe will; "Make your own" in its menu. Recommend yes.
 3. **Never refuse, never pretend.** Every view draws every lens at least as "each body one brightness in that
    band", and the line under the picture says how finely it was drawn. Recommend yes.
-4. **A photograph is whatever is on screen**, in any style and any lens, HUD as it stands; True with HUD off is just
-   the usual case. Recommend yes. (The other choice: a photograph is always True with HUD off, whatever is on screen.)
+4. **A postcard shows whatever is on screen**, in any style and any lens, HUD as it stands; True with HUD off is just
+   the usual case. Recommend yes. (The other choice: a postcard is always True with HUD off, whatever is on screen.)
 5. **The lens follows you** across levels and desks until you change it, one per device, always named under the
    picture. Recommend yes. (The other choice: remembered per desk and level, as Band is now.)
-6. **Retire the globe's own "Take photograph"** and its kept pictures in the browser, in favour of one "Take a photo"
-   on every view that makes a postcard, with Save as PNG on the card. Recommend yes.
+6. **ANSWERED by Alex, 30 Nov 2026:** "Take a POSTCARD. Postcards are the only picture (and metadata) carrier." One
+   "Take a postcard" on every view; no separate photograph; Save as PNG on the card. Section 3.8 is written to it.
 7. **Long exposure** stays as it is in kind (faint light lifted, bright parts kept, labelled a composite), becomes
    obeyed by every True view, gains an amount; Eye gains adaptation and the loss of colour in faint light. Star
    trails and motion smear are banked. Recommend yes.
