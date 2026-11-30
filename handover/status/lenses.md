@@ -1,7 +1,7 @@
 # Status: one lens system (track LN)
 
-Owner thread: "Unify the lens system" (Fable, design only, opened 29 Nov 2026). No builder thread yet.
-Design: `design/SSE4-one-lens-design.md`, **PROPOSED 29 Nov 2026, waiting on Alex** (nine questions in its section 5; question 6 answered 30 Nov: the action is "Take a postcard", postcards are the only carrier of a picture and its metadata, no separate photograph).
+Owner thread: "Unify the lens system" (Fable, design only, opened 29 Nov 2026). Builder thread: "Build the one lens system" (opened 30 Nov 2026), which edits this file from here on.
+Design: `design/SSE4-one-lens-design.md`, **ACCEPTED by Alex 30 Nov 2026** ("All suggestions look sensible"; on question 6, "Take a POSTCARD. Postcards are the only picture (and metadata) carrier"). Ruling: `handover/decisions/0020-rulings-during-the-build/2026-11-30-one-lens.md`.
 LN is a code only, never shown in the product.
 
 What it is: one lens (which light, mapped to which colours, exposed how) as one record in the view choice, one list,
@@ -10,7 +10,7 @@ brightness in that band"), and a postcard's front defined as the current view dr
 
 | Package | State |
 |---|---|
-| LN1 lens record, list, one control, state in the view choice; "lens" in code renamed See as | not started; waits on Alex's answers |
+| LN1 lens record, list, one control, state in the view choice; "lens" in code renamed See as | with the builder thread |
 | LN2 whole-body floor on the light door for every 3D, True and Wireframe view; the honesty line | not started; needs LD1 (PR 796) |
 | LN3 exposure in the shared finish for every True view (Eye, Long, amount) | not started |
 | LN4 Take a postcard: `still()` on the view contract (PC2); the globe's "Take photograph" and kept pictures retired; the walk test | not started |
