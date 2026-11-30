@@ -177,6 +177,10 @@
     "sources",
     "contents"
   ],
+  "one_at_a_time": [
+    "calendar",
+    "vocabulary"
+  ],
   "shelves": [
     {
       "id": "campaigns",

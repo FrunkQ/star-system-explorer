@@ -142,6 +142,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/coorbital.md` | Add co-orbital asteroids as general physics | CO: Trojans at L4 and L5 for any world round any star (stability, width, capture in migrations, survival against neighbours) |
 | `status/shade.md` | "Cool worlds that sit in shadow" (opened 28 Nov 2026) | SH: starlight taken by what passes between a world and its star (a planet's shadow on its moons, a moon's on its planet, rings on the winter hemisphere; megastructures later), read by the climate |
 | `status/megastructures.md` | "Design megastructures and built things" (Fable, design only, 29 Nov 2026) | MG: megastructures, cities and terraforming gear as constructs carrying optional physics components, and the constraints that puts on light, shade, the chain, air and orbits now. ACCEPTED by Alex 29 Nov 2026 (design: `design/SSE4-megastructures-design.md`, rulings in its section 16A) |
+| `status/light-door.md` | "Build one shared light door" (opened 29 Nov 2026) | LD: one door for light at a place, per band, with slots for what is in the way and what is added; the standing rule "no new code works out starlight for itself" on a shrink-only ledger (`packages/LD-light-sites.txt`) |
 | `status/lenses.md` | "Unify the lens system" (Fable, design only, 29 Nov 2026) | LN: one lens (light, colours, exposure) as one record, list and control for every view; players' sensors as a filter; a photograph as the current view drawn again. PROPOSED, waiting on Alex (design: `design/SSE4-one-lens-design.md`) |
 | `status/surface-timelapse.md` | Build surface time-lapse (R6 part 2 from the renderer) | R6 time-lapse, the drawing side of W-sea2 to W-sea4 |
 | `status/names-and-life.md` | Build names gallery and life board | rest of NM6 (Classes, names gallery), U7 Life board |
@@ -149,6 +150,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/agents.md` | Build Orac, Minerva and Tars | A, ND4, ND5, ND9, SV7, AT11, AT16 |
 | `status/traveller.md` | Build Traveller pack | X3, TG8, TG9, TG11, TG13, MP16 |
 | `status/manifest.md` | Build ship manifest and crew roster | MC |
+| `status/guided-walks.md` | "Build guided walks for the front page" (opened 29 Nov 2026) | GW: the guide system (walks as `sse.guide/1` data, the inked pointer and "Your turn"), the walks for the new ten front page options, the new front page and the Edit and Play desk names |
 | `status/atomic-rockets.md` | Build ship flow and power views | RK13 Flow view and Power card, RK12 rings, RK10, RK3 ship sizing |
 | `status/paper-spacecraft.md` | Build Paper spacecraft pack | RK6 (plan: Atomic Rockets plan section 6) |
 | `status/citations.md` | Verify every cited paper | CR: the Consensus check of every cited paper, the master list in `handover/citations/` and its check |

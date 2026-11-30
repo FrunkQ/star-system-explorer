@@ -8,6 +8,7 @@ authors.workspace = true
 
 [dependencies]
 sse-core.workspace = true
+sse-light-door.workspace = true
 sse-flow.workspace = true
 sse-light = { path = "../sse-light" }
 sse-atoms.workspace = true

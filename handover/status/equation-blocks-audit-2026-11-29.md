@@ -95,7 +95,7 @@ Following Alex's note today that not everything needs to be editable and that lo
    (`atmosphere.surface_pressure`, `star.metallicity`), and the block takes what its letters name. A new letter
    naming a fact the caller has gets wired with no code change; one it lacks is refused in words ("this block now
    needs the star's metallicity, which nothing here provides").
-3. **Compile at load** (design 8B fallback): each formula becomes a closure, same order and `sse_core::math`
+3. **Built 29 Nov (BC2, `packages/BC2-compile-at-load.md`): compile at load** (design 8B fallback): each formula becomes a closure, same order and `sse_core::math`
    calls, same bits. This removes speed as a reason for copies. Benchmark before and after per family.
 4. **Convert the 72 copies** to calls through the door, area by area as each thread is in its code (the same
    "as touched" rule as the side-door ledger).

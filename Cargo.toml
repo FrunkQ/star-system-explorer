@@ -36,6 +36,7 @@ sse-climate = { path = "crates/sse-climate" }
 sse-surface = { path = "crates/sse-surface" }
 sse-weather = { path = "crates/sse-weather" }
 sse-nav = { path = "crates/sse-nav" }
+sse-light-door = { path = "crates/sse-light-door" }
 
 [profile.release]
 opt-level = 3

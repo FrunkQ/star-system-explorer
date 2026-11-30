@@ -2,16 +2,16 @@
 
 Owner thread: "Build store packs in the app" (from 29 Nov 2026; builds the app halves and owns this file). The note was written by "Design store packs" (Fable, design only, 27 Nov 2026). Explorers builder: thread "Build store packs on Explorers" (SP14 to SP17, Explorers halves). The coordinator also gave this thread ER3, "a pack replacing a built-in block" (edits-reach design; asked for by the megastructures design), which had no owner.
 
-## Where it stands (29 Nov 2026)
+## Where it stands (30 Nov 2026, 00:50 UTC)
 
 Alex, 29 Nov 19:42 UTC: "Go parallel" (this runs beside the other join-up work); small pieces that each land on their own, this note current at every step, so a pause of days loses nothing.
 
 Order of pieces (each one PR, landed before the next opens):
 1. SP1 and SP3, app side: kinds from contents, the `about` block. **Done**: PR 797.
 2. Explorers reads the same table and cases, and `about.label`/`text` (SP1 and SP3 store side; fixes F3 there). **Done**: Explorers 0.73.0, PR 18, D-104 (Real data and Free only badges from `about.downloaded_data`; no database change).
-3. SP9 `scripts/pack.mjs check|bundle|listing`. **In review** (`packages/SP9-pack-script.md`). Its shape and file checks run in `npm run ui:test`; a CI step running the kernel resolve too is a CI change, waiting for Alex.
-4. SP2 one layering rule (warnings first).
-5. SP4 resolve route (Explorers) and the "this needs" sheet; then SP5 library and pins, SP6 Packs screen in three parts.
+3. SP9 `scripts/pack.mjs check|bundle|listing`. **Done**, PR 804 (`packages/SP9-pack-script.md`). Its shape and file checks run in `npm run ui:test`; a CI step running the kernel resolve too is a CI change, waiting for Alex.
+4. SP2 one layering rule (warnings first). Part 1 **done**, PR 808 (`packages/SP2a-layering-warnings.md`): overlaps found and shown, data `replaces` accepted, one-at-a-time listed. Part 2: own-id names, campaign's choice, preview before Add.
+5. SP4 resolve route (Explorers) and the "this needs" sheet; then SP5 library and pins, SP6 Packs screen in three parts. Store half **done**: Explorers 0.74.0, PR 19, D-105, contract C-09: `GET /api/v4/resolve?need=id@range,...` gives the plan bottom first (highest fitting public or withdrawn version, fingerprints, sizes, licences, makers, price, needs followed down, at most 32 packs and 8 levels) and names what is missing. **Next: the sheet in the app** (`open-file.ts` asks the plan for a pack's `requires` and `suggests`, shows one sheet, fetches each file with the existing three-way sha check, stacks them bottom first, then the existing preview).
 6. ER3 blocks from the stack: needs one slot in the core golden lane (asked of the coordinator when ready). Widened 29 Nov 21:29 UTC (Alex agreed `status/equation-blocks-audit-2026-11-29.md` section 8 question 2, "i agree with your logic chain. Some will be inputs and outputs to core SSE4 - effectively acting as an API"), so ER3 is three parts:
    - ER3a the base formulas load from the stack (pack data, not `include_str!`), and a pack may replace a block's formula with an explicit `replaces`;
    - ER3b callers pass **named facts, not positions**: `sse_physics::run` takes the world's facts by kind and the block takes what its letters name, so a formula edited to use a new letter connects itself when the caller has that fact, and is refused in words when it does not ("this block now needs the star's metallicity, which nothing here provides");
@@ -28,10 +28,10 @@ Only the owner thread edits this file. Build threads update their rows in the sa
 
 | Package | State | Log |
 |---|---|---|
-| SP1 kind as a label worked out from contents | app half built: one table `crates/sse-pack/pack-contents.json`, kernel `label.rs`, app `pack-label.ts`, shared cases, card lines on the Packs screen (PR 797). Store half done: Explorers 0.73.0 (PR 18, D-104) reads a copy of the table and runs the same cases | `packages/SP1-SP3-pack-label.md` |
-| SP2 one layering rule for data | accepted, not started | |
+| SP1 kind as a label worked out from contents | app half built: one table `crates/sse-pack/pack-contents.json`, kernel `label.rs`, app `pack-label.ts`, shared cases, card lines on the Packs screen (PR 797). Store half done: Explorers 0.73.0 (PR 18, D-104) reads a copy of the table and runs the same cases. The copy lacks the `one_at_a_time` key added by SP2 (the store does not read it); copy the file across when the store is next touched | `packages/SP1-SP3-pack-label.md` |
+| SP2 one layering rule for data | part 1 done (PR 808): `layering.rs`, `pack-layering.ts`, shared cases, data `replaces`, "Where packs overlap" on the Packs screen. Part 2 (own-id names, campaign's choice) next | `packages/SP2a-layering-warnings.md` |
 | SP3 the `about` block, `suggests`, `changes` | app half built: `PackManifest.about` and `suggests`, `about_of` reads every older spelling; no hash moves (PR 797). Store reads it too (Explorers 0.73.0): titles from `label`, Real data and Free only from `downloaded_data` | `packages/SP1-SP3-pack-label.md` |
-| SP4 resolve route and the "this needs" sheet | accepted, not started | |
+| SP4 resolve route and the "this needs" sheet | store half done (Explorers 0.74.0, PR 19, D-105). App sheet next | Explorers `src/lib/v4/resolve.ts` |
 | SP5 library and pins; updates | accepted, not started | |
 | SP6 Packs screen in three parts | accepted, not started | |
 | SP7 Make a pack, with "Add to my ship pack" | accepted, not started | |

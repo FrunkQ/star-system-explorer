@@ -134,6 +134,8 @@ mod tech_tests;
 mod territory;
 #[cfg(test)]
 mod territory_tests;
+#[cfg(test)]
+mod tf3_tests;
 mod tree;
 mod trust;
 #[cfg(test)]
@@ -7896,8 +7898,15 @@ impl Kernel {
                 reason,
                 at_s,
             } => {
+                let reg = self.observe.record.clone();
                 let u = self.universe()?;
                 let root = u.root.clone();
+                let writer = writer.unwrap_or_else(|| "gm".into());
+                // CM5: a burn that names its tanks is checked before anything is written.
+                let draws = match in_universe(&root, &construct) {
+                    Ok(c) => budgets::check_burn(u, &reg, &c, event.as_ref(), &writer)?,
+                    Err(_) => None,
+                };
                 let (event_id, seeded, notes) = flights::write(
                     &mut u.record,
                     flights::Write {
@@ -7908,15 +7917,21 @@ impl Kernel {
                         name,
                         about,
                         withdraw,
-                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        writer: writer.clone(),
                         reason,
                         at_s,
                     },
                 )?;
+                let (drawn, burn_event) = match &draws {
+                    Some(d) => budgets::take_burn(u, &reg, d, &writer)?,
+                    None => (vec![], None),
+                };
                 Response::FlightLogged {
                     event_id,
                     seeded,
                     notes,
+                    drawn,
+                    burn_event,
                     record_hash: record_hash(u),
                 }
             }
@@ -8704,6 +8719,59 @@ impl Kernel {
                     limit: limit.unwrap_or(300) as usize,
                 })?;
                 Response::HaloCelled { cell }
+            }
+            Request::ReadCellEvents {
+                cell,
+                from_myr,
+                to_myr,
+                min_mass_msun,
+                galaxies,
+                limit,
+                kinds,
+            } => {
+                use sse_cosmos::events::Kind;
+                const KINDS: [(&str, Kind); 4] = [
+                    ("core_collapse", Kind::CoreCollapse),
+                    ("type_ia", Kind::TypeIa),
+                    ("kilonova", Kind::NeutronStarMerger),
+                    ("gamma_ray_burst", Kind::GammaRayBurst),
+                ];
+                let kinds = match kinds {
+                    None => KINDS.iter().map(|k| k.1).collect(),
+                    Some(ks) => {
+                        let mut out = vec![];
+                        for k in ks {
+                            match KINDS.iter().find(|x| x.0 == k) {
+                                Some(x) if !out.contains(&x.1) => out.push(x.1),
+                                Some(_) => {}
+                                None => {
+                                    return Err(err(
+                                        "bad_request",
+                                        format!(
+                                            "unknown event kind {k}; kinds are core_collapse, type_ia, kilonova, gamma_ray_burst"
+                                        ),
+                                    ))
+                                }
+                            }
+                        }
+                        out
+                    }
+                };
+                let u = self.universe()?;
+                let home = u.home();
+                let events = cosmos::cell_events(cosmos::CellEventsAsk {
+                    seed: &u.seed,
+                    root: &u.root,
+                    home: home.as_deref(),
+                    cell: cell.unwrap_or([0, 0, 0]),
+                    from_myr,
+                    to_myr,
+                    min_mass: min_mass_msun.unwrap_or(1.0e10),
+                    galaxies: galaxies.unwrap_or(300) as usize,
+                    limit: limit.unwrap_or(20_000).min(200_000),
+                    kinds,
+                })?;
+                Response::CellEventsRead { events }
             }
             Request::MatterBudget { cell } => {
                 let u = self.universe()?;

@@ -269,7 +269,8 @@
      "shower_pc": 0.05,
      "arm_step_myr": 1.0,
      "arm_cos": 0.5,
-     "grb_jet_half_angle_deg": 5.0
+     "grb_jet_half_angle_deg": 5.0,
+     "galaxy_z_sun": 0.0134
     },
     "nucleus": {
      "radiative_efficiency": 0.1,

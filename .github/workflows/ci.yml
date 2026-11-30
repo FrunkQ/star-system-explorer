@@ -85,6 +85,12 @@ jobs:
           python3 scripts/test-audit-side-doors.py
           python3 scripts/audit-side-doors.py --check --base FETCH_HEAD
       - if: matrix.os == 'ubuntu-latest'
+        name: no new code works out starlight for itself (LD1 light-door ledger, may only shrink)
+        run: |
+          git fetch --depth=1 origin main
+          python3 scripts/test-audit-light-door.py
+          python3 scripts/audit-light-door.py --check --base FETCH_HEAD
+      - if: matrix.os == 'ubuntu-latest'
         name: no new Rust copies of formula blocks (ledger may only shrink)
         run: |
           git fetch --depth=1 origin main
@@ -200,5 +206,7 @@ jobs:
       - run: node tests/ui/star-chooser.e2e.mjs --screens ui-screens/star-chooser
       # The star class gallery and star picker (SC1): every kind live in True, both sizes, a giant's cells, Make a system's picker.
       - run: SCREENS=ui-screens/star-gallery node tests/ui/star-gallery.e2e.mjs
+      # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.
+      - run: node tests/ui/guide.e2e.mjs --screens ui-screens/guide
       - uses: actions/upload-artifact@v4
         with: { name: ui-screens, path: ui-screens }

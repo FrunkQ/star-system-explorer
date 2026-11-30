@@ -545,6 +545,15 @@ impl NavSystem {
     pub fn luminosity_w(&self) -> f64 {
         self.star_luminosity_lsun * L_SUN
     }
+    /// The star's light `r_m` from it, W/m², through the light door (LD1):
+    /// every ship reading starlight (power, hull heat, a drifting orbit's
+    /// periapsis) asks here, so what the door learns they all see.
+    pub fn starlight_w_m2(&self, r_m: f64) -> f64 {
+        sse_light_door::Door::open().whole_w_m2(
+            &[sse_light_door::Source::new(self.luminosity_w(), r_m)],
+            &sse_light_door::inverse_square,
+        )
+    }
     pub fn body(&self, address: &str) -> Option<&NavBody> {
         self.bodies
             .iter()

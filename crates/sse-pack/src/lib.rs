@@ -15,9 +15,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 pub mod label;
+pub mod layering;
 pub mod trust;
 
 pub use label::{about_of, label_of, About, PackLabel};
+pub use layering::{layering, Layering};
 
 pub const PACK_FORMAT: &str = "sse.pack/1";
 
@@ -364,6 +366,30 @@ pub fn resolve(
         // explicit replacements first
         let mut replaced_here = BTreeSet::new();
         for r in &p.replaces {
+            // SP2: a data thing (`engines/paper.orion`) is not a flow or box;
+            // it says a clash is on purpose (`layering`). Its pack and range
+            // are checked like any other.
+            if layering::is_data_thing(&r.flow) {
+                match (VersionReq::parse(&r.range), seen.get(&r.pack)) {
+                    (Err(e), _) => issue(pid, format!("replaces {}@{}: {e}", r.flow, r.range)),
+                    (_, None) => issue(
+                        pid,
+                        format!(
+                            "replaces {} from {}, which is not lower in the stack",
+                            r.flow, r.pack
+                        ),
+                    ),
+                    (Ok(req), Some(v)) if !req.matches(v) => issue(
+                        pid,
+                        format!(
+                            "replaces {}@{}, but the stack has {} {v}",
+                            r.flow, r.range, r.pack
+                        ),
+                    ),
+                    _ => {}
+                }
+                continue;
+            }
             let from = flows
                 .get(&r.flow)
                 .map(|a| a.pack.clone())

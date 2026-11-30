@@ -192,3 +192,84 @@ fn it_never_draws_more_than_a_tank_holds_or_a_level_it_cannot_count() {
     let r = transfer(&mut k, DEPOT, TANKER, 10.0, 300);
     assert!(r["message"].as_str().unwrap().contains("date order"), "{r}");
 }
+
+fn burn(k: &mut crate::Kernel, on: &str, at: i64, t: f64, tanks: Value) -> Value {
+    send(
+        k,
+        json!({"op":"log_flight","construct":on,"at_s":at,"event":{
+            "at_s":at,"kind":"burn","dv_m_s":100.0,"propellant_t":t,"tanks":tanks,"mark":"authored"}}),
+    )
+}
+
+#[test]
+fn a_burn_draws_the_tanks_it_names_and_its_mass_leaves_as_exhaust() {
+    let mut k = depot();
+    // The tanker burns 15 t: 10 from the depot's tanks across the line, 5 of its own.
+    let r = burn(
+        &mut k,
+        TANKER,
+        300,
+        15.0,
+        json!([{"tank":DEPOT,"t":10.0},{"tank":"tanker","t":5.0}]),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    assert_eq!(r["drawn"].as_array().unwrap().len(), 2, "{r}");
+    assert!(r["burn_event"].is_string(), "{r}");
+    assert_eq!(kept(&mut k, DEPOT, 300), 190.0);
+    assert_eq!(kept(&mut k, TANKER, 300), 0.0);
+    assert_eq!(mass(&mut k, DEPOT, 300), 390000.0);
+    assert_eq!(mass(&mut k, TANKER, 300), 25000.0);
+    // The stack is 15 t lighter: what burned is gone, to the kilogram.
+    let s: f64 = [DEPOT, TANKER, SHIP]
+        .iter()
+        .map(|a| mass(&mut k, a, 300))
+        .sum();
+    assert_eq!(s, 442000.0 - 15000.0);
+    // A burn that names no tanks is logged as before and draws nothing.
+    let r = send(
+        &mut k,
+        json!({"op":"log_flight","construct":SHIP,"at_s":310,"event":{
+            "at_s":310,"kind":"burn","dv_m_s":5.0,"propellant_t":0.1,"mark":"authored"}}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+    assert!(
+        r.get("drawn").is_none() && r.get("burn_event").is_none(),
+        "{r}"
+    );
+    assert_eq!(kept(&mut k, SHIP, 310), 1.0);
+}
+
+#[test]
+fn a_burn_cannot_draw_past_a_mount_with_no_line_or_more_than_it_says() {
+    let mut k = depot();
+    let tries = [
+        // The ship's nose mount has no lines: it cannot draw the tanker.
+        (SHIP, 1.0, json!([{"tank":TANKER,"t":1.0}]), "no lines"),
+        // More than the tank holds.
+        (TANKER, 6.0, json!([{"tank":TANKER,"t":6.0}]), "less than"),
+        // Draws that do not add to what the burn says it used.
+        (
+            TANKER,
+            4.0,
+            json!([{"tank":DEPOT,"t":3.0}]),
+            "make them agree",
+        ),
+        // Two draws on one tank count together.
+        (
+            TANKER,
+            6.0,
+            json!([{"tank":TANKER,"t":3.0},{"tank":TANKER,"t":3.0}]),
+            "less than",
+        ),
+    ];
+    for (on, t, tanks, says) in tries {
+        let r = burn(&mut k, on, 300, t, tanks);
+        assert_eq!(r["type"], "error", "{r}");
+        assert!(r["message"].as_str().unwrap().contains(says), "{says}: {r}");
+    }
+    // Nothing was drawn, and no entry was written.
+    assert_eq!(kept(&mut k, TANKER, 300), 5.0);
+    assert_eq!(mass(&mut k, DEPOT, 300), 400000.0);
+    let log = send(&mut k, json!({"op":"flight_log","construct":TANKER}));
+    assert!(!log.to_string().contains("\"kind\":\"burn\""), "{log}");
+}

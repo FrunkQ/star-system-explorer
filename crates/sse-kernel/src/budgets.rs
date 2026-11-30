@@ -117,3 +117,148 @@ pub fn transfer_propellant(
         record_hash: record_hash(u),
     })
 }
+
+/// A burn's draws, checked and ready to take (CM5): each tank's address and
+/// tonnes, with the level it held before.
+pub struct Draws {
+    pub kind: &'static str,
+    pub at_s: i64,
+    pub tanks: Vec<(Address, f64, f64)>,
+}
+
+/// Check a flight-log `event` (JSON) for a Burn that names its tanks: each
+/// tank is the log's construct or mounted with it across a propellant line
+/// at the burn's second, holds a kept level of at least its draw, and the
+/// draws add to the burn's `propellant_t` (when it gives one). Nothing is
+/// written; `None` when the event is not such a burn.
+pub fn check_burn(
+    u: &Universe,
+    reg: &sse_record::Registry,
+    construct: &Address,
+    event: Option<&serde_json::Value>,
+    writer: &str,
+) -> Result<Option<Draws>, Response> {
+    let Some(ev) = event else { return Ok(None) };
+    let Ok(le) = serde_json::from_value::<sse_nav::flightlog::LogEvent>(ev.clone()) else {
+        return Ok(None);
+    };
+    let sse_nav::flightlog::What::Burn {
+        propellant_t,
+        tanks,
+        ..
+    } = &le.what
+    else {
+        return Ok(None);
+    };
+    if tanks.is_empty() {
+        return Ok(None);
+    }
+    let kind = "fuel.propellant_t";
+    let refuse = |m: String| err("burn_refused", m);
+    let at = UniverseTime::seconds(le.at_s);
+    let st = u.chronicle.state_at(at);
+    let rec = u.record.state_at(at);
+    let mut out: Vec<(Address, f64, f64)> = vec![];
+    let mut sum = 0.0;
+    for d in tanks {
+        if !(d.t.is_finite() && d.t > 0.0) {
+            return Err(refuse(format!(
+                "tank {}: draw a positive, finite number of tonnes",
+                d.tank
+            )));
+        }
+        let a = crate::flights::other(&u.root, construct, &d.tank)?;
+        if a != *construct {
+            budget::line_path(&st, construct, &a, budget::PROPELLANT)
+                .map_err(|e| refuse(format!("the burn cannot draw {a}: {e}")))?;
+        }
+        let before = out
+            .iter()
+            .filter(|(x, _, _)| *x == a)
+            .map(|(_, t, _)| *t)
+            .sum::<f64>();
+        let held = level(rec.get(&a, kind)).ok_or_else(|| {
+            refuse(format!(
+                "{a} has no kept {kind}: a level never set reads full, which has no number here; set it first (set_kept) so the draw can be counted"
+            ))
+        })?;
+        if before + d.t > held {
+            return Err(err(
+                "not_enough",
+                format!(
+                    "{a} holds {held} t of {kind}, less than the {} t the burn draws",
+                    before + d.t
+                ),
+            ));
+        }
+        if let Some(k) = budget::later_write(&u.record, at, &[&a], kind) {
+            return Err(refuse(format!(
+                "a later {k} already sets {kind} on {a}: write burns in date order"
+            )));
+        }
+        if let Some(m) = level(st.get(&a, sse_trigger::split::MASS)) {
+            if (before + d.t) * 1000.0 > m {
+                return Err(refuse(format!(
+                    "{a} has {m} kg in all, less than the {} t the burn draws from it",
+                    before + d.t
+                )));
+            }
+        }
+        sum += d.t;
+        out.push((a, d.t, held - before));
+    }
+    if *propellant_t > 0.0 && (sum - propellant_t).abs() > 1e-9 * propellant_t.max(1.0) {
+        return Err(refuse(format!(
+            "the tanks give {sum} t but the burn says it used {propellant_t} t: make them agree"
+        )));
+    }
+    for (_, t, held) in &out {
+        reg.check(kind, Some(&Value::Float(held - t)), writer)
+            .map_err(record_err)?;
+    }
+    Ok(Some(Draws {
+        kind,
+        at_s: le.at_s,
+        tanks: out,
+    }))
+}
+
+/// Take checked draws: each tank's kept level falls on the record, and its
+/// whole mass falls on the universe chronicle (the propellant leaves as
+/// exhaust). Returns the record change ids and the universe event.
+pub fn take_burn(
+    u: &mut Universe,
+    reg: &sse_record::Registry,
+    d: &Draws,
+    writer: &str,
+) -> Result<(Vec<String>, Option<String>), Response> {
+    let at = UniverseTime::seconds(d.at_s);
+    let publisher = Publisher::new("gm", "burn", "1");
+    let kg: Vec<(Address, f64)> = d
+        .tanks
+        .iter()
+        .map(|(a, t, _)| (a.clone(), t * 1000.0))
+        .collect();
+    let ev = budget::spend_mass(&mut u.chronicle, &kg, at, &publisher)
+        .map_err(|e| err("burn_refused", e))?;
+    let mut ids = vec![];
+    for (a, t, held) in &d.tanks {
+        let id = sse_record::set_kept(
+            &mut u.record,
+            reg,
+            &sse_record::KeptSet {
+                address: a.clone(),
+                kind: d.kind.into(),
+                value: Some(Value::Float(held - t)),
+                writer: writer.into(),
+                reason: Some(format!("{t} t burned")),
+                causes: vec![],
+            },
+            at,
+            &publisher,
+        )
+        .map_err(record_err)?;
+        ids.push(id.hex());
+    }
+    Ok((ids, ev.map(|e| e.hex())))
+}

@@ -41,6 +41,15 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-side-doors.py --check
 fi
+# LD1: no new code works out light at a place for itself; it asks the light door
+# (crates/sse-light-door). The ledger of sites still doing so may only shrink: move a
+# site to the door, then run `python3 scripts/audit-light-door.py --shrink`.
+python3 scripts/test-audit-light-door.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-light-door.py --check --base origin/main
+else
+  python3 scripts/audit-light-door.py --check
+fi
 # Block copies (equation blocks audit, ruling 1, 29 Nov): no new Rust copy of a formula block; the
 # ledger may only shrink. Run the block through sse_physics::run, then `audit-block-copies.py --shrink`.
 python3 scripts/test-audit-block-copies.py >/dev/null

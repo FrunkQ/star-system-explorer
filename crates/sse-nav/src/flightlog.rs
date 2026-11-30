@@ -268,6 +268,14 @@ pub struct Stop {
     pub from_construct_id: Option<String>,
 }
 
+/// One tank's share of a burn (CM5): the construct holding it (an address,
+/// or a bare key for a sibling of the log's construct) and the tonnes drawn.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Drawn {
+    pub tank: String,
+    pub t: f64,
+}
+
 /// What happens where pieces meet.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -278,6 +286,12 @@ pub enum What {
         propellant_t: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         engine: Option<String>,
+        /// CM5: the tanks it drew and how much from each (the log's own
+        /// construct, or one mounted with it across a propellant line);
+        /// checked against their kept levels at that second and drawn down.
+        /// Empty for logs written before CM5.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tanks: Vec<Drawn>,
     },
     Flyby {
         body: String,
