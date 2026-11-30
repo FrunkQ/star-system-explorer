@@ -38,6 +38,8 @@ export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percen
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
 export { layeringOf } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
+export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from "./pack-needs.ts";
+export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
 export { showReference } from "./reference.ts";
