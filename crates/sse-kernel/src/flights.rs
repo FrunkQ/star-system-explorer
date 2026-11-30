@@ -28,7 +28,7 @@ fn bad(m: impl Into<String>) -> Response {
 
 /// A construct a split or join names: an address, or a bare key for a
 /// sibling of the log's own construct (`centaur` beside `u:sol/construct:voyager-2`).
-fn other(root: &Address, construct: &Address, c: &str) -> Result<Address, Response> {
+pub(crate) fn other(root: &Address, construct: &Address, c: &str) -> Result<Address, Response> {
     if c.contains(':') {
         return crate::in_universe(root, c);
     }

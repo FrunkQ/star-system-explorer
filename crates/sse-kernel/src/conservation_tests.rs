@@ -54,7 +54,16 @@ fn mass(row: &std::collections::BTreeMap<String, Value>) -> Option<f64> {
 
 /// The fleet's history, written through the ops; returns the kernel, the
 /// event seconds, and how many of each op were made (not refused).
-fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u32>) {
+/// The burns made, `(second, tonnes)`, are returned as the fourth value.
+#[allow(clippy::type_complexity)]
+fn history(
+    seed: u64,
+) -> (
+    Kernel,
+    Vec<i64>,
+    std::collections::BTreeMap<String, u32>,
+    Vec<(i64, f64)>,
+) {
     let mut k = Kernel::new();
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     let packs = crate::contract::load_packs(&root.join("tests/fixtures/packs"));
@@ -69,6 +78,7 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
     );
     assert_eq!(r["type"], "universe_opened", "{r}");
     let mut d = Draw(seed);
+    let mut e = Draw(seed ^ 0x5eed_b0e5);
     // Masses that sum to the start exactly: seven drawn, the last takes the rest.
     let mut ships: Vec<String> = (0..FLEET)
         .map(|i| format!("u:cm4/sys:0/ship:s{i}"))
@@ -114,6 +124,7 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
     let mut times = vec![0];
     let mut docks: Vec<(String, String)> = vec![];
     let mut made: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut burns: Vec<(i64, f64)> = vec![];
     for step in 1..=STEPS {
         let t = step as i64 * 60;
         let a = d.pick(&ships).clone();
@@ -174,36 +185,78 @@ fn history(seed: u64) -> (Kernel, Vec<i64>, std::collections::BTreeMap<String, u
         };
         let r = ask(&mut k, q.clone());
         let ty = r["type"].as_str().unwrap_or("").to_string();
-        if ty == "error" {
-            continue;
+        if ty != "error" {
+            *made
+                .entry(
+                    q["op"].as_str().unwrap().to_string()
+                        + &q["how"]
+                            .as_str()
+                            .map(|h| format!(":{h}"))
+                            .unwrap_or_default(),
+                )
+                .or_default() += 1;
+            if q["how"] == "dock" {
+                docks.push((
+                    q["address"].as_str().unwrap().into(),
+                    q["with"].as_str().unwrap().into(),
+                ));
+            }
+            if ty == "construct_split" {
+                ships.push(r["address"].as_str().unwrap().to_string());
+            }
+            times.push(t);
         }
-        *made
-            .entry(
-                q["op"].as_str().unwrap().to_string()
-                    + &q["how"]
-                        .as_str()
-                        .map(|h| format!(":{h}"))
-                        .unwrap_or_default(),
-            )
-            .or_default() += 1;
-        if q["how"] == "dock" {
-            docks.push((
-                q["address"].as_str().unwrap().into(),
-                q["with"].as_str().unwrap().into(),
-            ));
+        // CM5: a burn on one ship's log, from its own number stream so the
+        // other rules' history is the same as before: it draws its own
+        // tanks and, when it is mounted, its carrier's across the mount.
+        if e.next().is_multiple_of(4) {
+            let a = e.pick(&ships).clone();
+            let st = k
+                .universe()
+                .ok()
+                .unwrap()
+                .chronicle
+                .state_at(sse_chronicle::UniverseTime::seconds(t));
+            let on = st
+                .facts
+                .get(&a.parse().unwrap())
+                .and_then(sse_trigger::mount::mount_of)
+                .map(|m| m.on);
+            let own = (e.next() % 3000) as f64 / 1000.0 + 0.001;
+            let mut tanks = vec![json!({"tank":a,"t":own})];
+            let mut sum = own;
+            if let Some(c) = on {
+                let x = (e.next() % 3000) as f64 / 1000.0 + 0.001;
+                tanks.push(json!({"tank":c,"t":x}));
+                sum += x;
+            }
+            let r = ask(
+                &mut k,
+                json!({"op":"log_flight","construct":a,"at_s":t,"event":{
+                    "at_s":t,"kind":"burn","dv_m_s":10.0,"propellant_t":sum,
+                    "tanks":tanks,"mark":"authored"}}),
+            );
+            if r["type"] == "flight_logged" {
+                burns.push((t, sum));
+                *made.entry("log_flight:burn".into()).or_default() += 1;
+                *made
+                    .entry(format!("log_flight:burn:{}", tanks.len()))
+                    .or_default() += 1;
+                times.push(t);
+            }
         }
-        if ty == "construct_split" {
-            ships.push(r["address"].as_str().unwrap().to_string());
-        }
-        times.push(t);
     }
-    (k, times, made)
+    (k, times, made, burns)
 }
 
 /// The check itself, at one second: the fleet's mass to the kilogram, no
 /// construct below zero, each construct counted once across compounds, and
-/// the fleet's propellant to the tonne with no tank below zero.
-fn check(k: &mut Kernel, t: i64) -> Result<(), String> {
+/// the fleet's propellant to the tonne with no tank below zero; what the
+/// burns up to then used is counted as gone (design 5.4).
+fn check(k: &mut Kernel, t: i64, burns: &[(i64, f64)]) -> Result<(), String> {
+    let burned_t: f64 = burns.iter().filter(|(s, _)| *s <= t).map(|(_, x)| x).sum();
+    let start_t = START_T - burned_t;
+    let start_kg = START_KG - burned_t * 1000.0;
     let u = k.universe().ok().unwrap();
     // Propellant: every kept level, retired hulls too (a merge leaves the
     // merged ship's level where it was: compound-ships status, CM3).
@@ -221,9 +274,9 @@ fn check(k: &mut Kernel, t: i64) -> Result<(), String> {
             fuel += x;
         }
     }
-    if (fuel - START_T).abs() >= 1e-3 {
+    if (fuel - start_t).abs() >= 1e-3 {
         return Err(format!(
-            "at {t} s the fleet's tanks hold {fuel} t; they started with {START_T} t"
+            "at {t} s the fleet's tanks hold {fuel} t; with {burned_t} t burned they should hold {start_t} t"
         ));
     }
     let st = u
@@ -243,11 +296,12 @@ fn check(k: &mut Kernel, t: i64) -> Result<(), String> {
         }
         total += m;
     }
-    if (total - START_KG).abs() >= 1.0 {
+    if (total - start_kg).abs() >= 1.0 {
         return Err(format!(
-            "at {t} s the fleet holds {total} kg; it started with {START_KG} kg ({} kg {})",
-            (total - START_KG).abs(),
-            if total > START_KG { "made" } else { "lost" }
+            "at {t} s the fleet holds {total} kg; it started with {START_KG} kg and burned {} kg ({} kg {})",
+            burned_t * 1000.0,
+            (total - start_kg).abs(),
+            if total > start_kg { "made" } else { "lost" }
         ));
     }
     // Read from every root, the compounds hold every construct once.
@@ -260,9 +314,9 @@ fn check(k: &mut Kernel, t: i64) -> Result<(), String> {
             seen += c.mass_kg().0;
         }
     }
-    if members != live.len() || (seen - START_KG).abs() >= 1.0 {
+    if members != live.len() || (seen - start_kg).abs() >= 1.0 {
         return Err(format!(
-            "at {t} s the compounds hold {members} constructs and {seen} kg; the fleet is {} and {START_KG} kg",
+            "at {t} s the compounds hold {members} constructs and {seen} kg; the fleet is {} and {start_kg} kg",
             live.len()
         ));
     }
@@ -272,7 +326,7 @@ fn check(k: &mut Kernel, t: i64) -> Result<(), String> {
 #[test]
 fn a_compound_history_neither_makes_nor_loses_a_kilogram() {
     for seed in [1u64, 27, 1969] {
-        let (mut k, times, made) = history(seed);
+        let (mut k, times, made, burns) = history(seed);
         // The history really exercises every rule, not just refusals.
         for op in [
             "mount_construct",
@@ -282,6 +336,8 @@ fn a_compound_history_neither_makes_nor_loses_a_kilogram() {
             "join_constructs:undock",
             "join_constructs:merge",
             "transfer_propellant",
+            "log_flight:burn:1",
+            "log_flight:burn:2",
         ] {
             assert!(
                 made.get(op).copied().unwrap_or(0) >= 3,
@@ -289,13 +345,13 @@ fn a_compound_history_neither_makes_nor_loses_a_kilogram() {
             );
         }
         for t in &times {
-            if let Err(e) = check(&mut k, *t) {
+            if let Err(e) = check(&mut k, *t, &burns) {
                 panic!("seed {seed}: {e}");
             }
         }
         // And between events: half a minute after each.
         for t in &times {
-            check(&mut k, t + 30).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
+            check(&mut k, t + 30, &burns).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
         }
     }
 }

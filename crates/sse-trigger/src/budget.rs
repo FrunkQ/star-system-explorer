@@ -188,3 +188,79 @@ pub fn move_mass(
     .map_err(|e| e.to_string())?;
     universe.append(e).map(Some).map_err(|e| e.to_string())
 }
+
+pub mod burn_kinds {
+    pub const BURN: &str = "construct.burn";
+}
+
+/// A burn's draws leave the ship as exhaust (CM5): each tank's construct
+/// loses the kilograms it gave, in one `construct.burn` event at `at`. A
+/// construct with no `construct.mass_kg` has no mass to lower and is left
+/// as it is. Refused when a draw is more than its construct's whole mass,
+/// or a later event already writes one of these masses (date order).
+pub fn spend_mass(
+    universe: &mut Chronicle,
+    draws: &[(Address, f64)],
+    at: UniverseTime,
+    publisher: &Publisher,
+) -> Result<Option<ContentHash>, String> {
+    let on: Vec<&Address> = draws.iter().map(|(a, _)| a).collect();
+    if let Some(k) = later_write(universe, at, &on, MASS) {
+        return Err(format!(
+            "a later {k} event already sets the mass of a tank this burn draws: write burns in date order"
+        ));
+    }
+    let st = universe.state_at(at);
+    let mut sum: BTreeMap<Address, f64> = BTreeMap::new();
+    for (a, kg) in draws {
+        *sum.entry(a.clone()).or_default() += kg;
+    }
+    let mut set = BTreeMap::new();
+    for (a, kg) in &sum {
+        let Some(m) = live(&st, a)?.get(MASS).and_then(num) else {
+            continue;
+        };
+        if *kg > m {
+            return Err(format!(
+                "{a} has {m} kg in all, less than the {kg} kg the burn draws from it"
+            ));
+        }
+        let mut row = BTreeMap::new();
+        row.insert(MASS.to_string(), Value::Float(m - kg));
+        set.insert(a.clone(), row);
+    }
+    if set.is_empty() {
+        return Ok(None);
+    }
+    let mut data = BTreeMap::new();
+    data.insert(
+        "draws".to_string(),
+        Value::Array(
+            sum.iter()
+                .map(|(a, kg)| {
+                    Value::Map(BTreeMap::from([
+                        ("tank".to_string(), Value::Text(a.to_string())),
+                        ("mass_kg".to_string(), Value::Float(*kg)),
+                    ]))
+                })
+                .collect(),
+        ),
+    );
+    let e = Event::new(EventBody {
+        kind: burn_kinds::BURN.into(),
+        subject: sum.keys().cloned().collect(),
+        occurred_at: at,
+        activated_at: at,
+        recognised_at: universe.next_stamp(),
+        causes: vec![],
+        payload: Payload {
+            set,
+            unset: BTreeMap::new(),
+            data: Some(Value::Map(data)),
+        },
+        evidence: Evidence::Authored,
+        publisher: publisher.clone(),
+    })
+    .map_err(|e| e.to_string())?;
+    universe.append(e).map(Some).map_err(|e| e.to_string())
+}

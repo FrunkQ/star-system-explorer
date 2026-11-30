@@ -4904,6 +4904,14 @@ pub enum Response {
         event_id: String,
         seeded: Vec<String>,
         notes: Vec<String>,
+        /// CM5: a burn naming its tanks drew them down: the record changes
+        /// (one per tank) and the universe event lowering their masses.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        drawn: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        burn_event: Option<String>,
         record_hash: String,
     },
     /// `flight_log`: the assembled log (sse-nav `FlightLog`), its entries as
