@@ -1,0 +1,12 @@
+# LD1 light-door ledger (scripts/audit-light-door.py). It may only shrink.
+# kind  file  sites. Move a file's sites to the light door (crates/sse-light-door),
+# then run `python3 scripts/audit-light-door.py --shrink`. Never add a line.
+sphere crates/sse-formation/src/early.rs 1
+sphere crates/sse-kernel/src/galaxies.rs 1
+sphere crates/sse-survey/src/lib.rs 1
+ratio crates/sse-formation/src/early.rs 1
+ratio crates/sse-nav/src/courses.rs 1
+ratio crates/sse-small/src/comet.rs 1
+ratio crates/sse-surface/src/climate.rs 1
+ratio crates/sse-surface/src/lib.rs 2
+ratio crates/sse-time/src/epoch.rs 3

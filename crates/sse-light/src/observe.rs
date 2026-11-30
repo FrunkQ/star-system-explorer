@@ -113,7 +113,7 @@ fn shift_for(v: f64) -> Shift {
 
 /// Flux density at the observer, W m⁻² m⁻¹, continuum of all components.
 pub fn flux_density(t: &Target, lambda_m: f64, table: &LightTable) -> f64 {
-    let dil = 1.0 / (4.0 * m::PI * t.distance_m * t.distance_m);
+    let dil = sse_light_door::dilution(t.distance_m);
     t.components
         .iter()
         .map(|c| {
@@ -167,7 +167,7 @@ pub fn observe(t: &Target, o: &Observer, table: &LightTable) -> Result<Spectrum,
             t.address
         ));
     }
-    let dil = 1.0 / (4.0 * m::PI * t.distance_m * t.distance_m);
+    let dil = sse_light_door::dilution(t.distance_m);
     let mut why = vec![];
     let mut stand_ins = vec![];
     let mut references = vec![Reference::parse(R_WIEN), Reference::parse(R_RL79_SHIFT)];
