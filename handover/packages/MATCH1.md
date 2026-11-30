@@ -97,3 +97,31 @@ put beside their photographs. The side-by-side sheets and the per-world findings
 - **Not yet shot:** Titan (the shooter didn't find its pin under Saturn), Earthrise, and the false-colour four.
 
 The next round re-shoots the same eleven once those fixes land; the sheets make the before and after.
+
+## Second round (29 to 30 Nov)
+
+Picked up again by the thread "Match Solar System renders to real photos" (Alex, 29 Nov: "Best way to find gaps").
+The reference folders and the first round's sheets had dropped out of project files when the account changed; they
+were restored from the zips on Alex's PC to `sse4/match/` and `sse4/handover-screens/MATCH1-screens/`. The Pillars
+of Creation picture (27 MB) was not in the zips and needs downloading again.
+
+The shooter is now in the repo: `scripts/trailer/match-shots.mjs`. It opens the Solar System on each photograph's
+date, picks the world in System True with the HUD off at the picture's exposure, waits for every surface read and
+the finish's sharp frame, hides every overlay, brings the world's disc to a set share of the frame, and saves only
+the canvas with a json of what was drawn. On AC-ProArt: `--channel chrome --gpu --headed` (the flag
+`--force_high_performance_gpu` picks the RTX 4070), against a local build of main; on Windows `scripts/serve.mjs`
+needs `--base http://localhost:PORT/index.html` (it 404s on "/").
+
+First shots of main (dd1ac104), on the 4070 at gpu-high: 21 of 23 drawn. Sheets (photograph, 25 Nov, today) are in
+project files `sse4/handover-screens/MATCH2-screens/sheets/`, with contact sheets beside them.
+
+- Better since 25 Nov: Earth blue with weather-op cloud; Uranus cyan and Neptune blue (TA4); Jupiter's warm belts;
+  Saturn's rings, gaps and ring shadow.
+- Still missing: Mars, Mercury and Pluto grey or tan with dark blobs (the stains do not show); Io plain grey (its
+  card says stagnant lid, "made of like Earth"); Europa plain white; Venus grey-white, not cream; Titan's haze
+  blue-grey, not orange; Callisto bright white; Phobos a smooth sphere (SB3's figure not reached in system True).
+  Causes are being traced by the thread "Investigate why worlds look blobby"; owners go to the audit's section 7.
+- App faults found: the Solar System never opens with the device clock in 1968 (Earthrise); Vesta has no pin on the
+  chart; v4.starsystemx.com served an older build than main on 30 Nov.
+- Framing of the first shots was rough (planets small, moons too close, the card over the frame); the shooter was
+  fixed the same night and the set is being shot again into `MATCH2-screens/today2/`.
