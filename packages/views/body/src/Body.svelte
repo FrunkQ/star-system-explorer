@@ -472,7 +472,7 @@
   // R3: take a photograph (the still tier, off screen), keep it on this device, save it as a PNG.
   let shooting = $state<string | null>(null);
   let shotNote = $state<string | null>(null);
-  // PC3: "Keep as postcard" beside the photograph just taken: a bookmark here with its camera and the date fixed, kept
+  // PC3, and since 30 Nov part of Take a postcard: a bookmark here with its camera and the date fixed, kept
   // with the campaign's bookmarks (one store); its stamp is kept on this device.
   let lastShot = $state<{ canvas: HTMLCanvasElement; address: string } | null>(null);
   let keptAsPostcard = $state<string | null>(null);
@@ -517,8 +517,12 @@
       lastShot = { canvas: shot.canvas, address: s.address };
       keptAsPostcard = null;
       shotNote = `${caption} ${where === "device" ? "Kept on this device." : "This browser will not keep it after the page closes: save it."}`;
+      // A postcard is the one carrier of a picture and where, when and how it was taken (Alex, 30 Nov 2026: "A
+      // postcard is just a sent photo"): one press takes it and keeps it as a postcard.
+      keepAsPostcard();
+      if (!keptAsPostcard) shotNote += " It could not be made a postcard here: no place and camera to fix it to.";
     } catch (e) {
-      shotNote = `No photograph: ${e instanceof Error ? e.message : String(e)}`;
+      shotNote = `No postcard: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
       shooting = null;
     }
@@ -697,13 +701,11 @@
               </div>
             {/if}
           </dd>
-          <dt>Photograph</dt>
+          <dt>Postcard</dt>
           <dd data-photo>
-            <button class="badge" data-take-photo disabled={!!shooting} onclick={takePhoto}>{shooting ?? "Take photograph"}</button>
+            <button class="badge" data-take-photo disabled={!!shooting} onclick={takePhoto}>{shooting ?? "Take a postcard"}</button>
             {#if shotNote}<p class="shot-note" data-photo-note>{shotNote}</p>{/if}
-            {#if lastShot && lastShot.address === subject?.address && ws.markHere && ws.camera}
-              {#if keptAsPostcard}<p class="shot-note" data-kept-postcard>{keptAsPostcard}</p>{:else}<button class="badge" data-keep-postcard onclick={keepAsPostcard}>Keep as postcard</button>{/if}
-            {/if}
+            {#if keptAsPostcard && lastShot?.address === subject?.address}<p class="shot-note" data-kept-postcard>{keptAsPostcard}</p>{/if}
             {#if photos.length}
               <ul class="photos" data-photos>
                 {#each photos.slice(0, 6) as p (p.item.id)}

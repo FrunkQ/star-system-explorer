@@ -67,7 +67,6 @@ try {
   );
   await gm.locator("[data-take-photo]").evaluate((b) => b.click());
   await gm.locator("[data-photo-note]").waitFor({ timeout: 60000 });
-  await gm.locator("[data-keep-postcard]").click();
   await gm.locator("[data-kept-postcard]").waitFor();
 
   // The Bookmarks list: the postcard has its stamp; the plain bookmark cannot be one yet and says why.

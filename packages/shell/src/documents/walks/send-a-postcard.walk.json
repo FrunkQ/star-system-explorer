@@ -1,7 +1,7 @@
 {
   "schema": "sse.guide/1",
   "id": "send-a-postcard",
-  "title": "Send a postcard",
+  "title": "Take a postcard",
   "summary": "A world's portrait, sent as a link or a file that opens it live",
   "opens": {
     "door": "sol"
@@ -58,25 +58,14 @@
       }
     },
     {
-      "id": "photo",
-      "caption": "Take its photograph. It is kept on this device.",
+      "id": "postcard",
+      "caption": "Take a postcard: the picture, with the place, the camera and the date fixed to it.",
       "target": {
         "css": "[data-take-photo]"
       },
-      "turn": "Your turn: press Take photograph.",
+      "turn": "Your turn: press Take a postcard.",
       "done": {
-        "shows": "[data-keep-postcard], [data-kept-postcard], [data-photo-note]"
-      }
-    },
-    {
-      "id": "keep",
-      "caption": "Keep it as a postcard: the place, the camera and the date, fixed.",
-      "target": {
-        "css": "[data-keep-postcard]"
-      },
-      "turn": "Your turn: press Keep as postcard.",
-      "done": {
-        "shows": "[data-kept-postcard]"
+        "shows": "[data-kept-postcard], [data-photo-note]"
       }
     },
     {

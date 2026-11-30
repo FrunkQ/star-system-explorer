@@ -416,7 +416,7 @@
   },
   {
    "id": "l37",
-   "headline": "Take its photograph.",
+   "headline": "Take a postcard.",
    "sentence": "A world in true colour, drawn from its own air and ground.",
    "opens": {
     "walk": "send-a-postcard"
@@ -546,8 +546,8 @@
    "walk": "age-the-sun"
   },
   {
-   "verb": "Send a postcard",
-   "hint": "A world's portrait, sent as a link or a file that opens it live",
+   "verb": "Take a postcard",
+   "hint": "A world's portrait with where and when, to keep or send",
    "desk": "explore",
    "opens": {
     "world": "body"
