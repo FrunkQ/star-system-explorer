@@ -175,7 +175,11 @@ Ruled by Alex, 30 Nov 2026 01:56 UTC: "the bookmarks/postcards would be the othe
 - Every existing bookmark reads as a postcard as it stands. One without a camera opens at its view's fixed framing, as now, and gains its camera the next time it is taken again. One whose date "follows now" stays so: it is a postcard of a place, where a fixed date makes it a postcard of a moment. The card says which.
 - The Run desk's Bookmarks panel becomes the same Postcards list.
 
-**The Postcards picker on the bar.** One button, beside Find. It lists the cards in the folders marked "Show in navigation", each row a small picture, a name and where it is. A pick travels there by the short zoom and sets the camera, lens and date from the card. At its foot: Take a postcard, and Manage postcards. Rows carry the object menu's Send and Delete. Phones: the same list as a sheet.
+**The Postcards picker on the bar.** One button, beside Find. It lists the cards in the folders marked "Show in navigation", each row a small picture, a name and where it is. A pick sets the camera, lens and date from the card. How it arrives depends on whose view it is (Alex, 30 Nov 01:57: "postcards on gm view instantly snap. postcards on player view will have a start place to zoom... explore - same"):
+  - **The GM's view (Edit and Play): it snaps.** A cut, at once.
+  - **The players' view: it travels**, by the existing crash zoom between places, from a start place. The start place is the card's way in (`sse.approach/1`, which already sits beside a bookmark and has `from`); with none set, from where the players are, up to the level both places share and down again.
+  - **Explore: the same as the players' view**, the zoom and not the snap. This is the coordinator's reading of "explore - same"; if Alex meant Explore snaps like the GM's view, only this line changes.
+  No new move is made for this: it is the crash zoom and the way in, as built. At its foot: Take a postcard, and Manage postcards. Rows carry the object menu's Send and Delete. Phones: the same list as a sheet.
 
 **Manage postcards.** This is the existing wall, grown; no new tab or rail entry.
 - Folders: make, rename, reorder, move cards between them.
@@ -188,6 +192,7 @@ Ruled by Alex, 30 Nov 2026 01:56 UTC: "the bookmarks/postcards would be the othe
 - the lens, and the date either fixed or "follows now";
 - `folder`: the id of the folder it is in (absent: the campaign's first folder);
 - beside the cards, in the campaign: the folder list, each `{ id, name, in_nav }`, in order; and on the device, the same switch for shipped and received sets;
+- optionally its way in (`sse.approach/1`, as now), which gives the players' view and Explore their start place;
 - for a card made after a real picture: its reference (title, credit, licence, link), which the record already has.
 Nothing else is new. The picture is still drawn from the record, never stored as the truth.
 
