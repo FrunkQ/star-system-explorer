@@ -1,19 +1,19 @@
 # Status: one lens system (track LN)
 
 Owner thread: "Unify the lens system" (Fable, design only, opened 29 Nov 2026). No builder thread yet.
-Design: `design/SSE4-one-lens-design.md`, **PROPOSED 29 Nov 2026, waiting on Alex** (nine questions in its section 5).
+Design: `design/SSE4-one-lens-design.md`, **PROPOSED 29 Nov 2026, waiting on Alex** (nine questions in its section 5; question 6 answered 30 Nov: the action is "Take a postcard", postcards are the only carrier of a picture and its metadata, no separate photograph).
 LN is a code only, never shown in the product.
 
 What it is: one lens (which light, mapped to which colours, exposed how) as one record in the view choice, one list,
 one control replacing Band and Light, one filter for players' sensors, a floor every view draws ("each body one
-brightness in that band"), and a photograph defined as the current view drawn again larger.
+brightness in that band"), and a postcard's front defined as the current view drawn again larger.
 
 | Package | State |
 |---|---|
 | LN1 lens record, list, one control, state in the view choice; "lens" in code renamed See as | not started; waits on Alex's answers |
 | LN2 whole-body floor on the light door for every 3D, True and Wireframe view; the honesty line | not started; needs LD1 (PR 796) |
 | LN3 exposure in the shared finish for every True view (Eye, Long, amount) | not started |
-| LN4 a photograph is the view: `still()` on the view contract (PC2); the walk test | not started |
+| LN4 Take a postcard: `still()` on the view contract (PC2); the globe's "Take photograph" and kept pictures retired; the walk test | not started |
 | LN5 globe mapped bands | not started |
 | LN6 ground and sky take the lens; telescope's band is the lens | not started |
 | LN7 seats' instruments filter their lenses; ship sensor views | not started; needs sensor parts (CM13 part 3) |
