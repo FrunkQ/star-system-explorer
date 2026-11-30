@@ -1,0 +1,21 @@
+# Status: guided walks and the new front page (track GW)
+
+Owner thread: "Build guided walks for the front page" (Opus, opened 29 Nov 2026 21:48 UTC); only that thread edits this file.
+Design: the top-level design (`design/SSE4-top-level-ui-and-onboarding.md`), section 3.2 (tours are saved places), section 10 (the animated guide: an inked pointer shows the gesture on the real control, then "Your turn") and 17 (guide ruling: the box with the curved inked arrow, captions in Tars's voice, no mascot). The new ten and how they behave: the proposal "Start sheet rethink" (https://claude.ai/artifact/UmMbsKnWHxUnswYyD3iHwJ, thread "Rethink the front page options"), to which Alex said "Yes to all" on 29 Nov 2026 21:48 UTC (cmsg_01GfHXPYo5jriztTyorb19BHBhLDZXwmpqppSVrET47H3A).
+
+What Alex asked (29 Nov 21:44, cmsg_01GfHXPYo5jriztTyorb19BHApxSZ14mgfktSKD9gSzkK5): each front page option walks the person through a main feature by doing it, "get the main [features] in their head"; the rest they find by exploring.
+
+His rulings that bind this track (the proposal's nine questions, all yes): the new ten (Edit: Build a ship, Build a world; Play: Run a game, Plan a trip, Find tonight's story, Land on a world; Explore: Age the Sun, Send a postcard, Zoom all the way out, Ask why); grouped by desk, toolkit first, with the app's Build and Run desks renamed Edit and Play to match; every option opens in the Solar System unless a campaign is open; the 42 headline lines checked and the over-promising ones reworded or held; text entries; the guide system built once with the walks as data, the front page change waiting for it; a walk runs the first time only, then "Walk me through it" beside the option; "Grow a new system" gets a walk; "Send a postcard" replaces "Take a photograph" and "See in other light" is a step in the postcard walk.
+
+Standing rule for every walk: a walk never promises what the app does not do. A step that needs something not built carries `needs` and is left out; a walk with nothing honest left is held (`needs` on the walk). The light step of the postcard walk waits on the globe drawing other bands (thread "Unify the lens system").
+
+| Package | State | Owner |
+|---|---|---|
+| GW1 the guide system: `sse.guide/1` documents (`ui-contract/src/guide.ts`), the walk component (`shell/src/guide/Walk.svelte`, `find.ts`), `?walk=<id>`, one walk (Zoom all the way out) | built 29 Nov 2026, in review (`packages/GW1.md`) | this thread |
+| GW2 the walks as data: one per option of the new ten, and Grow a new system, each pressed on the live build | next | this thread |
+| GW3 the front page: the new ten by desk, first press walks, "Walk me through it" after; options open in the Solar System unless a campaign is open; the 42 lines checked | after GW2 | this thread |
+| GW4 the desk rename (Build to Edit, Run to Play) in the app's bar | with or after GW3; touches the three desks' words, told to their owner | this thread |
+
+## Next
+- GW2: write the walks, pressing each step on the build in a browser before it goes in; a step the app cannot do yet is left out with `needs`.
+- Captions follow Tars's humour setting in the design; GW1 has one plain voice (noted in `packages/GW1.md`).

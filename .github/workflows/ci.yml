@@ -200,5 +200,7 @@ jobs:
       - run: node tests/ui/star-chooser.e2e.mjs --screens ui-screens/star-chooser
       # The star class gallery and star picker (SC1): every kind live in True, both sizes, a giant's cells, Make a system's picker.
       - run: SCREENS=ui-screens/star-gallery node tests/ui/star-gallery.e2e.mjs
+      # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.
+      - run: node tests/ui/guide.e2e.mjs --screens ui-screens/guide
       - uses: actions/upload-artifact@v4
         with: { name: ui-screens, path: ui-screens }
