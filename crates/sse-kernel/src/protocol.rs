@@ -2654,6 +2654,32 @@ pub enum Request {
         #[ts(optional)]
         limit: Option<u32>,
     },
+    /// TF3: one halo cell's galaxies' supernovae, kilonovae and gamma-ray
+    /// bursts between `from_myr` and `to_myr` (universe time, Myr), the
+    /// biggest `galaxies` (default 300) above `min_mass_msun` (default 1e10),
+    /// each from its own history. A burst is a burst only when home lies in
+    /// one of its jets. More than `limit` expected events (default 20,000)
+    /// returns the counts and rates alone, for a glow by rate. The home
+    /// galaxy is named and left to `read_galaxy_events`. Read only.
+    ReadCellEvents {
+        #[serde(default)]
+        #[ts(optional)]
+        cell: Option<[i64; 3]>,
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        min_mass_msun: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        galaxies: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u64>,
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
+    },
     /// DM3: one halo cell's matter ledger today: dark matter in catalogued
     /// haloes, in haloes below the catalogue floor and never collapsed;
     /// ordinary matter as stars, cold gas, hot halo gas, thrown-out gas,
@@ -3302,6 +3328,7 @@ impl Request {
             Request::ReadGalaxyEvents { .. } => "read_galaxy_events",
             Request::PlaceChain { .. } => "place_chain",
             Request::HaloCell { .. } => "halo_cell",
+            Request::ReadCellEvents { .. } => "read_cell_events",
             Request::MatterBudget { .. } => "matter_budget",
             Request::StarCell { .. } => "star_cell",
             Request::SkyFromHere { .. } => "sky_from_here",
@@ -3830,6 +3857,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_galaxy_events",
             Cost::Heavy,
             "the nested event draw over the window and region: a whole disc's first read about a fifth of a second natively, then about a tenth per read of up to 100,000 years (space weights kept per galaxy); refuses windows that run backwards; past `limit` expected events, counts only",
+        ),
+        o(
+            "read_cell_events",
+            Cost::Heavy,
+            "one halo cell's galaxies grown (kept per world) and each one's events drawn over the window by halves of time; past `limit` expected events, counts and rates only",
         ),
         o(
             "place_chain",
@@ -5233,6 +5265,15 @@ pub enum Response {
     /// shows_as, jet_axis?, toward?: [{system, star, distance_pc, arrives_myr,
     /// harmful}]}], charted, model}`.
     GalaxyEventsRead {
+        #[ts(type = "unknown")]
+        events: serde_json::Value,
+    },
+    /// `read_cell_events`: `{cell, from_myr, to_myr, now_myr,
+    /// home_position_mpc, galaxies: [{address, key, position_mpc, home,
+    /// morphology, disc_kpc, expected, rate_per_myr}], expected_total,
+    /// too_many, events: [{galaxy, kind, id, t_myr, offset_kpc, shows_as,
+    /// jet_axis?, toward?}], kinds, model}`.
+    CellEventsRead {
         #[ts(type = "unknown")]
         events: serde_json::Value,
     },
