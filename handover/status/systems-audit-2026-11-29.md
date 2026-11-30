@@ -356,7 +356,7 @@ content leans on.
      band but Visible; six views declare no bands at all (LN2, LN5, LN6, LN9).
    - Exposure is obeyed by the system view and the black hole only; the ground and globe go their own way; a
      second copy sits on the bookmark's camera with an amount that is never set (LN3).
-   - A photograph is a second drawing from fewer inputs, on three different paths, and is missing for stars, the
+   - A picture taken of a view (to be "Take a postcard" only, Alex 30 Nov) is a second drawing from fewer inputs, on three different paths, and is missing for stars, the
      ground, the sky, galaxies, black holes and ships; a world's postcard loses its band, aurora and the viewer's
      settings (LN4, which is PC2).
    - A seat's sensors do not limit its bands: the rule is written and nothing passes it; the telescope picks its
