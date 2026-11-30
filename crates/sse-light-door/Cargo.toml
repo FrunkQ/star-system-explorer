@@ -1,0 +1,10 @@
+[package]
+name = "sse-light-door"
+description = "SSE4 light door (LD1): the one place that works out the light arriving at a place, per band, from every source, with slots for what is in the way and what is added"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+sse-core.workspace = true

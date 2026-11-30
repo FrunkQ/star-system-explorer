@@ -82,7 +82,7 @@ pub fn assess(
     }
     for x in samples {
         let r = norm(x.r);
-        let f = sys.luminosity_w() / (4.0 * m::PI * r * r);
+        let f = sys.starlight_w_m2(r);
         peak_flux = peak_flux.max(f);
         if r < closest {
             closest = r;

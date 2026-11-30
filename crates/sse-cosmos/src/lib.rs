@@ -13,6 +13,7 @@ pub mod event_tree;
 pub mod events;
 pub mod feed;
 pub mod galaxy;
+pub mod galaxy_events;
 pub mod glow_mix;
 pub mod haloes;
 pub mod home;
