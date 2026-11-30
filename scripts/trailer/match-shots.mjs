@@ -24,32 +24,34 @@ const out = resolve(arg("--out", "match-out"));
 const only = arg("--only", "")?.split(",").filter(Boolean) ?? [];
 
 // The shots. `world` is the body's name on the chart; `inside` its planet when it is a moon. `date` pins the device
-// clock (the Solar System opens on the device's present). `zoom` is presses of Zoom in after the fly-in (negative: out);
+// clock (the Solar System opens on the device's present). `fill` is the share of the frame's short side the world's
+// disc should span (default 0.8; the camera zooms until the drawn disc measures that);
 // `keys` turn the camera (arrows: 0.12 rad of yaw, 0.1 of pitch); `exposure` is the picture's ("Eye" or "Long exposure").
 const SHOTS = [
-  { id: "mercury-messenger", world: "Mercury", exposure: "Eye", zoom: 2 },
-  { id: "venus-mariner10", world: "Venus", date: "1974-02-06T00:00:00Z", exposure: "Eye", zoom: 2 },
-  { id: "blue-marble", world: "Earth", date: "1972-12-07T10:39:00Z", exposure: "Eye", zoom: 2 },
-  { id: "earthrise", world: "Moon", inside: "Earth", date: "1968-12-24T16:40:00Z", exposure: "Eye", zoom: 2 },
-  { id: "mars-viking-global", world: "Mars", exposure: "Eye", zoom: 2 },
-  { id: "phobos-hirise", world: "Phobos", inside: "Mars", exposure: "Eye", zoom: 2 },
-  { id: "ceres-dawn", world: "Ceres", exposure: "Eye", zoom: 2 },
-  { id: "vesta-dawn", world: "Vesta", exposure: "Eye", zoom: 2 },
-  { id: "jupiter-marble", world: "Jupiter", date: "2019-02-12T17:30:00Z", exposure: "Eye", zoom: 2 },
-  { id: "io-true-colour", world: "Io", inside: "Jupiter", exposure: "Eye", zoom: 2 },
-  { id: "europa", world: "Europa", inside: "Jupiter", exposure: "Eye", zoom: 2 },
-  { id: "ganymede-juno", world: "Ganymede", inside: "Jupiter", date: "2021-06-07T16:56:00Z", exposure: "Eye", zoom: 2 },
-  { id: "callisto-colour", world: "Callisto", inside: "Jupiter", exposure: "Eye", zoom: 2 },
-  { id: "saturn-portrait", world: "Saturn", date: "2004-10-06T00:00:00Z", exposure: "Eye", zoom: 1 },
-  { id: "saturn-northern-summer", world: "Saturn", date: "2016-04-25T00:00:00Z", exposure: "Eye", zoom: 1, keys: ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp"] },
-  { id: "enceladus-cassini", world: "Enceladus", inside: "Saturn", exposure: "Eye", zoom: 2 },
-  { id: "rhea-full", world: "Rhea", inside: "Saturn", exposure: "Eye", zoom: 2 },
-  { id: "titan-cassini-infrared", world: "Titan", inside: "Saturn", exposure: "Eye", zoom: 2 },
-  { id: "uranus-voyager", world: "Uranus", date: "1986-01-17T00:00:00Z", exposure: "Eye", zoom: 2 },
-  { id: "miranda", world: "Miranda", inside: "Uranus", date: "1986-01-24T00:00:00Z", exposure: "Eye", zoom: 2 },
-  { id: "neptune-voyager", world: "Neptune", date: "1989-08-20T00:00:00Z", exposure: "Eye", zoom: 2 },
-  { id: "triton-voyager", world: "Triton", inside: "Neptune", date: "1989-08-25T00:00:00Z", exposure: "Eye", zoom: 2 },
-  { id: "pluto-colour", world: "Pluto", date: "2015-07-14T11:00:00Z", exposure: "Eye", zoom: 2 },
+  { id: "mercury-messenger", world: "Mercury", exposure: "Eye" },
+  { id: "venus-mariner10", world: "Venus", date: "1974-02-06T00:00:00Z", exposure: "Eye" },
+  { id: "blue-marble", world: "Earth", date: "1972-12-07T10:39:00Z", exposure: "Eye" },
+  { id: "earthrise", world: "Moon", inside: "Earth", date: "1968-12-24T16:40:00Z", exposure: "Eye" },
+  { id: "apollo11-earth-over-moon", world: "Moon", inside: "Earth", exposure: "Eye" },
+  { id: "mars-viking-global", world: "Mars", exposure: "Eye" },
+  { id: "phobos-hirise", world: "Phobos", inside: "Mars", exposure: "Eye" },
+  { id: "ceres-dawn", world: "Ceres", exposure: "Eye" },
+  { id: "vesta-dawn", world: "Vesta", exposure: "Eye" },
+  { id: "jupiter-marble", world: "Jupiter", date: "2019-02-12T17:30:00Z", exposure: "Eye" },
+  { id: "io-true-colour", world: "Io", inside: "Jupiter", exposure: "Eye" },
+  { id: "europa", world: "Europa", inside: "Jupiter", exposure: "Eye" },
+  { id: "ganymede-juno", world: "Ganymede", inside: "Jupiter", date: "2021-06-07T16:56:00Z", exposure: "Eye" },
+  { id: "callisto-colour", world: "Callisto", inside: "Jupiter", exposure: "Eye" },
+  { id: "saturn-portrait", world: "Saturn", date: "2004-10-06T00:00:00Z", exposure: "Eye" },
+  { id: "saturn-northern-summer", world: "Saturn", date: "2016-04-25T00:00:00Z", exposure: "Eye", keys: ["ArrowUp", "ArrowUp", "ArrowUp", "ArrowUp"] },
+  { id: "enceladus-cassini", world: "Enceladus", inside: "Saturn", exposure: "Eye" },
+  { id: "rhea-full", world: "Rhea", inside: "Saturn", exposure: "Eye" },
+  { id: "titan-cassini-infrared", world: "Titan", inside: "Saturn", exposure: "Eye" },
+  { id: "uranus-voyager", world: "Uranus", date: "1986-01-17T00:00:00Z", exposure: "Eye" },
+  { id: "miranda", world: "Miranda", inside: "Uranus", date: "1986-01-24T00:00:00Z", exposure: "Eye" },
+  { id: "neptune-voyager", world: "Neptune", date: "1989-08-20T00:00:00Z", exposure: "Eye" },
+  { id: "triton-voyager", world: "Triton", inside: "Neptune", date: "1989-08-25T00:00:00Z", exposure: "Eye" },
+  { id: "pluto-colour", world: "Pluto", date: "2015-07-14T11:00:00Z", exposure: "Eye" },
 ];
 
 const at = (s) => (s ? Date.parse(s) : Date.UTC(2026, 10, 26, 12, 0, 0));
@@ -62,7 +64,7 @@ if (!base) {
   await new Promise((r) => setTimeout(r, 400));
 }
 const launch = { headless: !flag("--headed"), ...(arg("--channel") ? { channel: arg("--channel") } : {}) };
-if (flag("--gpu")) launch.args = ["--enable-unsafe-webgpu", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11"];
+if (flag("--gpu")) launch.args = ["--enable-unsafe-webgpu", "--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=d3d11", "--force_high_performance_gpu"];
 mkdirSync(out, { recursive: true });
 
 const chart = "[aria-roledescription='3D chart']";
@@ -96,16 +98,45 @@ try {
         await pin.click({ force: true });
         await settle(page);
       }
-      // Chosen: come in, then the picture's exposure, HUD off.
-      for (let i = 0; i < Math.abs(s.zoom ?? 0); i++) await page.locator(chart).getByRole("button", { name: s.zoom > 0 ? "Zoom in" : "Zoom out" }).click();
+      // Chosen: the world's frame should be the one shown (a moon is entered through its planet).
+      rec.frameOk = (await page.locator(chart).getAttribute("data-frame"))?.split("/").length === (s.inside ? 4 : 3);
       await view(page, "Exposure", s.exposure ?? "Eye").catch((e) => (rec.exposureNote = String(e.message).slice(0, 120)));
       await view(page, "HUD", "Off");
+      // Only the drawing from here on: every overlay (the world's card, the notes, the controls) hidden, so the
+      // measure and the snap see the world alone. The camera is driven by its keys (+ and -) meanwhile.
+      await page.addStyleTag({ content: "body *:not(canvas){visibility:hidden !important} canvas.gpu{visibility:visible !important}" });
       await page.locator(chart).focus();
+      // Come in or out until the world's disc spans `fill` of the frame: the disc is measured on the canvas as the
+      // run of non-black pixels through the centre row (the world sits at the centre of its own frame).
+      for (let i = 0; i < 30; i++) {
+        await settle(page);
+        // Measured on a screenshot of the canvas (a WebGPU canvas cannot be read back once presented).
+        const png = (await page.locator(`${chart} canvas.gpu`).screenshot()).toString("base64");
+        const span = await page.evaluate(async (b64) => {
+          const img = new Image();
+          img.src = `data:image/png;base64,${b64}`;
+          await img.decode();
+          const g = document.createElement("canvas");
+          (g.width = img.width), (g.height = img.height);
+          const x = g.getContext("2d");
+          x.drawImage(img, 0, 0);
+          const row = x.getImageData(0, Math.floor(img.height / 2), img.width, 1).data;
+          let lo = -1, hi = -1;
+          for (let i = 0; i < img.width; i++) if (row[i * 4] + row[i * 4 + 1] + row[i * 4 + 2] > 30) (lo < 0 && (lo = i), (hi = i));
+          return lo < 0 ? 0 : (hi - lo) / Math.min(img.width, img.height);
+        }, png).catch(() => -1);
+        rec.span = span;
+        const want = s.fill ?? 0.8;
+        if (span <= 0 || Math.abs(span - want) < 0.12) break;
+        const before = await page.locator(chart).getAttribute("data-dist");
+        await page.keyboard.press(span < want ? "+" : "-");
+        if ((await page.locator(chart).getAttribute("data-dist")) === before) break;
+      }
       for (const k of s.keys ?? []) await page.keyboard.press(k);
       await settle(page);
       // Every world's surface read (the one kernel worker answers in order, about a minute on the Solar System), then
       // the finish's own word that the frame is sharp (rest state "sharp"), else whatever it reached.
-      await page.waitForFunction((c) => !/Reading surfaces/.test(document.querySelector(c)?.textContent ?? ""), chart, { timeout: 240000 }).catch(() => (rec.surfacesNote = "surfaces still reading"));
+      await page.waitForFunction((c) => !/Reading surfaces/.test(document.querySelector(c)?.textContent ?? ""), chart, { timeout: 420000 }).catch(() => (rec.surfacesNote = "surfaces still reading"));
       await page.waitForTimeout(Number(arg("--settle", "3000")));
       await page.waitForFunction((c) => /\|sharp\|/.test(document.querySelector(`${c} canvas.gpu`)?.getAttribute("data-quality") ?? ""), chart, { timeout: 30000 }).catch(() => (rec.sharpNote = "never sharp"));
       const el = page.locator(chart);
@@ -117,7 +148,7 @@ try {
         quality: n.querySelector("canvas.gpu")?.getAttribute("data-quality"),
         notes: [...n.querySelectorAll(".note span")].map((x) => x.textContent?.trim()).filter(Boolean),
       })));
-      await el.screenshot({ path: join(out, `${s.id}.png`) });
+      await page.locator(`${chart} canvas.gpu`).screenshot({ path: join(out, `${s.id}.png`) });
       rec.ok = true;
     } catch (e) {
       rec.error = String(e.message).split("\n")[0];
