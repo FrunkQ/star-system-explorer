@@ -44,7 +44,7 @@ export interface GuideDone {
   moved?: true;
 }
 
-export type GuideGesture = "press" | "drag" | "none";
+export type GuideGesture = "press" | "menu" | "drag" | "none";
 
 export interface GuideStep {
   id: string;
@@ -52,8 +52,8 @@ export interface GuideStep {
   caption: string;
   /** The control the caption points at. Absent: the caption sits at the foot of the stage. */
   target?: GuideTarget;
-  /** What the inked pointer shows once: a press, a drag (by `drag`, in CSS pixels), or nothing. Default press with a
-   * target, none without. */
+  /** What the inked pointer shows once: a press, a menu press (right-click, or press and hold on a touch screen), a
+   * drag (by `drag`, in CSS pixels), or nothing. Default press with a target, none without. */
   gesture?: GuideGesture;
   drag?: [number, number];
   /** What the person is asked to do after the demonstration ("Your turn: drag the scrubber to the right"). */
@@ -82,7 +82,7 @@ export interface GuideDoc {
 }
 
 const ROLES = new Set(["button", "tab", "link", "radio", "option", "menuitem", "select", "input", "region", "any"]);
-const GESTURES = new Set(["press", "drag", "none"]);
+const GESTURES = new Set(["press", "menu", "drag", "none"]);
 const DONE_KEYS = new Set(["pressed", "screen", "desk", "scale", "selected", "branch", "shows", "moved"]);
 const DESKS = new Set(["explore", "build", "run"]);
 

@@ -25,8 +25,8 @@
   import AddHere from "./AddHere.svelte";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
-  import { walkById } from "./guide/walks.ts";
-  import { WALKED_PREF, withWalked, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
+  import { WALKS, walkById } from "./guide/walks.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -1525,17 +1525,27 @@
   }
   function fromStart(a: StartAction) {
     startOpen = false;
+    // A guided walk (GW3): it opens where it begins, then plays.
+    if ("walk" in a) {
+      const g = walkById(a.walk);
+      if (g) startWalk(g);
+      return;
+    }
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
     chooseDesk(deskFor(desk, (d) => startShows(a, d)));
+    // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
+    // that opens a place's screen enters the Solar System first.
+    const placed = "screen" in a || "world" in a || "desk" in a || "control" in a;
+    const first = placed && !carryOn && built("sol") && viewing?.system !== SOL ? openSol() : Promise.resolve();
     // After the desk's parts are drawn, so a control such as Light is there to press.
-    void tick().then(() => {
+    void first.then(tick).then(() => {
       if ("door" in a) {
         if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
       } else if ("desk" in a) chooseDesk(a.desk);
-      else if ("screen" in a) (toSystem(), go(a.screen));
+      else if ("screen" in a) (scalesOf(SCREENS[a.screen] ?? {}).includes("workshop") ? toWorkshop() : toSystem(), go(a.screen));
       else if ("world" in a) (toWorld(someWorld()), (ws.screen = a.world));
       else if ("dialog" in a) {
         if (a.dialog === "ask" && a.orac) askOrac(a.orac);
@@ -1550,14 +1560,23 @@
   // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
   // its steps on the real app. Finishing or leaving it marks it walked on this device.
   let walking = $state<GuideDoc | null>(null);
+  const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
+  const built = (f: string) => STARTED.has(f);
   const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
   function startWalk(g: GuideDoc) {
     if (!guideShown(g, STARTED)) return;
     walking = null;
     if (g.opens) fromStart(g.opens);
     else startOpen = false;
-    void tick().then(() => (walking = g));
+    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    else void tick().then(() => (walking = g));
   }
+  let walkWaiting = $state<GuideDoc | null>(null);
+  $effect(() => {
+    const g = walkWaiting;
+    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+  });
   function endWalk() {
     if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
     walking = null;
@@ -2043,7 +2062,7 @@
 
 {#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} onopen={fromStart} onfresh={openFresh} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
