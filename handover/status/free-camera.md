@@ -11,7 +11,8 @@ menu, and the picker folded into a tidied place line. A camera, never piloting.
 
 | Package | State |
 |---|---|
-| FC1 framing engine and navigation: one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied place line (design 4.9); sliding keeps the camera | with the builder thread |
+| FC1 framing engine and navigation: one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied place line (design 4.9) with a one-level picker on every crumb and the Postcards picker; sliding keeps the camera | with the builder thread |
+| FC1b postcards are the bookmarks (design 4.10, Alex 30 Nov 01:56): one word on screen, folders, Show in navigation, Manage postcards on the wall, the Run desk's Bookmarks panel folded in; records and ids unchanged so nothing saved breaks | not started; needs FC1; with the lens thread (record) and the postcards and Run desk owners |
 | FC2 record: `look` and `frame` on the camera, old ones read; the 52 match poses as real numbers | not started; agree with the lens thread, which owns the postcard's view record |
 | FC3 lens control and Look around; ladder steps may choose the lens | not started; needs FC1, FC2 and the mock-up |
 | FC4 menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | not started; needs FC1 and the mock-up |
