@@ -436,7 +436,7 @@
   // choice (a screen document elsewhere) stays on Chart.
   const viewed = $derived(viewOptions(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
-  // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Build and Run desks
+  // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Edit and Play desks
   // whatever the lens, and wherever a lens carries the "What the table knows" layer; never through a player lens.
   const pencilOn = $derived(!!known && !through && hudShows(shownView.hud, "known") && (hasLayer(L, "known") || ctx.workspace.desk === "build" || ctx.workspace.desk === "run"));
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" ? "3d" : "2d");

@@ -4,7 +4,7 @@
   system's present age, with the spectral letters under it and the walls where the answer changes kind. Under it, the
   life bar of the held mass with the present age marked. Kinds chips find the mass that is that kind now. Everything
   is read off the kernel's life line (describe_star); letting go writes the star's mass, radius, light and temperature
-  as one change, kept on Build and a try on Explore (TM4).
+  as one change, kept on Edit and a try on Explore (TM4).
 -->
 <script lang="ts">
   import { STAR_KINDS, constant, kindMass, massAt, massPos, readMassStrip, say, starEdits, birthMass, systemAgeYr, yearsToSeconds, type Depth, type Describe, type Json, type StarDescription, type StarKind, type StarSample, type ViewContext } from "../../../ui-contract/src/index.ts";

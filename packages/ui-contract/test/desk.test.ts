@@ -20,7 +20,7 @@ test("the three shipped desks are valid records, in the switch's order, with the
   assert.deepEqual(DESK_WORDS, { explore: "Explore", build: "Edit", run: "Play" });
 });
 
-test("only Build keeps changes today, and each desk opens with its lens (Explore: the device's)", () => {
+test("only Edit keeps changes today, and each desk opens with its lens (Explore: the device's)", () => {
   assert.deepEqual(DESKS.filter(deskKeeps), ["build"]);
   assert.equal(deskDoc("explore").lens, undefined);
   assert.equal(deskDoc("build").lens, "building");
@@ -147,7 +147,7 @@ test("the ruler opens by desk and level (top-level 12.1), and keeps the GM's spa
   assert.equal(keepRulerSpan(Infinity), "whole");
 });
 
-test("a start-sheet verb lands on a desk that has what it opens (TM9c): the desk in front first, else Explore, Build, Run", async () => {
+test("a start-sheet verb lands on a desk that has what it opens (TM9c): the desk in front first, else Explore, Edit, Play", async () => {
   const { deskFor } = await import("../src/desk.ts");
   const { screenOnDesk } = await import("../src/screen.ts");
   const life = { rail: [{ scale: "world", group: "understand", label: "Life", order: 1, desks: ["explore", "build"] }] } as Pick<ScreenDoc, "rail">;

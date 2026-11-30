@@ -39,7 +39,7 @@
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
   const size = $derived(Math.round(Math.min(640, Math.max(160, Number(params.size_px ?? 320)))));
 
-  // Pencil and ink (SV3): on the GM's Build and Run desks a world the table does not know is drawn in pencil, its globe
+  // Pencil and ink (SV3): on the GM's Edit and Play desks a world the table does not know is drawn in pencil, its globe
   // inside a dotted ring (heard of: a thin solid one), as on the charts. Players never see pencil.
   let pen = $state<Pen>("ink");
   $effect(() => {

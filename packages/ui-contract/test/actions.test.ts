@@ -27,7 +27,7 @@ test("Explore offers looking and the table; nothing that changes the universe", 
   ]);
 });
 
-test("Build offers changing, and says why an action cannot be done", () => {
+test("Edit offers changing, and says why an action cannot be done", () => {
   const m = menuFor(tarn, { desk: "build", canCut: false });
   assert.deepEqual(m.items.map((i) => i.id), ["open", "describe", "link", "atlas", "copy", "paste", "add", "cut"]);
   assert.match(m.items.find((i) => i.id === "cut")!.why!, /Only a body added to this campaign/);
@@ -38,7 +38,7 @@ test("Build offers changing, and says why an action cannot be done", () => {
   assert.match(b.items.find((i) => i.id === "add")!.why!, /what-if/);
 });
 
-test("Run offers ships and the table", () => {
+test("Play offers ships and the table", () => {
   const m = menuFor(moon, { desk: "run" });
   assert.deepEqual(m.items.map((i) => i.id), ["open", "describe", "link", "atlas", "send", "voyage", "land"]);
   assert.match(m.items.find((i) => i.id === "send")!.why!, /Share with the players first/);

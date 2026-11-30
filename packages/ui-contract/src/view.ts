@@ -124,7 +124,7 @@ export interface Workspace {
    */
   birth_s?: bigint | null;
   mode: "edit" | "view";
-  /** The GM's desk (Explore, Edit, Play): the "Known to" eyes show on Edit and Run only (SV2). */
+  /** The GM's desk (Explore, Edit, Play): the "Known to" eyes show on Edit and Play only (SV2). */
   desk?: "explore" | "build" | "run";
   /** Players' screens connected now (the share's count): while any are, a reveal is held two seconds (SV2). */
   players_online?: number;
