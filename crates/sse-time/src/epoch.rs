@@ -66,6 +66,12 @@ pub struct TimeSettings {
         skip_serializing_if = "crate::white_dwarf::WhiteDwarfSettings::is_default"
     )]
     pub white_dwarf: crate::white_dwarf::WhiteDwarfSettings,
+    /// B3c: neutron stars (`neutron_star.rs`), the same way.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::neutron_star::NeutronStarSettings::is_default"
+    )]
+    pub neutron_star: crate::neutron_star::NeutronStarSettings,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
 }

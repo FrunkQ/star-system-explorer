@@ -1,5 +1,5 @@
 <!--
-  Add here (V3 gap 2), on the Build desk: put one world (or moon) round the selected body by hand. It offers what
+  Add here (V3 gap 2), on the Edit desk: put one world (or moon) round the selected body by hand. It offers what
   this orbit would make, sampled from formation runs round a star like this one (classes are labels read off the
   results, so there is no list of types to keep in step), plus anything you like, marked impossible. Either goes in
   as one change: one Undo takes it back.

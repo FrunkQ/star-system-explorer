@@ -1,4 +1,4 @@
-// Screens and views of the Run desk and the players' side (track PB, the Switchboard). The shell spreads these lists
+// Screens and views of the Play desk and the players' side (track PB, the Switchboard). The shell spreads these lists
 // into its registry and its screens; everything else about them lives in run/.
 import { mount, unmount } from "svelte";
 import type { ScreenDoc, ViewModule } from "../../../ui-contract/src/index.ts";

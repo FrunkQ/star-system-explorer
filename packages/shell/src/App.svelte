@@ -13,10 +13,10 @@
   import { createShare, type Share } from "./share.svelte.ts";
   import { clearStored, download, fullSave, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
-  import { clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
+  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, checkPackDoc, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
@@ -557,6 +557,27 @@
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
+  // The "this needs" sheet (SP4): what the pack needs that the stack lacks, Explorers' plan for it, and, once fetched
+  // and checked, the packs that go below it.
+  let needSheet = $state<{ plan: NeedsPlan | null; why: string | null; suggests: string[]; busy: boolean; docs: PackDoc[] | null } | null>(null);
+  function stackDocs(): PackDoc[] {
+    const info = session!.stack();
+    return [...info.base, ...(info.campaign ? [info.campaign] : []), ...(info.added as PackDoc[])] as PackDoc[];
+  }
+  async function fetchNeeds() {
+    const o = given;
+    if (!needSheet?.plan || !session || o?.sniffed.kind !== "pack") return;
+    needSheet.busy = true;
+    const r = await fetchPlanned($state.snapshot(needSheet.plan) as NeedsPlan, stackDocs(), timedFetch);
+    if (!r.ok) {
+      needSheet = { ...needSheet, busy: false, why: r.why };
+      return;
+    }
+    const docs = r.packs.map((x) => x.doc);
+    needSheet = { ...needSheet, busy: false, docs, why: null };
+    packCheck = null;
+    packCheck = await previewStack(session, scene, [...(session.stack().added as PackDoc[]), ...docs, o.sniffed.doc as PackDoc], { report: (o.sniffed.doc as PackDoc).id });
+  }
   async function offerFile(name: string, bytes: Uint8Array, from?: ExplorersListing) {
     const text = new TextDecoder().decode(bytes);
     const sniffed = sniffFile(name, text, bytes);
@@ -564,6 +585,7 @@
     offered = null;
     packCheck = null;
     packNote = null;
+    needSheet = null;
     if (sniffed.kind === "v4-campaign") {
       const problems = checkCampaignSave(sniffed.doc, ROOT);
       offered = { save: problems.length ? null : (sniffed.doc as CampaignSave), problems, name };
@@ -571,6 +593,14 @@
     if (sniffed.kind === "pack" && session) {
       const info = session.stack();
       const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
+      if (!bad) {
+        const unmet = unmetNeeds(sniffed.doc as PackDoc, stackDocs());
+        if (unmet.needs.length) {
+          needSheet = { plan: null, why: null, suggests: unmet.suggests.map((n) => n.id), busy: true, docs: null };
+          const r = await askPlan(unmet.needs, timedFetch);
+          needSheet = { ...needSheet, busy: false, ...(r.ok ? { plan: r.plan } : { why: r.why }) };
+        }
+      }
       packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
     }
   }
@@ -606,7 +636,7 @@
       return openMake("import");
     }
     if (k === "pack" && session && packCheck?.ok) {
-      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), o.sniffed.doc as PackDoc]) as PackDoc[]);
+      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), ...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
       packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
     }
   }
@@ -784,7 +814,7 @@
     const st = s?.stack();
     return allLenses(mine, st ? [...st.base, ...st.added] : [], st ? observeOf(st.base)?.setup : undefined, share?.state.plan);
   });
-  // On Run, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
+  // On Play, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
   const lensChoices = $derived(partShows("see-as", desk, "every-lens") ? lenses : tableLenses(lenses));
   const lens = $derived(lensChoices.find((l) => l.id === lensId) ?? lensChoices.find((l) => l.id === deskLensDefault(desk)) ?? lenses.find((l) => l.id === defaultLens(session?.device()?.tier))!);
   $effect(() => {
@@ -818,7 +848,7 @@
     void ws.revision;
     const l = lens;
     const s = session;
-    // Pencil and ink (track SV): on the Build and Run desks the GM's chart always knows what the table knows, so an
+    // Pencil and ink (track SV): on the Edit and Play desks the GM's chart always knows what the table knows, so an
     // unknown body is drawn in pencil whatever the lens; a player lens looks through its own audience.
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
@@ -1004,15 +1034,15 @@
     if (share?.state.link) share.setClock(campaignYr);
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
-  // campaign shifted to another system's present); play and the Run desk's clock set its rate.
+  // campaign shifted to another system's present); play and the Play desk's clock set its rate.
   $effect(() => ws.followClock?.());
   // Physics changes over thousands of years, not hours: scenes re-derive when the viewed time moves by a kyr or more,
   // so stepping and playing through days does not call the kernel's derivations at every frame.
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
-  // The Run desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
+  // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
-  /** The Run desk's clock moved the campaign to this second (whole seconds, TP3b). */
+  /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
   }
@@ -1294,7 +1324,7 @@
     if (i > 0 && railScale !== "system") toScale(PLACE_SCALES[i - 1]!);
   }
   const recentElsewhere = $derived(place ? recent.filter((r) => !samePlace(r, place)) : recent);
-  // Fill the screen (TM9a, three desks design question 11): on the Run desk F leaves the picture alone, full screen when
+  // Fill the screen (TM9a, three desks design question 11): on the Play desk F leaves the picture alone, full screen when
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
@@ -1715,7 +1745,7 @@
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
-  // clipboard; Paste reads one on the Build desk, shows where it would land, and places it as one change (the kernel's
+  // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
   let clipDialog: HTMLDialogElement | undefined = $state();
@@ -1729,7 +1759,7 @@
     return c ? { text: c.text, words: c.words, left: c.left } : null;
   }
   function copiedNote(c: { words: string; left: string[] }) {
-    clipNote = `Copied ${c.words}. Paste it on the Build desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
+    clipNote = `Copied ${c.words}. Paste it on the Edit desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
   }
   async function copyBody() {
     const c = copyText();
@@ -1765,7 +1795,7 @@
     void withdrawBodies(session!, ws, { roots: [a], words: c.words }).then((r) => {
       if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
       ws.select(null);
-      clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+      clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
     });
   }
   function onpaste(e: ClipboardEvent) {
@@ -1791,8 +1821,8 @@
   }
   function pasteText(text: string) {
     const r = readClip(text);
-    if (desk === "explore") return void (clipNote = "Paste works on the Build desk. Press E to switch to Build.");
-    if (desk === "run") return void (clipNote = "On the Run desk only ships and stations from stock can be pasted. Press E to paste on the Build desk.");
+    if (desk === "explore") return void (clipNote = "Paste works on the Edit desk. Press E to switch to Edit.");
+    if (desk === "run") return void (clipNote = "On the Play desk only ships and stations from stock can be pasted. Press E to paste on the Edit desk.");
     if (!r.ok) return void (clipNote = r.why);
     const sel = scene.subjects.find((x) => x.address === ws.selection);
     const primary = primaryOf(scene);
@@ -1913,7 +1943,7 @@
     const r = await withdrawBodies(session, ws, { roots: [a], words: c.words });
     if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
     ws.select(null);
-    clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+    clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
   }
 
   // The menu on any object (V3 gap 38): right-click, or press and hold, on anything carrying `data-address`. Its items
@@ -2151,7 +2181,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <!-- How (2.2): every way of looking at the place in view, in words, built from the screens' own rail entries. On the
-         Run desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
+         Play desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
     {#snippet railNav(inMenu: boolean)}
       <Rail
         {railScale}
@@ -2205,10 +2235,10 @@
       {#if partShows("ruler", desk)}
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
-        <!-- The Run desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
+        <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
         <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
       {/if}
-      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Run only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
+      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
         {#if partShows("ruler", desk) || ws.branch}<span class="whatif" data-branch={ws.branch?.id}>
           {#if ws.branch}
@@ -2357,11 +2387,27 @@
       {:else if given.sniffed.kind === "v3-save"}
         <p class="row"><button type="button" data-bring-v3 onclick={openOpened}>Bring it in</button></p>
       {:else if given.sniffed.kind === "pack"}
+        {#if needSheet}
+          <div class="needs" data-needs>
+            {#if needSheet.busy && !needSheet.plan}<p class="hint">It needs other packs. Asking Explorers where they are…</p>
+            {:else if needSheet.plan}
+              <p data-needs-words><b>{sheetWords((given.sniffed.doc as PackDoc).id, needSheet.plan, session ? stackDocs() : [], bytesWords)}</b>{needSheet.docs ? ". Fetched, and every file matches its listing." : "."}</p>
+              {#if needSheet.plan.packs.length}<ul class="hint">
+                {#each needSheet.plan.packs as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}
+              </ul>{/if}
+              {#each needSheet.plan.missing as m (m.id + m.range)}<p role="alert" data-needs-missing={m.id}>{m.id} {m.range}, needed by {m.neededBy}: {m.why}</p>{/each}
+              {#if needSheet.plan.cut}<p class="hint">The plan stopped at Explorers' limit of 32 packs or 8 levels, so it may not be complete.</p>{/if}
+              {#if !needSheet.docs && needSheet.plan.packs.length}<p class="row"><button type="button" data-needs-fetch disabled={needSheet.busy} onclick={fetchNeeds}>{needSheet.busy ? "Fetching…" : "Fetch them and check"}</button></p>{/if}
+            {/if}
+            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}</p>{/if}
+            {#if needSheet.suggests.length}<p class="hint">It also suggests {needSheet.suggests.join(", ")}; those are not fetched.</p>{/if}
+          </div>
+        {/if}
         {#if !packCheck}<p class="hint">Checking it with the kernel…</p>
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
-          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>Add it to this campaign</button></p>{/if}
+          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
         {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.</p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>
@@ -2594,7 +2640,7 @@
     grid-template-columns: 172px minmax(0, 1fr);
     min-height: 0;
   }
-  /* The Run desk's rail is folded into the view controls: the picture gets the width. */
+  /* The Play desk's rail is folded into the view controls: the picture gets the width. */
   .middle[data-rail-folded] {
     grid-template-columns: minmax(0, 1fr);
   }

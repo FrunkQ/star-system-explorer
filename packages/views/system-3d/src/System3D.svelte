@@ -17,9 +17,9 @@
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import { clockAt, constant, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
@@ -39,6 +39,7 @@
     trueLook = false,
     surfaces = new Map(),
     plumes = new Map(),
+    aurorae = new Map(),
     airs = new Map(),
     umbras = new Map(),
     starColour = "",
@@ -47,6 +48,7 @@
     hud = true,
     star = null,
     band = "visible",
+    glow,
     fields = new Map(),
     pencil,
     reframe = 0,
@@ -77,6 +79,8 @@
     surfaces?: ReadonlyMap<string, TrueTexture>;
     /** True look: each world's plume facts by body id (the kernel's surface record, plumes.ts), when it has any. */
     plumes?: ReadonlyMap<string, PlumeFacts>;
+    /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
+    aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
     airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; sea?: { slope_variance: number; normal_reflectance: number } }>;
     /** True look: the light each body's air bends into its shadow on another (renderer eclipse-read.ts `readUmbras`), by `umbraKey(caster, receiver)`; none, a black umbra. */
@@ -94,6 +98,10 @@
     /** True look: the band it is seen in (rule 12). Visible, X-ray (the star's corona; worlds dark) and Infrared (each
      * body's own heat, mapped grey) are drawn; the others draw Visible and say so. */
     band?: string;
+    /** The whole-body floor (one lens design 3.6, LN2): in a band True has no picture of its own, each body's level, 0
+     * (dark) to 1 (the brightest), from its light in that band as the kernel's light model gives it (ui-contract
+     * whole-body.ts). Absent while it is read: the band is then drawn as Visible and says so. */
+    glow?: ReadonlyMap<string, number>;
     /** Mag (V10e): each world's field facts (read_field) by body id; worlds without are drawn dark and fieldless. */
     fields?: ReadonlyMap<string, FieldReadJson>;
     /** Who knows (track SV, pencil and ink): true for a body the table does not know, drawn in pencil like the
@@ -122,7 +130,7 @@
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
   } = $props();
-  const trueBand = $derived(band === "xray" || band === "infrared" ? band : "visible");
+  const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
   const overlay = $derived(hud);
   // Mag (V10e): the picture gives way to the fields, in 3D and True alike: each world's lines and the wind's bubble.
   const mag = $derived(band === "mag");
@@ -541,6 +549,15 @@
     }
     return st?.t_k && st.radius_m && top.a_m ? { t_k: st.t_k, r_m: st.radius_m, d_m: top.a_m } : null;
   }
+  // Aurorae (aurora.ts): the world's plan under the view's exposure, its star's light at the top of its air as the
+  // point light's strength (3) gives it (hot-glow.ts `daylightFlux`, the renderer's one copy of the light door's sum), so the shells and the lit ground share one exposure; Long lifts faint light.
+  function auroraOf(b: Body3D): AuroraDraw | null {
+    const a = aurorae.get(b.id);
+    const day = daylightOf(b);
+    if (!a || !day) return null;
+    return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, daylightFlux(day));
+  }
+  const auroraNote = $derived(isTrue && trueBand === "visible" && !mag ? shown.filter((b) => aurorae.has(b.id)).map((b) => `${b.name}: ${aurorae.get(b.id)!.plan.note}`).join(" ") : "");
   const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];
   // From a world toward its light, camera-relative (as lightFor gives it).
   function lightOf(b: Body3D): Vec3 {
@@ -576,9 +593,11 @@
         ? "X-rays, in mapped colour: the star's corona on a log scale, brighter over its spots and flares. Worlds give off almost none, so they are dark."
         : trueBand === "infrared"
           ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc (the Light panel's near-infrared recipes paint the flat chart).`
-          : band !== "visible" && band !== "mag"
-            ? "True draws Visible, Infrared and X-ray for now; this band is drawn as Visible."
-            : "",
+          : trueBand === "whole"
+            ? `Each body as one brightness in this band, in mapped grey, from its own light here as the light model gives it (the starlight it reflects and its own glow), spread over its disc, on a log scale ${WHOLE_BODY_DECADES} decades deep from the brightest. A body drawn dark gives off almost none here; nothing is mapped across a disc yet.`
+            : band !== "visible" && band !== "mag"
+              ? "Reading each body's light in this band; drawn as Visible until it is in."
+              : "",
   );
   const magNote = $derived(
     !mag
@@ -795,11 +814,11 @@
             const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
             // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
             // the worlds dark (they give off almost none).
-            const face = isStar && !mag && trueBand !== "infrared" ? faceFor(b, outline) : undefined;
+            const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? faceFor(b, outline) : undefined;
             // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius.
             const radius = face ? outline : drawnR;
             // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-            const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "xray" && !isStar ? 0 : undefined;
+            const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
             // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
             // whatever looks other builders hook in there.
             // Its own heat in Visible (hot-glow.ts) and its plumes (plumes.ts), visible light only.
@@ -807,7 +826,7 @@
             const pf = visible ? plumes.get(b.id) : undefined;
             const toLight = lightOf(b);
             const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}) });
+            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
             const shade = emit === undefined && !isStar ? shadeOf(b) : null;
             return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           });
@@ -1131,6 +1150,7 @@
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
     {#if isTrue && using === "gpu" && ringNote && trueBand === "visible" && !mag}<span data-true-rings={ringed.length} data-true-belts={beltHazes.length}>{ringNote}</span>{/if}
     {#if using === "gpu" && plumeNotes}<span data-true-plumes>{plumeNotes}</span>{/if}
+    {#if isTrue && using === "gpu" && auroraNote}<span data-true-aurorae={shown.filter((b) => aurorae.has(b.id)).length}>{auroraNote}</span>{/if}
     {#if isTrue && using === "gpu" && smallNote && trueBand === "visible" && !mag}<span data-true-small={smallShown.length} data-true-comets={cometLooks.length}>{smallNote}</span>{/if}
     {#if isTrue && bandNote && using === "gpu"}<span data-true-band={trueBand}>{bandNote}</span>{/if}
     {#if mag}<span data-true-band="mag" data-mag-worlds={magShapes.size}>{magNote}</span>{/if}

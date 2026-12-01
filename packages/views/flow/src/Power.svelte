@@ -76,7 +76,7 @@
   {#if !nav}
     <p class="small muted">This craft has no ship record, so it has no power books.</p>
   {:else if record && !fitted}
-    <p class="small muted" data-power-typed>Its drive is typed figures rather than parts, so there are no books to draw. Fit it a power plant and engines on the Build desk and they appear here.</p>
+    <p class="small muted" data-power-typed>Its drive is typed figures rather than parts, so there are no books to draw. Fit it a power plant and engines on the Edit desk and they appear here.</p>
   {:else if books}
     {#if sunlit || (record && loadsOf(record).length)}
       <div class="bar">

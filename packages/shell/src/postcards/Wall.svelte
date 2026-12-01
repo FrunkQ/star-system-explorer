@@ -101,7 +101,7 @@
         {/each}
       </ul>
     {:else}
-      <p class="quiet" data-postcard-none>None yet. On a world's globe, Take photograph then Keep as postcard; or open a bookmark with a camera and make it one.</p>
+      <p class="quiet" data-postcard-none>None yet. On a world's globe, press Take a postcard; or open a bookmark with a camera and make it one.</p>
     {/if}
     {#if visits.list.length}
       <h3>Opened here</h3>

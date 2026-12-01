@@ -1,7 +1,7 @@
 <!--
   The handles row (ED1, editing design sections 1 to 3): a world's six true inputs (a star's two) as one short row of
   figures on the body card. Pressing one opens its strip under the row; one strip at a time; closed it takes no room.
-  On the Build desk the strip moves the value and letting go is one set_value, one Undo; the card then lists what
+  On the Edit desk the strip moves the value and letting go is one set_value, one Undo; the card then lists what
   followed. On Explore the strip is live as a try (three desks TM4): the first change opens a what-if by itself
   (`tryFirst` in edit.ts), the stamp and dashed frame appear, and nothing reaches the campaign unless "Keep it" is
   pressed under the time ruler. Reach it, Could be and the sweep are Build's. A handle with a box in the sheet (Orbit,
@@ -112,7 +112,7 @@
     return [...refs.filter((r) => !here.some((x) => x.label === r.label)), ...here];
   }
 
-  // The sweep behind the strip (ED2, kernel K1): when a world's Orbit or Mass strip opens on the Build desk, the
+  // The sweep behind the strip (ED2, kernel K1): when a world's Orbit or Mass strip opens on the Edit desk, the
   // kernel runs that input over the strip's range on a scratch branch it throws away, and the strip marks where the
   // world stops lasting and where a yes-or-no result it can reach flips ("turns freely from here"). Nothing is
   // written; it runs again only when the value moves.

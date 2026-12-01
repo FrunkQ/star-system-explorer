@@ -4816,6 +4816,22 @@ impl Kernel {
                 seed,
                 limit,
             } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
+            Request::ReadNeutronStar {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                glitches,
+                seed,
+            } => systems::read_neutron_star(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                glitches,
+                seed,
+                self.time.as_ref(),
+            )?,
             Request::ReadWhiteDwarf {
                 mass_msun,
                 z,

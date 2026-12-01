@@ -85,7 +85,7 @@ try {
         assert.match(await view.locator("[data-clock-rate]").innerText(), /clock is stopped, so the picture is still/);
         await gm.waitForTimeout(600);
         assert.equal(await live.getAttribute("data-star-turn"), turn0, "a stopped clock is a still picture");
-        await gm.getByRole("button", { name: "Play", exact: true }).click();
+        await gm.locator('button[aria-label="Play"]').click();
         await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
         assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
         await gm.getByRole("button", { name: "Pause", exact: true }).click();
@@ -93,11 +93,14 @@ try {
         assert.match(await live.innerText(), /glare/, "the glow says what it is");
         assert.match(await live.innerText(), /flare/, "the flares are named");
         await shot(gm, `sg-true-star-${mode}`);
-        // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat.
-        for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"]]) {
+        // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat, and
+        // Radio each body as one brightness from its own light there (LN2's whole-body floor), the line saying so.
+        for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"], ["Radio", "whole"]]) {
           await pick(gm, "Lens", b);
           await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
         }
+        assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
+        await shot(gm, `ln2-gm-true-radio-${mode}`);
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
         await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));

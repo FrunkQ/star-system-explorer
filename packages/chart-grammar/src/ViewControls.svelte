@@ -53,7 +53,7 @@
   });
 </script>
 
-<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-exposure={o.shown.exposure} data-layers={o.layers.map((l) => l.band).join(" ")}>
+<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-layers={o.layers.map((l) => l.band).join(" ")}>
   <div class="field">
     <span class="k" aria-hidden="true">View style</span>
     <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s))} />
@@ -76,6 +76,7 @@
           <Segmented label="HUD" value={o.shown.hud ? "on" : "off"} options={o.huds} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, hud: v === "on" }))} />
         </div>
         <LensSwitch {spec} {choice} {onchange} {limits} onpicked={picked} />
+        {#if o.line && o.shown.style !== "chart"}<p class="hint" data-lens-line data-step={o.step ?? ""}>{o.line}</p>{/if}
         <div class="field">
           <span class="k" aria-hidden="true">Exposure</span>
           <Segmented label="Exposure" value={o.shown.exposure} options={o.exposures} onchange={(e: ViewExposure) => ((open = false), onchange({ ...choice, exposure: e }))} />

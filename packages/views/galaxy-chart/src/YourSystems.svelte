@@ -17,7 +17,7 @@
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
   let listed = $state<CampaignSystem[] | null>(null);
-  // The system whose names are open below its row (the names gallery block: read, and on Build set the scheme).
+  // The system whose names are open below its row (the names gallery block: read, and on Edit set the scheme).
   let naming = $state<string | null>(null);
   let failed = $state<string | null>(null);
   let gen = 0;
@@ -58,7 +58,7 @@
     const mine = own && !rows.some((x) => x.system === own) && seen[own] ? [{ system: own, title: scene.fixture ? scene.title : "This campaign's own system", source: "campaign", position: null, unit: null, subjects: seen[own]!, summary: systemSummary(seen[own]!) }] : [];
     return [...mine, ...rows];
   });
-  // Pencil and ink (SV3): on the GM's Build and Run desks a system the table does not know is drawn in pencil (heard of:
+  // Pencil and ink (SV3): on the GM's Edit and Play desks a system the table does not know is drawn in pencil (heard of:
   // an outline), on the map and in the list. Players never see pencil; Explore draws everything in ink.
   let pens = $state<Record<string, Pen>>({});
   let pgen = 0;

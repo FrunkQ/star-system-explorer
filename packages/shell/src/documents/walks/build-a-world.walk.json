@@ -12,12 +12,12 @@
   "steps": [
     {
       "id": "desk",
-      "caption": "Changes are made on the Build desk. Explore only looks; Build changes the campaign.",
+      "caption": "Changes are made on the Edit desk. Explore only looks; Edit changes the campaign.",
       "target": {
         "within": "[aria-label=\"Desk\"]",
-        "name": "Build"
+        "name": "Edit"
       },
-      "turn": "Your turn: switch to Build.",
+      "turn": "Your turn: switch to Edit.",
       "done": {
         "desk": "build"
       }

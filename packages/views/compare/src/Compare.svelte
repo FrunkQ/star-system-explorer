@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { sayNumber, checkReferences, formatKmLength, itemFromReference, itemFromSubject, layoutLineup, listedTitle, sceneFromResolved, scaleBar, sizeWords, starColour, subjectOf, viewOptions, pictureSpan, rateWords, tooFast, DEFAULT_VIEW, SEEN_ELEVATION, readShapes, type SmallShape, type CompareItem, type Json, type ReferenceDoc, type SceneSubject, type SolDoc, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { sayNumber, checkReferences, formatKmLength, itemFromReference, itemFromSubject, layoutLineup, layoutPortraits, listedTitle, sceneFromResolved, scaleBar, sizeWords, starColour, subjectOf, viewOptions, pictureSpan, rateWords, tooFast, DEFAULT_VIEW, SEEN_ELEVATION, readShapes, type SmallShape, type CompareItem, type Json, type ReferenceDoc, type SceneSubject, type SolDoc, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { HatchDefs, markPattern } from "../../../chart-grammar/src/index.ts";
   import { lineups } from "./lineup.svelte.ts";
   import { COMPARE_CONTROLS } from "./controls.ts";
@@ -44,6 +44,15 @@
   let note = $state("");
   let sorted = $state(false);
   const order = $derived(sorted ? [...items].sort((a, b) => a.radius_km - b.radius_km) : items);
+  // Portraits (PQ1, picture quality plan; Alex 30 Nov, "a gallery mode on the sizes ... see all the close ups
+  // together"): every one of this system's bodies, moons too, then anything else in the lineup, each at one disc size
+  // in a grid, standing still in three-quarter light. The judging tool for every world against its photograph.
+  let portraits = $state(false);
+  let surfaceCount = $state<{ read: number; plain: string[]; of: number } | null>(null);
+  const portraitItems = $derived.by(() => {
+    const all = [...own, ...items.filter((i) => !own.some((o) => o.key === i.key))];
+    return sorted ? all.sort((a, b) => a.radius_km - b.radius_km) : all;
+  });
   // Scale is the view controls' (one set of controls, Alex 23 Nov): Real is one true scale, Readable a log scale.
   const shownView = $derived(viewOptions(COMPARE_CONTROLS, ws.view ?? DEFAULT_VIEW).shown);
   const mode = $derived(shownView.scale === "real" ? "true" : "log");
@@ -159,7 +168,7 @@
   $effect(() => {
     if (!globes) return;
     const sys = scene.system;
-    const subs = scene.subjects.filter((s) => items.some((i) => i.key === s.address));
+    const subs = scene.subjects.filter((s) => (sheet ? portraitItems : items).some((i) => i.key === s.address));
     untrack(() => void readShapes(ctx.session, sys, subs, () => scene.system === sys).then((m) => scene.system === sys && (lumps = m)));
   });
   const reachOf = (f: SmallShape, key: string) => {
@@ -168,6 +177,9 @@
     for (let k = 0; k < p.length; k += 3) m = Math.max(m, Math.hypot(p[k]!, p[k + 1]!, p[k + 2]!));
     return m;
   };
+  const sheet = $derived(portraits && globes && !noGpu);
+  const withLumps = (list: CompareItem[]) => list.map((i) => (lumps.has(i.key) ? { ...i, lump_reach: reachOf(lumps.get(i.key)!, i.key) } : i));
+  const grid = $derived(sheet ? layoutPortraits(withLumps(portraitItems), Math.max(280, w - 8), narrow) : null);
   const laid = $derived(globes ? order.map((i) => (lumps.has(i.key) ? { ...i, lump_reach: reachOf(lumps.get(i.key)!, i.key) } : i)) : order);
   const lineup = $derived(layoutLineup(laid, base - 16, Math.max(280, w - 8), mode, Number(params.limb_ratio ?? 5), narrow ? 64 : 76, globes));
   // Each label (its name and size line) takes the first of three rows where it clears the label before it; a crowded
@@ -239,6 +251,7 @@
       <button type="button" onclick={surprise}>Surprise me</button>
       <span class="sep"></span>
       <button type="button" aria-pressed={sorted} onclick={() => (sorted = !sorted)}>By size</button>
+      {#if look}<button type="button" aria-pressed={portraits} title="Every world of this system at one size, side by side" onclick={() => (portraits = !portraits)}>Portraits</button>{/if}
       <button type="button" onclick={() => ((lineups[key] = starting.map((i) => ({ ...i }))), (note = `Back to ${scene.title}'s own worlds.`))}>Start again</button>
       <button type="button" onclick={() => ((lineups[key] = []), (note = "Cleared."))} disabled={!items.length}>Clear</button>
     </div>
@@ -284,7 +297,21 @@
   {/if}
 
   <div class="stage" bind:clientWidth={w}>
-    {#if !items.length}
+    {#if grid && look}
+      <div class="frame globes" class:space={look === "true"} data-portraits={grid.placed.length}>
+        <Lineup3D {ctx} system={scene.system} placed={grid.placed} width={Math.max(280, w - 8)} height={grid.height} base={0} {look} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} still onsurfaces={(n) => (surfaceCount = n)} onfail={() => (noGpu = true)} />
+        <svg width={Math.max(280, w - 8)} height={grid.height} role="img" aria-label={`Portraits, every body drawn the same size, not to scale: ${grid.placed.map((p) => p.item.label).join(", ")}`}>
+          {#each grid.placed as p (p.item.key)}
+            <g class="disc" data-item={p.item.key} role="button" tabindex="0" aria-label={`${p.item.label}, ${tidy(p.item.radius_km)}`} aria-pressed={ws.selection === p.item.key} onclick={() => pick(p.item)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(p.item))}>
+              <circle class="face" cx={p.x} cy={p.cy} r={p.r} />
+              {#if ws.selection === p.item.key}<circle class="sel" cx={p.x} cy={p.cy} r={p.r + 4} />{/if}
+              <text class="lab" x={p.x} y={(p.below ?? 0) + 14} text-anchor="middle">{p.item.label}</text>
+              <text class="lab sub" x={p.x} y={(p.below ?? 0) + 27} text-anchor="middle">{sizeWords(p.item.radius_km)}</text>
+            </g>
+          {/each}
+        </svg>
+      </div>
+    {:else if !items.length}
       <p class="note empty">Nothing to compare. Add bodies from this system, the campaign or the reference objects.</p>
     {:else}
       <div class="frame" class:globes={look} class:space={look === "true"} class:free={look && shownView.seen === "free"} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
@@ -336,7 +363,10 @@
       </div>
     {/if}
   </div>
-  {#if look}
+  {#if grid}
+    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}> Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length} Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
+  {/if}
+  {#if look && !grid}
     <p class="note turning" data-pace={pace}>
       <button type="button" aria-pressed={pace === "clock"} onclick={() => (pace = pace === "same" ? "clock" : "same")}>On the clock</button>
       {#if pace === "same"}Each body turns once every {SECONDS_PER_TURN} seconds, its own way round and leaning by its own tilt: an aid for comparing, not their real speeds.{:else}On the campaign's clock, {rateWords(ws.clock?.rate ?? 0)}: each body turns at its own real speed{(ws.clock?.rate ?? 0) > 0 ? "" : ", so with the clock stopped they stand still (press play on the ruler to set them turning)"}{fastSpins ? `; ${fastSpins} faster than the screen can show, drawn where ${fastSpins.includes(" and ") ? "they are" : "it is"} at each picture` : ""}.{/if}
@@ -345,7 +375,7 @@
   {/if}
   {#if noGpu && globes}<p class="note" data-no-globes>This device cannot draw the globes, so the lineup is drawn flat.</p>{/if}
   {#if note}<p class="note" role="status">{note}</p>{/if}
-  {#if mode === "true" && lineup.placed.some((p) => p.tiny)}<p class="note" data-hint="tiny">Some bodies are under a pixel beside the largest: try Scale: Readable (a log scale), or remove the largest.</p>{/if}
+  {#if !grid && mode === "true" && lineup.placed.some((p) => p.tiny)}<p class="note" data-hint="tiny">Some bodies are under a pixel beside the largest: try Scale: Readable (a log scale), or remove the largest.</p>{/if}
 
   {#if items.length}
     <table aria-label="Sizes in the lineup">

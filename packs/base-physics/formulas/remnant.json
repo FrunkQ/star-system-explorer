@@ -516,6 +516,520 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.neutron_star_inertia",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "compactness",
+     "letter": "b"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "c": "constants/c"
+   },
+   "models": {
+    "k": {
+     "value": 0.237,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12: the leading factor of their fit"
+    },
+    "c1": {
+     "value": 4.2,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12"
+    },
+    "c4": {
+     "value": 90.0,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Lattimer, J. M. and Schutz, B. F. 2005, Constraining the equation of state with moment of inertia measurements, ApJ 629, 979: I = 0.237 M R² (1 + 4.2 β + 90 β⁴) fits realistic equations of state. https://doi.org/10.1086/431543"
+   ],
+   "shown": "I = 0.237 M R² (1 + 4.2β + 90β⁴),  β = GM/(Rc²)",
+   "equation": {
+    "name": "How hard a neutron star is to spin up or slow down",
+    "formula": "b = G * M / (R * c^2)\nI = k * M * R^2 * (1 + c1 * b + c4 * b^4)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "neutron star's mass"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "neutron star's radius"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "k": {
+      "kind": "model.inertia_factor",
+      "unit": "1",
+      "name": "leading factor"
+     },
+     "c1": {
+      "kind": "model.inertia_linear",
+      "unit": "1",
+      "name": "first-order term"
+     },
+     "c4": {
+      "kind": "model.inertia_quartic",
+      "unit": "1",
+      "name": "fourth-order term"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "b": {
+      "kind": "remnant.compactness",
+      "unit": "1",
+      "name": "compactness GM/(Rc²)"
+     }
+    },
+    "source": {
+     "text": "Lattimer, J. M. and Schutz, B. F. 2005, ApJ 629, 979",
+     "url": "https://doi.org/10.1086/431543",
+     "where": "eq. 12"
+    },
+    "explain": {
+     "curious": "A neutron star packs more than the Sun's mass into a city-sized ball. How much it resists changes to its spin sets how fast its pulses slow.",
+     "science": "For realistic equations of state the moment of inertia follows the compactness closely; the fit is good to a few percent across them. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "M": 2.783773818977271e+30,
+      "R": 12400.0,
+      "I": 1.7952843480011548e+38,
+      "b": 0.1667157301024334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.dipole_spindown",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_period",
+     "letter": "P0"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "period_derivative",
+     "letter": "Pd"
+    },
+    {
+     "port": "spin_down_power",
+     "letter": "E"
+    },
+    {
+     "port": "characteristic_age",
+     "letter": "tau"
+    },
+    {
+     "port": "light_cylinder",
+     "letter": "Rl"
+    }
+   ],
+   "constants": {
+    "c": "constants/c",
+    "mu0": "sheet/mu0"
+   },
+   "positive": [
+    {
+     "port": "birth_period",
+     "says": "birth period"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "moment_of_inertia",
+     "says": "moment of inertia"
+    }
+   ],
+   "references": [
+    "Ostriker, J. P. and Gunn, J. E. 1969, On the nature of pulsars I, ApJ 157, 1395: a spinning magnetic dipole loses its spin as radiation. https://doi.org/10.1086/150160",
+    "Lorimer, D. R. and Kramer, M. 2005, Handbook of Pulsar Astronomy, Cambridge University Press: B = 3.2e19 √(P Ṗ) G, τ = P / 2Ṗ, Ė = 4π² I Ṗ / P³. https://ui.adsabs.harvard.edu/abs/2004hpa..book.....L"
+   ],
+   "shown": "P Ṗ = 32π³ R⁶ B² / (3 μ₀ c³ I),  P(t) = √(P₀² + 2 P Ṗ t)",
+   "equation": {
+    "name": "How a pulsar's spin slows as its magnetic field drags on it",
+    "formula": "K = 32 * pi^3 * R^6 * B^2 / (3 * mu0 * c^3 * I)\nP = sqrt(P0^2 + 2 * K * t)\nPd = K / P\nE = 4 * pi^2 * I * Pd / P^3\ntau = P / (2 * Pd)\nRl = c * P / (2 * pi)",
+    "inputs": {
+     "P0": {
+      "kind": "remnant.birth_period",
+      "unit": "s",
+      "name": "spin period at birth"
+     },
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "t": {
+      "kind": "remnant.age",
+      "unit": "s",
+      "name": "time since birth"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period now"
+     },
+     "Pd": {
+      "kind": "remnant.period_derivative",
+      "unit": "1",
+      "name": "how fast the period grows (s per s)"
+     },
+     "E": {
+      "kind": "remnant.spin_down_power",
+      "unit": "W",
+      "name": "spin energy lost each second"
+     },
+     "tau": {
+      "kind": "remnant.characteristic_age",
+      "unit": "s",
+      "name": "age read off P and Ṗ"
+     },
+     "Rl": {
+      "kind": "remnant.light_cylinder",
+      "unit": "m",
+      "name": "where keeping up with the spin would need light speed"
+     }
+    },
+    "source": {
+     "text": "Lorimer, D. R. and Kramer, M. 2005, Handbook of Pulsar Astronomy",
+     "url": "https://ui.adsabs.harvard.edu/abs/2004hpa..book.....L",
+     "where": "section 3.1"
+    },
+    "explain": {
+     "curious": "A pulsar is a spinning magnet. Its field drags on the space around it, carrying spin energy away, so it slows: fast when young, then ever more gently.",
+     "science": "Magnetic dipole braking with a constant field keeps P Ṗ fixed, so P² grows linearly with age. The characteristic age P/2Ṗ equals the true age only once P has grown well past its birth value. The field is the equatorial surface field of the usual B = 3.2e19 √(PṖ) G convention."
+    },
+    "examples": [
+     {
+      "P0": 0.3,
+      "B": 450000000.0,
+      "R": 12400.0,
+      "I": 1.7e+38,
+      "t": 0.0,
+      "P": 0.3,
+      "Pd": 1.4099098059287864e-13,
+      "E": 3.504581991666289e+28,
+      "tau": 1063897842040.9425,
+      "Rl": 14314035.477710826
+     },
+     {
+      "P0": 0.02,
+      "B": 450000000.0,
+      "R": 12400.0,
+      "I": 1.7e+38,
+      "t": 31557600000.0,
+      "P": 0.05540399066398283,
+      "Pd": 7.634340716427911e-13,
+      "E": 3.0127080938191585e+31,
+      "tau": 36286034853.5153,
+      "Rl": 2643515.626570032
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.death_line",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "death_margin",
+     "letter": "D"
+    }
+   ],
+   "models": {
+    "Bd": {
+     "value": 17000000.0,
+     "grade": "fitted",
+     "source": "Chen and Ruderman 1993: radio emission stops below about B / P² = 0.17e12 G s^-2 (1.7e7 T s^-2), where the polar gap can no longer make pairs"
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Chen, K. and Ruderman, M. 1993, Pulsar death lines and death valley, ApJ 402, 264. https://doi.org/10.1086/172129"
+   ],
+   "shown": "D = B / (P² B_d);  a radio pulsar while D ≥ 1",
+   "equation": {
+    "name": "Whether a neutron star still shines as a radio pulsar",
+    "formula": "D = B / (P^2 * Bd)",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period"
+     },
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "Bd": {
+      "kind": "model.death_line_field",
+      "unit": "T/s2",
+      "name": "field over period squared at the death line"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "remnant.death_margin",
+      "unit": "1",
+      "name": "how far above the death line (1 on it)"
+     }
+    },
+    "source": {
+     "text": "Chen, K. and Ruderman, M. 1993, ApJ 402, 264",
+     "url": "https://doi.org/10.1086/172129",
+     "where": "eq. 9"
+    },
+    "explain": {
+     "curious": "A pulsar's radio beam needs a strong field turning fast enough to tear electron and positron pairs out of the vacuum over its poles. Slow down enough and the beam switches off for good.",
+     "science": "The voltage across the polar gap goes as B / P²; below a critical value no pair cascade starts and the radio pulsar dies. The line's place is uncertain by a factor of a few, a death valley rather than a line. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "P": 0.5,
+      "B": 450000000.0,
+      "D": 105.88235294117646
+     },
+     {
+      "P": 10.0,
+      "B": 100000000.0,
+      "D": 0.058823529411764705
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.pulsar.glitch",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "period_derivative",
+     "letter": "Pd"
+    },
+    {
+     "port": "step_log_mean",
+     "letter": "mu"
+    },
+    {
+     "port": "step_log_spread",
+     "letter": "sg"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "glitch_rate",
+     "letter": "N"
+    },
+    {
+     "port": "mean_step",
+     "letter": "s"
+    }
+   ],
+   "models": {
+    "Gs": {
+     "value": 0.014,
+     "grade": "fitted",
+     "source": "Link, Epstein and Lattimer 1999: glitches give back about 1.4 percent of the spin a young pulsar loses (Vela), the share of the star's moment of inertia held by the crust's superfluid; Lyne et al. 2000 find about 1.7 percent across the population"
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Anderson, P. W. and Itoh, N. 1975, Pulsar glitches and restlessness as a hard superfluidity phenomenon, Nature 256, 25: the superfluid's vortices pin to the crust and let go together. https://doi.org/10.1038/256025a0",
+    "Link, B., Epstein, R. I. and Lattimer, J. M. 1999, Pulsar constraints on neutron star structure and equation of state, PRL 83, 3362: Vela's glitches reverse about 1.4 percent of its spin-down. https://doi.org/10.1103/PhysRevLett.83.3362",
+    "Espinoza, C. M., Lyne, A. G., Stappers, B. W. and Kramer, M. 2011, A study of 315 glitches in the rotation of 102 pulsars, MNRAS 414, 1679: glitch activity grows with the spin-down rate. https://doi.org/10.1111/j.1365-2966.2011.18503.x"
+   ],
+   "shown": "N = G_s Ṗ / (P ⟨Δν/ν⟩),  ⟨Δν/ν⟩ = 10^(μ + σ² ln 10 / 2)",
+   "equation": {
+    "name": "How often a pulsar's spin jumps",
+    "formula": "s = exp(ln(10) * mu + (ln(10) * sg)^2 / 2)\nN = Gs * Pd / (P * s)",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period"
+     },
+     "Pd": {
+      "kind": "remnant.period_derivative",
+      "unit": "1",
+      "name": "how fast the period grows (s per s)"
+     },
+     "mu": {
+      "kind": "remnant.glitch_step_log_mean",
+      "unit": "1",
+      "name": "log10 of the typical jump, as a share of the spin rate"
+     },
+     "sg": {
+      "kind": "remnant.glitch_step_log_spread",
+      "unit": "1",
+      "name": "spread of that log10"
+     },
+     "Gs": {
+      "kind": "model.superfluid_share",
+      "unit": "1",
+      "name": "share of the lost spin the jumps give back"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "remnant.glitch_rate",
+      "unit": "1/s",
+      "name": "jumps per second"
+     },
+     "s": {
+      "kind": "remnant.glitch_mean_step",
+      "unit": "1",
+      "name": "mean jump, as a share of the spin rate"
+     }
+    },
+    "source": {
+     "text": "Link, B., Epstein, R. I. and Lattimer, J. M. 1999, PRL 83, 3362",
+     "url": "https://doi.org/10.1103/PhysRevLett.83.3362",
+     "where": "the glitch activity parameter"
+    },
+    "explain": {
+     "curious": "Inside a neutron star the neutrons flow without friction, so they do not slow down with the crust. Every so often they catch up with a jerk and the pulsar suddenly spins a little faster.",
+     "science": "The crust's superfluid keeps its spin while the crust is braked, then hands angular momentum back in glitches. Over time the jumps give back a fixed share G_s of the spin lost, so the rate is G_s |ν̇| over the mean jump ⟨Δν⟩ = ⟨Δν/ν⟩ / P, with |ν̇| = Ṗ / P². Jump sizes are drawn from a log-normal (mean of a log-normal in the first line). Vela, with jumps of about two parts in a million, glitches about every three years; a pulsar a hundred million years old almost never. Values from memory, unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "P": 0.0893,
+      "Pd": 1.25e-13,
+      "mu": -6.0,
+      "sg": 0.5,
+      "N": 1.0100978650329366e-08,
+      "s": 1.9400956263817792e-06
+     },
+     {
+      "P": 2.0,
+      "Pd": 1e-15,
+      "mu": -6.0,
+      "sg": 0.5,
+      "N": 3.6080695738976503e-12,
+      "s": 1.9400956263817792e-06
+     }
+    ]
+   }
   }
  ]
 }

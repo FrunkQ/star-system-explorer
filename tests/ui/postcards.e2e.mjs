@@ -74,7 +74,6 @@ try {
   assert.ok(kept.lon !== 0 || kept.lat !== 20, `the globe turned: ${JSON.stringify(kept)}`);
   await gm.locator("[data-take-photo]").evaluate((b) => b.click());
   await gm.locator("[data-photo-note]").waitFor({ timeout: 60000 });
-  await gm.locator("[data-keep-postcard]").click();
   assert.match(await gm.locator("[data-kept-postcard]").innerText(), /Kept as the postcard "Earth \(sample\), Body"/);
 
   // The wall shows it; opening it draws the front live from the kept camera.

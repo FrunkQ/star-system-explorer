@@ -193,6 +193,10 @@ export interface Placed {
   r: number;
   /** Drawn at a minimum size because it is under a pixel at this scale. */
   tiny: boolean;
+  /** Portraits (PQ1): the centre's height from the top, px, where the disc does not sit on the one baseline. */
+  cy?: number;
+  /** Portraits: where its labels start, px from the top (under the tallest cell of its row). */
+  below?: number;
 }
 
 export interface Lineup {
@@ -288,6 +292,67 @@ export function layoutLineup(items: readonly CompareItem[], height: number, maxW
   // The limb: its true radius at this scale, its centre left of the view so its edge shows in the band.
   const limb = limbItem ? { item: limbItem, x: limbBand - limbItem.radius_km / kmPerPx, r: limbItem.radius_km / kmPerPx, tiny: false } : null;
   return { placed, limb, km_per_px: kmPerPx, width: x, mode, slot };
+}
+
+export interface Portraits {
+  placed: Placed[];
+  /** Every disc's diameter, px: one size for all. */
+  disc: number;
+  /** Height the grid needs, px. */
+  height: number;
+}
+
+/** The largest canvas side the globes draw, px: WebGPU's default `maxTextureDimension2D`. */
+export const MOST_CANVAS_PX = 8192;
+
+/**
+ * Device pixels per CSS pixel for a canvas of this size: the screen's own (at most 2), lowered so neither side passes
+ * MOST_CANVAS_PX. A tall portrait grid on a sharp screen once went over the limit and drew every globe blank (PQ1).
+ */
+export function canvasScale(width: number, height: number, screen: number): number {
+  return Math.min(2, screen > 0 ? screen : 1, MOST_CANVAS_PX / Math.max(1, width), MOST_CANVAS_PX / Math.max(1, height));
+}
+
+/** Room under each portrait for its name and size line, px. */
+export const PORTRAIT_LABEL_PX = 34;
+
+/**
+ * Portraits (PQ1, picture quality plan): every body drawn at one disc size in a grid, rows left to right, so every
+ * world's close-up can be judged side by side. Not a scale: the view says so. On a desk each disc is `desk` px across
+ * (at least 180); on a narrow screen two to a row. A ringed body's cell takes its rings' width and a lump its long
+ * end's, at the same disc size, so neighbours never overlap.
+ */
+export function layoutPortraits(items: readonly CompareItem[], width: number, narrow: boolean, desk = 180): Portraits {
+  const gap = narrow ? 10 : 16;
+  const disc = narrow ? Math.max(60, Math.floor((width - 3 * gap) / 2)) : Math.max(180, desk);
+  const reach = (i: CompareItem) => Math.max(reachKm(i) / i.radius_km, i.lump_reach ?? 1);
+  const placed: Placed[] = [];
+  let x = gap;
+  let top = gap;
+  let rowH = 0;
+  let row: Placed[] = [];
+  // A row's height: its tallest cell (rings seen tipped reach above and below the disc; a lump its long end).
+  const close = () => {
+    const h = Math.max(disc, ...row.map((p) => 2 * p.r * Math.min(1.6, reach(p.item))));
+    for (const p of row) ((p.cy = top + h / 2), (p.below = top + h));
+    rowH = h + PORTRAIT_LABEL_PX;
+    top += rowH + gap;
+    row = [];
+    x = gap;
+  };
+  for (const item of items) {
+    // A ring system wider than two discs is drawn smaller inside a two-wide cell on a phone, never off the screen.
+    const room = narrow ? width - 2 * gap : Infinity;
+    const r = Math.min(disc / 2, room / (2 * reach(item)));
+    const cw = Math.max(disc, 2 * r * reach(item));
+    if (row.length && x + cw > width - gap + 0.5) close();
+    const p: Placed = { item, x: x + cw / 2, r, tiny: false };
+    row.push(p);
+    placed.push(p);
+    x += cw + gap;
+  }
+  if (row.length) close();
+  return { placed, disc, height: placed.length ? top : 0 };
 }
 
 /** "11.2 × Earth", "0.27 × Earth", "9.7 × Jupiter", "764 × Sun": the most telling yardstick for a radius. */
