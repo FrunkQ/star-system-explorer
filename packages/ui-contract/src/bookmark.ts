@@ -26,6 +26,20 @@ export interface Bookmark {
   /** The exact camera (PC1, postcards design section 3). Absent: the view's fixed "Seen from" framing is used. A
    * bookmark with a pose and a fixed date is a postcard inside its own campaign. */
   pose?: Pose;
+  /**
+   * The card's small kept picture (a data URI, at most STAMP_SIDE across), saved with the campaign so the postcard
+   * wall shows something at once on any device the file is opened on (FC1b; Alex, 1 Dec: "all postcards/photos/
+   * bookmarks ARE saved with their universe file"). Light by rule: the card still draws live from its own numbers, and
+   * a stamp is never the only way to see it.
+   */
+  stamp?: string;
+}
+
+/** The most a kept stamp may be, in characters: a 160 px WebP is a few kilobytes; anything far bigger is not a stamp. */
+export const STAMP_MOST_CHARS = 64_000;
+/** Is this a stamp a save may keep: a small picture as a data URI. */
+export function isStamp(x: unknown): x is string {
+  return typeof x === "string" && x.length <= STAMP_MOST_CHARS && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(x);
 }
 
 /** Where the GM is now, as the shell knows it. */
@@ -79,6 +93,11 @@ export function makeBookmark(list: readonly Bookmark[], at: Whereabouts, what: s
 export function addBookmark(list: readonly Bookmark[], b: Bookmark): Bookmark[] {
   return [...list.filter((x) => x.id !== b.id), b];
 }
+/** The bookmark with its stamp kept (the same list when it already has this one, or the stamp is not one). */
+export function withStamp(list: readonly Bookmark[], id: string, uri: string): Bookmark[] {
+  if (!isStamp(uri) || !list.some((b) => b.id === id && b.stamp !== uri)) return [...list];
+  return list.map((b) => (b.id === id ? { ...b, stamp: uri } : b));
+}
 export function renameBookmark(list: readonly Bookmark[], id: string, name: string): Bookmark[] {
   const n = name.trim();
   return n ? list.map((b) => (b.id === id ? { ...b, name: n } : b)) : [...list];
@@ -129,6 +148,8 @@ export function bookmarksFrom(raw: unknown): Bookmark[] {
     // A malformed camera is dropped, never the bookmark.
     const pose = o.pose === undefined ? null : poseFrom(o.pose);
     if (pose) out[out.length - 1]!.pose = pose;
+    // A stamp that is not a small picture is dropped, never the bookmark.
+    if (isStamp(o.stamp)) out[out.length - 1]!.stamp = o.stamp;
   }
   return out;
 }

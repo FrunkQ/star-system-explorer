@@ -23,7 +23,7 @@
 import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { CELL_DEG, COLS, GRID_D, ROWS, SPLIT, W, mostSteps, type PackedCarry } from "./stirred-pack.ts";
+import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, W, mostSteps, type PackedCarry } from "./stirred-pack.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
 export { packCarry, mostSteps, type PackedCarry } from "./stirred-pack.ts";
@@ -322,8 +322,8 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
       const count = int(cell.z);
       Loop({ start: int(0), end: count, type: "int", condition: "<" }, ({ i }: { i: N }) => {
         const idx = at(textures.list, first.add(i), p.listW).x;
-        const e0 = at(textures.eddies, idx.mul(2));
-        const e1 = at(textures.eddies, idx.mul(2).add(1));
+        const e0 = at(textures.eddies, idx.mul(EDDY_TEXELS));
+        const e1 = at(textures.eddies, idx.mul(EDDY_TEXELS).add(1));
         const born = e1.y;
         const ends = e1.z;
         const alive = day.greaterThanEqual(born).and(day.lessThan(ends)).and(ends.greaterThan(born));
@@ -345,9 +345,25 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
           const sn = length(cross(pp, c));
           const dphi = q.mul(ex).div(r).mul(x.mul(w).sub(dw));
           const ok = sn.greaterThan(1e-12);
-          const u = select(ok, dphi.mul(dot(n, c)).div(sn), float(0));
-          const v = select(ok, dphi.negate().mul(dot(e, c)).div(sn), float(0));
-          out.addAssign(vec4(e.mul(u).add(n.mul(v)), q.negate().mul(ex).mul(w)));
+          // Held by the jets in reach (JB1, stirred-carry.ts `holdFactor`): Ψ times B(φ) = Π (1 − h exp(−z²)).
+          const hLat = at(textures.eddies, idx.mul(EDDY_TEXELS).add(2));
+          const hW = at(textures.eddies, idx.mul(EDDY_TEXELS).add(3));
+          const hH = at(textures.eddies, idx.mul(EDDY_TEXELS).add(4));
+          const z = lat.sub(hLat).div(hW);
+          const g = hH.mul(exp(z.mul(z).negate()));
+          const f = vec4(1, 1, 1, 1).sub(g);
+          const df = g.mul(2).mul(z).div(hW.div(DEG).mul(A));
+          // The product and its slope, one core at a time.
+          const b01 = f.x.mul(f.y);
+          const d01 = df.x.mul(f.y).add(f.x.mul(df.y));
+          const b23 = f.z.mul(f.w);
+          const d23 = df.z.mul(f.w).add(f.z.mul(df.w));
+          const bb = b01.mul(b23);
+          const dbb = d01.mul(b23).add(b01.mul(d23));
+          const psiE = q.negate().mul(ex).mul(w);
+          const u = select(ok, dphi.mul(dot(n, c)).div(sn).mul(bb).sub(psiE.mul(dbb)), float(0));
+          const v = select(ok, dphi.negate().mul(dot(e, c)).div(sn).mul(bb), float(0));
+          out.addAssign(vec4(e.mul(u).add(n.mul(v)), psiE.mul(bb)));
         });
       });
     });

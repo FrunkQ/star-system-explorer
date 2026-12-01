@@ -4,7 +4,7 @@
 // storms and the polar cyclones are all the weather block's, cell by cell; each layer's colour is its condensate's on
 // the master data sheet, read by the caller; a haze's colour is the one the weather op sends. This file only stacks
 // the layers by the adding method (Bohren 1987), as weather.ts does on the Body globe.
-import { readStains } from "./stain-look.ts";
+import { readStains, stainFacts, stainNote } from "./stain-look.ts";
 import CLOUD_ROWS from "./cloud-rows.json" with { type: "json" };
 import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -827,9 +827,12 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const said = [...l.said, ...hazeSaid, ...lagSaid];
     return shell ? { ...l, air: shell, said } : { ...l, said };
   };
-  if (!air.ok) return ground ? withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] }) : groundWhy;
+  // What stains its ground and where the colour comes from, said in True's note (PQ6).
+  const stained = s.ok && !giantDeck ? stainNote("", stainFacts(s.record), stains) : "";
+  const withStains = <T extends AirLook>(l: T): T => (stained ? { ...l, said: [stained, ...l.said] } : l);
+  if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
-  if (ground) return withGas(withAir(ground, air.tiles, colours));
+  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours)));
   // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
   const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
   const gg = seen ? null : await readGiantGas(k, system, body);

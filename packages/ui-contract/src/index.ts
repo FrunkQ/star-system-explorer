@@ -74,7 +74,7 @@ export type { ReferenceIn, ShownReference } from "./reference.ts";
 export { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, broadcastHub, relayHub, multiHub, P2P_PROTOCOL } from "./p2p.ts";
 export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, PlayerRequest, OwnRequest, SealedManifest, ScreenHello } from "./p2p.ts";
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, steerOf, setSteer, drive, driveTo } from "./board.ts";
-export { BOOKMARK_SCHEMA, addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark } from "./bookmark.ts";
+export { BOOKMARK_SCHEMA, addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
 export type { Bookmark, Whereabouts } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
@@ -109,7 +109,7 @@ export { specFromScene, sceneAt, snapshotAt, fateEvents, subjectNames, fmtAge, K
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
 export { checkWorldStack, formatKm, kindPhrase, ladder, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
-export { direction as cubeDirection, faceOf, sampleAt, sampleColour, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, softenGround, SOFT_GROUND_CELLS } from "./globe.ts";
+export { direction as cubeDirection, faceOf, sampleAt, sampleColour, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS } from "./globe.ts";
 export type { SurfaceTile, Globe } from "./globe.ts";
 export { R_EARTH_KM, R_JUPITER_KM, R_SUN_KM, checkReferences, itemFromReference, itemFromSubject, radiusKm, reachKm, starColour, tempFromBV, layoutLineup, layoutPortraits, PORTRAIT_LABEL_PX, canvasScale, sizeWords, scaleBar, formatKmLength } from "./compare.ts";
 export type { ReferenceObject, ReferenceDoc, CompareItem, Placed, Lineup, Portraits, SolDoc } from "./compare.ts";
@@ -233,8 +233,8 @@ export * from "./namescarried.ts";
 export * from "./rollrecords.ts";
 export { reachIt, resolveWith, resultFrom, surfaceKelvin } from "./reach.ts";
 export type { ReachAsk, Reached } from "./reach.ts";
-export { airKindEdits, airKinds, airMix, formulaOf, gasesToAdd, gasNames, mixEdits, MIX_FIELD, retrade, substanceNames, TRACE } from "./air.ts";
-export type { AirKind, MixGas } from "./air.ts";
+export { airClip, airKindEdits, airKinds, airLevels, airMix, airNeeds, condensesBelow, emissionK, formulaOf, gasesToAdd, gasNames, isGasPhase, mixEdits, MIX_FIELD, needWords, ONE_BAR_PA, pasteEdits, readAirClip, retrade, substanceNames, TOP_PA, TRACE } from "./air.ts";
+export type { AirClip, AirKind, AirLevel, AirNeed, AirPlace, MixGas, PhaseOf } from "./air.ts";
 export { readSheet, readTable, sheetRows, spreadPaste } from "./sheet-entry.ts";
 export type { SheetBody, SheetRead, SheetRow, TableRead } from "./sheet-entry.ts";
 export { COULD_BE, couldBeNow, recipeFor } from "./could-be.ts";
@@ -264,3 +264,5 @@ export { clips, eraOf, flownBy, PART_USES, paletteByEra, paletteByUse, partWarni
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
+export * from "./framing.ts";
+export * from "./trail.ts";

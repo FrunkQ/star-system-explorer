@@ -47,14 +47,18 @@ try {
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   const line = gm.locator(".place");
   assert.equal(await at(gm), "system");
-  assert.deepEqual(await line.locator("[data-place-step]").evaluateAll((b) => b.map((x) => x.title)), ["Up to Cosmic web", "Up to Galaxies nearby", "Up to Galaxy (Esc)"]);
+  assert.deepEqual(await line.locator("[data-place-step]").evaluateAll((b) => b.map((x) => x.title)), ["Up to Cosmic web", "Up to Galaxies nearby", "Up to Whole galaxy", "Up to Local galaxy (Esc)"]);
   assert.equal(await line.locator("h1").innerText(), "Kestrel");
 
-  // Down to a world from the list beside the name.
+  // Find a world: the pick selects it and frames it where the GM is (FC1, design 4.8), and the trail on the line goes
+  // down to it; the rail's world door then goes to the world itself.
   const below = (await pop(gm)).locator(".tree [data-pick]").nth(2);
   const tarn = await below.getAttribute("data-pick");
   const tarnName = (await below.locator(".name").innerText()).trim();
   await below.click();
+  await line.locator(`[data-crumb="${tarn}"]`).waitFor({ timeout: 20000 });
+  assert.equal(await at(gm), "system", "a pick frames where the GM is");
+  await gm.locator('.rail [data-go="world"]').click();
   await until(gm, "world");
   assert.equal((await line.locator("h1").innerText()).trim(), tarnName);
   assert.equal(new URL(gm.url()).hash, `#chart/world//${encodeURIComponent(tarn)}`);
@@ -66,7 +70,7 @@ try {
   // The galaxy chart says which galaxy is in view: its name is the place, and its key is in the link.
   await gm.waitForFunction(() => location.hash === "#chart/galaxy//home", null, { timeout: 20000 });
   assert.equal((await line.locator("h1").innerText()).trim(), "Our galaxy");
-  assert.deepEqual((await line.locator("[data-place-step].below").allInnerTexts()).map((s) => s.trim()), ["Kestrel", tarnName]);
+  assert.deepEqual((await line.locator("[data-place-step].below").allInnerTexts()).map((s) => s.trim()), ["Local galaxy", "Kestrel", tarnName]);
   assert.match(await gm.locator('.rail [data-go="back"]').innerText(), new RegExp(`Back to ${tarnName}`));
   // The galaxy's picker holds the campaign's systems, the levels above, and recent places.
   const down = await pop(gm);
@@ -74,6 +78,17 @@ try {
   assert.deepEqual(await down.locator('.above [data-pick]').evaluateAll((b) => b.map((x) => x.dataset.pick)), ["up:cluster", "up:web"], "the level above comes first");
   assert.ok((await down.locator('[data-pick^="recent:"]').allInnerTexts()).some((t) => t.trim().startsWith(`${tarnName} · Kestrel`)), "the world is a recent place");
   await shot(gm, "u24-galaxy-trail");
+  await gm.keyboard.press("Escape");
+
+  // The Local galaxy (Alex, 1 Dec): a step between the whole galaxy and the system, on the galaxy's Your systems screen
+  // until the Local stars rung lands; the whole galaxy's step goes back to its chart.
+  await line.locator('[data-place-step="local"]').click();
+  await gm.waitForFunction(() => location.hash === "#chart/galaxy//home~systems", null, { timeout: 20000 });
+  await gm.locator(".ys").waitFor({ timeout: 30000 });
+  assert.equal((await line.locator("h1[data-local-galaxy]").innerText()).trim(), "Local galaxy");
+  await line.locator('[data-place-step="galaxy"]').click();
+  await gm.waitForFunction(() => location.hash === "#chart/galaxy//home", null, { timeout: 20000 });
+  await gm.locator(".gal").waitFor({ timeout: 30000 });
   await gm.keyboard.press("Escape");
   await down.waitFor({ state: "detached" });
 

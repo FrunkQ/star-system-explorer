@@ -100,7 +100,11 @@ pub fn column(
     let mut levels = vec![];
     if p.circ.regime != "airless" {
         for (i, l) in cell.layers.iter().enumerate().rev() {
-            let (lo, hi) = bounds[i];
+            // A giant may carry more decks than the three height bands (P1): those beyond read their own heights.
+            let (lo, hi) = bounds
+                .get(i)
+                .copied()
+                .unwrap_or((l.base_m / 1000.0, l.top_m / 1000.0));
             let mid_t = c.t_surface_k - lapse * 1000.0 * 0.5 * (lo + hi);
             let wind = m::sqrt(l.wind_m_s[0] * l.wind_m_s[0] + l.wind_m_s[1] * l.wind_m_s[1]);
             let icing =
@@ -157,7 +161,7 @@ pub fn column(
                 line.push_str(n);
             }
             levels.push(ColumnLevel {
-                layer: LAYERS[i].into(),
+                layer: LAYERS.get(i).copied().unwrap_or("high").into(),
                 from_km: lo,
                 to_km: hi,
                 cloud_cover: l.cloud_cover,
