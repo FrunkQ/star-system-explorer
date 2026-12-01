@@ -397,7 +397,7 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
             .find(|a| a.kind == "chromophore")
             .cloned()
             .expect("chromophore");
-        (a, cell.layers[2].particle_radius_um)
+        (a, cell.layers.last().unwrap().particle_radius_um)
     };
     let (z, rz) = read(at(0.5)); // zone centre (band 0 from the equator)
     let (b, _) = read(at(1.5)); // belt centre (band 1)
@@ -410,7 +410,7 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
         );
         assert!((0.12..=0.29).contains(&a.particle_radius_um));
     }
-    assert_eq!(l.layers[2], ch.above);
+    assert_eq!(l.layers.last(), Some(&ch.above));
     assert_eq!(rz, 1.0, "ammonia ice deck radius");
     // Ice giants have no ammonia top deck, so no chromophore.
     let n = fixture("Neptune");
@@ -456,9 +456,9 @@ fn cells_show_belts_zones_and_storms() {
     };
     let z = giant_cell(&gs, &c, &p, zone, quiet(zone));
     let b = giant_cell(&gs, &c, &p, belt, quiet(belt));
-    assert!(z.layers[2].optical_depth > b.layers[2].optical_depth);
-    assert!(z.layers[2].cloud_cover > b.layers[2].cloud_cover);
-    assert_eq!(z.layers[2].condensate, "ammonia ice");
+    assert!(z.layers.last().unwrap().optical_depth > b.layers.last().unwrap().optical_depth);
+    assert!(z.layers.last().unwrap().cloud_cover > b.layers.last().unwrap().cloud_cover);
+    assert_eq!(z.layers.last().unwrap().condensate, "ammonia ice");
     // An oval brightens its centre.
     let ov = p
         .systems
@@ -467,7 +467,7 @@ fn cells_show_belts_zones_and_storms() {
         .expect("an oval");
     let at = giant_cell(&gs, &c, &p, ov.lat_deg, ov.lon_deg);
     let away = giant_cell(&gs, &c, &p, ov.lat_deg, quiet(ov.lat_deg));
-    assert!(at.layers[2].optical_depth > away.layers[2].optical_depth);
+    assert!(at.layers.last().unwrap().optical_depth > away.layers.last().unwrap().optical_depth);
     // A dark spot darkens its centre.
     let n = fixture("Neptune");
     let pn = (0..40)
@@ -485,8 +485,10 @@ fn cells_show_belts_zones_and_storms() {
     let ds = pn.systems.iter().find(|s| s.kind == "dark-spot").unwrap();
     let at = giant_cell(&gs, &n, &pn, ds.lat_deg, ds.lon_deg);
     let away = giant_cell(&gs, &n, &pn, ds.lat_deg, wrap(ds.lon_deg + 180.0));
-    assert!(at.layers[2].optical_depth < 0.5 * away.layers[2].optical_depth);
-    assert_eq!(at.layers[2].condensate, "methane ice");
+    assert!(
+        at.layers.last().unwrap().optical_depth < 0.5 * away.layers.last().unwrap().optical_depth
+    );
+    assert_eq!(at.layers.last().unwrap().condensate, "methane ice");
     // Saturn: the jet follows the hexagon, so the wind at a vertex and at a
     // side's midpoint on the jet circle differ.
     let s = fixture("Saturn");
@@ -495,7 +497,7 @@ fn cells_show_belts_zones_and_storms() {
     let lat = ps.layout.polar_jet_lat_deg;
     let vertex = giant_cell(&gs, &s, &ps, lat, q.orient_lon_deg);
     let side = giant_cell(&gs, &s, &ps, lat, wrap(q.orient_lon_deg + 30.0));
-    assert!(vertex.layers[2].wind_m_s[0] > side.layers[2].wind_m_s[0]);
+    assert!(vertex.layers.last().unwrap().wind_m_s[0] > side.layers.last().unwrap().wind_m_s[0]);
 }
 
 #[test]
@@ -507,7 +509,7 @@ fn tiles_are_deterministic() {
         let b = giant_tile(&gs, &f.conditions, Date { day: 1234.5 }, key, 6);
         assert_eq!(a, b);
         assert_eq!(a.cells.len(), 36);
-        assert!(a.cells.iter().all(|x| x.layers.len() == LAYERS.len()
+        assert!(a.cells.iter().all(|x| !x.layers.is_empty()
             && x.layers
                 .iter()
                 .all(|y| (0.0..=1.0).contains(&y.cloud_cover))));
@@ -560,38 +562,238 @@ fn golden_weather_giants() {
 #[test]
 fn deck_bases_sit_where_their_vapour_saturates() {
     let gs = base_settings();
-    let cs = crate::scenario::settings().climate;
-    let dh = gs.clouds.heights.as_ref().unwrap();
     for f in fixtures() {
         let c = &f.conditions;
         let l = layout(&gs, c);
-        let p = deck_base_bar(dh, &cs, c, &l.layers);
-        assert!(p[0] > p[1] && p[1] > p[2], "{}: {p:?}", c.label);
+        assert!(!l.decks.is_empty(), "{}", c.label);
+        assert!(
+            l.decks.iter().all(|d| d.from_mix),
+            "{}: {:?}",
+            c.label,
+            l.layers
+        );
+        assert!(
+            l.decks.windows(2).all(|w| w[0].base_bar > w[1].base_bar),
+            "{}: {:?}",
+            c.label,
+            l.decks.iter().map(|d| d.base_bar).collect::<Vec<_>>()
+        );
     }
-    // Ice giants' methane cloud near 1.2 to 1.5 bar, Saturn's ammonia near
-    // 1.5 (deeper than Jupiter's: colder at 1 bar, less ammonia).
-    for (w, lo, hi) in [
-        ("Saturn", 1.2, 2.0),
-        ("Uranus", 1.0, 1.6),
-        ("Neptune", 1.1, 1.8),
+    // Ice giants' methane cloud near 1.2 to 1.5 bar, Saturn's ammonia near 1.5 (deeper than Jupiter's: colder
+    // at 1 bar, less ammonia).
+    for (w, top, lo, hi) in [
+        ("Saturn", "ammonia ice", 1.2, 2.0),
+        ("Uranus", "methane ice", 1.0, 1.8),
+        ("Neptune", "methane ice", 1.1, 1.8),
     ] {
-        let c = fixture(w);
-        let p = deck_base_bar(dh, &cs, &c, &layout(&gs, &c).layers);
-        assert!((lo..hi).contains(&p[2]), "{w}: {}", p[2]);
+        let l = layout(&gs, &fixture(w));
+        let d = l.decks.last().unwrap();
+        assert_eq!(d.condensate, top, "{w}");
+        assert!((lo..hi).contains(&d.base_bar), "{w}: {}", d.base_bar);
     }
-    // Jupiter's ammonia cloud base near 0.7 bar (Braude et al. 2020: no
-    // deeper than 0.7 ± 0.1 bar outside the Great Red Spot).
+    // Jupiter: liquid water deepest (Juno's water, near 5 to 7 bar), ammonium hydrosulphide from its ammonia and
+    // hydrogen sulphide near 2 bar, the ammonia ice on top near 0.7 bar (Braude et al. 2020: no deeper than 0.7 ±
+    // 0.1 bar outside the Great Red Spot).
     let c = fixture("Jupiter");
     let l = layout(&gs, &c);
-    let p = deck_base_bar(dh, &cs, &c, &l.layers);
-    assert_eq!(l.layers[2], "ammonia ice");
-    assert!((0.5..0.9).contains(&p[2]), "{}", p[2]);
+    assert_eq!(l.layers, ["water", "ammonium hydrosulfide", "ammonia ice"]);
+    let p: Vec<f64> = l.decks.iter().map(|d| d.base_bar).collect();
+    assert!((4.0..9.0).contains(&p[0]), "{p:?}");
+    assert!((1.5..3.5).contains(&p[1]), "{p:?}");
+    assert!((0.5..0.9).contains(&p[2]), "{p:?}");
     // Heights rise with the decks and the cell carries them.
     let gp = prepare(&gs, &c, Date { day: 0.0 });
     let mut cell = giant_cell(&gs, &c, &gp, 10.0, 0.0);
-    set_heights(&gs, &cs, &c, &l, &mut cell);
-    assert!(cell.layers[2].base_m > cell.layers[1].base_m);
-    assert!(cell.layers[2].top_m > cell.layers[2].base_m);
+    set_heights(&gs, &c, &l, &mut cell);
+    assert!(cell.layers.last().unwrap().base_m > cell.layers[1].base_m);
+    assert!(cell.layers.last().unwrap().top_m > cell.layers.last().unwrap().base_m);
+}
+
+/// A Jovian air at 1 bar temperature T, sending out the heat a giant that warm sends (T at 1 bar about 1.33 T_eff,
+/// as Jupiter's 165 K against 124 K), and no sunlight: SSE3's lab rows' world.
+fn jovian(t: f64, ch4: f64, nh3: f64, h2s: f64) -> Conditions {
+    let mut c = fixture("Jupiter");
+    c.t_surface_k = t;
+    c.flux_w_m2 = 0.0;
+    c.internal_flux_w_m2 = sse_core::sheet::SIGMA_SB * m::pow(t / 1.33, 4.0);
+    c.gases = [
+        ("h2", 0.86),
+        ("he", 0.136),
+        ("ch4", ch4),
+        ("nh3", nh3),
+        ("h2s", h2s),
+    ]
+    .into_iter()
+    .map(|(g, x)| (g.to_string(), x))
+    .collect();
+    c
+}
+
+#[test]
+fn one_jovian_air_cooled_makes_its_decks_in_order() {
+    // SSE3's lab row (handover/design/SSE4-v3-gaps.md item 36a): CH4 0.3%, NH3 0.026%, H2S 0.008% at 220, 190,
+    // 165, 134, 110 and 80 K. Ammonium hydrosulphide appears first and deepest, then ammonia ice, then methane.
+    let gs = base_settings();
+    let rows: Vec<(f64, Vec<String>)> = [220.0, 190.0, 165.0, 134.0, 110.0, 80.0]
+        .into_iter()
+        .map(|t| (t, layout(&gs, &jovian(t, 0.003, 0.00026, 0.00008)).layers))
+        .collect();
+    let first = |name: &str| rows.iter().position(|(_, l)| l.iter().any(|x| x == name));
+    let (Some(a), Some(b), Some(c)) = (
+        first("ammonium hydrosulfide"),
+        first("ammonia ice"),
+        first("methane ice"),
+    ) else {
+        panic!("{rows:?}");
+    };
+    assert!(a <= b && b < c, "{rows:?}");
+    for (t, l) in &rows {
+        // Once formed, each stays, in the same order from the bottom.
+        let at = |n: &str| l.iter().position(|x| x == n);
+        if let (Some(x), Some(y)) = (at("ammonium hydrosulfide"), at("ammonia ice")) {
+            assert!(x < y, "{t} K: {l:?}");
+        }
+        if let (Some(x), Some(y)) = (at("ammonia ice"), at("methane ice")) {
+            assert!(x < y, "{t} K: {l:?}");
+        }
+        // Less hydrogen sulphide than ammonia: the solid uses it all up, so no hydrogen sulphide ice.
+        assert!(at("hydrogen sulfide ice").is_none(), "{t} K: {l:?}");
+    }
+}
+
+#[test]
+fn saturn_has_no_methane_deck_and_uranus_does() {
+    // SSE3's "where methane switches on" row: the skin temperature above Saturn's clouds is too warm for methane
+    // snow; Uranus's air is cold enough at 1 bar already.
+    let gs = base_settings();
+    assert!(
+        !layout(&gs, &fixture("Saturn"))
+            .layers
+            .iter()
+            .any(|x| x == "methane ice"),
+        "{:?}",
+        layout(&gs, &fixture("Saturn")).layers
+    );
+    assert_eq!(
+        layout(&gs, &fixture("Uranus")).layers.last().unwrap(),
+        "methane ice"
+    );
+    // Absolute: Saturn's profile stops cooling near 80 K (its skin), not the 69 K a dry adiabat to 0.1 bar gives.
+    let prof = Profile::of(&gs, &fixture("Saturn"));
+    let skin = prof.skin_k.unwrap();
+    assert!((76.0..84.0).contains(&skin), "{skin}");
+}
+
+#[test]
+fn more_methane_sinks_the_ice_giant_deck_under_more_methane() {
+    // SSE3's "ice giants by methane" row, 0.5% to 8% at 76 K: Uranus pale to Neptune deep blue. The colour is P2's;
+    // what the decks owe it is a methane deck whose base sinks, with more methane gas above its top, as methane
+    // rises.
+    let gs = base_settings();
+    let mut last = (0.0, 0.0);
+    for x in [0.005, 0.01, 0.02, 0.04, 0.08] {
+        let mut c = fixture("Uranus");
+        c.gases.insert("ch4".into(), x);
+        let l = layout(&gs, &c);
+        let d = l.decks.last().unwrap();
+        // Liquid droplets once the base sinks below methane's triple point (90.7 K).
+        assert!(d.condensate.starts_with("methane"), "{}", d.condensate);
+        let above = x * d.top_bar;
+        assert!(
+            d.base_bar > last.0 && above > last.1,
+            "{x}: {} {above}",
+            d.base_bar
+        );
+        last = (d.base_bar, above);
+    }
+}
+
+#[test]
+fn sulphur_rich_air_freezes_hydrogen_sulphide_instead_of_ammonia() {
+    // More hydrogen sulphide than ammonia (an ice giant's S/N above 1): the solid takes all the ammonia, the rest
+    // of the hydrogen sulphide freezes on top (Douçot et al. 2026; Irwin et al. 2018 see H2S above Uranus's cloud).
+    let gs = base_settings();
+    let l = layout(&gs, &jovian(110.0, 0.0, 0.0001, 0.0004));
+    assert!(
+        l.layers.iter().any(|x| x == "hydrogen sulfide ice"),
+        "{:?}",
+        l.layers
+    );
+    assert!(
+        !l.layers.iter().any(|x| x == "ammonia ice"),
+        "{:?}",
+        l.layers
+    );
+    let a = l
+        .layers
+        .iter()
+        .position(|x| x == "ammonium hydrosulfide")
+        .unwrap();
+    let h = l
+        .layers
+        .iter()
+        .position(|x| x == "hydrogen sulfide ice")
+        .unwrap();
+    assert!(a < h, "{:?}", l.layers);
+}
+
+#[test]
+fn a_new_gas_on_the_sheet_makes_its_own_cloud_with_no_code() {
+    let mut gs = base_settings();
+    let mut k = gs
+        .condensables
+        .iter()
+        .find(|k| k.id == "nh3")
+        .unwrap()
+        .clone();
+    k.id = "tst".into();
+    k.name = "testium".into();
+    k.gases = vec!["tst".into()];
+    if let Some(v) = k.vapour.as_mut() {
+        v.gas = "tst".into();
+        v.name = "testium".into();
+    }
+    gs.condensables.push(k);
+    let mut c = fixture("Saturn");
+    c.gases.insert("tst".into(), 0.001);
+    let l = layout(&gs, &c);
+    assert!(
+        l.layers.iter().any(|x| x == "testium ice"),
+        "{:?}",
+        l.layers
+    );
+}
+
+#[test]
+fn a_hot_giant_with_nothing_that_condenses_takes_the_table() {
+    let gs = base_settings();
+    let mut c = jovian(1200.0, 0.003, 0.00026, 0.00008);
+    c.gases.insert("h2o".into(), 0.0025);
+    let l = layout(&gs, &c);
+    assert!(l.decks.iter().all(|d| !d.from_mix));
+    assert_eq!(l.layers, ["iron", "silicate", "silicate"]);
+    assert!(l.why.iter().any(|w| w.contains("temperature table")));
+}
+
+#[test]
+fn the_cloud_held_answers_the_air() {
+    // Twice the ammonia, twice the cloud's column at about the same particles; zones hold more than belts.
+    let gs = base_settings();
+    let c = fixture("Jupiter");
+    let mut c2 = c.clone();
+    c2.gases.insert("nh3".into(), 2.0 * c.gases["nh3"]);
+    let top = |c: &Conditions| layout(&gs, c).decks.last().unwrap().clone();
+    let (a, b) = (top(&c), top(&c2));
+    assert!(
+        b.column_kg_m2 > 1.8 * a.column_kg_m2,
+        "{} {}",
+        a.column_kg_m2,
+        b.column_kg_m2
+    );
+    // Absolute: Jupiter's ammonia cloud holds of order a kilogram a square metre in particles of tens of µm
+    // (Ackerman and Marley 2001 find r_eff 13 to 35 µm and 50 g/m² for a tenth of this ammonia).
+    assert!((0.1..5.0).contains(&a.column_kg_m2), "{}", a.column_kg_m2);
+    assert!((5.0..80.0).contains(&a.particle_um), "{}", a.particle_um);
 }
 
 #[test]
@@ -669,8 +871,12 @@ fn an_oval_is_longer_along_the_wind() {
     let mut bare = p.clone();
     bare.systems.clear();
     let gain = |x: &Cell| {
-        x.layers[2].optical_depth
-            - giant_cell(&gs, &c, &bare, x.lat_deg, x.lon_deg).layers[2].optical_depth
+        x.layers.last().unwrap().optical_depth
+            - giant_cell(&gs, &c, &bare, x.lat_deg, x.lon_deg)
+                .layers
+                .last()
+                .unwrap()
+                .optical_depth
     };
     assert!(
         (gain(&east) - gain(&north)).abs() < 0.02,
@@ -710,7 +916,10 @@ fn a_backwards_spinner_mirrors_its_winds_and_vortices() {
     let lat = s.lat_deg - 0.3 * (0.5 * s.size_km) * 1000.0 / fwd.radius_m * 180.0 / m::PI;
     let cf = giant_cell(&gs, &fwd, &pf, lat, s.lon_deg);
     let cb = giant_cell(&gs, &back, &pb, lat, s.lon_deg);
-    let (wf, wb) = (cf.layers[2].wind_m_s[0], cb.layers[2].wind_m_s[0]);
+    let (wf, wb) = (
+        cf.layers.last().unwrap().wind_m_s[0],
+        cb.layers.last().unwrap().wind_m_s[0],
+    );
     assert!(wf * wb < 0.0, "{wf} vs {wb}");
 }
 
@@ -727,7 +936,10 @@ fn a_patch_reads_the_same_cells_closer() {
     for k in [0usize, 100, 300, 575] {
         let x = &pt.cells[k];
         let want = giant_cell(&gs, &c, &p, x.lat_deg, x.lon_deg);
-        assert_eq!(x.layers[2].optical_depth, want.layers[2].optical_depth);
+        assert_eq!(
+            x.layers.last().unwrap().optical_depth,
+            want.layers.last().unwrap().optical_depth
+        );
     }
     // The hexagon: cells inside its edge have the thinner high deck, cells just outside the thicker one, on a vertex
     // ray and a mid-side ray alike, though the edge sits nearer the pole along the mid-side ray.
@@ -759,7 +971,13 @@ fn div_and_curl(
     let d = m::PI / 180.0;
     let a = c.radius_m;
     let h = 1e-3;
-    let w = |lat: f64, lon: f64| giant_cell(gs, c, p, lat, lon).layers[2].wind_m_s;
+    let w = |lat: f64, lon: f64| {
+        giant_cell(gs, c, p, lat, lon)
+            .layers
+            .last()
+            .unwrap()
+            .wind_m_s
+    };
     let (mut div, mut curl) = (0.0f64, 0.0f64);
     for i in 0..9 {
         for j in 0..9 {
@@ -816,7 +1034,11 @@ fn ws1_the_hexagons_wind_runs_along_its_sides() {
     let lon = q.orient_lon_deg + 15.0;
     let r = polygon_edge_km(r_jet, 6, q.orient_lon_deg, lon);
     let lat = 90.0 - r / (c.radius_m / 1000.0) / d;
-    let wind = giant_cell(&gs, &c, &p, lat, lon).layers[2].wind_m_s;
+    let wind = giant_cell(&gs, &c, &p, lat, lon)
+        .layers
+        .last()
+        .unwrap()
+        .wind_m_s;
     let v1 = [m::cos(q.orient_lon_deg * d), m::sin(q.orient_lon_deg * d)];
     let v2 = [
         m::cos((q.orient_lon_deg + 60.0) * d),
