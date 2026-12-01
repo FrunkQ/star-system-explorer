@@ -95,6 +95,7 @@ Each term is a block. It reads the world's state at a date and returns a rate fo
 | Captured gas | formation's `gas` for the world, protosolar mix from the sheet | any world that grew in the disc's gas |
 | Magma ocean | `sse.atmosphere.outgassed_mix` (exists), widened to nitrogen and sulphur [O1], [O2] | every rocky world at birth |
 | Volcanoes | lava erupted (the heat history's `melt_erupted`) × the gas the melt carries × the share that comes out at the surface pressure, split by redox with the same block | any world still melting; this is what receives HF7's water |
+| Great eruptions | the same lava, delivered in bursts: a stream of dated eruptions whose sizes add up to the heat history's `melt_erupted` (section 6.4) | worlds that still melt; they are the short spikes of carbon dioxide and sulphur |
 | Decay gases | argon-40 from potassium-40 and helium-4 from uranium and thorium (the radiogenic blocks), released as the mantle is processed | everywhere, slowly; it is why old rocky worlds have argon |
 | Impacts | the impact stream's mass × the volatile share of that kind of body | young systems, dusty systems |
 | Sunlight on water | water broken by ultraviolet: the hydrogen leaves by the escape term below and the oxygen stays | worlds that lose a sea [W1] |
@@ -190,6 +191,8 @@ The time design rules that a measured state is the fact and is never marched for
 
 A megastructure's gas plant, a GM's "a comet hits here", an eruption: each is a dated source. A dated source puts a checkpoint at its start and a short run of finer points sized by its own time (the store over its rate). The grid then still depends only on the world and what is attached to it, never on the date asked for, so the two standing tests hold. Impacts are a stream and are read per step as the time design sets out.
 
+**Great eruptions (added 1 Dec 2026, after Alex's question at 13:23 UTC).** Alex asked whether Earth would show high carbon dioxide events and high oxygen stages. The stages come from the march as designed: the steady terms and the life terms give the slow rises and falls. The events do not, as first written. The volcano term follows the heat history's lava on steps of up to 20 Myr, and the carbon dioxide thermostat settles within a step, so a spike lasting under a million years is smoothed away. Real lava does not arrive smoothly; much of it comes in rare great eruptions. So the lava the heat history makes is delivered as a **stream** (the time design's second shape, as impacts are): bursts drawn from the world's seed by time bin, whose sizes follow a cited distribution and whose total over any long span is exactly the heat history's lava for that span. A burst above a stated size is a dated source with its own fine steps, so the air's spike and its recovery by weathering are resolved and marked. The stream reads the heat history and never feeds back into it. The size distribution and how often bursts come have not been looked up; AG0 reads them, and until then they are a fudge row. For the catalogued Earth these are the model's own eruptions, not the real ones on their real dates; a Sol pack can add known events as dated sources (question 2).
+
 ### 6.5 Marks
 
 Published through `happenings`, each with a why built from the numbers:
@@ -203,6 +206,7 @@ Published through `happenings`, each with a why built from the numbers:
 | `thin-air`, `thick-air` | the collisional edge is crossed |
 | `oxygen-rose` | free oxygen passes the level at which reducing gases no longer clear it (the life track owns the wording) |
 | `last-volcanic-gas` | the volcano term ends (with the heat history's `last-lavas`) |
+| `great-eruption` | a burst large enough to move the air's carbon dioxide or sulphur by a stated share; the why gives the size and how long the air took to recover |
 
 ---
 
@@ -320,6 +324,8 @@ None of these has been run. Limits are measured facts; the rest are expectations
 | A grown Mars-sized world at Mars's place has lost most of its air by 4.5 Gyr | expectation |
 | A grown Venus-like world keeps tens of bars of carbon dioxide and no sea | expectation |
 | Argon in a grown Earth's air is of order 1% | expectation, and a good one: it tests the decay and melt terms together |
+| The great eruptions over any long span add up to the heat history's lava for that span, exactly | absolute; a burst is a way of delivering lava, never extra lava |
+| A grown Earth-like world shows carbon dioxide spikes that decay over about a million years, and long stages of high and low oxygen once it has life | expectation |
 | Worlds with and without air divide roughly along sunlight ∝ escape speed⁴ [E1] | expectation over many seeds; the shoreline is broad in the papers too [E8] |
 | No world loses more than about 1% of its mass as hydrogen through a heavy air [E1] | property of the block |
 | A close-in sub-Neptune loses its envelope over dated time and a distant one keeps it | expectation; replaces formation's test |
@@ -342,6 +348,7 @@ Parity first. Nothing starts before its "needs".
 | AG2 | **Loss over age.** The march on the heat grid; `sse.escape.thermal` and the top temperature; the star's ultraviolet from its activity line; the envelope's loss moved out of formation; marks | AG1; MF8's thermal channel is built here, by agreement with its owner | kernel, with the light thread for MF8 | core |
 | | **SSE3 parity for air is reached here.** | | | |
 | AG3 | Volcanoes and decay gases through time; receives HF7's water; carbon, nitrogen and sulphur join the mantle store | AG2; HF4b.2 and HF7.1 on main | heat flow thread | core |
+| AG3b | **Great eruptions as a stream.** Bursts drawn from the seed in bins, sized from a cited distribution and summing to `melt_erupted`; each is a dated source with its own fine steps and a mark. Asked for by Alex, 1 Dec 2026 13:23 UTC (high carbon dioxide events) | AG3, AG7's checkpoints; the size distribution read in AG0 | heat flow thread, with kernel | core |
 | AG4 | Rock's take of carbon dioxide and oxygen; the carbon dioxide thermostat; carried back down; lost seas and the oxygen left behind; the two runaways as marks | AG3 | climate thread | core |
 | AG5 | Sunlight chemistry by lifetime under the world's own star; pair lifetimes move here; the advice op reads the marched air; F-ATMOS closes | AG2; the light door | kernel | area |
 | AG6 | Life's oxygen and methane become stores here and its fluxes terms | AG4; L2-feed landed | life thread | core |
