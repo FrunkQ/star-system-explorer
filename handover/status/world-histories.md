@@ -12,6 +12,8 @@ Two jobs kept apart (Alex, 1 Dec 22:03 UTC; design section 2A): **back-writing**
 
 One wizard, four ways in (Alex, 1 Dec 22:14 to 22:20 UTC; design section 2B): New world (class catalogue, distance slider, bands and groups), Change its history, Terraform it, Fine-tune (a hand-set result is a pin with three ways on; the giant gallery filtered by temperature and one-cause colour sliders such as an ice giant's methane). Section 2C proposes the rules for editing the star. The mock-up is now this wizard.
 
+Guide first, pictures, two catalogues, any liquid (Alex, 1 Dec 22:26 to 22:29 UTC; design section 2D): each page opens with numbered steps and one choice, explanations are closed folds below; every kind shows its own render and a time slider shows a route happen; the catalogue is two lists, natural and built; the liquid reading is "Open liquid" by substance, which needs kernel ask K8 for anything but water. Mock-up version 5 shows all four.
+
 Rules from Alex recorded in the design (section 8): a hand-made eruption draws from the lava budget where it can and is marked "extra, by hand" where it cannot (13:37 UTC); a postcard of a hand-tuned world cannot be sent as a link and travels with the save file and its events (13:43 UTC).
 
 All of it is beyond SSE3 parity, so it waits behind the parity packages, except WH1 and WH5 which could go early (question 7).
@@ -21,7 +23,7 @@ All of it is beyond SSE3 parity, so it waits behind the parity packages, except 
 | WH0 read the sources for the catalogue's rates and costs; sheet rows and fudge rows | proposed | |
 | WH1 `author_event`: add, replace, strike and restore on the history strip; the event card; marks | proposed | |
 | WH2 the catalogue of tricks as pack data; add a trick by hand, drag its size, traces follow | proposed (needs AG1 to AG3) | |
-| WH3 the goal line and gap list over profiles and classes | proposed (needs kernel K14) | |
+| WH3 the goal line and gap list over profiles and classes | proposed (needs kernel K14; K8 for liquids other than water) | |
 | WH4 `plan_route`, route cards, Make it so, what you live with | proposed | |
 | WH5 the class map | proposed | |
 | WH6 never, and the ways out; change-the-birth what-if; capture | proposed (needs a capture block) | |
