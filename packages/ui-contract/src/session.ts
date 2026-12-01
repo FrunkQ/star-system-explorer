@@ -988,9 +988,15 @@ export class Session implements ViewSession {
     return r.type === "flight_log_is" ? { ok: true, log: r.log as Json, entries: (r.entries as Json[]) ?? [], ...(r.at !== undefined ? { at: r.at as Json } : {}) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async solveFlight(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }> {
+  async solveFlight(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; marks: Json[]; notes: string[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "solve_flight", ...ask } as Json);
-    return r.type === "flight_solved" ? { ok: true, pieces: (r.pieces as Json[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return r.type === "flight_solved" ? { ok: true, pieces: (r.pieces as Json[]) ?? [], marks: (r.marks as Json[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** TV2: where a construct is in its flights at a date, from its flight log alone (stage, the place it is at, next mark). */
+  async flightNow(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "flight_now", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    return r.type === "flight_now_is" ? { ok: true, now: r.now as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {

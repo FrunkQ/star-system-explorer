@@ -118,6 +118,18 @@
   "points": 8
  },
  {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63117921600,
+  "fixture": "sol"
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63125000000,
+  "fixture": "sol"
+ },
+ {
   "op": "hold_flights",
   "source": "sol-today",
   "logs": [
@@ -286,5 +298,11 @@
   "at_s": 63124704000,
   "system": "u:fly/sys:1",
   "points": 8
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:kestrel",
+  "at_s": 63124704000,
+  "system": "u:fly/sys:1"
  }
 ]

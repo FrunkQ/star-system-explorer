@@ -2196,6 +2196,27 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV2: where a construct is in its flights at `at_s`, read from its
+    /// flight log on the record (the one record of where a ship is; the
+    /// screens' `party.at` reads this): `{stage, at?, with?, kind, r_m?,
+    /// v_m_s?, words, mark, arrive_s?, departs_s?, next_mark?}`. `stage` is
+    /// parked, landed, docked, mounted, coasting, burning, before_capture,
+    /// between_stars, gone, or before (its log has not begun); `at` is the
+    /// place's address while parked, landed, docked or mounted. With a NAV
+    /// `fixture`, an inline `nav` system or a universe `system`. Writes nothing.
+    FlightNow {
+        construct: String,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
     /// TV3: every ship in a system at `at_s` (ship flight design section 7):
     /// each construct with a flight log on the record, and each log held
     /// with `hold_flights`, placed by one closed-form read of its log. A read
@@ -3340,6 +3361,7 @@ impl Request {
             Request::SolveFlight { .. } => "solve_flight",
             Request::FlightTrack { .. } => "flight_track",
             Request::ShipsAt { .. } => "ships_at",
+            Request::FlightNow { .. } => "flight_now",
             Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
             Request::CampaignNow => "campaign_now",
@@ -3804,6 +3826,7 @@ pub fn ops() -> Vec<OpInfo> {
         o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
         o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
         o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
+        o("flight_now", Cost::Light, "the construct's log solved once (cached), then one closed-form read"),
         o("hold_flights", Cost::Light, "parses the logs; solved on the first read in each system"),
         o(
             "orbit_stability",
@@ -5021,11 +5044,16 @@ pub enum Response {
         #[ts(optional, type = "unknown")]
         at: Option<serde_json::Value>,
     },
-    /// `solve_flight`: the pieces to write in place of the planned one, and
-    /// notes (why a leg could not be solved; it is then returned unchanged).
+    /// `solve_flight`: the pieces to write in place of the planned one, the
+    /// leg's marks, and notes (why a leg could not be solved; it is then returned unchanged).
     FlightSolved {
         #[ts(type = "unknown[]")]
         pieces: Vec<serde_json::Value>,
+        /// TV2: the leg's dated marks, `{kind, at_s, words, r_m?, dv_m_s?,
+        /// mark?}`: depart, burn (leaving the parking orbit), turnover,
+        /// capture (into the parking orbit at the far end), arrive.
+        #[ts(type = "unknown[]")]
+        marks: Vec<serde_json::Value>,
         notes: Vec<String>,
     },
     /// `flight_track`: `{construct, name, from_s, to_s, runs: [{from_s,
@@ -5034,6 +5062,11 @@ pub enum Response {
     FlightTrackIs {
         #[ts(type = "unknown")]
         track: serde_json::Value,
+    },
+    /// `flight_now`: where the construct is in its flights (see the request).
+    FlightNowIs {
+        #[ts(type = "unknown")]
+        now: serde_json::Value,
     },
     /// `ships_at`: each ship placed here (`{construct, name, source, kind,
     /// r_m, v_m_s?, with?, stood_in?, mark, words}`; every record ship, and

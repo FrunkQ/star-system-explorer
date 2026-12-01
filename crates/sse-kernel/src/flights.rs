@@ -813,12 +813,15 @@ fn record_solved(
     s
 }
 
+/// A solved leg: its pieces, its marks, and notes.
+type Solved = (Vec<serde_json::Value>, Vec<serde_json::Value>, Vec<String>);
+
 /// `solve_flight`: one planned piece solved into the pieces to write.
 pub(crate) fn solve_one(
     piece: &serde_json::Value,
     nav: &sse_nav::NavSystem,
     accel_g: Option<f64>,
-) -> Result<(Vec<serde_json::Value>, Vec<String>), Response> {
+) -> Result<Solved, Response> {
     let p: Piece = serde_json::from_value(piece.clone()).map_err(|e| bad(format!("piece: {e}")))?;
     let State::Course {
         course: Course::Planned { course },
@@ -838,14 +841,52 @@ pub(crate) fn solve_one(
         .filter(|g| g.is_finite() && *g > 0.0)
         .map(|g| g * sse_nav::G0);
     Ok(match solve_leg(course, &p, &eph, parking_radii(), accel) {
-        Ok(ps) => (
-            ps.iter()
-                .map(|x| serde_json::to_value(x).expect("plain"))
-                .collect(),
-            vec![],
-        ),
-        Err(e) => (vec![piece.clone()], vec![e]),
+        Ok(ps) => {
+            let marks = leg_marks(&ps, &eph);
+            (
+                ps.iter()
+                    .map(|x| serde_json::to_value(x).expect("plain"))
+                    .collect(),
+                marks,
+                vec![],
+            )
+        }
+        Err(e) => (vec![piece.clone()], vec![], vec![e]),
     })
+}
+
+/// The dated marks of a solved leg (TV2), for the flight computer's strip:
+/// departure, the leaving burn, turnover, the capture burn and arrival, each
+/// with its words and, for a burn, its size.
+fn leg_marks(ps: &[Piece], eph: &dyn Ephemeris) -> Vec<serde_json::Value> {
+    let travelling = |p: &&Piece| matches!(p.state, State::Course { .. });
+    let (Some(first), Some(last)) = (ps.iter().find(travelling), ps.iter().rev().find(travelling))
+    else {
+        return vec![];
+    };
+    let (from, to) = (first.from_s, last.to_s.unwrap_or(last.from_s));
+    let log = FlightLog {
+        construct: String::new(),
+        name: String::new(),
+        about: String::new(),
+        pieces: ps.to_vec(),
+        events: vec![],
+    };
+    let tr = log.track(eph, from, to, from, 2);
+    let mut out = vec![serde_json::json!({ "kind": "depart", "at_s": from, "words": "leaves" })];
+    out.extend(
+        tr.marks
+            .iter()
+            .map(|m| serde_json::to_value(m).expect("plain")),
+    );
+    let there = log.at(to, eph).with.map(|w| eph.name_of(&w));
+    out.push(
+        serde_json::json!({ "kind": "arrive", "at_s": to, "words": match there {
+        Some(w) => format!("arrives at {w}"),
+        None => "arrives".into(),
+    } }),
+    );
+    out
 }
 
 pub(crate) struct TrackAsk {
@@ -1118,5 +1159,137 @@ impl crate::Kernel {
                 "give one of a fixture, a nav system or a universe system",
             )),
         }
+    }
+}
+
+// ------------------------------------------------------- TV2: where it is now
+
+/// The stage a piece puts a craft in, for the flight computer: parked,
+/// landed, docked or mounted at a place; coasting, burning or falling in
+/// for its capture between places; between the stars; gone.
+fn stage(p: &Piece, t_s: i64) -> &'static str {
+    match &p.state {
+        State::Orbit { .. } => {
+            if stage_of_orbit(p) == Some(true) {
+                "coasting"
+            } else {
+                "parked"
+            }
+        }
+        State::Course { course } => match course {
+            Course::Coast { around, to, .. }
+                if around != "star" && to.as_deref() == Some(around.as_str()) =>
+            {
+                "before_capture"
+            }
+            Course::Torch { burn_s, .. } => {
+                let into = (t_s - p.from_s) as f64;
+                let left = p.to_s.map_or(f64::INFINITY, |e| (e - t_s) as f64);
+                if into < *burn_s || left < *burn_s {
+                    "burning"
+                } else {
+                    "coasting"
+                }
+            }
+            Course::Spiral { .. } => "burning",
+            _ => "coasting",
+        },
+        State::Landed { .. } => "landed",
+        State::Docked { .. } => "docked",
+        State::Mounted { .. } => "mounted",
+        State::BetweenStars { .. } => "between_stars",
+        State::Track { .. } => "coasting",
+        State::Gone { .. } => "gone",
+    }
+}
+
+/// `flight_now` (TV2): where a construct is in its flights at `at_s`, read
+/// from its log on the record and nothing else, so the log is the one
+/// record of where a ship (the party's included) is. `at` is the place it
+/// is at while parked, landed, docked or mounted (the address its log
+/// names); the next mark ahead, when the flight under way arrives, and
+/// when a stay ends for the next flight.
+pub(crate) fn now(
+    u: &mut crate::Universe,
+    construct: &str,
+    nav: &sse_nav::NavSystem,
+    key: Option<&str>,
+    at_s: i64,
+) -> Result<serde_json::Value, Response> {
+    let eph = Lenient { inner: nav };
+    let c = crate::in_universe(&u.root, construct)?;
+    if flights::entries(u.record.events(), &c, UniverseTime::seconds(i64::MAX)).is_empty() {
+        return Err(bad(format!("{construct} has no flight log on the record")));
+    }
+    let log = record_solved(u, &c, key, &eph);
+    let root = u.root.clone();
+    let mut at = log.at(at_s, &eph);
+    let piece = log.piece_at(at_s);
+    if at.r_m.is_none() {
+        // Docked or mounted: where its carrier is (CM2).
+        let up = piece.and_then(|(_, p)| carrier_of(&root, &c, &p.state));
+        if let Some((_, l, _)) = up.and_then(|up| root_piece(&u.record, &root, &up, at_s)) {
+            let (l, _) = l.solved(&eph, parking_radii(), None);
+            let there = l.at(at_s, &eph);
+            at.r_m = there.r_m;
+            at.v_m_s = there.v_m_s;
+        }
+    }
+    let stage: String = match piece {
+        Some((_, p)) => stage(p, at_s).into(),
+        None => at.kind.clone(),
+    };
+    let mut v = serde_json::to_value(&at).expect("plain");
+    v["stage"] = stage.clone().into();
+    v["construct"] = c.to_string().into();
+    if matches!(stage.as_str(), "parked" | "landed" | "docked" | "mounted") {
+        if let Some(w) = &at.with {
+            v["at"] = w.clone().into();
+        }
+    }
+    let travels = |p: &Piece| {
+        matches!(p.state, State::Course { .. } | State::BetweenStars { .. })
+            || matches!(stage_of_orbit(p), Some(true))
+    };
+    if let Some((i, p)) = piece {
+        if travels(p) {
+            // The end of the voyage under way: the last travelling piece in the run from this one.
+            let mut j = i;
+            while log.pieces.get(j + 1).is_some_and(travels) {
+                j += 1;
+            }
+            let last = &log.pieces[j];
+            if let Some(e) = last
+                .to_s
+                .or_else(|| log.pieces.get(j + 1).map(|q| q.from_s))
+            {
+                v["arrive_s"] = e.into();
+            }
+        } else if let Some(q) = log.pieces[i + 1..].iter().find(|q| travels(q)) {
+            v["departs_s"] = q.from_s.into();
+        }
+    }
+    // The next mark ahead, on the voyage under way or the next one.
+    if let Some((a, b)) = log.track_span(at_s) {
+        let tr = log.track(&eph, a.min(at_s), b.max(at_s), at_s, 2);
+        if let Some(m) = tr.marks.iter().find(|m| m.at_s > at_s) {
+            v["next_mark"] = serde_json::to_value(m).expect("plain");
+        }
+    }
+    Ok(v)
+}
+
+/// Whether an orbit piece is a cruise round the star (Some(true)), a stay
+/// round a world (Some(false)), or not an orbit (None).
+fn stage_of_orbit(p: &Piece) -> Option<bool> {
+    match &p.state {
+        State::Orbit { around, .. } => Some(
+            around == "star"
+                || around
+                    .rsplit('/')
+                    .next()
+                    .is_some_and(|l| l.starts_with("sys:")),
+        ),
+        _ => None,
     }
 }

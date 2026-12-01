@@ -8039,8 +8039,25 @@ impl Kernel {
             } => {
                 let (s, _) =
                     self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
-                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
-                Response::FlightSolved { pieces, notes }
+                let (pieces, marks, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved {
+                    pieces,
+                    marks,
+                    notes,
+                }
+            }
+            Request::FlightNow {
+                construct,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let now = flights::now(u, &construct, &s, key.as_deref(), at_s)?;
+                Response::FlightNowIs { now }
             }
             Request::FlightTrack {
                 construct,

@@ -45,10 +45,25 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
     assert_eq!(r["type"], "flight_solved", "{r}");
     assert_eq!(r["notes"], json!([]), "{r}");
     let pieces = r["pieces"].as_array().unwrap().clone();
-    assert_eq!(pieces.len(), 2, "the wait, then the flight");
+    assert_eq!(pieces.len(), 3, "the wait, the flight, parked on arrival");
     assert_eq!(pieces[0]["state"]["kind"], "orbit");
     assert_eq!(pieces[1]["state"]["course"]["kind"], "torch");
     assert_eq!(pieces[1]["from_s"], a + 20 * D);
+    assert_eq!(pieces[2]["state"]["kind"], "orbit");
+    assert_eq!(pieces[2]["state"]["around"], "Mars");
+    assert!(pieces[2]["to_s"].is_null(), "kept, open-ended");
+    // TV2: the leg's marks, in order.
+    let kinds: Vec<&str> = r["marks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        kinds,
+        ["depart", "burn", "turnover", "capture", "arrive"],
+        "{r}"
+    );
     for p in pieces {
         let r = ask(
             &mut k,
@@ -112,6 +127,43 @@ fn a_planned_leg_is_solved_written_and_flown_on_the_chart() {
         .unwrap()
         .iter()
         .any(|m| m["kind"] == "turnover"));
+    // TV2, flight_now: the log is the one record of where the ship is.
+    let now = |k: &mut Kernel, t: i64| {
+        let r = ask(
+            k,
+            json!({"op": "flight_now", "construct": SHIP, "at_s": t, "fixture": "sol"}),
+        );
+        assert_eq!(r["type"], "flight_now_is", "{r}");
+        r["now"].clone()
+    };
+    let w = now(&mut k, a + 5 * D);
+    assert_eq!(
+        (w["stage"].as_str(), w["at"].as_str()),
+        (Some("parked"), Some("Earth")),
+        "{w}"
+    );
+    assert_eq!(w["departs_s"], a + 20 * D, "{w}");
+    assert_eq!(w["next_mark"]["kind"], "burn", "{w}");
+    let w = now(&mut k, mid);
+    assert_eq!(w["stage"], "coasting", "{w}");
+    assert!(w["at"].is_null(), "{w}");
+    assert_eq!(w["arrive_s"], b, "{w}");
+    assert_eq!(w["r_m"], s["r_m"]);
+    let w = now(&mut k, a + 20 * D + 600);
+    assert_eq!(w["stage"], "burning", "{w}");
+    let w = now(&mut k, b + 40 * D);
+    assert_eq!(
+        (w["stage"].as_str(), w["at"].as_str()),
+        (Some("parked"), Some("Mars")),
+        "{w}"
+    );
+    let w = now(&mut k, a - D);
+    assert_eq!(w["stage"], "before", "{w}");
+    let r = ask(
+        &mut k,
+        json!({"op": "flight_now", "construct": "u:sol/construct:nobody", "at_s": a, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
 }
 
 #[test]

@@ -1,6 +1,6 @@
 # Status: ships flying between places, seen and remembered (track TV)
 
-Owner thread: "Design ships flying between places" (Fable, review and design only, opened 29 Nov 2026) for the note. Builder of step 1 (TV1, TV3, TV5): "Show ships flying on the chart" (Opus, 29 Nov 2026), named by the coordinator.
+Owner thread: "Design ships flying between places" (Fable, review and design only, opened 29 Nov 2026) for the note. Builder of step 1 (TV1, TV3, TV5): "Show ships flying on the chart" (Opus, 29 Nov 2026), named by the coordinator. End-to-end build (1 Dec 2026, Alex: "continue working this one through to end to end completion"): kernel side "Build flight planning in the kernel" (TV2, the kernel ops of TV10, TV14, TV15 kernel, TV16, TV20 `places_for`); screens "Build the flight computer screens" (TV10, TV15 UI, TV20 UI, TV6).
 Design: `design/SSE4-ship-flight-design.md`, **ACCEPTED 29 Nov 2026** (Alex: "Yes to all above and yes to those 2", all nineteen recommendations in section 12). TV is a code only, never shown in the product.
 
 What it is, in one line: the planning for ship travel is on main (courses, voyages, entry and landing, the flight log, mounts), but nothing flies: a ship on a planned course has no position, no main view draws a ship, "Fly" is an instant cut, programs cannot travel and nothing wakes an unseen ship; this track gives every log piece a position from its own stored numbers (so a ship is revisited only on a course change), draws ships and tracks in every view style, flies an itinerary on the campaign clock, offers courses as a short named list with three dials, adds slingshots, crew g limits and spin gravity, and names what a journey reads from a ship.
@@ -12,7 +12,7 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV0 the review, the note, this file, the row in START-HERE | done 29 Nov | this thread |
 | TV1 position on every piece (solved once, stored as numbers; `solve_flight`) | done 29 Nov, `packages/TV1-TV3-TV5.md` | "Show ships flying on the chart" |
 | TV3 `flight_track`, `ships_at`, `hold_flights` (the history pack's logs held beside the record) | done 29 Nov, same log | "Show ships flying on the chart" |
-| TV2 real ends | proposed | travel |
+| TV2 real ends: escape and capture hyperbolas at a kept parking orbit, burn marks with sizes, `solve_flight` marks, op `flight_now` (the `party.at` read) | done 1 Dec, `packages/TV2.md` | "Build flight planning in the kernel" |
 | TV5 ships and their tracks on Chart 2D and Chart 3D (all three draw paths) | done 29 Nov, same log | "Show ships flying on the chart" |
 | TV6 the Flight HUD layer | proposed | chart room |
 | TV10 the itinerary, flying on the clock | proposed | travel |

@@ -45,6 +45,15 @@ fn planned(from: &str, to: &str, kind: &str, from_s: i64, to_s: i64, wait_days: 
     .unwrap()
 }
 
+fn leg_of(p: &crate::flightlog::Piece) -> serde_json::Value {
+    match &p.state {
+        State::Course {
+            course: Course::Planned { course },
+        } => course.clone(),
+        _ => panic!("not a planned leg"),
+    }
+}
+
 #[test]
 fn a_planned_coast_is_solved_once_and_meets_both_worlds() {
     let sys = sol();
@@ -53,20 +62,20 @@ fn a_planned_coast_is_solved_once_and_meets_both_worlds() {
     let l = planned("Earth", "Mars", "lambert", leave - 20 * D, arrive, 20.0);
     let (s, notes) = l.solved(&sys, Some(1.1), None);
     assert!(notes.is_empty(), "{notes:?}");
-    // The wait in a parking orbit, then the coast.
-    assert_eq!(s.pieces.len(), 4);
+    // Landed; the wait in a parking orbit; out of Earth's pull; the coast; into Mars's pull; parked; landed.
+    assert_eq!(s.pieces.len(), 7);
     assert!(matches!(s.pieces[1].state, State::Orbit { .. }));
-    assert!(matches!(
-        s.pieces[2].state,
-        State::Course {
-            course: Course::Coast { .. }
-        }
-    ));
-    assert_eq!(s.pieces[2].from_s, leave);
-    for (t, n) in [(leave, "Earth"), (arrive, "Mars")] {
-        let gap = norm(sub(s.at(t, &sys).r_m.unwrap(), at(&sys, n, t)));
-        assert!(gap <= ENDS_MEET_M, "{n}: {gap} m");
+    for i in [2, 3, 4] {
+        assert!(matches!(
+            s.pieces[i].state,
+            State::Course {
+                course: Course::Coast { .. }
+            }
+        ));
     }
+    assert!(matches!(&s.pieces[5].state, State::Orbit { around, .. } if around == "Mars"));
+    assert_eq!(s.pieces[2].from_s, leave);
+    assert_eq!(s.pieces[4].to_s, Some(arrive));
     let mid = s.at(leave + 130 * D, &sys);
     let d = norm(mid.r_m.unwrap()) / AU;
     assert!(d > 1.0 && d < 1.67, "{d} au");
@@ -78,6 +87,114 @@ fn a_planned_coast_is_solved_once_and_meets_both_worlds() {
     ));
     let re = sys.body("Earth").unwrap().radius_m;
     assert!((r - 1.1 * re).abs() < 1.0, "{r}");
+}
+
+/// TV2: a real end at each world. The leg leaves its parking orbit at
+/// periapsis of a hyperbola round Earth, is handed to the star at Earth's
+/// sphere of influence, is handed to Mars at Mars's, and is captured at
+/// periapsis into the kept parking orbit, each join meeting in metres; the
+/// two burns are the planner's own Oberth sums.
+#[test]
+fn a_coast_leaves_and_reaches_real_parking_orbits() {
+    let sys = sol();
+    let leave = window(&sys);
+    let arrive = leave + 259 * D;
+    let l = planned("Earth", "Mars", "lambert", leave - 20 * D, arrive, 20.0);
+    let ps = solve_leg(&leg_of(&l.pieces[1]), &l.pieces[1], &sys, Some(1.1), None).unwrap();
+    assert_eq!(ps.len(), 5, "wait, out, coast, in, parked");
+    let log = FlightLog {
+        pieces: ps.clone(),
+        events: vec![],
+        ..l.clone()
+    };
+    let (earth, mars) = (sys.body("Earth").unwrap(), sys.body("Mars").unwrap());
+    let off = |n: &str, t: i64| norm(sub(log.at(t, &sys).r_m.unwrap(), at(&sys, n, t)));
+    // Leaving and arriving on the parking orbits (absolute, in metres: engine map PHY-34).
+    assert!((off("Earth", leave) - 1.1 * earth.radius_m).abs() <= ENDS_MEET_M);
+    assert!((off("Mars", arrive) - 1.1 * mars.radius_m).abs() <= ENDS_MEET_M);
+    // Still parked at Mars a month later: the orbit is kept, open-ended.
+    assert_eq!(ps[4].to_s, None);
+    assert!((off("Mars", arrive + 30 * D) - 1.1 * mars.radius_m).abs() < 1.0);
+    // The hand-overs at the spheres of influence, r (m / M)^(2/5).
+    let soi = |b: &crate::NavBody, t: i64| {
+        norm(at(&sys, &b.name, t)) * sse_core::math::pow(b.mu() / sys.mu(), 0.4)
+    };
+    let (ta, tb) = (ps[1].to_s.unwrap(), ps[3].from_s);
+    assert!((off("Earth", ta) - soi(earth, leave)).abs() < 1000.0);
+    assert!((off("Mars", tb) - soi(mars, arrive)).abs() < 1000.0);
+    assert!(
+        ta - leave > D && ta - leave < 10 * D,
+        "{} days",
+        (ta - leave) / D
+    );
+    // Burns: the jump in speed at each end equals √(v∞² + 2μ/r) − √(μ/r) for that end's excess speed.
+    let burns = log.end_burns(&sys);
+    assert_eq!(
+        burns.iter().map(|b| b.kind.as_str()).collect::<Vec<_>>(),
+        ["burn", "capture"]
+    );
+    let Course::Coast { elements, .. } = (match &ps[2].state {
+        State::Course { course } => course.clone(),
+        _ => unreachable!(),
+    }) else {
+        unreachable!()
+    };
+    for (b, body, t, burn) in [
+        (earth, "Earth", leave, &burns[0]),
+        (mars, "Mars", arrive, &burns[1]),
+    ] {
+        let (_, vc) = elements.state(sys.mu(), (t - leave) as f64);
+        let vb = sys.at_date(sys.body(body).unwrap(), Instant::seconds(t)).1;
+        let vinf = norm(sub(vc, vb));
+        let r = 1.1 * b.radius_m;
+        let want =
+            sse_core::math::sqrt(vinf * vinf + 2.0 * b.mu() / r) - sse_core::math::sqrt(b.mu() / r);
+        let got = burn.dv_m_s.unwrap();
+        assert!((got - want).abs() < 1.0, "{body}: {got} against {want} m/s");
+    }
+    assert!(
+        burns[0]
+            .words
+            .contains("leaves its parking orbit round Earth"),
+        "{}",
+        burns[0].words
+    );
+    assert!(
+        burns[1]
+            .words
+            .contains("captured into a parking orbit round Mars"),
+        "{}",
+        burns[1].words
+    );
+    // Words on the way: out of Earth's pull, then falling in to Mars.
+    assert!(log
+        .at(leave + D, &sys)
+        .words
+        .contains("climbing out of Earth's pull"));
+    assert!(log
+        .at(arrive - D, &sys)
+        .words
+        .contains("falling in to Mars"));
+}
+
+#[test]
+fn with_no_parking_rule_a_coast_still_runs_centre_to_centre() {
+    // A stack with no base-nav parking rule keeps TV1's ends at the worlds' centres.
+    let sys = sol();
+    let leave = window(&sys);
+    let arrive = leave + 259 * D;
+    let l = planned("Earth", "Mars", "lambert", leave, arrive, 0.0);
+    let ps = solve_leg(&leg_of(&l.pieces[1]), &l.pieces[1], &sys, None, None).unwrap();
+    assert_eq!(ps.len(), 1);
+    let log = FlightLog {
+        pieces: ps,
+        events: vec![],
+        ..l
+    };
+    for (t, n) in [(leave, "Earth"), (arrive, "Mars")] {
+        let gap = norm(sub(log.at(t, &sys).r_m.unwrap(), at(&sys, n, t)));
+        assert!(gap <= ENDS_MEET_M, "{n}: {gap} m");
+    }
 }
 
 #[test]
@@ -98,11 +215,13 @@ fn a_half_turn_stays_in_the_plane_and_still_meets_mars() {
         let d = norm(r) / AU;
         assert!(d > 0.95 && d < 1.7, "{k}: {d} au");
     }
+    // Captured into the parking orbit (the planned log lands at that second, so read the second before).
     let gap = norm(sub(
-        s.at(leave + half, &sys).r_m.unwrap(),
-        at(&sys, "Mars", leave + half),
+        s.at(leave + half - 1, &sys).r_m.unwrap(),
+        at(&sys, "Mars", leave + half - 1),
     ));
-    assert!(gap <= ENDS_MEET_M, "{gap}");
+    let rp = 1.1 * sys.body("Mars").unwrap().radius_m;
+    assert!((gap - rp).abs() < 100.0, "{gap}");
 }
 
 #[test]
@@ -112,7 +231,21 @@ fn a_torch_flight_burns_turns_over_and_brakes() {
     let t1 = t0 + 3 * D;
     let l = planned("Earth", "Mars", "torch", t0, t1, 0.0);
     let (s, _) = l.solved(&sys, Some(1.1), None);
-    let (a, b) = (at(&sys, "Earth", t0), at(&sys, "Mars", t1));
+    // From parking orbit to parking orbit (TV2): the flight's own ends.
+    let Some(State::Course {
+        course: Course::Torch {
+            from_m: a, to_m: b, ..
+        },
+    }) = s
+        .pieces
+        .iter()
+        .map(|p| p.state.clone())
+        .find(|st| matches!(st, State::Course { .. }))
+    else {
+        panic!("no torch piece")
+    };
+    let rp = 1.1 * sys.body("Earth").unwrap().radius_m;
+    assert!((norm(sub(a, at(&sys, "Earth", t0))) - rp).abs() < 1.0);
     let mid = s.at(t0 + (t1 - t0) / 2, &sys);
     let half = norm(sub(mid.r_m.unwrap(), a)) / norm(sub(b, a));
     assert!((half - 0.5).abs() < 1e-9, "{half}");
@@ -234,13 +367,26 @@ fn a_track_inks_what_is_flown_pencils_what_is_ahead_and_joins_words() {
     let span = s.track_span(now).unwrap();
     assert_eq!(span, (leave, arrive));
     let tr = s.track(&sys, span.0, span.1, now, 24);
-    assert_eq!(tr.runs.len(), 2);
+    // Out of Earth's pull, the coast (split at the date), into Mars's pull.
+    assert_eq!(tr.runs.len(), 4);
     // Behind the date, flown: ink; ahead of it, the plan in pencil.
-    assert_eq!((tr.runs[0].pen.as_str(), tr.runs[0].to_s), ("ink", now));
+    assert_eq!(tr.runs[0].pen, "ink");
+    assert_eq!((tr.runs[1].pen.as_str(), tr.runs[1].to_s), ("ink", now));
     assert_eq!(
-        (tr.runs[1].pen.as_str(), tr.runs[1].from_s),
+        (tr.runs[2].pen.as_str(), tr.runs[2].from_s),
         ("pencil", now)
     );
+    assert_eq!(tr.runs[3].pen, "pencil");
+    // The capture burn is marked with its size (this log leaves from the ground, so no leaving burn).
+    {
+        let k = "capture";
+        let m = tr.marks.iter().find(|m| m.kind == k).unwrap();
+        assert!(
+            m.dv_m_s.is_some_and(|d| d > 500.0 && d < 6000.0),
+            "{k}: {:?}",
+            m.dv_m_s
+        );
+    }
     assert!(tr.runs.iter().all(|r| r.recorded && r.points.len() == 24));
     assert!(tr.marks.iter().any(|m| m.kind == "stop" && m.r_m.is_some()));
     assert!(!tr.ticks.is_empty() && tr.tick_s == 30 * D);
@@ -290,5 +436,6 @@ fn another_copy_of_the_system_is_read_by_its_keys() {
         solve_leg(&leg, &p, &sys, Some(1.1), None).is_err(),
         "strict names do not"
     );
-    assert_eq!(solve_leg(&leg, &p, &l, Some(1.1), None).unwrap().len(), 1);
+    // The torch flight and the parking orbit it ends in.
+    assert_eq!(solve_leg(&leg, &p, &l, Some(1.1), None).unwrap().len(), 2);
 }
