@@ -189,7 +189,7 @@ export const SHELL_PARTS: readonly ShellPart[] = [
   // or Look ahead. Light goes with the ruler (on Run it is the Band control); Sound stays beside the clock.
   { id: "ruler", words: "The time ruler, with What if and Look ahead (on Run, the clock)", desks: ["explore", "build"] },
   { id: "clock", words: "The campaign clock: the date, step chips and Run ▸", desks: ["run"] },
-  { id: "light", words: "Light (on Run, the Band control)", desks: ["explore", "build"] },
+  { id: "light", words: "What the colours mean (the lens's legend; the Lens itself is in the view controls)", desks: ["explore", "build"] },
   { id: "sound", words: "Sound" },
   // F on the Run desk (design question 11, TM9a): the picture alone; the bar comes back at the top edge.
   { id: "fill-screen", words: "Fill the screen (F): the picture alone, the bar back at the top edge", desks: ["run"] },
