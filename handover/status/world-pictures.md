@@ -6,8 +6,8 @@ WP is a code only, never shown in the product.
 
 What it is: one shared store of world pictures in memory that every screen draws from, in place of the seven
 separate copies on main (system True, the panel globe and Body screen, Sizes, Land, the players' orbit view, the
-finer tiles, the deep patch). Rough first, sharper by size on screen with no click, a byte budget by device, least
-recently shown dropped first, nothing saved to disk. One relief rule for every True picture of a world. Asked by Alex
+finer tiles, the deep patch). Rough first, sharper by size on screen with no click, a byte budget that scales with the device, least
+recently shown dropped first; local disk only later, as a desktop cache (design 5A). One relief rule for every True picture of a world. Asked by Alex
 1 Dec 2026 after the panel globe of Mercury looked sharper than the main view (it is the same level-0 ground with
 slopes drawn about ten times too steep under a fixed lamp).
 
@@ -19,7 +19,7 @@ slopes drawn about ten times too steep under a fixed lamp).
 | WP3 rungs by size on screen for every world, on the flourish schedule (this is PQ0) | proposed; one builder with PQ0 |
 | WP4 panel globe, map, Sizes and postcard front draw the same picture by one relief rule | proposed |
 | WP5 cheaper asks: packed tiles, no whole-system resolve per ask, a picture kernel | proposed; kernel lane |
-| WP6 level 0 pictures saved on the device behind a switch | not planned |
+| WP6 pictures kept on local disk, desktop only, a pure cache capped at 2 GB (design 5A) | proposed; waits on question 1 and on WP0's measurements |
 
 Found on the way, not yet told to their owners' status files:
 - The panel globe's relief exaggeration (about 10.5 times, `BodyPicture.svelte` with `true-colour.json`) has no fudge row.

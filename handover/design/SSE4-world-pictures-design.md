@@ -25,7 +25,7 @@ generate them? Determine the options?"
    only read for the one chosen world, in the main view only, after about half a minute. The panel globe never gets it.
 4. **Recommended:** one shared store of world pictures in memory, which every screen draws from. Rough first, then
    sharper, by how big the world is on screen, with no click. Kept by a memory budget, least recently shown dropped
-   first. Nothing saved to disk. The "metadata needed to generate them" is the universe itself, which is already
+   first. Local disk only later, as a desktop cache (section 5A). The "metadata needed to generate them" is the universe itself, which is already
    saved, and the kernel is deterministic, so a dropped picture comes back identical.
 
 ## 2. What happens today (main at `cdc94b21`, read from the code)
@@ -109,7 +109,7 @@ package WP0 measures it.
 |---|---|---|---|---|
 | 1 | **One shared store in memory.** Every screen draws a world from the same kept picture; rough first, sharper by size on screen; a byte budget, least recently shown dropped. | Each world worked out once a visit. Panel, map, main view and Sizes always match. No click. Memory bounded on every device. | A session's first look at a world still costs the kernel time in 2.3. | **Recommended.** |
 | 2 | **Save only what is needed to make them again.** | That already exists: the saved universe is the recipe, and the kernel is deterministic. A dropped picture comes back the same, tile for tile (each tile carries a hash to prove it). Nothing new to save. | Same as 1: time on first look. | Part of 1. It is why 1 can drop freely. |
-| 3 | **Save the finished pictures on the device** (browser storage). | A world seen last week opens sharp at once. | About 3 MB a world at level 0 and 50 MB at level 2 before packing (packed size not measured; perhaps a third). The Solar System's big worlds at level 2 would be several hundred MB. Any physics, pack or data change makes every saved picture stale, so each needs a key of everything it was made from. Phones clear browser storage on their own. Alex has ruled twice for memory only (stirred clouds 28 Nov: "cache locally, don't save in file"; flourish question 10). | Not now. If reopening proves slow after 1 is built, save level 0 only (small), as a switch. |
+| 3 | **Save the finished pictures on the device** (browser storage). | A world seen last week opens sharp at once. | About 3 MB a world at level 0 and 50 MB at level 2 before packing (packed size not measured; perhaps a third). The Solar System's big worlds at level 2 would be several hundred MB. Any physics, pack or data change makes every saved picture stale, so each needs a key of everything it was made from. Phones clear browser storage on their own. Alex has ruled twice for memory only (stirred clouds 28 Nov: "cache locally, don't save in file"; flourish question 10). | Later, as a cache on desktop only: section 5A. |
 | 4 | **Ship ready-made pictures** for the Solar System. | Instant and sharp for 42 worlds. | A big download, only helps Sol, and is a painting rather than physics. | No. (Measured maps as a catalogued layer is a different question, picture quality question 4.) |
 | 5 | **Make the asking cheaper.** A second kernel just for pictures so clicks never wait behind them; tiles sent packed (about 1 MB, not 2.4 MB); the kernel stops resolving the whole system again for each ask. | Shorter waits; no frozen clicks while pictures fill in. | A second kernel's memory (not measured; matters on phones). Kernel work, in the kernel lane. | Recommended alongside 1, after measuring. |
 
@@ -169,14 +169,65 @@ the fudge register (section 9, question 2).
 
 ## 5. Memory budgets (starting numbers, to be measured in WP0)
 
-| Device | Store (page memory) | GPU bakes (already on main) | What that holds |
-|---|---|---|---|
-| AC-ProArt class (high tier) | 512 MB | 256 MB | the whole Solar System at rung 1 (under 130 MB, far less with small moons kept small) and six or seven worlds at rung 3 |
-| Laptop with a basic GPU | 192 MB | 48 MB | the system at rung 1 and two worlds at rung 3 |
-| Phone, or any low-power device | 96 MB | 48 MB | the system at rung 1 with small worlds kept small, and one world at rung 2; rung 3 only for a postcard |
+Revised 1 Dec 09:19 UTC after Alex asked "Is that enough, any value in using local disc?"
 
-A low-power device keeps Alex's rule: it renders once as a still, from the store, and animates nothing. Budgets go
-in the device recipes with the other tier numbers and each is a fudge row until measured.
+**Is it enough?** For what is on screen, yes on every device: a world is only wanted sharp (rung 3, 50 MB) while it
+fills most of the screen, and that is one world at a time, two at most. The budget does not limit quality. It limits
+how many worlds you can go back to without a wait. At 512 MB that is about eight sharp worlds plus the whole system
+rough. Going back to a ninth costs the regeneration time in 5A.
+
+**It should scale with the device.** A fixed 512 MB wastes a 64 GB machine. But a browser will not say how much
+memory a machine has: Chrome reports at most "8 GB" to a page, so AC-ProArt and a 16 GB laptop look the same. So:
+
+| Device, as the browser shows it | Store (page memory) | GPU bakes | Holds |
+|---|---|---|---|
+| Phone, or any low-power device | 96 MB | 48 MB (as on main) | the system rough, one world at rung 2; rung 3 only for a postcard |
+| Laptop, basic GPU, or under 8 GB reported | 256 MB | 48 MB | the system rough and three or four sharp worlds |
+| Desktop reporting 8 GB, high tier (Auto on AC-ProArt) | 1 GB | 512 MB (from 256) | the system rough and about eighteen sharp worlds; five baked at full size |
+| The same with "More picture memory" chosen by the user | 3 GB | 1 GB | about fifty-five sharp worlds, more than the Solar System has large ones |
+
+The top row is the one a browser cannot choose for itself, so it is a single switch in More, Performance, for people
+who know their machine is large. A tab cannot safely go much past 3 to 4 GB whatever the machine has. The store also
+sheds at once if an allocation fails. A low-power device keeps Alex's rule: it renders once as a still, from the
+store, and animates nothing. Every number here is a fudge row until WP0 measures it.
+
+## 5A. Saving pictures on local disk: what it would save and cost
+
+**What a wait is, without disk** (kernel time from 2.3, facing side first, with the fixed waits removed):
+
+| | AC-ProArt | Pixel 11 Pro |
+|---|---|---|
+| Rough picture of a world | about 0.6 s | about 1.5 s |
+| Sharp on the side you are looking at | about 5 s | about 12 s |
+| Sharp all the way round | about 10 s | about 25 s |
+
+The world is never blank during this: the rough picture is there and it sharpens in front of you. With a picture
+kernel (WP5) clicks do not wait behind it.
+
+**What disk would save.** Exactly that wait, for a world you have seen sharp on an earlier visit and that has since
+been dropped from memory or the tab closed. Reading 50 MB back should take well under a second (not measured). The
+case where this is worth having is real: a GM who opens the same campaign system every session would get every world
+sharp at once instead of over the first minute.
+
+**What it costs.**
+- Space: 3 MB a world rough, 50 MB sharp, before packing. Heights are noisy, so perhaps half after packing (not
+  measured). The Solar System's twenty or so large worlds sharp: about 0.5 to 1 GB.
+- Going stale: avoidable. Each saved picture is filed under the kernel build, the pack stack's hash (both already
+  exist as the manifest and stack hashes), the world's surface record and the rung. Any change to physics, packs or
+  the world gives a different key, so an old picture can never be shown. It is just never found again, and is swept.
+- Browser limits: desktop Chrome and Edge allow an origin a large share of the disk, so a cap of our own (2 GB,
+  least recently used swept) is the real limit. Safari clears a site's storage after about a week unused and iOS
+  allows roughly 1 GB; Firefox allows less than Chrome. A phone clears it under pressure without asking. So on phones
+  it cannot be relied on and is not worth building.
+- Honesty to the user: it is a cache, never a save. Clearing it loses nothing. One "Clear kept pictures" line in
+  Settings, with its size.
+- Work: one package, after the store exists. The store's key and byte accounting are designed so it slots in under it.
+
+**Recommendation.** Memory first, as designed, because it fixes the double work and the missing detail on its own.
+Then disk as package WP6, **desktop only, a pure cache, capped at 2 GB**, decided once WP0 and WP3 show the real
+wait. If the sharp wait measures near 5 s on AC-ProArt I would build it; if the picture kernel and facing-side-first
+get it under 2 s, I would not bother. This would change Alex's earlier "cache locally, don't save in file" ruling
+(stirred clouds, 28 Nov) for world ground only, so it is his call: question 1.
 
 ## 6. How it fits the other tracks
 
@@ -201,7 +252,7 @@ in the device recipes with the other tier numbers and each is a fudge row until 
 | WP3 | Rungs by size on screen for every world, rough first, on the flourish schedule; one kernel queue behind clicks. This is PQ0. | the store, `SystemChart.svelte`, `Lineup3D.svelte`, `BodyPicture.svelte` |
 | WP4 | Panel globe, map, Sizes and a postcard's front draw the same picture by the one relief rule; raised relief as a named choice. | `gpu-globe.ts`, `canvas.ts`, `true-colour.json`, `docs/fudges` |
 | WP5 | Cheaper asks: packed tiles, no whole-system resolve per ask, a picture kernel if question 3 is yes. | kernel lane; `kernel-client` |
-| WP6 | Only if asked for later: level 0 pictures saved on the device behind a switch. | not planned |
+| WP6 | If question 1 says so: pictures kept on local disk, desktop only, a pure cache keyed by kernel build, stack hash, surface record and rung, capped at 2 GB (section 5A). | the store, browser storage, Settings |
 
 No golden changes in WP0 to WP4. WP5 adds kernel ops and goes through the kernel lane.
 
@@ -216,15 +267,16 @@ No golden changes in WP0 to WP4. WP5 adds kernel ops and goes through the kernel
 
 ## 9. Questions for Alex
 
-1. **Memory only, one shared store, nothing saved to disk** (options 1 and 2)? Recommended: yes. Saving pictures to
-   the device (option 3) stays off unless reopening proves slow once this is built, and then level 0 only.
+1. **One shared store in memory first; local disk afterwards as a desktop-only cache if the measured wait for a
+   sharp world is still several seconds** (section 5A)? Recommended: yes to both halves. This would lift the
+   "don't save in file" ruling for world ground only.
 2. **One relief rule: True draws true slopes everywhere, and the panel globe matches the main view.** The raised
    relief of today's panel becomes a named, labelled choice rather than the silent default. Recommended: yes. The
    crisp craters then come from the finer ground arriving on its own.
 3. **A second kernel just for pictures**, so a click never waits behind a world filling in? Recommended: yes on
    desktop; on phones only if WP0 shows the memory is there.
-4. **No user setting for picture memory at first**; the device decides and the performance readout shows it.
-   Recommended: yes. A "Lighter" switch can follow if testers ask.
+4. **Picture memory scales with the device (96 MB phone, 256 MB laptop, 1 GB desktop), with one switch, "More
+   picture memory" (3 GB), for large machines the browser cannot recognise** (section 5)? Recommended: yes.
 
 ## 10. Picking this up without the chat
 
