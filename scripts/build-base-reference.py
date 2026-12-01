@@ -1053,7 +1053,7 @@ def build():
                 "groups": GROUPS,
                 "units": units(),
                 "origin_legend": [{"id": k, "physics": v[0], "plain": v[1], "story": v[2]} for k, v in element_origins.SOURCE_NAMES.items()],
-                "elements": elements(),
+                "elements": photo_rows.apply_elements(elements(), val),
                 "isotopes": ISOTOPES,
                 "substances": add_widening_figures(SUBSTANCES),
                 "mixtures": MIXTURES,
