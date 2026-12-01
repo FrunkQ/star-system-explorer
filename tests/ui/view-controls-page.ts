@@ -59,7 +59,8 @@ export function viewControlsPage(): string {
     const scales = SCALES.filter((s) => !t.scales.find((x) => x.value === s)!.unavailable).map((s) => SCALE_WORDS[s]);
     const hudIn = VIEW_STYLES.filter((s) => spec.hud?.[s] === true).map((s) => VIEW_STYLE_WORDS[s]);
     const bands = BAND_PICKS.map((b) => {
-      const opt = t.bands.find((x) => x.value === b)!;
+      // Mag is the Field switch (1 Dec 2026), drawn in any style; the rest are the Lens, True's alone.
+      const opt = b === "mag" ? t.fields.find((x) => x.value === "on")! : t.bands.find((x) => x.value === b)!;
       return opt.unavailable ? note(opt.unavailable) : "✓";
     });
     return `| ${scale} | ${screen} | ${styles.join(" | ")} | ${seen.join(", ")} | ${scales.join(", ")} | ${hudIn.length ? hudIn.join(", ") : "always labelled"} | ${bands.join(" | ")} |`;

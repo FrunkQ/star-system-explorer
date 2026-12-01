@@ -6,13 +6,14 @@
 // the layers by the adding method (Bohren 1987), as weather.ts does on the Body globe.
 import { readStains, stainFacts, stainNote } from "./stain-look.ts";
 import CLOUD_ROWS from "./cloud-rows.json" with { type: "json" };
-import { constant, sheetUnitFactor } from "../../ui-contract/src/index.ts";
+import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import { trueSurface, type TrueTexture } from "./true-look.ts";
 import { readGroundOptics, withGround } from "./ground-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES } from "./atmosphere.ts";
 import { detailGiant, readGiantDetail } from "./giant-detail.ts";
+import type { CarryTable } from "./stirred-carry.ts";
 import { addLayers, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
 
 /** Linear RGB, 0..1. */
@@ -43,6 +44,11 @@ export interface AirLook {
   clouds?: TrueTexture;
   /** The world's air in its own radius, from the kernel's optics (VP-A3), for the rim and terminator. */
   air?: AirShape;
+  /**
+   * A giant's stirred still (WS5), on its way: the face carried back along the kernel's winds, built on a GPU of its
+   * own and kept in memory. The view shows `tex` until it comes, then this; null where it could not be built.
+   */
+  stirred?: Promise<TrueTexture | null>;
 }
 
 /**
@@ -209,6 +215,56 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
   return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb };
 }
 
+/**
+ * PQ4: a world's haze for the air's shell (air-luts.ts), from the weather op's cells: the mean over the cells of the
+ * summed aerosol depth (a chromophore's carried to the visible as in the faces), and each colour's single-scattering
+ * albedo read back from the depth-weighted colour (`albedoOfColour`). Undefined with no haze.
+ */
+export function hazeOf(tiles: readonly WeatherTile[]): AirShape["haze"] {
+  const cells = tiles.flatMap((t) => t.cells);
+  let tau = 0;
+  const rgb = [0, 0, 0];
+  for (const c of cells)
+    for (const x of c.aerosols ?? []) {
+      const t = Math.max(0, x.optical_depth) * (x.kind === "chromophore" ? CHROMOPHORE_VISIBLE : 1);
+      tau += t;
+      for (let ch = 0; ch < 3; ch++) rgb[ch]! += t * (x.colour[ch] ?? 1);
+    }
+  if (!cells.length || !(tau > 0)) return undefined;
+  const albedo = rgb.map((v) => albedoOfColour(v / tau)) as [number, number, number];
+  return { tau: tau / cells.length, albedo, g: HAZE_G };
+}
+
+/**
+ * PQ3's note: where a world's open ice is drawn darker than clean ice, say why (the kernel's dust lag, IG1), so the
+ * app can explain a dark icy moon. Read from the tiles: the mean albedo of bare ice against the kernel's clean ice.
+ */
+export function lagWords(tiles: readonly SurfaceTile[]): string[] {
+  const ice = SURFACE_MATERIALS.indexOf("ice");
+  let sum = 0;
+  let n = 0;
+  let top = 0;
+  for (const t of tiles)
+    for (let i = 0; i < t.material.length; i++)
+      if (t.material[i] === ice && t.cover[i] === 0) {
+        const a = t.albedo[i]! / 1000;
+        sum += a;
+        n++;
+        top = Math.max(top, a);
+      }
+  if (n < 1) return [];
+  const mean = sum / n;
+  // Its brightest open ice (fresh crater floors) is the clean ice; most of it well below that is the lag.
+  if (mean >= LAG_SAID_BELOW * top) return [];
+  return [`Its ice is drawn as dark as the kernel makes it (it reflects ${say(mean, "share").text} of the light on average): old open ice gathers a dark lag of dust and rock over time, so it is darker than clean ice.`];
+}
+
+/** The note is said when the mean open ice is below this share of the world's brightest (words only, not physics). */
+const LAG_SAID_BELOW = 0.8;
+
+/** A dark test ground for reading the air's transmission (PQ4): dark, so light bouncing between ground and air hardly counts. */
+const FILTER_PROBE = 0.05;
+
 /** The cells' spacing on the unit sphere: the mean nearest-neighbour angle, estimated from the count (radians). */
 const spacing = (n: number) => Math.sqrt((4 * Math.PI) / Math.max(1, n));
 
@@ -217,7 +273,7 @@ const spacing = (n: number) => Math.sqrt((4 * Math.PI) / Math.max(1, n));
  * `equirect`). Each pixel blends the nearby cells with a Gaussian of half a cell, so the coarse tiles do not show
  * as blocks; each cell's own values are the kernel's.
  */
-function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, height: number, tint: Rgb | null, flow: AirFlow | null = null, clouds: Uint8Array | null = null, deep: Rgb = DEEP_AIR): TrueTexture {
+function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, height: number, tint: Rgb | null, flow: AirFlow | null = null, clouds: Uint8Array | null = null, deep: Rgb = DEEP_AIR, filter: Uint8Array | null = null): TrueTexture {
   const data = new Uint8Array(width * height * 4);
   const sig = spacing(st.n) / 2;
   const inv = 1 / (2 * sig * sig);
@@ -276,23 +332,21 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
       const lin = composeAt(st, acc, ab, ws, ground ? ground(o) : [...deep], tint);
       const hazeAt = st.slots - 1;
       if (clouds) {
-        // The air alone, over black: its own reflected light (premultiplied) and how much it covers.
-        const c: Rgb = [0, 0, 0];
-        for (let k = 0; k < st.slots; k++) {
-          const r = acc[k * 4]! / ws;
-          if (k === hazeAt) {
-            // The decks' light below the haze loses its absorption both ways; the ground's is dimmed in the shader by
-            // the layer's alpha alone (one alpha, so the haze's colour on the ground is not carried: docs/fudges.md).
-            for (let ch = 0; ch < 3; ch++) c[ch] = addAbsorbing(r * (acc[k * 4 + 1 + ch]! / ws), ab[ch]! / ws, c[ch]!);
-            continue;
-          }
-          if (!(r > 0)) continue;
-          for (let ch = 0; ch < 3; ch++) c[ch] = addLayers(r * (acc[k * 4 + 1 + ch]! / ws), c[ch]!);
-        }
+        // The air alone, over black: its own reflected light (premultiplied).
+        const c = composeAt(st, acc, ab, ws, [0, 0, 0], null);
+        // What reaches the ground and comes back, colour by colour (PQ4): the stack over a dark test ground, less its
+        // own light, over that ground. Decks pass all colours alike; a coloured haze does not.
+        const tr = composeAt(st, acc, ab, ws, [FILTER_PROBE, FILTER_PROBE, FILTER_PROBE], null);
+        const t: Rgb = [0, 0, 0];
+        for (let ch = 0; ch < 3; ch++) t[ch] = Math.min(1, Math.max(0, (tr[ch]! - c[ch]!) / FILTER_PROBE));
+        // The layer's alpha takes out what every colour loses; the filter the rest (C + (1 - α) F G = C + T G).
+        const keep = Math.max(t[0], t[1], t[2]);
         clouds[o] = toByte(c[0]);
         clouds[o + 1] = toByte(c[1]);
         clouds[o + 2] = toByte(c[2]);
-        clouds[o + 3] = Math.round(255 * Math.min(1, (c[0] + c[1] + c[2]) / 3));
+        clouds[o + 3] = Math.round(255 * (1 - keep));
+        if (filter) for (let ch = 0; ch < 3; ch++) filter[o + ch] = Math.round(255 * (keep > 0 ? t[ch]! / keep : 1));
+        if (filter) filter[o + 3] = 255;
       }
       data[o] = toByte(lin[0]);
       data[o + 1] = toByte(lin[1]);
@@ -370,8 +424,9 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const st = stackOf(cells, colourOf);
   const g = (o: number): Rgb => [toLin(ground.data[o]!), toLin(ground.data[o + 1]!), toLin(ground.data[o + 2]!)];
   const c = new Uint8Array(ground.width * ground.height * 4);
-  const tex = paint(st, g, ground.width, ground.height, tint, null, c);
-  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0] } };
+  const f = new Uint8Array(ground.width * ground.height * 4);
+  const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f);
+  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f } };
 }
 
 // ------------------------------------------------------------------ the picture carried by its winds (VP-A1)
@@ -701,7 +756,15 @@ export async function readGiantGas(k: FaceReader, system: string, body: string):
  * The system view and the size comparison both read faces through here, so a world looks the same in each; `storms`
  * also reads a giant's storms for a view that carries its bands (the size comparison).
  */
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number } = {}): Promise<AirLook | string> {
+/**
+ * Whether a giant's face is stirred when the view does not say (WS5). Off for now: the kernel's eddies carry cloud 5
+ * to 17° north or south across the jets within a cloud's life, where real jets hold cloud between them (Young et al.
+ * 2018, Icarus 326, 253, doi:10.1016/j.icarus.2018.12.002), so a stirred Jupiter or Saturn loses its bands
+ * (AC-ProArt, 1 Dec; handover/packages/WS5.md). On again once the kernel's eddies respect the jets.
+ */
+export const STIR_BY_DEFAULT = false;
+
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -715,7 +778,15 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}) });
   const gas = ground ? await readTrueAir(k, system, body) : null;
-  const withGas = <T extends AirLook>(l: T): T => (gas && typeof gas !== "string" ? { ...l, air: gas } : l);
+  // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
+  const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
+  const shell = gas && typeof gas !== "string" ? (haze ? { ...gas, haze } : gas) : null;
+  const hazeSaid = haze ? [`Its haze is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
+  const lagSaid = s.ok && !giantDeck ? lagWords(s.tiles) : [];
+  const withGas = <T extends AirLook>(l: T): T => {
+    const said = [...l.said, ...hazeSaid, ...lagSaid];
+    return shell ? { ...l, air: shell, said } : { ...l, said };
+  };
   // What stains its ground and where the colour comes from, said in True's note (PQ6).
   const stained = s.ok && !giantDeck ? stainNote("", stainFacts(s.record), stains) : "";
   const withStains = <T extends AirLook>(l: T): T => (stained ? { ...l, said: [stained, ...l.said] } : l);
@@ -732,6 +803,21 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const d = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
     return { ...giant, tex: d.tex, said: [...giant.said, ...d.said], ...(d.flow ? { flow: d.flow } : {}) };
   })() : giant;
+  // The stirred still (WS5): the same face with no winding or curls, carried back along the kernel's winds on a GPU
+  // of its own; the view shows the face above until it comes. Only where a page can make a GPU (never in node).
+  if (detail && (opts.stir ?? STIR_BY_DEFAULT) && typeof document !== "undefined") {
+    const width = opts.detail_px;
+    look.stirred = (async () => {
+      const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
+      const { keptStill, stirFace } = await import("./stirred-runner.ts");
+      const have = keptStill(key);
+      if (have) return have;
+      const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
+      if (!ct.ok) return null;
+      const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });
+      return stirFace(key, src.tex, ct.data as CarryTable);
+    })().catch(() => null);
+  }
   // Only a view that carries the bands asks for the storms (the size comparison); the rest skip the kernel call.
   if (look.flow && opts.storms) {
     // The storms, so each is carried as one piece as the bands slide (VP-A1).

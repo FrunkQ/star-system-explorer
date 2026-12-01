@@ -178,3 +178,32 @@ test("the deep patch picture: the tiles' colour and heights about the centre, re
   assert.ok(samplePatch(one, corner)!.rgba[3] === 0 || samplePatch(one, far)!.rgba[3] === 0);
   assert.equal(composePatch([], toward, R), null);
 });
+
+test("PQ7: a change of bare ground is drawn as a crisp rough edge, and every sample keeps its own colour", () => {
+  // A face of 16 × 16 samples, basalt (material 0) left of the middle and regolith (material 2) right, composed at
+  // four texels a sample.
+  const s = 16;
+  const t = tile(0, 0, 0, 0, () => 0, s);
+  t.material = Array.from({ length: s * s }, (_, k) => (k % s < s / 2 ? 0 : 2));
+  // A finer tile in a far corner makes the face picture four texels a sample.
+  const c = composeFaces([t, tile(0, 2, 3, 3, () => 0, s)]);
+  const f = c.faces[0]!;
+  const at = (col: number, row: number) => [f.rgb[(row * f.n + col) * 3]!, f.rgb[(row * f.n + col) * 3 + 1]!, f.rgb[(row * f.n + col) * 3 + 2]!].join(",");
+  const left = at(0, 0);
+  const right = at(f.n - 1, 0);
+  assert.notEqual(left, right);
+  const edges = new Set<number>();
+  assert.equal(f.n, 4 * s);
+  for (let row = 0; row < f.n / 2; row++) {
+    let edge = -1;
+    for (let col = 0; col < f.n; col++) {
+      const v = at(col, row);
+      // Crisp: no blend of the two between them.
+      assert.ok(v === left || v === right, `row ${row} col ${col}: ${v} is a blur of ${left} and ${right}`);
+      if (edge < 0 && v === right) edge = col;
+    }
+    edges.add(edge);
+  }
+  // Rough: the edge wanders from row to row rather than running straight down a column.
+  assert.ok(edges.size >= 3, `edge columns ${[...edges]}`);
+});

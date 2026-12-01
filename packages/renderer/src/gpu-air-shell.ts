@@ -7,7 +7,7 @@
 import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ClampToEdgeWrapping, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, Loop, clamp, dot, exp, float, length, max, min, normalize, positionWorld, select, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { hazeExt, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
 
 function lutTexture(data: Float32Array, w: number, h: number): DataTexture {
   const half = new Uint16Array(data.length);
@@ -40,6 +40,11 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uSun = uniform(3);
   const uBeta = uniform(new Vector3(...shape.beta));
   const uH = uniform(shape.scale_height);
+  // PQ4: the weather's haze in the same shell (air-luts.ts): its extinction at the ground, each colour's share it
+  // scatters, and its forward-throwing phase (Henyey-Greenstein).
+  const uExt = uniform(hazeExt(shape));
+  const uW = uniform(new Vector3(...(shape.haze?.albedo ?? [1, 1, 1])));
+  const hg = shape.haze?.g ?? 0;
   const top = luts.top;
   const material = new MeshBasicNodeMaterial({ side: FrontSide, transparent: true, depthWrite: false });
   material.blending = CustomBlending;
@@ -70,18 +75,26 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
     const sum = vec3(0, 0, 0).toVar();
     const nu = dot(d, uL);
     const rayleigh = float(3 / (16 * Math.PI)).mul(nu.mul(nu).add(1));
+    // Henyey-Greenstein: (1 - g²) / (4π (1 + g² - 2gν)^1.5).
+    const hgBase = max(float(1 + hg * hg).sub(nu.mul(2 * hg)), 1e-4);
+    const henyey = float((1 - hg * hg) / (4 * Math.PI)).div(hgBase.mul(sqrt(hgBase)));
     Loop(N, ({ i }) => {
       const p = o.add(d.mul(tIn.add(float(i).add(0.5).mul(ds))));
       const r = length(p);
       const h = max(r.sub(1), 0);
       const rho = exp(h.div(uH).negate());
       const sigma = uBeta.mul(rho);
+      const hazeE = uExt.mul(rho);
+      const hazeS = uW.mul(hazeE);
       const muS = dot(p, uL).div(r);
       const tSun = texture(tTex, uvOf(muS, h, TRANS_W, TRANS_H)).xyz;
       const psi = texture(mTex, uvOf(muS, h, MS_N, MS_N)).xyz;
-      const tv = exp(tau.add(sigma.mul(ds).mul(0.5)).negate());
-      sum.addAssign(tv.mul(sigma).mul(tSun.mul(rayleigh).add(psi)).mul(ds));
-      tau.addAssign(sigma.mul(ds));
+      const ext = sigma.add(hazeE);
+      const tv = exp(tau.add(ext.mul(ds).mul(0.5)).negate());
+      // Single scattering by each kind with its own phase, and the many-times-scattered light by both.
+      const single = tSun.mul(sigma.mul(rayleigh).add(hazeS.mul(henyey)));
+      sum.addAssign(tv.mul(single.add(sigma.add(hazeS).mul(psi))).mul(ds));
+      tau.addAssign(ext.mul(ds));
     });
     const tv = exp(tau.negate());
     return vec4(sum.mul(uSun), float(1).sub(tv.x.add(tv.y).add(tv.z).div(3)));

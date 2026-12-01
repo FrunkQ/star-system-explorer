@@ -1387,12 +1387,14 @@ pub(crate) fn read_white_dwarf(
 }
 
 /// B3c: a neutron star's spin and field at its ages.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn read_neutron_star(
     mass_msun: f64,
     z: Option<f64>,
     ages_myr: Vec<f64>,
     address: String,
     glitches: Option<serde_json::Value>,
+    bursts: Option<serde_json::Value>,
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
@@ -1401,6 +1403,13 @@ pub(crate) fn read_neutron_star(
         Some(g) => Some(
             serde_json::from_value(g)
                 .map_err(|e| err("bad_neutron_star", format!("glitches: {e}")))?,
+        ),
+        None => None,
+    };
+    let bursts: Option<BurstWindowIn> = match bursts {
+        Some(b) => Some(
+            serde_json::from_value(b)
+                .map_err(|e| err("bad_neutron_star", format!("bursts: {e}")))?,
         ),
         None => None,
     };
@@ -1416,6 +1425,7 @@ pub(crate) fn read_neutron_star(
         ages_myr,
         address,
         glitches,
+        bursts,
     };
     let seed = sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4"));
     let r = read(&input, &seed, &time.neutron_star).map_err(|e| err("bad_neutron_star", e))?;

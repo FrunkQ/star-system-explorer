@@ -8,6 +8,7 @@ fn input(ages: &[f64], address: &str) -> NeutronStarIn {
         ages_myr: ages.to_vec(),
         address: address.into(),
         glitches: None,
+        bursts: None,
     }
 }
 
@@ -204,4 +205,164 @@ fn a_glitch_window_must_be_sensible() {
         });
         assert!(read(&i, &seed, &s).is_err(), "{from} {years}");
     }
+}
+
+/// The first address among a few hundred whose star is born a magnetar.
+fn magnetar_address() -> String {
+    let b = born();
+    (0..400)
+        .map(|i| format!("u:ns/sys:{i}/star:0"))
+        .find(|a| {
+            read(
+                &input(&[b + 0.001], a),
+                &Seed::from_text("sse4"),
+                &NeutronStarSettings::default(),
+            )
+            .unwrap()
+            .magnetar_birth
+        })
+        .expect("a tenth are born magnetars")
+}
+
+#[test]
+fn about_a_tenth_are_born_magnetars() {
+    let b = born();
+    let n = (0..400)
+        .filter(|i| {
+            read(
+                &input(&[b + 0.001], &format!("u:ns/sys:{i}/star:0")),
+                &Seed::from_text("sse4"),
+                &NeutronStarSettings::default(),
+            )
+            .unwrap()
+            .magnetar_birth
+        })
+        .count();
+    assert!((20..70).contains(&n), "{n} of 400");
+}
+
+#[test]
+fn a_magnetars_field_is_mostly_gone_in_a_million_years() {
+    // Absolute, on the block: a 1e15 G field falls to within a factor of 3
+    // of the 1e13 G the deep currents keep by a million years; a usual
+    // pulsar's field does not change.
+    let yr = sse_core::quantity::consts::JULIAN_YEAR;
+    let b = sse_physics::run("sse.remnant.field_decay", &[1e11, 1e6 * yr]).unwrap();
+    assert!(b[0] > 1e9 && b[0] < 3e9, "{}", b[0]);
+    let early = sse_physics::run("sse.remnant.field_decay", &[1e11, 1e3 * yr]).unwrap();
+    assert!(early[0] > 0.8e11, "{}", early[0]);
+    let usual = sse_physics::run("sse.remnant.field_decay", &[4.5e8, 1e8 * yr]).unwrap();
+    assert_eq!(usual[0], 4.5e8);
+    assert_eq!(usual[1], 0.0);
+    // The field-weighted age is the age when the field is held.
+    assert!((usual[2] / (1e8 * yr) - 1.0).abs() < 1e-12);
+}
+
+#[test]
+fn a_magnetar_turns_slowly_and_loses_its_label_as_its_field_fades() {
+    let b = born();
+    let a = magnetar_address();
+    let r = read(
+        &input(&[b + 0.01, b + 0.1, b + 10.0], &a),
+        &Seed::from_text("sse4"),
+        &NeutronStarSettings::default(),
+    )
+    .unwrap();
+    let young = &r.rows[0];
+    assert_eq!(young.state, "magnetar");
+    // Magnetars turn once in 2 to 12 seconds (here 1 to 30 s for the spread).
+    assert!(
+        young.period_s > 1.0 && young.period_s < 30.0,
+        "{}",
+        young.period_s
+    );
+    assert!(r.rows[2].field_t < young.field_t / 10.0);
+    assert_ne!(r.rows[2].state, "magnetar");
+    // Braking with a fading field: P Pdot falls as the field squared.
+    let k = |x: &NeutronStarRow| x.period_s * x.period_derivative / (x.field_t * x.field_t);
+    assert!((k(&r.rows[0]) / k(&r.rows[2]) - 1.0).abs() < 1e-9);
+}
+
+fn with_bursts(a: &str, age: f64, years: f64, min_j: f64) -> Result<NeutronStarRead, String> {
+    let mut i = input(&[age], a);
+    i.bursts = Some(BurstWindowIn {
+        from_myr: age,
+        years,
+        min_energy_j: min_j,
+    });
+    read(
+        &i,
+        &Seed::from_text("sse4"),
+        &NeutronStarSettings::default(),
+    )
+}
+
+#[test]
+fn a_young_magnetar_bursts_and_now_and_then_flares() {
+    let b = born();
+    let a = magnetar_address();
+    let w = with_bursts(&a, b + 0.002, 1000.0, 1e34)
+        .unwrap()
+        .bursts
+        .unwrap();
+    // Its decaying field glows at 1e26 to 1e30 W (1e33 to 1e37 erg/s).
+    assert!(
+        w.field_power_w > 1e26 && w.field_power_w < 1e30,
+        "{}",
+        w.field_power_w
+    );
+    // Giant flares about once in a few hundred to ten thousand years.
+    assert!(
+        w.giant_flares_per_yr > 1e-4 && w.giant_flares_per_yr < 1e-2,
+        "{}",
+        w.giant_flares_per_yr
+    );
+    let n = w.bursts.len() as f64;
+    let expected = w.rate_per_yr * 1000.0;
+    assert!(
+        (n - expected).abs() < 5.0 * expected.sqrt() + 2.0,
+        "{n} {expected}"
+    );
+    // Ten times the energy, about a fifth as often (slope 0.66).
+    let big = w.bursts.iter().filter(|x| x.energy_j >= 1e35).count() as f64;
+    assert!(n > 20.0, "{n}");
+    assert!(big < n / 2.0 && big > n / 15.0, "{big} {n}");
+    assert!(w
+        .bursts
+        .iter()
+        .all(|x| (x.kind == "giant flare") == (x.energy_j >= 1e37)));
+    // The rate falls as the field fades.
+    let later = with_bursts(&a, b + 0.5, 1000.0, 1e34)
+        .unwrap()
+        .bursts
+        .unwrap();
+    assert!(later.rate_per_yr < w.rate_per_yr / 3.0);
+    // The same bursts whatever window or lowest energy is asked.
+    let part = with_bursts(&a, b + 0.002, 300.0, 1e35)
+        .unwrap()
+        .bursts
+        .unwrap();
+    for x in &part.bursts {
+        assert!(w.bursts.contains(x), "{x:?}");
+    }
+}
+
+#[test]
+fn a_usual_pulsar_gives_no_bursts_and_too_many_are_refused() {
+    let b = born();
+    // A star not born a magnetar with a usual field: nothing decays.
+    let usual = (0..50)
+        .map(|i| format!("u:ns/sys:{i}/star:0"))
+        .find_map(|a| {
+            let r = with_bursts(&a, b + 0.01, 100.0, 1e30).unwrap();
+            (!r.magnetar_birth && r.field_t < 1e9).then_some(r)
+        })
+        .unwrap();
+    let w = usual.bursts.unwrap();
+    assert!(w.bursts.is_empty());
+    assert_eq!(w.field_power_w, 0.0);
+    let a = magnetar_address();
+    assert!(with_bursts(&a, b + 0.002, 1000.0, 1e29).is_err());
+    assert!(with_bursts(&a, b + 0.002, 0.0, 1e35).is_err());
+    assert!(with_bursts(&a, b + 0.002, 10.0, 0.0).is_err());
 }
