@@ -1,6 +1,6 @@
 # SSE4: dirty ice and coloured frosts (package PQ10)
 
-**Status: proposed, 1 Dec 2026. Not accepted. Nothing here is built.** Written by the thread "Design dirty ice and coloured frosts" (Fable, design only) on Alex's direction of 1 Dec 2026 13:36 UTC ("keep working to feature parity on the render and physics system with SSE3 - and push to improve using our new improved systems", "always pick up more realism as you go if possible"). It is package 3 of `sse4/designs/SSE4-next-builder-packages-2026-12-01.md` and row PQ10 of `handover/status/picture-quality.md`. It covers rows A12 and A14 of the SSE3 parity audit. Checked against `main` at `26b1ada1`. The questions for Alex are in section 13.
+**Status: accepted by Alex, 1 Dec 2026 21:28 UTC ("That looks great. I agree with your recs."), with all four recommendations of section 13. Nothing here is built.** Written by the thread "Design dirty ice and coloured frosts" (Fable, design only) on Alex's direction of 1 Dec 2026 13:36 UTC ("keep working to feature parity on the render and physics system with SSE3 - and push to improve using our new improved systems", "always pick up more realism as you go if possible"). It is package 3 of `sse4/designs/SSE4-next-builder-packages-2026-12-01.md` and row PQ10 of `handover/status/picture-quality.md`. It covers rows A12 and A14 of the SSE3 parity audit. Checked against `main` at `26b1ada1`. The questions for Alex are in section 13.
 
 The ask, in short: ice is drawn as clean water ice or not at all. Saturn's inner moons come out at 0.98 where 0.60 to 0.80 is measured, Triton and Pluto stay near 0.26 because nitrogen and methane frost have no source and no colour, the tholin the kernel gives Pluto and Charon does not reach the system picture, and Europa has no stain. Design one general mechanism for what is mixed into the ice or laid on it, with measured optical rows on the data sheet, and say how it reaches the tile's colour.
 
@@ -296,6 +296,8 @@ PQ10a alone closes the Saturn gap and puts every icy moon's colour on measured r
 ---
 
 ## 13. Questions for Alex
+
+**Answered 1 Dec 2026 21:28 UTC: Alex agreed with all four recommendations.** So: the top layer is the one mechanism; catalogued Pluto and Triton get a store from a cited estimate, marked as a stand-in, until air that ages gives it; Europa is stained young ground first and lines when cracks are kernel facts; the two-faced moon (PQ10d) is banked until PQ10a to PQ10c are judged on a GPU.
 
 1. **Accept the top layer as the one mechanism for what colours any solid ground, with ice first?** Recommended: yes. It is PQ12's block made general, and rust, space weathering and visible life could later sit on the same layer with no new idea.
 2. **Until air that ages gives cold worlds their ices, give catalogued Pluto and Triton a store from a cited published estimate, marked as a stand-in?** Recommended: yes. The alternative is that Pluto and Triton stay dark until AG1 and AG2 land.
