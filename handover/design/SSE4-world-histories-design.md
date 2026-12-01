@@ -317,10 +317,10 @@ Checks to write with them: a route's real run matches its card; the same request
 4. **Back-writing uses natural causes only, at nature's pace, and tries the birth orbit first, then what the world was built from, then natural events in its past; anything faster needs builders or a pin?** Recommended: yes. Alex set the two jobs apart on 1 Dec 22:03 UTC (section 2A); this question is only the order of the cheap fixes and showing a second route that leaves the birth untouched.
 5. **The class map is worked out live from the atlas and the catalogue, never a typed table?** Recommended: yes. A typed table would drift the first time a block changed.
 6. **Capture is the offered answer for an old world round a young star, marked rare with its odds?** Recommended: yes.
+7. **Order: behind the parity packages, except WH1 (events by hand) and WH5 (class map), which could go early?** Recommended: yes, WH1 early because the Earth acceptance test for air-that-ages needs hand-written events anyway.
 8. **The wizard's four ways in (section 2B): new world from the catalogue with a distance slider, change its history, terraform it, fine-tune; with a hand-set result called a pin and offered "explain it naturally", "explain it with terraforming" or "just say so"?** Recommended: yes.
 9. **The star may be edited under the eight rules of section 2C?** Recommended: yes.
 10. **Which further one-cause colour sliders (section 2B) are wanted, and is haze a second slider on ice giants if the research supports it?** Recommended: decide per slider when the colour research (parity P2) reports.
-7. **Order: behind the parity packages, except WH1 (events by hand) and WH5 (class map), which could go early?** Recommended: yes, WH1 early because the Earth acceptance test for air-that-ages needs hand-written events anyway.
 
 ## 18. Routine choices, for the coordinator
 
