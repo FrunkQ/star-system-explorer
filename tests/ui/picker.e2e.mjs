@@ -35,14 +35,14 @@ try {
   await gm.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
   const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
   const chip = gm.locator(".place [data-picker-chip]");
-  assert.match(await chip.innerText(), /^\d+ bodies/);
+  assert.match(await chip.innerText(), /^Find/);
 
   // Open: the search box has the keyboard; the levels above come first, then the system, the planets in order out.
   await chip.click();
   const pop = gm.locator("[data-picker-pop]");
   await pop.waitFor();
   assert.ok(await gm.evaluate(() => document.activeElement?.hasAttribute("data-picker-find")), "typing finds at once");
-  assert.deepEqual(await pop.locator(".above [data-pick]").evaluateAll((b) => b.map((x) => x.dataset.pick)), ["up:galaxy", "up:cluster", "up:web"]);
+  assert.deepEqual(await pop.locator(".above [data-pick]").evaluateAll((b) => b.map((x) => x.dataset.pick)), ["up:local", "up:galaxy", "up:cluster", "up:web"]);
   const rows = await names(pop.locator(".tree"));
   for (const [a, b] of [["Mercury", "Venus"], ["Venus", "Earth"], ["Earth", "Mars"], ["Mars", "Jupiter"], ["Jupiter", "Saturn"]]) assert.ok(rows.indexOf(a) >= 0 && rows.indexOf(a) < rows.indexOf(b), `${a} before ${b}`);
   assert.ok(!rows.includes("Moon"), "Earth's moon is folded");
@@ -83,12 +83,18 @@ try {
   await gm.keyboard.type("mars");
   await gm.keyboard.press("ArrowDown");
   await gm.keyboard.press("Enter");
-  await gm.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "Mars", null, { timeout: 20000 });
-
-  // Up one level from the picker, back to the system.
-  await chip.click();
-  await pop.locator('[data-pick="up:system"]').click();
-  await gm.waitForFunction(() => document.querySelector(".place h1.title")?.getAttribute("data-place") === "system", null, { timeout: 20000 });
+  // FC1 (design 4.8): the pick frames Mars where the GM is, and the trail on the line runs down to it.
+  await gm.waitForFunction(() => [...document.querySelectorAll(".place [data-crumb]")].some((c) => c.textContent?.trim() === "Mars"), null, { timeout: 20000 });
+  assert.equal(await gm.locator(".place h1.title").getAttribute("data-place"), "system");
+  // Each step of the trail lists only its own level: Mars's lists the Sun and the planets, not their moons.
+  await gm.locator(".place .crumb-at").filter({ hasText: "Mars" }).locator("[data-level-open]").click();
+  const level = (await gm.locator("[data-level-pop] [data-level-row] .name").allInnerTexts()).map((t) => t.trim());
+  assert.ok(level.includes("Earth") && level.includes("Sun") && !level.includes("Moon"), level.join(", "));
+  await gm.locator("[data-level-pop] [data-level-row]").filter({ hasText: /^Earth/ }).click();
+  await gm.waitForFunction(() => [...document.querySelectorAll(".place [data-crumb]")].some((c) => c.textContent?.trim() === "Earth"), null, { timeout: 20000 });
+  // The system's name frames the whole system and clears the trail.
+  await gm.locator('.place [data-crumb="@system"]').click();
+  await gm.waitForFunction(() => !document.querySelector(".place .crumb-at"), null, { timeout: 20000 });
 
   // Search covers the campaign (V3 gap 37): from the galaxy, typing finds a body of a system already read, saying
   // where it is, and picking it goes straight there.

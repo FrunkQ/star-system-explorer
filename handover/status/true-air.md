@@ -22,7 +22,10 @@ Only the owner thread edits this file. Logs are in `handover/packages/`. Files: 
 | WS3b (note `design/SSE4-cloud-renewal-rising-air-note.md`, Alex chose it 27 Nov): a deck also renewed by air rising and sinking through it, carrying the plumes' heat (`sse.weather.overturn_time`); Jupiter about a month, Uranus fall-out alone | built, PR open | packages/WS3b.md |
 | WS5a: the carry table (`want: "carry"`) and the renderer's carrying (`stirred-carry.ts`), held to the kernel by test; cost measured | done (PR 737) | packages/WS5.md |
 | WS5c: the carrying on the GPU (`stirred-gpu.ts`), held to its processor twin on WebGL2 | done (PR 738) | packages/WS5.md |
-| WS5d: the stirred still on the system chart (`stirred-still.ts`, `stirred-runner.ts`), memory only | built, PR open; real-GPU check owed | packages/WS5.md |
+| WS5d: the stirred still on the system chart (`stirred-still.ts`, `stirred-runner.ts`), memory only | done (PR 739), stirring off by default (`STIR_BY_DEFAULT`): Jupiter's and Saturn's bands washed out because eddies crossed the jets (Alex, 1 Dec: "Land it off, fix the physics") | packages/WS5.md |
+| JB1 (design `design/SSE4-jet-barriers-design.md`): jets that hold a giant's eddies. Blocks `sse.weather.jet_vorticity_step` and `sse.weather.barrier_hold` (Dritschel and McIntyre 2008); `sse-weather/src/barriers.rs`; the kernel's carrying tapers each held eddy's stream function across the cores; cores and holds on the flow and carry tables | built, PR open | packages/JB1.md |
+| JB2: the same taper in the renderer's carrying (`stirred-carry.ts`) and on the GPU (`stirred-gpu.ts`, `stirred-pack.ts` five texels an eddy) | built with JB1, same PR | packages/JB1.md |
+| JB3 to JB5 (stir horizon, real ages, mixed face; speed) | waiting on Alex's answers to the design's questions 3 to 5 | |
 | WS5: the stirred face on the GPU, off the clock; PR 646's winding and curls off where it runs | after WS5a | packages/WS5.md |
 | WS5b: a stirred still on low-power devices, built unasked, cached in memory only (Alex, 27 Nov) | after WS5 | |
 | WS6a and WS6b: "why does it look like this here?" (`want: "look"`) and its line on the giant's card | after WS3 | |

@@ -10,7 +10,7 @@ import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
-import { flattenScale } from "./true-shape.ts";
+import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
 import { BAKE_BUDGET, faceSize } from "./texture-ladder.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
@@ -85,6 +85,13 @@ export interface GpuItem {
   /** The world's north pole in camera space, for `flatten` when no `frame` is given. */
   pole?: Vec3;
   /**
+   * True look, P10b: a locked moon's three semi-axes over its mean radius on its own x (toward its host), y and z (its
+   * pole), from true-shape.ts. With a `frame` they lie on the frame's axes; without one, on `pole` and `toward`.
+   */
+  stretch?: [number, number, number];
+  /** Toward the body's host in camera space, for `stretch` when no `frame` is given. */
+  toward?: Vec3;
+  /**
    * True look: the world's aurora shells (aurora.ts `exposeAurora`, drawn by gpu-aurora.ts as on the Body globe), keyed
    * by world; `pole` its spin pole in the drawing's frame (the plan's magnetic axis is in the globe's own frame, z the pole).
    */
@@ -103,7 +110,11 @@ export interface GpuItem {
 export interface GpuLight {
   at?: Vec3;
   from?: Vec3;
-  /** Light from everywhere, as a share of the star's (a trace when left out): a shaded chart globe gets more. */
+  /**
+   * A fill lamp, light from everywhere as a share of the star's. None when left out: in True a night side gets only the
+   * light that is really there (PQ14), so it is black until reflected light from a neighbour (planetshine, the light
+   * door's SH3) is added. An illustrative view names its own fill (the 3D chart style's shaded globes).
+   */
   ambient?: number;
   /** Keep the chart's ground behind instead of black space (3D style: shaded, but a chart). */
   ground?: boolean;
@@ -367,7 +378,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
-  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0.04) };
+  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0) };
   const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean }>();
   // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
   // any zoom, however few texels the face has (the GPU check of 28 Nov 2026 found the texture's edge stepped).
@@ -556,7 +567,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       scene.background = new Color((o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
       if (o.light) {
         // The star lights its worlds with no fall-off across the frame (the distances are drawn on a log scale);
-        // a trace of ambient keeps a night side from vanishing against space.
+        // no fill unless the view names one (an illustrative style): True's night sides are as dark as they are.
         // The same light objects every draw: three keys its compiled materials by the lights' ids, so new lights
         // each frame rebuilt every lit material on every frame.
         if (o.light.at) {
@@ -566,8 +577,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           lamps.sun.position.set(o.light.from[0], o.light.from[1], o.light.from[2]);
           scene.add(lamps.sun);
         }
-        lamps.ambient.intensity = o.light.ambient ?? 0.04;
-        scene.add(lamps.ambient);
+        if (o.light.ambient) {
+          lamps.ambient.intensity = o.light.ambient;
+          scene.add(lamps.ambient);
+        }
       }
       for (const it of o.items) {
         if (o.light && it.face) {
@@ -594,7 +607,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const [x, y, z] = it.frame;
           m.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
         } else if (it.flatten && it.pole) m.quaternion.setFromUnitVectors(zAxis, new Vector3(...it.pole).normalize());
-        if (it.flatten) {
+        if (it.stretch) {
+          // A locked moon (P10b): longest toward its host on its own x, shortest along its pole on z, the volume kept.
+          if (!it.frame && it.pole && it.toward) {
+            const [x, y, z] = towardBasis(it.pole, it.toward);
+            m.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+          }
+          m.scale.set(it.radius * it.stretch[0], it.radius * it.stretch[1], it.radius * it.stretch[2]);
+        } else if (it.flatten) {
           // The globe's poles are on its own z: shorter along it, wider round it, the volume kept.
           const s = flattenScale(it.flatten);
           m.scale.set(it.radius * s.equator, it.radius * s.equator, it.radius * s.pole);

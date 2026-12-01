@@ -66,7 +66,8 @@ export function drawCanvas(out: HTMLCanvasElement, p: Prepared, plan: Plan, lon:
   // Physical lighting has no canvas form; the nearest is full shading with a dark night side.
   const physical = relief.lighting === "physical";
   const shade = physical ? 1 : num(relief.shade, 0.8);
-  const ambient = physical ? 0.03 : num(relief.ambient, 0.16);
+  // Physical lighting has no fill (PQ14): the night side is dark; the illustrative styles keep their named ambient.
+  const ambient = physical ? 0 : num(relief.ambient, 0.16);
   // Exposure: the GPU applies it before tone mapping; the canvas has no tone mapping, so it is a plain gain here.
   const gain = physical ? num(plan.passes.find((x) => x.pass === "atmosphere")?.params.exposure, 1) : 1;
   const L = lightDir(num(relief.sun_azimuth_deg, 315), num(relief.sun_elevation_deg, 40));

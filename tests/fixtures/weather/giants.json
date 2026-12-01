@@ -1,5 +1,5 @@
 {
- "source": "NASA Planetary Fact Sheets (https://nssdc.gsfc.nasa.gov/planetary/factsheet/): values typed from memory, not fetched (spot-check welcome). Temperature at 1 bar, Bond albedo, internal heat flux in W/m2 (Jupiter about 5.4, Saturn about 2.0, Uranus about 0.04, Neptune about 0.43). Mean molar mass from the fact sheet gas mix.",
+ "source": "NASA Planetary Fact Sheets (https://nssdc.gsfc.nasa.gov/planetary/factsheet/): values typed from memory, not fetched (spot-check welcome). Temperature at 1 bar, Bond albedo, internal heat flux in W/m2 (Jupiter about 5.4, Saturn about 2.0, Uranus about 0.04, Neptune about 0.43). Mean molar mass from the fact sheet gas mix. Jupiter's deep hydrogen sulphide is the Galileo probe's (H2S/H2 8.9e-5 below 16 bar, Wong et al. 2004, Icarus 171, 153) and its water Juno's equatorial 2.5e-3 (Li et al. 2020, Nature Astronomy 4, 609), both added for P1 (decks from the mix), also from memory.",
  "worlds": [
   {
    "expect": "cyclone-ring",
@@ -19,7 +19,7 @@
     "t_surface_k": 165.0,
     "pressure_bar": 1.0,
     "mean_molar_kg": 0.00227,
-    "gases": { "h2": 0.898, "he": 0.102, "ch4": 0.003, "nh3": 0.00026 },
+    "gases": { "h2": 0.898, "he": 0.102, "ch4": 0.003, "nh3": 0.00026, "h2s": 8e-05, "h2o": 0.0025 },
     "liquid": null,
     "ocean_fraction": 0.0,
     "internal_flux_w_m2": 5.4

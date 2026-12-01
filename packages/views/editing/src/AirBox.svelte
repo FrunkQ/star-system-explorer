@@ -5,9 +5,13 @@
   proportions, so the mix always sums to one. The change is every moved share of `atmosphere.composition.<gas>` as one
   set of fields (`commitFields`), one Undo. The kernel's climate reads this mix (SOL5). Names come from the data sheet's
   substances; a gas it does not name is written as its formula.
+  Copy air and Paste air (parity audit P4, row A8): the air as a clip (mix and pressure, with the source's temperatures),
+  kept in the browser so it crosses worlds and universes, and pasted through the same one change. After a paste the
+  world says, from the kernel's phase reading, whether the gases that make the source's clouds condense here, and by how
+  many kelvin it is too warm or too cold (`airNeeds`, air.ts).
 -->
 <script lang="ts">
-  import { airKindEdits, airKinds, airMix, formulaOf, gasesToAdd, gasNames, MIX_FIELD, retrade, say, substanceNames, TRACE, type Depth, type Handle, type Json, type MixGas, type SolSheet, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airClip, airKindEdits, emissionK, airKinds, airMix, airNeeds, formulaOf, gasesToAdd, gasNames, MIX_FIELD, needWords, pasteEdits, keepAirClip, keptAirClip, retrade, say, sayNumber, substanceNames, TRACE, type AirClip, type Depth, type Handle, type Json, type MixGas, type SolSheet, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Strip from "./Strip.svelte";
 
   let {
@@ -19,6 +23,11 @@
     editable,
     sol = null,
     commitMix,
+    label = "",
+    tK = null,
+    system = null,
+    address = null,
+    deck = false,
   }: {
     ctx: ViewContext;
     /** The Air handle (its strip is the amount; this box is the mix). */
@@ -32,6 +41,15 @@
     sol?: SolSheet | null;
     /** One change of several shares; resolves to null when applied, or the reason it was not. */
     commitMix: (edits: { field: string; value: number; before: Json }[], display: string, before_display: string) => Promise<string | null>;
+    /** The world's name, for the clip. */
+    label?: string;
+    /** Its temperature at the ground (or 1 bar level) now, K, from the kernel's surface read. */
+    tK?: number | null;
+    /** The system and the world, for the kernel climate's emission temperature. */
+    system?: string | null;
+    address?: string | null;
+    /** It has no ground (its outermost layer is a cloud deck): it keeps no surface pressure. */
+    deck?: boolean;
   } = $props();
 
   const mix = $derived(airMix(facts).filter((g) => g.share > 0));
@@ -86,6 +104,67 @@
     said = await setShare(gas, 1e-3);
     if (!said) open = gas;
   }
+  // Copy air, Paste air. The clip is kept in the browser (and offered to the system clipboard as text), so it crosses
+  // worlds, systems and universes; nothing is written to the universe by copying.
+  let clip = $state.raw<AirClip | null>(keptAirClip());
+  // The world's emission temperature from the kernel's climate (sets how cold the top of its weather gets), read again
+  // when the world's temperature moves (after a change).
+  let teffK = $state<number | null>(null);
+  $effect(() => {
+    void tK;
+    if (!system || !address) return;
+    let live = true;
+    void ctx.session.weather({ want: "climate", system, body: address }).then((r) => {
+      if (live) teffK = r.ok ? emissionK((r.data as { core?: unknown } | null)?.core ?? null) : null;
+    });
+    return () => (live = false);
+  });
+  const same = (a: readonly MixGas[], b: readonly MixGas[]) => a.length === b.length && a.every((g) => Math.abs((b.find((x) => x.gas === g.gas)?.share ?? -1) - g.share) < 1e-9);
+  const isMine = $derived(!!clip && same(clip.mix, mix));
+  function copyAir() {
+    const c = airClip(facts, label || "this world", tK, teffK);
+    if (!c) return;
+    clip = c;
+    keepAirClip(c);
+    said = `Copied ${c.from}'s air: ${wordsOf(c.mix)}${c.pressure_pa ? `, ${say(c.pressure_pa, "pressure", { class: cls }, { depth }).text}` : ""}. Open another world's Air to paste it.`;
+  }
+  // The clip last pasted here, while the mix is still its (an Undo puts the old mix back and the words go).
+  let pasted = $state.raw<AirClip | null>(null);
+  let needs = $state.raw<string[]>([]);
+  async function pasteAir() {
+    const c = clip;
+    if (!c) return;
+    const { edits, pressure } = pasteEdits(facts, c, deck);
+    if (!edits.length) return void (said = `It already has ${c.from}'s air.`);
+    const p = c.pressure_pa ? `, ${say(c.pressure_pa, "pressure", { class: cls }, { depth }).text}` : "";
+    const r = await commitMix(edits, `Pasted from ${c.from}${p}: ${wordsOf(c.mix)}`, wordsOf(airMix(facts)));
+    if (r) return void (said = r);
+    pasted = c;
+    said =
+      pressure === "one-bar"
+        ? `${c.from} has no ground, so its air comes at its 1 bar level.`
+        : pressure === "own"
+          ? `${c.from} has no ground, so this world keeps its own pressure.`
+          : pressure === "none"
+            ? `This world has no ground: the mix is its air at every height.`
+            : null;
+  }
+  const kelvin = (k: number) => `${sayNumber(k, 2)} K`;
+  $effect(() => {
+    const c = pasted;
+    const t = tK;
+    const p = facts["atmosphere.surface_pressure"];
+    if (!c || !same(c.mix, mix) || !t) return void (needs = []);
+    let live = true;
+    const phase = async (gas: string, p_pa: number, t_k: number) => {
+      const r = await ctx.session.phaseAt({ substance: gas, p_pa, t_k });
+      return r.ok ? r.phase : null;
+    };
+    void airNeeds(c, { p_pa: deck ? null : typeof p === "number" && p > 0 ? p : null, t_k: t, teff_k: teffK }, phase).then((n) => {
+      if (live) needs = needWords(n, c.from, nameOf, kelvin);
+    });
+    return () => (live = false);
+  });
   async function setShare(gas: string, x: number): Promise<string | null> {
     const all = airMix(facts);
     const next = retrade(all, gas, x);
@@ -113,8 +192,8 @@
         {/each}
       </div>
     {/if}
-    <!-- Honest note (design 11A): the surface chain does not yet read an authored mix (kernel ask K7). -->
-    <p class="head note" data-air-note>The mix is kept and shown; it does not change the climate yet (that waits on the kernel's air chain).</p>
+    <!-- The climate reads the mix (SOL5: the surface survey's gases), and so does True's air. -->
+    <p class="head note" data-air-note>The climate and the picture in True read this mix.</p>
     {#if open}
       {@const g = mix.find((x) => x.gas === open)}
       <Strip handle={gasHandle(open)} value={g?.share ?? null} dots={[]} {cls} {depth} {editable} oncommit={(si) => setShare(open!, si)} onclose={() => (open = null)} />
@@ -122,6 +201,18 @@
   {:else}
     <p class="head">No mix is set for this air: the climate assumes one.</p>
   {/if}
+  {#if mix.length || (editable && clip)}
+    <div class="more" role="group" aria-label="Copy and paste air">
+      {#if mix.length}<button type="button" class="chip" data-air-copy title="Keep this air's mix and pressure, to paste onto another world" onclick={copyAir}>Copy air</button>{/if}
+      {#if editable && clip && !isMine}<button type="button" class="chip" data-air-paste title={`Give this world ${clip.from}'s mix${clip.pressure_pa ? " and pressure" : ""}: ${wordsOf(clip.mix)}`} onclick={pasteAir}>Paste air from {clip.from}</button>{/if}
+    </div>
+  {/if}
+  {#if needs.length}
+    <ul class="needs" data-air-needs aria-label={`What it needs to look like ${pasted?.from ?? "the source"}`}>
+      {#each needs as n, i (i)}<li>{n}</li>{/each}
+    </ul>
+  {/if}
+  {#if said}<p class="head note" role="status" data-air-said>{said}</p>{/if}
   {#if editable && (kinds.length || toAdd.length)}
     <div class="more" role="group" aria-label="Start from, or add">
       {#if kinds.length}<span class="lead">Start from</span>{/if}
@@ -133,7 +224,6 @@
         </select>
       {/if}
     </div>
-    {#if said}<p class="head note" role="status">{said}</p>{/if}
   {/if}
 </div>
 
@@ -155,6 +245,12 @@
     gap: 6px;
     margin-top: 8px;
     font-size: 12px;
+  }
+  .needs {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    font-size: 12px;
+    color: var(--sse-ink);
   }
   .lead {
     color: var(--sse-ink-muted);

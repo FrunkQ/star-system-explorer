@@ -14,7 +14,7 @@
   /** What a world's True face could not show as it is (renderer true-air.ts), by system and world. */
   const trueSaid = new Map<string, string[]>();
   /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), by system and world. */
-  type TrueAir = { ground?: Kept; clouds?: Kept; air?: AirKept; flatten?: number; sea?: SeaGlint };
+  type TrueAir = { ground?: Kept; clouds?: Kept; air?: AirKept; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
   const trueAirs = new Map<string, TrueAir>();
   /** Lays finer tiles (VP3 part 2) over the ground under a world's clouds; the new entry, or null when nothing changed. */
   function finerGround(key: string, fine: Parameters<typeof withFiner>[1]): TrueAir | null {
@@ -34,7 +34,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import ShipsLayer from "./ShipsLayer.svelte";
@@ -532,12 +532,12 @@
           // And how much its spin flattens it (TA6).
           const shape = await readTrueShape(ctx.session as unknown as ShapeReader, sys, s.address);
           if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label(s)}: ${shape.said}.`]);
-          const flat = typeof shape === "string" ? {} : { flatten: shape.f };
+          const flat = typeof shape === "string" ? {} : shape.stretch ? { stretch: shape.stretch } : { flatten: shape.f };
           // Its seas' glint, from the kernel (EC2): only a face that shows liquid ground asks.
           const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x && x.liquid.some((v) => v > 0));
           const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, sys, s.address) : null;
           const seaOf = sea ? { sea } : {};
-          if (typeof f !== "string" && (f.clouds || f.air || "flatten" in flat || sea)) trueAirs.set(key, { ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
+          if (typeof f !== "string" && (f.clouds || f.air || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
           // Finer tiles already read on this page (VP3 part 2) are laid over the ground at once.
           const kept = trueSurfaces.get(key);
           if (kept && typeof kept !== "string") trueSurfaces.set(key, withFiner(kept, finerTiles(key)));
@@ -736,13 +736,13 @@
     );
   });
   // RW16a: every scene body below the round size is drawn as its own lump in True, never a sphere: the kernel's
-  // `small_shape` from its address, read once per system after the worlds' surfaces, on every seat.
+  // `small_shape` from its address, read once per system on every seat. It is a quick sum per body, so it does not
+  // wait for the worlds' surfaces (a surface read that stalled left every lump a ball, P10).
   let lumps = $state<{ key: string; map: Map<string, SmallShape> } | null>(null);
   let lumpsAsking = "";
   $effect(() => {
     const sys = scene.system;
     if (!looksTrue || lumps?.key === sys || lumpsAsking === sys) return;
-    if (!reading || reading.done < reading.of) return;
     lumpsAsking = sys;
     const subjects = scene.subjects;
     untrack(() =>
@@ -856,7 +856,7 @@
   const aim3d = $derived.by(() => {
     const a = ctx.workspace.aim;
     const r = a ? bodies3d.find((b) => b.id === a.about)?.radius_m : null;
-    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r } : null;
+    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg } : null;
   });
   $effect(() => {
     if (dims !== "3d") untrack(() => (ctx.workspace.camera = null));
@@ -890,7 +890,7 @@
 <div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined}>
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

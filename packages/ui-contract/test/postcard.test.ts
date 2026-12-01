@@ -261,3 +261,14 @@ test("the base set beside the base presentation pack reads, every card with its 
     assert.equal(c.message, undefined, "a set's postcards carry no message");
   }
 });
+
+test("a campaign stamp rides on the envelope, never in its bookmark, and never in a link (FC1b)", async () => {
+  const { envelope, postcardLink } = await import("../src/postcard.ts");
+  const stamp = "data:image/webp;base64,UklGRhIAAABXRUJQVlA4";
+  const b = { schema: "sse.bookmark/1" as const, id: "b1", name: "Tarn", scope: "u:sol", at_yr: 1, instrument: "globe", selected: null, stamp };
+  const p = envelope(b, { how: "seed", seed: "x" } as never);
+  assert.equal("stamp" in p.bookmark, false);
+  assert.equal(p.stamp, stamp);
+  const l = postcardLink(p);
+  if (l.ok) assert.ok(!l.url.includes("UklGR"));
+});

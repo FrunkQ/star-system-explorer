@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
 import { sceneFromResolved, sceneFromFormation } from "../src/make.ts";
+import { childrenOf, primaryOf } from "../src/scene.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
 const root = new URL("../../../", import.meta.url);
@@ -57,6 +58,35 @@ test("a grown system adopts as one event and reads back as the same worlds", asy
     const mine = listed.systems.find((x) => x.system === "u:kestrel/sys:40")!;
     assert.equal(mine.source, "formation");
     assert.equal(mine.adopted_event, a.result.events[0]);
+  } finally {
+    k.close();
+  }
+});
+
+test("a grown pair's companion star is drawn round the primary", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const req = { seed: "kestrel-pair", system: "u:kestrel/sys:41", star_pins: { count: 2 } };
+    // The preview shows both stars too, the companion round the first.
+    const ran = await s.runFormation(req);
+    assert.ok(ran.ok);
+    const preview = sceneFromFormation(ran.result, req.seed);
+    const shown = preview.subjects.filter((b) => b.kind === "star");
+    assert.equal(shown.length, 2, "the preview draws the companion");
+    assert.ok(childrenOf(preview, primaryOf(preview)!.address).includes(shown[1]!));
+    const a = await s.adopt({ formation: req });
+    assert.ok(a.ok, JSON.stringify(a));
+    const r = await s.resolvedSystem("u:kestrel/sys:41");
+    assert.ok(r.ok, JSON.stringify(r));
+    const scene = sceneFromResolved(r.result);
+    const stars = scene.subjects.filter((b) => b.kind === "star");
+    assert.equal(stars.length, 2, JSON.stringify(stars.map((x) => x.address)));
+    const primary = primaryOf(scene)!;
+    const companion = stars.find((x) => x !== primary)!;
+    assert.equal(companion.parent, primary.address, "the companion goes round the primary, not the system");
+    assert.ok(companion.orbit && companion.orbit.a_au > 0);
+    assert.ok(childrenOf(scene, primary.address).includes(companion), "the chart's frame holds the companion");
   } finally {
     k.close();
   }

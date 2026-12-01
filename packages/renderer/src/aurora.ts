@@ -58,6 +58,10 @@ export interface AuroraOvalJson {
   width_deg?: number;
   /** Part 2b: magnetic latitude of the equatorward and poleward edges, degrees. */
   edges_deg?: [number, number];
+  /** A wind oval's centre moved from the magnetic pole toward midnight, degrees (kernel block sse.glow.oval_night_side). */
+  night_shift_deg?: number;
+  /** Its power by magnetic local time φ (0 at midnight) goes as 1 + b cos φ: b (same block). */
+  midnight_bias?: number;
   emissions?: AuroraEmissionJson[];
   colour?: { hex?: string; linear_srgb: [number, number, number] };
 }
@@ -90,6 +94,9 @@ export interface AuroraLayer {
   colatitude_rad: number;
   /** Full width of the oval, radians. */
   width_rad: number;
+  /** The oval's centre moved toward midnight, radians, and its midnight bias (kernel's; 0 when it gives none). */
+  night_shift_rad?: number;
+  midnight_bias?: number;
   /** Peak height and half-peak thickness, m. */
   height_m: number;
   thickness_m: number;
@@ -223,27 +230,29 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
   const layers: AuroraLayer[] = [];
   let stand = false;
   let waiting = 0;
-  const fromKernel = (kind: AuroraLayer["kind"], driver: string, colat: number, width: number, area: number, em: AuroraEmissionJson) => {
+  const fromKernel = (kind: AuroraLayer["kind"], driver: string, colat: number, width: number, area: number, em: AuroraEmissionJson, night?: Pick<AuroraLayer, "night_shift_rad" | "midnight_bias">) => {
     const rgb = em.colour?.linear_srgb ?? lineRgb(em.wavelength_m);
     // Power spread over the glowing area, sent equally into every direction: radiance looking straight down.
     const L = area > 0 ? em.power_w / (4 * Math.PI * area) : 0;
-    layers.push({ kind, driver, line: lineName(em), wavelength_m: em.wavelength_m, colatitude_rad: colat, width_rad: width, height_m: em.peak_height_m, thickness_m: em.thickness_m ?? (H ? 2 * H : em.peak_height_m * 0.2), rgb: [rgb[0], rgb[1], rgb[2]], radiance_w_m2_sr: L, grade: "kernel" });
+    layers.push({ kind, driver, line: lineName(em), wavelength_m: em.wavelength_m, colatitude_rad: colat, width_rad: width, height_m: em.peak_height_m, thickness_m: em.thickness_m ?? (H ? 2 * H : em.peak_height_m * 0.2), rgb: [rgb[0], rgb[1], rgb[2]], radiance_w_m2_sr: L, grade: "kernel", ...night });
   };
   for (const o of a.ovals) {
     // Part 2b gives both edges: the oval's centre is half way between them, its width the gap.
     const e = o.edges_deg;
     const lat = e ? (Math.abs(e[0]) + Math.abs(e[1])) / 2 : Math.abs(o.magnetic_latitude_deg);
     const colat = ((90 - lat) * Math.PI) / 180;
+    // The kernel's night side (offset circle): the centre toward midnight and the midnight bias, the same for every line.
+    const night = { ...(o.night_shift_deg ? { night_shift_rad: (o.night_shift_deg * Math.PI) / 180 } : {}), ...(o.midnight_bias ? { midnight_bias: o.midnight_bias } : {}) };
     if (o.emissions?.length) {
       const width = (((o.width_deg ?? (e ? Math.abs(Math.abs(e[1]) - Math.abs(e[0])) : OXYGEN_STAND_IN.width_deg)) * Math.PI) / 180);
       const area = 2 * bandArea(R, colat, width);
-      for (const em of o.emissions) fromKernel("oval", o.driver, colat, width, area, em);
+      for (const em of o.emissions) fromKernel("oval", o.driver, colat, width, area, em, night);
     } else if (ox >= OXYGEN_STAND_IN.min_share && H) {
       stand = true;
       const width = (OXYGEN_STAND_IN.width_deg * Math.PI) / 180;
       const k = H / OXYGEN_STAND_IN.earth_scale_height_m;
       for (const s of OXYGEN_STAND_IN.lines)
-        layers.push({ kind: "oval", driver: o.driver, line: s.line, wavelength_m: s.wavelength_m, colatitude_rad: colat, width_rad: width, height_m: s.height_m * k, thickness_m: s.thickness_m * k, rgb: lineRgb(s.wavelength_m), radiance_w_m2_sr: kiloRayleighRadiance(s.kR, s.wavelength_m), grade: "stand-in" });
+        layers.push({ kind: "oval", driver: o.driver, line: s.line, wavelength_m: s.wavelength_m, colatitude_rad: colat, width_rad: width, height_m: s.height_m * k, thickness_m: s.thickness_m * k, rgb: lineRgb(s.wavelength_m), radiance_w_m2_sr: kiloRayleighRadiance(s.kR, s.wavelength_m), grade: "stand-in", ...night });
     } else waiting++;
   }
   if (a.diffuse) {
@@ -253,7 +262,7 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
   }
   if (a.footprints.length) caveats.push(`${a.footprints.length === 1 ? "one moon's spot is" : `${a.footprints.length} moons' spots are`} not drawn yet: each needs its moon's place in the sky`);
   const lines = [...new Set(layers.map((l) => l.line))];
-  const drivers = [...new Set(layers.map((l) => (l.kind === "diffuse" ? "a diffuse glow over the night side" : `${l.driver === "spin" ? "a spin-driven" : "a wind-driven"} oval at ${Math.round(90 - (l.colatitude_rad * 180) / Math.PI)}° magnetic latitude`)))];
+  const drivers = [...new Set(layers.map((l) => (l.kind === "diffuse" ? "a diffuse glow over the night side" : `${l.driver === "spin" ? "a spin-driven" : "a wind-driven"} oval at ${Math.round(90 - (l.colatitude_rad * 180) / Math.PI)}° magnetic latitude${l.night_shift_rad ? `, its centre ${say(l.night_shift_rad, "angle", undefined, { sig: 2 }).text} toward midnight` : ""}${l.midnight_bias ? `, ${Math.round((1 + l.midnight_bias) / (1 - l.midnight_bias))} times brighter at midnight than at noon` : ""}`)))];
   let note: string;
   if (!layers.length) note = `No aurora drawn yet: the kernel places ${a.diffuse ? "a diffuse glow" : `${a.ovals.length === 1 ? "an oval" : `${a.ovals.length} ovals`}`} here, but its colours wait on the air's own lines (MF9 part 2)${ox < OXYGEN_STAND_IN.min_share ? "; this air has no oxygen, so oxygen's green and red are not borrowed" : ""}.`;
   else {
@@ -263,6 +272,32 @@ export function planAurora(read: (FieldReadJson & { aurora?: AuroraJson | null }
     void lines;
   }
   return { layers, axis, stand_in: stand, note, caveats };
+}
+
+/**
+ * How much of a layer's face-on light glows at a point of its shell, before the path through it: the processor twin of
+ * the shader in gpu-aurora.ts. `p` is the point's direction and `toSun` the star's, both in the globe's frame; `axis`
+ * the magnetic axis. A wind oval is a circle round each magnetic pole whose centre is moved toward midnight by
+ * `night_shift_rad`, and its light goes as 1 + b cos φ in magnetic local time φ (0 at midnight), which keeps its power.
+ */
+export function ringShare(layer: Pick<AuroraDrawLayer, "colatitude_rad" | "width_rad" | "diffuse" | "night_shift_rad" | "midnight_bias">, axis: readonly number[], toSun: readonly number[], p: readonly number[]): number {
+  if (layer.diffuse) return 1;
+  const dot = (u: readonly number[], v: readonly number[]) => u[0]! * v[0]! + u[1]! * v[1]! + u[2]! * v[2]!;
+  // Midnight: away from the star, across the magnetic axis.
+  const sa = dot(toSun, axis);
+  const m = [-(toSun[0]! - sa * axis[0]!), -(toSun[1]! - sa * axis[1]!), -(toSun[2]! - sa * axis[2]!)];
+  const ml = Math.hypot(m[0]!, m[1]!, m[2]!);
+  const mid = ml > 1e-6 ? m.map((x) => x / ml) : [0, 0, 0];
+  const d = layer.night_shift_rad ?? 0;
+  const centre = (sign: number) => [sign * axis[0]! * Math.cos(d) + mid[0]! * Math.sin(d), sign * axis[1]! * Math.cos(d) + mid[1]! * Math.sin(d), sign * axis[2]! * Math.cos(d) + mid[2]! * Math.sin(d)];
+  const c = Math.min(Math.acos(Math.max(-1, Math.min(1, dot(p, centre(1))))), Math.acos(Math.max(-1, Math.min(1, dot(p, centre(-1))))));
+  const sigma = layer.width_rad / 2.3548;
+  const ring = Math.exp(-0.5 * ((c - layer.colatitude_rad) / sigma) ** 2);
+  const pa = dot(p, axis);
+  const q = [p[0]! - pa * axis[0]!, p[1]! - pa * axis[1]!, p[2]! - pa * axis[2]!];
+  const ql = Math.hypot(q[0]!, q[1]!, q[2]!);
+  const cosPhi = ql > 1e-6 && ml > 1e-6 ? dot(q, mid) / ql : 0;
+  return ring * (1 + (layer.midnight_bias ?? 0) * cosPhi);
 }
 
 /** The two exposures (section 16.7): long exposure is the default, eye is the honest single exposure. */
@@ -280,6 +315,9 @@ export interface AuroraDrawLayer {
   colatitude_rad: number;
   width_rad: number;
   diffuse: boolean;
+  /** The ring's centre moved toward midnight (radians) and its midnight bias: power by local time φ goes as 1 + b cos φ. */
+  night_shift_rad?: number;
+  midnight_bias?: number;
   /** Shell radius and half-peak thickness in globe radii. */
   radius: number;
   thickness: number;
@@ -318,11 +356,12 @@ export function exposeAurora(plan: AuroraPlan, radius_m: number, mode: AuroraExp
   const toUnits = sun / Math.max(flux_w_m2, 1e-30);
   // The sunlit ground of albedo 0.3 seen face-on, in renderer units (gpu-globe's physical lighting: albedo × sun / π).
   const ground = (0.3 * sun) / Math.PI;
-  const peak = Math.max(...plan.layers.map(seenRadiance)) * toUnits;
+  // The brightest the oval gets is at midnight (1 + b of its mean).
+  const peak = Math.max(...plan.layers.map((l) => seenRadiance(l) * (1 + (l.midnight_bias ?? 0)))) * toUnits;
   const lift = mode === "long" && peak > 0 ? Math.max(1, (target * ground) / peak) : 1;
   const layers = plan.layers.map((l): AuroraDrawLayer => {
     const rgb = lineColour(l, mode, seenRadiance(l) * toUnits * lift);
-    return { colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-5, l.thickness_m / radius_m), rgb };
+    return { colatitude_rad: l.colatitude_rad, width_rad: l.width_rad, diffuse: l.kind === "diffuse", ...(l.night_shift_rad ? { night_shift_rad: l.night_shift_rad } : {}), ...(l.midnight_bias ? { midnight_bias: l.midnight_bias } : {}), radius: 1 + l.height_m / radius_m, thickness: Math.max(1e-5, l.thickness_m / radius_m), rgb };
   });
   const top = Math.max(...layers.map((l) => l.radius + l.thickness / 2));
   const real = lift > 1 ? ` (×${lift.toExponential(1).replace("e+", "×10^")})` : "";

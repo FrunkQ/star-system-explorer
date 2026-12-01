@@ -17,6 +17,7 @@
   import { lineups } from "./lineup.svelte.ts";
   import { COMPARE_CONTROLS } from "./controls.ts";
   import Lineup3D from "./Lineup3D.svelte";
+  import GiantLab from "./GiantLab.svelte";
   import { SECONDS_PER_TURN, smallBodyMesh } from "../../../renderer/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -48,6 +49,8 @@
   // together"): every one of this system's bodies, moons too, then anything else in the lineup, each at one disc size
   // in a grid, standing still in three-quarter light. The judging tool for every world against its photograph.
   let portraits = $state(false);
+  // The giant lab (parity P4, row A7): sweep rows of giants made from a mix and one dial, on the Portraits' footing.
+  let giantLab = $state(false);
   let surfaceCount = $state<{ read: number; plain: string[]; of: number } | null>(null);
   const portraitItems = $derived.by(() => {
     const all = [...own, ...items.filter((i) => !own.some((o) => o.key === i.key))];
@@ -252,6 +255,7 @@
       <span class="sep"></span>
       <button type="button" aria-pressed={sorted} onclick={() => (sorted = !sorted)}>By size</button>
       {#if look}<button type="button" aria-pressed={portraits} title="Every world of this system at one size, side by side" onclick={() => (portraits = !portraits)}>Portraits</button>{/if}
+      <button type="button" aria-pressed={giantLab} data-giant-lab-button title="Rows of giants that sweep temperature, methane, depth, chemistry and age, each drawn by the simulation" onclick={() => (giantLab = !giantLab)}>Giant lab</button>
       <button type="button" onclick={() => ((lineups[key] = starting.map((i) => ({ ...i }))), (note = `Back to ${scene.title}'s own worlds.`))}>Start again</button>
       <button type="button" onclick={() => ((lineups[key] = []), (note = "Cleared."))} disabled={!items.length}>Clear</button>
     </div>
@@ -297,7 +301,9 @@
   {/if}
 
   <div class="stage" bind:clientWidth={w}>
-    {#if grid && look}
+    {#if giantLab}
+      <GiantLab session={ctx.session} />
+    {:else if grid && look}
       <div class="frame globes" class:space={look === "true"} data-portraits={grid.placed.length}>
         <Lineup3D {ctx} system={scene.system} placed={grid.placed} width={Math.max(280, w - 8)} height={grid.height} base={0} {look} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} still onsurfaces={(n) => (surfaceCount = n)} onfail={() => (noGpu = true)} />
         <svg width={Math.max(280, w - 8)} height={grid.height} role="img" aria-label={`Portraits, every body drawn the same size, not to scale: ${grid.placed.map((p) => p.item.label).join(", ")}`}>
@@ -363,10 +369,10 @@
       </div>
     {/if}
   </div>
-  {#if grid}
+  {#if grid && !giantLab}
     <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}> Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length} Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
   {/if}
-  {#if look && !grid}
+  {#if look && !grid && !giantLab}
     <p class="note turning" data-pace={pace}>
       <button type="button" aria-pressed={pace === "clock"} onclick={() => (pace = pace === "same" ? "clock" : "same")}>On the clock</button>
       {#if pace === "same"}Each body turns once every {SECONDS_PER_TURN} seconds, its own way round and leaning by its own tilt: an aid for comparing, not their real speeds.{:else}On the campaign's clock, {rateWords(ws.clock?.rate ?? 0)}: each body turns at its own real speed{(ws.clock?.rate ?? 0) > 0 ? "" : ", so with the clock stopped they stand still (press play on the ruler to set them turning)"}{fastSpins ? `; ${fastSpins} faster than the screen can show, drawn where ${fastSpins.includes(" and ") ? "they are" : "it is"} at each picture` : ""}.{/if}
@@ -377,7 +383,7 @@
   {#if note}<p class="note" role="status">{note}</p>{/if}
   {#if !grid && mode === "true" && lineup.placed.some((p) => p.tiny)}<p class="note" data-hint="tiny">Some bodies are under a pixel beside the largest: try Scale: Readable (a log scale), or remove the largest.</p>{/if}
 
-  {#if items.length}
+  {#if items.length && !giantLab}
     <table aria-label="Sizes in the lineup">
       <thead><tr><th scope="col">Body</th><th scope="col">From</th><th scope="col">Radius</th><th scope="col">Size</th><th scope="col">Rests on</th><th scope="col"><span class="sr">Remove</span></th></tr></thead>
       <tbody>

@@ -704,3 +704,60 @@ fn a_driven_dwarf_never_comes_away_from_its_lobe() {
         );
     }
 }
+/// B3d: a neutron star its low-mass partner feeds after a common envelope
+/// is spun up to milliseconds while the gas buries its field: a recycled
+/// pulsar. Its spin never passes the period the gas pushes it towards, nor
+/// the orbit at its own surface.
+#[test]
+fn a_fed_neutron_star_is_recycled_to_milliseconds() {
+    let n = Node::Pair {
+        a: Box::new(Node::Star {
+            address: "u:t/sys:10/star:0".into(),
+            mass_msun: 15.0,
+        }),
+        b: Box::new(Node::Star {
+            address: "u:t/sys:10/star:1".into(),
+            mass_msun: 1.5,
+        }),
+        separation_au: 4.0,
+        eccentricity: 0.0,
+    };
+    let l = age_node(
+        &n,
+        sse_formation::hurley::Z_SUN,
+        13_700.0,
+        &[],
+        &star_set(),
+        &BinaryRules::default(),
+        &PairSettings::default(),
+        &sse_core::draw::Seed::from_text("sse4"),
+    )
+    .unwrap();
+    let fed: Vec<&Accretion> = l
+        .rows
+        .iter()
+        .filter_map(|r| r.accretion.as_ref())
+        .filter(|a| a.spin_period_s > 0.0)
+        .collect();
+    assert!(!fed.is_empty(), "{:?}", l.why);
+    let (first, last) = (fed[0], fed[fed.len() - 1]);
+    // Spun up from a slow old pulsar to a millisecond one; the field buried
+    // to the 1e8 to 1e10 G of the recycled pulsars.
+    assert!(last.spin_period_s < first.spin_period_s);
+    assert!(
+        last.spin_period_s > 5e-4 && last.spin_period_s < 0.03,
+        "{}",
+        last.spin_period_s
+    );
+    assert!(last.field_t > 1e3 && last.field_t < 1e6, "{}", last.field_t);
+    // Never faster than an orbit at its own surface (about half a
+    // millisecond for 12.4 km and 1.4 to 2 solar masses).
+    assert!(fed.iter().all(|a| a.spin_period_s > 4.5e-4));
+    let ev = l
+        .events
+        .iter()
+        .find(|e| e.kind == "x_ray_binary")
+        .expect("an X-ray binary event");
+    assert!(ev.numbers.contains_key("spin_period_s"));
+    assert!(ev.why.contains("spins it up"), "{}", ev.why);
+}

@@ -62,7 +62,6 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
   const uBeta = uniform(new Vector3(0, 0, 0));
   const uH = uniform(0.0013);
   const uSun = uniform(1);
-  const uNight = uniform(0.002);
   const physical = new MeshBasicNodeMaterial();
   {
     // Hue from the palette, brightness from the kernel's albedo layer (a physical reflectance, 0 to 1).
@@ -76,7 +75,8 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
     const airmass = float(1).div(cosz.add(float(0.50572).mul(pow(max(float(96.07995).sub(zdeg), 0.5), -1.6364))));
     const tsun = select(zdeg.lessThan(95), exp(uBeta.mul(uH).mul(airmass).negate()), vec3(0, 0, 0));
     const ndlp = max(float(0), dot(normalView, uL));
-    physical.colorNode = vec4(albedo.mul(tsun.mul(ndlp).mul(uSun).div(Math.PI).add(uNight)), 1);
+    // No night fill (PQ14): the night side gets only what is really there, black until planetshine (SH3) is added.
+    physical.colorNode = vec4(albedo.mul(tsun.mul(ndlp).mul(uSun).div(Math.PI)), 1);
   }
   let airMat: ReturnType<typeof makeAirMaterial> | null = null;
   const shell = new Mesh(new SphereGeometry(1, 128, 64));

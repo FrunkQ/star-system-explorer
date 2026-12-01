@@ -4,7 +4,7 @@
 // storms and the polar cyclones are all the weather block's, cell by cell; each layer's colour is its condensate's on
 // the master data sheet, read by the caller; a haze's colour is the one the weather op sends. This file only stacks
 // the layers by the adding method (Bohren 1987), as weather.ts does on the Body globe.
-import { readStains } from "./stain-look.ts";
+import { readStains, stainFacts, stainNote } from "./stain-look.ts";
 import CLOUD_ROWS from "./cloud-rows.json" with { type: "json" };
 import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
@@ -90,6 +90,11 @@ export interface Stack {
   windy: boolean;
   /** n × 3: the haze's absorption optical depth per channel, its depth times (1 - its colour) summed over aerosols. */
   absorb: Float32Array;
+  /**
+   * Every cell carries the kernel's colour from above (`seen_rgb`, P2): one slot holds it, over nothing, with no tint
+   * or haze added here (the kernel's column already holds the deep air, the gas and the hazes).
+   */
+  seen?: boolean;
 }
 
 /**
@@ -165,6 +170,7 @@ export function deepAirOf(rayleigh_m2: readonly number[], absorb_m2: readonly nu
 const CHROMOPHORE_VISIBLE = (1000 / 550) ** 1.5;
 
 export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stack {
+  if (cells.length && cells.every((c) => c.seen_rgb && c.seen_rgb.length >= 3)) return seenStack(cells);
   const slots = Math.max(1, ...cells.map((c) => c.layers.length)) + 1;
   const vals = new Float32Array(cells.length * slots * 4);
   const dirs = new Float32Array(cells.length * 3);
@@ -264,6 +270,28 @@ const LAG_SAID_BELOW = 0.8;
 
 /** A dark test ground for reading the air's transmission (PQ4): dark, so light bouncing between ground and air hardly counts. */
 const FILTER_PROBE = 0.05;
+
+/** The kernel's colours from above (P2) as a stack: slot 0 the colour at full strength, slot 1 an empty haze. */
+function seenStack(cells: readonly WeatherCell[]): Stack {
+  const slots = 2;
+  const vals = new Float32Array(cells.length * slots * 4);
+  const dirs = new Float32Array(cells.length * 3);
+  const wind = new Float32Array(cells.length * 2);
+  let windy = false;
+  cells.forEach((c, i) => {
+    const a = (c.lon_deg * Math.PI) / 180;
+    const b = (c.lat_deg * Math.PI) / 180;
+    dirs.set([Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)], i * 3);
+    const v = c.seen_rgb!;
+    vals.set([1, v[0], v[1], v[2]], i * slots * 4);
+    const seen = [...c.layers].reverse().find((l) => l.cloud_cover > 0.05 && l.optical_depth > 0.1) ?? c.layers[c.layers.length - 1];
+    const w = seen?.wind_m_s ?? [0, 0];
+    wind[i * 2] = w[0] ?? 0;
+    wind[i * 2 + 1] = w[1] ?? 0;
+    if (w[0] || w[1]) windy = true;
+  });
+  return { n: cells.length, dirs, vals, slots, white: [], wind, windy, absorb: new Float32Array(cells.length * 3), seen: true };
+}
 
 /** The cells' spacing on the unit sphere: the mean nearest-neighbour angle, estimated from the count (radians). */
 const spacing = (n: number) => Math.sqrt((4 * Math.PI) / Math.max(1, n));
@@ -374,6 +402,11 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
  */
 export function composeAt(st: Stack, acc: ArrayLike<number>, ab: ArrayLike<number>, ws: number, below: Rgb, tint: Rgb | null): Rgb {
   const lin = below;
+  if (st.seen) {
+    // The kernel's colour from above already holds what lies below and the gas over it.
+    for (let ch = 0; ch < 3; ch++) lin[ch] = acc[1 + ch]! / ws;
+    return lin;
+  }
   const hazeAt = st.slots - 1;
   for (let k = 0; k < st.slots; k++) {
     if (k === hazeAt && tint) for (let ch = 0; ch < 3; ch++) lin[ch]! *= tint[ch]!;
@@ -393,6 +426,7 @@ const newFlow = (st: Stack, width: number, height: number): AirFlow | null =>
 
 function words(st: Stack, giant: boolean, deepKnown = false): string[] {
   const said: string[] = [];
+  if (st.seen) return ["Its colours are worked out layer by layer from its own gas mix: the deep air, each cloud deck at its height with the gas between, the gas above and the hazes on top."];
   if (st.white.length) said.push(`${st.white.join(", ")} ${st.white.length > 1 ? "are" : "is"} drawn white: the data sheet has no colour for ${st.white.length > 1 ? "them" : "it"} yet.`);
   if (giant)
     said.push(
@@ -668,11 +702,17 @@ export function readSheetSubstances(k: AirReader): Promise<SheetSubstance[]> {
 export const AIR_N = 24;
 
 /** A world's weather field, all six faces at level 0, on a day (the Body globe asks the same way). */
-export async function readAirTiles(k: AirReader, system: string, body: string, opts: { day?: number; at_s?: number; n?: number } = {}): Promise<{ ok: true; tiles: WeatherTile[] } | { ok: false; message: string }> {
+export async function readAirTiles(k: AirReader, system: string, body: string, opts: { day?: number; at_s?: number; n?: number; colour?: boolean } = {}): Promise<{ ok: true; tiles: WeatherTile[] } | { ok: false; message: string }> {
   const tiles: WeatherTile[] = [];
   const when = { ...(opts.at_s !== undefined ? { at_s: opts.at_s } : {}), day: opts.day ?? 0 };
+  // A giant's colours from above (P2); a kernel that cannot give them is asked again without.
+  let colour = !!opts.colour;
   for (const face of [0, 1, 2, 3, 4, 5]) {
-    const r = await k.weather({ want: "field", system, body, ...when, tile: [face, 0, 0, 0], n: opts.n ?? AIR_N });
+    let r = await k.weather({ want: "field", system, body, ...when, tile: [face, 0, 0, 0], n: opts.n ?? AIR_N, ...(colour ? { colour: true } : {}) });
+    if (!r.ok && colour && face === 0) {
+      colour = false;
+      r = await k.weather({ want: "field", system, body, ...when, tile: [face, 0, 0, 0], n: opts.n ?? AIR_N });
+    }
     if (!r.ok) return { ok: false, message: r.message };
     tiles.push(r.data as WeatherTile);
   }
@@ -776,7 +816,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   const now = await k.campaignNow();
   const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
-  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}) });
+  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck });
   const gas = ground ? await readTrueAir(k, system, body) : null;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
@@ -787,10 +827,15 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const said = [...l.said, ...hazeSaid, ...lagSaid];
     return shell ? { ...l, air: shell, said } : { ...l, said };
   };
-  if (!air.ok) return ground ? withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] }) : groundWhy;
+  // What stains its ground and where the colour comes from, said in True's note (PQ6).
+  const stained = s.ok && !giantDeck ? stainNote("", stainFacts(s.record), stains) : "";
+  const withStains = <T extends AirLook>(l: T): T => (stained ? { ...l, said: [stained, ...l.said] } : l);
+  if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
-  if (ground) return withGas(withAir(ground, air.tiles, colours));
-  const gg = await readGiantGas(k, system, body);
+  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours)));
+  // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
+  const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
+  const gg = seen ? null : await readGiantGas(k, system, body);
   const giant = trueGiant(air.tiles, colours, 128, 64, gg?.tint ?? null, gg?.deep ?? null);
   if (!giant) return groundWhy;
   const day = at_s !== undefined ? at_s / constant("day") : 0;

@@ -14,10 +14,24 @@ export type PlaceScale = (typeof PLACE_SCALES)[number];
 export const PLACE_WORDS: Record<PlaceScale, string> = {
   web: "Cosmic web",
   cluster: "Galaxies nearby",
-  galaxy: "Galaxy",
+  galaxy: "Whole galaxy",
   system: "System",
   world: "World",
 };
+
+/**
+ * The Local galaxy (Alex, 1 Dec 2026: "local galaxy - whole galaxy is a better approach"): the stars around home, a
+ * zoomed-in galaxy view, for flybys, nearby supernovae and stars moving over time. It is a step of the line between the
+ * whole galaxy and the system, drawn today by the galaxy scale's "Your systems" screen (the campaign's systems on one
+ * map, and the home 10 pc cell's drawn stars). It is not a scale of its own: the grand zoom's Local stars rung (GZ7,
+ * `approach.ts` STARS_HELD) is held until the star field is settled (CC6), and when it lands this step draws it.
+ */
+export const LOCAL_GALAXY_SCREEN = "systems";
+export const LOCAL_GALAXY_WORDS = "Local galaxy";
+/** Is a place the Local galaxy (the galaxy scale on its Local galaxy screen)? */
+export function isLocalGalaxy(p: Place | null | undefined): boolean {
+  return !!p && p.scale === "galaxy" && p.screen === LOCAL_GALAXY_SCREEN;
+}
 
 /** Where the GM is: the scale in view, the system on the chart, the world (when at world scale) and the screen. */
 export interface Place {
@@ -51,6 +65,8 @@ export interface PlaceStep {
   place: Place;
   current: boolean;
   below: boolean;
+  /** The Local galaxy step (scale "galaxy", on its own screen), between the whole galaxy and the system. */
+  local?: true;
 }
 
 export function placeRank(s: PlaceScale): number {
@@ -73,7 +89,12 @@ export function placeSteps(here: Place, trail: Place | null, names: { system: st
     const known = names.above?.[scale];
     const place: Place = scale === "world" ? { scale, system: here.system, world: deepest.world! } : { scale, system: here.system, ...(known ? { id: known.id } : {}) };
     const label = scale === "system" ? names.system : scale === "world" ? (names.world ?? PLACE_WORDS.world) : (known?.name ?? PLACE_WORDS[scale]);
-    out.push({ scale, label, place, current: scale === here.scale, below: placeRank(scale) > placeRank(here.scale) });
+    const local = isLocalGalaxy(here);
+    out.push({ scale, label, place, current: scale === here.scale && !(scale === "galaxy" && local), below: placeRank(scale) > placeRank(here.scale) });
+    if (scale === "galaxy") {
+      const at: Place = { scale, system: here.system, ...(known ? { id: known.id } : {}), screen: LOCAL_GALAXY_SCREEN };
+      out.push({ scale, label: LOCAL_GALAXY_WORDS, place: at, current: local, below: placeRank(here.scale) < placeRank("galaxy") || (here.scale === "galaxy" && !local), local: true });
+    }
   }
   return out;
 }
