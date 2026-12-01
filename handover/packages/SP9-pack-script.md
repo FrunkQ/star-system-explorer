@@ -31,3 +31,9 @@ Track SP (store packs design 9.4). Built 29 Nov 2026 by the thread "Build store 
   for Alex; the test above already runs the same file and shape checks in CI.
 - Starter-set pins: there is no starter set now (Sol today is optional since PR 743), so there is nothing to confirm.
 - `scripts/bundle-pack.mjs` stays (the Roll call test calls it); it is the same bundling rule, no kernel step.
+
+## CI (1 Dec 2026)
+
+Alex agreed on 30 Nov (01:21 UTC, "And the CI pack. Good to check.") that CI also runs the whole check with the kernel
+resolve: one step on the Linux Rust job, `node scripts/pack.mjs check`, using the release `sse` binary the harness step
+already built and only Node (no npm install). About 2 seconds over the three store packs.
