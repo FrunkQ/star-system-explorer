@@ -1,7 +1,7 @@
 // SB3: small bodies' figures as meshes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, type SmallFigure } from "../src/small-body.ts";
+import { CRATER_DEPTH, craterHeight, cratersOf, figureRadius, meanRadius, seedOf, smallBodyColour, smallBodyMesh, smallBodyShape, type SmallFigure } from "../src/small-body.ts";
 
 const itokawa: SmallFigure = { kind: "irregular", axes_m: [267, 147, 104], lobes: [], relief: 0.1, albedo: 0.25, weathering: 0.5 };
 // Arrokoth-like: two flattened lobes touching, the larger on the left of the barycentre.
@@ -71,4 +71,23 @@ test("trueLook draws a body with a figure as that shape, a plain world as before
   const rock = trueLook({ key: "u:t/sys:0/cloud:0/obj:9", star: false, colour: "#888", pole: [0, 0, 1], figure: itokawa });
   assert.ok(rock.mesh && rock.mesh.index.length > 0);
   assert.notEqual(rock.colour, "#888");
+});
+
+test("a lump carries craters at saturation: one about as wide as its radius, some fifteen a quarter of it, bowls you can see", () => {
+  const cs = cratersOf(seedOf("u:home/sys:sol/body:3/body:0"));
+  const D = cs.map((c) => 2 * c.r);
+  // Absolute: the largest is the body's radius across (Phobos's Stickney is 9 km on an 11 km body).
+  assert.ok(D[0]! > 0.9 && D[0]! <= 1, `largest ${D[0]}`);
+  const quarter = D.filter((d) => d > 0.25).length;
+  assert.ok(quarter >= 12 && quarter <= 18, `${quarter} wider than a quarter radius`);
+  // The largest bowl's floor sits about a fifth of its width below the rim line, deeper than any lump.
+  const c = cs[0]!;
+  const floor = craterHeight(c.at, cs);
+  assert.ok(floor < -0.12, `floor ${floor}`);
+  assert.ok(Math.abs(CRATER_DEPTH - 0.2) < 1e-12);
+  // The drawn lump and the Body globe's lump are the same surface, craters and all.
+  const f = { ...itokawa, relief: 0 };
+  const shape = smallBodyShape(f, "u:home/sys:sol/body:3/body:0");
+  const plain = figureRadius(f, c.at) / meanRadius(f);
+  assert.ok(shape.mean(c.at) < plain - 0.12, `${shape.mean(c.at)} against ${plain}`);
 });
