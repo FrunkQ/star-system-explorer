@@ -360,6 +360,18 @@
     "pollution_delay_myr": 100.0,
     "kick_sigma_kms": 265.0,
     "kick_reference_msun": 1.4,
+    "neutron_star": {
+     "radius_m": 12400.0,
+     "birth_period_s": [0.3, 0.15],
+     "shortest_birth_period_s": 0.01,
+     "log_field_t": [8.65, 0.55],
+     "sources": {
+      "birth_period_s": "Faucher-Giguère and Kaspi 2006 (ApJ 643, 332): birth periods normal with mean 300 ms and spread 150 ms. Unverified",
+      "log_field_t": "Faucher-Giguère and Kaspi 2006: log10 of the birth field normal with mean 12.65 and spread 0.55 in gauss (8.65 in tesla). Unverified",
+      "radius_m": "Miller et al. 2021 (ApJL 918, L28) and Riley et al. 2021 (ApJL 918, L27): NICER and XMM give about 12.4 km at 1.4 solar masses; a stand-in for an equation of state table (radius nearly flat with mass across 1 to 2 solar masses, Lattimer and Prakash 2001). Unverified",
+      "shortest_birth_period_s": "a floor near the fastest young pulsars known (PSR J0537-6910, 16 ms) so the normal's tail gives no impossible spins. Unverified"
+     }
+    },
     "white_dwarf": {
      "late_pulse_share": 0.2,
      "thinnest_log_q": -17.0,

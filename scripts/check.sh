@@ -50,6 +50,14 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-light-door.py --check
 fi
+# LN1: one list of lenses. A view reads the lens it draws from the view controls; the ledger of views that
+# still keep a band list of their own may only shrink: move one, then `python3 scripts/audit-band-lists.py --shrink`.
+python3 scripts/test-audit-band-lists.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-band-lists.py --check --base origin/main
+else
+  python3 scripts/audit-band-lists.py --check
+fi
 # Block copies (equation blocks audit, ruling 1, 29 Nov): no new Rust copy of a formula block; the
 # ledger may only shrink. Run the block through sse_physics::run, then `audit-block-copies.py --shrink`.
 python3 scripts/test-audit-block-copies.py >/dev/null

@@ -91,6 +91,12 @@ jobs:
           python3 scripts/test-audit-light-door.py
           python3 scripts/audit-light-door.py --check --base FETCH_HEAD
       - if: matrix.os == 'ubuntu-latest'
+        name: no new private band lists (LN1, one list of lenses; ledger may only shrink)
+        run: |
+          git fetch --depth=1 origin main
+          python3 scripts/test-audit-band-lists.py
+          python3 scripts/audit-band-lists.py --check --base FETCH_HEAD
+      - if: matrix.os == 'ubuntu-latest'
         name: no new Rust copies of formula blocks (ledger may only shrink)
         run: |
           git fetch --depth=1 origin main
