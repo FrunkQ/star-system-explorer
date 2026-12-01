@@ -1179,6 +1179,11 @@ fn bodies_from_facts(
             star_e: e_star,
             shade: shade_of(a, &host, host == star, facts),
             bond_albedo: measured_albedo,
+            // GH1: a giant's measured own heat; else its cooling's.
+            own_heat_w_m2: r
+                .get("interior.internal_heat_flux")
+                .and_then(as_f64)
+                .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
             deep_envelope: mass_earth > 10.0 && density < 2500.0,
             pressure_bar: pressure_pa / 1e5,
@@ -1245,6 +1250,16 @@ fn bodies_from_facts(
                 }
             },
         });
+        // GH1: an estimated temperature (no measured one) warmed by a
+        // giant's own heat, as its star warms it.
+        if measured.is_none() {
+            if let Some(b) = out.last_mut() {
+                let t = sse_surface::giant_field::warmed_k(b, albedo, b.age_gyr, t_eq) + greenhouse;
+                if let sse_surface::Climate::Fixed { t_surface_k, .. } = &mut b.climate {
+                    *t_surface_k = t;
+                }
+            }
+        }
     }
     out
 }

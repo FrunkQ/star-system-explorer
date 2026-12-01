@@ -1725,3 +1725,38 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
     assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
 }
+
+/// GH1: the giants' weather reads their measured own heat (Voyager energy
+/// balances), not nothing: Jupiter 5.444 W/m², Neptune 0.434, Uranus barely
+/// any; Earth has none. The measured 1 bar temperatures stand as measured.
+#[test]
+fn giants_weather_reads_their_measured_own_heat() {
+    let mut k = open_sol(&[]);
+    let heat = |k: &mut crate::Kernel, name: &str| {
+        let w = world(k, name);
+        let c = send(
+            k,
+            serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":w["address"]}),
+        );
+        (
+            c["data"]["core"]["conditions"]["internal_flux_w_m2"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{name}: {c:.400}")),
+            c["data"]["core"]["conditions"]["t_surface_k"]
+                .as_f64()
+                .unwrap(),
+        )
+    };
+    let (jq, jt) = heat(&mut k, "Jupiter");
+    assert!((jq - 5.444).abs() < 1e-9, "Jupiter {jq}");
+    assert_eq!(jt, 165.0);
+    let (nq, nt) = heat(&mut k, "Neptune");
+    assert!((nq - 0.4338).abs() < 1e-9, "Neptune {nq}");
+    assert_eq!(nt, 72.0);
+    let (uq, _) = heat(&mut k, "Uranus");
+    assert!(uq > 0.0 && uq < 0.1, "Uranus {uq}");
+    let (sq, _) = heat(&mut k, "Saturn");
+    assert!((sq - 2.01).abs() < 1e-9, "Saturn {sq}");
+    let (eq, _) = heat(&mut k, "Earth");
+    assert_eq!(eq, 0.0);
+}

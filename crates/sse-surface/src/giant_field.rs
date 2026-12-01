@@ -36,6 +36,73 @@ fn num(v: Option<&serde_json::Value>) -> Option<f64> {
     v.as_f64().or_else(|| v.get("v").and_then(|x| x.as_f64()))
 }
 
+/// GH1: the heat welling up from inside a giant `t_gyr` after it formed,
+/// W/m² over its sphere; 0 for a world without a deep envelope. A measured
+/// figure (`Body::own_heat_w_m2`, today's) is carried to other dates by the
+/// cooling law's shape, the mass cancelling; otherwise the cooling law
+/// itself at the giant's mass, age and radius (`sse.light.giant_cooling`,
+/// Burrows et al. 2001 eq. 1). The law covers late cooling only: a young
+/// brown dwarf's deuterium burning is not in it.
+pub fn own_heat_w_m2(b: &Body, t_gyr: f64) -> f64 {
+    if !b.deep_envelope {
+        return 0.0;
+    }
+    let mass = b.mass_earth * sse_core::sheet::M_EARTH;
+    let r = b.radius_earth * sse_core::sheet::R_EARTH_EQUATORIAL;
+    // Below formation's envelope mass a thin envelope holds no heat of its
+    // own worth the name: its world's heat leaks out as heat flow.
+    let msun = b.mass_earth * sse_core::sheet::M_EARTH / sse_core::sheet::M_SUN;
+    if msun.is_nan() || msun < sse_formation::body::ENVELOPE_MIN_MSUN || r.is_nan() || r <= 0.0 {
+        return 0.0;
+    }
+    let flux = |gyr: f64| {
+        sse_physics::run("sse.light.giant_cooling", &[mass, gyr.max(0.0) * GYR_S, r])
+            .ok()
+            .map(|v| v[1])
+            .filter(|f| f.is_finite() && *f >= 0.0)
+    };
+    match b.own_heat_w_m2.filter(|q| q.is_finite() && *q >= 0.0) {
+        Some(q) => match (flux(t_gyr), flux(b.age_gyr)) {
+            (Some(then), Some(now)) if now > 0.0 => q * then / now,
+            _ => q,
+        },
+        None => flux(t_gyr).unwrap_or(0.0),
+    }
+}
+
+/// GH1: the temperature `b` glows at `t_gyr` after it formed
+/// (`sse.light.effective_temperature`): its starlight through the light
+/// door, with its own heat when `heat`. None when it does not glow.
+pub fn glow_k(b: &Body, albedo: f64, t_gyr: f64, heat: bool) -> Option<f64> {
+    let s = crate::starlight::starlight_w_m2(b, t_gyr).unwrap_or(0.0);
+    let f = if heat { own_heat_w_m2(b, t_gyr) } else { 0.0 };
+    sse_physics::run("sse.light.effective_temperature", &[s, albedo, f])
+        .ok()
+        .map(|v| v[0])
+        .filter(|t| t.is_finite() && *t > 0.0)
+}
+
+/// GH1: a temperature worked out from starlight alone (`t_k`), warmed by
+/// the giant's own heat at `t_gyr`: scaled by how much warmer its own heat
+/// makes it glow, the shape of its air held (fudge LAB-1). A world with no
+/// own heat keeps `t_k`.
+pub fn warmed_k(b: &Body, albedo: f64, t_gyr: f64, t_k: f64) -> f64 {
+    if own_heat_w_m2(b, t_gyr) <= 0.0 {
+        return t_k;
+    }
+    match (
+        glow_k(b, albedo, t_gyr, true),
+        glow_k(b, albedo, t_gyr, false),
+    ) {
+        (Some(h), Some(c)) => t_k * h / c,
+        (Some(h), None) => t_k.max(h),
+        _ => t_k,
+    }
+}
+
+/// One Gyr of Julian years, s.
+const GYR_S: f64 = 1.0e9 * sse_core::sheet::YR_JULIAN;
+
 /// Liquid core alloy's conductivity at the core-mantle boundary, S/m (the
 /// sheet's `earth-core-liquid`, Pozzo et al. 2012).
 pub fn core_sigma() -> Option<f64> {
