@@ -3,9 +3,9 @@
      App holds where the GM is (the place, the trail, recent places, what each view says is below it); this draws it
      and turns a pick into a move through the callbacks. -->
 <script lang="ts">
-  import { FrameSteps, Picker } from "../../../chart-grammar/src/index.ts";
+  import { FrameSteps, LevelPicker, Picker } from "../../../chart-grammar/src/index.ts";
   import PlaceNotes from "./PlaceNotes.svelte";
-  import { stepperLine, stepIn, stepOut, isPlaceScale, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, type ElsewhereItem, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep, campaignAddress } from "../../../ui-contract/src/index.ts";
+  import { stepperLine, stepIn, stepOut, isPlaceScale, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, type ElsewhereItem, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep, campaignAddress, trailDown, levelOf, insideOf } from "../../../ui-contract/src/index.ts";
 
   let {
     railScale,
@@ -29,6 +29,9 @@
     stepper = false,
     framing = null,
     onframe,
+    pickBody,
+    postcards = [],
+    onpostcard,
   }: {
     railScale: RailScale;
     place: Place | null;
@@ -60,7 +63,22 @@
     /** FC1: the view in front's framing steps for the selection, and the press of one. */
     framing?: Framing | null;
     onframe?: (step: FrameStep) => void;
+    /** FC1: a body (or "@system") pressed on the trail or picked from a level: frame it in the view in front, or at a
+     * world's scale go to it. Absent: the trail's names go through `goTo`. */
+    pickBody?: (v: string) => void;
+    /** FC1 (design 4.10): the postcards offered on the bar, today the campaign's bookmarks; a pick opens one. */
+    postcards?: readonly { id: string; label: string; caption?: string }[];
+    onpostcard?: (id: string) => void;
   } = $props();
+  // FC1 (design 4.9): the trail below the system, down to what is selected, each step a name that frames it and a ▾
+  // that lists only its own level; after the last, a ▾ for what is inside it.
+  const pressBody = (v: string) => (pickBody ?? goTo)(v);
+  const trail = $derived(railScale === "system" || railScale === "world" ? trailDown(subjects, selection) : []);
+  const insideLast = $derived(railScale === "system" || railScale === "world" ? insideOf(subjects, trail.at(-1)?.address ?? null) : []);
+  const levelWords = (c: { address: string; parent?: string }) => {
+    const up = subjects.find((x) => x.address === c.parent);
+    return up && up.parent ? `Others round ${up.label}` : `Worlds of ${title}`;
+  };
 
   // The stepper (TM7): every level, the trail's below it pencilled, the rest as the level's word; Out and In.
   const line = $derived(stepper ? stepperLine(steps) : steps.map((x) => ({ ...x, unvisited: false })));
@@ -128,7 +146,7 @@
       const r = recentElsewhere[Number(v.slice(7))];
       return void (r && goPlace(r));
     }
-    goTo(v);
+    pressBody(v);
   }
   // The picker beside the place's name (24 Nov): the level above first, then this level and what is in it, then the
   // other ways about (systems in the campaign, recent places). One component; the content changes with the scale.
@@ -144,7 +162,7 @@
     ];
   });
   const pickSummary = $derived.by(() => {
-    if (atBodies) return `${subjects.length} ${subjects.length === 1 ? "body" : "bodies"}`;
+    if (atBodies) return "Find…";
     if (railScale === "galaxy") return `${pickSystems.length} ${pickSystems.length === 1 ? "system" : "systems"}`;
     const n = belowNote?.children?.length ?? 0;
     return n ? `${n} below` : "Below";
@@ -195,20 +213,38 @@
 
 <svelte:window onkeydown={stepKeys} />
 
-<nav class="place" class:stepper aria-label="Place" data-scale={railScale} data-stepper={stepper ? "" : undefined}>
+<nav class="place" class:stepper class:trailed={trail.length > 0} aria-label="Place" data-scale={railScale} data-stepper={stepper ? "" : undefined}>
   {#each place ? line : [] as s, i (s.scale)}
     {@const parent = line[i + 1]?.current ?? false}
-    {#if s.current && s.scale === "system" && adoptedSystems.length}
-      <!-- The system's name is its own switcher when the campaign holds more than one: press the name, pick another. -->
-      <label class="title-switch" title="Switch to another system in this campaign">
-        <h1 class="title" data-place={s.scale}>{s.label}</h1>
-        <select aria-label="System on the chart" value={viewing?.system ?? ""} onchange={(e) => switchSystem(e.currentTarget.value)} data-viewing={viewing?.system ?? ""}>
-          <option value="">{baseTitle}</option>
-          {#each adoptedSystems as a (a.system)}<option value={a.system}>{a.title}</option>{/each}
-        </select>
-      </label>
+    {#if s.current && s.scale === "system"}
+      <!-- The system's name frames the whole system (FC1); its ▾ lists the campaign's systems when it holds more than one. -->
+      <h1 class="title" data-place={s.scale}><button type="button" class="name-btn" onclick={() => pressBody("@system")} title="Frame the whole of {s.label}" data-crumb="@system">{s.label}</button></h1>
+      {#if adoptedSystems.length}
+        <label class="title-switch" title="Switch to another system in this campaign">
+          <span class="caret" aria-hidden="true">▾</span>
+          <select aria-label="System on the chart" value={viewing?.system ?? ""} onchange={(e) => switchSystem(e.currentTarget.value)} data-viewing={viewing?.system ?? ""}>
+            <option value="">{baseTitle}</option>
+            {#each adoptedSystems as a (a.system)}<option value={a.system}>{a.title}</option>{/each}
+          </select>
+        </label>
+      {/if}
+      {#each trail as c, ci (c.address)}
+        <span class="sep trail-sep" aria-hidden="true">›</span>
+        <span class="crumb-at" class:last={ci === trail.length - 1}><button type="button" class="crumb" onclick={() => pressBody(c.address)} title="Frame {c.label}" data-crumb={c.address}>{c.label}</button><LevelPicker label={levelWords(c)} rows={levelOf(subjects, c.address).map((r) => ({ ...r, address: r.id }))} current={c.address} onpick={pressBody} /></span>
+      {/each}
+    {:else if s.current && s.scale === "world"}
+      {#each trail.slice(0, -1) as c (c.address)}
+        <span class="crumb-at"><button type="button" class="crumb" onclick={() => pressBody(c.address)} title="Go to {c.label}" data-crumb={c.address}>{c.label}</button><LevelPicker label={levelWords(c)} rows={levelOf(subjects, c.address).map((r) => ({ ...r, address: r.id }))} current={c.address} onpick={pressBody} /></span>
+        <span class="sep trail-sep" aria-hidden="true">›</span>
+      {/each}
+      <h1 class="title" data-place={s.scale}>{selName ?? "A world"}</h1>
+      {#if trail.length}<LevelPicker label={levelWords(trail.at(-1)!)} rows={levelOf(subjects, trail.at(-1)!.address).map((r) => ({ ...r, address: r.id }))} current={trail.at(-1)!.address} onpick={pressBody} />{/if}
     {:else if s.current}
-      <h1 class="title" data-place={s.scale}>{s.scale === "world" ? (selName ?? "A world") : s.label}</h1>
+      <h1 class="title" data-place={s.scale}>{s.label}</h1>
+    {/if}
+    {#if s.current && insideLast.length}
+      <span class="sep trail-sep" aria-hidden="true">›</span>
+      <LevelPicker label={trail.length ? `Round ${trail.at(-1)!.label}` : `Worlds of ${title}`} rows={insideLast.map((r) => ({ ...r, address: r.id }))} onpick={pressBody} />
     {/if}
     {#if s.current}
       <!-- The picker: the level above, this level and what is in it, the systems in the campaign, and recent places. -->
@@ -230,6 +266,9 @@
           onpick={goBelow}
         />
       </span>
+      {#if postcards.length && onpostcard}
+        <span class="cards-at"><LevelPicker text="Postcards" label="Postcards: go to one" rows={postcards} onpick={onpostcard} /></span>
+      {/if}
       {#if lit}
         <button type="button" class="lit-chip" onclick={() => (lit = null)} title="Turn off the marks for {lit.tag}" data-lit-chip>{lit.tag} <span aria-hidden="true">×</span></button>
       {/if}
@@ -270,6 +309,71 @@
   .lit-chip:focus-visible {
     outline: 2px solid var(--sse-accent);
     outline-offset: 1px;
+  }
+  .name-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .name-btn:hover {
+    text-decoration: underline dotted var(--sse-rule);
+    text-underline-offset: 6px;
+  }
+  .crumb-at {
+    display: inline-flex;
+    align-items: baseline;
+    flex: 0 4 auto;
+    min-width: 2em;
+    overflow: hidden;
+  }
+  .crumb {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--sse-ink);
+    font: 17px var(--sse-font-display);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .crumb:hover {
+    color: var(--sse-accent);
+  }
+  .crumb:focus-visible,
+  .name-btn:focus-visible {
+    outline: 2px solid var(--sse-accent);
+    outline-offset: 1px;
+  }
+  .cards-at {
+    flex: none;
+  }
+  /* With a trail below the system the system's name steps down a size, so the trail and Find keep their room. */
+  .place.trailed .title {
+    font-size: 21px;
+    min-width: 4em;
+  }
+  .place.trailed .goto {
+    flex: none;
+    min-width: 0;
+  }
+  /* A phone folds the trail to its last step (design 4.9); the ▾ beside it still lists that level. */
+  @media (max-width: 760px) {
+    .crumb-at:not(.last),
+    .trail-sep {
+      display: none;
+    }
+    .crumb {
+      font-size: 15px;
+    }
+    .cards-at,
+    .place.trailed .title-switch,
+    .place.trailed[data-scale="system"] .title {
+      display: none;
+    }
   }
   .steps-at {
     flex: 0 6 auto;
@@ -442,13 +546,10 @@
   .title-switch {
     position: relative;
     display: inline-flex;
-    min-width: 0;
-    flex: 0 0.1 auto;
+    flex: none;
+    color: var(--sse-ink-muted);
+    font-size: 12px;
     cursor: pointer;
-  }
-  .title-switch .title {
-    text-decoration: underline dotted var(--sse-rule);
-    text-underline-offset: 6px;
   }
   .title-switch select {
     position: absolute;

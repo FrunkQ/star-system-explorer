@@ -97,6 +97,8 @@
       <dt>P</dt><dd>Chart or Physics: the flow editor and change requests</dd>
       <dt>V, E, R</dt><dd>Desk: Explore (look), Build (change), Run (the table)</dd>
       <dt>Page Up, Page Down (Run desk)</dt><dd>Out and In along the place line: up a level, or down onto what is selected</dd>
+      <dt>.</dt><dd>Frame what is selected in the 3D view; press again for the next step (with moons, alone, with its parent)</dd>
+      <dt>/</dt><dd>Find: the search on the place line</dd>
       <dt>F (Run desk)</dt><dd>Fill the screen: the picture alone; the bar comes back at the top edge, and F or Esc brings everything back</dd>
       <dt>D</dt><dd>Depth: Curious, Science, Engine (how much every card and number says)</dd>
       <dt>N</dt><dd>Chart room or Night chart</dd>

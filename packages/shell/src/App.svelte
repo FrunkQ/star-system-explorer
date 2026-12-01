@@ -246,6 +246,14 @@
 
   /** FC1: each ask to frame something is new, so the same step pressed twice is two asks. */
   let frameAsks = 0;
+  /** FC1: a body pressed on the place line's trail or picked from a level or Find: at a system, select it and frame it
+   * in the view in front (design 4.8: "the picker frames what you pick, in the view you are in"); elsewhere, go to it. */
+  function pickBody(v: string) {
+    if (railScale !== "system") return goTo(v);
+    if (v === "@system") ws.select(null);
+    else ws.select(v);
+    ws.frameAsk = { id: v, ...(v === "@system" ? { step: "system" as const } : {}), n: ++frameAsks };
+  }
   function goTo(v: string) {
     if (v === "@system") return toSystem();
     if (v) toWorld(v);
@@ -2040,6 +2048,10 @@
       },
       b: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
       f: () => canFill && setFilled(!filled),
+      // FC1: "." frames the selection in the view in front and steps its ladder, as pressing it again would (Blender's
+      // "frame selected" key); "/" opens Find on the place line.
+      ".": () => ws.selection && (ws.frameAsk = { id: ws.selection, n: ++frameAsks }),
+      "/": () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
       "?": () => openHelp("keys"),
       // Esc clears the selection, then goes up a step.
       Escape: () => (filled ? setFilled(false) : ws.selection ? ws.select(null) : railScale === "world" || railScale === "workshop" ? toSystem() : upAStep()),
@@ -2088,6 +2100,9 @@
       stepper={partShows("stepper", desk)}
       framing={ws.framing ?? null}
       onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
+      {pickBody}
+      postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) goBookmark(b); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}

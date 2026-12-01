@@ -50,11 +50,15 @@ try {
   assert.deepEqual(await line.locator("[data-place-step]").evaluateAll((b) => b.map((x) => x.title)), ["Up to Cosmic web", "Up to Galaxies nearby", "Up to Galaxy (Esc)"]);
   assert.equal(await line.locator("h1").innerText(), "Kestrel");
 
-  // Down to a world from the list beside the name.
+  // Find a world: the pick selects it and frames it where the GM is (FC1, design 4.8), and the trail on the line goes
+  // down to it; the rail's world door then goes to the world itself.
   const below = (await pop(gm)).locator(".tree [data-pick]").nth(2);
   const tarn = await below.getAttribute("data-pick");
   const tarnName = (await below.locator(".name").innerText()).trim();
   await below.click();
+  await line.locator(`[data-crumb="${tarn}"]`).waitFor({ timeout: 20000 });
+  assert.equal(await at(gm), "system", "a pick frames where the GM is");
+  await gm.locator('.rail [data-go="world"]').click();
   await until(gm, "world");
   assert.equal((await line.locator("h1").innerText()).trim(), tarnName);
   assert.equal(new URL(gm.url()).hash, `#chart/world//${encodeURIComponent(tarn)}`);

@@ -439,7 +439,8 @@
   // Leaving the view takes its strip with it.
   $effect(() => () => untrack(() => onframing)?.(null));
   // An ask from outside the view (the steps strip, the picker): taken once.
-  let askSeen = -1;
+  // An ask made before this view opened (on the flat chart, say) is not for it.
+  let askSeen = untrack(() => frameAsk?.n ?? -1);
   $effect(() => {
     const a = frameAsk;
     if (!a || a.n === askSeen) return;
@@ -447,7 +448,7 @@
     untrack(() => {
       const id = a.id === "@system" ? root : a.id;
       if (byId(id)) {
-        if (a.step) (onselect(id), void frameAt(id, a.step));
+        if (a.step) (a.id !== "@system" && onselect(id), void frameAt(id, a.step));
         else press(id, true);
       }
       onframeask?.();
