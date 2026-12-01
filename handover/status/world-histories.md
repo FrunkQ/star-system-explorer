@@ -4,7 +4,7 @@ Owner thread: "Design hand-authored planet histories" (Fable, design only, opene
 
 Only the owner thread edits this file. Index and standing rules: `handover/START-HERE.md`.
 
-**PROPOSED, not accepted. Nothing is built.** Asked for by Alex on 1 Dec 2026 13:32 UTC. The ten questions for Alex are in the design's section 17.
+**Passed to a builder by Alex on 1 Dec 2026 23:36 UTC** (thread "Build the system edit screen"; design section 2G is the brief: this is the system-level edit screen, adapt to the existing interface and do not copy the mock-up, constructs are a placeholder, drag and hand typing stay the exact tools). Nothing is built yet. The builder keeps its own status file; this one records the design. The ten questions for Alex are in the design's section 17.
 
 The one idea: a goal is a region (a requirement profile or an atlas class) by a date, by someone. The gap is the atlas's own fit per reading. A trick is a dated event that some accepted design already describes (a built thing's component, a dated source on the air's store, seeded life, a push), named in a pack catalogue. A fixed-rule planner (Reach it, run over events; no language model) orders and sizes tricks into up to three routes, runs each for real once, and one press writes a route into the history as authored events. Where no event can do it, it says "never, unless it formed differently" and offers ways out. The class map runs the same planner between two classes.
 
