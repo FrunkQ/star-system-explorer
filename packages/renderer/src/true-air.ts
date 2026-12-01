@@ -707,6 +707,14 @@ export async function readGiantGas(k: FaceReader, system: string, body: string):
  * The system view and the size comparison both read faces through here, so a world looks the same in each; `storms`
  * also reads a giant's storms for a view that carries its bands (the size comparison).
  */
+/**
+ * Whether a giant's face is stirred when the view does not say (WS5). Off for now: the kernel's eddies carry cloud 5
+ * to 17° north or south across the jets within a cloud's life, where real jets hold cloud between them (Young et al.
+ * 2018, Icarus 326, 253, doi:10.1016/j.icarus.2018.12.002), so a stirred Jupiter or Saturn loses its bands
+ * (AC-ProArt, 1 Dec; handover/packages/WS5.md). On again once the kernel's eddies respect the jets.
+ */
+export const STIR_BY_DEFAULT = false;
+
 export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
@@ -737,7 +745,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   })() : giant;
   // The stirred still (WS5): the same face with no winding or curls, carried back along the kernel's winds on a GPU
   // of its own; the view shows the face above until it comes. Only where a page can make a GPU (never in node).
-  if (detail && opts.stir !== false && typeof document !== "undefined") {
+  if (detail && (opts.stir ?? STIR_BY_DEFAULT) && typeof document !== "undefined") {
     const width = opts.detail_px;
     look.stirred = (async () => {
       const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
