@@ -607,6 +607,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.ice_lost", "depth of open ice an airless world loses over its age"),
     ("material.reflectance", "share of light a material's ground sends back, against a white Lambertian surface"),
     ("surface.lag_share", "share of icy ground under a dark lag of dust and rock"),
+    ("surface.rock_feo_share", "FeO's share of a world's rock by mass: the iron its core did not take"),
+    ("surface.rust_strength", "how strongly fully rusted ground takes the measured rust's colour, 0 to 1, from the iron its rock holds"),
     ("surface.fresh_ice_flux", "mass of fresh ice settling on the ground per square metre each second: plume fallout, ring grains"),
     ("plume.vapour_rate", "vapour a world's plumes vent each second"),
     ("plume.grain_speed", "typical speed ice grains leave a plume's vents"),
