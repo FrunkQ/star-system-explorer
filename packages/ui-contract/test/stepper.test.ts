@@ -1,4 +1,4 @@
-// The stepper on the Run desk (TM7, three desks design 3.2): every level drawn, Out and In.
+// The stepper on the Play desk (TM7, three desks design 3.2): every level drawn, Out and In.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { stepperLine, stepIn, stepOut } from "../src/stepper.ts";
@@ -44,7 +44,7 @@ test("Out: the level above, none at the top", () => {
   assert.equal(stepOut(placeSteps(web, null, names)), null);
 });
 
-test("the stepper is the Run desk's form of the place line", () => {
+test("the stepper is the Play desk's form of the place line", () => {
   assert.equal(partShows("stepper", "run"), true);
   assert.equal(partShows("stepper", "explore"), false);
   assert.equal(partShows("stepper", "build"), false);

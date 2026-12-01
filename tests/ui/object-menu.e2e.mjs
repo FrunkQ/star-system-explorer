@@ -86,7 +86,7 @@ try {
   const send = menu.locator('[data-action="send"]');
   assert.equal(await send.getAttribute("aria-disabled"), "true");
   assert.match(await send.innerText(), /Share with the players first/);
-  assert.match(await menu.locator('[data-other-desk="build"]').innerText(), /^On Build: Paste here/);
+  assert.match(await menu.locator('[data-other-desk="build"]').innerText(), /^On Edit: Paste here/);
   // The keyboard: the first item has the focus; arrows move; Escape closes.
   assert.equal(await gm.evaluate(() => document.activeElement?.getAttribute("data-action")), "open");
   await gm.keyboard.press("ArrowDown");
@@ -98,7 +98,7 @@ try {
   // The foot of the menu switches desk, and the menu reopens with that desk's items.
   await body.click({ button: "right" });
   await menu.locator('[data-other-desk="build"]').click();
-  assert.equal(await gm.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Build", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await gm.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Edit", exact: true }).getAttribute("aria-pressed"), "true");
   await body.click({ button: "right" });
   const build = await ids(gm);
   assert.ok(["copy", "paste", "cut"].every((x) => build.includes(x)), `Build offers changing (${build})`);
@@ -113,7 +113,7 @@ try {
   await gm.keyboard.press("Escape");
 
   // Run: ships and landings.
-  await desk(gm, "Run");
+  await desk(gm, "Play");
   await body.click({ button: "right" });
   const run = await ids(gm);
   assert.ok(run.includes("voyage") && run.includes("land"), `Run offers voyages and landings (${run})`);

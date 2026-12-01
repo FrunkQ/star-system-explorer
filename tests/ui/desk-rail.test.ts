@@ -1,6 +1,6 @@
 // TM2 part 1 (three desks design section 5, question 7): the rail on each desk, from the shipped screen documents.
-// On Run an entry is listed if it answers a question asked at the table (where are we, what is it like, how do we get
-// there, what do they see); one that explains, sifts or sets up is off Run. Explore and Build list everything.
+// On Play an entry is listed if it answers a question asked at the table (where are we, what is it like, how do we get
+// there, what do they see); one that explains, sifts or sets up is off Play. Explore and Build list everything.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";

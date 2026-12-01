@@ -115,7 +115,7 @@ try {
     await sample.locator(".areaset.quiet").first().waitFor();
     assert.equal(await sample.locator(".areaset.lifted[data-area=crown]").count() >= 1, true, "the key lifts Meridian Crown");
     await shot(page, "map-colours-desk");
-    await desk(page, "Build");
+    await desk(page, "Edit");
     await sample.locator(".areaset[data-pencil]").first().waitFor();
     assert.match(await map.locator("[data-area-row=watch]").getAttribute("aria-label"), /not known to the table/);
     await more(page, "Night chart");

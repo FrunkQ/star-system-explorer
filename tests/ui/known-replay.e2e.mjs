@@ -1,6 +1,6 @@
 // A players' screen joins after the GM has used a Known-to eye (regression, 24 Nov 2026), in a real browser against
 // the built shell (scripts/build-shell.sh first). Usage: node tests/ui/known-replay.e2e.mjs
-// The Solar System with the Traveller pack, a far trader at Earth made the party's ship, its row's eye on the Build
+// The Solar System with the Traveller pack, a far trader at Earth made the party's ship, its row's eye on the Edit
 // desk pressed (the kernel's set_known), then the table is shared: the joining screen replays the GM's log to the same
 // state and goes live, never asking to Reload.
 import "./chart-first.mjs";
@@ -47,8 +47,8 @@ try {
   if ((await row.getAttribute("aria-pressed")) !== "true") await row.click();
   await desk.locator("[data-party-ship]").click();
   await desk.locator("[data-party]").first().waitFor();
-  // The row's eye, on the Build desk: the table is told of Beowulf (set_known on the ship).
-  await toDesk(gm, "Build");
+  // The row's eye, on the Edit desk: the table is told of Beowulf (set_known on the ship).
+  await toDesk(gm, "Edit");
   await go(gm, "constructs");
   const eye = desk.locator("[data-known-eye]").first();
   await eye.waitFor({ timeout: 15000 });

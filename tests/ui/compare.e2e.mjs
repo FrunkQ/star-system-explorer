@@ -156,6 +156,21 @@ try {
       await gm.waitForFunction(() => Number(document.querySelector("canvas[data-lineup-3d]")?.getAttribute("data-live-stars")) > 0, null, { timeout: 20000 });
       await gm.waitForTimeout(1500);
       await shot(gm, `globes-live-star-${name}`);
+      // Portraits (PQ1): every body of the system, moons too, at one disc size in a grid that needs no sideways scroll.
+      await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
+      await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
+      const grid = cmp2.locator("[data-portraits]");
+      await grid.waitFor();
+      const shown = Number(await grid.getAttribute("data-portraits"));
+      assert.ok(shown >= Number(await cmp2.getAttribute("data-compare")), `every body and the lineup: ${shown}`);
+      const radii = await grid.locator(".face").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("r"))));
+      assert.ok(radii.length === shown && radii.every((r) => r === 90), `one disc size, 180 px across: ${radii}`);
+      assert.match(await cmp2.locator('[data-hint="portraits"]').innerText(), /not a scale/);
+      assert.ok((await gm.evaluate(() => document.documentElement.scrollWidth)) <= 1440, "no sideways scroll");
+      await gm.waitForTimeout(4000);
+      await shot(gm, `portraits-true-${name}`);
+      await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
+      assert.equal(await cmp2.locator("[data-portraits]").count(), 0);
     }
     await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
     await styleBar.getByRole("button", { name: "Chart", exact: true }).click();

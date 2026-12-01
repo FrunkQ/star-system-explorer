@@ -6,7 +6,30 @@
 // a white diffuse surface in its star's light, which is the star's radiance times (R★/d)². Nothing is boosted: a
 // 1500 K night side beside a Sun-like star is a few thousandths of its day side and shows only as a dull ember,
 // while a brown dwarf far out from its star, or a young giant still hot from forming, outshines its own daylight.
-import { DRAPER_K, linearSrgb, xyz, type LightDescription } from "../../ui-contract/src/index.ts";
+import { constant, DRAPER_K, linearSrgb, xyz, type LightDescription } from "../../ui-contract/src/index.ts";
+
+/** A world's star as the renderer knows it: its temperature, radius and distance from the world (through its parents). */
+export interface Daylight {
+  t_k: number;
+  r_m: number;
+  d_m: number;
+}
+
+/**
+ * The renderer's one copy of the light door's sum for one star (LD1, `crates/sse-light-door`): the star's light
+ * diluted by (R★/d)², the inverse square written for a star of radius R★. Every picture that weighs something against
+ * a world's daylight (its own glow here, its aurora in system True) asks this, never its own sum, so the day the
+ * kernel's door hands the renderer each world's light (nothing in the way, a companion star added) it changes in one
+ * place. Fudge register: light, rendering and sound 1.
+ */
+export function daylightDilution(star: Daylight): number {
+  return (star.r_m / star.d_m) ** 2;
+}
+
+/** The starlight at the world, W/m² (σT★⁴ times the dilution): what the aurora's radiance is weighed against. */
+export function daylightFlux(star: Daylight): number {
+  return constant("sigma_SB") * star.t_k ** 4 * daylightDilution(star);
+}
 
 const thermal = (t_k: number): LightDescription => ({ address: "", continuum: [{ kind: "thermal", t_k, weight: 1 }], lines: [], stubbed: false, why: "" });
 
@@ -25,7 +48,7 @@ export interface HotGlow {
  * at its own colour at full brightness, as the only light there is. Below the Draper point a surface gives the eye
  * nothing, so it is null; null too when the temperature is unknown.
  */
-export function hotGlow(t_k: number | null | undefined, star?: { t_k: number; r_m: number; d_m: number } | null): HotGlow | null {
+export function hotGlow(t_k: number | null | undefined, star?: Daylight | null): HotGlow | null {
   if (!(typeof t_k === "number" && t_k >= DRAPER_K)) return null;
   const own = linearSrgb(xyz(thermal(t_k)));
   const lit = star && star.t_k > 0 && star.r_m > 0 && star.d_m > star.r_m;
@@ -33,7 +56,7 @@ export function hotGlow(t_k: number | null | undefined, star?: { t_k: number; r_
     const m = Math.max(...own);
     return { rgb: own.map((v) => Math.max(0, v / m)) as [number, number, number], ratio: Infinity, why: `It glows by its own heat (${Math.round(t_k)} K), the only light it has.` };
   }
-  const dil = (star.r_m / star.d_m) ** 2;
+  const dil = daylightDilution(star);
   const white = xyz(thermal(star.t_k))[1] * dil;
   const ratio = xyz(thermal(t_k))[1] / white;
   // Over its daylight the glow is clipped as light is: colour kept, the brightest channel at one.

@@ -1,6 +1,6 @@
 // Known to, live on the kernel (SV2 part 3, secrets and visibility design 4 and 5), against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/known.e2e.mjs [--screens <dir>].
-// The GM shares Kestrel from the Run desk and a player joins. On Tarn's card the eye shows; one press reveals Tarn to
+// The GM shares Kestrel from the Play desk and a player joins. On Tarn's card the eye shows; one press reveals Tarn to
 // the table (held two seconds while players are connected), the player's screen fills in, and Undo takes it back.
 // The popup opens from the caret and Escape closes it; the eye is reachable and pressable by keyboard alone.
 import "./chart-first.mjs";
@@ -31,7 +31,7 @@ try {
   gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
   await gm.goto(base + "#chart");
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
-  await desk(gm, "Run");
+  await desk(gm, "Play");
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
   await gm.getByRole("button", { name: "Share with players" }).click();
   (await popup)?.close();
@@ -41,7 +41,7 @@ try {
   await pl.goto(await gm.getAttribute("[data-players-link]", "data-players-link"));
   await pl.waitForSelector("footer[data-link='live'][data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
 
-  // The chart follows the table's knowledge on the Run desk's own lens (pencil and ink, SV3): Ember, unknown to the
+  // The chart follows the table's knowledge on the Play desk's own lens (pencil and ink, SV3): Ember, unknown to the
   // table, is in pencil (mark and name); Tarn, heard of, is not.
   const body = (n) => gm.locator(`.area-chart .body[aria-label^="${n},"]`).first();
   await body("Ember").locator("[data-pencil]").waitFor({ timeout: 20000 });
@@ -104,7 +104,7 @@ try {
   assert.equal(await mark.getAttribute("data-known"), "known", "the eye stays open after the kernel is read again");
 
   // The body globe in pencil (SV3, the shared draw style): Ember, still unknown to the table, opens in a dotted ring
-  // with words saying so on the Run desk; on Explore the same globe is plain ink.
+  // with words saying so on the Play desk; on Explore the same globe is plain ink.
   await body("Ember").click();
   await go(gm, "body");
   await gm.locator("[data-body] .globe[data-pen=pencil]").waitFor({ timeout: 20000 });
