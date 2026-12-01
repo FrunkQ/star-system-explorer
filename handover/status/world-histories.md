@@ -16,6 +16,8 @@ Guide first, pictures, two catalogues, any liquid (Alex, 1 Dec 22:26 to 22:29 UT
 
 The system strip and the star editor (Alex, 1 Dec 22:47 to 22:48 UTC; design section 2E, mock-up version 6): the tabs across the top are gone. A vertical strip of the system (star at the top, worlds outward) fills as worlds are added and is the only navigation; a selected world has the other three ways in as its tabs; New world no longer asks for a star. The star has its own page: pick it on an HR diagram (a press gives a mass and an age, so a dying red giant is one press), age slider along its own path, then single, close pair, wide pair or pair of pairs, stable ones only.
 
+Humans are one species among many (Alex, 1 Dec 23:33 UTC; design section 2F): the goal sentence has two drop-downs, which species and how protected (in the open, with breathing gear, in sealed suits); "shirt sleeves" is retired; classes named for a species are made per species; the strip's green stretch is the liquid-water zone.
+
 Rules from Alex recorded in the design (section 8): a hand-made eruption draws from the lava budget where it can and is marked "extra, by hand" where it cannot (13:37 UTC); a postcard of a hand-tuned world cannot be sent as a link and travels with the save file and its events (13:43 UTC).
 
 All of it is beyond SSE3 parity, so it waits behind the parity packages, except WH1 and WH5 which could go early (question 7).
