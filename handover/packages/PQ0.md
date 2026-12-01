@@ -20,14 +20,19 @@ large world".
   | 4 tiles, level 1 | 1.72 s, 17.7 MB | 1.26 s, 11.0 MB |
   | 4 tiles, level 2 | 1.75 s, 17.7 MB | 1.15 s, 11.0 MB |
 
+  (Re-measured after PQ12 merged: 0.82 s against 0.44 s, 1.60 s against 1.21 s, 1.84 s against 1.23 s.)
+
   The 0.4 s was every world's surface envelope (the facts and surface records the tiles never read); 7 MB of reply
   went across the worker and through `JSON.parse` with every batch. A tile itself costs about 0.25 s natively.
 - Laying each batch of finer tiles recomposed all six faces (up to 1024 by 1024 texels each) on the main thread.
 
 ## What it does now
 
-- **Kernel**: `resolved_system` takes `tiles_only: true`. It builds the envelopes of the asked worlds alone and
-  answers with the tiles and refusals only; the tiles are the full answer's, byte for byte (test
+- **Kernel**: `resolved_system` takes `tiles_only: true` and answers with the tiles and refusals only. Since PQ12 a
+  tile reads its siblings' envelopes too (fresh ice from plumes and rings), so every world's envelope is still built,
+  but from a memo (`EnvelopeCache`, 128 worlds): an envelope is a pure function of the world and the fixed scenario
+  settings, so an equal `Body` gives the same envelope, and a run of tile reads builds them once. The full answer uses
+  the same memo. The tiles are the full answer's, byte for byte (test
   `tiles_alone_are_the_full_answers_tiles`, which also checks the refusals). The session's `surfaceTilesAt` uses it.
   No golden moves: the field is optional and the full answer is unchanged.
 - **What each world wants** (`renderer/src/ground-wants.ts`): the GPU drawing notes, for every lit world, its disc

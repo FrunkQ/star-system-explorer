@@ -1640,6 +1640,92 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
     );
 }
 
+/// PQ12 (picture quality plan): old open ice keeps its brightness where
+/// fresh ice settles on it. Enceladus's plumes snow back over it and feed a
+/// ring that Saturn's inner moons sweep up, so they stay near clean ice;
+/// Callisto and the Uranian moons have nothing settling and keep their
+/// dark lag. One rule, read from plumes and orbits, no world named in the
+/// physics. Absolute bounds, not ratios. Prints the kernel's mean albedo of
+/// bare ground against the catalogue's geometric albedo (the package log's
+/// table). Reads the Orbit atlas tiles the pictures read.
+#[test]
+fn fresh_ice_keeps_icy_ground_bright() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let mut mean = |name: &str| -> Option<(f64, Option<f64>, f64)> {
+        let (a, f) = facts.iter().find(|(_, f)| f["name"] == name)?;
+        let tiles: Vec<serde_json::Value> = (0..6)
+            .map(|face| serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}))
+            .collect();
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        let (mut al, mut n) = (0.0, 0.0);
+        for tile in t["tiles"].as_array()? {
+            for (i, x) in tile["albedo"].as_array().unwrap().iter().enumerate() {
+                if tile["cover"][i] != 0 {
+                    continue;
+                }
+                al += x.as_f64().unwrap() / 1000.0;
+                n += 1.0;
+            }
+        }
+        let fresh = t["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == a.as_str())
+            .and_then(|s| s["fresh_ice"]["kg_m2_s"].as_f64())
+            .unwrap_or(0.0);
+        (n > 0.0).then(|| (al / n, f["body.albedo_geometric"].as_f64(), fresh))
+    };
+    let mut rows = vec![
+        "| World | Kernel mean albedo | Measured geometric albedo | Fresh ice, mm per kyr |"
+            .to_string(),
+    ];
+    let mut got = std::collections::BTreeMap::new();
+    for w in [
+        "Europa",
+        "Ganymede",
+        "Callisto",
+        "Mimas",
+        "Enceladus",
+        "Tethys",
+        "Dione",
+        "Rhea",
+        "Iapetus",
+        "Miranda",
+        "Ariel",
+        "Umbriel",
+        "Titania",
+        "Oberon",
+        "Triton",
+        "Pluto",
+        "Charon",
+    ] {
+        let Some((al, g, f)) = mean(w) else { continue };
+        rows.push(format!(
+            "| {w} | {al:.3} | {} | {:.3} |",
+            g.map_or("none".to_string(), |x| format!("{x:.2}")),
+            f / 930.0 * 1.0e6 * sse_core::sheet::YR_JULIAN * 1000.0
+        ));
+        got.insert(w, al);
+    }
+    println!("{}", rows.join("\n"));
+    assert!(got["Enceladus"] > 0.8, "{}", rows.join("\n"));
+    assert!(got["Callisto"] < 0.3, "{}", rows.join("\n"));
+    // Nothing feeds a ring round Uranus: its moons keep their lag.
+    assert!(got["Umbriel"] < 0.35, "{}", rows.join("\n"));
+    // The E ring reaches Tethys; by Iapetus it is gone.
+    assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
+    assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
+}
+
 /// PQ0: a read for tiles alone gives the very tiles of the full answer (and
 /// the same refusals), without the facts and surface records, and faster.
 #[test]

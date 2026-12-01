@@ -180,3 +180,14 @@ test("portraits (PQ1): every world one disc size in a grid that fits the width, 
   assert.notEqual(phone.placed[1]!.cy, phone.placed[2]!.cy);
   assert.ok(phone.placed[1]!.x + phone.placed[1]!.r <= 390);
 });
+
+test("a canvas never passes the GPU's largest picture: the shoot's tall portrait grid at scale 2 (PQ1)", async () => {
+  const { canvasScale, MOST_CANVAS_PX } = await import("../src/compare.ts");
+  // The 4070 shoot: a 1400 x 1000 window at device scale 2 laid a 1346 x 8716 grid, and every globe drew blank.
+  const k = canvasScale(1346, 8716, 2);
+  assert.ok(Math.round(8716 * k) <= 8192 && Math.round(1346 * k) <= 8192, `${k}`);
+  assert.equal(MOST_CANVAS_PX, 8192);
+  assert.equal(canvasScale(1400, 300, 2), 2, "a lineup keeps the screen's sharpness");
+  assert.equal(canvasScale(1400, 300, 3), 2, "at most 2");
+  assert.equal(canvasScale(1400, 300, 0), 1);
+});

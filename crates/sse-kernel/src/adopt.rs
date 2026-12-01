@@ -1589,6 +1589,36 @@ pub const ORBIT_CACHE_SIZE: usize = 8;
 /// Recent Orbit-level atlases by key, newest last.
 pub(crate) type OrbitCache = Vec<(String, sse_surface::atlas::Atlas)>;
 
+/// Surface envelopes kept by the world they were built from (PQ0). An
+/// envelope is a pure function of the world and the fixed scenario settings,
+/// so an equal world gives the same envelope: kept, the tile reads that follow
+/// one another do not rebuild every world's (0.3 s on the sample Sol).
+pub(crate) type EnvelopeCache = Vec<(sse_surface::Body, sse_surface::SurfaceEnvelope)>;
+/// Worlds whose envelopes are kept (a few systems' worth).
+pub const ENVELOPE_CACHE_SIZE: usize = 128;
+
+/// Every world's envelope, from the cache where the same world was seen.
+fn envelopes_of(
+    cache: &mut EnvelopeCache,
+    s: &sse_surface::SurfaceSettings,
+    bodies: &[sse_surface::Body],
+) -> Vec<sse_surface::SurfaceEnvelope> {
+    bodies
+        .iter()
+        .map(|b| match cache.iter().position(|(k, _)| k == b) {
+            Some(i) => cache[i].1.clone(),
+            None => {
+                let e = sse_surface::envelope(s, b);
+                if cache.len() >= ENVELOPE_CACHE_SIZE {
+                    cache.remove(0);
+                }
+                cache.push((b.clone(), e.clone()));
+                e
+            }
+        })
+        .collect()
+}
+
 /// The Orbit atlas of one world from the cache, or worked out and kept.
 /// The Orbit atlas cache's key: the world, seed and epoch, and the survey
 /// options that change it (SOL5's measured air, SW1's star distance).
@@ -1601,7 +1631,8 @@ fn orbit_cache_key(
     format!(
         "{}/{}",
         sse_surface::detail::orbit_key(env, seed, epoch_gyr),
-        serde_json::to_string(&(&opts.gases, opts.star_distance_au)).expect("plain data")
+        serde_json::to_string(&(&opts.gases, opts.star_distance_au, opts.fresh_ice_kg_m2_s))
+            .expect("plain data")
     )
 }
 
@@ -1609,13 +1640,31 @@ fn orbit_cache_key(
 fn orbit_opts(
     facts: &Facts,
     bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
     b: &sse_surface::Body,
+    seed: &Seed,
 ) -> sse_surface::survey::SurveyOptions {
     sse_surface::survey::SurveyOptions {
         gases: catalogued_gases(facts.get(&b.address)),
         star_distance_au: star_distance_au(bodies, b),
+        fresh_ice_kg_m2_s: fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s),
         ..Default::default()
     }
+}
+
+/// PQ12: fresh ice settling on a world from its own plumes and the rings its
+/// siblings' plumes feed (`sse_surface::fresh_ice`); `envelopes` pairs with
+/// `bodies`.
+pub(crate) fn fresh_ice_of(
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+    seed: &Seed,
+) -> Option<sse_surface::fresh_ice::FreshIce> {
+    let worlds: Vec<(&sse_surface::Body, &sse_surface::SurfaceEnvelope)> =
+        bodies.iter().zip(envelopes).collect();
+    let i = bodies.iter().position(|x| x.address == b.address)?;
+    sse_surface::fresh_ice::fresh_ice(&worlds, i, seed)
 }
 
 fn orbit_atlas<'c>(
@@ -1685,6 +1734,7 @@ struct TileAt<'a> {
     seed: &'a Seed,
     facts: &'a Facts,
     bodies: &'a [sse_surface::Body],
+    envelopes: &'a [sse_surface::SurfaceEnvelope],
     shift_gyr: f64,
 }
 
@@ -1702,7 +1752,7 @@ impl TileAt<'_> {
         let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
             .ok_or_else(|| "bad tile key".to_string())?;
         let (b, env) = found.ok_or_else(|| "no surface body at that address".to_string())?;
-        let opts = orbit_opts(self.facts, self.bodies, b);
+        let opts = orbit_opts(self.facts, self.bodies, self.envelopes, b, self.seed);
         let atlas = orbit_atlas(
             orbits,
             self.s,
@@ -1736,6 +1786,7 @@ pub(crate) fn resolved_system(
     tiles_only: bool,
     run: Option<&SystemRun>,
     orbits: &mut OrbitCache,
+    env_cache: &mut EnvelopeCache,
 ) -> Result<Resolved, Response> {
     if tiles.len() > MAX_TILES {
         return Err(err(
@@ -1753,38 +1804,32 @@ pub(crate) fn resolved_system(
         shift_gyr,
         measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
-    // PQ0: a read for tiles alone builds the surface envelope of the worlds
-    // asked about and nothing else. The full answer below builds every
-    // world's envelope, facts and surface record (0.4 s on the sample Sol,
-    // and about 7 MB of reply) before its first tile; the tiles themselves
-    // are the same either way, since a tile reads only the world's own
-    // envelope, its catalogued gases and its distance from the star.
+    // PQ0: a read for tiles alone answers with the tiles and refusals only.
+    // The full answer below also builds every world's facts and surface
+    // record (about 7 MB of reply on the sample Sol) before its first tile.
+    // The tiles are the same either way: a tile reads the world's envelope,
+    // its siblings' (fresh ice from plumes), its catalogued gases and its
+    // distance from the star, all built here exactly as below.
+    let envelopes = envelopes_of(env_cache, &s, &bodies);
     if tiles_only {
         if shift_gyr != 0.0 && source != "formation" {
             if let (Some(sp), Some(then)) = (&spec, measured_myr) {
                 aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
             }
         }
-        let mut envs: Vec<(usize, sse_surface::SurfaceEnvelope)> = vec![];
         let mut out_tiles = vec![];
         let mut refused = vec![];
         for tr in tiles {
-            let i = bodies.iter().position(|b| b.address.to_string() == tr.body);
-            if let Some(i) = i {
-                if !envs.iter().any(|(j, _)| *j == i) {
-                    envs.push((i, sse_surface::envelope(&s, &bodies[i])));
-                }
-            }
-            let found = i.and_then(|i| {
-                envs.iter()
-                    .find(|(j, _)| *j == i)
-                    .map(|(_, e)| (&bodies[i], e))
-            });
+            let found = bodies
+                .iter()
+                .zip(&envelopes)
+                .find(|(b, _)| b.address.to_string() == tr.body);
             let at = TileAt {
                 s: &s,
                 seed,
                 facts: &facts,
                 bodies: &bodies,
+                envelopes: &envelopes,
                 shift_gyr,
             };
             match at.tile(tr, found, orbits) {
@@ -1805,10 +1850,6 @@ pub(crate) fn resolved_system(
             clouds: vec![],
         });
     }
-    let envelopes: Vec<sse_surface::SurfaceEnvelope> = bodies
-        .iter()
-        .map(|b| sse_surface::envelope(&s, b))
-        .collect();
     // MF2: every world with an iron core publishes its field facts from the
     // ledger, unless the record already holds them.
     for (b, e) in bodies.iter().zip(&envelopes) {
@@ -1883,6 +1924,7 @@ pub(crate) fn resolved_system(
             seed,
             facts: &facts,
             bodies: &bodies,
+            envelopes: &envelopes,
             shift_gyr,
         };
         match at.tile(tr, found, orbits) {
@@ -1924,6 +1966,10 @@ pub(crate) fn resolved_system(
                 {
                     v["weathering"] = serde_json::to_value(w).expect("plain data");
                 }
+                // PQ12: fresh ice settling on it, and from where.
+                if let Some(fi) = fresh_ice_of(&bodies, &envelopes, b, seed) {
+                    v["fresh_ice"] = serde_json::to_value(fi).expect("plain data");
+                }
                 // IG1: why its bare ground is ice, where it is.
                 if let Some(ig) =
                     sse_surface::ice_ground::ice_ground(&s, b, e, star_distance_au(&bodies, b))
@@ -1937,7 +1983,7 @@ pub(crate) fn resolved_system(
                     e,
                     seed,
                     (b.age_gyr + shift_gyr).max(0.0),
-                    &orbit_opts(&facts, &bodies, b),
+                    &orbit_opts(&facts, &bodies, &envelopes, b, seed),
                 );
                 if let Some((_, a)) = orbits.iter().find(|(k, _)| *k == key) {
                     let st = sse_surface::stains::stains_of(b, e, a);

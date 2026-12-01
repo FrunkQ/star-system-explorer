@@ -302,6 +302,17 @@ export interface Portraits {
   height: number;
 }
 
+/** The largest canvas side the globes draw, px: WebGPU's default `maxTextureDimension2D`. */
+export const MOST_CANVAS_PX = 8192;
+
+/**
+ * Device pixels per CSS pixel for a canvas of this size: the screen's own (at most 2), lowered so neither side passes
+ * MOST_CANVAS_PX. A tall portrait grid on a sharp screen once went over the limit and drew every globe blank (PQ1).
+ */
+export function canvasScale(width: number, height: number, screen: number): number {
+  return Math.min(2, screen > 0 ? screen : 1, MOST_CANVAS_PX / Math.max(1, width), MOST_CANVAS_PX / Math.max(1, height));
+}
+
 /** Room under each portrait for its name and size line, px. */
 export const PORTRAIT_LABEL_PX = 34;
 
