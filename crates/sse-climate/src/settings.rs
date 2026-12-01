@@ -532,8 +532,8 @@ pub struct WaterSettings {
     pub cover_depth_m: f64,
     /// PQ15: settled snow's density over its condensate's (250 kg/m³ of
     /// snow over 1000 of water), used for any condensate's frost.
-    #[serde(default = "default_snow_packing")]
-    pub snow_packing: f64,
+    #[serde(default = "default_snow_settled_share")]
+    pub snow_settled_share: f64,
     pub source: String,
 }
 
@@ -541,7 +541,7 @@ fn default_cover_depth_m() -> f64 {
     0.034
 }
 
-fn default_snow_packing() -> f64 {
+fn default_snow_settled_share() -> f64 {
     0.25
 }
 

@@ -1409,10 +1409,7 @@ pub(crate) fn worlds_at(
     let present_s = match (at_s, now_s) {
         (None, None) if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
             .spec
-            .map(|sp| {
-                m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN)
-                    as i64
-            }),
+            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
     };
     let at_s = at_s.or(now_s).or(present_s).unwrap_or(i64::MAX);

@@ -252,7 +252,7 @@ pub struct SnowRules {
     /// Depth of lying snow that hides half the ground, m, and settled
     /// snow's share of ice by volume.
     pub cover_depth_m: f64,
-    pub snow_packing: f64,
+    pub snow_settled_share: f64,
 }
 
 /// The snow rules of a climate, or None without a surface liquid.
@@ -267,7 +267,7 @@ pub fn snow_rules(cs: &ClimateSettings, cl: &Climate) -> Option<SnowRules> {
         liquid_kg_m3: liq.condensed_kg_m3,
         year_days: cl.conditions.year_days,
         cover_depth_m: ws.cover_depth_m,
-        snow_packing: ws.snow_packing,
+        snow_settled_share: ws.snow_settled_share,
     })
 }
 
@@ -303,10 +303,21 @@ pub fn snow_year(r: &SnowRules, temps: &[f64], precip_m: &[f64]) -> SnowYear {
 }
 
 /// Depth of lying snow or frost, m, from its mass per square metre and the
-/// density of the condensate it is made of: settled snow is `snow_packing`
+/// density of the condensate it is made of: settled snow is `snow_settled_share`
 /// of that density.
-pub fn lying_depth_m(snow_packing: f64, kg_m2: f64, condensed_kg_m3: f64) -> f64 {
-    kg_m2.max(0.0) / (condensed_kg_m3 * snow_packing).max(1e-9)
+pub fn lying_depth_m(snow_settled_share: f64, kg_m2: f64, condensed_kg_m3: f64) -> f64 {
+    kg_m2.max(0.0) / (condensed_kg_m3 * snow_settled_share).max(1e-9)
+}
+
+/// PQ15: the rain and snow falling in each season at a latitude, m of
+/// liquid, as [`water_at`] counts it (each season an equal share of the
+/// year's rate).
+pub fn season_precip_m(r: &SnowRules, cl: &Climate, lat_deg: f64) -> Vec<f64> {
+    let ns = cl.seasons.len().max(1) as f64;
+    cl.seasons
+        .iter()
+        .map(|s| cl.lerp(&s.precip, lat_deg).max(0.0) * YEAR_S / r.liquid_kg_m3.max(1e-9) / ns)
+        .collect()
 }
 
 /// Lying snow at a phase of the year (0 = northern spring; season k spans

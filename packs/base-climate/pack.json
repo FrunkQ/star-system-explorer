@@ -390,7 +390,7 @@
      "ddf_ice_mm": 8.0,
      "fu_omega": 2.6,
      "cover_depth_m": 0.034,
-     "snow_packing": 0.25,
+     "snow_settled_share": 0.25,
      "source": "Snow below freezing + 1.0 K, the mean 50% rain-snow threshold over 6883 Northern Hemisphere stations (Jennings et al. 2018). Air temperature scatters 5 K about a season's mean, the value of Calov and Greve 2005's Greenland example. Melt by positive degree days (Calov and Greve 2005), 8 mm per K per day on ice and 3.2 on snow (Braithwaite 1995: ice about 8, snow 36-44% of ice). Evaporation and runoff by Fu's Budyko curve, omega 2.6 (Zhang et al. 2004). Potential evaporation is the energy-limited flux of supply.latent_share (docs/fudges.md). PQ15: lying snow is carried season by season (snow in, degree-day melt out) and hides half the ground at 0.034 m deep (Niu and Yang 2007, An observation-based formulation of snow cover fraction and its evaluation over large North American river basins, JGR 112, D21101 doi:10.1029/2007JD008674: tanh(d/(2.5 z0 rho/rho_new)) with z0 0.01 m, rho_new 100 and settled snow of 250 kg/m3); settled snow is 0.25 of its liquid's density (250/1000), used for any condensate's frost (fudge pq15-frost-packing)."
     },
     "saltation": {

@@ -839,7 +839,7 @@ pub fn layers(
                 .find(|x| x.gas == ex.gas)
                 .map(|x| x.condensed_kg_m3)
                 .unwrap_or(0.0);
-            let pack = s.climate.water.snow_packing;
+            let pack = s.climate.water.snow_settled_share;
             ex.seasons
                 .iter()
                 .map(|e| {
@@ -1389,16 +1389,17 @@ impl Layers {
         } else {
             1.0
         };
-        let ns = k.seasons.len().max(1) as f64;
-        let season_s = k.conditions.year_days * sse_core::sheet::DAY / ns;
-        let precip: Vec<f64> = k
-            .seasons
+        let precip: Vec<f64> = sse_climate::water::season_precip_m(r, k, la)
             .iter()
-            .map(|s| k.lerp(&s.precip, la).max(0.0) * season_s / r.liquid_kg_m3.max(1e-9) * inland)
+            .map(|p| p * inland)
             .collect();
         let y = sse_climate::water::snow_year(r, &temps, &precip);
         let liquid_m = sse_climate::water::snow_on_ground(&y, p);
-        sse_climate::water::lying_depth_m(r.snow_packing, liquid_m * r.liquid_kg_m3, r.liquid_kg_m3)
+        sse_climate::water::lying_depth_m(
+            r.snow_settled_share,
+            liquid_m * r.liquid_kg_m3,
+            r.liquid_kg_m3,
+        )
     }
 
     /// PQ15: depth of the air's frost (W8) at a latitude (radians) on the
