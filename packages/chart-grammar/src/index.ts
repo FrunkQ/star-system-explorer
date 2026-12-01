@@ -14,6 +14,7 @@ export { default as CampaignClock } from "./CampaignClock.svelte";
 export { default as ToolButton } from "./ToolButton.svelte";
 export { default as Segmented } from "./Segmented.svelte";
 export { default as ViewControls } from "./ViewControls.svelte";
+export { default as LensSwitch } from "./LensSwitch.svelte";
 export { default as Overlays } from "./Overlays.svelte";
 export { default as Lenses } from "./Lenses.svelte";
 export { default as KnownEye } from "./KnownEye.svelte";

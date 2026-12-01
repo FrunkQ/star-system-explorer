@@ -152,11 +152,11 @@ Today the place line holds: the steps from the largest scale down, the place's n
 
 Tidied, it reads as one trail that is also the picker:
 
-`Galaxy › Sol ▾ › Earth ▾ › Luna ▾    [ Find… ]    With moons · Alone · With parent    Notes`
+`Galaxy ▾ › Sol ▾ › Earth ▾ › Luna ▾    [ Find… ]    Postcards ▾    With moons · Alone · With parent    Notes`
 
 - **The trail goes all the way down to what the camera is on**: system, world, moon, ship or site. Today it stops at the world.
 - **A name frames that level.** Pressing "Earth" frames Earth by the ladder; pressing "Sol" frames the whole system.
-- **Each ▾ is the picker opened at that level**: Sol's lists the campaign's systems, Earth's lists Sol's worlds, Luna's lists Earth's moons and craft. Same component, same rows, same menu. The separate system drop-down and the count button go.
+- **Each ▾ is a picker that shows only its own level** (Alex, 30 Nov 01:56: "simplified, it only shows its level... every part of the breadcrumb is its own picker, so you can instantly jump to ANY object at any level back up... keeps things consistent"). Sol's lists the campaign's systems, Earth's lists Sol's worlds, Luna's lists Earth's moons and craft. No tree and no folded counts inside a list: going deeper is the next crumb. Same rows, same menu, same framing on a pick. The separate system drop-down and the count button go.
 - **One Find box** searches everything, as the picker does now.
 - **The ladder's steps** sit after the trail and mark the one in use.
 - **Notes, the tag chip, and Out and In on Play** stay as they are.
@@ -164,11 +164,45 @@ Tidied, it reads as one trail that is also the picker:
 
 No new bar and no new tab. The press budgets are not changed.
 
+### 4.10 Postcards are the bookmarks, and the other fast picker
+
+Ruled by Alex, 30 Nov 2026 01:56 UTC: "the bookmarks/postcards would be the other fast picker for navigating somewhere fast. We did discuss bookmarks as a point, a POI, but in fact (to keep things simple) we just call them postcards too. And those loaded yourself can be fast shortcuts from the same navigation bar (all nav together). We will need the ability to manage postcards: to send, delete, categorise (puts bookmarks in folders) and only show some folders (so genuine interesting landmarks can just be pics and NOT bookmarks). I.e. use one system to do everything and it's visual in nature."
+
+**What bookmarks are today.** Inside a campaign there is already one store: a bookmark (`sse.bookmark/1`: place, date or "follows now", instrument, view, selection, optional camera) and "a bookmark with a pose and a fixed date is a postcard" (`ui-contract/src/postcard.ts`). `sse.postcard/1` is only the envelope a card travels in. Bookmarks are used by Playbook Show steps, layouts, presets, hold grounds, walks and the Run desk's Bookmarks panel. So the merge is mostly one of words and of one list on screen.
+
+**The merge, with nothing lost.**
+- On screen there is one word, **postcard**. "Bookmark" goes from the product. The record and its ids stay as they are in code and in saves, so every Playbook step, layout, preset and walk that points at one still works, and no save needs converting.
+- Every existing bookmark reads as a postcard as it stands. One without a camera opens at its view's fixed framing, as now, and gains its camera the next time it is taken again. One whose date "follows now" stays so: it is a postcard of a place, where a fixed date makes it a postcard of a moment. The card says which.
+- The Run desk's Bookmarks panel becomes the same Postcards list.
+
+**The Postcards picker on the bar.** One button, beside Find. It lists the cards in the folders marked "Show in navigation", each row a small picture, a name and where it is. A pick sets the camera, lens and date from the card. How it arrives depends on whose view it is (Alex, 30 Nov 01:57, corrected a moment later: "postcards on gm view instantly snap. postcards on player view will have a start place to zoom... explore - same"):
+  - **Edit: it snaps.** A cut, at once. (Alex, 01:57: "gm view - edit view - sorry": by the GM's view he meant Edit.)
+  - **The players' view: it travels**, by the existing crash zoom between places, from a start place. The start place is the card's way in (`sse.approach/1`, which already sits beside a bookmark and has `from`); with none set, from where the viewer is, up to the level both places share and down again.
+  - **Explore: the same as the players' view**, the zoom and not the snap.
+  - **The GM's own screen on Play** was not named. Taken as the zoom, so the rule is simply "only Edit snaps", until Alex says otherwise.
+  No new move is made for this: it is the crash zoom and the way in, as built. At its foot: Take a postcard, and Manage postcards. Rows carry the object menu's Send and Delete. Phones: the same list as a sheet.
+
+**Manage postcards.** This is the existing wall, grown; no new tab or rail entry.
+- Folders: make, rename, reorder, move cards between them.
+- Per folder: **Show in navigation** on or off. Off, its cards are pictures on the wall only. This is how landmarks stay pictures and not shortcuts.
+- Per card: Send, Delete (with Undo, and saying first if a Playbook step, layout or preset uses it; those keep working), rename, Save as PNG.
+- Shipped sets (the base set, "the real pictures") and cards received from others are folders too: read-only, off the bar until switched on.
+
+**What the postcard's record must hold** (for the lens thread, which owns it):
+- the camera of 4.1, with `look` and `frame`;
+- the lens, and the date either fixed or "follows now";
+- `folder`: the id of the folder it is in (absent: the campaign's first folder);
+- beside the cards, in the campaign: the folder list, each `{ id, name, in_nav }`, in order; and on the device, the same switch for shipped and received sets;
+- optionally its way in (`sse.approach/1`, as now), which gives the players' view and Explore their start place;
+- for a card made after a real picture: its reference (title, credit, licence, link), which the record already has.
+Nothing else is new. The picture is still drawn from the record, never stored as the truth.
+
 ## 5. Packages
 
 | Package | What | Needs |
 |---|---|---|
-| **FC1, first** | **The framing engine and navigation together** (Alex, 01:50: "done together makes sense"): one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied breadcrumb of 4.9; sliding no longer loses the camera | nothing; with the navigation thread, which owns the picker and the place line |
+| **FC1, first** | **The framing engine and navigation together** (Alex, 01:50: "done together makes sense"): one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied breadcrumb of 4.9 with a one-level picker on every crumb; the Postcards picker on the bar listing today's bookmarks and postcards; sliding no longer loses the camera | nothing; with the navigation thread, which owns the picker and the place line |
+| FC1b | Postcards are the bookmarks (4.10): the word on screen, folders, Show in navigation, Manage postcards on the wall, the Run desk's Bookmarks panel folded in | FC1; with the lens thread (record, LN4) and the postcards and Run desk owners |
 | FC2 | Record: `look` and `frame` on the camera, old ones read; the 52 match poses rewritten as real numbers | agreed with the lens thread |
 | FC3 | Lens control and Look around in System 3D, True and Wireframe; ladder steps may choose the lens | FC1, FC2 |
 | FC4 | Menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | FC1 |
@@ -198,6 +232,6 @@ Each was accepted as recommended (see Status). Kept here as the record of what w
 12. **A small mock-up** of the lens control, guides and menu before FC2. **Yes.** By this thread, next.
 13. ANSWERED, read as yes (Alex 01:50, the breadcrumb is its home). **The picker frames what you pick, in the view you are in**, and "Open" moves to the row's menu. **Yes.**
 14. ANSWERED, read as yes (Alex 01:50), widened to the tidy of 4.9. **The picker's button shows the current name and a search box** in place of the count, with one key to open it and two to step between siblings. **Yes.**
-15. Read as yes from Alex's 01:50 words unless he corrects it. **The breadcrumb tidy of 4.9**: the trail runs down to what the camera is on, each name frames, each ▾ is the picker at that level, and the system drop-down and count button go. **Yes.**
+15. ANSWERED by Alex, 30 Nov 01:56: "15 yes - let's suck it and see - may require more work", with each crumb's picker showing only its own level and postcards as the second fast picker (4.10). **The breadcrumb tidy of 4.9**: the trail runs down to what the camera is on, each name frames, each ▾ is the picker at that level, and the system drop-down and count button go. **Yes.**
 
 Note: F is already "Fill the screen", so framing takes another key, chosen at build.
