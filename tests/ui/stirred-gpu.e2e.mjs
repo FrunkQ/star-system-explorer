@@ -26,8 +26,11 @@ const LIMIT_KM = (2 * Math.PI * NEPTUNE_KM) / 1024 / 4;
 const YOUNG_KM = 2;
 let failed = false;
 try {
+  const extra = process.env.SSE_PROBE ? `&${process.env.SSE_PROBE}` : "";
   for (const [q, label, args, required] of [
-    [`?gl${process.env.SSE_PROBE ? `&${process.env.SSE_PROBE}` : ""}`, "WebGL2", [], true],
+    [`?gl${extra}`, "WebGL2", [], true],
+    // JB3's tables: one path to the stir horizon, read at three ages.
+    [`?gl&horizon${extra}`, "WebGL2, read to the horizon", [], true],
     ["", "WebGPU", ["--enable-unsafe-webgpu"], false],
   ]) {
     const browser = await chromium.launch({ args });
@@ -43,17 +46,17 @@ try {
       out = { error: `the page crashed: ${String(e).split("\n")[0]}` };
     }
     await browser.close().catch(() => {});
-    if (out.error || (label === "WebGPU" && out.backend !== "webgpu")) {
+    if (out.error || (label.startsWith("WebGPU") && out.backend !== "webgpu")) {
       if (required) throw new Error(`${label}: ${out.error ?? out.backend}`);
       console.log(`${label}: not available here (${out.error ? out.error.split("\n")[0] : out.backend}), skipped`);
       continue;
     }
     const worst = Math.max(...out.cells.flatMap((c) => c.km));
-    const bad = out.cells.filter((c) => !(c.km[0] <= YOUNG_KM && c.km[1] <= LIMIT_KM));
+    const bad = out.cells.filter((c) => !(c.km[0] <= YOUNG_KM && c.km.every((x) => x <= LIMIT_KM)));
     const young = Math.max(...out.cells.map((c) => c.km[0]));
     for (const c of bad.slice(0, 5)) console.log(`  cell ${c.k}: GPU ${c.gpu.map((x) => x.toFixed(3))} against ${c.cpu.map((x) => x.toFixed(3))} (${c.km.map((x) => x.toFixed(2))} km)`);
     const ok = bad.length === 0;
-    console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.cells.length} cells carried, worst ${young.toFixed(2)} km (younger, limit ${YOUNG_KM}) and ${worst.toFixed(2)} km (both, limit ${LIMIT_KM.toFixed(1)}) from the processor's, in ${(out.ms / 1000).toFixed(1)} s`);
+    console.log(`${ok ? "ok" : "FAIL"} ${label}: ${out.cells.length} cells carried, worst ${young.toFixed(2)} km (first read, limit ${YOUNG_KM}) and ${worst.toFixed(2)} km (all reads, limit ${LIMIT_KM.toFixed(1)}) from the processor's, in ${(out.ms / 1000).toFixed(1)} s`);
     if (!ok) failed = true;
   }
 } finally {

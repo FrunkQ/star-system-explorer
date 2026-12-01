@@ -14,8 +14,10 @@ import { composeStill, placesFor } from "./stirred-still.ts";
 import type { StirAnswer, StirWork } from "./stirred-worker.ts";
 
 const KEPT = 32;
-/** How long the carrying's draws may hold the GPU each frame, ms: about half a frame at 60 a second. */
+/** How long one batch of the carrying's draws may hold the GPU, ms: about half a frame at 60 a second. */
 const BUDGET_MS = 8;
+/** Steps written out in each draw of the carrying (JB4; measured on AC-ProArt). */
+const STEPS_A_DRAW = 1;
 /** The most the younger cloud's median shift north or south may be before the carrying is taken as broken, degrees. */
 const MOST_SHIFT_DEG = 10;
 const kept = new Map<string, TrueTexture>();
@@ -84,7 +86,7 @@ async function work(q: StirWork, move: Transferable[] = []): Promise<StirAnswer>
   const w = theWorker();
   if (!w) {
     if (q.op === "pack") return { id: 0, packed: packCarry(q.table) };
-    return { id: 0, still: composeStill(q.face, q.table, q.read) };
+    return { id: 0, still: composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path }) };
   }
   const id = ++asked;
   return new Promise((done) => {
@@ -98,8 +100,6 @@ export const keptStill = (key: string): TrueTexture | undefined => kept.get(key)
 
 /** A number to a place, for the console's warning (developers' words, not the GM's). */
 const r1 = (x: number) => Math.round(x * 10) / 10;
-
-const frame = () => new Promise<void>((done) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => done()) : setTimeout(done, 0)));
 
 /**
  * Today's stirred face for an unstirred `face` (its winding and curls left out, giant-detail.ts `source`) and the
@@ -125,13 +125,19 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable): Pro
       // younger generation moves only a few pixels north or south (WS5.md, how far cloud moves), so its median shift
       // is under 10°; a shader that read back zeros puts every pixel on the equator, a median of about 45°.
       const places = placesFor(face.width, face.height);
-      // A frame between batches of draws, so the view's own frames keep coming while the still is built.
-      const read = await carryOnGpu(r, packed, places, face.width, face.height, { budgetMs: BUDGET_MS, each: frame });
+      // Two batches in flight, each a few milliseconds of the GPU's time, so the view's own frames slip in between.
+      const read = await carryOnGpu(r, packed, places, face.width, face.height, {
+        budgetMs: BUDGET_MS,
+        steps: STEPS_A_DRAW,
+        stats: (s) => console.info(`stirred still ${key}: ${r1(s.totalMs / 1000)} s, ${s.draws} draws in ${s.batches} batches, legs ${s.steps.join("+")} steps, shader built in ${r1(s.compileMs / 1000)} s`),
+      });
+      const n = packed.reads * 2;
       const shifts: number[] = [];
       let broken = 0;
       for (let k = 0; k < face.width * face.height; k += 97) {
-        if (![0, 1, 2, 3].every((q) => Number.isFinite(read[k * 4 + q]!)) || Math.abs(read[k * 4]!) > 90 || Math.abs(read[k * 4 + 2]!) > 90) broken++;
-        else shifts.push(Math.abs(read[k * 4]! - places[k * 2]!));
+        const at = read.subarray(k * n, (k + 1) * n);
+        if (!at.every((x) => Number.isFinite(x)) || at.some((x, q) => q % 2 === 0 && Math.abs(x) > 90)) broken++;
+        else shifts.push(Math.abs(at[0]! - places[k * 2]!));
       }
       shifts.sort((x, y) => x - y);
       const median = shifts[shifts.length >> 1] ?? 90;

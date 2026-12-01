@@ -23,10 +23,10 @@
 import { ClampToEdgeWrapping, DataTexture, type Texture, FloatType, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RedFormat, RGBAFormat, RenderTarget, RGFormat, Scene } from "three";
 import { MeshBasicNodeMaterial, type WebGPURenderer } from "three/webgpu";
 import { Fn, If, Loop, abs, atan, ceil, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, normalize, screenCoordinate, select, sqrt, textureLoad, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, W, mostSteps, type PackedCarry } from "./stirred-pack.ts";
+import { CELL_DEG, COLS, EDDY_TEXELS, GRID_D, ROWS, SPLIT, W, legSteps, type PackedCarry } from "./stirred-pack.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
-export { packCarry, mostSteps, type PackedCarry } from "./stirred-pack.ts";
+export { packCarry, mostSteps, legSteps, type PackedCarry } from "./stirred-pack.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -69,7 +69,7 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
     grid: dataTexture(p.grid, 4),
     rates: dataTexture(p.rates, 1),
     list: dataTexture(p.list, 1, p.listW),
-    ages: dataTexture(p.ages, 2),
+    ages: dataTexture(p.ages, 4),
   };
   // Shader functions that read the table's textures are written out where they are called, not as functions of their
   // own: on WebGL, three.js r187 names a texture inside a function of its own after another uniform, and the shader
@@ -508,63 +508,77 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
   }), { name: "ssRead", type: "vec2", inputs: [{ name: "x", type: "vec3" }, { name: "day", type: "float" }, { name: "age", type: "float" }] });
 
   const ij = () => ivec2(int(screenCoordinate.x), int(screenCoordinate.y));
-  /** A place's band and its two generations' ages. */
+  /** The ages a place's cloud is read at, by its band (stirred-pack.ts `ages`, up to MOST_READS). */
   const agesAt = (lat: N): N => {
     const j = float(Math.max(t.jets, 1));
     const k = min(floor(sinCos(abs(lat).div(DEG)).x.mul(j)), j.sub(1));
     return at(textures.ages, select(lat.greaterThanEqual(0), k, j.add(k)));
   };
+  /** Read age `k` (a uniform or a number) of a vec4 of ages, and the one before it (0 before the first). */
+  const ageOf = (ages: N, k: N): N => select(k.equal(0), ages.x, select(k.equal(1), ages.y, select(k.equal(2), ages.z, ages.w)));
+  const ageBefore = (ages: N, k: N): N => select(k.equal(0), float(0), ageOf(ages, k.sub(1)));
+  /** A texture read swapped between draws (`.value`), so one shader serves every draw of a kind. */
+  const swappable = (tex: Texture): N => textureLoad(tex, ij());
   /**
-   * One step of a leg, for every pixel: the state is (place, steps done); the leg starts at `start`
-   * (leg 0: the picture's places, lat and lon; leg 1: where leg 0 ended, a unit vector) on its own date.
+   * The leg from read age k − 1 (today for the first) to read age k, `steps` fixed steps a draw (unrolled, no loop),
+   * for every pixel: the state is (place, steps done in the leg). Every leg steps as the place the path set out from.
    */
-  const legMaterial = (leg: 0 | 1, startTex: Texture, stateTex: Texture) => {
+  const legMaterial = (stateTex: Texture, steps: number) => {
     const m = raw();
+    const uLeg = uniform(int(0));
+    const state = swappable(stateTex);
     m.fragmentNode = Fn(() => {
       const here = textureLoad(places, ij());
       const ages = agesAt(here.x);
-      const st = textureLoad(startTex, ij());
-      const start = leg === 0 ? unitOf(st.x, st.y) : st.xyz;
-      const state = textureLoad(stateTex, ij());
       const q = state.xyz.toVar();
-      const done = state.w;
-      const days = leg === 0 ? ages.x : ages.y.sub(ages.x);
-      const from = leg === 0 ? uDay : uDay.sub(ages.x);
-      const dt = select(abs(latOf(start)).greaterThanEqual(t.poly_lat_deg), float(t.dt_poly_s), float(t.dt_s));
+      const done = state.w.toVar();
+      const was = ageBefore(ages, uLeg);
+      const days = ageOf(ages, uLeg).sub(was);
+      const from = uDay.sub(was);
+      const dt = select(abs(here.x).greaterThanEqual(t.poly_lat_deg), float(t.dt_poly_s), float(t.dt_s));
       const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
       const h = days.mul(DAY_S).div(max(n, 1));
-      // One step a draw, with no loop round the step: SwiftShader, the software device the tests run on, takes minutes
-      // and gigabytes to build a loop round the wind, and three.js r187 cannot build one at all (its node builder
-      // overflows its stack, on every device: AC-ProArt, 28 Nov). Many draws go to a frame instead (carryOnGpu).
-      If(done.lessThan(n), () => {
-        q.assign(step(q, from.sub(done.mul(h).div(DAY_S)), h.negate()));
-      });
-      return vec4(q, min(done.add(1), n));
+      // No loop round the step: SwiftShader, the software device the tests run on, takes minutes and gigabytes to
+      // build a loop round the wind, and three.js r187 cannot build one at all (its node builder overflows its stack,
+      // on every device: AC-ProArt, 28 Nov). A few steps written out one after another instead (JB4).
+      for (let k = 0; k < steps; k++)
+        If(done.lessThan(n), () => {
+          q.assign(step(q, from.sub(done.mul(h).div(DAY_S)), h.negate()));
+          done.addAssign(1);
+        });
+      return vec4(q, done);
     })();
-    return m;
+    return { material: m, state, leg: uLeg };
   };
-  /** Where today's face is read for each generation, from where the two legs ended. */
-  const readMaterial = (p1: Texture, p2: Texture) => {
+  /** A leg's end set as the next one's start: the place kept, its steps counted afresh. */
+  const restartMaterial = (stateTex: Texture) => {
     const m = raw();
+    const state = swappable(stateTex);
+    m.fragmentNode = Fn(() => vec4(state.xyz, 0))();
+    return { material: m, state };
+  };
+  /** Where today's face is read for the cloud at a leg's end (read age k): vec4(lat, lon, 0, 0). */
+  const readMaterial = (stateTex: Texture) => {
+    const m = raw();
+    const uRead = uniform(int(0));
+    const state = swappable(stateTex);
     m.fragmentNode = Fn(() => {
       const here = textureLoad(places, ij());
-      const ages = agesAt(here.x);
-      const r1 = readPlace(textureLoad(p1, ij()).xyz, uDay, ages.x);
-      const r2 = readPlace(textureLoad(p2, ij()).xyz, uDay, ages.y);
-      return vec4(r1, r2);
+      return vec4(readPlace(state.xyz, uDay, ageOf(agesAt(here.x), uRead)), 0, 0);
     })();
-    return m;
+    return { material: m, state, read: uRead };
   };
   /**
-   * What the carrying reads at each place, for its tests: 0, the place and its two ages; 1, the wind there today
-   * (east, north) and the bands' wind alone; 2, the place one step of `h` seconds back from today, and how far a place's own lat and lon come back from it.
+   * What the carrying reads at each place, for its tests: 0, the place and its first two read ages; 1, the wind there
+   * today (east, north) and the bands' wind alone; 2, the place one step of `h` seconds back from today, and how far a
+   * place's own lat and lon come back from it.
    */
   const probeMaterial = (kind: 0 | 1 | 2, h = 0) => {
     const m = raw();
     m.fragmentNode = Fn(() => {
       const here = textureLoad(places, ij());
       const pp = unitOf(here.x, here.y);
-      if (kind === 0) return vec4(here.xy, agesAt(here.x));
+      if (kind === 0) return vec4(here.xy, agesAt(here.x).xy);
       if (kind === 1) {
         const v = wind(pp, uDay);
         const e = eastOf(pp);
@@ -577,6 +591,7 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
   };
   return {
     legMaterial,
+    restartMaterial,
     readMaterial,
     probeMaterial,
     dispose() {
@@ -588,6 +603,7 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
 /** What the carrying asks of a WebGPU device (so no WebGPU type package is needed). */
 interface Device {
   limits: { maxTextureDimension2D: number };
+  queue: { onSubmittedWorkDone(): Promise<void> };
   pushErrorScope(filter: "validation" | "out-of-memory"): void;
   popErrorScope(): Promise<{ message: string } | null>;
 }
@@ -600,15 +616,53 @@ function maxSide(renderer: WebGPURenderer): number {
   return 8192;
 }
 
+/**
+ * A promise kept when the GPU has done everything asked of it so far: WebGPU's own signal, or a fence on WebGL2
+ * looked at between tasks. Nothing is read back, and no frame is waited for (JB4: on AC-ProArt a texel read back took
+ * 5 ms and the frame wait 5 ms more after every 7 ms of work, 1 Dec).
+ */
+export function doneSignal(renderer: WebGPURenderer): () => Promise<void> {
+  const b = renderer.backend as { device?: Device | null; gl?: WebGL2RenderingContext };
+  const device = b.device;
+  if (device) return () => device.queue.onSubmittedWorkDone();
+  const gl = b.gl;
+  if (!gl) return () => Promise.resolve();
+  return () => {
+    const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    return new Promise<void>((done, fail) => {
+      const look = () => {
+        const r = gl.clientWaitSync(sync!, 0, 0);
+        if (r === gl.TIMEOUT_EXPIRED) return void setTimeout(look, 0);
+        gl.deleteSync(sync);
+        if (r === gl.WAIT_FAILED) fail(new Error("the GPU's fence failed"));
+        else done();
+      };
+      look();
+    });
+  };
+}
+
+/** How a carrying went, for the package's measurements (JB4). */
+export interface CarryStats {
+  draws: number;
+  batches: number;
+  compileMs: number;
+  gpuMs: number;
+  totalMs: number;
+  steps: number[];
+}
 
 /**
- * Carry every place given (lat, lon in degrees, `width` × `height` of them, row by row) back on the GPU. The steps run
- * one a draw, the state kept between them in float targets, so no one draw runs long enough to stall the device.
- * With `each` (a view waits a frame there), the draws go in batches, each waited on and then `each` called, the batch
- * doubled while it takes under half of `budgetMs` and halved when over it; without, one texel is read back every
- * `wait` draws. Returns RGBA per place: younger lat, lon, older lat, lon.
+ * Carry every place given (lat, lon in degrees, `width` × `height` of them, row by row) back on the GPU, along one
+ * path through each of its read ages. `steps` fixed steps a draw (written out in the shader, 1 by default), the state
+ * kept between draws in float targets, so no one draw runs long enough to stall the device. Draws go in batches sized
+ * to `budgetMs` of the GPU's time, two batches in flight, each waited on by the GPU's own done signal: the GPU is never
+ * left idle waiting on the page, and no batch holds it long from the view's own frames. Returns, per place, each read
+ * age's lat and lon in turn (two ages: younger lat, lon, older lat, lon, as before JB3).
  */
-export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, places: Float32Array, width: number, height: number, opts: { wait?: number; budgetMs?: number; each?: () => Promise<void>; probe?: { kind: 0 | 1 | 2; h?: number } } = {}): Promise<Float32Array> {
+export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, places: Float32Array, width: number, height: number, opts: { budgetMs?: number; steps?: number; stats?: (s: CarryStats) => void; probe?: { kind: 0 | 1 | 2; h?: number } } = {}): Promise<Float32Array> {
+  const began = performance.now();
   // Every table texture must fit the device: a texture too tall to exist is not an error three.js throws, it only
   // leaves every draw after it invalid, and the carrying would return its places unmoved (AC-ProArt, 28 Nov).
   const side = maxSide(renderer);
@@ -629,7 +683,7 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
   const placeTex = tex(places, RGFormat);
   const prog = carryMaterial(p, placeTex);
   const target = () => new RenderTarget(width, height, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
-  // Leg 0 starts from the places themselves, with no steps done.
+  // The path starts from the places themselves, with no steps done.
   const init = new Float32Array(width * height * 4);
   for (let k = 0; k < width * height; k++) {
     const la = places[k * 2]! / DEG;
@@ -637,7 +691,8 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     init.set([Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la), 0], k * 4);
   }
   const initTex = tex(init, RGBAFormat);
-  const rts = [target(), target(), target(), target(), target()];
+  const pair = [target(), target()];
+  const reads = Array.from({ length: opts.probe ? 1 : p.reads }, target);
   const scene = new Scene();
   const quad = new Mesh(new PlaneGeometry(2, 2));
   scene.add(quad);
@@ -645,40 +700,55 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
   cam.position.z = 0.5;
   const was = renderer.getRenderTarget();
   const materials: { dispose(): void }[] = [];
-  // Draws queue up unrun until something waits on them: every few, one texel is read back, so the device never holds
-  // a long queue of them (a long queue is lost as surely as one long draw).
-  let queued = 0;
-  let batch = 1;
-  let since = performance.now();
-  let least = Infinity;
+  const done = doneSignal(renderer);
   const budget = opts.budgetMs ?? 8;
+  const stats: CarryStats = { draws: 0, batches: 0, compileMs: 0, gpuMs: 0, totalMs: 0, steps: [] };
   const built = new Set<MeshBasicNodeMaterial>();
+  // Batches in flight, each with when it was asked for.
+  const flying: { kept: Promise<void>; draws: number }[] = [];
+  let batch = 1;
+  let inBatch = 0;
+  let lastKept = 0;
+  const settle = async () => {
+    const f = flying.shift()!;
+    await f.kept;
+    const now = performance.now();
+    // With the next batch already queued behind it, the time between two batches' ends is the GPU's own time on one.
+    const took = lastKept ? now - lastKept : 0;
+    lastKept = now;
+    stats.gpuMs += took;
+    if (took && took < budget / 2 && batch < 4096) batch *= 2;
+    else if (took > budget && batch > 1) batch = Math.max(1, batch >> 1);
+  };
   const draw = async (m: MeshBasicNodeMaterial, into: RenderTarget) => {
     quad.material = m;
     renderer.setRenderTarget(into);
-    // Each material's shader is built before its first draw without holding the page (the carrying's is large).
+    // Each material's shader is built once, before its first draw, without holding the page (the carrying's is large).
     if (!built.has(m)) {
       built.add(m);
+      const t0 = performance.now();
       await renderer.compileAsync(scene, cam);
+      stats.compileMs += performance.now() - t0;
+      lastKept = 0;
     }
     renderer.render(scene, cam);
-    if (++queued < (opts.each ? batch : (opts.wait ?? 4))) return;
-    queued = 0;
-    await renderer.readRenderTargetPixelsAsync(into, 0, 0, 1, 1);
-    if (!opts.each) return;
-    // What the batch cost the GPU: the wait less the least any wait has taken, since reading a texel back takes most
-    // of a frame on its own on some devices (on AC-ProArt the batch never grew past one draw, 28 Nov).
-    const waited = performance.now() - since;
-    least = Math.min(least, waited);
-    const took = waited - least;
-    if (took < budget / 2 && batch < 1024) batch *= 2;
-    else if (took > budget && batch > 1) batch = Math.max(1, batch >> 1);
-    await opts.each();
-    since = performance.now();
+    stats.draws++;
+    if (++inBatch < batch) return;
+    inBatch = 0;
+    stats.batches++;
+    flying.push({ kept: done(), draws: batch });
+    if (flying.length >= 2) await settle();
+  };
+  const finish = async () => {
+    if (inBatch) {
+      inBatch = 0;
+      flying.push({ kept: done(), draws: 0 });
+    }
+    while (flying.length) await settle();
   };
   // A target reads back from the bottom row up on WebGL, while the shaders count rows from the top as WebGPU does.
-  const readBack = async (): Promise<Float32Array> => {
-    const px = (await renderer.readRenderTargetPixelsAsync(rts[4]!, 0, 0, width, height)) as Float32Array;
+  const readBack = async (rt: RenderTarget): Promise<Float32Array> => {
+    const px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Float32Array;
     if (!(renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend) return px;
     const out = new Float32Array(px.length);
     const row = width * 4;
@@ -690,48 +760,61 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     if (opts.probe) {
       const m = prog.probeMaterial(opts.probe.kind, opts.probe.h);
       materials.push(m);
-      await draw(m, rts[4]!);
-      return readBack();
+      await draw(m, reads[0]!);
+      await finish();
+      return await readBack(reads[0]!);
     }
-    const steps = mostSteps(p);
-    const draws = Math.max(1, steps);
-    // Each leg ping-pongs between two targets; the state starts from the places (leg 0) or where leg 0 ended (leg 1).
-    const runLeg = async (leg: 0 | 1, start: Texture, first: Texture, a: RenderTarget, b: RenderTarget): Promise<RenderTarget> => {
-      const fromFirst = prog.legMaterial(leg, start, first);
-      const ab = prog.legMaterial(leg, start, a.texture);
-      const ba = prog.legMaterial(leg, start, b.texture);
-      materials.push(fromFirst, ab, ba);
-      await draw(fromFirst, a);
-      let cur = a;
-      for (let k = 1; k < draws; k++) {
-        const next = cur === a ? b : a;
-        await draw(cur === a ? ab : ba, next);
-        cur = next;
+    const legs = legSteps(p);
+    stats.steps = legs;
+    const per = Math.max(1, Math.floor(opts.steps ?? 1));
+    // One shader for every step of every leg, one to restart a leg and one to read: their state textures are swapped
+    // between draws, so each is built once (it was built three times over, 12.5 s on AC-ProArt, 1 Dec).
+    const leg = prog.legMaterial(initTex, per);
+    const restart = prog.restartMaterial(initTex);
+    const read = prog.readMaterial(initTex);
+    materials.push(leg.material, restart.material, read.material);
+    let cur: Texture = initTex;
+    const into = () => (cur === pair[0]!.texture ? pair[1]! : pair[0]!);
+    for (let r = 0; r < p.reads; r++) {
+      if (r > 0) {
+        restart.state.value = cur;
+        const rt = into();
+        await draw(restart.material, rt);
+        cur = rt.texture;
       }
-      return cur;
-    };
-    const end0 = await runLeg(0, placeTex, initTex, rts[0]!, rts[1]!);
-    // Leg 1 starts where leg 0 ended, with its steps counted afresh.
-    const restart = raw();
-    restart.fragmentNode = Fn(() => vec4(textureLoad(end0.texture, ivec2(int(screenCoordinate.x), int(screenCoordinate.y))).xyz, 0))();
-    materials.push(restart);
-    await draw(restart, rts[2]!);
-    const end1 = await runLeg(1, rts[2]!.texture, rts[2]!.texture, rts[3]!, end0 === rts[0] ? rts[1]! : rts[0]!);
-    const read = prog.readMaterial(end0.texture, end1.texture);
-    materials.push(read);
-    await draw(read, rts[4]!);
-    const out = await readBack();
+      leg.leg.value = r;
+      for (let d = 0; d < Math.ceil(legs[r]! / per); d++) {
+        leg.state.value = cur;
+        const rt = into();
+        await draw(leg.material, rt);
+        cur = rt.texture;
+      }
+      read.state.value = cur;
+      read.read.value = r;
+      await draw(read.material, reads[r]!);
+    }
+    await finish();
+    const got = await Promise.all(reads.map(readBack));
+    // Each place's read ages in turn.
+    const out = new Float32Array(width * height * 2 * p.reads);
+    for (let i = 0; i < width * height; i++)
+      for (let r = 0; r < p.reads; r++) {
+        out[(i * p.reads + r) * 2] = got[r]![i * 4]!;
+        out[(i * p.reads + r) * 2 + 1] = got[r]![i * 4 + 1]!;
+      }
     // Any error on the way leaves the places unmoved or wrong: refuse them rather than show them.
     const bad = (await device?.popErrorScope()) ?? null;
     const oom = (await device?.popErrorScope()) ?? null;
     popped = true;
     if (bad || oom) throw new Error(`the GPU refused the carrying: ${(bad ?? oom)!.message}`);
+    stats.totalMs = performance.now() - began;
+    opts.stats?.(stats);
     return out;
   } finally {
     if (!popped) void device?.popErrorScope().then(() => device.popErrorScope()).catch(() => {});
     renderer.setRenderTarget(was);
     for (const m of materials) m.dispose();
-    for (const r of rts) r.dispose();
+    for (const r of [...pair, ...reads]) r.dispose();
     placeTex.dispose();
     initTex.dispose();
     prog.dispose();
