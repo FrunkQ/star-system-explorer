@@ -1337,6 +1337,397 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.magnetosphere",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "magnetospheric_radius",
+     "letter": "rm"
+    },
+    {
+     "port": "equilibrium_period",
+     "letter": "Peq"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "mu0": "sheet/mu0"
+   },
+   "models": {
+    "xi": {
+     "value": 0.5,
+     "grade": "fitted",
+     "source": "Ghosh and Lamb 1979: a disc is stopped at about half the spherical Alfvén radius"
+    }
+   },
+   "positive": [
+    {
+     "port": "field",
+     "says": "field"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "accretion_rate",
+     "says": "accretion rate"
+    }
+   ],
+   "references": [
+    "Ghosh, P. and Lamb, F. K. 1979, Accretion by rotating magnetic neutron stars III, ApJ 234, 296: the disc is cut off near half the Alfvén radius, and the star spins towards the period at which that edge co-rotates. https://doi.org/10.1086/157498",
+    "Bhattacharya, D. and van den Heuvel, E. P. J. 1991, Formation and evolution of binary and millisecond radio pulsars, Physics Reports 203, 1: the spin-up line. https://doi.org/10.1016/0370-1573(91)90064-S"
+   ],
+   "shown": "r_m = max(R, ξ (μ⁴ / (2GMṀ²))^(1/7)),  μ² = 4π B² R⁶ / μ₀,  P_eq = 2π √(r_m³ / GM)",
+   "equation": {
+    "name": "Where a neutron star's field stops the gas, and the spin it is pushed to",
+    "formula": "rm = max(R, xi * (16 * pi^2 * B^4 * R^12 / (mu0^2 * 2 * G * M * Md^2))^(1/7))\nPeq = 2 * pi * sqrt(rm^3 / (G * M))",
+    "inputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "Md": {
+      "kind": "debris.accretion_rate",
+      "unit": "kg/s",
+      "name": "gas it keeps each second"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     },
+     "xi": {
+      "kind": "model.disc_cutoff_share",
+      "unit": "1",
+      "name": "disc edge over the Alfvén radius"
+     }
+    },
+    "outputs": {
+     "rm": {
+      "kind": "remnant.magnetospheric_radius",
+      "unit": "m",
+      "name": "where the field stops the disc"
+     },
+     "Peq": {
+      "kind": "remnant.equilibrium_period",
+      "unit": "s",
+      "name": "spin period the gas pushes it towards"
+     }
+    },
+    "source": {
+     "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
+     "url": "https://doi.org/10.1086/157498",
+     "where": "section II"
+    },
+    "explain": {
+     "curious": "Gas from a companion spirals in until the neutron star's magnetic field grabs it and drags it along. The gas spins the star up until its field turns as fast as the gas at that edge: a weak field and a strong feed make a star spinning hundreds of times a second.",
+     "science": "The disc is stopped where the field's pressure matches the infalling gas's, near half the spherical Alfvén radius. Gas joining the field there brings its orbital spin, so the star spins up towards the period at which the field co-rotates with the disc's edge (the spin-up line). A field too weak to hold the gas off lets the disc reach the surface, so the fastest spin is the orbit at the surface itself, about half a millisecond. The field is the equatorial surface field, so μ² = 4π B² R⁶ / μ₀ in SI. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B": 10000.0,
+      "R": 12400.0,
+      "M": 2.783773818977271e+30,
+      "Md": 6300890659296.179,
+      "rm": 25493.252226683653,
+      "Peq": 0.0018762810735893651
+     },
+     {
+      "B": 450000000.0,
+      "R": 12400.0,
+      "M": 2.783773818977271e+30,
+      "Md": 63008906592961.79,
+      "rm": 6021289.889629753,
+      "Peq": 6.810740576307225
+     },
+     {
+      "B": 10.0,
+      "R": 12400.0,
+      "M": 2.783773818977271e+30,
+      "Md": 630089065929617.9,
+      "rm": 12400.0,
+      "Peq": 0.0006364914311074307
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.accretion_spin_up",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "magnetospheric_radius",
+     "letter": "rm"
+    },
+    {
+     "port": "equilibrium_period",
+     "letter": "Peq"
+    },
+    {
+     "port": "accreted_mass",
+     "letter": "dm"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "period_after",
+     "letter": "Pn"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    },
+    {
+     "port": "moment_of_inertia",
+     "says": "moment of inertia"
+    },
+    {
+     "port": "equilibrium_period",
+     "says": "equilibrium period"
+    }
+   ],
+   "references": [
+    "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296. https://doi.org/10.1086/157498",
+    "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0"
+   ],
+   "shown": "J' = 2πI/P + Δm √(G M r_m),  P' = max(P_eq, 2πI / J')",
+   "equation": {
+    "name": "How much a neutron star spins up as it swallows gas",
+    "formula": "J = 2 * pi * I / P\nPn = if P < Peq then P else max(Peq, 2 * pi * I / (J + dm * sqrt(G * M * rm)))",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period before"
+     },
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "rm": {
+      "kind": "remnant.magnetospheric_radius",
+      "unit": "m",
+      "name": "where the field stops the disc"
+     },
+     "Peq": {
+      "kind": "remnant.equilibrium_period",
+      "unit": "s",
+      "name": "spin period the gas pushes it towards"
+     },
+     "dm": {
+      "kind": "remnant.accreted_mass",
+      "unit": "kg",
+      "name": "gas swallowed"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "Pn": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period after"
+     }
+    },
+    "source": {
+     "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
+     "url": "https://doi.org/10.1086/157498",
+     "where": "the material torque"
+    },
+    "explain": {
+     "curious": "Each lump of gas that lands carries the spin it had orbiting at the edge of the field. About a tenth of the Sun's mass is enough to spin a dead pulsar up to hundreds of turns a second.",
+     "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), so the star's spin angular momentum 2πI/P grows by that times the mass swallowed, until the period reaches the equilibrium one; a star already faster than equilibrium is not spun up (its slowing by the propeller effect is left to the dipole braking). Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "P": 5.0,
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Peq": 0.0019,
+      "dm": 1.988409870698051e+27,
+      "Pn": 0.25067910414707323
+     },
+     {
+      "P": 5.0,
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Peq": 0.0019,
+      "dm": 5.965229612094153e+29,
+      "Pn": 0.0019
+     },
+     {
+      "P": 0.001,
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Peq": 0.0019,
+      "dm": 1.988409870698051e+27,
+      "Pn": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.field_burial",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field_before",
+     "letter": "B0"
+    },
+    {
+     "port": "accreted_mass",
+     "letter": "dM"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun"
+   },
+   "models": {
+    "Mb": {
+     "value": 0.0001,
+     "grade": "fitted",
+     "source": "Shibazaki et al. 1989: the field falls inversely with accreted mass beyond about 1e-4 solar masses, giving the 1e8 G fields of millisecond pulsars after a tenth of a solar mass (solar masses)"
+    }
+   },
+   "positive": [],
+   "references": [
+    "Shibazaki, N., Murakami, T., Shaham, J. and Nomoto, K. 1989, Does mass accretion lead to field decay in neutron stars?, Nature 342, 656. https://doi.org/10.1038/342656a0",
+    "Payne, D. J. B. and Melatos, A. 2004, Burial of the polar magnetic field of an accreting neutron star, MNRAS 351, 569. https://doi.org/10.1111/j.1365-2966.2004.07798.x"
+   ],
+   "shown": "B = B₀ / (1 + ΔM / M_b)",
+   "equation": {
+    "name": "How swallowed gas buries a neutron star's field",
+    "formula": "B = B0 / (1 + dM / (Mb * Ms))",
+    "inputs": {
+     "B0": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field before it was fed"
+     },
+     "dM": {
+      "kind": "remnant.accreted_mass",
+      "unit": "kg",
+      "name": "gas swallowed so far"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "Mb": {
+      "kind": "model.burial_mass",
+      "unit": "1",
+      "name": "mass that halves the field, solar masses"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field now"
+     }
+    },
+    "source": {
+     "text": "Shibazaki, N. et al. 1989, Nature 342, 656",
+     "url": "https://doi.org/10.1038/342656a0",
+     "where": "eq. 1"
+    },
+    "explain": {
+     "curious": "Gas piling onto a neutron star's poles spreads sideways and buries its field. A recycled pulsar ends with a field ten thousand times weaker than it was born with.",
+     "science": "An empirical inverse law in the accreted mass stands in for the burial and screening of the field by accreted matter (Payne and Melatos 2004). With a weaker field the disc reaches closer, so the star can spin faster: the field and the spin end together near the millisecond pulsars'. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B0": 450000000.0,
+      "dM": 0.0,
+      "B": 450000000.0
+     },
+     {
+      "B0": 450000000.0,
+      "dM": 1.988409870698051e+29,
+      "B": 449550.44955044956
+     }
+    ]
+   }
   }
  ]
 }
