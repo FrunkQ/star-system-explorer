@@ -850,13 +850,15 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   // The mixed face (JB3, design SSE4-jet-barriers-design.md 5.4): the old cloud's share of the stirred picture, each
   // band flat in its own mean colour with a sharp edge where a jet holds, storms kept. It needs no GPU, so a stirred
   // giant shows it first on every device, and the stirred still settles in over it.
+  let mixed: TrueTexture | undefined;
   if (stir && detail) {
     const mx = await k.weather({ want: "mixing", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
     if (mx.ok) {
       const p = mx.data as MixingProfile;
       const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
       const storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ ...stormAt(x, day), size_km: x.size_km, aspect: (x as WeatherSystem & { aspect?: number }).aspect ?? 1 }));
-      look.tex = mixedFace(src.tex, p, p.radius_m, storms);
+      mixed = mixedFace(src.tex, p, p.radius_m, storms);
+      look.tex = mixed;
       look.said = [...look.said, "Its old cloud is drawn mixed: each band in its own mean colour, spread as far as its eddies carry it and stopped where a jet holds."];
     }
   }
@@ -872,7 +874,8 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
       const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
       if (!ct.ok) return null;
       const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });
-      return stirFace(key, src.tex, ct.data as CarryTable);
+      // The old cloud's share is read from the mixed face (JB3), the young cloud's from the face itself.
+      return stirFace(key, src.tex, ct.data as CarryTable, mixed);
     })().catch(() => null);
   }
   // Only a view that carries the bands asks for the storms (the size comparison); the rest skip the kernel call.
