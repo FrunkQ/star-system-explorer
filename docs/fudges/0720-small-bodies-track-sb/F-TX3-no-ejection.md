@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TX3-no-ejection | sse-small dust.rs `dust` | Dust drifting past a giant planet is neither trapped in its resonances nor flung out; all of it carries on inward | A giant ejects most dust from beyond it (Moro-Martín and Malhotra 2003), so Kuiper belt dust reaching Earth is too high; the inner system is collision-limited, so Earth's number hardly moves | Ejection and resonant trapping shares per planet crossed, from Moro-Martín and Malhotra 2003's tables or a quick Safronov-number rule | approximation |

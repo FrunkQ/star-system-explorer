@@ -1323,6 +1323,7 @@ pub(crate) struct Resolved {
     pub tiles: Vec<serde_json::Value>,
     pub refused: Vec<serde_json::Value>,
     pub clouds: Vec<serde_json::Value>,
+    pub dust: Option<serde_json::Value>,
 }
 
 /// F5's leftovers (belts, the scattered disc, the Oort cloud, Trojans,
@@ -1848,6 +1849,7 @@ pub(crate) fn resolved_system(
             tiles: out_tiles,
             refused,
             clouds: vec![],
+            dust: None,
         });
     }
     // MF2: every world with an iron core publishes its field facts from the
@@ -1911,6 +1913,12 @@ pub(crate) fn resolved_system(
                 row.entry(k.to_string()).or_insert(t(v));
             }
         }
+    }
+    // TX3: the system's meteoroid dust, by distance from the star, and
+    // what reaches each world. Read after the star is aged to the date.
+    let dust = crate::dust::system_dust(run, spec.as_ref(), &facts, &bodies);
+    if let Some(d) = &dust {
+        crate::dust::world_facts(d, &mut facts, &bodies);
     }
     let mut out_tiles = vec![];
     let mut refused = vec![];
@@ -2001,6 +2009,7 @@ pub(crate) fn resolved_system(
         } else {
             vec![]
         },
+        dust: dust.map(|d| serde_json::to_value(d).expect("plain data")),
     })
 }
 

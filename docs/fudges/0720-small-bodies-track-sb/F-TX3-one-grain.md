@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TX3-one-grain | sse-small dust.rs `dust`, pack `small_bodies.dust.grain_radius_m` 100 µm | All drifting dust is carried by grains of one size (100 µm radius, near the measured mass peak of Earth's infall, Love and Brownlee 1993); each grain's drag, collisions and blow-out are worked out for that size alone | A size-resolved cascade on every step inward is a deep iterative run, not a quick sum in a browser (Alex 1 Dec) | A size-binned kinetic model of the drifting dust (Krivov, Löhne and Sremčević 2006; van Lieshout et al. 2014) | approximation |
