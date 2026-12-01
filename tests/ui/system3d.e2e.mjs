@@ -102,6 +102,10 @@ try {
         assert.equal(await gm.locator("[data-view-controls]").first().getAttribute("data-lens-step"), "whole-body", "the controls say Radio is drawn whole-body");
         await shot(gm, `ln2-gm-true-radio-${mode}`);
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
+        // The exposure amount (LN3): a stop up and back, True's alone like the Lens.
+        await pick(gm, "Stops", "+1");
+        await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-ev") === "1");
+        await pick(gm, "Stops", "0");
         await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
       }

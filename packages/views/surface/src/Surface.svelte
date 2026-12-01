@@ -796,7 +796,8 @@
         radius_m: world.radius_m,
         sun_radius: world.sun_radius,
         // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
-        exposure: (seenExposure = look === "true" ? Math.min(adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
+        // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
+        exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
         ...(look === "true" && siteStars ? { stars: siteStars } : {}),
         ...(look === "true" && auroraPlan?.layers.length && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
         ground: tok("--sse-ground"),
