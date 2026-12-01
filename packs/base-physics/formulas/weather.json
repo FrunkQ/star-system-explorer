@@ -1510,6 +1510,161 @@
    }
   },
   {
+   "id": "sse.weather.cloud_held",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "supply_column",
+     "letter": "Ws"
+    },
+    {
+     "port": "internal_heat_flux",
+     "letter": "F"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "particle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "particle_radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "W"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "params": [
+    {
+     "param": "autoconversion_time",
+     "letter": "tc",
+     "default": 10000.0,
+     "range": [
+      100.0,
+      10000000.0
+     ],
+     "description": "how long cloud particles take to grow into falling snow or rain, s (Ge et al. 2024 take 10⁴ s from Carlson et al. 1987 and Palotai et al. 2022, uncertain by one or two orders of magnitude; long-lived bright clouds suggest up to about ten days)"
+    }
+   ],
+   "checks": [
+    {
+     "port": "supply_column",
+     "min": 0,
+     "finite": true,
+     "says": "a cloud column must be zero or more, got {}"
+    },
+    {
+     "port": "internal_heat_flux",
+     "min": 0,
+     "finite": true,
+     "says": "heat from inside must be zero or more, got {}"
+    },
+    {
+     "port": "latent_heat",
+     "min": 0,
+     "finite": true,
+     "says": "latent heat must be more than zero, got {}"
+    },
+    {
+     "port": "particle_density",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's density must be more than zero, got {}"
+    },
+    {
+     "port": "particle_radius",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's radius must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Ge, H., Li, C. et al. 2024, Heat-flux-limited cloud activity and vertical mixing in giant planet atmospheres with an application to Uranus and Neptune, Planetary Science Journal (read 1 Dec 2026: section 2.1, eqs 3 to 8). doi:10.3847/psj/ad0ed3",
+    "Toledo, D., Rannou, P. et al. 2025, Methane precipitation in ice giant atmospheres, A&A (abstract read 1 Dec 2026: methane cloud opacity at 0.8 µm about 0.19 for Uranus and 0.35 for Neptune from a microphysical model). doi:10.1051/0004-6361/202452521"
+   ],
+   "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff)",
+   "equation": {
+    "name": "How much cloud a giant keeps, on average",
+    "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)",
+    "inputs": {
+     "Ws": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud a fresh updraft would hold (Ackerman and Marley's column)"
+     },
+     "F": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "heat rising from inside the giant"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat given out as a kilogram of the cloud forms"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "density of the particles"
+     },
+     "r": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "the particles' effective radius"
+     },
+     "tc": {
+      "kind": "model.autoconversion_time",
+      "unit": "s",
+      "name": "time for cloud particles to grow into falling snow or rain"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud kept above each square metre, averaged over time and place"
+     },
+     "tau": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the cloud's optical depth straight down"
+     }
+    },
+    "source": {
+     "text": "Ge, H., Li, C. et al. 2024, Planetary Science Journal",
+     "doi": "10.3847/psj/ad0ed3",
+     "where": "section 2.1: precipitation carries the latent heat, so its mass flux is at most F/L, and the cloud column is that flux times the autoconversion time (eq 7)"
+    },
+    "explain": {
+     "curious": "A giant's clouds form only as fast as its inner heat can carry away the heat they give out as they freeze, and they snow out within hours. So a giant with little heat of its own, like Uranus, keeps only a thin veil of cloud whatever gas it holds, and the gas above shows its colour.",
+     "science": "In a steady state the condensate made equals the snow and rain leaving the cloud base, and the latent heat that precipitation carries down cannot exceed the planetary heat flux: ρ_p V_T L < F. With the cloud column σ_c turning into precipitation on the autoconversion time τ_c→p, σ_c ≤ F τ_c→p / L. Ackerman and Marley's column is the supply-limited cloud of a fresh updraft (storms); the mean is the smaller of the two."
+    },
+    "examples": [
+     {
+      "Ws": 294.0,
+      "F": 0.43,
+      "L": 540000.0,
+      "rho": 500.0,
+      "r": 2e-05,
+      "tc": 10000.0,
+      "W": 0.007962962962962963,
+      "tau": 1.1944444444444444
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.weather.jet_vorticity_step",
    "version": "1.0.0",
    "cost": "trivial",

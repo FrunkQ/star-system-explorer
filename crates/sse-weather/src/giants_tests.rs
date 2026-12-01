@@ -777,7 +777,8 @@ fn a_hot_giant_with_nothing_that_condenses_takes_the_table() {
 
 #[test]
 fn the_cloud_held_answers_the_air() {
-    // Twice the ammonia, twice the cloud's column at about the same particles; zones hold more than belts.
+    // Twice the ammonia, twice the cloud a fresh updraft holds, at about the same particles. The cloud kept on
+    // average is set by the heat the giant can carry up (Ge et al. 2024), not by how much gas it has.
     let gs = base_settings();
     let c = fixture("Jupiter");
     let mut c2 = c.clone();
@@ -785,15 +786,57 @@ fn the_cloud_held_answers_the_air() {
     let top = |c: &Conditions| layout(&gs, c).decks.last().unwrap().clone();
     let (a, b) = (top(&c), top(&c2));
     assert!(
-        b.column_kg_m2 > 1.8 * a.column_kg_m2,
+        b.supply_column_kg_m2 > 1.8 * a.supply_column_kg_m2,
         "{} {}",
-        a.column_kg_m2,
-        b.column_kg_m2
+        a.supply_column_kg_m2,
+        b.supply_column_kg_m2
     );
-    // Absolute: Jupiter's ammonia cloud holds of order a kilogram a square metre in particles of tens of µm
-    // (Ackerman and Marley 2001 find r_eff 13 to 35 µm and 50 g/m² for a tenth of this ammonia).
-    assert!((0.1..5.0).contains(&a.column_kg_m2), "{}", a.column_kg_m2);
+    assert!((b.column_kg_m2 - a.column_kg_m2).abs() < 0.05 * a.column_kg_m2);
+    // Absolute: Jupiter's ammonia updraft cloud holds of order a kilogram a square metre in particles of tens of
+    // µm (Ackerman and Marley 2001 find r_eff 13 to 35 µm and 50 g/m² for a tenth of this ammonia).
+    assert!(
+        (0.1..5.0).contains(&a.supply_column_kg_m2),
+        "{}",
+        a.supply_column_kg_m2
+    );
     assert!((5.0..80.0).contains(&a.particle_um), "{}", a.particle_um);
+    // The kept cloud is F τ / L: 5.4 W/m² over 10⁴ s against ammonia's ~1.8 MJ/kg, a few tens of grams.
+    assert!((0.01..0.1).contains(&a.column_kg_m2), "{}", a.column_kg_m2);
+}
+
+#[test]
+fn ice_giants_keep_a_thin_methane_veil_set_by_their_own_heat() {
+    // Ge et al. 2024: the mean cloud is at most F τ_c→p / L. Uranus (0.04 W/m²) keeps a thinner veil than Neptune
+    // (0.43 W/m²); a microphysical model gives methane cloud opacities of about 0.19 and 0.35 at 0.8 µm (Toledo et
+    // al. 2025). Absolute bounds, not ratios: the fresh-updraft column alone gives optical depths of 10⁴ to 10⁵.
+    let gs = base_settings();
+    let deck = |w: &str| layout(&gs, &fixture(w)).decks.last().unwrap().clone();
+    let (u, n) = (deck("Uranus"), deck("Neptune"));
+    assert!(u.condensate.starts_with("methane") && n.condensate.starts_with("methane"));
+    assert!(
+        (0.03..1.0).contains(&u.optical_depth),
+        "Uranus {}",
+        u.optical_depth
+    );
+    assert!(
+        (0.1..3.0).contains(&n.optical_depth),
+        "Neptune {}",
+        n.optical_depth
+    );
+    assert!(u.optical_depth < n.optical_depth);
+    assert!(u.supply_optical_depth > 1.0e3, "{}", u.supply_optical_depth);
+    // More methane sinks the deck but does not thicken the veil: the gas above it is what changes.
+    let tau = |x: f64| {
+        let mut c = fixture("Uranus");
+        c.gases.insert("ch4".into(), x);
+        layout(&gs, &c).decks.last().unwrap().optical_depth
+    };
+    let (lo, hi) = (tau(0.005), tau(0.08));
+    assert!(hi < 1.5 * lo && hi < 1.0, "{lo} {hi}");
+    // A giant with no heat of its own keeps no cloud on average.
+    let mut cold = fixture("Neptune");
+    cold.internal_flux_w_m2 = 0.0;
+    assert!(layout(&gs, &cold).decks.last().unwrap().optical_depth == 0.0);
 }
 
 #[test]
