@@ -192,6 +192,9 @@ struct Universe {
     /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
     /// reuse before computing. A cache only; dropped with the universe.
     orbits: adopt::OrbitCache,
+    /// Surface envelopes by the world they were built for (PQ0), so a run of
+    /// tile reads does not rebuild every world's envelope each time.
+    envelopes: adopt::EnvelopeCache,
     /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
     /// pack's recorded flights), and every log solved once per system. A
     /// cache only; dropped with the universe; never hashed.
@@ -3940,6 +3943,18 @@ impl Kernel {
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
     ) -> Result<Response, Response> {
+        self.resolved_system_tiles(system, at_s, tiles, branch, false)
+    }
+
+    /// `resolved_system_op`, or with `tiles_only` the tiles alone (PQ0).
+    fn resolved_system_tiles(
+        &mut self,
+        system: String,
+        at_s: Option<i64>,
+        tiles: Option<Vec<protocol::TileRequest>>,
+        branch: Option<String>,
+        tiles_only: bool,
+    ) -> Result<Response, Response> {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
@@ -3976,8 +3991,10 @@ impl Kernel {
             &a,
             at_s,
             tiles.as_deref().unwrap_or(&[]),
+            tiles_only,
             u.runs.get(&system),
             &mut u.orbits,
+            &mut u.envelopes,
         )?;
         Ok(Response::SystemResolved {
             system,
@@ -4223,6 +4240,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
                     orbits: vec![],
+                    envelopes: vec![],
                     flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
@@ -5278,7 +5296,14 @@ impl Kernel {
                 at_s,
                 tiles,
                 branch,
-            } => self.resolved_system_op(system, at_s, tiles, branch)?,
+                tiles_only,
+            } => self.resolved_system_tiles(
+                system,
+                at_s,
+                tiles,
+                branch,
+                tiles_only.unwrap_or(false),
+            )?,
             Request::PlanRoute {
                 fixture,
                 nav,
@@ -5902,6 +5927,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record,
                     orbits: vec![],
+                    envelopes: vec![],
                     flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {

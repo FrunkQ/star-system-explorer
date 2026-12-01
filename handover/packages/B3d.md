@@ -25,7 +25,7 @@ One `age_pair` case appended to area `remnants`; three reach files. No other are
 
 ## Found on the way
 
-In the pair stepper, low-mass companions to 12 to 15 solar mass stars mostly merge or come unbound; a fed neutron star needed a scan over kick draws to find (several of 30 addresses at 2 to 4 au). Two pairs in that scan hit the 400000-step limit while feeding. Told to the thread "Find why no binary systems appear" through the coordinator.
+In the pair stepper, low-mass companions to 12 to 15 solar mass stars mostly merge or come unbound; a fed neutron star needed a scan over kick draws to find (several of 30 addresses at 2 to 4 au). Two pairs in that scan hit the 400000-step limit while feeding; the cause (a brown dwarf donor counted as having no envelope) is fixed in `handover/packages/BX-reach-steps.md`.
 
 ## Left for later
 

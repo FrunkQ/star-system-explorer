@@ -7,7 +7,7 @@ import { packCarry, type PackedCarry } from "./stirred-pack.ts";
 import { composeStill } from "./stirred-still.ts";
 import type { TrueTexture } from "./true-look.ts";
 
-export type StirWork = { op: "pack"; table: CarryTable } | { op: "compose"; face: TrueTexture; table: CarryTable; read: Float32Array };
+export type StirWork = { op: "pack"; table: CarryTable } | { op: "compose"; face: TrueTexture; table: CarryTable; read: Float32Array; mixed?: TrueTexture; path?: { width: number; height: number } };
 export type StirAsk = StirWork & { id: number };
 export type StirAnswer = { id: number; packed?: Omit<PackedCarry, "table">; still?: TrueTexture; error?: string };
 
@@ -21,7 +21,7 @@ self.onmessage = (ev: MessageEvent<StirAsk>) => {
       const { table: _t, ...packed } = packCarry(q.table);
       post({ id: q.id, packed }, [packed.u, packed.psiN, packed.psiS, packed.storms, packed.eddies, packed.grid, packed.rates, packed.list, packed.ages].map((x) => x.buffer));
     } else {
-      const still = composeStill(q.face, q.table, q.read);
+      const still = composeStill(q.face, q.table, q.read, { mixed: q.mixed, path: q.path });
       post({ id: q.id, still }, [still.data.buffer]);
     }
   } catch (e) {
