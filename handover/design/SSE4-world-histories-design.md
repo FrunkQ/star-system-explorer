@@ -22,6 +22,77 @@ And earlier the same day: any user should be able to add events to a planet's hi
 
 One mechanism serves all seven. It is not a new system beside editing: it is "Could be…" (editing design 11C) given a time axis.
 
+## 2A. Two jobs, kept apart (Alex, 1 Dec 2026 22:03 UTC)
+
+> "we need to have natural processes aside from tech ones - they may 'back write' history for a planet to get it right for the campaign set today (hand author and tweak) - we probably need to correct orbital profiles as a starter (cheap fix) at the start. As opposed to deliberate terraforming - which may be used any time."
+
+So the goal sentence chooses one of two jobs, and they never mix in one route:
+
+| | Back-writing | Terraforming |
+|---|---|---|
+| The question | "What natural history would have left this world right for my campaign today?" | "What would these people have to build, from this date?" |
+| Causes allowed | Natural only: how it formed, then natural events in its past | Deliberate works by a civilisation with the capability |
+| When | Ends at the campaign's today. Events go in the past | Any date: past, now or to come |
+| Pace | Nature's | The builders' |
+| Must fit | Inside the world's age, or it says so | Nothing |
+| Marks | A birth fix leaves the world wholly physical, no mark. A natural event dated by hand is authored | Authored, built |
+
+**Back-writing tries the cheap fixes first, in this order:**
+
+1. **The orbit it formed on.** One number, no event, no mark, and it moves the most readings at once. This is "correct the orbital profile at the start".
+2. **What it was built from:** more or less water, more or less air-making ice. Still a birth fix.
+3. **Natural events in its past**, dated by hand: a late bombardment, great eruptions, a stripping impact, a shifted orbit, life learning to make oxygen. Each takes nature's time, so the route says whether it fits inside the world's age.
+
+Mass and the star are not touched by back-writing unless asked: they change what kind of world it is, and section 9's "change how it formed" offers them openly.
+
+The planner always shows two back-written routes when they differ: **"Fix how it started"** (steps 1 and 2 allowed) and **"Events only, birth untouched"** (step 3 alone), because a GM with an established setting may not want its orbits moved.
+
+Where back-writing has no natural way to move a reading, the gap list says "No natural way" and names the least capable builders who could, which is the bridge to terraforming.
+
+## 2B. One wizard, four ways in (Alex, 1 Dec 2026 22:14 to 22:20 UTC)
+
+Alex: "we effectively drive it like a wizard now", with entry points for making a world, tweaking its history, active terraforming, and the people who "want to fine-tune things, actually look at the sliders". All four fill in the same sentence, "Make [a new world here | this world] [what] [how]", and the mock-up shows them as four tabs.
+
+**1. New world.** The class catalogue beside a star and a distance slider. It works both ways: slide the distance and kinds of world come and go; or search a kind and see where it forms. Every row carries a strip of the distance axis with the band where the class forms and the wider band where it could be with help. Rows fall into groups:
+
+| Group | Meaning | What the row offers |
+|---|---|---|
+| Forms here | Reverse placement says Placed | Make it; the rest is filled in |
+| Here with help | Not at this distance, but its history can be written or it can be rebuilt | Back-write it, Terraform it, or move to where it forms |
+| Here, but not yet | The star is too young | The wait, or a captured older world |
+| Forms elsewhere round this star | | Move the slider there |
+| Cannot form round this star | The star's nature rules it out, with the reason | Closed until opened, so it is not worked out or drawn every time |
+
+This is `sse-place`'s quick bounds run across the atlas, which is cheap; only the chosen world is run in full. The distance slider is the placement, so this does not need the parked "add at the mouse" work, which can later open the wizard with the distance filled in. A moon is the same list with distance from its planet.
+
+**2. Change its history** (back-writing, section 2A). Two tabs on one goal: "Say what you want" (the sentence) and "From one kind of world to another" (the class map with the world pinned on its present class; pressing a kind sets the same goal).
+
+**3. Terraform it.** People and a date. Each step becomes a built thing in the world's history at the right time. If the campaign has no such people, the wizard offers to make them (fill in the detail).
+
+**4. Fine-tune.** The handles and strips the editing track already has, with one rule made visible:
+
+- **A cause** (orbit, mass, makeup, what it formed with) changes the configuration and the world stays wholly physical. No mark beyond "changed".
+- **A result** (the air's mix, a temperature) is something the physics works out, so a hand-set one is a **pin**. The row says what the physics expects, and offers three ways on: *explain it naturally* (opens way 2 with "as you tuned it" as the goal), *explain it with terraforming* (way 3, same goal), or *just say so* (the pin stays, marked). Call it a pin, not a fudge: "fudge" means our own physics shortcuts in the register.
+
+**Galleries and one-cause sliders inside Fine-tune** (Alex 22:17 to 22:20 UTC):
+
+- **The giant gallery** is a fine-tune step, offered once a suitable giant exists and whenever a giant is edited. It is filtered by the giant's cloud-top temperature, so only looks that can exist there are shown, with the rest in a closed "too warm or too cold here" group. Picking a look changes trace gases only; the colour is then worked out from the gases as for any world. This is parity package P4's gallery, given its home.
+- **A colour slider is a slider on one real amount.** An ice giant's is its methane concentration (Alex: "ice giant slider would be a methane concentration"). Whether haze deserves a second slider beside it is a question for the colour research (parity P2), not decided here.
+- Others of the same kind, each offered only where the world's state allows: red compounds in a gas giant's clouds; dust in a rocky world's air; tholins on cold bodies with methane; how oxidised the ground is; life in the sea and the colour of plants under that star; ring makeup.
+
+## 2C. The star (Alex asked, 1 Dec 2026 22:20 UTC: "do we allow the user to mess with the star?")
+
+Proposed answer: yes, as the system's birth settings, never as one more slider.
+
+1. A star's inputs are few: mass, age, what it formed from, spin, a companion. Colour, brightness, size, class and lifespan are results, asked for by Reach it.
+2. A change to the star is always a what-if first, showing every world before and after.
+3. On the way in it asks: keep the worlds and let them age under the new star, or grow the system again (editing design ED6 part 2b, queued).
+4. The world wizard never changes the star quietly. It offers it as a named way out ("needs an older star", "needs a dimmer star").
+5. The verdict says what the edit does to the star's own life. If it puts the star's death inside the campaign's span, it says so before anything is kept.
+6. A star's age is the system's age: "an older star" ages every world with it, which is back-writing for the whole system.
+7. Dated events on a star (mass loss, a companion feeding it, builders lifting mass) go on the same history strip (megastructures section 10 already requires dated mass change).
+8. A catalogued star keeps its measured figures as fact; an edit is an authored copy in that campaign.
+
 ## 3. What exists today, and what this adds
 
 | Thing | Where | State | What this design does with it |
@@ -47,10 +118,9 @@ One sentence with three parts, each a control:
 > Make **[world]** **[what]** using **[who]**, **[when]**.
 
 - **What:** a requirement profile ("home to humans in shirt sleeves", "with a breather", "in suits", any species' profile a pack or 4.1 brings) or an atlas class ("a temperate ocean world"). Both are ranges per reading with a comfortable core and a bearable fringe, so one test serves both.
-- **Who:** nobody (nature alone), a named civilisation in the campaign (its level on the setting's ladder at that date), or "my own hand": things nature could do, at the date the GM says.
-- **When:** "starting now" (events run forward from the ruler's time), "so that it is ready by now" (the route is laid backwards so it ends at now, and history from its first event is worked out again), or any date on the ruler.
+- **Who and when** is one choice between the two jobs of section 2A: "the natural way, written back so it is right today", or "by" a named civilisation in the campaign (its level on the setting's ladder at that date) with a date: starting now, ready by now, or any date on the ruler. A third choice, "if nobody does anything", shows what nature does left alone.
 
-Fill in the detail applies: pressing "Could be home to humans" on a card fills the sentence with the campaign's nearest civilisation and "starting now", and the answer is already on screen. Nothing has to be chosen before something useful shows.
+Fill in the detail applies: pressing "Could be home to humans" on a card fills the sentence with "the natural way, written back" (the commonest wish when building a setting), and the answer is already on screen. Nothing has to be chosen before something useful shows.
 
 ## 5. The gap list
 
@@ -100,6 +170,7 @@ The base pack's first list, each already described somewhere:
 | Shelter | A magnetic shield | field | |
 | Shelter | Roof it over, a home that spins | enclose, spin | |
 | Any | Change a figure from this date | `SetAuthored` at a date | |
+| Birth (back-writing only) | Form it on a different orbit; form it with more or less water; with more or less air | a changed birth input, history grown again | these *are* nature's |
 
 A game pack adds its own (a fictional "stasis field", Traveller's terraforming rules) as records; a fictional advance carries the fictional mark as it does on a ship.
 
@@ -112,7 +183,7 @@ One kernel op, `plan_route`: a world, a target, a who, a when, a style. Fixed wo
 1. **Read the gap** with `atlas.fit` or K14.
 2. **Mark what no event can move** (section 9) and leave those readings out.
 3. **Take the readings in a fixed order, causes before results:** gravity and star first (never moved), then the amount of air, the heat, the liquid, the gases life makes, the poisons, the dose. The order is data on the atlas's axes.
-4. **For a reading out of range, rank the tricks that push it the right way** and that the chosen people can do and whose "needs first" is met. Three rankings give the three routes: by time, by scale of the works, by closeness to what nature does.
+4. **For a reading out of range, rank the tricks that push it the right way** and that the chosen job allows and whose "needs first" is met. For terraforming, three rankings give the three routes: by time, by scale of the works, by closeness to what nature does. For back-writing the ranking is section 2A's order (orbit at birth, then makeup at birth, then natural events), run twice, with and without the birth fixes.
 5. **Size the best one by bisection** on its one number, a fixed count of steps, against the *quick* answer for that reading (the same quick rules reverse placement uses for its bounds). If it cannot get all the way, keep it at full and take the next.
 6. **After every pass, size each step again with the others in place**, so side effects are absorbed (thicker air warms the world, so the mirror shrinks). At most three passes.
 7. **Order the steps in time:** a step with a "needs first" waits for what it needs; a step that remakes the whole air or the orbit goes before the rest; everything else runs side by side.
@@ -225,6 +296,8 @@ SSE3 had none of this. It had dated edits and a terraformed tag. So all of it is
 | WH5 | The class map | atlas; WH4 for times |
 | WH6 | Never, and the ways out; change-the-birth what-if; capture | WH4, the capture block |
 | WH7 | Civilisations as "who": capability at a date, immature tricks slower | future tech FT packages |
+| WH8 | The wizard's New world way in: the catalogue with a distance slider, bands, groups, search | `sse-place` quick bounds, atlas |
+| WH9 | Fine-tune's pin rule and its three ways on; the giant gallery and one-cause colour sliders as fine-tune steps | editing handles; parity P2 to P4 |
 
 Checks to write with them: a route's real run matches its card; the same request gives the same route on every device; a struck event put back restores the history bit for bit; no trick writes a class; the class map has no island the catalogue could bridge.
 
@@ -241,10 +314,13 @@ Checks to write with them: a route's real run matches its card; the same request
 1. **Is the goal sentence the way in: "Make [world] [what] using [who], [when]", opened from "Could be…" on a world's card?** Recommended: yes. It is one sentence, it fills itself in, and it reuses a line people already know.
 2. **Up to three routes (fastest, lightest touch, closest to nature), with "Make it so" as one undo step, and every step also pressable alone?** Recommended: yes.
 3. **A trick beyond a people's level still runs, ten times slower per level short and marked a stretch, as ships already do?** Recommended: yes. It is the future tech rule and it keeps "never refuse".
-4. **"My own hand" means things nature could do, at nature's pace, at the date the GM says; anything faster needs builders or a pin?** Recommended: yes. It keeps the physics honest and still lets a GM date a bombardment or a capture.
+4. **Back-writing uses natural causes only, at nature's pace, and tries the birth orbit first, then what the world was built from, then natural events in its past; anything faster needs builders or a pin?** Recommended: yes. Alex set the two jobs apart on 1 Dec 22:03 UTC (section 2A); this question is only the order of the cheap fixes and showing a second route that leaves the birth untouched.
 5. **The class map is worked out live from the atlas and the catalogue, never a typed table?** Recommended: yes. A typed table would drift the first time a block changed.
 6. **Capture is the offered answer for an old world round a young star, marked rare with its odds?** Recommended: yes.
 7. **Order: behind the parity packages, except WH1 (events by hand) and WH5 (class map), which could go early?** Recommended: yes, WH1 early because the Earth acceptance test for air-that-ages needs hand-written events anyway.
+8. **The wizard's four ways in (section 2B): new world from the catalogue with a distance slider, change its history, terraform it, fine-tune; with a hand-set result called a pin and offered "explain it naturally", "explain it with terraforming" or "just say so"?** Recommended: yes.
+9. **The star may be edited under the eight rules of section 2C?** Recommended: yes.
+10. **Which further one-cause colour sliders (section 2B) are wanted, and is haze a second slider on ice giants if the research supports it?** Recommended: decide per slider when the colour research (parity P2) reports.
 
 ## 18. Routine choices, for the coordinator
 

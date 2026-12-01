@@ -4,9 +4,13 @@ Owner thread: "Design hand-authored planet histories" (Fable, design only, opene
 
 Only the owner thread edits this file. Index and standing rules: `handover/START-HERE.md`.
 
-**PROPOSED, not accepted. Nothing is built.** Asked for by Alex on 1 Dec 2026 13:32 UTC. The seven questions for Alex are in the design's section 17.
+**PROPOSED, not accepted. Nothing is built.** Asked for by Alex on 1 Dec 2026 13:32 UTC. The ten questions for Alex are in the design's section 17.
 
 The one idea: a goal is a region (a requirement profile or an atlas class) by a date, by someone. The gap is the atlas's own fit per reading. A trick is a dated event that some accepted design already describes (a built thing's component, a dated source on the air's store, seeded life, a push), named in a pack catalogue. A fixed-rule planner (Reach it, run over events; no language model) orders and sizes tricks into up to three routes, runs each for real once, and one press writes a route into the history as authored events. Where no event can do it, it says "never, unless it formed differently" and offers ways out. The class map runs the same planner between two classes.
+
+Two jobs kept apart (Alex, 1 Dec 22:03 UTC; design section 2A): **back-writing** a natural history so the world is right for the campaign's today (natural causes only; the birth orbit first as the cheap fix, then what it was built from, then natural events in its past), and **terraforming** (deliberate works by a capable people, at any date). The mock-up shows both.
+
+One wizard, four ways in (Alex, 1 Dec 22:14 to 22:20 UTC; design section 2B): New world (class catalogue, distance slider, bands and groups), Change its history, Terraform it, Fine-tune (a hand-set result is a pin with three ways on; the giant gallery filtered by temperature and one-cause colour sliders such as an ice giant's methane). Section 2C proposes the rules for editing the star. The mock-up is now this wizard.
 
 Rules from Alex recorded in the design (section 8): a hand-made eruption draws from the lava budget where it can and is marked "extra, by hand" where it cannot (13:37 UTC); a postcard of a hand-tuned world cannot be sent as a link and travels with the save file and its events (13:43 UTC).
 
@@ -22,5 +26,7 @@ All of it is beyond SSE3 parity, so it waits behind the parity packages, except 
 | WH5 the class map | proposed | |
 | WH6 never, and the ways out; change-the-birth what-if; capture | proposed (needs a capture block) | |
 | WH7 civilisations as "who": capability at a date, immature tricks slower | proposed (needs future tech) | |
+| WH8 the wizard's New world way in: catalogue, distance slider, bands, groups, search | proposed | |
+| WH9 Fine-tune's pin rule and three ways on; the giant gallery and one-cause colour sliders as fine-tune steps | proposed (needs parity P2 to P4) | |
 
 Asks of other tracks (design section 13), none of them new work: K11 and K14 (editing, kernel), AG1 to AG3 and the dated-source hook (air that ages), LE7 (life), world-changing components reading the same stores (megastructures), a capture block (dynamics), an order of causes on the atlas's axes (atlas).

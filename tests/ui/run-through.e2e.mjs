@@ -94,8 +94,11 @@ try {
   await ins.locator(`[data-place='${mars}']`).dispatchEvent("click");
   await gm.waitForFunction((m) => document.querySelector(".insys")?.getAttribute("data-voyage")?.endsWith(`>${m}`), mars, { timeout: 60000 });
   assert.ok((await ins.getAttribute("data-voyage")).startsWith(`${earth}>`), "the voyage starts where the party's ship is");
+  // Fly commits the flight (TV10); Skip to arrival carries the ship there on the campaign's clock.
   await ins.locator("[data-next]").click();
-  await ins.locator("[data-land-here]").waitFor({ timeout: 15000 });
+  await ins.locator("[data-skip]").waitFor({ timeout: 30000 });
+  await ins.locator("[data-skip]").click();
+  await ins.locator("[data-land-here]").waitFor({ timeout: 30000 });
   await pl.waitForFunction((m) => document.querySelector("header [data-party-ship]")?.getAttribute("data-party-at") === m, mars, { timeout: 15000 });
   assert.match(await aboard.innerText(), /Aboard Beowulf, at Mars/);
   await shot(gm, "rt-2-gm-arrived");

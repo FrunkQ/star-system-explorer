@@ -1,0 +1,951 @@
+{
+ "format": "sse.spin-elements/1",
+ "id": "iau-wgccre",
+ "about": "Which way each catalogued world faces at a date: its north pole (right ascension and declination in the ICRF) and prime meridian W, each a polynomial in time plus periodic terms in the named angles, d days and T Julian centuries from J2000.0 TDB, degrees. A body's spin.model names an entry as iau-wgccre:<id>. Earth's entry is here for checking only: base-sol turns the Earth by earth-orientation. Terms below 0.01 degree are left out (Mercury's librations, Jupiter's pole wobble, the Moon's d^2 term; fudge RW-spin-cut). The planets', the Moon's and Pluto's elements were checked on 1 Dec 2026 against astronomy-engine 2.1.19's transcription of the 2015 report (MIT, D. Cross); the other moons' and Ceres's are unverified.",
+ "sources": [
+  {
+   "id": "archinal2018",
+   "text": "Archinal, B. A. et al. 2018, Celest. Mech. Dyn. Astr. 130, 22: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015",
+   "doi": "10.1007/s10569-017-9805-5",
+   "status": "planets, the Moon and Pluto checked 1 Dec 2026 against astronomy-engine 2.1.19 (MIT), a transcription of this report; the other moons and Ceres typed from memory, unverified"
+  },
+  {
+   "id": "archinal2011",
+   "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Phobos and Deimos)",
+   "doi": "10.1007/s10569-010-9320-4",
+   "status": "unverified: elements typed from memory, 1 Dec 2026"
+  },
+  {
+   "id": "hilton2006",
+   "text": "Hilton, J. L. et al. 2006, Celest. Mech. Dyn. Astron. 94, 351: obliquity of the ecliptic at J2000, 84381.406 arcsec (the turn from the ICRF equator to the J2000 ecliptic)",
+   "doi": "10.1007/s10569-006-0001-2",
+   "status": "unverified"
+  }
+ ],
+ "obliquity_j2000_arcsec": 84381.406,
+ "angles": {
+  "E1": {
+   "deg": 125.045,
+   "per_day": -0.0529921
+  },
+  "E2": {
+   "deg": 250.089,
+   "per_day": -0.1059842
+  },
+  "E3": {
+   "deg": 260.008,
+   "per_day": 13.0120009
+  },
+  "E4": {
+   "deg": 176.625,
+   "per_day": 13.3407154
+  },
+  "E5": {
+   "deg": 357.529,
+   "per_day": 0.9856003
+  },
+  "E6": {
+   "deg": 311.589,
+   "per_day": 26.4057084
+  },
+  "E7": {
+   "deg": 134.963,
+   "per_day": 13.064993
+  },
+  "E8": {
+   "deg": 276.617,
+   "per_day": 0.3287146
+  },
+  "E9": {
+   "deg": 34.226,
+   "per_day": 1.7484877
+  },
+  "E10": {
+   "deg": 15.134,
+   "per_day": -0.1589763
+  },
+  "E11": {
+   "deg": 119.743,
+   "per_day": 0.0036096
+  },
+  "E12": {
+   "deg": 239.961,
+   "per_day": 0.1643573
+  },
+  "E13": {
+   "deg": 25.053,
+   "per_day": 12.9590088
+  },
+  "Ma1": {
+   "deg": 198.991226,
+   "per_century": 19139.4819985
+  },
+  "Ma2": {
+   "deg": 226.292679,
+   "per_century": 38280.8511281
+  },
+  "Ma3": {
+   "deg": 249.663391,
+   "per_century": 57420.7251593
+  },
+  "Ma4": {
+   "deg": 266.18351,
+   "per_century": 76560.636795
+  },
+  "Ma5": {
+   "deg": 79.398797,
+   "per_century": 0.5042615
+  },
+  "Md1": {
+   "deg": 122.433576,
+   "per_century": 19139.9407476
+  },
+  "Md2": {
+   "deg": 43.058401,
+   "per_century": 38280.8753272
+  },
+  "Md3": {
+   "deg": 57.663379,
+   "per_century": 57420.7517205
+  },
+  "Md4": {
+   "deg": 79.476401,
+   "per_century": 76560.6495004
+  },
+  "Md5": {
+   "deg": 166.325722,
+   "per_century": 0.5042615
+  },
+  "Mw1": {
+   "deg": 129.071773,
+   "per_century": 19140.0328244
+  },
+  "Mw2": {
+   "deg": 36.352167,
+   "per_century": 38281.0473591
+  },
+  "Mw3": {
+   "deg": 56.668646,
+   "per_century": 57420.929536
+  },
+  "Mw4": {
+   "deg": 67.364003,
+   "per_century": 76560.2552215
+  },
+  "Mw5": {
+   "deg": 104.79268,
+   "per_century": 95700.4387578
+  },
+  "Mw6": {
+   "deg": 95.391654,
+   "per_century": 0.5042615
+  },
+  "M1": {
+   "deg": 169.51,
+   "per_day": -0.435764
+  },
+  "M2": {
+   "deg": 192.93,
+   "per_day": 1128.40967,
+   "per_century2": 8.864
+  },
+  "M3": {
+   "deg": 53.47,
+   "per_day": -0.018151
+  },
+  "J3": {
+   "deg": 283.9,
+   "per_century": 4850.7
+  },
+  "J4": {
+   "deg": 355.8,
+   "per_century": 1191.3
+  },
+  "J5": {
+   "deg": 119.9,
+   "per_century": 262.1
+  },
+  "J6": {
+   "deg": 229.8,
+   "per_century": 64.3
+  },
+  "J7": {
+   "deg": 352.25,
+   "per_century": 2382.6
+  },
+  "J8": {
+   "deg": 113.35,
+   "per_century": 6070.0
+  },
+  "S3": {
+   "deg": 177.4,
+   "per_century": -36505.5
+  },
+  "S4": {
+   "deg": 300.0,
+   "per_century": -7225.9
+  },
+  "S5": {
+   "deg": 316.45,
+   "per_century": 506.2
+  },
+  "S6": {
+   "deg": 345.2,
+   "per_century": -1016.3
+  },
+  "U11": {
+   "deg": 102.23,
+   "per_century": -2024.22
+  },
+  "U12": {
+   "deg": 316.41,
+   "per_century": 2863.96
+  },
+  "U13": {
+   "deg": 304.01,
+   "per_century": -51.94
+  },
+  "U14": {
+   "deg": 308.71,
+   "per_century": -93.17
+  },
+  "U15": {
+   "deg": 340.82,
+   "per_century": -75.32
+  },
+  "U16": {
+   "deg": 259.14,
+   "per_century": -504.81
+  },
+  "U22": {
+   "deg": 204.46,
+   "per_century": -4048.44
+  },
+  "U23": {
+   "deg": 632.82,
+   "per_century": 5727.92
+  },
+  "N": {
+   "deg": 357.85,
+   "per_century": 52.316
+  },
+  "N7": {
+   "deg": 177.85,
+   "per_century": 52.316
+  }
+ },
+ "bodies": [
+  {
+   "id": "mercury",
+   "ra0": 281.0103,
+   "ra_per_century": -0.0328,
+   "dec0": 61.4155,
+   "dec_per_century": -0.0049,
+   "w0": 329.5988,
+   "w_per_day": 6.1385108,
+   "src": "archinal2018"
+  },
+  {
+   "id": "venus",
+   "ra0": 272.76,
+   "ra_per_century": 0,
+   "dec0": 67.16,
+   "dec_per_century": 0,
+   "w0": 160.2,
+   "w_per_day": -1.4813688,
+   "src": "archinal2018"
+  },
+  {
+   "id": "earth",
+   "ra0": 0.0,
+   "ra_per_century": -0.641,
+   "dec0": 90.0,
+   "dec_per_century": -0.557,
+   "w0": 190.147,
+   "w_per_day": 360.9856235,
+   "src": "archinal2018"
+  },
+  {
+   "id": "moon",
+   "ra0": 269.9949,
+   "ra_per_century": 0.0031,
+   "dec0": 66.5392,
+   "dec_per_century": 0.013,
+   "w0": 38.3213,
+   "w_per_day": 13.17635815,
+   "terms": [
+    {
+     "angle": "E1",
+     "ra": -3.8787,
+     "dec": 1.5419,
+     "w": 3.561
+    },
+    {
+     "angle": "E2",
+     "ra": -0.1204,
+     "dec": 0.0239,
+     "w": 0.1208
+    },
+    {
+     "angle": "E3",
+     "ra": 0.07,
+     "dec": -0.0278,
+     "w": -0.0642
+    },
+    {
+     "angle": "E4",
+     "ra": -0.0172,
+     "dec": 0.0068,
+     "w": 0.0158
+    },
+    {
+     "angle": "E5",
+     "w": 0.0252
+    },
+    {
+     "angle": "E6",
+     "ra": 0.0072,
+     "dec": -0.0029,
+     "w": -0.0066
+    },
+    {
+     "angle": "E7",
+     "dec": 0.0009,
+     "w": -0.0047
+    },
+    {
+     "angle": "E8",
+     "w": -0.0046
+    },
+    {
+     "angle": "E9",
+     "w": 0.0028
+    },
+    {
+     "angle": "E10",
+     "ra": -0.0052,
+     "dec": 0.0008,
+     "w": 0.0052
+    },
+    {
+     "angle": "E11",
+     "w": 0.004
+    },
+    {
+     "angle": "E12",
+     "w": 0.0019
+    },
+    {
+     "angle": "E13",
+     "ra": 0.0043,
+     "dec": -0.0009,
+     "w": -0.0044
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "mars",
+   "ra0": 317.269202,
+   "ra_per_century": -0.10927547,
+   "dec0": 54.432516,
+   "dec_per_century": -0.05827105,
+   "w0": 176.049863,
+   "w_per_day": 350.891982443297,
+   "terms": [
+    {
+     "angle": "Ma1",
+     "ra": 6.8e-05
+    },
+    {
+     "angle": "Ma2",
+     "ra": 0.000238
+    },
+    {
+     "angle": "Ma3",
+     "ra": 5.2e-05
+    },
+    {
+     "angle": "Ma4",
+     "ra": 9e-06
+    },
+    {
+     "angle": "Ma5",
+     "ra": 0.419057
+    },
+    {
+     "angle": "Md1",
+     "dec": 5.1e-05
+    },
+    {
+     "angle": "Md2",
+     "dec": 0.000141
+    },
+    {
+     "angle": "Md3",
+     "dec": 3.1e-05
+    },
+    {
+     "angle": "Md4",
+     "dec": 5e-06
+    },
+    {
+     "angle": "Md5",
+     "dec": 1.591274
+    },
+    {
+     "angle": "Mw1",
+     "w": 0.000145
+    },
+    {
+     "angle": "Mw2",
+     "w": 0.000157
+    },
+    {
+     "angle": "Mw3",
+     "w": 4e-05
+    },
+    {
+     "angle": "Mw4",
+     "w": 1e-06
+    },
+    {
+     "angle": "Mw5",
+     "w": 1e-06
+    },
+    {
+     "angle": "Mw6",
+     "w": 0.584542
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "phobos",
+   "ra0": 317.68,
+   "ra_per_century": -0.108,
+   "dec0": 52.9,
+   "dec_per_century": -0.061,
+   "w0": 35.06,
+   "w_per_day": 1128.844585,
+   "w_per_century2": 8.864,
+   "terms": [
+    {
+     "angle": "M1",
+     "ra": 1.79,
+     "dec": -1.08,
+     "w": -1.42
+    },
+    {
+     "angle": "M2",
+     "w": -0.78
+    }
+   ],
+   "src": "archinal2011"
+  },
+  {
+   "id": "deimos",
+   "ra0": 316.65,
+   "ra_per_century": -0.108,
+   "dec0": 53.52,
+   "dec_per_century": -0.061,
+   "w0": 79.41,
+   "w_per_day": 285.161897,
+   "w_per_century2": -0.52,
+   "terms": [
+    {
+     "angle": "M3",
+     "ra": 2.98,
+     "dec": -1.78,
+     "w": -2.58,
+     "w_cos": 0.19
+    }
+   ],
+   "src": "archinal2011"
+  },
+  {
+   "id": "jupiter",
+   "ra0": 268.056595,
+   "ra_per_century": -0.006499,
+   "dec0": 64.495303,
+   "dec_per_century": 0.002413,
+   "w0": 284.95,
+   "w_per_day": 870.536,
+   "src": "archinal2018"
+  },
+  {
+   "id": "io",
+   "ra0": 268.05,
+   "ra_per_century": -0.009,
+   "dec0": 64.5,
+   "dec_per_century": 0.003,
+   "w0": 200.39,
+   "w_per_day": 203.4889538,
+   "terms": [
+    {
+     "angle": "J3",
+     "ra": 0.094,
+     "dec": 0.04,
+     "w": -0.085
+    },
+    {
+     "angle": "J4",
+     "ra": 0.024,
+     "dec": 0.011,
+     "w": -0.022
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "europa",
+   "ra0": 268.08,
+   "ra_per_century": -0.009,
+   "dec0": 64.51,
+   "dec_per_century": 0.003,
+   "w0": 36.022,
+   "w_per_day": 101.3747235,
+   "terms": [
+    {
+     "angle": "J4",
+     "ra": 1.086,
+     "dec": 0.468,
+     "w": -0.98
+    },
+    {
+     "angle": "J5",
+     "ra": 0.06,
+     "dec": 0.026,
+     "w": -0.054
+    },
+    {
+     "angle": "J6",
+     "ra": 0.015,
+     "dec": 0.007,
+     "w": -0.014
+    },
+    {
+     "angle": "J7",
+     "ra": 0.009,
+     "dec": 0.002,
+     "w": -0.008
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "ganymede",
+   "ra0": 268.2,
+   "ra_per_century": -0.009,
+   "dec0": 64.57,
+   "dec_per_century": 0.003,
+   "w0": 44.064,
+   "w_per_day": 50.3176081,
+   "terms": [
+    {
+     "angle": "J4",
+     "ra": -0.037,
+     "dec": -0.016,
+     "w": 0.033
+    },
+    {
+     "angle": "J5",
+     "ra": 0.431,
+     "dec": 0.186,
+     "w": -0.389
+    },
+    {
+     "angle": "J6",
+     "ra": 0.091,
+     "dec": 0.039,
+     "w": -0.082
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "callisto",
+   "ra0": 268.72,
+   "ra_per_century": -0.009,
+   "dec0": 64.83,
+   "dec_per_century": 0.003,
+   "w0": 259.51,
+   "w_per_day": 21.5710715,
+   "terms": [
+    {
+     "angle": "J5",
+     "ra": -0.068,
+     "dec": -0.029,
+     "w": 0.061
+    },
+    {
+     "angle": "J6",
+     "ra": 0.59,
+     "dec": 0.254,
+     "w": -0.533
+    },
+    {
+     "angle": "J8",
+     "ra": 0.01,
+     "dec": -0.004,
+     "w": -0.009
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "saturn",
+   "ra0": 40.589,
+   "ra_per_century": -0.036,
+   "dec0": 83.537,
+   "dec_per_century": -0.004,
+   "w0": 38.9,
+   "w_per_day": 810.7939024,
+   "src": "archinal2018"
+  },
+  {
+   "id": "mimas",
+   "ra0": 40.66,
+   "ra_per_century": -0.036,
+   "dec0": 83.52,
+   "dec_per_century": -0.004,
+   "w0": 333.46,
+   "w_per_day": 381.994555,
+   "terms": [
+    {
+     "angle": "S3",
+     "ra": 13.56,
+     "dec": -1.53,
+     "w": -13.48
+    },
+    {
+     "angle": "S5",
+     "w": -44.85
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "enceladus",
+   "ra0": 40.66,
+   "ra_per_century": -0.036,
+   "dec0": 83.52,
+   "dec_per_century": -0.004,
+   "w0": 6.32,
+   "w_per_day": 262.7318996,
+   "src": "archinal2018"
+  },
+  {
+   "id": "tethys",
+   "ra0": 40.66,
+   "ra_per_century": -0.036,
+   "dec0": 83.52,
+   "dec_per_century": -0.004,
+   "w0": 8.95,
+   "w_per_day": 190.6979085,
+   "terms": [
+    {
+     "angle": "S4",
+     "ra": 9.66,
+     "dec": -1.09,
+     "w": -9.6
+    },
+    {
+     "angle": "S5",
+     "w": 2.23
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "dione",
+   "ra0": 40.66,
+   "ra_per_century": -0.036,
+   "dec0": 83.52,
+   "dec_per_century": -0.004,
+   "w0": 357.6,
+   "w_per_day": 131.5349316,
+   "src": "archinal2018"
+  },
+  {
+   "id": "rhea",
+   "ra0": 40.38,
+   "ra_per_century": -0.036,
+   "dec0": 83.55,
+   "dec_per_century": -0.004,
+   "w0": 235.16,
+   "w_per_day": 79.6900478,
+   "terms": [
+    {
+     "angle": "S6",
+     "ra": 3.1,
+     "dec": -0.35,
+     "w": -3.08
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "titan",
+   "ra0": 39.4827,
+   "ra_per_century": 0,
+   "dec0": 83.4279,
+   "dec_per_century": 0,
+   "w0": 186.5855,
+   "w_per_day": 22.5769768,
+   "src": "archinal2018"
+  },
+  {
+   "id": "iapetus",
+   "ra0": 318.16,
+   "ra_per_century": -3.949,
+   "dec0": 75.03,
+   "dec_per_century": -1.143,
+   "w0": 355.2,
+   "w_per_day": 4.5379572,
+   "src": "archinal2018"
+  },
+  {
+   "id": "uranus",
+   "ra0": 257.311,
+   "ra_per_century": 0,
+   "dec0": -15.175,
+   "dec_per_century": 0,
+   "w0": 203.81,
+   "w_per_day": -501.1600928,
+   "src": "archinal2018"
+  },
+  {
+   "id": "miranda",
+   "ra0": 257.43,
+   "ra_per_century": 0,
+   "dec0": -15.08,
+   "dec_per_century": 0,
+   "w0": 30.7,
+   "w_per_day": -254.6906892,
+   "terms": [
+    {
+     "angle": "U11",
+     "ra": 4.41,
+     "dec": 4.25,
+     "w": 1.15
+    },
+    {
+     "angle": "U22",
+     "ra": -0.04,
+     "dec": -0.02,
+     "w": -0.09
+    },
+    {
+     "angle": "U12",
+     "w": -1.27
+    },
+    {
+     "angle": "U23",
+     "w": 0.15
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "ariel",
+   "ra0": 257.43,
+   "ra_per_century": 0,
+   "dec0": -15.1,
+   "dec_per_century": 0,
+   "w0": 156.22,
+   "w_per_day": -142.8356681,
+   "terms": [
+    {
+     "angle": "U13",
+     "ra": 0.29,
+     "dec": 0.28,
+     "w": 0.08
+    },
+    {
+     "angle": "U12",
+     "w": 0.05
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "umbriel",
+   "ra0": 257.43,
+   "ra_per_century": 0,
+   "dec0": -15.1,
+   "dec_per_century": 0,
+   "w0": 108.05,
+   "w_per_day": -86.8688923,
+   "terms": [
+    {
+     "angle": "U14",
+     "ra": 0.21,
+     "dec": 0.2,
+     "w": 0.06
+    },
+    {
+     "angle": "U12",
+     "w": -0.09
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "titania",
+   "ra0": 257.43,
+   "ra_per_century": 0,
+   "dec0": -15.1,
+   "dec_per_century": 0,
+   "w0": 77.74,
+   "w_per_day": -41.3514316,
+   "terms": [
+    {
+     "angle": "U15",
+     "ra": 0.29,
+     "dec": 0.28,
+     "w": 0.08
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "oberon",
+   "ra0": 257.43,
+   "ra_per_century": 0,
+   "dec0": -15.1,
+   "dec_per_century": 0,
+   "w0": 6.77,
+   "w_per_day": -26.7394932,
+   "terms": [
+    {
+     "angle": "U16",
+     "ra": 0.16,
+     "dec": 0.16,
+     "w": 0.04
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "neptune",
+   "ra0": 299.36,
+   "ra_per_century": 0,
+   "dec0": 43.46,
+   "dec_per_century": 0,
+   "w0": 249.978,
+   "w_per_day": 541.1397757,
+   "terms": [
+    {
+     "angle": "N",
+     "ra": 0.7,
+     "dec": -0.51,
+     "w": -0.48
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "triton",
+   "ra0": 299.36,
+   "ra_per_century": 0,
+   "dec0": 41.17,
+   "dec_per_century": 0,
+   "w0": 296.53,
+   "w_per_day": -61.2572637,
+   "terms": [
+    {
+     "angle": "N7",
+     "ra": -32.35,
+     "dec": 22.55,
+     "w": 22.25
+    },
+    {
+     "angle": "N7",
+     "n": 2,
+     "ra": -6.28,
+     "dec": 2.1,
+     "w": 6.73
+    },
+    {
+     "angle": "N7",
+     "n": 3,
+     "ra": -2.08,
+     "dec": 0.55,
+     "w": 2.05
+    },
+    {
+     "angle": "N7",
+     "n": 4,
+     "ra": -0.74,
+     "dec": 0.16,
+     "w": 0.74
+    },
+    {
+     "angle": "N7",
+     "n": 5,
+     "ra": -0.28,
+     "dec": 0.05,
+     "w": 0.28
+    },
+    {
+     "angle": "N7",
+     "n": 6,
+     "ra": -0.11,
+     "dec": 0.02,
+     "w": 0.11
+    },
+    {
+     "angle": "N7",
+     "n": 7,
+     "ra": -0.07,
+     "dec": 0.01,
+     "w": 0.05
+    },
+    {
+     "angle": "N7",
+     "n": 8,
+     "ra": -0.02,
+     "w": 0.02
+    },
+    {
+     "angle": "N7",
+     "n": 9,
+     "ra": -0.01,
+     "w": 0.01
+    }
+   ],
+   "src": "archinal2018"
+  },
+  {
+   "id": "pluto",
+   "ra0": 132.993,
+   "ra_per_century": 0,
+   "dec0": -6.163,
+   "dec_per_century": 0,
+   "w0": 302.695,
+   "w_per_day": 56.3625225,
+   "src": "archinal2018"
+  },
+  {
+   "id": "charon",
+   "ra0": 132.993,
+   "ra_per_century": 0,
+   "dec0": -6.163,
+   "dec_per_century": 0,
+   "w0": 122.695,
+   "w_per_day": 56.3625225,
+   "src": "archinal2018"
+  },
+  {
+   "id": "ceres",
+   "ra0": 291.418,
+   "ra_per_century": 0,
+   "dec0": 66.764,
+   "dec_per_century": 0,
+   "w0": 170.65,
+   "w_per_day": 952.1532635,
+   "src": "archinal2018"
+  }
+ ]
+}
