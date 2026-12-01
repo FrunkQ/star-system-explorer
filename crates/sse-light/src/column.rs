@@ -24,6 +24,9 @@
 
 use crate::colour::{response, run};
 use crate::haze::IndexTable;
+
+/// The Mie series block: extinction, scattering, asymmetry of one sphere.
+const MIE: &str = "sse.light.mie_scattering";
 use crate::table::Eye;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -159,18 +162,22 @@ impl Material {
         let mut stretched = false;
         let (omega, extinction) = match optics {
             Optics::Index { table, radius_m } => {
+                // The Mie series, exact for a sphere of any size: anomalous
+                // diffraction overstates the scattering of particles smaller
+                // than the wavelength (a 0.05 µm haze about fourfold).
                 let (n0, k0, _) = table.at(at_nm);
-                let q0 = run(
-                    "sse.light.particle_albedo",
-                    &[*radius_m, at_nm * 1e-9, n0, k0],
-                )?[0];
+                let q0 = run(MIE, &[*radius_m, at_nm * 1e-9, n0, k0])?[0];
                 let mut om = vec![];
                 let mut ex = vec![];
                 for l in wavelengths_m {
                     let (n, k, s) = table.at(l * 1e9);
                     stretched |= s;
-                    let a = run("sse.light.particle_albedo", &[*radius_m, *l, n, k])?;
-                    om.push(a[2]);
+                    let a = run(MIE, &[*radius_m, *l, n, k])?;
+                    om.push(if a[0] > 0.0 {
+                        (a[1] / a[0]).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    });
                     ex.push(if q0 > 0.0 { a[0] / q0 } else { 1.0 });
                 }
                 (om, ex)
@@ -528,7 +535,7 @@ pub fn haze_optics(
 /// A haze moved to the particle size its index was retrieved for, holding
 /// its mass per area: the optical depth at `at_nm` scales as Q / r (a
 /// layer of spheres of one density, tau = 3 Q M / (4 rho r)), with Q each
-/// size's extinction efficiency from `sse.light.particle_albedo`. Returns
+/// size's extinction efficiency from the Mie series. Returns
 /// the optics at the new size and the new optical depth; an index with no
 /// retrieved size, or a haze already at it, comes back as given.
 pub fn at_retrieved_size(
@@ -547,9 +554,7 @@ pub fn at_retrieved_size(
         return Ok((Optics::Index { table, radius_m }, optical_depth));
     }
     let (n, k, _) = table.at(at_nm);
-    let q = |r: f64| -> Result<f64, String> {
-        Ok(run("sse.light.particle_albedo", &[r, at_nm * 1e-9, n, k])?[0])
-    };
+    let q = |r: f64| -> Result<f64, String> { Ok(run(MIE, &[r, at_nm * 1e-9, n, k])?[0]) };
     let (q_from, q_to) = (q(radius_m)?, q(to_m)?);
     if q_from <= 0.0 {
         return Err("a haze's particles have no extinction where its depth is given".into());
