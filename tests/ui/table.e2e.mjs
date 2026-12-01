@@ -32,7 +32,7 @@ try {
   gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
   await gm.goto(base + "#chart");
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
-  await desk(gm, "Run");
+  await desk(gm, "Play");
 
   // Share from Kestrel: the table is shown the place in view.
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);

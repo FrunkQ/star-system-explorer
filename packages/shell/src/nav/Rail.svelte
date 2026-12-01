@@ -36,7 +36,7 @@
     toSystem: () => void;
     toGalaxy: () => void;
     toWorkshop: () => void;
-    /** The Workshop door at the foot of the rail; off on Run, where it is in More (three desks design section 5). */
+    /** The Workshop door at the foot of the rail; off on Play, where it is in More (three desks design section 5). */
     workshopDoor?: boolean;
     /** On Run the rail is folded into one button at the head of the view controls (RailMenu): hidden beside the picture
      *  on a wide screen; a phone keeps its row of chips. */
@@ -185,7 +185,7 @@
       margin-top: 0;
     }
   }
-  /* Folded on the Run desk: the list lives in the view controls' button (RailMenu), on a phone too (design section 8). */
+  /* Folded on the Play desk: the list lives in the view controls' button (RailMenu), on a phone too (design section 8). */
   .rail.folded {
     display: none;
   }

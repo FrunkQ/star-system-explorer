@@ -35,6 +35,7 @@
     own,
     given = () => ({}),
     lumps = new Map(),
+    still: held = false,
     onfail,
   }: {
     ctx: ViewContext;
@@ -57,6 +58,8 @@
     given?: (i: CompareItem) => { teff_k?: number; mass_sun?: number; radius_sun?: number };
     /** RW16a: the lumps of the small bodies in the lineup, by key (Compare reads them): each drawn as its own shape. */
     lumps?: Map<string, SmallShape>;
+    /** Portraits (PQ1): the globes stand still at the "same" pace, so the grid is drawn once and kept, not every frame. */
+    still?: boolean;
     onfail: () => void;
   } = $props();
 
@@ -159,7 +162,7 @@
   let readAt: number | null = null;
   const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   $effect(() => {
-    if (!ready || still || pace !== "same") return;
+    if (!ready || still || held || pace !== "same") return;
     let raf = 0;
     const t0 = performance.now() - untrack(() => t) * 1000;
     const tick = (now: number) => {
@@ -204,7 +207,7 @@
       const i = p.item;
       const reach = (reachKm(i) / i.radius_km) * p.r;
       deepest = Math.max(deepest, reach + 10);
-      const c: Vec3 = [p.x - width / 2, height / 2 - (base - p.r), 0];
+      const c: Vec3 = [p.x - width / 2, height / 2 - (p.cy ?? base - p.r), 0];
       const f = globeFrame(i.tilt_rad, view, turnAngle(i.day_h));
       if (look !== "wireframe") {
         // True: the body's face from the one door every True view uses (true-body.ts), so each new look shows here too.

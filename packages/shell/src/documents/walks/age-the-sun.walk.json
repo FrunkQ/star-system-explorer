@@ -72,7 +72,7 @@
     },
     {
       "id": "drop",
-      "caption": "It was a branch, so nothing has changed. Throw it away, or keep it on the Build desk.",
+      "caption": "It was a branch, so nothing has changed. Throw it away, or keep it on the Edit desk.",
       "target": {
         "name": "Throw away"
       },

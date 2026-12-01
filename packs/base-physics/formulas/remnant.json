@@ -908,6 +908,128 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.pulsar.glitch",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "period_derivative",
+     "letter": "Pd"
+    },
+    {
+     "port": "step_log_mean",
+     "letter": "mu"
+    },
+    {
+     "port": "step_log_spread",
+     "letter": "sg"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "glitch_rate",
+     "letter": "N"
+    },
+    {
+     "port": "mean_step",
+     "letter": "s"
+    }
+   ],
+   "models": {
+    "Gs": {
+     "value": 0.014,
+     "grade": "fitted",
+     "source": "Link, Epstein and Lattimer 1999: glitches give back about 1.4 percent of the spin a young pulsar loses (Vela), the share of the star's moment of inertia held by the crust's superfluid; Lyne et al. 2000 find about 1.7 percent across the population"
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Anderson, P. W. and Itoh, N. 1975, Pulsar glitches and restlessness as a hard superfluidity phenomenon, Nature 256, 25: the superfluid's vortices pin to the crust and let go together. https://doi.org/10.1038/256025a0",
+    "Link, B., Epstein, R. I. and Lattimer, J. M. 1999, Pulsar constraints on neutron star structure and equation of state, PRL 83, 3362: Vela's glitches reverse about 1.4 percent of its spin-down. https://doi.org/10.1103/PhysRevLett.83.3362",
+    "Espinoza, C. M., Lyne, A. G., Stappers, B. W. and Kramer, M. 2011, A study of 315 glitches in the rotation of 102 pulsars, MNRAS 414, 1679: glitch activity grows with the spin-down rate. https://doi.org/10.1111/j.1365-2966.2011.18503.x"
+   ],
+   "shown": "N = G_s Ṗ / (P ⟨Δν/ν⟩),  ⟨Δν/ν⟩ = 10^(μ + σ² ln 10 / 2)",
+   "equation": {
+    "name": "How often a pulsar's spin jumps",
+    "formula": "s = exp(ln(10) * mu + (ln(10) * sg)^2 / 2)\nN = Gs * Pd / (P * s)",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period"
+     },
+     "Pd": {
+      "kind": "remnant.period_derivative",
+      "unit": "1",
+      "name": "how fast the period grows (s per s)"
+     },
+     "mu": {
+      "kind": "remnant.glitch_step_log_mean",
+      "unit": "1",
+      "name": "log10 of the typical jump, as a share of the spin rate"
+     },
+     "sg": {
+      "kind": "remnant.glitch_step_log_spread",
+      "unit": "1",
+      "name": "spread of that log10"
+     },
+     "Gs": {
+      "kind": "model.superfluid_share",
+      "unit": "1",
+      "name": "share of the lost spin the jumps give back"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "remnant.glitch_rate",
+      "unit": "1/s",
+      "name": "jumps per second"
+     },
+     "s": {
+      "kind": "remnant.glitch_mean_step",
+      "unit": "1",
+      "name": "mean jump, as a share of the spin rate"
+     }
+    },
+    "source": {
+     "text": "Link, B., Epstein, R. I. and Lattimer, J. M. 1999, PRL 83, 3362",
+     "url": "https://doi.org/10.1103/PhysRevLett.83.3362",
+     "where": "the glitch activity parameter"
+    },
+    "explain": {
+     "curious": "Inside a neutron star the neutrons flow without friction, so they do not slow down with the crust. Every so often they catch up with a jerk and the pulsar suddenly spins a little faster.",
+     "science": "The crust's superfluid keeps its spin while the crust is braked, then hands angular momentum back in glitches. Over time the jumps give back a fixed share G_s of the spin lost, so the rate is G_s |ν̇| over the mean jump ⟨Δν⟩ = ⟨Δν/ν⟩ / P, with |ν̇| = Ṗ / P². Jump sizes are drawn from a log-normal (mean of a log-normal in the first line). Vela, with jumps of about two parts in a million, glitches about every three years; a pulsar a hundred million years old almost never. Values from memory, unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "P": 0.0893,
+      "Pd": 1.25e-13,
+      "mu": -6.0,
+      "sg": 0.5,
+      "N": 1.0100978650329366e-08,
+      "s": 1.9400956263817792e-06
+     },
+     {
+      "P": 2.0,
+      "Pd": 1e-15,
+      "mu": -6.0,
+      "sg": 0.5,
+      "N": 3.6080695738976503e-12,
+      "s": 1.9400956263817792e-06
+     }
+    ]
+   }
   }
  ]
 }

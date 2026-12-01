@@ -2,7 +2,7 @@
   The name card (NM6, naming design 4.12), opened from "Names" on a body card: every name the thing has, by layer,
   with where it came from (typed, drawn from a scheme and kept, or drawn when read), how to say it, what its parts
   mean, and under a typed name the one it would have had. Read through the kernel's read_names, so a player seat sees
-  only the layers its view discloses. On the Build desk the GM can type a name for a layer (rename), put a typed one
+  only the layers its view discloses. On the Edit desk the GM can type a name for a layer (rename), put a typed one
   back to its drawn name, and choose the scheme that names a layer here and beneath ("Names here", set_naming). The
   common name is typed in the card's Name field, as before.
 -->

@@ -88,7 +88,7 @@
       {#if editable}
         <button type="button" class="btn ink" data-names-add onclick={addOffered} disabled={adding}>Add the base names pack</button>
       {:else}
-        <p class="muted">Choose the Build desk to add it.</p>
+        <p class="muted">Choose the Edit desk to add it.</p>
       {/if}
     {:else if !shown.schemes.length}
       <p class="note">{offerFailed ? `No pack in this campaign carries names, and the base names pack could not be read (${offerFailed}).` : "Reading the name schemes…"}</p>
