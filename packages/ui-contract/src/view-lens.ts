@@ -57,6 +57,8 @@ export const MINE_LENS = "mine";
 export const DEFAULT_LENS = SYMBOLS_LENS;
 /** The lens the eye gives: what Visible shows where the chart's own colours are not a picture (3D, True). */
 export const EYE_LENS = "eye";
+/** The magnetic field drawn round each world: kept in the list for its colours, shown by the view controls' Field switch, never as a lens. */
+export const MAG_LENS = "mag";
 export const WHY_SYMBOLS_CHART_ONLY = "Chart colours are a chart's own key: 3D and True show what the eye sees";
 
 const VIEW_IDS = SHEET_BANDS.filter((b) => b.kind === "view").map((b) => b.view_id as ViewBand);

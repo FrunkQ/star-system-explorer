@@ -39,10 +39,8 @@ test("each lens lives under the band its light falls in; honesty is worked out, 
 });
 
 test("pressing the lit band again steps through its lenses, round to the first; another band goes to the one last used there", () => {
-  let c = at("chart");
-  assert.equal(chosenLens(c).id, "symbols", "a chart opens on its own colours");
-  c = pickLens(ALL, c, "visible");
-  assert.equal(c.lens, "eye");
+  let c = at("true");
+  assert.equal(viewOptions(ALL, c).lens.id, "eye", "True opens on the eye");
   c = pickLens(ALL, c, "visible");
   assert.equal(c.lens, "camera");
   c = pickLens(ALL, c, "infrared");
@@ -53,7 +51,6 @@ test("pressing the lit band again steps through its lenses, round to the first; 
   assert.equal(c.lens, "mid-ir", "and round again");
   c = pickLens(ALL, c, "visible");
   assert.equal(c.lens, "camera", "back on Visible: the lens last used there");
-  assert.equal(pickLens(ALL, at("chart"), "mag").lens, "mag");
   // In 3D the chart's own colours are not a picture: Visible steps through the eye and the rest only.
   const v = lensesInBand("visible").map((l) => l.id);
   let t = at("true");
