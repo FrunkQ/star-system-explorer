@@ -151,6 +151,9 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 let gs = &block.giants;
                 let l = sse_weather::giants::layout(gs, &c);
                 out["jets"] = to_json(&sse_weather::giants::jet_profile(gs, &c, &l));
+                // TC1: what colours it beyond its gases and clouds, and why the rest do not form (the Air box).
+                out["colourants"] = to_json(&l.colourants);
+                out["colour_why_not"] = to_json(&l.colour_why_not);
             }
             out
         }

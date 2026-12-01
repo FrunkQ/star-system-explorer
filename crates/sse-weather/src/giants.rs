@@ -497,7 +497,7 @@ pub struct GiantLayout {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub colourants: Vec<crate::colourants::Made>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub colour_why_not: Vec<String>,
+    pub colour_why_not: Vec<crate::colourants::NotMade>,
     pub why: Vec<String>,
     /// Spins backwards: every wind and vortex is mirrored, as the Coriolis
     /// term's sign is (visual polish check 10).

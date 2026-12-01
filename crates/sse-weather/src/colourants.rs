@@ -110,6 +110,15 @@ pub struct Made {
     pub why: String,
 }
 
+/// A colourant this world's air does not make, and why in plain words (`id` "metal_poor": the whole air is too
+/// poor in heavy material).
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct NotMade {
+    pub id: String,
+    pub name: String,
+    pub why: String,
+}
+
 /// The air's share of `gas` at `p_bar`: its deep share, held to its vapour curve above a deck of its own and
 /// less what a deck reacting it out took below.
 pub fn share_at(
@@ -184,7 +193,7 @@ pub fn heavy_share(c: &Conditions) -> f64 {
 }
 
 /// The colourants this world's air makes, and a plain sentence on each that does not form.
-pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, Vec<String>) {
+pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, Vec<NotMade>) {
     let prof = Profile::of(gs, c);
     let teq = t_eq_k(c);
     let mut out = vec![];
@@ -270,9 +279,17 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
         };
         if tau <= 0.0 {
             if let Some(s) = reason {
-                not.push(s);
+                not.push(NotMade {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                    why: s,
+                });
             } else if by_hand == Some(0.0) {
-                not.push(format!("{}: set to none by hand.", r.name));
+                not.push(NotMade {
+                    id: r.id.clone(),
+                    name: r.name.clone(),
+                    why: format!("{}: set to none by hand.", r.name),
+                });
             }
             continue;
         }
@@ -333,10 +350,10 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
     }
     let heavy = heavy_share(c);
     if heavy < gs.clouds.metal_poor_share {
-        not.push(format!(
+        not.push(NotMade { id: "metal_poor".into(), name: "heavy material".into(), why: format!(
             "Only {:.1e} of this air by molecules is anything but hydrogen and helium, too little heavy material to make much cloud or colour (under {:.1e}, a tenth of the protosolar mix's): it stays the pale blue of clear hydrogen.",
             heavy, gs.clouds.metal_poor_share
-        ));
+        ) });
     }
     (out, not)
 }

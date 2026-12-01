@@ -387,7 +387,12 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let l = &p.layout;
     // Sromovsky et al. 2017: 0.05 to 0.76 at 1 µm, radius 0.12 to 0.29 µm, before the world's own draw inside the
     // row's spread (TC1).
-    let row = gs.clouds.colourants.iter().find(|r| r.id == "chromophore").unwrap();
+    let row = gs
+        .clouds
+        .colourants
+        .iter()
+        .find(|r| r.id == "chromophore")
+        .unwrap();
     let drawn = crate::colourants::drawn_factor(&c, row);
     let nj = l.jets as f64;
     let at = |x: f64| m::asin(x / nj) * 180.0 / m::PI;
