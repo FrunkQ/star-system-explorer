@@ -20,7 +20,7 @@
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
-  import LightControl from "./LightControl.svelte";
+  import LightLegend from "./LightLegend.svelte";
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
@@ -34,8 +34,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import lightDoc from "./documents/light.recipes.json";
-  import { SYMBOLS, checkLightRecipe, describeLight, lightForBand, litFromSystem, paint, readLight, recipeBand, baseBand, type ViewBand, type BandRecipe, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -131,11 +130,16 @@
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
   // diagram; a view turned by hand becomes Free.
   // Nothing chosen yet: the first view (True during the alpha, firstView in view-controls.ts).
-  ws.view = readViewChoice(loadPref("view"), firstView());
+  // The lens (LN1, Alex 30 Nov 2026: one per device) follows the viewer across levels and desks until it is changed,
+  // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
+  // recipe and a band before LN1 starts on the lens they meant.
+  const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
+  ws.view = withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens());
   function setView(c: ViewChoice) {
     ws.view = c;
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", deskLevelOf(railScale))) savePref(k, JSON.stringify(c));
+    savePref("lens", JSON.stringify(deviceLens(c)));
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -735,7 +739,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView());
+      const v = withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens());
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
@@ -843,22 +847,9 @@
     return out;
   });
   // N1: the sound bed for the frame in view (off until the GM turns it on; never touches the session).
-  // Light (O1): which band recipe paints the marks. Presentation only, on this device.
-  const LIGHT_RECIPES = (lightDoc.recipes as unknown as BandRecipe[]).filter((r) => !checkLightRecipe(r).length);
-  let lightId = $state(readLight(loadPref("light.gm"), LIGHT_RECIPES.map((r) => r.id)));
-  // Band (one set of controls, Alex 23 Nov): chosen in the view controls; the Light panel paints within it. A choice
-  // kept before the Band switch takes its band from the light it kept.
-  if (ws.view && !ws.view.band) ws.view = { ...ws.view, band: recipeBand(LIGHT_RECIPES.find((r) => r.id === lightId)) };
-  const band = $derived<ViewBand>(baseBand(ws.view));
-  const lastLight: Partial<Record<ViewBand, string>> = {};
-  $effect(() => {
-    const b = band;
-    const now = untrack(() => lightId);
-    const from = recipeBand(LIGHT_RECIPES.find((r) => r.id === now));
-    if (from === b) return;
-    lastLight[from] = now;
-    lightId = lightForBand(LIGHT_RECIPES, b, now, lastLight);
-  });
+  // The lens (LN1) paints the marks: the one chosen, whatever this style shows (a mark is a chart's, and a composite or
+  // a field paints none). Presentation only, on this device.
+  const markLens = $derived(chosenLens(ws.view));
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
@@ -965,8 +956,9 @@
   const lit = $derived(describeLight(litFromSystem(shown)));
   const lightNames = $derived(new Map(shown.subjects.map((x) => [x.address, x.label])));
   const lightColours = $derived.by(() => {
-    const r = LIGHT_RECIPES.find((x) => x.id === lightId);
-    return r ? paint(r, lit.lights) : null;
+    const r = lensRecipe(markLens);
+    // A composite of whole view bands is a picture's, not a mark's: the marks keep the chart's own colours under it.
+    return r && !markLens.layers.some((l) => "view" in l.source) ? paint(r, lit.lights) : null;
   });
   // Stars that show what they do (V3 gap 19): each star's power and activity, read once per system, for its mark.
   let starFacts = $state<Map<string, StarFacts>>(new Map());
@@ -1553,7 +1545,7 @@
         else if (a.dialog === "grow") openMake("generate");
         else if (a.dialog === "bring") openCampaign();
         else if (a.dialog === "share" && share) window.open(share.start(here()), "_blank", "noopener");
-      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? ".light .toggle" : ".sound .toggle")?.click();
+      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? "[data-view-controls] [data-view-more]" : ".sound .toggle")?.click();
       else if ("link" in a) window.open(a.link, "_blank", "noopener");
     });
   }
@@ -2235,7 +2227,7 @@
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
-          {#if partShows("light", desk)}<LightControl recipes={LIGHT_RECIPES} lights={lit.lights} missing={lit.missing} names={lightNames} {band} bind:value={lightId} key="light.gm" />{/if}
+          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
         </span>
       </div>

@@ -38,7 +38,7 @@ Status key: **verified** (source read, number matches) / **corrected-metadata** 
 | `packages/ui-contract/src/compare.ts:11-13` | R_EARTH_KM 6371.0, R_JUPITER_KM 69911, R_SUN_KM 695700 | size words "× Earth/Jupiter/Sun" | verified | NSSDCA mean radii (earthfact, jupiterfact) and the IAU nominal solar radius, as above. These are *mean* radii, not the IAU nominal equatorial R⊕ = 6378.1 km or R_J = 71492 km (Prša 2016 Table 1). That is consistent with the objects, but worth saying in the UI. |
 | `handover/packages/V14.md:53` | "The planets are NASA fact-sheet values" | – | verified | As the rows above show (but the URL should name the per-planet sheets). |
 
-## B. Light (O1, `packages/ui-contract/src/light.ts`, `packages/shell/src/documents/light.recipes.json`, test)
+## B. Light (O1, `packages/ui-contract/src/light.ts`, `packages/ui-contract/src/view-lenses.json` (the one lens list since LN1), test)
 
 | Where | Reference as written (short) | Relied on (number as used) | Status | What was checked |
 |---|---|---|---|---|
