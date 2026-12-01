@@ -141,6 +141,11 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `AdviceParams.escape_flux` | Hunten 1973, J. Atmos. Sci. 30, 1481, doi:10.1175/1520-0469(1973)030<1481:TEOLGF>2.0.CO;2; the 2.5e13 f of Catling and Kasting 2017 | diffusion-limited escape about 2.5e13 H2 molecules per cm² per s per unit mixing ratio on Earth | unverified (memory) | consistent with box H's corrected 6.7e15 mol a year per unit mixing ratio (2.5e13 × Earth's area × a year) |
 | `AdviceParams.carbon_per_hydrogen` | Hirschmann and Dasgupta 2009, Chemical Geology 262, 4, doi:10.1016/j.chemgeo.2009.02.008 | the bulk silicate Earth's C/H by mass 0.99 ± 0.42, used only when a world has no formation run | unverified (memory) | as above |
 
+## AIR-PASTE. What a pasted air needs (`packages/ui-contract/src/air.ts`, parity audit P4, row A8)
+| Where | Reference as written (short) | Relied on (number/relation as used in code) | Status | What was checked |
+|---|---|---|---|---|
+| air.ts `TOP_PA` | Robinson and Catling 2014, Nature Geoscience 7, 12, doi:10.1038/ngeo2020 | A tropopause near 0.1 bar in thick atmospheres (Earth, Titan, the giants), used as the top of the weather where a pasted gas is asked whether it condenses | unverified (already cited by base-surface for the same 0.1 bar; not re-read here) | The figure as base-surface uses it; the skin temperature T_eff/2^(1/4) beside it is the textbook grey-air limit (fudge AIR-PASTE-1) |
+
 ## Counts
 
 | | count |

@@ -302,7 +302,8 @@
       {:else}
       <Strip handle={h} reading={pick(h)} value={handleValue(h, mine)} dots={dotsFor(h.id)} marks={sweptFor(h)} {cls} {depth} {editable} {trying} onpause={(si) => pause(h, si)} oncommit={(si, how) => commit(h, si, how)} onclose={() => (open = null)} />
       {#if h.id === "air" && h.on === "world"}
-        <AirBox {ctx} handle={h} facts={mine} {cls} {depth} {editable} {sol} {commitMix} />
+        {@const res = resultsOf(surfaces, subject.address)}
+        <AirBox {ctx} handle={h} facts={mine} {cls} {depth} {editable} {sol} {commitMix} label={subject.label} tK={typeof res.t_surface_now_k === "number" ? res.t_surface_now_k : null} system={scene.system ?? null} address={subject.address} deck={res.kind === "cloud-deck"} />
       {/if}
       {/if}
       {#if h.reach?.length && keeps && !ws.branch && scene.system && handleValue(h, mine) !== null}
