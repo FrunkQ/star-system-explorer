@@ -135,6 +135,8 @@ export { flightLines, LOG_RANK, shipLog, writerWords } from "./constructs.ts";
 export type { ConstructTemplate, Created, KeptChange, ShipLogEntry, RecordRead } from "./constructs.ts";
 export { navShipOf, partyLander, voyageStart, voyageLogEntries, voyageFuelWrites, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
 export type { PartyShip, FlightEntryAsk } from "./party.ts";
+export { legsOf, flightOf, flightNow, nextStopLeg, spanFromNow, stageWords, cancelWords, cancelWrites, pieceAt, fuelDue, writtenOf, placeAt } from "./flight.ts";
+export type { Flight, FlightLeg, FlightWritten, FlightEnd, FlightNow, Stage, Risk } from "./flight.ts";
 export { arrivalOffer, arrivalReveal } from "./arrival.ts";
 export type { ArrivalOffer } from "./arrival.ts";
 export type { CodeReading, CodesRead, MappedWorldRow, SectorMap, SectorFormat, SectorImportAsk, ImportedWorldRow, SectorImported, SectorExported, ProfileRolled, RolledStep } from "./sector.ts";
