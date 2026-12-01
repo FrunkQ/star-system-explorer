@@ -6,7 +6,7 @@
 // the layers by the adding method (Bohren 1987), as weather.ts does on the Body globe.
 import { readStains } from "./stain-look.ts";
 import CLOUD_ROWS from "./cloud-rows.json" with { type: "json" };
-import { constant, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
+import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import { trueSurface, type TrueTexture } from "./true-look.ts";
 import { readGroundOptics, withGround } from "./ground-optics.ts";
@@ -250,7 +250,7 @@ export function lagWords(tiles: readonly SurfaceTile[]): string[] {
   const mean = sum / n;
   // Its brightest open ice (fresh crater floors) is the clean ice; most of it well below that is the lag.
   if (mean >= LAG_SAID_BELOW * top) return [];
-  return [`Its ice is drawn as dark as the kernel makes it (albedo ${mean.toFixed(2)} on average): old open ice gathers a dark lag of dust and rock over time, so it is darker than clean ice.`];
+  return [`Its ice is drawn as dark as the kernel makes it (it reflects ${say(mean, "share").text} of the light on average): old open ice gathers a dark lag of dust and rock over time, so it is darker than clean ice.`];
 }
 
 /** The note is said when the mean open ice is below this share of the world's brightest (words only, not physics). */
@@ -767,7 +767,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
   const shell = gas && typeof gas !== "string" ? (haze ? { ...gas, haze } : gas) : null;
-  const hazeSaid = haze ? [`Its haze (optical depth ${haze.tau.toPrecision(2)}) is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
+  const hazeSaid = haze ? [`Its haze is drawn in its air's rim and tints the light on its ground; it is spread up like the gas, as the weather gives no haze height yet.`] : [];
   const lagSaid = s.ok && !giantDeck ? lagWords(s.tiles) : [];
   const withGas = <T extends AirLook>(l: T): T => {
     const said = [...l.said, ...hazeSaid, ...lagSaid];
