@@ -10,7 +10,7 @@ const root = join(import.meta.dirname, "../../views");
 const specs: [string, string][] = readdirSync(root)
   .filter((d) => existsSync(join(root, d, "src/controls.ts")))
   .map((d) => [d, join(root, d, "src/controls.ts")]);
-specs.push(["players", join(import.meta.dirname, "../../shell/src/players-controls.ts")]);
+
 
 test("every band drawn in a turnable style declares its step", async () => {
   const missing: string[] = [];

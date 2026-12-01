@@ -7,7 +7,7 @@ import { SHEET_BANDS } from "./sheet.ts";
 import { DEFAULT_MIX, deviceMaxLayers, fitMix, readMix, type CompositeLayer, type CompositeMix } from "./composite.ts";
 import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
-import { DEFAULT_LENS, EYE_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensHonesty, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
+import { DEFAULT_LENS, EYE_LENS, MAG_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensHonesty, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
 export type ViewStyle = (typeof VIEW_STYLES)[number];
@@ -113,6 +113,9 @@ export interface ViewChoice {
   framed?: number;
   /** How True is exposed; a long exposure when left out (where the view draws one). */
   exposure?: ViewExposure;
+  /** The magnetic field drawn round each world, in any style (Mag): a diagram, not a light, so not a lens. Left out:
+   * on when the lens kept is Mag (choices from before 1 Dec 2026), else off. */
+  field?: boolean;
 }
 export const DEFAULT_VIEW: ViewChoice = { style: "chart", seen: "tilted", scale: "readable" };
 
@@ -143,7 +146,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses">> & { band: ViewBand };
+export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field">> & { band: ViewBand };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -170,7 +173,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean } {
   const style = shownStyle(spec, choice);
   const flat = !!spec.flat && style === "chart";
   const turnTo = flat && can(spec.styles["3d"]);
@@ -206,12 +209,19 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const drawable = single.filter((o) => !o.unavailable).map((o) => o.value);
   const lays = spec.composite?.[style];
   const compositeWhy = drawable.length < 2 ? WHY_COMPOSITE_NEEDS_TWO : lays === true ? undefined : (lays ?? WHY_COMPOSITE_NEXT);
-  const bands: ViewOption<BandPick>[] = [...single, { value: COMPOSITE, label: COMPOSITE_WORD, ...(compositeWhy ? { unavailable: compositeWhy } : {}) }];
+  // The Lens is True's alone (Alex, 1 Dec 2026; design 3.0): Chart, 3D and Wireframe are illustrative and keep their
+  // own look. Mag is the field drawn round each world, a diagram in any style, so it is a switch of its own, not a lens.
+  const lensOn = style === "true";
+  const fieldWhy = single.find((o) => o.value === "mag")!.unavailable;
+  const fields: ViewOption<"off" | "on">[] = (["off", "on"] as const).map((v) => ({ value: v, label: HUD_WORDS[v], ...(v === "on" && fieldWhy ? { unavailable: fieldWhy } : {}) }));
+  const fieldOn = !fieldWhy && (choice.field ?? chosenLens(choice).id === MAG_LENS);
+  const bands: ViewOption<BandPick>[] = [...single.filter((o) => o.value !== "mag"), { value: COMPOSITE, label: COMPOSITE_WORD, ...(compositeWhy ? { unavailable: compositeWhy } : {}) }];
   // The lens (LN1): the chosen one where this view can draw it in this style, else Visible's first that it can (the
   // chart's own colours on a chart, the eye elsewhere). Never another band under the chosen one's name.
   const chosen = chosenLens(choice);
-  const lensOk = (l: ViewLens) => lensDrawn(l, style, drawable, compositeWhy);
-  const lens = lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? viewLensById(style === "chart" ? SYMBOLS_LENS : EYE_LENS)!);
+  const lensOk = (l: ViewLens) => lensOn && l.id !== MAG_LENS && lensDrawn(l, style, drawable, compositeWhy);
+  const plain = viewLensById(style === "chart" ? SYMBOLS_LENS : EYE_LENS)!;
+  const lens = fieldOn ? viewLensById(MAG_LENS)! : !lensOn ? plain : lensOk(chosen) ? chosen : (lensesInBand("visible").find(lensOk) ?? plain);
   let layers: CompositeLayer[] = [];
   let composite = false;
   if (lensBand(lens) === COMPOSITE) {
@@ -227,12 +237,12 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const step = stepOf(shownBand);
   const honest = lensHonesty(lens);
   const stepped = composite ? [...new Set(layers.map((l) => stepOf(l.band)).filter((s): s is LensStep => !!s && s !== "full"))] : step && step !== "full" ? [step] : [];
-  const line = lens.mode === "symbols" ? "" : [lens.name, honest ? HONESTY_WORDS[honest] : null, ...stepped.map((s) => STEP_WORDS[s])].filter(Boolean).join(" · ");
+  const line = !lensOn || fieldOn || lens.mode === "symbols" ? "" : [lens.name, honest ? HONESTY_WORDS[honest] : null, ...stepped.map((s) => STEP_WORDS[s])].filter(Boolean).join(" · ");
   // A long exposure is a True picture's choice; the diagrams draw their own stars or none.
   const longWhy = style !== "true" ? "A long exposure is for True" : spec.long === true ? undefined : (spec.long ?? "True here does not draw the sky's stars yet");
   const exposures: ViewOption<ViewExposure>[] = VIEW_EXPOSURES.map((e) => ({ value: e, label: EXPOSURE_WORDS[e], ...(e === "long" && longWhy ? { unavailable: longWhy } : {}) }));
   const shownExposure: ViewExposure = choice.exposure !== "eye" && !longWhy ? "long" : "eye";
-  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line };
+  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line, lensOn, fields, fieldOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -274,6 +284,11 @@ export function pickLens(spec: ViewControlsSpec, choice: ViewChoice, band: BandP
   return withLens(choice, id);
 }
 /** A choice with this lens, remembered as the last used in its band. The old band is dropped (the lens says it). */
+/** The Field switch: the magnetic field drawn round each world, on or off, in any style that draws it. */
+export function withField(choice: ViewChoice, on: boolean): ViewChoice {
+  return { ...choice, field: on };
+}
+
 export function withLens(choice: ViewChoice, id: string, mine?: CompositeMix): ViewChoice {
   const { band: _old, ...rest } = choice;
   const composite = mine ?? choice.composite;
@@ -321,6 +336,7 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(readLenses(v?.lenses) ? { lenses: readLenses(v?.lenses)! } : {}),
       ...(readMix(v?.composite, VIEW_BANDS) ? { composite: readMix(v?.composite, VIEW_BANDS)! } : {}),
       ...(v?.exposure === "eye" || v?.exposure === "long" ? { exposure: v.exposure as ViewExposure } : {}),
+      ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
     };
   } catch {
     return { ...DEFAULT_VIEW };
