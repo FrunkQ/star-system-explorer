@@ -79,10 +79,13 @@ base-sol names a model for every world the table holds (planets, Pluto, Ceres, t
 
 ## Not done
 
-- The elements are typed from memory (docs/citations/real-catalogues.md section 7): poles and days are cross-checked,
-  the prime meridians' zero points W0 are not, except Earth's and the Moon's. Read the 2015 report at source.
+- The planets', the Moon's and Pluto's elements match astronomy-engine 2.1.19's transcription of the 2015 report figure
+  for figure (Mars moved from the 2009 to the 2015 elements to match). The other moons, Charon and Ceres are typed from
+  memory and unverified (docs/citations/real-catalogues.md section 7); most are turned by the lock for now anyway.
+  Read the report itself, or NAIF's pck00011, when a machine can reach them.
 - Pluto and Charon: Pluto turns by its elements, Charon by the lock round a drawn place, so Pluto's face toward
   Charon is not yet held (they are mutually locked). Follows once Charon's place is measured.
-- What could not be seen drawn: cloud GPUs draw True blank, so the faces were checked by the numbers and the
-  `data-turned` readout, not by eye. An eyeball on AC-ProArt: Mars on 2003-08-27 (Hubble's close approach) should show
+- What could not be seen drawn: the cloud browser draws True (WebGL2), but the match shooter's camera for Mars on
+  2003-08-27 looks at the night side, not from Earth, so no face can be judged from it; the faces were checked by the
+  numbers and the `data-turned` readout, not by eye. An eyeball on AC-ProArt: Mars on 2003-08-27 (Hubble's close approach) should show
   Syrtis Major where the photo has it.

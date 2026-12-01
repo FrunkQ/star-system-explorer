@@ -678,7 +678,7 @@
        "spin.model": {
         "v": "iau-wgccre:mars",
         "unit": "model",
-        "src": "archinal2011",
+        "src": "archinal2018",
         "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
@@ -2685,7 +2685,7 @@
     "sources": [
      {
       "id": "archinal2011",
-      "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Mars and its moons, whose 2015 elements are not used here)",
+      "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Phobos and Deimos)",
       "doi": "10.1007/s10569-010-9320-4",
       "status": "unverified"
      },

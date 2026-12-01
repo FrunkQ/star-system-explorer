@@ -1,17 +1,17 @@
 {
  "format": "sse.spin-elements/1",
  "id": "iau-wgccre",
- "about": "Which way each catalogued world faces at a date: its north pole (right ascension and declination in the ICRF) and prime meridian W, each a polynomial in time plus periodic terms in the named angles, d days and T Julian centuries from J2000.0 TDB, degrees. A body's spin.model names an entry as iau-wgccre:<id>. Earth's entry is here for checking only: base-sol turns the Earth by earth-orientation. Terms below 0.01 degree are left out (Mercury's librations, Jupiter's pole wobble, the Moon's d^2 term; fudge RW-spin-cut).",
+ "about": "Which way each catalogued world faces at a date: its north pole (right ascension and declination in the ICRF) and prime meridian W, each a polynomial in time plus periodic terms in the named angles, d days and T Julian centuries from J2000.0 TDB, degrees. A body's spin.model names an entry as iau-wgccre:<id>. Earth's entry is here for checking only: base-sol turns the Earth by earth-orientation. Terms below 0.01 degree are left out (Mercury's librations, Jupiter's pole wobble, the Moon's d^2 term; fudge RW-spin-cut). The planets', the Moon's and Pluto's elements were checked on 1 Dec 2026 against astronomy-engine 2.1.19's transcription of the 2015 report (MIT, D. Cross); the other moons' and Ceres's are unverified.",
  "sources": [
   {
    "id": "archinal2018",
    "text": "Archinal, B. A. et al. 2018, Celest. Mech. Dyn. Astr. 130, 22: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015",
    "doi": "10.1007/s10569-017-9805-5",
-   "status": "unverified: elements typed from memory, 1 Dec 2026"
+   "status": "planets, the Moon and Pluto checked 1 Dec 2026 against astronomy-engine 2.1.19 (MIT), a transcription of this report; the other moons and Ceres typed from memory, unverified"
   },
   {
    "id": "archinal2011",
-   "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Mars and its moons, whose 2015 elements are not used here)",
+   "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Phobos and Deimos)",
    "doi": "10.1007/s10569-010-9320-4",
    "status": "unverified: elements typed from memory, 1 Dec 2026"
   },
@@ -75,6 +75,70 @@
   "E13": {
    "deg": 25.053,
    "per_day": 12.9590088
+  },
+  "Ma1": {
+   "deg": 198.991226,
+   "per_century": 19139.4819985
+  },
+  "Ma2": {
+   "deg": 226.292679,
+   "per_century": 38280.8511281
+  },
+  "Ma3": {
+   "deg": 249.663391,
+   "per_century": 57420.7251593
+  },
+  "Ma4": {
+   "deg": 266.18351,
+   "per_century": 76560.636795
+  },
+  "Ma5": {
+   "deg": 79.398797,
+   "per_century": 0.5042615
+  },
+  "Md1": {
+   "deg": 122.433576,
+   "per_century": 19139.9407476
+  },
+  "Md2": {
+   "deg": 43.058401,
+   "per_century": 38280.8753272
+  },
+  "Md3": {
+   "deg": 57.663379,
+   "per_century": 57420.7517205
+  },
+  "Md4": {
+   "deg": 79.476401,
+   "per_century": 76560.6495004
+  },
+  "Md5": {
+   "deg": 166.325722,
+   "per_century": 0.5042615
+  },
+  "Mw1": {
+   "deg": 129.071773,
+   "per_century": 19140.0328244
+  },
+  "Mw2": {
+   "deg": 36.352167,
+   "per_century": 38281.0473591
+  },
+  "Mw3": {
+   "deg": 56.668646,
+   "per_century": 57420.929536
+  },
+  "Mw4": {
+   "deg": 67.364003,
+   "per_century": 76560.2552215
+  },
+  "Mw5": {
+   "deg": 104.79268,
+   "per_century": 95700.4387578
+  },
+  "Mw6": {
+   "deg": 95.391654,
+   "per_century": 0.5042615
   },
   "M1": {
    "deg": 169.51,
@@ -282,13 +346,79 @@
   },
   {
    "id": "mars",
-   "ra0": 317.68143,
-   "ra_per_century": -0.1061,
-   "dec0": 52.8865,
-   "dec_per_century": -0.0609,
-   "w0": 176.63,
-   "w_per_day": 350.89198226,
-   "src": "archinal2011"
+   "ra0": 317.269202,
+   "ra_per_century": -0.10927547,
+   "dec0": 54.432516,
+   "dec_per_century": -0.05827105,
+   "w0": 176.049863,
+   "w_per_day": 350.891982443297,
+   "terms": [
+    {
+     "angle": "Ma1",
+     "ra": 6.8e-05
+    },
+    {
+     "angle": "Ma2",
+     "ra": 0.000238
+    },
+    {
+     "angle": "Ma3",
+     "ra": 5.2e-05
+    },
+    {
+     "angle": "Ma4",
+     "ra": 9e-06
+    },
+    {
+     "angle": "Ma5",
+     "ra": 0.419057
+    },
+    {
+     "angle": "Md1",
+     "dec": 5.1e-05
+    },
+    {
+     "angle": "Md2",
+     "dec": 0.000141
+    },
+    {
+     "angle": "Md3",
+     "dec": 3.1e-05
+    },
+    {
+     "angle": "Md4",
+     "dec": 5e-06
+    },
+    {
+     "angle": "Md5",
+     "dec": 1.591274
+    },
+    {
+     "angle": "Mw1",
+     "w": 0.000145
+    },
+    {
+     "angle": "Mw2",
+     "w": 0.000157
+    },
+    {
+     "angle": "Mw3",
+     "w": 4e-05
+    },
+    {
+     "angle": "Mw4",
+     "w": 1e-06
+    },
+    {
+     "angle": "Mw5",
+     "w": 1e-06
+    },
+    {
+     "angle": "Mw6",
+     "w": 0.584542
+    }
+   ],
+   "src": "archinal2018"
   },
   {
    "id": "phobos",
