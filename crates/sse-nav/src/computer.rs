@@ -39,6 +39,9 @@ pub struct ComputerSettings {
     /// Departures closer than this are the same departure, days.
     #[serde(default)]
     pub same_departure_days: f64,
+    /// The place picker's rules (TV20).
+    #[serde(default)]
+    pub places: crate::places::PlaceSettings,
 }
 
 /// One family's words. `plain` may hold {wait}, {days}, {gain}, {speed}, {g}, {world}.

@@ -116,6 +116,14 @@ fn from_system(
                 magnetic_moment_a_m2: None,
                 belts: None,
                 air,
+                // The record's day; its sign (a backwards turn) is not kept there.
+                day_s: p
+                    .address
+                    .parse::<Address>()
+                    .ok()
+                    .and_then(|a| w.facts.get(&a))
+                    .and_then(|r| num(r.get("body.rotation_period")))
+                    .filter(|d| d.is_finite() && *d != 0.0),
             }
         })
         .collect();
@@ -661,7 +669,12 @@ pub(crate) struct FlyAsk<'a> {
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
 
-pub(crate) fn can_fly(source: Source, a: FlyAsk) -> Result<serde_json::Value, Response> {
+/// The settings, system, fitted ship and departure a flight question reads.
+fn fly_prep(
+    source: Source,
+    a: &FlyAsk,
+    to: Option<&str>,
+) -> Result<(sse_nav::NavSettings, NavSystem, sse_nav::Ship, f64), Response> {
     let s = sse_nav::scenario::settings();
     let (mut sys, t_read) = nav_system(source)?;
     fill_belts(&mut sys, a.sheet, &s);
@@ -676,13 +689,35 @@ pub(crate) fn can_fly(source: Source, a: FlyAsk) -> Result<serde_json::Value, Re
         base.wet_t += c - was;
         base.cargo_t = Some(c);
     }
-    let ends = [Some(a.from), a.stops.first().map(|s| s.to.as_str())]
-        .map(|p| p.and_then(|p| flux_at(&sys, &serde_json::Value::from(p))));
+    let ends =
+        [Some(a.from), to].map(|p| p.and_then(|p| flux_at(&sys, &serde_json::Value::from(p))));
     let (ship, _) = powered(base, a.engines, &ends, t0);
+    Ok((s, sys, ship, t0))
+}
+
+pub(crate) fn can_fly(source: Source, a: FlyAsk) -> Result<serde_json::Value, Response> {
+    let to = a.stops.first().map(|s| s.to.as_str());
+    let (s, sys, ship, t0) = fly_prep(source, &a, to)?;
     let v = sse_nav::canfly::can_fly(&s, &sys, &ship, a.from, a.stops, t0);
     let mut out = serde_json::to_value(&v).expect("plain");
     out["ship"] = ship.name.clone().into();
     out["system"] = sys.name.clone().into();
+    out["depart_s"] = t0.into();
+    Ok(out)
+}
+
+/// `places_for` (TV20): the places of `body` with the verdict for this ship on each.
+pub(crate) fn places_for(
+    source: Source,
+    a: FlyAsk,
+    body: &str,
+    known: &[sse_nav::places::Known],
+) -> Result<serde_json::Value, Response> {
+    let (s, sys, ship, t0) = fly_prep(source, &a, Some(body))?;
+    let p = sse_nav::places::places_for(&s, &sys, &ship, a.from, body, known, t0)
+        .map_err(|e| err("unknown_body", e))?;
+    let mut out = serde_json::to_value(&p).expect("plain");
+    out["ship"] = ship.name.clone().into();
     out["depart_s"] = t0.into();
     Ok(out)
 }

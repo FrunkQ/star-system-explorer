@@ -2257,6 +2257,44 @@ pub enum Request {
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
     },
+    /// TV20: the places of one world a ship might go to (the place picker's
+    /// list and map draw from this alone): `{body, name, from, places: [{kind:
+    /// low_orbit|sync_orbit|high_orbit|l_point|construct|site|ground|dive|point,
+    /// name, target {body, r_m?, l_point?, id?}, default_aim, figures,
+    /// verdict {can: yes|cost|no, words, way_out}, notes}]}`. Every kind is
+    /// listed, reachable or not, with the reason. `known` lists the
+    /// constructs and sites the asking seat knows of there (`{kind:
+    /// construct|site, id, name, r_m?}`). Read only.
+    PlacesFor {
+        #[ts(type = "unknown")]
+        ship: serde_json::Value,
+        from: String,
+        body: String,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "Array<{ kind: \"construct\" | \"site\", id: string, name: string, r_m?: number }>"
+        )]
+        known: Option<Vec<sse_nav::places::Known>>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_t: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        depart_s: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+    },
     /// TV10: planned legs (flight-log pieces whose course is a voyage leg,
     /// as `plan_voyage` gives them) solved and written to the construct's
     /// log in one go, tagged with one flight id, with depart and arrive
@@ -3487,6 +3525,7 @@ impl Request {
             Request::FlightNow { .. } => "flight_now",
             Request::CommitFlight { .. } => "commit_flight",
             Request::CanFly { .. } => "can_fly",
+            Request::PlacesFor { .. } => "places_for",
             Request::ChangeFlight { .. } => "change_flight",
             Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
@@ -3953,6 +3992,7 @@ pub fn ops() -> Vec<OpInfo> {
         o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
         o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
         o("can_fly", Cost::Medium, "one in-system voyage search per stop, and the world checks where it lands"),
+        o("places_for", Cost::Medium, "up to four in-system voyage searches (hold, dock, land, pass) and the world checks"),
         o("commit_flight", Cost::Light, "one solve per leg, then one record event per piece"),
         o("change_flight", Cost::Light, "the log solved once, then a few record events"),
         o("flight_now", Cost::Light, "the construct's log solved once (cached), then one closed-form read"),
@@ -5196,6 +5236,11 @@ pub enum Response {
     FlyVerdict {
         #[ts(type = "unknown")]
         verdict: serde_json::Value,
+    },
+    /// `places_for`: the places of a world (see the request).
+    PlacesFound {
+        #[ts(type = "unknown")]
+        places: serde_json::Value,
     },
     /// `commit_flight`: `{flight_id, entries, replaced, pieces, marks,
     /// depart_s, arrive_s, notes}`, and the record's hash after.

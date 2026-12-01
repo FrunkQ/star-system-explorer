@@ -26,6 +26,7 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod places;
 pub mod power;
 pub mod refuel;
 pub mod scenario;
@@ -454,6 +455,10 @@ pub struct NavBody {
     /// The body's air, where it has one (a ship at a world: `entry`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub air: Option<entry::Air>,
+    /// Sidereal day, s (negative: it turns backwards), where it is known:
+    /// the synchronous orbit (TV20 `places_for`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day_s: Option<f64>,
 }
 
 /// Belt dose against distance and shielding, as the field model gives it.

@@ -449,5 +449,33 @@
   "dials": {
    "risk": "sometimes"
   }
+ },
+ {
+  "op": "places_for",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "body": "Mars",
+  "known": [
+   {
+    "kind": "site",
+    "id": "site:jezero",
+    "name": "Jezero base"
+   }
+  ],
+  "fixture": "sol"
+ },
+ {
+  "op": "places_for",
+  "ship": "chemical-transfer",
+  "from": "Earth",
+  "body": "Venus",
+  "fixture": "sol"
+ },
+ {
+  "op": "places_for",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "body": "Vulcan",
+  "fixture": "sol"
  }
 ]

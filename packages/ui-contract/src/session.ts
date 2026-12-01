@@ -999,6 +999,12 @@ export class Session implements ViewSession {
     return r.type === "fly_verdict" ? { ok: true, verdict: r.verdict as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** TV20: the places of one world a ship might go to (orbits, L-points, known constructs and sites, ground, a dive, a point), each with its default aim and the verdict for this ship. Read only. */
+  async placesFor(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "places_for", ...ask } as Json);
+    return r.type === "places_found" ? { ok: true, places: r.places as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   /** TV10: planned legs solved and written as one flight (replacing the plan ahead). GM only: a record write. */
   async commitFlight(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are committed on the game master's machine" };

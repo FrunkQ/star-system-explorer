@@ -602,3 +602,41 @@ fn can_fly_answers_in_words_and_cargo_changes_the_answer() {
     };
     assert!(left(&mut k, 0.0) > left(&mut k, 500.0));
 }
+
+// ---------------------------------------------------------------- TV20
+
+#[test]
+fn places_for_lists_every_kind_with_a_verdict_and_a_reason() {
+    let mut k = open();
+    let r = ask(
+        &mut k,
+        json!({"op": "places_for", "ship": "fusion-torch", "from": "Earth", "body": "Mars",
+               "known": [{"kind": "construct", "id": "c:yard", "name": "Deimos Yard", "r_m": 2.3e7}],
+               "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "places_found", "{r}");
+    let p = r["places"]["places"].as_array().unwrap();
+    let kinds: Vec<&str> = p.iter().map(|x| x["kind"].as_str().unwrap()).collect();
+    for want in [
+        "low_orbit",
+        "sync_orbit",
+        "high_orbit",
+        "l_point",
+        "construct",
+        "ground",
+        "point",
+    ] {
+        assert!(kinds.contains(&want), "{want} missing from {kinds:?}");
+    }
+    assert!(p.iter().all(|x| x["verdict"]["words"]
+        .as_str()
+        .is_some_and(|w| !w.is_empty())));
+    let yard = p.iter().find(|x| x["kind"] == "construct").unwrap();
+    assert_eq!(yard["default_aim"], "dock");
+    // A world it does not know is an error in words.
+    let r = ask(
+        &mut k,
+        json!({"op": "places_for", "ship": "fusion-torch", "from": "Earth", "body": "Vulcan", "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+}

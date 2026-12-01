@@ -22,6 +22,7 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV14 `can_fly`, the verdict the builder's spec asks | done 1 Dec, `packages/TV14.md` | "Build flight planning in the kernel" |
 | TV15 kernel: aim, three dials and named course families on `plan_route` (`computer`) | done 1 Dec, `packages/TV15-kernel.md`; screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
 | TV16 slingshots; TV19 drive kinds | proposed | travel, pack thread |
+| TV20 kernel: op `places_for` (every kind of place at a world with its verdict) | done 1 Dec, `packages/TV20-kernel.md`; picker screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
 | TV17 crew g limits from species and fittings | proposed | manifest thread with travel |
 | TV18 spin gravity for parts, constructs and boom-held pairs | proposed | kernel with the builder thread |
 | TV20 the place picker (note section 8D: op `places_for`, the standard system map in pick mode, the list beside it); TV21 another star as a destination | proposed 1 Dec (section 8D, questions 24 to 28 open); no mock-up needed (Alex, 1 Dec 19:18: "it really is just the standard system maps") | travel with the shell |

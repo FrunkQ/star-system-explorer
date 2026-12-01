@@ -90,6 +90,7 @@ fn ideal() -> NavSystem {
         magnetic_moment_a_m2: None,
         belts: None,
         air: None,
+        day_s: None,
     };
     NavSystem {
         name: "ideal".into(),
