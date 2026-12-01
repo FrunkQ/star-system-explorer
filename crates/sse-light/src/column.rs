@@ -476,17 +476,23 @@ pub fn name_key(s: &str) -> String {
 
 /// The sheet's substance a condensate names, by its id or any of its names.
 pub fn substance_named(sheet: &sse_reference::Reference, condensate: &str) -> Option<String> {
-    let want = name_key(condensate);
+    named_in(sheet, "substances", condensate)
+}
+
+/// The sheet's row, in `table`, that a name means, by its id or any of its
+/// names.
+fn named_in(sheet: &sse_reference::Reference, table: &str, name: &str) -> Option<String> {
+    let want = name_key(name);
     if want.is_empty() {
         return None;
     }
-    let listing = sheet.listing(Some("substances"));
-    let ids = listing.get("substances")?.as_array()?;
+    let listing = sheet.listing(Some(table));
+    let ids = listing.get(table)?.as_array()?;
     for id in ids.iter().filter_map(|v| v.as_str()) {
         if name_key(id) == want {
             return Some(id.to_string());
         }
-        let row = sheet.row("substances", id)?;
+        let row = sheet.row(table, id)?;
         let names = row.get("names").and_then(|n| n.as_object());
         if names.is_some_and(|n| {
             n.values()
@@ -497,6 +503,26 @@ pub fn substance_named(sheet: &sse_reference::Reference, condensate: &str) -> Op
         }
     }
     None
+}
+
+/// A haze's measured or retrieved index from the sheet, when the haze's
+/// kind names a substance or mixture that carries one
+/// (`optical.refractive_index`); `None` when the sheet has no index for it
+/// yet, and the haze is drawn from its colour.
+pub fn haze_optics(
+    sheet: &sse_reference::Reference,
+    kind: &str,
+    radius_m: f64,
+) -> Result<Option<Optics>, String> {
+    if radius_m <= 0.0 {
+        return Ok(None);
+    }
+    let Some(id) =
+        named_in(sheet, "substances", kind).or_else(|| named_in(sheet, "mixtures", kind))
+    else {
+        return Ok(None);
+    };
+    Ok(IndexTable::from_sheet(sheet, &id)?.map(|table| Optics::Index { table, radius_m }))
 }
 
 /// A condensate's optics from the sheet: its measured index for solids

@@ -148,6 +148,7 @@ SOURCES = {
     "mcgaugh2016": ("McGaugh, S. S., Lelli, F. and Schombert, J. M. 2016, Phys. Rev. Lett. 117, 201101: radial acceleration relation in rotationally supported galaxies", "10.1103/PhysRevLett.117.201101", None, "verified"),
     "randall2008": ("Randall, S. W. et al. 2008, ApJ 679, 1173: constraints on the self-interaction cross section of dark matter from the Bullet Cluster", "10.1086/587859", None, "verified"),
     "desi2024": ("DESI Collaboration (Adame, A. G. et al.) 2025, JCAP 02, 021: DESI 2024 VI, cosmological constraints from baryon acoustic oscillations", "10.1088/1475-7516/2025/02/021", None, "verified"),
+    "braude2020": ("Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Icarus 338, 113589: colour and tropospheric cloud structure of Jupiter from MUSE/VLT, retrieving a universal chromophore (table 3, retrieved imaginary index of the chromophore)", None, "https://arxiv.org/abs/1912.00918", "verified"),
     "fudge-register": ("SSE4 fudge register: an authored stand-in kept because no measured value fits (reason in docs/fudges.md)", None, "https://github.com/FrunkQ/star-system-explorer/blob/main/docs/fudges.md", "authored"),
 }
 
@@ -768,6 +769,17 @@ MIXTURES = [
      "recipe": {"h2": 0.86, "he": 0.14}, "by": "volume", "src": "fudge-register", "check": "authored",
      "note": "the weather pack's giant air at 0.0023 kg/mol; the reader's worked-out molar mass replaces it",
      "thermal": {"heat_capacity": val(12000.0, "J kg-1 K-1", NIST, "unverified", note="by mass from hydrogen near 300 K and helium (5193); colder hydrogen holds less")}},
+    # PQ13: the giants' red colouring. Its index is a retrieval from Jupiter's own spectra, not a laboratory
+    # measurement: Carlson et al. 2016 measured the laboratory compound, but its numbers are only in figures.
+    {"id": "chromophore", "names": {"physics": "Jovian red chromophore (photolysed ammonia with acetylene)", "plain": "giant-planet red colouring", "story": "red cloud stain"},
+     "recipe": {}, "by": "mass", "src": "braude2020", "check": "verified",
+     "note": "the red colour-carrier in Jupiter's clouds; its make-up is unknown (Carlson et al. 2016 propose photolysed ammonia reacting with acetylene)",
+     "optical": {"refractive_index": {
+         "lambda_nm": [450.0, 500.0, 550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0],
+         "n": [1.4] * 11,
+         "k": [0.038, 0.024, 0.0154, 0.0098, 0.0069, 0.0075, 0.0072, 0.0057, 0.0088, 0.0079, 0.007],
+         "src": "braude2020",
+         "note": "k: Braude et al. 2020 table 3, the solution for chromophore radius 0.2 um over a cloud of index 1.42 and radius 1 um, the retrieved one nearest the 0.15 to 0.29 um radii the weather pack draws (their chosen universal solution is the 0.05 um one); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"}}},
     # Ship fuels by mass, one per base-nav fuel id ("fuel-" + id). Antimatter has no row: no stored density.
     {"id": "fuel-hydrogen", "names": {"physics": "liquid hydrogen", "plain": "hydrogen fuel", "story": "hydrogen"},
      "recipe": {"h2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},

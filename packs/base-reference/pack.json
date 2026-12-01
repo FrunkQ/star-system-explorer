@@ -15950,6 +15950,64 @@
      }
     },
     {
+     "id": "chromophore",
+     "names": {
+      "physics": "Jovian red chromophore (photolysed ammonia with acetylene)",
+      "plain": "giant-planet red colouring",
+      "story": "red cloud stain"
+     },
+     "recipe": {},
+     "by": "mass",
+     "src": "braude2020",
+     "check": "verified",
+     "note": "the red colour-carrier in Jupiter's clouds; its make-up is unknown (Carlson et al. 2016 propose photolysed ammonia reacting with acetylene)",
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        650.0,
+        700.0,
+        750.0,
+        800.0,
+        850.0,
+        900.0,
+        950.0
+       ],
+       "n": [
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4
+       ],
+       "k": [
+        0.038,
+        0.024,
+        0.0154,
+        0.0098,
+        0.0069,
+        0.0075,
+        0.0072,
+        0.0057,
+        0.0088,
+        0.0079,
+        0.007
+       ],
+       "src": "braude2020",
+       "note": "k: Braude et al. 2020 table 3, the solution for chromophore radius 0.2 um over a cloud of index 1.42 and radius 1 um, the retrieved one nearest the 0.15 to 0.29 um radii the weather pack draws (their chosen universal solution is the 0.05 um one); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"
+      }
+     }
+    },
+    {
      "id": "fuel-hydrogen",
      "names": {
       "physics": "liquid hydrogen",
@@ -20297,6 +20355,12 @@
      "text": "Brandt, J. C. and Chapman, R. D. 2004, Introduction to Comets, 2nd edition, Cambridge University Press: ion tails glow in CO+ near 426 nm and H2O+ near 615 nm",
      "status": "unverified",
      "doi": "10.1017/CBO9781139165327"
+    },
+    {
+     "id": "braude2020",
+     "text": "Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Icarus 338, 113589: colour and tropospheric cloud structure of Jupiter from MUSE/VLT, retrieving a universal chromophore (table 3, retrieved imaginary index of the chromophore)",
+     "status": "verified",
+     "url": "https://arxiv.org/abs/1912.00918"
     },
     {
      "id": "buecker-wagner2006",
