@@ -26,7 +26,13 @@ fn kind<'a>(p: &'a Places, k: &str) -> &'a Place {
 fn mars_has_its_orbits_its_points_and_its_ground() {
     let p = at("Mars", "Earth", &torch(), &[]);
     let low = kind(&p, "low_orbit");
-    assert_eq!(low.verdict.can, "yes", "{}", low.verdict.words);
+    // The trip is the flight computer's pick (a torch's direct burn, fuel-tight).
+    assert_ne!(low.verdict.can, "no", "{}", low.verdict.words);
+    assert!(
+        low.verdict.words.starts_with("reaches Mars in "),
+        "{}",
+        low.verdict.words
+    );
     assert_eq!(low.default_aim, Aim::Hold);
     assert!(
         low.verdict.dose_msv.is_some_and(|d| d > 0.0),
@@ -141,5 +147,35 @@ fn already_at_the_world_a_change_of_orbit_is_priced_and_a_dry_ship_cannot_climb(
             .iter()
             .map(|x| &x.verdict.words)
             .collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn the_place_list_names_the_course_the_computer_recommends() {
+    use crate::computer::{chart, span_words, Dials};
+    use crate::{Endpoint, RouteRequest};
+    let (s, sys) = (settings(), sol());
+    let ship = settings().ships["chemical-transfer"].clone();
+    let p = at("Mars", "Earth", &ship, &[]);
+    let req = RouteRequest {
+        ship: ship.clone(),
+        from: Endpoint::Body("Earth".into()),
+        to: Some(Endpoint::Body("Mars".into())),
+        depart_s: Some(sys.t0_s),
+        window_days: 365.0,
+        prefer: Default::default(),
+        rescue: None,
+        flybys: false,
+    };
+    let o = chart(&s, &sys, &req, Aim::Hold, &Dials::default())
+        .unwrap()
+        .1;
+    let r = &o.courses[o.recommended.expect("a course")];
+    let words = &kind(&p, "low_orbit").verdict.words;
+    assert!(
+        words.contains(&format!("in {} by {}", span_words(r.time_s), r.real_name)),
+        "{words} against {} {}",
+        span_words(r.time_s),
+        r.real_name
     );
 }

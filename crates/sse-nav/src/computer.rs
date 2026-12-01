@@ -781,11 +781,39 @@ pub fn chart(
     aim: Aim,
     dials: &Dials,
 ) -> Result<(RoutePlan, Offer), String> {
-    let to = req
-        .to
+    let (main, crew_idx) = charted(s, sys, req, dials)?;
+    let o = offer(s, sys, req, &main, crew_idx, aim, dials);
+    Ok((main, o))
+}
+
+/// One plan read for several aims (the place picker prices each kind of
+/// arrival on the same courses).
+pub fn chart_aims(
+    s: &NavSettings,
+    sys: &NavSystem,
+    req: &RouteRequest,
+    aims: &[Aim],
+    dials: &Dials,
+) -> Result<(RoutePlan, Vec<Offer>), String> {
+    let (main, crew_idx) = charted(s, sys, req, dials)?;
+    let offers = aims
+        .iter()
+        .map(|&a| offer(s, sys, req, &main, crew_idx, a, dials))
+        .collect();
+    Ok((main, offers))
+}
+
+/// NAV's plan through the dials, and the crew-limit course appended where the
+/// push is past the crew.
+fn charted(
+    s: &NavSettings,
+    sys: &NavSystem,
+    req: &RouteRequest,
+    dials: &Dials,
+) -> Result<(RoutePlan, Option<usize>), String> {
+    req.to
         .as_ref()
         .ok_or("the flight computer needs a destination")?;
-    let t0 = req.depart_s.unwrap_or(sys.t0_s);
     let ship = &req.ship;
     let engine = ship.accel_g.max(0.0);
     let push = match dials.push_g {
@@ -826,6 +854,26 @@ pub fn chart(
     } else {
         None
     };
+    Ok((main, crew_idx))
+}
+
+/// The flight computer's rows for one aim on a charted plan.
+fn offer(
+    s: &NavSettings,
+    sys: &NavSystem,
+    req: &RouteRequest,
+    main: &RoutePlan,
+    crew_idx: Option<usize>,
+    aim: Aim,
+    dials: &Dials,
+) -> Offer {
+    let to = req.to.as_ref().expect("charted checks the destination");
+    let t0 = req.depart_s.unwrap_or(sys.t0_s);
+    let ship = &req.ship;
+    let push = match dials.push_g {
+        Some(p) if p > 0.0 => p.min(ship.accel_g.max(0.0)),
+        _ => ship.accel_g.max(0.0),
+    };
     let cx = Ctx {
         s,
         sys,
@@ -848,24 +896,46 @@ pub fn chart(
             .min_by(|a, b| key(a.1).total_cmp(&key(b.1)).then(a.1.id.cmp(&b.1.id)))
             .map(|(i, _)| i)
     };
-    let hohmann = pick(&|c| c.kind == "hohmann", &|c| c.dv_m_s);
-    let now_arc = pick(&|c| c.kind == "lambert" && c.depart_s <= t0 + same, &|c| {
-        c.dv_m_s
-    });
+    // The cheapest row flies the cheapest real arc on the grid, which meets the
+    // target where it will be; the ideal Hohmann ellipse ends where the target
+    // would be only at the right phase, so it is the fallback when no arc is found.
+    let hohmann = cands
+        .iter()
+        .position(|c| c.id == "lambert-fuel")
+        .filter(|&i| Some(i) != crew_idx)
+        .or_else(|| pick(&|c| c.kind == "hohmann", &|c| c.dv_m_s));
+    let leaves_now = |i: usize| cands[i].depart_s <= t0 + same;
+    let cheapest_now = hohmann.filter(|&h| cands[h].kind == "lambert" && leaves_now(h));
+    // When the cheapest arc already leaves now there is no separate "cheapest now" row.
+    let now_arc = if cheapest_now.is_some() {
+        None
+    } else {
+        pick(&|c| c.kind == "lambert" && c.depart_s <= t0 + same, &|c| {
+            c.dv_m_s
+        })
+    };
+    let now_base = now_arc.or(cheapest_now);
     let fast_arc = pick(&|c| c.kind == "lambert" && c.depart_s <= t0 + same, &|c| {
         c.days
     })
-    .filter(|&i| now_arc.is_some_and(|n| n != i && cands[i].days < cands[n].days * (1.0 - margin)));
-    let later = pick(&|c| c.kind == "lambert" && c.depart_s > t0 + same, &|c| {
-        c.dv_m_s
+    .filter(|&i| {
+        now_base.is_some_and(|n| n != i && cands[i].days < cands[n].days * (1.0 - margin))
     });
+    let later = pick(
+        &|c| {
+            c.kind == "lambert"
+                && c.depart_s > t0 + same
+                && hohmann.is_none_or(|h| cands[h].id != c.id)
+        },
+        &|c| c.dv_m_s,
+    );
     let mut why_no_delay = None;
     let delay = later.filter(|&i| {
         let c = &cands[i];
         if hohmann.is_some_and(|h| (cands[h].depart_s - c.depart_s).abs() <= same) {
             return false;
         }
-        match now_arc {
+        match now_base {
             Some(n) => {
                 let r = &cands[n];
                 c.dv_m_s < r.dv_m_s * (1.0 - margin)
@@ -937,7 +1007,7 @@ pub fn chart(
     if let Some(i) = delay {
         let c = &cands[i];
         let mut r = cx.row("delay", i, c, false);
-        if let Some(n) = now_arc.or(hohmann) {
+        if let Some(n) = now_base.or(hohmann) {
             let rn = &cands[n];
             let sooner = rn.arrive_s - c.arrive_s;
             let fuel = c.dv_m_s / rn.dv_m_s.max(1e-9);
@@ -959,8 +1029,8 @@ pub fn chart(
         }
         rows.push(r);
     }
-    let now_needs = kick_needs.or_else(|| {
-        (hohmann.is_some() || later.is_some())
+    let now_needs = kick_needs.filter(|_| cheapest_now.is_none()).or_else(|| {
+        (cheapest_now.is_none() && (hohmann.is_some() || later.is_some()))
             .then(|| "no coast leaving now was found within this ship's fuel".to_string())
     });
     add(&mut rows, "cheapest_now", now_arc, now_needs, false);
@@ -1093,20 +1163,17 @@ pub fn chart(
         )
     };
     let (marks, max_g, off) = push_marks(ship);
-    Ok((
-        main,
-        Offer {
-            aim,
-            dials: dials.clone(),
-            courses: rows,
-            recommended,
-            decided_by,
-            push_marks: marks,
-            push_max_g: max_g,
-            off_slider: off,
-            why_no_delay,
-        },
-    ))
+    Offer {
+        aim,
+        dials: dials.clone(),
+        courses: rows,
+        recommended,
+        decided_by,
+        push_marks: marks,
+        push_max_g: max_g,
+        off_slider: off,
+        why_no_delay,
+    }
 }
 
 #[cfg(test)]
