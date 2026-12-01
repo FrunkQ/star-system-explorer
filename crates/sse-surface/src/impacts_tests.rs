@@ -28,6 +28,7 @@ fn run_with(
         water: &w,
         pressure_bar: b.pressure_bar,
         plates: Some(&plates),
+        ground: None,
     };
     impacts(s, &e, &seed, &inp, b.age_gyr)
 }
@@ -246,10 +247,13 @@ fn small_craters_resolve_per_cell_and_respect_the_air() {
     let (lo, hi) = field.band(f.listed_d_km, 6);
     let n = field.band_cells(hi);
     let mut total = 0usize;
-    for i in 0..n.min(20) {
-        let c = field.cell_craters(f.listed_d_km, 6, 2, i, 0);
-        assert!(c.iter().all(|x| x.d_km >= lo && x.d_km < hi));
-        total += c.len();
+    // Rows across the face (a lava plain may have buried any one of them).
+    for j in [0, n / 3, 2 * n / 3] {
+        for i in 0..n.min(20) {
+            let c = field.cell_craters(f.listed_d_km, 6, 2, i, j);
+            assert!(c.iter().all(|x| x.d_km >= lo && x.d_km < hi));
+            total += c.len();
+        }
     }
     assert!(total > 0);
     // Venus's thick air stops anything under about 3 km.
@@ -297,14 +301,17 @@ fn cratered_atlas(name: &str, samples: u32) -> crate::atlas::Atlas {
     let seed = Seed::from_text("sse4-impacts-tests");
     let w = WaterHistory::steady(b.oceans, b.pressure_bar, b.age_gyr);
     let plates = crate::plates::history(&s, &e, &seed, b.age_gyr);
+    let a = crate::atlas::Atlas::new(&s, &e, &seed, b.age_gyr, vec![]);
+    let flood = |d: [f64; 3], km: f64| a.flood_ground(d, km);
     let inp = ImpactInputs {
         history: &ImpactHistory::lunar(),
         water: &w,
         pressure_bar: b.pressure_bar,
         plates: Some(&plates),
+        ground: Some(crate::impacts::FloodGround(&flood)),
     };
     let (f, field) = impacts(&s, &e, &seed, &inp, b.age_gyr).unwrap();
-    crate::atlas::Atlas::new(&s, &e, &seed, b.age_gyr, vec![]).with_impacts(f, field)
+    a.with_impacts(f, field)
 }
 
 #[test]
@@ -450,4 +457,53 @@ fn cold_ice_lids_keep_their_craters_and_young_shells_lose_them() {
         "Triton kept {}",
         tr.craters.len()
     );
+}
+
+/// PQ7: lava plains follow the ground. On level ground every flood is the
+/// disc of its unit's area; on a real world's ground the same rule gives
+/// edges with bays and headlands, each flood still covering π r².
+#[test]
+fn lava_plains_follow_the_ground() {
+    let s = settings();
+    let v = &s.impacts.volcanism;
+    // Level ground: a disc.
+    let flat = crate::impacts::flood_reach(v, [0.0, 0.0, 1.0], 200.0, 1737.0, &|_, _| 0.0);
+    assert!(flat.iter().all(|x| (x - 200.0).abs() < 0.5), "{flat:?}");
+    for name in ["Moon", "Mercury", "Mars"] {
+        let a = cratered_atlas(name, 32);
+        let f = a.features().unwrap();
+        assert!(!f.plains.is_empty(), "{name}: no plains");
+        let mut cvs = vec![];
+        for p in &f.plains {
+            let n = p.reach_km.len() as f64;
+            let area: f64 = p.reach_km.iter().map(|x| x * x).sum::<f64>() * sse_core::math::PI / n;
+            let want = sse_core::math::PI * p.radius_km * p.radius_km;
+            assert!(
+                (area / want - 1.0).abs() < 1e-6,
+                "{name} {}: area {area} against {want}",
+                p.id
+            );
+            let mean = p.reach_km.iter().sum::<f64>() / n;
+            let var = p
+                .reach_km
+                .iter()
+                .map(|x| (x - mean) * (x - mean))
+                .sum::<f64>()
+                / n;
+            cvs.push(sse_core::math::sqrt(var) / mean.max(1e-9));
+        }
+        cvs.sort_by(f64::total_cmp);
+        let median = cvs[cvs.len() / 2];
+        eprintln!(
+            "{name}: {} plains, reach spread median {:.2}, least {:.2}",
+            cvs.len(),
+            median,
+            cvs[0]
+        );
+        // A disc has none; the old discs fail this.
+        assert!(
+            median > 0.15,
+            "{name}: floods still nearly round ({median:.2})"
+        );
+    }
 }

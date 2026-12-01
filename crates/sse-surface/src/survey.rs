@@ -211,11 +211,13 @@ fn chain(
     let w = wear_world(s, &e, seed, &h, &water, &climate, body.magma_end_myr);
     let atlas = Atlas::from_worn(s, &e, seed, &h, &w, vec![]);
     let hist = ImpactHistory::lunar();
+    let flood = |d: [f64; 3], km: f64| atlas.flood_ground(d, km);
     let ii = ImpactInputs {
         history: &hist,
         water: &water,
         pressure_bar: body.pressure_bar,
         plates: Some(&h),
+        ground: Some(crate::impacts::FloodGround(&flood)),
     };
     let (mut feat, field) = impacts(s, &e, seed, &ii, epoch_gyr)?;
     let tubes = {

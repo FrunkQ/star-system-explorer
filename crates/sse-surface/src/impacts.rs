@@ -65,6 +65,18 @@ pub struct VolcanismSettings {
     /// Craters smaller than this are buried by a plains unit; larger ones
     /// keep a flooded rim.
     pub bury_d_km: f64,
+    /// PQ7: mean thickness of a plains unit, metres. The flood's surface is a
+    /// paraboloid from the vent, twice this deep there on level ground and
+    /// thinning to nothing at its edge, so the edge is where the ground rises
+    /// through that surface.
+    pub plains_thickness_m: f64,
+    /// PQ7: bearings the flood is followed along from its vent.
+    pub flood_rays: u32,
+    /// PQ7: ground samples per unit radius along each bearing (the flood's
+    /// ground keeps relief down to two samples' wavelength).
+    pub flood_steps_per_radius: u32,
+    /// PQ7: farthest a flood may run from its vent, in unit radii.
+    pub flood_reach_max: f64,
     pub shields_per_gyr: f64,
     /// Regimes that build long-lived shields over fixed sources, and the
     /// smallest world that does (smaller ones vent as plains only).
@@ -241,9 +253,185 @@ pub struct Crater {
 pub struct Plains {
     pub id: String,
     pub dir: [f64; 3],
+    /// Radius of a disc of the same area, km (the flood covers π r²).
     pub radius_km: f64,
     pub formed_myr: f64,
     pub cause: String,
+    /// PQ7: how far the lava ran from the vent along each bearing, km, the
+    /// bearings evenly spaced from the vent's east (`vent_frame`). Empty: a
+    /// disc of `radius_km` (records made before PQ7).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reach_km: Vec<f64>,
+}
+
+/// Two unit directions along the sphere at `c`: east-ish and north-ish, the
+/// frame a plain's bearings are measured in.
+pub fn vent_frame(c: [f64; 3]) -> ([f64; 3], [f64; 3]) {
+    let r = if c[2].abs() < 0.9 {
+        [0.0, 0.0, 1.0]
+    } else {
+        [1.0, 0.0, 0.0]
+    };
+    let e = [
+        r[1] * c[2] - r[2] * c[1],
+        r[2] * c[0] - r[0] * c[2],
+        r[0] * c[1] - r[1] * c[0],
+    ];
+    let el = m::sqrt(dot(e, e)).max(1e-12);
+    let e = [e[0] / el, e[1] / el, e[2] / el];
+    let n = [
+        c[1] * e[2] - c[2] * e[1],
+        c[2] * e[0] - c[0] * e[2],
+        c[0] * e[1] - c[1] * e[0],
+    ];
+    (e, n)
+}
+
+/// The direction `ang` radians from `c` along bearing `az` (radians from the
+/// frame's east towards its north).
+pub fn along(c: [f64; 3], frame: ([f64; 3], [f64; 3]), ang: f64, az: f64) -> [f64; 3] {
+    let (e, n) = frame;
+    let (ca, sa, cz, sz) = (m::cos(ang), m::sin(ang), m::cos(az), m::sin(az));
+    [
+        c[0] * ca + sa * (cz * e[0] + sz * n[0]),
+        c[1] * ca + sa * (cz * e[1] + sz * n[1]),
+        c[2] * ca + sa * (cz * e[2] + sz * n[2]),
+    ]
+}
+
+impl Plains {
+    /// Farthest the flood reached on any bearing, km.
+    pub fn max_reach_km(&self) -> f64 {
+        self.reach_km.iter().fold(
+            if self.reach_km.is_empty() {
+                self.radius_km
+            } else {
+                0.0
+            },
+            |a, x| a.max(*x),
+        )
+    }
+
+    /// Whether the flood covers the direction `v` on a world `world_km` in
+    /// radius: inside its reach on that bearing (linear between bearings).
+    pub fn covers(&self, v: [f64; 3], world_km: f64) -> bool {
+        let dist = m::acos(dot(self.dir, v).clamp(-1.0, 1.0)) * world_km;
+        if dist > self.max_reach_km() {
+            return false;
+        }
+        let n = self.reach_km.len();
+        if n == 0 {
+            return dist < self.radius_km;
+        }
+        let (e, nn) = vent_frame(self.dir);
+        let mut az = m::atan2(dot(v, nn), dot(v, e));
+        if az < 0.0 {
+            az += 2.0 * m::PI;
+        }
+        let f = az / (2.0 * m::PI) * n as f64;
+        let i = (f as usize).min(n - 1);
+        let t = f - i as f64;
+        let r = self.reach_km[i] * (1.0 - t) + self.reach_km[(i + 1) % n] * t;
+        dist < r
+    }
+}
+
+/// The ground a flood spreads over: height in metres at a direction, keeping
+/// relief at wavelengths of at least the given km (the atlas's own heights,
+/// `Atlas::flood_ground`).
+#[derive(Clone, Copy)]
+pub struct FloodGround<'a>(pub &'a dyn Fn([f64; 3], f64) -> f64);
+
+impl std::fmt::Debug for FloodGround<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FloodGround")
+    }
+}
+
+/// PQ7: where a plains unit's lava ran. The flood's surface is a paraboloid
+/// from the vent, `level − 2 T x²` (x the distance in unit radii, T the mean
+/// thickness), and along each bearing the lava runs out until the ground
+/// rises through it. The level is found so the flood covers π r², the area the
+/// eruption budget gave the unit. On level ground this is the disc of radius
+/// r; on real ground the edge follows the contours, with bays where valleys
+/// lead away and headlands where ridges come in. Returns the reach per
+/// bearing, km.
+pub fn flood_reach(
+    v: &VolcanismSettings,
+    dir: [f64; 3],
+    r_km: f64,
+    world_km: f64,
+    ground: &dyn Fn([f64; 3], f64) -> f64,
+) -> Vec<f64> {
+    let rays = v.flood_rays.max(3) as usize;
+    let per = v.flood_steps_per_radius.max(1) as f64;
+    let xmax = v.flood_reach_max.max(1.0);
+    let steps = m::ceil(xmax * per) as usize;
+    let lambda_km = 2.0 * r_km / per;
+    let frame = vent_frame(dir);
+    let h = |d: [f64; 3]| ground(d, lambda_km);
+    let g0 = h(dir);
+    // Ground along each bearing, at x = k / per (k = 1..=steps).
+    let mut prof = vec![0.0; rays * steps];
+    let mut top = g0;
+    for i in 0..rays {
+        let az = 2.0 * m::PI * i as f64 / rays as f64;
+        for k in 0..steps {
+            let x = (k + 1) as f64 / per;
+            let g = h(along(dir, frame, x * r_km / world_km, az));
+            prof[i * steps + k] = g;
+            top = top.max(g);
+        }
+    }
+    let sag = 2.0 * v.plains_thickness_m.max(1e-3);
+    let reach = |level: f64| -> Vec<f64> {
+        (0..rays)
+            .map(|i| {
+                if g0 >= level {
+                    return 0.0;
+                }
+                let (mut x0, mut d0) = (0.0, g0 - level);
+                for k in 0..steps {
+                    let x1 = (k + 1) as f64 / per;
+                    let d1 = prof[i * steps + k] - (level - sag * x1 * x1);
+                    if d1 >= 0.0 {
+                        return x0 + (x1 - x0) * (-d0) / (d1 - d0).max(1e-12);
+                    }
+                    (x0, d0) = (x1, d1);
+                }
+                xmax
+            })
+            .collect()
+    };
+    let area = |xs: &[f64]| xs.iter().map(|x| x * x).sum::<f64>() * m::PI / rays as f64;
+    // Area in unit-radius squares: the target is π.
+    let (mut lo, mut hi) = (g0, top + sag * xmax * xmax);
+    for _ in 0..60 {
+        let mid = 0.5 * (lo + hi);
+        if area(&reach(mid)) < m::PI {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    // A ray jumps where the lava overtops a ridge: take whichever side of
+    // the jump comes nearer the unit's area.
+    let (rl, rh) = (reach(lo), reach(hi));
+    let best = if m::PI - area(&rl) <= area(&rh) - m::PI {
+        rl
+    } else {
+        rh
+    };
+    // The outline keeps only what at least two bearings see: a lone ray down
+    // a valley narrower than the bearings' spacing, or a lone ridge between
+    // two that ran on, is below what the rays resolve (median of three).
+    (0..rays)
+        .map(|i| {
+            let (a, b, c) = (best[(i + rays - 1) % rays], best[i], best[(i + 1) % rays]);
+            let med = a.max(b).min(c).max(a.min(b));
+            m::round(med * r_km * 1000.0) / 1000.0
+        })
+        .collect()
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -605,8 +793,7 @@ impl CraterField {
         }
         let mut flooded = None;
         for p in &self.plains {
-            let ang = m::acos(dot(p.dir, v).clamp(-1.0, 1.0));
-            if p.formed_myr > t && ang * self.radius_km < p.radius_km {
+            if p.formed_myr > t && p.covers(v, self.radius_km) {
                 if d_km < self.s.volcanism.bury_d_km {
                     return Err("buried by lava plains");
                 }
@@ -864,6 +1051,9 @@ pub struct ImpactInputs<'a> {
     pub pressure_bar: f64,
     /// Plate crust ages on plate worlds.
     pub plates: Option<&'a PlateHistory>,
+    /// PQ7: the ground lava floods over (None: level ground, so every flood
+    /// is a disc).
+    pub ground: Option<FloodGround<'a>>,
 }
 
 /// Impacts and volcanism up to `epoch_gyr` (Gyr since the world formed).
@@ -986,29 +1176,80 @@ pub fn impacts(
     if !holds {
         return Ok((f, field));
     }
-    // Volcanism first: plains bury the craters older than them.
+    // Volcanism first: where and when plains erupted.
     if is.mechanisms.volcanism == "heat-flow-plains" {
         volcanism(&mut field, &mut f, env);
     }
-    field.plains = f.plains.clone();
     let lam = area_km2 * field.n_kept(listed);
     f.expected_listed = lam;
     let base: u64 = 1 << 60;
     let n = poisson(&field.d, base, lam);
     let dmax = (is.max_d_frac * radius_km).max(listed * 1.0001);
-    for j in 0..n {
+    let draw = |fd: &CraterField, j: u64| {
         let k = |x: u64| base + 16 * (j + 1) + x;
-        let dk = field.size(listed, dmax, field.d.unit(k(0)));
-        let t = field.date(dk, field.d.unit(k(1)));
-        let v = unit_dir(&field.d, k(2));
-        match field.crater(
-            format!("crater:{j}"),
+        let dk = fd.size(listed, dmax, fd.d.unit(k(0)));
+        let t = fd.date(dk, fd.d.unit(k(1)));
+        (
             dk,
             t,
-            v,
-            field.d.unit(k(5)),
-            field.d.unit(k(6)),
-        ) {
+            unit_dir(&fd.d, k(2)),
+            fd.d.unit(k(5)),
+            fd.d.unit(k(6)),
+        )
+    };
+    // PQ7: each flood, oldest first, spreads over the ground as it was then:
+    // the world's ground and the listed craters already there and not yet
+    // buried, so lava ponds in old basins. Craters are drawn the same way
+    // again below for their final fate.
+    if !f.plains.is_empty() {
+        let mut standing: Vec<Crater> = (0..n)
+            .filter_map(|j| {
+                let (dk, t, v, ua, ur) = draw(&field, j);
+                field.crater(String::new(), dk, t, v, ua, ur).ok()
+            })
+            .collect();
+        let mut order: Vec<usize> = (0..f.plains.len()).collect();
+        order.sort_by(|a, b| f.plains[*a].formed_myr.total_cmp(&f.plains[*b].formed_myr));
+        let reach_max = is.volcanism.flood_reach_max.max(1.0);
+        for i in order {
+            let (dir, r, when) = (
+                f.plains[i].dir,
+                f.plains[i].radius_km,
+                f.plains[i].formed_myr,
+            );
+            let near: Vec<&Crater> = standing
+                .iter()
+                .filter(|c| {
+                    c.formed_myr < when
+                        && m::acos(dot(c.dir, dir).clamp(-1.0, 1.0)) * radius_km
+                            <= reach_max * r + 1.1 * c.d_km
+                })
+                .collect();
+            let ground = |d: [f64; 3], km: f64| {
+                inputs.ground.map_or(0.0, |g| (g.0)(d, km))
+                    + near
+                        .iter()
+                        .map(|c| crater_height(c, d, radius_km))
+                        .sum::<f64>()
+            };
+            let reach = flood_reach(&is.volcanism, dir, r, radius_km, &ground);
+            // The flood covers what the ground let it (a basin overtopped
+            // fills whole): the unit's radius is now that area's.
+            let nr = reach.len().max(1) as f64;
+            f.plains[i].radius_km = m::sqrt(reach.iter().map(|x| x * x).sum::<f64>() / nr);
+            f.plains[i].reach_km = reach;
+            let p = &f.plains[i];
+            standing.retain(|c| {
+                !(c.formed_myr < when
+                    && c.d_km < is.volcanism.bury_d_km
+                    && p.covers(c.dir, radius_km))
+            });
+        }
+    }
+    field.plains = f.plains.clone();
+    for j in 0..n {
+        let (dk, t, v, ua, ur) = draw(&field, j);
+        match field.crater(format!("crater:{j}"), dk, t, v, ua, ur) {
             Ok(c) => f.craters.push(c),
             Err(why) => *f.erased.entry(why.into()).or_insert(0) += 1,
         }
@@ -1045,13 +1286,15 @@ fn volcanism(field: &mut CraterField, f: &mut Features, env: &SurfaceEnvelope) {
                 let kk = |x: u64| base + (1 << 40) + 64 * (32 * step + u) + x;
                 let r = lo * m::pow(hi / lo, field.d.unit(kk(0))) * field.radius_km;
                 let when = t + (t1 - t) * field.d.unit(kk(1));
+                let dir = unit_dir(&field.d, kk(2));
                 f.plains.push(Plains {
                     id: format!("plains:{}", f.plains.len()),
-                    dir: unit_dir(&field.d, kk(2)),
+                    dir,
+                    reach_km: vec![],
                     radius_km: r,
                     formed_myr: when,
                     cause: format!(
-                        "Lava plains {:.2} Gyr ago: heat flow {:.3} W/m² under a {} let melt reach the surface (it needs more than {:.3} W/m²).",
+                        "Lava plains {:.2} Gyr ago: heat flow {:.3} W/m² under a {} let melt reach the surface (it needs more than {:.3} W/m²). The lava ponded in the low ground round its vent, so its edge follows the land's contours.",
                         (field.epoch - when) / 1000.0,
                         q,
                         env.regime_label_of(&regime),
@@ -1125,7 +1368,7 @@ impl Features {
             }
         }
         for p in &self.plains {
-            if dist(p.dir) <= p.radius_km {
+            if p.covers(v, radius_km) {
                 out.push((p.formed_myr, format!("{}: {}", p.id, p.cause)));
             }
         }
