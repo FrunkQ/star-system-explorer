@@ -682,6 +682,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("gas.king_factor", "King correction factor for scattering by non-spherical molecules (1 for spheres)"),
     ("gas.rayleigh_cross_section", "Rayleigh scattering cross-section per molecule"),
     ("atmosphere.mean_molecular_mass", "mean mass of one air molecule"),
+    ("air.height", "height above an air's reference level, such as a giant's 1 bar level (m)"),
+    ("air.reference_pressure", "pressure at an air's reference level, where heights are counted from (Pa)"),
     ("atmosphere.rayleigh_optical_depth", "Rayleigh optical depth of the whole air column, looking straight up"),
     ("atmosphere.number_density", "molecules per cubic metre of air"),
     ("atmosphere.rayleigh_scattering_coefficient", "Rayleigh scattering per metre of path"),

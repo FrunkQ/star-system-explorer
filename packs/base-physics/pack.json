@@ -1621,6 +1621,34 @@
     ],
     "quantity_kinds": [
       {
+        "description": "height above an air's reference level, such as a giant's 1 bar level (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.height",
+        "range": null
+      },
+      {
+        "description": "pressure at an air's reference level, where heights are counted from (Pa)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.reference_pressure",
+        "range": null
+      },
+      {
         "description": "carbon atoms per helium atom at the surface",
         "dim": [
           0,
