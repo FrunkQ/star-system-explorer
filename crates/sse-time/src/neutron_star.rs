@@ -316,6 +316,45 @@ impl Spinner {
     }
 }
 
+/// A neutron star's birth from its seed: spin period and field (born a
+/// magnetar or not, F-NS1 and F-NS3), radius and moment of inertia. Returns
+/// the star, whether it was born a magnetar, and its compactness. Also used
+/// by the pair's feed (B3d) for a neutron star a companion spins up.
+pub fn birth(
+    at: &Address,
+    seed: &Seed,
+    mass_msun: f64,
+    s: &NeutronStarSettings,
+) -> Result<(Spinner, bool, f64), String> {
+    let d = Draws::new(
+        *seed,
+        at.clone(),
+        Stream::new(BIRTH_STREAM).expect("a valid stream"),
+    );
+    let p0 =
+        (s.birth_period_s[0] + s.birth_period_s[1] * d.normal(0)).max(s.shortest_birth_period_s);
+    // Born a magnetar or not (F-NS3); the field from the matching spread.
+    let magnetar_birth = d.unit(2) < s.magnetar_share;
+    let log_b = if magnetar_birth {
+        s.magnetar_log_field_t[0] + s.magnetar_log_field_t[1] * d.normal(3)
+    } else {
+        s.log_field_t[0] + s.log_field_t[1] * d.normal(1)
+    };
+    let field = m::exp(m::ln(10.0) * log_b);
+    let r = s.radius_m;
+    let ib = block("sse.remnant.neutron_star_inertia", &[mass_msun * M_SUN, r])?;
+    Ok((
+        Spinner {
+            p0,
+            field,
+            r,
+            inertia: ib[0],
+        },
+        magnetar_birth,
+        ib[1],
+    ))
+}
+
 /// Read a neutron star's spin at its ages.
 pub fn read(
     input: &NeutronStarIn,
@@ -341,31 +380,8 @@ pub fn read(
         .address
         .parse()
         .map_err(|e| format!("address: {e:?}"))?;
-    let d = Draws::new(
-        *seed,
-        at.clone(),
-        Stream::new(BIRTH_STREAM).expect("a valid stream"),
-    );
-    let p0 =
-        (s.birth_period_s[0] + s.birth_period_s[1] * d.normal(0)).max(s.shortest_birth_period_s);
-    // Born a magnetar or not (F-NS3); the field from the matching spread.
-    let magnetar_birth = d.unit(2) < s.magnetar_share;
-    let log_b = if magnetar_birth {
-        s.magnetar_log_field_t[0] + s.magnetar_log_field_t[1] * d.normal(3)
-    } else {
-        s.log_field_t[0] + s.log_field_t[1] * d.normal(1)
-    };
-    let field = m::exp(m::ln(10.0) * log_b);
-    let mass = line.remnant_mass * M_SUN;
-    let r = s.radius_m;
-    let ib = block("sse.remnant.neutron_star_inertia", &[mass, r])?;
-    let (inertia, beta) = (ib[0], ib[1]);
-    let star = Spinner {
-        p0,
-        field,
-        r,
-        inertia,
-    };
+    let (star, magnetar_birth, beta) = birth(&at, seed, line.remnant_mass, s)?;
+    let (p0, field, r, inertia) = (star.p0, star.field, star.r, star.inertia);
     let mut rows = Vec::with_capacity(input.ages_myr.len());
     for &age in &input.ages_myr {
         if age < line.t_end {

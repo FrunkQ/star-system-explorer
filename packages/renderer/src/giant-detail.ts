@@ -591,7 +591,9 @@ export async function readGiantDetail(k: DetailReader, system: string, body: str
   const asks = patchesFor(systems, radius_m ?? 7e7, width);
   const patches: FieldPatch[] = [];
   for (const p of asks) {
-    const r = await k.weather({ want: "patch", ...ask, lat: p.lat, lon: p.lon, half_km: p.half_km, n: p.n });
+    // Each cell's colour from above (P2); a kernel that cannot give it is asked again without.
+    let r = await k.weather({ want: "patch", ...ask, lat: p.lat, lon: p.lon, half_km: p.half_km, n: p.n, colour: true });
+    if (!r.ok) r = await k.weather({ want: "patch", ...ask, lat: p.lat, lon: p.lon, half_km: p.half_km, n: p.n });
     if (r.ok) patches.push(r.data as FieldPatch);
     radius_m ??= patches[0] ? radiusFromPatch(patches[0]) : null;
   }

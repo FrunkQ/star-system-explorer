@@ -324,6 +324,189 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "body.tidal_shape",
+        "id": "sse.base.body-tidal-shape",
+        "inputs": [
+          {
+            "kind": "body.mass",
+            "name": "mass"
+          },
+          {
+            "kind": "body.radius",
+            "name": "radius"
+          },
+          {
+            "kind": "model.moment_of_inertia_factor",
+            "name": "inertia_factor"
+          },
+          {
+            "kind": "orbit.host_mass",
+            "name": "host_mass"
+          },
+          {
+            "kind": "orbit.semi_major_axis",
+            "name": "semi_major_axis"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.shape.spin_and_pull",
+            "id": "pull"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "pull.long_radius",
+            "kind": "shape.long_radius"
+          },
+          {
+            "from": "pull.middle_radius",
+            "kind": "shape.middle_radius"
+          },
+          {
+            "from": "pull.polar_radius",
+            "kind": "shape.short_radius"
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "shape.long_radius": {
+                "tol": 1.5,
+                "unit": "km",
+                "value": 1829.4
+              },
+              "shape.short_radius": {
+                "tol": 1.5,
+                "unit": "km",
+                "value": 1815.7
+              }
+            },
+            "inputs": {
+              "host_mass": {
+                "unit": "kg",
+                "value": 1.89813e+27
+              },
+              "inertia_factor": {
+                "unit": "one",
+                "value": 0.37685
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 8.9319e+22
+              },
+              "radius": {
+                "unit": "km",
+                "value": 1821.6
+              },
+              "semi_major_axis": {
+                "unit": "km",
+                "value": 421700
+              }
+            },
+            "name": "Io (Thomas et al. 1998, Galileo: 1829.4 by 1819.4 by 1815.7 km; C 0.37685, Anderson et al. 2001)"
+          },
+          {
+            "expect": {
+              "shape.long_radius": {
+                "tol": 2.0,
+                "unit": "km",
+                "value": 256.6
+              },
+              "shape.short_radius": {
+                "tol": 2.0,
+                "unit": "km",
+                "value": 248.3
+              }
+            },
+            "inputs": {
+              "host_mass": {
+                "unit": "kg",
+                "value": 5.6834e+26
+              },
+              "inertia_factor": {
+                "unit": "one",
+                "value": 0.335
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 1.08022e+20
+              },
+              "radius": {
+                "unit": "km",
+                "value": 252.1
+              },
+              "semi_major_axis": {
+                "unit": "km",
+                "value": 237948
+              }
+            },
+            "name": "Enceladus (Thomas et al. 2016, Cassini: 256.6 by 251.4 by 248.3 km; C 0.335, Iess et al. 2014)"
+          },
+          {
+            "expect": {
+              "shape.long_radius": {
+                "tol": 3.0,
+                "unit": "km",
+                "value": 207.8
+              },
+              "shape.short_radius": {
+                "tol": 3.0,
+                "unit": "km",
+                "value": 190.6
+              }
+            },
+            "inputs": {
+              "host_mass": {
+                "unit": "kg",
+                "value": 5.6834e+26
+              },
+              "inertia_factor": {
+                "unit": "one",
+                "value": 0.3
+              },
+              "mass": {
+                "unit": "kg",
+                "value": 3.7493e+19
+              },
+              "radius": {
+                "unit": "km",
+                "value": 198.2
+              },
+              "semi_major_axis": {
+                "unit": "km",
+                "value": 185539
+              }
+            },
+            "name": "Mimas (Thomas 2010, Cassini: 207.8 by 196.7 by 190.6 km; C 0.30, a Mimas of uniform ice and rock would be 0.40)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.mass",
+            "to": "pull.mass"
+          },
+          {
+            "from": "in.radius",
+            "to": "pull.mean_radius"
+          },
+          {
+            "from": "in.inertia_factor",
+            "to": "pull.inertia_factor"
+          },
+          {
+            "from": "in.host_mass",
+            "to": "pull.host_mass"
+          },
+          {
+            "from": "in.semi_major_axis",
+            "to": "pull.semi_major_axis"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "moon.tides",
         "id": "sse.base.moon-tides",
         "inputs": [
@@ -1620,6 +1803,34 @@
       }
     ],
     "quantity_kinds": [
+      {
+        "description": "height above an air's reference level, such as a giant's 1 bar level (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.height",
+        "range": null
+      },
+      {
+        "description": "pressure at an air's reference level, where heights are counted from (Pa)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.reference_pressure",
+        "range": null
+      },
       {
         "description": "carbon atoms per helium atom at the surface",
         "dim": [
@@ -9227,6 +9438,20 @@
         "range": null
       },
       {
+        "description": "gas a neutron star has swallowed from a companion",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.accreted_mass",
+        "range": null
+      },
+      {
         "description": "time since a remnant was born",
         "dim": [
           0,
@@ -9322,6 +9547,20 @@
           0
         ],
         "id": "remnant.death_margin",
+        "range": null
+      },
+      {
+        "description": "the spin period gas falling onto a neutron star pushes it towards",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.equilibrium_period",
         "range": null
       },
       {
@@ -9448,6 +9687,20 @@
           0
         ],
         "id": "remnant.light_cylinder",
+        "range": null
+      },
+      {
+        "description": "where a neutron star's field stops the gas falling onto it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.magnetospheric_radius",
         "range": null
       },
       {
@@ -9703,6 +9956,34 @@
         "range": null
       },
       {
+        "description": "radius toward what a moon circles, its longest",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shape.long_radius",
+        "range": null
+      },
+      {
+        "description": "radius along a moon's orbit",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shape.middle_radius",
+        "range": null
+      },
+      {
         "description": "radius at the poles",
         "dim": [
           1,
@@ -9714,6 +9995,20 @@
           0
         ],
         "id": "shape.polar_radius",
+        "range": null
+      },
+      {
+        "description": "radius at a moon's poles, its shortest",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shape.short_radius",
         "range": null
       },
       {
