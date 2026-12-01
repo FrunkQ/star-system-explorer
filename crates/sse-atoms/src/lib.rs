@@ -868,6 +868,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("weather.deep_mole_fraction", "a condensing gas's share of the air below its cloud, by molecules"),
     ("weather.deck_scale_heights", "a cloud deck's thickness in pressure scale heights"),
     ("weather.overturn_rate", "how fast air rising and sinking through a cloud deck replaces it (s⁻¹)"),
+    // P1: giants' cloud decks from their gas mix (formulas/weather.json).
+    ("atmosphere.skin_temperature", "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)"),
+    ("atmosphere.kappa", "the air's gas constant over its heat capacity, R / c_p: how fast rising air cools"),
+    ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
+    ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),
+    ("weather.condensed_column", "mass of cloud held above each square metre (kg/m²)"),
     ("material.latent_heat", "heat given out when a kilogram of a substance condenses (J/kg)"),
     ("weather.tear_time", "how long a torn eddy lasts: one shear time, 0 when it holds (s)"),
     ("model.moment_of_inertia_factor", "moment of inertia over M R² (0.4 uniform, lower when mass sinks to the centre)"),

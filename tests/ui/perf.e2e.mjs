@@ -88,9 +88,9 @@ try {
     await gm.reload();
     await card(gm).waitFor();
     await gm.waitForSelector('[data-perf] [data-chunk="startup"]', { timeout: 30000 });
-    // The first chart is stamped after the universe opens and its scene is worked out, so it can land a moment after
-    // the start-up line first shows: wait for it, then read it.
-    await gm.waitForFunction(() => /Start-up: .*first chart/.test(document.querySelector("[data-perf]")?.textContent ?? ""), null, { timeout: 30000 }).catch(() => undefined);
+    // The start-up row shows as soon as the first start-up call is stamped; the first chart is stamped a few calls
+    // later (App.svelte), so wait for it rather than reading the card the moment the row appears.
+    await gm.waitForFunction(() => /Start-up: .*first chart/.test(document.querySelector("[data-perf]")?.textContent ?? ""), null, { timeout: 30000 }).catch(() => {});
     assert.match(await card(gm).innerText(), /Start-up: .*first chart/);
 
     if (vp === "desk") {

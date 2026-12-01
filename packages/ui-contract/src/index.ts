@@ -233,8 +233,8 @@ export * from "./namescarried.ts";
 export * from "./rollrecords.ts";
 export { reachIt, resolveWith, resultFrom, surfaceKelvin } from "./reach.ts";
 export type { ReachAsk, Reached } from "./reach.ts";
-export { airKindEdits, airKinds, airMix, formulaOf, gasesToAdd, gasNames, mixEdits, MIX_FIELD, retrade, substanceNames, TRACE } from "./air.ts";
-export type { AirKind, MixGas } from "./air.ts";
+export { airClip, airKindEdits, airKinds, airLevels, airMix, airNeeds, condensesBelow, emissionK, formulaOf, gasesToAdd, gasNames, isGasPhase, mixEdits, MIX_FIELD, needWords, ONE_BAR_PA, pasteEdits, readAirClip, retrade, substanceNames, TOP_PA, TRACE } from "./air.ts";
+export type { AirClip, AirKind, AirLevel, AirNeed, AirPlace, MixGas, PhaseOf } from "./air.ts";
 export { readSheet, readTable, sheetRows, spreadPaste } from "./sheet-entry.ts";
 export type { SheetBody, SheetRead, SheetRow, TableRead } from "./sheet-entry.ts";
 export { COULD_BE, couldBeNow, recipeFor } from "./could-be.ts";
@@ -264,3 +264,5 @@ export { clips, eraOf, flownBy, PART_USES, paletteByEra, paletteByUse, partWarni
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
 export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
 export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";
+export * from "./framing.ts";
+export * from "./trail.ts";

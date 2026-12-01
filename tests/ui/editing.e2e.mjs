@@ -303,6 +303,33 @@ try {
       await air.locator("[data-add-gas]").selectOption("ch4");
       await gm.waitForFunction(() => /1,000 ppm|0\.1%/.test(document.querySelector('[data-air-box] [data-gas="ch4"]')?.textContent ?? ""), null, { timeout: 20000 });
       await undoTo(['[data-mix-bar] [data-gas="co2"]', "CO₂ 95"]);
+      // Parity audit P4 (row A8), Copy air and Paste air. Copying keeps Mars's air as a clip in the browser and writes
+      // nothing; a clip of Neptune's air (its mix at the 1 bar level, no ground) pastes onto Mars as one change, Mars
+      // keeps its own pressure, and the kernel's phase reading says methane will not condense here and by how much.
+      const hashC = await hash();
+      await air.locator("[data-air-copy]").click();
+      const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse.air-clip") ?? "null"));
+      assert.equal(kept?.from, "Mars");
+      assert.ok(kept.pressure_pa > 400 && kept.pressure_pa < 900, `Mars's pressure in the clip: ${kept.pressure_pa}`);
+      assert.equal(await air.locator("[data-air-paste]").count(), 0, "a world's own air is not offered back to it");
+      assert.equal(await hash(), hashC, "copying writes nothing to the universe");
+      await gm.evaluate(() => localStorage.setItem("sse.air-clip", JSON.stringify({ kind: "sse.air/1", from: "Neptune", pressure_pa: null, mix: [{ gas: "h2", share: 0.8 }, { gas: "he", share: 0.19 }, { gas: "ch4", share: 0.015 }], t_k: 72, teff_k: 59 })));
+      await row.locator('[data-handle="air"]').click();
+      await row.locator('[data-handle="air"]').click();
+      await air.locator("[data-air-paste]").click();
+      await gm.waitForFunction(() => /Pasted from Neptune/.test(document.querySelector("[data-followed]")?.textContent ?? ""), null, { timeout: 20000 }).catch(async (e) => {
+        throw new Error(`${e.message}\nfollowed: ${await gm.locator("[data-followed]").allInnerTexts()}\nair: ${await air.innerText()}`);
+      });
+      await gm.waitForFunction(() => /H₂ 80/.test(document.querySelector('[data-mix-bar] [data-gas="h2"]')?.textContent ?? ""), null, { timeout: 20000 });
+      assert.match(await air.locator("[data-air-said]").innerText(), /keeps its own pressure/);
+      await gm.waitForFunction(() => /Methane will not condense here: [\d,]+ K too warm \(it makes cloud on Neptune\)/.test(document.querySelector("[data-air-needs]")?.textContent ?? ""), null, { timeout: 60000 }).catch(async (e) => {
+        throw new Error(`${e.message}\nair: ${await air.innerText()}`);
+      });
+      const warm = Number((await air.locator("[data-air-needs]").innerText()).match(/([\d,]+) K too warm/)[1].replace(",", ""));
+      assert.ok(warm > 100 && warm < 250, `Mars is far too warm for methane cloud at 10 Pa: ${warm} K`);
+      await shot(gm, `air-paste-${vp}`);
+      await undoTo(['[data-mix-bar] [data-gas="co2"]', "CO₂ 95"]);
+      assert.equal(await air.locator("[data-air-needs]").count(), 0, "after Undo the words go with the pasted air");
 
       // ED9 part 1, the Makeup box: Mars has no makeup set (the physics takes Earth's); "Like Mercury" from the class atlas
       // sets the five shares as one change, the radius the science expects for it is said in pencil, and a part's own strip
