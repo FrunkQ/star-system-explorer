@@ -64,6 +64,18 @@ export interface CarryTable {
   poles: { north: boolean; polygon_sides: number; orient_lon_deg: number }[];
   storms: CarryStorm[];
   eddies: CarryEddy[];
+  /** The jet cores, south to north (kernel `JetCore`, JB1). */
+  cores: CarryCore[];
+  /** Per eddy, in `eddies`' order, the cores that hold it back and how fully (kernel `EddyHold`). */
+  eddy_holds: { core: number; hold: number }[][];
+}
+
+/** One jet core (kernel `JetCore`): where the eastward wind turns with latitude, and its taper's width. */
+export interface CarryCore {
+  lat_deg: number;
+  step_s: number;
+  width_deg: number;
+  u_m_s: number;
 }
 
 type V3 = [number, number, number];
@@ -307,6 +319,25 @@ export interface Generation {
 }
 
 /** The winds of a carry table, filed for quick sums: the same sums as the kernel's `Carrier`. */
+/**
+ * The factor a held eddy's stream function takes at `lat`, and its slope northward per metre (kernel
+ * `hold_factor`, JB1): the product over the cores holding it of 1 − h exp(−((φ − φ_j) / w_j)²).
+ */
+export function holdFactor(t: CarryTable, holds: { core: number; hold: number }[] | undefined, lat: number): [number, number] {
+  let b = 1;
+  let db = 0;
+  for (const x of holds ?? []) {
+    const k = t.cores[x.core]!;
+    const z = (lat - k.lat_deg) / k.width_deg;
+    const g = x.hold * Math.exp(-z * z);
+    const f = 1 - g;
+    const df = (g * 2 * z) / ((k.width_deg / DEG) * t.radius_m);
+    db = db * f + b * df;
+    b *= f;
+  }
+  return [b, db];
+}
+
 export class Carrier {
   readonly t: CarryTable;
   readonly a: number;
@@ -365,12 +396,15 @@ export class Carrier {
       const ex = Math.exp(0.5 * (1 - x2));
       const x = d / r;
       const [w, dw] = taper(x);
-      psi += -q * ex * w;
+      // Held by the jets in reach (JB1): the stream function times B(φ), so no wind crosses a held core.
+      const [bb, dbb] = holdFactor(t, t.eddy_holds?.[i], lat);
+      const psiE = -q * ex * w;
+      psi += psiE * bb;
       const sn = Math.sin(sigma);
       if (sn < 1e-12) continue;
       const dphi = ((q * ex) / r) * (x * w - dw);
-      const u = (dphi * dot(n, c)) / sn;
-      const v = (-dphi * dot(e, c)) / sn;
+      const u = ((dphi * dot(n, c)) / sn) * bb - psiE * dbb;
+      const v = ((-dphi * dot(e, c)) / sn) * bb;
       for (let k = 0; k < 3; k++) ve[k]! += u * e[k]! + v * n[k]!;
     }
     return [ve, psi];

@@ -85,7 +85,7 @@ A **jet core** is a turning point of the eastward wind with latitude (a fastest 
 step of core j     Δq_j = | q(φ_j + δ_j) − q(φ_j − δ_j) |
 ```
 
-`δ_j` reaches half way to the neighbouring cores on each side (a quarter of a band where bands are even). On a sinusoid of jets this is twice the peak shear plus the planet's own share `β · 2δ` at an eastward jet, and minus that share at a westward one. Block: `sse.weather.jet_vorticity_step`.
+`δ_j` reaches a quarter of the way to the neighbouring core on each side (an eighth of a band where bands are even), taken separately north and south where the spacings differ; the outermost cores use their one neighbour's spacing. On a sinusoid of jets this is about 1.4 times the peak shear plus the planet's own share `β · 2δ` at an eastward jet, and minus that share at a westward one. The cores are the turning points themselves, not `asin(k / j)`: on Jupiter the last core before the polar jet sits at 66.9°, pulled from 67.4° by the polar jet's blend. Block: `sse.weather.jet_vorticity_step`. (Corrected at build, JB1: the scratch runs measured this quarter-spacing; the first text said half way.)
 
 ### 4.2 Whether it holds an eddy
 
@@ -101,10 +101,10 @@ The 0.9 and 1.1 are Dritschel and McIntyre's threshold of one with its 10 per ce
 The eddy's stream function is multiplied by a factor that falls to `1 − h` on the core line:
 
 ```
-ψ_e′(φ, λ) = ψ_e(φ, λ) · Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]        w_j = δ_j / 2
+ψ_e′(φ, λ) = ψ_e(φ, λ) · Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]        w_j = δ_j (the mean of the two sides)
 ```
 
-over the cores within the eddy's reach (four at most). The winds are taken from `ψ_e′` as from any stream function (east `−∂ψ/∂y`, north `∂ψ/∂x`), so:
+over the nearest cores within the eddy's reach plus two taper widths (four at most). (Corrected at build, JB1: the first text had w_j = δ_j / 2; the scratch runs measured w_j = δ_j.) The winds are taken from `ψ_e′` as from any stream function (east `−∂ψ/∂y`, north `∂ψ/∂x`), so:
 
 - carrying still keeps area, to rounding;
 - on a fully held core the eddy blows no wind across the line at all. The line is a wall for cloud, and the wall is the jet's own stream line;

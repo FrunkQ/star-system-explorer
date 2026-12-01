@@ -5,9 +5,15 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Carrier, frame, generations, latLon, patchPlace, unit, type CarryTable, type Generation } from "../src/stirred-carry.ts";
 
+interface Wind {
+  lat: number;
+  lon: number;
+  east: number;
+  north: number;
+}
 interface Fixture {
   neptune: { table: CarryTable; patch: { lat_deg: number; lon_deg: number; half_km: number; n: number; day: number; renewal_days: number; cells: [Generation, Generation][] } };
-  saturn: { table: CarryTable; day: number; winds: { lat: number; lon: number; east: number; north: number }[] };
+  saturn: { table: CarryTable; day: number; winds: Wind[]; held_winds: Wind[] };
 }
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/weather/carry.json", import.meta.url), "utf8")) as Fixture;
 
@@ -34,6 +40,31 @@ test("the winds match the kernel's to a millimetre a second: bands, the polygon,
   }
   // Worst about 6e-4 m/s, where the shield's slopes are taken across 1e-4 degrees.
   assert.ok(worst < 1e-3);
+});
+
+test("beside a jet that holds an eddy, the winds are the kernel's to a millimetre a second (JB1, JB2)", () => {
+  const t = fx.saturn.table;
+  const held = new Carrier(t);
+  // The same eddies with no jet holding them: what the twin drew before JB2.
+  const free = new Carrier({ ...t, eddy_holds: t.eddy_holds.map(() => []) });
+  assert.ok(fx.saturn.held_winds.length >= 20, "the fixture has places beside held jets");
+  const along = (c: Carrier, w: Wind) => {
+    const v = c.wind(unit(w.lat, w.lon), fx.saturn.day);
+    const [e, n] = frame(w.lat, w.lon);
+    return [v[0] * e[0] + v[1] * e[1] + v[2] * e[2], v[0] * n[0] + v[1] * n[1] + v[2] * n[2]] as const;
+  };
+  let worst = 0;
+  let unheld = 0;
+  for (const w of fx.saturn.held_winds) {
+    const [east, north] = along(held, w);
+    const d = Math.hypot(east - w.east, north - w.north);
+    worst = Math.max(worst, d);
+    assert.ok(d < 1e-3, `at ${w.lat}, ${w.lon}: ${east}, ${north} against ${w.east}, ${w.north}`);
+    const [e0, n0] = along(free, w);
+    unheld = Math.max(unheld, Math.hypot(e0 - w.east, n0 - w.north));
+  }
+  // Without the jets' hold the twin is off by metres a second there: the check sees the taper.
+  assert.ok(unheld > 0.1, `unheld twin off by only ${unheld} m/s`);
 });
 
 test("the generations' ages and weights are the kernel's", () => {

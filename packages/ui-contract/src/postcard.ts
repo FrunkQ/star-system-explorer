@@ -274,13 +274,16 @@ export function postcardId(rand: () => number = Math.random): string {
 /** Wrap a bookmark in the envelope it travels in. The bookmark's date must be fixed. */
 export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, opts: { id?: string; name?: string; caption?: string; credit?: readonly string[]; stamp?: string | null } = {}): Postcard {
   const caption = opts.caption ? plain(opts.caption).slice(0, CAPTION_MAX) : "";
-  const stamp = opts.stamp && checkPicture(opts.stamp) === null ? opts.stamp : undefined;
+  // The campaign's own stamp (FC1b) travels on the envelope, never inside the bookmark, so a link stays light.
+  const { stamp: kept, ...bare } = b;
+  const want = opts.stamp ?? kept;
+  const stamp = want && checkPicture(want) === null ? want : undefined;
   return {
     schema: POSTCARD_SCHEMA,
     id: opts.id ?? postcardId(),
     name: plain(opts.name ?? b.name).slice(0, NAME_MAX) || b.name,
     ...(caption ? { caption } : {}),
-    bookmark: { ...b, schema: BOOKMARK_SCHEMA },
+    bookmark: { ...bare, schema: BOOKMARK_SCHEMA },
     world,
     credit: (opts.credit ?? []).map(plain).filter(Boolean),
     ...(stamp ? { stamp } : {}),

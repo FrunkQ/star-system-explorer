@@ -27,6 +27,10 @@ export const COLS = 360 / CELL_DEG;
 export const GRID_D = 2;
 /** Most storms the shader reads (the kernel's lists hold a few dozen). */
 export const MAX_STORMS = 64;
+/** Texels per eddy in `PackedCarry.eddies`. */
+export const EDDY_TEXELS = 5;
+/** The most jet cores holding one eddy (kernel `barriers::MOST_HOLDS`). */
+export const MOST_HOLDS = 4;
 /** A date that stands for "always" in float32 (the kernel's never-born and never-ending storms). */
 export const FOREVER = 1e30;
 
@@ -40,7 +44,10 @@ export interface PackedCarry {
   /** Storms, three texels each: [lat, lon, size, aspect], [strength, sense, born, ends], [day_ref, drift, 0, 0]. */
   storms: Float32Array;
   stormCount: number;
-  /** Eddies, two texels each: [lat, lon at birth, size, strength], [sense, born, ends, drift m/s]. */
+  /**
+   * Eddies, `EDDY_TEXELS` texels each: [lat, lon at birth, size, strength], [sense, born, ends, drift m/s], then the
+   * jet cores holding it back (JB1, at most `MOST_HOLDS`): their latitudes, taper widths in degrees, and holds.
+   */
   eddies: Float32Array;
   /** Per bin and cell, [first ÷ SPLIT, first mod SPLIT, count, 0] into `list`. */
   grid: Float32Array;
@@ -73,8 +80,20 @@ export function packCarry(t: CarryTable): PackedCarry {
   t.storms.slice(0, ns).forEach((s, i) => {
     storms.set([s.lat_deg, s.lon_deg, s.size_km, s.aspect, s.strength, s.sense, rel(s.born), rel(s.ends), rel(s.day_ref), s.drift_deg_d, 0, 0], i * 12);
   });
-  const eddies = padded(t.eddies.length * 2, 4);
-  t.eddies.forEach((e, i) => eddies.set([e.lat_deg, e.lon_deg, e.size_km, e.strength, e.sense, rel(e.born), rel(e.ends), e.drift_m_s], i * 8));
+  const eddies = padded(t.eddies.length * EDDY_TEXELS, 4);
+  t.eddies.forEach((e, i) => {
+    const o = i * EDDY_TEXELS * 4;
+    eddies.set([e.lat_deg, e.lon_deg, e.size_km, e.strength, e.sense, rel(e.born), rel(e.ends), e.drift_m_s], o);
+    // Unused hold slots: no hold, width one degree (never divided by nought).
+    const held = (t.eddy_holds?.[i] ?? []).slice(0, MOST_HOLDS);
+    for (let k = 0; k < MOST_HOLDS; k++) {
+      const x = held[k];
+      const core = x ? t.cores[x.core]! : undefined;
+      eddies[o + 8 + k] = core ? core.lat_deg : 0;
+      eddies[o + 12 + k] = core ? core.width_deg : 1;
+      eddies[o + 16 + k] = core ? x!.hold : 0;
+    }
+  });
   // The grid: each eddy in every cell its reach can touch in each bin it lives, in each row's own turning frame.
   const bins = Math.max(1, Math.ceil((t.day1 - t.day0) / GRID_D));
   const cells = ROWS * COLS;

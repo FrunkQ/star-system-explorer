@@ -29,6 +29,13 @@ export const HUD_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
 export type ViewExposure = "long" | "eye";
 export const VIEW_EXPOSURES: readonly ViewExposure[] = ["long", "eye"];
 export const EXPOSURE_WORDS: Record<ViewExposure, string> = { long: "Long exposure", eye: "Eye" };
+/** The exposure amount in True (design 3.7): stops either side of what the exposure gives, each doubling or halving the light. */
+export const EV_STOPS: readonly number[] = [-2, -1, 0, 1, 2];
+export const evWords = (ev: number): string => (ev === 0 ? "As exposed" : `${ev > 0 ? "+" : "\u2212"}${Math.abs(ev)} stop${Math.abs(ev) === 1 ? "" : "s"}`);
+/** Raised relief (design 3.0; world pictures design WP4): how many times slopes are steepened for shading only; heights
+ * never change. 1 is true slopes, the default everywhere. */
+export const RELIEF_TIMES: readonly number[] = [1, 2, 5, 10];
+export const reliefWords = (x: number): string => (x <= 1 ? "True slopes" : `Raised \u00d7${x}`);
 
 /** Band (the instrument): what light, or field, the view is seen in. Visible by default. Mag replaces the picture with
  * the magnetic field (magnetic fields design, 22 Nov 2026). */
@@ -89,6 +96,9 @@ export interface ViewControlsSpec {
   /** How finely it draws each band it draws, in its turnable styles (one lens design 3.6, LN2): marks, whole body,
    * mapped or full. Every band a view says it draws names its step (view-steps.test). A flat chart draws marks. */
   steps?: Partial<Record<ViewBand, LensStep>>;
+  /** Whether True here shades worlds by the lens's relief (raised relief, design 3.0). Left out: it draws true slopes
+   * only and offers no Relief control, so the control never promises what the picture does not do. */
+  relief?: boolean;
 }
 
 /** The viewer's choice, kept on the device. */
@@ -116,6 +126,10 @@ export interface ViewChoice {
   /** The magnetic field drawn round each world, in any style (Mag): a diagram, not a light, so not a lens. Left out:
    * on when the lens kept is Mag (choices from before 1 Dec 2026), else off. */
   field?: boolean;
+  /** True only: stops either side of the exposure (EV_STOPS); 0 when left out. */
+  ev?: number;
+  /** True only: raised relief, times slopes are steepened for shading (RELIEF_TIMES); true slopes when left out. */
+  relief?: number;
 }
 export const DEFAULT_VIEW: ViewChoice = { style: "chart", seen: "tilted", scale: "readable" };
 
@@ -146,7 +160,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field">> & { band: ViewBand };
+export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field" | "ev" | "relief">> & { ev: number; relief: number } & { band: ViewBand };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -173,7 +187,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; evs: ViewOption<string>[]; reliefs: ViewOption<string>[]; reliefOn: boolean } {
   const style = shownStyle(spec, choice);
   const flat = !!spec.flat && style === "chart";
   const turnTo = flat && can(spec.styles["3d"]);
@@ -242,7 +256,15 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const longWhy = style !== "true" ? "A long exposure is for True" : spec.long === true ? undefined : (spec.long ?? "True here does not draw the sky's stars yet");
   const exposures: ViewOption<ViewExposure>[] = VIEW_EXPOSURES.map((e) => ({ value: e, label: EXPOSURE_WORDS[e], ...(e === "long" && longWhy ? { unavailable: longWhy } : {}) }));
   const shownExposure: ViewExposure = choice.exposure !== "eye" && !longWhy ? "long" : "eye";
-  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line, lensOn, fields, fieldOn };
+  // The amount and the relief are True's, with the lens (design 3.0, 3.7). Relief shows only where the view shades by it.
+  const ev = lensOn && typeof choice.ev === "number" && EV_STOPS.includes(choice.ev) ? choice.ev : 0;
+  const reliefOn = lensOn && spec.relief === true;
+  const relief = reliefOn && typeof choice.relief === "number" && RELIEF_TIMES.includes(choice.relief) ? choice.relief : 1;
+  const evs: ViewOption<string>[] = EV_STOPS.map((e) => ({ value: String(e), label: e === 0 ? "0" : `${e > 0 ? "+" : "\u2212"}${Math.abs(e)}` }));
+  const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
+  const extras = [ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
+  const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
+  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, evs, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -337,6 +359,8 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(readMix(v?.composite, VIEW_BANDS) ? { composite: readMix(v?.composite, VIEW_BANDS)! } : {}),
       ...(v?.exposure === "eye" || v?.exposure === "long" ? { exposure: v.exposure as ViewExposure } : {}),
       ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
+      ...(typeof v?.ev === "number" && EV_STOPS.includes(v.ev) ? { ev: v.ev } : {}),
+      ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
     };
   } catch {
     return { ...DEFAULT_VIEW };

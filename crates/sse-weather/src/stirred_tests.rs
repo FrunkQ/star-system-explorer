@@ -187,6 +187,32 @@ fn carry_reference() -> serde_json::Value {
             ));
         }
     }
+    // Beside the jets that hold Saturn's eddies (JB1): on each held core, a quarter and a half width off it, in reach
+    // of the eddy, for the first sixteen held eddies alive on the day.
+    let mut held = vec![];
+    for (i, e) in st.eddies.iter().enumerate() {
+        if held.len() >= 16 * 5 {
+            break;
+        }
+        let Some(x) = st.eddy_holds[i].first() else {
+            continue;
+        };
+        if e.strength_at(sday) <= 0.0 {
+            continue;
+        }
+        let k = &st.cores[x.core as usize];
+        let lon = e.lon_at(sat.radius_m, sday);
+        for dz in [-0.5, -0.25, 0.0, 0.25, 0.5] {
+            held.push((k.lat_deg + dz * k.width_deg, lon));
+        }
+    }
+    assert!(!held.is_empty(), "some of Saturn's eddies are held");
+    let wind_at = |&(lat, lon): &(f64, f64)| {
+        let w = carrier.wind(unit(lat, lon), sday);
+        let (e, n) = frame(lat, lon);
+        serde_json::json!({"lat": lat, "lon": lon, "east": dot(w, e), "north": dot(w, n)})
+    };
+    let held_winds: Vec<serde_json::Value> = held.iter().map(wind_at).collect();
     let winds: Vec<serde_json::Value> = places
         .iter()
         .map(|&(lat, lon)| {
@@ -198,7 +224,7 @@ fn carry_reference() -> serde_json::Value {
     serde_json::json!({
         "about": "WS5: the kernel's carry tables and its answers on them, so the renderer's carrying (stirred-carry.ts) is held to sse-weather's stirred.rs. Regenerate with SSE_BLESS=1 cargo test -p sse-weather ws5_the_renderers_reference_is_current.",
         "neptune": {"table": table, "patch": patch},
-        "saturn": {"table": st, "day": sday, "winds": winds},
+        "saturn": {"table": st, "day": sday, "winds": winds, "held_winds": held_winds},
     })
 }
 
@@ -239,4 +265,140 @@ fn ws5_a_carry_table_reaches_back_two_renewals() {
     assert!(!t.storms.is_empty() && !t.eddies.is_empty());
     // Every eddy alive at some moment of the span.
     assert!(t.eddies.iter().all(|e| e.ends > t.day0 && e.born < t.day));
+}
+
+/// JB1 (design SSE4-jet-barriers-design.md section 8): carry parcels laid between `lo` and `hi` degrees of
+/// latitude, both hemispheres, back one cloud lifetime from day 1000. Returns the share whose source lies across an
+/// eastward jet core, and the band colour kept (the correlation of the bands' light-dark pattern at source and
+/// at home, 1 when nothing crossed), both weighted by area.
+fn jb1_crossing(
+    k: &Carrier,
+    l: &GiantLayout,
+    tau: f64,
+    lo: f64,
+    hi: f64,
+    n_lat: usize,
+    n_lon: usize,
+) -> (f64, f64) {
+    let east: Vec<f64> = k
+        .cores
+        .iter()
+        .filter(|x| x.u_m_s > 0.0)
+        .map(|x| x.lat_deg)
+        .collect();
+    let jf = l.jets.max(1) as f64;
+    let zone = |la: f64| 0.5 * m::sin(m::PI * m::sin(la.abs() / DEG) * jf);
+    let (mut w_all, mut w_cross, mut kept, mut own) = (0.0, 0.0, 0.0, 0.0);
+    for h in [1.0, -1.0] {
+        for i in 0..n_lat {
+            let lat = h * (lo + (hi - lo) * (i as f64 + 0.5) / n_lat as f64);
+            let w = m::cos(lat / DEG);
+            for j in 0..n_lon {
+                let lon = -180.0 + 360.0 * (j as f64 + 0.37) / n_lon as f64;
+                let n = (m::ceil(tau * DAY_S / k.dt_s) as u64).max(1);
+                let h = tau * DAY_S / n as f64;
+                let mut p = unit(lat, lon);
+                for s in 0..n {
+                    p = k.step(p, 1000.0 - s as f64 * h / DAY_S, -h);
+                }
+                let src = lat_lon(p).0;
+                let (a, b) = (lat.min(src), lat.max(src));
+                w_all += w;
+                if east.iter().any(|&e| e > a && e < b) {
+                    w_cross += w;
+                }
+                kept += w * zone(src) * zone(lat);
+                own += w * zone(lat) * zone(lat);
+            }
+        }
+    }
+    (w_cross / w_all, kept / own)
+}
+
+/// Jupiter's eddies one life back, with and without the jets' hold: (crossed, colour kept) each.
+fn jb1_jupiter(n_lat: usize, n_lon: usize) -> ((f64, f64), (f64, f64)) {
+    let gs = base_settings();
+    let c = world("Jupiter");
+    let l = layout(&gs, &c);
+    let tau = renewal_s(&gs, &climate(), &c, &l).unwrap() / DAY_S;
+    let k = Carrier::new(&gs, &c, &l, 1000.0 - tau - 1.0, 1000.0);
+    let cross = jb1_crossing(&k, &l, tau, 15.0, 45.0, n_lat, n_lon).0;
+    let kept = jb1_crossing(&k, &l, tau, 15.0, 30.0, n_lat, n_lon).1;
+    // The same eddies with no jet holding them: what WS5 drew.
+    let mut free = Carrier::new(&gs, &c, &l, 1000.0 - tau - 1.0, 1000.0);
+    free.holds.iter_mut().for_each(|x| x.clear());
+    let cross0 = jb1_crossing(&free, &l, tau, 15.0, 45.0, n_lat, n_lon).0;
+    let kept0 = jb1_crossing(&free, &l, tau, 15.0, 30.0, n_lat, n_lon).1;
+    eprintln!(
+        "Jupiter, {} parcels, one life of {tau:.1} days: crossed an eastward jet {:.2}% (free {:.2}%), colour kept 15-30° {kept:.3} (free {kept0:.3})",
+        2 * n_lat * n_lon,
+        100.0 * cross,
+        100.0 * cross0
+    );
+    ((cross, kept), (cross0, kept0))
+}
+
+#[test]
+fn jb1_jupiters_eastward_jets_hold_its_eddies() {
+    let ((cross, kept), (cross0, _)) = jb1_jupiter(4, 4);
+    assert!(
+        cross < 0.01,
+        "{:.2}% crossed an eastward jet",
+        100.0 * cross
+    );
+    assert!(kept > 0.9, "colour kept {kept}");
+    assert!(
+        cross0 > 0.05,
+        "the free eddies cross: the test sees the jets' work"
+    );
+}
+
+/// The design's own count (section 8), in a release build: `cargo test --release -p sse-weather jb1_five_thousand
+/// -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn jb1_five_thousand_parcels() {
+    let ((cross, kept), _) = jb1_jupiter(50, 50);
+    assert!(cross < 0.01 && kept > 0.9);
+}
+
+#[test]
+fn jb1_a_hundredfold_heat_drives_eddies_through_the_jets() {
+    // Eddies a hundred times as powerful outspin the same jets: the hold follows the physics, not a switch.
+    // Over the same span as today's Jupiter's cloud life (the hotter deck renews sooner).
+    let gs = base_settings();
+    let mut c = world("Jupiter");
+    let tau = renewal_s(&gs, &climate(), &c, &layout(&gs, &c)).unwrap() / DAY_S;
+    let heat = crate::eddies::heat_out_w_m2(&c);
+    c.internal_flux_w_m2 = 100.0 * heat - c.absorbed_w_m2().max(0.0);
+    let l = layout(&gs, &c);
+    let k = Carrier::new(&gs, &c, &l, 1000.0 - tau - 1.0, 1000.0);
+    let all = k.holds.iter().flatten().count();
+    let full = k.holds.iter().flatten().filter(|x| x.hold >= 1.0).count();
+    let (cross, _) = jb1_crossing(&k, &l, tau, 15.0, 45.0, 4, 4);
+    eprintln!("Jupiter, heat ×100, {tau:.1} days: {full} full holds of {all}, crossed an eastward jet {:.1}%", 100.0 * cross);
+    assert!(
+        cross > 0.01,
+        "the jets still hold eddies a hundred times as strong"
+    );
+}
+
+#[test]
+fn jb1_a_world_with_no_heat_is_unchanged() {
+    // No heat, no eddies: nothing for a jet to hold, so the carrying is the bands' alone, to the bit.
+    let gs = base_settings();
+    let mut c = world("Jupiter");
+    c.internal_flux_w_m2 = 0.0;
+    c.flux_w_m2 = 0.0;
+    let l = layout(&gs, &c);
+    let k = Carrier::new(&gs, &c, &l, 990.0, 1000.0);
+    assert!(k.holds.iter().all(|x| x.is_empty()));
+    let mut free = Carrier::new(&gs, &c, &l, 990.0, 1000.0);
+    free.holds.iter_mut().for_each(|x| x.clear());
+    for (lat, lon) in [(-40.0, 10.0), (-5.0, 100.0), (23.0, -60.0), (61.0, 170.0)] {
+        assert_eq!(
+            k.back(unit(lat, lon), 1000.0, 5.0),
+            free.back(unit(lat, lon), 1000.0, 5.0)
+        );
+    }
 }
