@@ -52,6 +52,7 @@ mod frames;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
+mod giant_colour;
 mod glow;
 #[cfg(test)]
 mod gz15_tests;
@@ -68,6 +69,9 @@ mod inventory;
 mod known;
 #[cfg(test)]
 mod known_tests;
+mod lab_giant;
+#[cfg(test)]
+mod lab_giant_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -4725,6 +4729,8 @@ impl Kernel {
                 pins,
                 sources,
                 block,
+                colour,
+                light_t_k,
             } => {
                 let mut epoch_myr = 0.0;
                 let mut raisers = None;
@@ -4762,6 +4768,8 @@ impl Kernel {
                         epoch_myr,
                         raisers,
                         sheet: self.observe.reference.clone(),
+                        colour: colour.unwrap_or(false),
+                        light_t_k,
                     },
                     &mut self.climates,
                 )?
@@ -7666,6 +7674,11 @@ impl Kernel {
                 at_s,
             } => self.classify_preview(packs, scheme, scope, at_s)?,
             Request::ClassSample { packs, classes } => self.class_sample(packs, classes)?,
+            Request::LabGiants {
+                base,
+                base_age_myr,
+                cells,
+            } => lab_giant::lab_giants(base, base_age_myr, cells)?,
             Request::ElementsIn {
                 address,
                 semi_major_axis_m,

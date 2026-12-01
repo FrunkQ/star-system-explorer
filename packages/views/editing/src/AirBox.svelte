@@ -11,7 +11,7 @@
   many kelvin it is too warm or too cold (`airNeeds`, air.ts).
 -->
 <script lang="ts">
-  import { airClip, airKindEdits, emissionK, airKinds, airMix, airNeeds, formulaOf, gasesToAdd, gasNames, MIX_FIELD, needWords, pasteEdits, readAirClip, retrade, say, sayNumber, substanceNames, TRACE, type AirClip, type Depth, type Handle, type Json, type MixGas, type SolSheet, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airClip, airKindEdits, emissionK, airKinds, airMix, airNeeds, formulaOf, gasesToAdd, gasNames, MIX_FIELD, needWords, pasteEdits, keepAirClip, keptAirClip, retrade, say, sayNumber, substanceNames, TRACE, type AirClip, type Depth, type Handle, type Json, type MixGas, type SolSheet, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Strip from "./Strip.svelte";
 
   let {
@@ -106,15 +106,7 @@
   }
   // Copy air, Paste air. The clip is kept in the browser (and offered to the system clipboard as text), so it crosses
   // worlds, systems and universes; nothing is written to the universe by copying.
-  const KEEP = "sse.air-clip";
-  const kept = (): AirClip | null => {
-    try {
-      return readAirClip(localStorage.getItem(KEEP));
-    } catch {
-      return null;
-    }
-  };
-  let clip = $state.raw<AirClip | null>(kept());
+  let clip = $state.raw<AirClip | null>(keptAirClip());
   // The world's emission temperature from the kernel's climate (sets how cold the top of its weather gets), read again
   // when the world's temperature moves (after a change).
   let teffK = $state<number | null>(null);
@@ -133,13 +125,7 @@
     const c = airClip(facts, label || "this world", tK, teffK);
     if (!c) return;
     clip = c;
-    const text = JSON.stringify(c);
-    try {
-      localStorage.setItem(KEEP, text);
-    } catch {
-      /* private window: the clip lasts while the page is open */
-    }
-    void navigator.clipboard?.writeText(text).catch(() => {});
+    keepAirClip(c);
     said = `Copied ${c.from}'s air: ${wordsOf(c.mix)}${c.pressure_pa ? `, ${say(c.pressure_pa, "pressure", { class: cls }, { depth }).text}` : ""}. Open another world's Air to paste it.`;
   }
   // The clip last pasted here, while the mix is still its (an Undo puts the old mix back and the words go).

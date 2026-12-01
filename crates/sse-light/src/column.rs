@@ -1,0 +1,527 @@
+//! A giant's colour worked out layer by layer from its gas mix (picture
+//! quality P2): the deep air at the bottom, then for each cloud deck the gas
+//! between it and the one below and the deck itself, then the gas above the
+//! top deck and the hazes over everything, wavelength by wavelength, and the
+//! eye turns the light sent back into a colour.
+//!
+//! Nothing here names a world, a gas or a cloud. The gas is two numbers per
+//! molecule of air at each wavelength (Rayleigh scattering and absorption,
+//! read from the light table and the data sheet by the caller); a deck is a
+//! material, a cover, an optical depth and a height; a haze is a colour, an
+//! optical depth and how its depth changes with wavelength. Change the mix
+//! and the colour follows: more methane eats more red, a deeper deck shows
+//! more of the blue air above it, a thinner top deck lets the deep air
+//! through.
+//!
+//! The physics is four formula blocks in `packs/base-physics/formulas/light.json`:
+//! `sse.light.gas_column_between` (the molecules between two heights of a
+//! hydrostatic air), `sse.light.slab_reflectance` (two-stream reflectance and
+//! transmission of a layer, Meador and Weaver 1980), `sse.light.particle_albedo`
+//! (a measured material's droplets, anomalous diffraction) and
+//! `sse.light.add_layer` (the adding method). Every layer's reflectance and
+//! transmission come from the slab block, kept by quantised optical depth so
+//! a face of thousands of cells reads each only once.
+
+use crate::colour::{response, run};
+use crate::haze::IndexTable;
+use crate::table::Eye;
+use serde::{Deserialize, Serialize};
+use sse_core::math as m;
+use std::collections::BTreeMap;
+
+/// Asymmetry parameter of cloud droplets and ice crystals in visible light,
+/// about 0.85; of haze particles, smaller and less forward-scattering,
+/// about 0.7 (Hansen and Travis 1974, Space Sci. Rev. 16, 527). The same
+/// two numbers the renderer's weather layer uses.
+pub const CLOUD_G: f64 = 0.85;
+pub const HAZE_G: f64 = 0.7;
+
+/// The channel centres a three-channel colour stands for, nm (red, green,
+/// blue): the means of the renderer's channel samples.
+const CHANNEL_CENTRE_NM: [f64; 3] = [650.0, 550.0, 460.0];
+
+/// A layer thick enough to stand for one that goes on below sight.
+const DEEP_TAU: f64 = 1.0e6;
+
+/// Optical depths are kept in steps of 2% (ln τ × 50, rounded); below this
+/// a layer is left out.
+const TAU_STEPS: f64 = 50.0;
+const LEAST_TAU: f64 = 1.0e-4;
+
+/// The air's hydrostatic shape, read by `sse.light.gas_column_between`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AirShape {
+    /// Pressure at height zero (a giant's 1 bar level), Pa.
+    pub p0_pa: f64,
+    pub scale_height_m: f64,
+    /// Mean mass of one molecule, kg.
+    pub molecule_kg: f64,
+    pub gravity_m_s2: f64,
+}
+
+/// What one molecule of the air does to light at each wavelength.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GasLight {
+    pub wavelengths_m: Vec<f64>,
+    /// Rayleigh cross-section per molecule of the mix, m².
+    pub rayleigh_m2: Vec<f64>,
+    /// Absorption per molecule of the mix (each gas's mole fraction times
+    /// its cross-section, summed), m².
+    pub absorb_m2: Vec<f64>,
+}
+
+/// What a material's particles are, for the slab block.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Optics {
+    /// Measured n + ik on the sheet, and the particles' radius, m.
+    Index { table: IndexTable, radius_m: f64 },
+    /// Only a colour is known: how a thick layer of it looks, linear sRGB.
+    Colour([f64; 3]),
+}
+
+/// A material ready for the slab block: its single-scattering albedo and
+/// extinction (relative to its reference wavelength) at each wavelength.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Material {
+    pub omega: Vec<f64>,
+    pub extinction: Vec<f64>,
+    pub asymmetry: f64,
+}
+
+/// One cloud deck of one cell.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Deck {
+    /// Index into the painter's materials.
+    pub material: usize,
+    pub cover: f64,
+    /// Optical depth at the material's reference wavelength.
+    pub optical_depth: f64,
+    /// The deck's middle, above height zero, m (drawn as a thin sheet there).
+    pub height_m: f64,
+}
+
+/// A haze over the decks.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Haze {
+    pub material: usize,
+    pub optical_depth: f64,
+}
+
+/// The single-scattering albedo whose semi-infinite layer, at asymmetry g,
+/// sends back `r`: the slab block inverted by bisection.
+fn omega_for(r: f64, g: f64) -> Result<f64, String> {
+    let target = r.clamp(0.0, 0.9999);
+    let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        let got = run("sse.light.slab_reflectance", &[DEEP_TAU, mid, g])?[0];
+        if got < target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(0.5 * (lo + hi))
+}
+
+/// Linear in wavelength between the channel centres, flat beyond them.
+fn across_channels(v: [f64; 3], nm: f64) -> f64 {
+    // Blue (460), green (550), red (650), rising.
+    let (x, y) = (
+        [
+            CHANNEL_CENTRE_NM[2],
+            CHANNEL_CENTRE_NM[1],
+            CHANNEL_CENTRE_NM[0],
+        ],
+        [v[2], v[1], v[0]],
+    );
+    if nm <= x[0] {
+        return y[0];
+    }
+    if nm >= x[2] {
+        return y[2];
+    }
+    let i = if nm < x[1] { 0 } else { 1 };
+    y[i] + (nm - x[i]) / (x[i + 1] - x[i]) * (y[i + 1] - y[i])
+}
+
+impl Material {
+    /// From measured optics or a colour. `at_nm`: the wavelength the layer's
+    /// optical depth is given at; `angstrom`: for a colour-only material,
+    /// how its depth falls with wavelength, τ ∝ λ^-angstrom (0: grey).
+    pub fn new(
+        optics: &Optics,
+        asymmetry: f64,
+        at_nm: f64,
+        angstrom: f64,
+        wavelengths_m: &[f64],
+    ) -> Result<(Self, bool), String> {
+        let mut stretched = false;
+        let (omega, extinction) = match optics {
+            Optics::Index { table, radius_m } => {
+                let (n0, k0, _) = table.at(at_nm);
+                let q0 = run(
+                    "sse.light.particle_albedo",
+                    &[*radius_m, at_nm * 1e-9, n0, k0],
+                )?[0];
+                let mut om = vec![];
+                let mut ex = vec![];
+                for l in wavelengths_m {
+                    let (n, k, s) = table.at(l * 1e9);
+                    stretched |= s;
+                    let a = run("sse.light.particle_albedo", &[*radius_m, *l, n, k])?;
+                    om.push(a[2]);
+                    ex.push(if q0 > 0.0 { a[0] / q0 } else { 1.0 });
+                }
+                (om, ex)
+            }
+            Optics::Colour(c) => {
+                let w = [
+                    omega_for(c[0], asymmetry)?,
+                    omega_for(c[1], asymmetry)?,
+                    omega_for(c[2], asymmetry)?,
+                ];
+                let om = wavelengths_m
+                    .iter()
+                    .map(|l| across_channels(w, l * 1e9))
+                    .collect();
+                let ex = wavelengths_m
+                    .iter()
+                    .map(|l| {
+                        if angstrom == 0.0 {
+                            1.0
+                        } else {
+                            m::pow(at_nm / (l * 1e9), angstrom)
+                        }
+                    })
+                    .collect();
+                (om, ex)
+            }
+        };
+        Ok((
+            Material {
+                omega,
+                extinction,
+                asymmetry,
+            },
+            stretched,
+        ))
+    }
+}
+
+/// The adding method, `sse.light.add_layer`: a layer (R, T) over what lies
+/// below it (Rb), light bouncing between them. A layer and a floor that
+/// both send everything back send everything back.
+pub fn add(r: f64, t: f64, rb: f64) -> Result<f64, String> {
+    if r * rb >= 1.0 {
+        return Ok(1.0);
+    }
+    Ok(run(
+        "sse.light.add_layer",
+        &[r.clamp(0.0, 1.0), t.clamp(0.0, 1.0), rb.clamp(0.0, 1.0)],
+    )?[0])
+}
+
+/// Works out cells' colours for one world: what is the same for every cell
+/// (the gas, the light, the materials) is read once, and each layer's
+/// reflectance and transmission once per quantised optical depth.
+pub struct Painter {
+    air: AirShape,
+    gas: GasLight,
+    materials: Vec<Material>,
+    /// The eye's responses times the light, at each wavelength.
+    lit_xyz: Vec<[f64; 3]>,
+    xyz_to_rgb: [[f64; 3]; 3],
+    rgb_in: [f64; 3],
+    deep: Vec<f64>,
+    slabs: BTreeMap<(usize, i64), Vec<(f64, f64)>>,
+    gaps: BTreeMap<(i64, i64), Vec<(f64, f64)>>,
+}
+
+/// One layer's (R, T) at each wavelength from the slab block.
+fn slab(
+    tau: impl Fn(usize) -> f64,
+    omega: impl Fn(usize) -> f64,
+    g: f64,
+    n: usize,
+) -> Result<Vec<(f64, f64)>, String> {
+    (0..n)
+        .map(|i| {
+            let s = run(
+                "sse.light.slab_reflectance",
+                &[tau(i), omega(i).clamp(0.0, 1.0), g],
+            )?;
+            Ok((s[0], s[1]))
+        })
+        .collect()
+}
+
+impl Painter {
+    /// `light`: the star's light at the eye's wavelengths (only its shape
+    /// matters). `gas` must be at the eye's wavelengths too.
+    pub fn new(
+        eye: &Eye,
+        light: &[f64],
+        air: AirShape,
+        gas: GasLight,
+        materials: Vec<Material>,
+    ) -> Result<Self, String> {
+        let wl = eye.wavelengths_m();
+        if light.len() != wl.len()
+            || gas.wavelengths_m.len() != wl.len()
+            || gas.rayleigh_m2.len() != wl.len()
+            || gas.absorb_m2.len() != wl.len()
+        {
+            return Err(format!(
+                "the light and the gas are needed at the eye's {} wavelengths",
+                wl.len()
+            ));
+        }
+        if materials
+            .iter()
+            .any(|x| x.omega.len() != wl.len() || x.extinction.len() != wl.len())
+        {
+            return Err("every material is needed at the eye's wavelengths".into());
+        }
+        if !(air.p0_pa > 0.0
+            && air.scale_height_m > 0.0
+            && air.molecule_kg > 0.0
+            && air.gravity_m_s2 > 0.0)
+        {
+            return Err(
+                "the air needs a pressure, scale height, molecule mass and gravity above zero"
+                    .into(),
+            );
+        }
+        let mut lit_xyz = vec![];
+        let mut sum = [0.0; 3];
+        for (l, e) in wl.iter().zip(light) {
+            let r = response(eye, *l)?;
+            let v = [r[0] * e, r[1] * e, r[2] * e];
+            for k in 0..3 {
+                sum[k] += v[k];
+            }
+            lit_xyz.push(v);
+        }
+        let xyz_to_rgb = eye.xyz_to_linear_srgb;
+        let rgb_in = mul(&xyz_to_rgb, sum);
+        // The deep air: clear gas going on below sight, its albedo scattering
+        // over scattering plus absorption.
+        let deep = (0..wl.len())
+            .map(|i| {
+                let (s, a) = (gas.rayleigh_m2[i], gas.absorb_m2[i]);
+                let om = if s + a > 0.0 { s / (s + a) } else { 1.0 };
+                Ok(run("sse.light.slab_reflectance", &[DEEP_TAU, om, 0.0])?[0])
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok(Painter {
+            air,
+            gas,
+            materials,
+            lit_xyz,
+            xyz_to_rgb,
+            rgb_in,
+            deep,
+            slabs: BTreeMap::new(),
+            gaps: BTreeMap::new(),
+        })
+    }
+
+    fn n(&self) -> usize {
+        self.gas.wavelengths_m.len()
+    }
+
+    /// The gas between two heights (z2 = ∞ for the top of the air).
+    fn gap(&mut self, z1: f64, z2: f64) -> Result<Vec<(f64, f64)>, String> {
+        let h = self.air.scale_height_m;
+        let key = (
+            m::round(z1 / 100.0) as i64,
+            if z2.is_finite() {
+                m::round(z2 / 100.0) as i64
+            } else {
+                i64::MAX
+            },
+        );
+        if let Some(v) = self.gaps.get(&key) {
+            return Ok(v.clone());
+        }
+        let top = if z2.is_finite() {
+            z2
+        } else {
+            z1.max(0.0) + 1000.0 * h
+        };
+        let a = &self.air;
+        let col = run(
+            "sse.light.gas_column_between",
+            &[a.p0_pa, z1, top, h, a.molecule_kg, a.gravity_m_s2],
+        )?[0];
+        let (s, ab) = (&self.gas.rayleigh_m2, &self.gas.absorb_m2);
+        let v = slab(
+            |i| (s[i] + ab[i]) * col,
+            |i| {
+                if s[i] + ab[i] > 0.0 {
+                    s[i] / (s[i] + ab[i])
+                } else {
+                    1.0
+                }
+            },
+            0.0,
+            self.n(),
+        )?;
+        self.gaps.insert(key, v.clone());
+        Ok(v)
+    }
+
+    /// A material's layer at an optical depth (kept to 2% steps).
+    fn layer(&mut self, material: usize, tau: f64) -> Result<Vec<(f64, f64)>, String> {
+        let q = m::round(m::ln(tau) * TAU_STEPS) as i64;
+        if let Some(v) = self.slabs.get(&(material, q)) {
+            return Ok(v.clone());
+        }
+        let t = m::exp(q as f64 / TAU_STEPS);
+        let mat = self
+            .materials
+            .get(material)
+            .ok_or("no such material")?
+            .clone();
+        let v = slab(
+            |i| t * mat.extinction[i],
+            |i| mat.omega[i],
+            mat.asymmetry,
+            self.n(),
+        )?;
+        self.slabs.insert((material, q), v.clone());
+        Ok(v)
+    }
+
+    /// What a cell sends back at each wavelength: decks in any order (they
+    /// are sorted by height), hazes on top.
+    pub fn reflectance(&mut self, decks: &[Deck], hazes: &[Haze]) -> Result<Vec<f64>, String> {
+        let n = self.n();
+        let mut r = self.deep.clone();
+        let mut ds: Vec<&Deck> = decks
+            .iter()
+            .filter(|d| d.cover > 0.0 && d.optical_depth > LEAST_TAU)
+            .collect();
+        ds.sort_by(|a, b| a.height_m.total_cmp(&b.height_m));
+        let mut z = ds.first().map(|d| d.height_m).unwrap_or(0.0);
+        for d in ds {
+            if d.height_m > z {
+                let g = self.gap(z, d.height_m)?;
+                for i in 0..n {
+                    r[i] = add(g[i].0, g[i].1, r[i])?;
+                }
+                z = d.height_m;
+            }
+            let s = self.layer(d.material, d.optical_depth)?;
+            let c = d.cover.min(1.0);
+            for i in 0..n {
+                // Partly covered: the cloud's share of the cell sends back,
+                // the rest lets the light through.
+                r[i] = add(c * s[i].0, c * s[i].1 + (1.0 - c), r[i])?;
+            }
+        }
+        let g = self.gap(z, f64::INFINITY)?;
+        for i in 0..n {
+            r[i] = add(g[i].0, g[i].1, r[i])?;
+        }
+        for h in hazes.iter().filter(|h| h.optical_depth > LEAST_TAU) {
+            let s = self.layer(h.material, h.optical_depth)?;
+            for i in 0..n {
+                r[i] = add(s[i].0, s[i].1, r[i])?;
+            }
+        }
+        Ok(r)
+    }
+
+    /// The cell's colour as a reflectance a renderer multiplies by: linear
+    /// sRGB of the light sent back over the light's own, each channel 0 to 1.
+    pub fn seen_rgb(&mut self, decks: &[Deck], hazes: &[Haze]) -> Result<[f64; 3], String> {
+        let r = self.reflectance(decks, hazes)?;
+        let mut xyz = [0.0; 3];
+        for (v, ri) in self.lit_xyz.iter().zip(&r) {
+            for k in 0..3 {
+                xyz[k] += v[k] * ri;
+            }
+        }
+        let out = mul(&self.xyz_to_rgb, xyz);
+        Ok([0, 1, 2].map(|k| {
+            if self.rgb_in[k] > 0.0 {
+                (out[k] / self.rgb_in[k]).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        }))
+    }
+}
+
+fn mul(mx: &[[f64; 3]; 3], v: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|k| mx[k][0] * v[0] + mx[k][1] * v[1] + mx[k][2] * v[2])
+}
+
+/// One spelling for a condensate's name: lower case, "sulph" as "sulf",
+/// phase words dropped ("ammonia ice" is the substance ammonia), as the
+/// renderer's `nameKey`.
+pub fn name_key(s: &str) -> String {
+    let low = s.to_lowercase().replace("sulph", "sulf");
+    let phase = [
+        "ice", "ices", "frost", "snow", "droplet", "droplets", "cloud", "clouds", "haze", "liquid",
+        "vapour", "vapor",
+    ];
+    low.split(|c: char| !c.is_alphanumeric() && c != '-')
+        .filter(|w| !w.is_empty() && !phase.contains(w))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The sheet's substance a condensate names, by its id or any of its names.
+pub fn substance_named(sheet: &sse_reference::Reference, condensate: &str) -> Option<String> {
+    let want = name_key(condensate);
+    if want.is_empty() {
+        return None;
+    }
+    let listing = sheet.listing(Some("substances"));
+    let ids = listing.get("substances")?.as_array()?;
+    for id in ids.iter().filter_map(|v| v.as_str()) {
+        if name_key(id) == want {
+            return Some(id.to_string());
+        }
+        let row = sheet.row("substances", id)?;
+        let names = row.get("names").and_then(|n| n.as_object());
+        if names.is_some_and(|n| {
+            n.values()
+                .filter_map(|v| v.as_str())
+                .any(|v| name_key(v) == want)
+        }) {
+            return Some(id.to_string());
+        }
+    }
+    None
+}
+
+/// A condensate's optics from the sheet: its measured index for solids
+/// (`refractive_index`, the haze table shape) when there is one, else its
+/// `condensed_colour_rgb`. None: the sheet has neither.
+pub fn condensate_optics(
+    sheet: &sse_reference::Reference,
+    id: &str,
+    radius_m: f64,
+) -> Result<Option<Optics>, String> {
+    if radius_m > 0.0 {
+        if let Some(t) = IndexTable::from_sheet(sheet, id)? {
+            return Ok(Some(Optics::Index { table: t, radius_m }));
+        }
+    }
+    let row = sheet
+        .row("substances", id)
+        .ok_or_else(|| format!("no substance {id} on the sheet"))?;
+    let v = row
+        .get("optical")
+        .and_then(|o| o.get("condensed_colour_rgb"))
+        .and_then(|c| c.get("v"))
+        .and_then(|v| v.as_array());
+    Ok(v.and_then(|v| {
+        let c: Vec<f64> = v.iter().filter_map(|x| x.as_f64()).collect();
+        (c.len() >= 3).then(|| Optics::Colour([c[0], c[1], c[2]]))
+    }))
+}
