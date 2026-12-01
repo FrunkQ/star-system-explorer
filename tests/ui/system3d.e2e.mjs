@@ -85,6 +85,12 @@ try {
       await view.focus();
       await gm.keyboard.press("ArrowLeft");
       await gm.waitForFunction((b) => document.querySelector(`[aria-roledescription='3D chart'] [data-body='${"u:kestrel/sys:1/body:4"}']`)?.getAttribute("data-x") !== b, before);
+      // With nothing focused (the page just opened, or focus left with a press on the bar) the arrows still turn it
+      // (real-GPU shoot, 1 Dec: they did nothing until the picture was clicked).
+      await gm.evaluate(() => document.activeElement?.blur?.());
+      const unfocused = await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x");
+      await gm.keyboard.press("ArrowLeft");
+      await gm.waitForFunction((b) => document.querySelector(`[aria-roledescription='3D chart'] [data-body='${"u:kestrel/sys:1/body:4"}']`)?.getAttribute("data-x") !== b, unfocused);
       // True (V10a), one press from the chart: the same frame against space with the star in its own colour. The test
       // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
       // needs a GPU.

@@ -42,7 +42,7 @@ try {
   const pop = gm.locator("[data-picker-pop]");
   await pop.waitFor();
   assert.ok(await gm.evaluate(() => document.activeElement?.hasAttribute("data-picker-find")), "typing finds at once");
-  assert.deepEqual(await pop.locator(".above [data-pick]").evaluateAll((b) => b.map((x) => x.dataset.pick)), ["up:galaxy", "up:cluster", "up:web"]);
+  assert.deepEqual(await pop.locator(".above [data-pick]").evaluateAll((b) => b.map((x) => x.dataset.pick)), ["up:local", "up:galaxy", "up:cluster", "up:web"]);
   const rows = await names(pop.locator(".tree"));
   for (const [a, b] of [["Mercury", "Venus"], ["Venus", "Earth"], ["Earth", "Mars"], ["Mars", "Jupiter"], ["Jupiter", "Saturn"]]) assert.ok(rows.indexOf(a) >= 0 && rows.indexOf(a) < rows.indexOf(b), `${a} before ${b}`);
   assert.ok(!rows.includes("Moon"), "Earth's moon is folded");

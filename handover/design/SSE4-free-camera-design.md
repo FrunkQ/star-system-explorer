@@ -235,3 +235,22 @@ Each was accepted as recommended (see Status). Kept here as the record of what w
 15. ANSWERED by Alex, 30 Nov 01:56: "15 yes - let's suck it and see - may require more work", with each crumb's picker showing only its own level and postcards as the second fast picker (4.10). **The breadcrumb tidy of 4.9**: the trail runs down to what the camera is on, each name frames, each ▾ is the picker at that level, and the system drop-down and count button go. **Yes.**
 
 Note: F is already "Fill the screen", so framing takes another key, chosen at build.
+
+## 7. Alex's rulings of 1 Dec 2026 (after acceptance)
+
+1. **One system for every picture, aligned to real shots.** The framing system must be able to put the camera where a
+   real telescope or craft was, at its time and with its field of view. Today a bookmark keeps its date and opening one
+   brings its field of view back; a typed date, place and field of view is FC2 (`look`, `frame`) with FC5 (camera
+   numbers).
+2. **The Lens is True's alone.** Wireframe (lines, vector, flat) and Chart are illustrative: they carry no lens, and a
+   postcard taken in them has none. The Lens sits in True's Show fold, never on the framing strip (agreed with the lens
+   thread, 1 Dec).
+3. **Saved with the universe file.** Every postcard, photo and bookmark is saved with its universe file. Records already
+   are; stamps and the globe's kept photographs are device-only today and move into the save in FC1b.
+4. **Any target.** A ship landed on a planet, a mountain or cave formation, an asteroid, a ship in space. Works today:
+   worlds, moons, stars and small bodies drawn in the scene. Needs later steps: ships in space and landed ships (FC2's
+   look target, FC4's Look at, FC7's ship plans and picker rows); surface features and sites (FC2 with FC7 on the globe
+   and ground).
+5. **Local galaxy, then Whole galaxy.** The place line runs System, Local galaxy, Whole galaxy. Built 1 Dec as a step
+   on the galaxy scale's Your systems screen; the Local stars rung proper (GZ7: flybys, nearby supernovae, stars moving
+   over time) is held behind CC6. Placing systems, planets and constructs where the mouse is waits for the settled UI.

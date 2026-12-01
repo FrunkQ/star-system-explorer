@@ -113,7 +113,7 @@
   );
 
   /** The steps above a system in a word each, for a narrower bar. */
-  const SHORT_WORDS: Partial<Record<PlaceScale, string>> = { web: "Web", cluster: "Nearby" };
+  const SHORT_WORDS: Partial<Record<PlaceScale, string>> = { web: "Web", cluster: "Nearby", galaxy: "Galaxy" };
   /** The step below this one when it is a scale of its own (the cosmic web → the galaxies nearby → the galaxy). */
   const downScale = $derived<PlaceScale | null>(railScale === "web" ? "cluster" : railScale === "cluster" ? "galaxy" : null);
   /** What the view in front says is nested below it, when the next scale down can open on it. */
@@ -135,7 +135,8 @@
     if (v.startsWith("scale:") && isPlaceScale(v.slice(6))) return toScale(v.slice(6) as PlaceScale);
     if (v.startsWith("sys:")) return goPlace({ scale: "system", system: v.slice(4) });
     if (v.startsWith("up:")) {
-      const u = steps.find((x) => x.scale === v.slice(3) && !x.current && !x.below);
+      const k = v.slice(3);
+      const u = steps.find((x) => (x.local ? "local" : x.scale) === k && !x.current && !x.below);
       return void (u && goPlace(u.place));
     }
     if (v.startsWith("child:")) {
@@ -199,7 +200,7 @@
       ? `${lit.ids.map((a) => `[data-address="${CSS.escape(a)}"]:not([data-pick-row])`).join(",\n")} { filter: drop-shadow(0 0 3px var(--sse-accent)) drop-shadow(0 0 1px var(--sse-accent)); }`
       : "",
   );
-  const pickAbove = $derived(steps.filter((x) => !x.current && !x.below).reverse().map((u) => ({ id: `up:${u.scale}`, label: u.label, caption: PLACE_WORDS[u.scale] === u.label ? undefined : PLACE_WORDS[u.scale] })));
+  const pickAbove = $derived(steps.filter((x) => !x.current && !x.below).reverse().map((u) => ({ id: `up:${u.local ? "local" : u.scale}`, label: u.label, caption: u.local || PLACE_WORDS[u.scale] === u.label ? undefined : PLACE_WORDS[u.scale] })));
   const pickSections = $derived([
     ...(atBodies && adoptedSystems.length ? [{ label: "Other systems in this campaign", entries: pickSystems.filter((x) => x.id !== `sys:${viewing?.system ?? ""}`) }] : []),
     ...(!atBodies && railScale !== "galaxy" ? [{ label: "Systems in this campaign", entries: pickSystems }] : []),
@@ -214,7 +215,7 @@
 <svelte:window onkeydown={stepKeys} />
 
 <nav class="place" class:stepper class:trailed={trail.length > 0} aria-label="Place" data-scale={railScale} data-stepper={stepper ? "" : undefined}>
-  {#each place ? line : [] as s, i (s.scale)}
+  {#each place ? line : [] as s, i (s.local ? "local" : s.scale)}
     {@const parent = line[i + 1]?.current ?? false}
     {#if s.current && s.scale === "system"}
       <!-- The system's name frames the whole system (FC1); its ▾ lists the campaign's systems when it holds more than one. -->
@@ -240,7 +241,7 @@
       <h1 class="title" data-place={s.scale}>{selName ?? "A world"}</h1>
       {#if trail.length}<LevelPicker label={levelWords(trail.at(-1)!)} rows={levelOf(subjects, trail.at(-1)!.address).map((r) => ({ ...r, address: r.id }))} current={trail.at(-1)!.address} onpick={pressBody} />{/if}
     {:else if s.current}
-      <h1 class="title" data-place={s.scale}>{s.label}</h1>
+      <h1 class="title" data-place={s.scale} data-local-galaxy={s.local ? "" : undefined}>{s.label}</h1>
     {/if}
     {#if s.current && insideLast.length}
       <span class="sep trail-sep" aria-hidden="true">›</span>
@@ -280,12 +281,12 @@
         {#if notesOpen}<PlaceNotes session={session!} address={notesFor.address} label={notesFor.label} kicker={notesFor.kicker} from={notesBtn} onclose={() => (notesOpen = false)} />{/if}
       {/if}
     {:else if s.unvisited || !s.place}
-      <button type="button" class="step below unvisited" data-place-step={s.scale} data-unvisited="" disabled={!inTo} onclick={goIn} title={inTo ? `In towards ${s.label}` : `Select something to go into`}>{s.label}</button>
+      <button type="button" class="step below unvisited" data-place-step={s.local ? "local" : s.scale} data-unvisited="" disabled={!inTo} onclick={goIn} title={inTo ? `In towards ${s.label}` : `Select something to go into`}>{s.label}</button>
     {:else}
       {@const to = s.place}
-      <button type="button" class="step" class:up={parent} class:below={s.below} class:far={!s.below && !parent} data-place-step={s.scale} data-go={s.scale === "system" ? "system" : undefined} onclick={() => goPlace(to)} title={s.below ? `Back down to ${s.label}` : `Up to ${s.label}${parent ? " (Esc)" : ""}`}>{#if parent}<span class="up-arrow" aria-hidden="true">‹ </span>{/if}<span class="up-name"><span class="long">{s.label}</span>{#if SHORT_WORDS[s.scale] && s.label === PLACE_WORDS[s.scale]}<span class="short" aria-hidden="true">{SHORT_WORDS[s.scale]}</span>{/if}</span></button>
+      <button type="button" class="step" class:up={parent} class:below={s.below} class:far={!s.below && !parent} data-place-step={s.local ? "local" : s.scale} data-go={s.scale === "system" ? "system" : undefined} onclick={() => goPlace(to)} title={s.below ? `Back down to ${s.label}` : `Up to ${s.label}${parent ? " (Esc)" : ""}`}>{#if parent}<span class="up-arrow" aria-hidden="true">‹ </span>{/if}<span class="up-name"><span class="long">{s.label}</span>{#if s.local}<span class="short" aria-hidden="true">Local</span>{:else if SHORT_WORDS[s.scale] && s.label === PLACE_WORDS[s.scale]}<span class="short" aria-hidden="true">{SHORT_WORDS[s.scale]}</span>{/if}</span></button>
     {/if}
-    {#if i < line.length - 1}<span class="sep" class:up-sep={parent} class:far={!s.below && !parent && !s.current} class:below={s.below} aria-hidden="true">›</span>{/if}
+    {#if i < line.length - 1}<span class="sep" data-after={s.local ? "local" : s.scale} class:up-sep={parent} class:far={!s.below && !parent && !s.current} class:below={s.below} aria-hidden="true">›</span>{/if}
   {:else}
     <h1 class="title" data-place="system">{title}</h1>
   {/each}
@@ -539,6 +540,13 @@
     }
     .place .step.far .short {
       display: inline;
+    }
+  }
+  /* A narrower desk keeps the web (one press out, the walk's budget) and the step above; the far ones between go. */
+  @media (max-width: 1400px) {
+    .place .step.far:not([data-place-step="web"]),
+    .sep.far:not([data-after="web"]) {
+      display: none;
     }
   }
   @media (max-width: 1180px) {
