@@ -2,7 +2,7 @@
 // Usage: node tests/ui/body-pictures.e2e.mjs [--screens <dir>].
 // A world's card offers its Globe and Map; a click on the world never builds its surface, a tap does (about a second),
 // then the globe draws and the flat map shows the same ground (Earth, from the sample V3 save; Tarn, a fixture world,
-// says it has no surface yet). A star shows its disc, in visible light or X-rays. On the Build desk the GM adds
+// says it has no surface yet). A star shows its disc, in visible light or X-rays. On the Edit desk the GM adds
 // an own picture: the card opens on it from then on, on every desk, and no picture.* field shows among the facts.
 // On a phone the picture fits the card.
 import "./chart-first.mjs";
@@ -103,7 +103,7 @@ try {
   await shot(gm, "4-star-xray");
 
   // Build: an own picture, kept and opened on from then on; picture fields never show as facts.
-  await desk(gm, "Build");
+  await desk(gm, "Edit");
   await body("Earth").locator(".hit").click();
   const file = pic.locator("[data-picture-file]");
   await file.waitFor({ timeout: 20000 });

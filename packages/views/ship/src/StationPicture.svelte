@@ -1,7 +1,7 @@
 <script lang="ts">
   // A station's picture on its card: the record read from the construct's facts and its template's words, the
   // builder's rules from the base-ships and base-tech packs, drawn by StationPlans. Kept on the construct as
-  // `construct.design` once the GM picks a shape or remixes on the Build desk; play desks see it locked.
+  // `construct.design` once the GM picks a shape or remixes on the Edit desk; play desks see it locked.
   import StationPlans from "./StationPlans.svelte";
   import { stationPackData, type StationPlace, type StationRecipe, type StationRecord, type StationSkin } from "../../../renderer/src/index.ts";
   import type { PlayerSubject } from "../../../ui-contract/src/index.ts";

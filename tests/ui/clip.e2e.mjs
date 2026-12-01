@@ -1,7 +1,7 @@
-// Copy and paste on the Build desk (top-level design 8.2, U20 part 1), in a real browser against the built shell
+// Copy and paste on the Edit desk (top-level design 8.2, U20 part 1), in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/clip.e2e.mjs [--screens <dir>]
-// On Build, select Tarn and press Copy: the clipboard holds an sseClip 2 with Tarn and its moon. Pasting it shows
-// where it would land, orbiting the star at its own distance. On Explore, a paste says to switch to Build. A V3
+// On Edit, select Tarn and press Copy: the clipboard holds an sseClip 2 with Tarn and its moon. Pasting it shows
+// where it would land, orbiting the star at its own distance. On Explore, a paste says to switch to Edit. A V3
 // clip is recognised; text that is not a clip is refused in words. Copying and reading a paste never change the
 // state hash. "Paste here" places Tarn and its moon as one change: both join the chart, one Undo takes both away and
 // Redo brings them back; the pasted copy can be cut, and Undo puts it back (U20 part 2).
@@ -49,7 +49,7 @@ try {
     const phone = vp === "phone";
     const copy = phone ? gm.locator("[data-more-copy]") : gm.getByRole("button", { name: "Copy", exact: true });
     assert.equal(await copy.count(), 0, "no Copy on Explore");
-    await desk(gm, "Build");
+    await desk(gm, "Edit");
     if (phone) await gm.getByRole("button", { name: "More", exact: true }).click();
     assert.ok(await copy.isDisabled(), "Copy waits for a selection");
     if (phone) await gm.getByRole("button", { name: "More", exact: true }).click();
@@ -68,7 +68,7 @@ try {
     assert.ok(clip.packs.length >= 1, "names the packs it was made under");
     await shot(gm, `clip-copied-${vp}`);
 
-    // Paste on Build: where it would land (the phone pastes from More).
+    // Paste on Edit: where it would land (the phone pastes from More).
     if (phone) await more(gm, /^Paste/);
     else await paste(gm, text);
     const dlg = gm.locator("dialog[data-paste]");
@@ -126,7 +126,7 @@ try {
     // On Explore a paste says where it works.
     await desk(gm, "Explore");
     await paste(gm, text);
-    assert.match(await note.innerText(), /Build desk/);
+    assert.match(await note.innerText(), /Edit desk/);
     assert.equal(await dlg.evaluate((d) => d.open), false);
 
     // Phone: nothing runs off the side.

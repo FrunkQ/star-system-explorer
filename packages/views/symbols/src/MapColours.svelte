@@ -3,7 +3,7 @@
   pattern for themes and eyes that need more than colour, and a sample sector drawn in the Atlas look, so a GM sees how
   map layers (powers, claims, influence) will read under the theme in force before any campaign has one. The sample is
   drawn by the same code as every map: holdings turned into areas by the kernel's reach rule (areasFromHoldings),
-  slots given so neighbours never share one (assignSlots), drawn by Overlays with its key. On the Build and Run desks a
+  slots given so neighbours never share one (assignSlots), drawn by Overlays with its key. On the Edit and Play desks a
   holding the table does not know is shown in pencil. Presentation only: the sample is not campaign data.
 -->
 <script lang="ts">

@@ -47,7 +47,7 @@ try {
     assert.equal(await depthNow(), "science");
 
     // Build, first visit: it starts from the latest choice. Then Build's own: the flat chart, at Curious.
-    await desk(page, "Build");
+    await desk(page, "Edit");
     assert.equal(await styleNow(), "3d", "a first visit starts from the latest choice");
     assert.equal(await depthNow(), "science");
     await pick("View style", "Chart");
@@ -64,7 +64,7 @@ try {
     await shot("2-explore");
 
     // And Build's, again, and after a reload.
-    await desk(page, "Build");
+    await desk(page, "Edit");
     await page.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart");
     assert.equal(await depthNow(), "curious");
     await page.reload();
@@ -84,7 +84,7 @@ try {
     assert.equal(await ruler.locator("[data-whole-life]").count(), 1);
     await page.getByLabel("Show", { exact: true }).selectOption("year");
     await page.waitForFunction(() => Math.abs(Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-span")) - 1) < 0.01);
-    await desk(page, "Build");
+    await desk(page, "Edit");
     await page.waitForFunction(() => Number(document.querySelector(".area-ruler .ruler")?.getAttribute("data-span")) > 1e6);
     assert.equal(await ruler.locator("[data-whole-life]").count(), 0, "Build opens on the whole life");
     await shot("3-build-ruler");

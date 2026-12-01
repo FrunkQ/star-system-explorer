@@ -1,11 +1,11 @@
-// The stepper on the Run desk (TM7, three desks design 3.2), in a real browser against the built shell
+// The stepper on the Play desk (TM7, three desks design 3.2), in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/stepper.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // On Run the place line draws every level; a level not visited reads as its word. Out and In sit at its end, with Page Up
 // and Page Down: In goes onto the body selected, Out up a level, and a world the trail remembers stays pencilled with
 // its name. On Explore the place line is as it was, without Out and In.
-// Fill the screen (F) on Run: the picture alone, the bar back at the top edge, Esc brings everything back.
+// Fill the screen (F) on Play: the picture alone, the bar back at the top edge, Esc brings everything back.
 // The phone's Run frame: the stepper as its own row, the rail folded, the clock one row, the card a sheet on a press.
-// See as on Run: Game master, the table and each role only.
+// See as on Play: Game master, the table and each role only.
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -44,7 +44,7 @@ try {
     await desk(page, "Explore");
     const exploreOpts = await lensOpts();
     assert.ok(exploreOpts.includes("basic") && exploreOpts.includes("building") && exploreOpts.includes("__make"), `Explore: every lens (${exploreOpts})`);
-    await desk(page, "Run");
+    await desk(page, "Play");
     const runOpts = await lensOpts();
     assert.equal(runOpts[0], "running");
     assert.ok(runOpts.slice(1).every((v) => v === "players" || v.startsWith("players.")), `Run: Game master, the table, each role (${runOpts})`);
@@ -60,7 +60,7 @@ try {
     assert.equal(await page.locator("[data-step-in]").count(), 0);
 
     // Run: every level drawn, the world not visited yet; In waits for something to go into.
-    await desk(page, "Run");
+    await desk(page, "Play");
     await page.waitForSelector("nav.place[data-stepper]");
     assert.equal(await scale(), "system");
     const levels = await nav.evaluate((n) => [...n.querySelectorAll("[data-place-step], h1[data-place]")].map((e) => e.getAttribute("data-place-step") ?? e.getAttribute("data-place")));
@@ -88,7 +88,7 @@ try {
     await page.locator("[data-step-in]").click();
     await atScale("system");
 
-    // Fill the screen (TM9a, design question 11): F on Run leaves the picture alone; the bar comes back at the top edge;
+    // Fill the screen (TM9a, design question 11): F on Play leaves the picture alone; the bar comes back at the top edge;
     // Esc brings everything back. On Explore F does nothing.
     const app = page.locator(".app");
     await page.locator("body").press("f");
@@ -127,14 +127,14 @@ try {
     await phone.goto(base + "#chart");
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     assert.ok(await phone.locator("nav.rail").isVisible(), "Explore keeps the row of chips");
-    await desk(phone, "Run");
+    await desk(phone, "Play");
     await phone.waitForSelector("nav.place[data-stepper]");
     const box = (sel) => phone.locator(sel).first().boundingBox();
     const [placeBox, deskBox, outBox, inBox] = [await box("nav.place"), await box(".bar .seg"), await box("[data-step-out]"), await box("[data-step-in]")];
     assert.ok(placeBox.y >= deskBox.y + deskBox.height - 1, "the stepper is a row of its own under the bar");
     assert.ok(outBox.x < placeBox.x + 4 && inBox.x + inBox.width > placeBox.x + placeBox.width - 4, "Out and In at the row's two ends");
     assert.ok(outBox.height >= 44 && inBox.height >= 44, "Out and In are thumb-sized");
-    assert.ok(!(await phone.locator("nav.rail").first().isVisible()), "no row of chips on Run");
+    assert.ok(!(await phone.locator("nav.rail").first().isVisible()), "no row of chips on Play");
     assert.ok(await phone.locator("[data-rail-fold]").isVisible(), "the one instrument button");
     const pclock = phone.locator("[data-campaign-clock]");
     assert.equal(await pclock.locator("[data-clock-step]").evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).length), 1, "the clock: one step");

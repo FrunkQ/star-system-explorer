@@ -28,7 +28,7 @@
     ship?: DesignShip | null;
     /** A build kept before. */
     saved?: BuildRecipe | null;
-    /** Keep the build with its ship (offered on the Build desk). */
+    /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
     onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
     /** The picture alone: a card off its edit desk. */

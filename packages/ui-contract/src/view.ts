@@ -95,7 +95,7 @@ export interface Workspace {
   time?: import("./clock.ts").SessionClock;
   /** Put the whole clock (a save reopened, a campaign moved to another system's present, a kept look-ahead). */
   setClock?(c: import("./clock.ts").SessionClock): void;
-  /** Move the campaign's now by a span in whole seconds and look at it there (the Run desk's clock). */
+  /** Move the campaign's now by a span in whole seconds and look at it there (the Play desk's clock). */
   stepCampaign?(span_s: bigint): void;
   /** The time being viewed (the ruler's stroke), in years for display: the clock's `view_s`. Views derive and draw at it. */
   readonly now_yr: number;
@@ -109,7 +109,7 @@ export interface Workspace {
   readonly campaign_epoch_yr?: number;
   /**
    * The picture's clock (CLK1, picture-clock.ts): what every moving thing on screen reads its time from, and how fast
-   * time is passing (0 while stopped). Follows the time in view; the ruler's play and the Run desk's clock set its rate.
+   * time is passing (0 while stopped). Follows the time in view; the ruler's play and the Play desk's clock set its rate.
    */
   clock?: import("./picture-clock.ts").PictureClock;
   /** Bring the picture's clock to the time in view (a step, a bookmark, a save opened, a moved epoch): reactive on that time. */
@@ -124,7 +124,7 @@ export interface Workspace {
    */
   birth_s?: bigint | null;
   mode: "edit" | "view";
-  /** The GM's desk (Explore, Build, Run): the "Known to" eyes show on Build and Run only (SV2). */
+  /** The GM's desk (Explore, Edit, Play): the "Known to" eyes show on Edit and Play only (SV2). */
   desk?: "explore" | "build" | "run";
   /** Players' screens connected now (the share's count): while any are, a reveal is held two seconds (SV2). */
   players_online?: number;
