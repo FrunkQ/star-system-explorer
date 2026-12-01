@@ -574,7 +574,7 @@ fn deck_bases_sit_where_their_vapour_saturates() {
         let l = layout(&gs, c);
         assert!(!l.decks.is_empty(), "{}", c.label);
         assert!(
-            l.decks.iter().all(|d| d.from_mix),
+            l.decks.iter().all(|d| d.from_mix || d.observed),
             "{}: {:?}",
             c.label,
             l.layers
@@ -600,14 +600,23 @@ fn deck_bases_sit_where_their_vapour_saturates() {
     }
     // Jupiter: liquid water deepest (Juno's water, near 5 to 7 bar), ammonium hydrosulphide from its ammonia and
     // hydrogen sulphide near 2 bar, the ammonia ice on top near 0.7 bar (Braude et al. 2020: no deeper than 0.7 ±
-    // 0.1 bar outside the Great Red Spot).
+    // 0.1 bar outside the Great Red Spot); between them the observed main cloud near 1.4 bar (P3).
     let c = fixture("Jupiter");
     let l = layout(&gs, &c);
-    assert_eq!(l.layers, ["water", "ammonium hydrosulfide", "ammonia ice"]);
+    assert_eq!(
+        l.layers,
+        [
+            "water",
+            "ammonium hydrosulfide",
+            "main cloud",
+            "ammonia ice"
+        ]
+    );
     let p: Vec<f64> = l.decks.iter().map(|d| d.base_bar).collect();
     assert!((4.0..9.0).contains(&p[0]), "{p:?}");
     assert!((1.5..3.5).contains(&p[1]), "{p:?}");
-    assert!((0.5..0.9).contains(&p[2]), "{p:?}");
+    assert!((1.1..1.7).contains(&p[2]), "{p:?}");
+    assert!((0.5..0.9).contains(&p[3]), "{p:?}");
     // Heights rise with the decks and the cell carries them.
     let gp = prepare(&gs, &c, Date { day: 0.0 });
     let mut cell = giant_cell(&gs, &c, &gp, 10.0, 0.0);
@@ -1111,4 +1120,55 @@ fn ws1_the_hexagons_wind_runs_along_its_sides() {
         curl > 1e-6 && div < 1e-8,
         "divergence {div:e} against vorticity {curl:e}"
     );
+}
+
+#[test]
+fn the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch() {
+    // Braude et al. 2020 retrieve Jupiter's thick main cloud at 1.4 ± 0.3 bar; Irwin et al. 2025 see Saturn's
+    // main reflecting level at 2 to 3 bar. The layer sits at one temperature, so Saturn's falls deeper by itself.
+    let mut gs = base_settings();
+    let seen =
+        |gs: &GiantSettings, c: &Conditions| layout(gs, c).decks.into_iter().find(|d| d.observed);
+    let mut jup = fixture("Jupiter");
+    jup.gases.insert("nh3".into(), 6.0e-4);
+    let j = seen(&gs, &jup).expect("Jupiter's main cloud");
+    assert!((1.1..1.7).contains(&j.base_bar), "base {}", j.base_bar);
+    assert!(
+        (1.0..20.0).contains(&j.optical_depth),
+        "tau {}",
+        j.optical_depth
+    );
+    // Deepest first: under the ammonia ice, over the ammonium hydrosulphide.
+    let l = layout(&gs, &jup);
+    assert!(l.decks.windows(2).all(|w| w[0].base_bar >= w[1].base_bar));
+    assert!(l.decks.last().unwrap().condensate.starts_with("ammonia"));
+    // Saturn with its deep sulphide.
+    let mut sat = fixture("Saturn");
+    sat.gases.insert("h2s".into(), 3.0e-4);
+    sat.gases.insert("nh3".into(), 5.0e-4);
+    let s = seen(&gs, &sat).expect("Saturn's main cloud");
+    assert!((2.0..3.5).contains(&s.base_bar), "base {}", s.base_bar);
+    // The ice giants hold neither gas, so none.
+    assert!(seen(&gs, &fixture("Uranus")).is_none());
+    // At the edges it fades, never switches: half the sulphide, half the cloud; 10 K past Jupiter, half again;
+    // 20 K past, none.
+    let tau = |c: &Conditions| seen(&gs, c).map(|d| d.optical_depth).unwrap_or(0.0);
+    let mut thin = jup.clone();
+    thin.gases.insert("h2s".into(), 4.0e-5);
+    let r = tau(&thin) / j.optical_depth;
+    assert!((0.4..0.6).contains(&r), "half the sulphide {r}");
+    let mut warm = jup.clone();
+    warm.t_surface_k = 176.0;
+    assert!(
+        tau(&warm) > 0.0 && tau(&warm) < 0.75 * j.optical_depth,
+        "{}",
+        tau(&warm)
+    );
+    warm.t_surface_k = 187.0;
+    assert_eq!(tau(&warm), 0.0);
+    // Reach is one switch: `catalogued` keeps it to airs from the world's own record.
+    gs.clouds.main_layer.as_mut().unwrap().reach = "catalogued".into();
+    assert!(seen(&gs, &jup).is_none());
+    jup.air_on_record = true;
+    assert!(seen(&gs, &jup).is_some());
 }

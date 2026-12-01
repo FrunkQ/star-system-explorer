@@ -11306,6 +11306,34 @@
         "range": null
       },
       {
+        "description": "mass of cloud particles in each cubic metre of air (kg/m³)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_density",
+        "range": null
+      },
+      {
+        "description": "how deep a cloud layer is, in pressure scale heights",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_depth",
+        "range": null
+      },
+      {
         "description": "mass of cloud held above each square metre (kg/m²)",
         "dim": [
           -2,

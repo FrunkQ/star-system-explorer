@@ -213,6 +213,7 @@ fn one(
             "top_bar": d.top_bar,
             "optical_depth": d.optical_depth,
             "from_mix": d.from_mix,
+            "observed": d.observed,
             "why": d.why,
         })).collect::<Vec<_>>(),
         // TC1: what colours it beyond its gases and clouds, and why the rest do not form.

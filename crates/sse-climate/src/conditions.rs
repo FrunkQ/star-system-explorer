@@ -83,6 +83,10 @@ pub struct Conditions {
     /// SH1: bodies and rings that pass between the world and its star.
     #[serde(default, skip_serializing_if = "crate::shade::Shade::is_empty")]
     pub shade: crate::shade::Shade,
+    /// P3: the air came from the world's own record (a catalogued, measured air) rather than a pack's default,
+    /// so a layer only observations explain can be limited to worlds that were observed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub air_on_record: bool,
 }
 
 impl Conditions {

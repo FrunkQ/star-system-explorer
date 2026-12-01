@@ -491,7 +491,7 @@
        "gravity_power": 0.0,
        "reference": {
         "world": "Jupiter",
-        "tau": 0.6,
+        "tau": 0.81,
         "at_nm": 1000.0,
         "parent_share": 1.97e-05,
         "flux_w_m2": 50.3,
@@ -504,7 +504,7 @@
         0.5,
         2.0
        ],
-       "held_tau": 1.8,
+       "held_tau": 2.43,
        "held_fill_years": 3.7,
        "colour": [
         0.55,
@@ -512,7 +512,7 @@
         0.13
        ],
        "estimate": true,
-       "source": "Made where ammonia and methane's photolysis products meet in sunlight (Carlson et al. 2016, Icarus 274, 106, doi 10.1016/j.icarus.2016.03.008: photolysed ammonia reacting with acetylene), so it forms only where ammonia vapour reaches the upper cloud, about 0.5 bar here (Braude et al. 2020 find it no deeper than 0.7 bar outside the Great Red Spot): the amount follows the ammonia left there on the profile. Jupiter's reference share, 1.97e-5 at 0.5 bar, is this model's own for catalogued Jupiter (its ammonia held to the vapour curve above the ammonia deck, 134.6 K there). Sromovsky et al. 2017, Icarus 291, 232 (doi 10.1016/j.icarus.2016.12.014): one red chromophore in a thin layer from the ammonia cloud top up to 0.9 of its pressure; fits give 1 um optical depth 0.06 to 0.76 and effective radius 0.12 to 0.29 um, about 0.05 to 0.06 over the Equatorial Zone and 0.5 to 0.76 over the South Equatorial Belt at medium phase (tables 6 to 8). Zone and belt values here sit inside those. The ammonia deck's 1.0 um radius is Braude et al. 2020's MUSE fit (Icarus 338, 113589; Sromovsky's fits span 0.3 to 2.4 um). Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md). Held over long-lived anticyclones: the Great Red Spot's chromophore column is about 25 ug/cm2 with optical depth 2.15 at 900 nm (Anguiano-Arteaga et al. 2021, as used by Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008), here 1.8 at 1 um with the renderer's Angstrom exponent 1.5 (a stand-in); the 2026 microphysical model builds that layer up in no less than about 7 years, its reference run settling after about 11, so the fill's e-folding time is 11/3 = 3.7 years (Oval BA reddened about five years after it formed in 2000). TC1 estimates (fudge register, giant colourants): the making level 0.5 bar; half_share 2e-5, Jupiter's own share there (production about linear in the ammonia below it, saturating as the ammonia column turns thick to ultraviolet); light_power 1 and light_cap 10 (photon-limited, at most ten times Jupiter's); the spread 0.5 to 2 spans Sromovsky's belt fits (0.5 to 0.76) and the darker and paler belts seen through Jupiter's history."
+       "source": "Made where ammonia and methane's photolysis products meet in sunlight (Carlson et al. 2016, Icarus 274, 106, doi 10.1016/j.icarus.2016.03.008: photolysed ammonia reacting with acetylene), so it forms only where ammonia vapour reaches the upper cloud, about 0.5 bar here (Braude et al. 2020 find it no deeper than 0.7 bar outside the Great Red Spot): the amount follows the ammonia left there on the profile. Jupiter's reference share, 1.97e-5 at 0.5 bar, is this model's own for catalogued Jupiter (its ammonia held to the vapour curve above the ammonia deck, 134.6 K there). Sromovsky et al. 2017, Icarus 291, 232 (doi 10.1016/j.icarus.2016.12.014): one red chromophore in a thin layer from the ammonia cloud top up to 0.9 of its pressure; fits give 1 um optical depth 0.06 to 0.76 and effective radius 0.12 to 0.29 um, about 0.05 to 0.06 over the Equatorial Zone and 0.5 to 0.76 over the South Equatorial Belt at medium phase (tables 6 to 8). Zone and belt values here sit inside those. The ammonia deck's 1.0 um radius is Braude et al. 2020's MUSE fit (Icarus 338, 113589; Sromovsky's fits span 0.3 to 2.4 um). Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md). Held over long-lived anticyclones: the Great Red Spot's chromophore column is about 25 ug/cm2 with optical depth 2.15 at 900 nm (Anguiano-Arteaga et al. 2021, as used by Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008), here 1.8 at 1 um with the renderer's Angstrom exponent 1.5 (a stand-in); the 2026 microphysical model builds that layer up in no less than about 7 years, its reference run settling after about 11, so the fill's e-folding time is 11/3 = 3.7 years (Oval BA reddened about five years after it formed in 2000). TC1 estimates (fudge register, giant colourants): the making level 0.5 bar; half_share 2e-5, Jupiter's own share there (production about linear in the ammonia below it, saturating as the ammonia column turns thick to ultraviolet); light_power 1 and light_cap 10 (photon-limited, at most ten times Jupiter's); the spread 0.5 to 2 spans Sromovsky's belt fits (0.5 to 0.76) and the darker and paler belts seen through Jupiter's history. Amount fudge (PQ13 chromophore amount): the reference and held depths are Sromovsky et al. 2017's (0.6 and 1.8 at 1 um) times 1.35, as theirs were fitted with Carlson et al. 2016's index; with the data sheet's index (Braude et al. 2020, table 3) that factor brings Sol's Jupiter seen from above to its observed full-disk B-V of 0.83 (Payne et al. 2026, PSJ, doi 10.3847/psj/ae2feb) against the Sun's 0.65, with the main cloud as it stood then (optical depth 4.6, cover 0.76). Saturn's redder colour (B-V 1.06) comes from its own phosphorus haze row, not from this factor. Closes when Carlson 2016's index table or Braude's tables 4 and 5 are on the sheet."
       },
       {
        "id": "hydrocarbon_haze",
@@ -632,6 +632,19 @@
      "mix": {
       "f_sed": 3.0,
       "source": "P1, decks from the air's own mix: every substance on the data sheet that can condense (a vapour curve, or two gases reacting into a solid such as NH4SH, Lewis 1969) is tested on the giant's temperature profile, the deepest base forming first. The cloud held, its particles and its thickness follow Ackerman and Marley 2001 (ApJ 556, 872): mixing from free convection carrying the internal heat, a log-normal of particles 2 wide, and f_sed 3, their baseline (Table 1) and inside the 1 to 3 that matched Carlson et al. 1994's Jovian ammonia cloud. Belts hold the share of the column the belt_tau / zone_tau ratio gives (stand-in, docs/fudges.md). The chemistry table below is the cited fallback for an air in which nothing on the sheet condenses."
+     },
+     "main_layer": {
+      "reach": "state",
+      "condensate": "main cloud",
+      "needs": {"nh3": 5.0e-4, "h2s": 8.0e-5},
+      "t1_range_k": [134.0, 166.0],
+      "fade_k": 20.0,
+      "base_k": 183.0,
+      "depth_h": 1.0,
+      "cloud_kg_m3": 1.7e-6,
+      "particle_um": 10.0,
+      "particle_kg_m3": 900.0,
+      "source": "P3, the main cloud as retrieved, an observed stand-in that no condensation model here makes (fudge row P3-main-cloud). Braude et al. 2020 (Icarus 338, 113589) retrieve a thick, global cloud at 1.4 +/- 0.3 bar under the ammonia ice; Alexander et al. 2026 (MNRAS, doi 10.1093/mnras/stag1936) fix the main cloud at 1.4 bar and find the colouring material in it; Irwin et al. 2025 (JGR Planets 130, doi 10.1029/2024je008622) find the main reflecting level at 2 to 3 bar on Jupiter and Saturn, below the ammonia ice; Irwin et al. 2026 (arXiv 2607.25542, preprint) fit it with particles of about 10 um, possibly water ice. base_k 183 K is Jupiter's temperature at 1.4 bar near the dry adiabat from the Galileo probe's 166 K at 1 bar (Seiff et al. 1998), so the layer sits at that temperature on any giant it reaches. cloud_kg_m3 1.7e-6 is the colour thread's reading of Braude et al.'s chosen solution, not re-read here; depth_h 1 (one to two scale heights fit that mass) and particle_kg_m3 900 (between ammonia and water ice) are stand-ins. Where it forms (Alex, 1 Dec: any giant whose air is in Jupiter's or Saturn's range, real or generated): the state the retrievals cover is a 1 bar temperature from Saturn's 134 K to Jupiter's 166 K, with deep ammonia at least Saturn's 5e-4 (Briggs and Sackett 1989; Jupiter 6e-4, Wong et al. 2004) and hydrogen sulphide at least Jupiter's 8e-5 (Wong et al. 2004; Saturn about 3e-4). Less of either gas draws the layer thinner in proportion; beyond the temperature range it fades to nothing over fade_k 20 K (a stand-in: nothing was observed there), so it never switches on or off at an edge. reach: state (the choice) draws it on any giant in that state; catalogued limits it to giants whose air comes from their own record. Closing the loop: a cloud model that makes this layer (Irwin et al. 2026 suggest water ice mixed in; a microphysics or moist-convection model of the 1 to 3 bar region) replaces the table."
      },
      "chemistry": [
       {

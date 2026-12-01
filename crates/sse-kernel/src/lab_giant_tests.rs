@@ -65,14 +65,20 @@ fn one_jovian_air_cooled_grows_decks_from_its_own_mix() {
         let t = c["conditions"]["t_surface_k"].as_f64().unwrap();
         assert!((t - c["t_k"].as_f64().unwrap()).abs() < 1e-9, "{c}");
         assert!(c["conditions"]["flux_w_m2"].as_f64().unwrap() >= 0.0, "{c}");
-        // Decks from the mix, not the temperature table.
+        // Decks from the mix, not the temperature table (the observed main cloud, P3, is neither).
         for d in c["decks"].as_array().unwrap() {
-            assert_eq!(d["from_mix"], true, "{c}");
+            assert!(d["from_mix"] == true || d["observed"] == true, "{c}");
         }
     }
     // The coldest holds more decks than the warmest: cooling the same air condenses more of it.
-    let warm = condensates(&out[0]);
-    let cold = condensates(&out[3]);
+    let mixed = |c: &serde_json::Value| -> Vec<String> {
+        condensates(c)
+            .into_iter()
+            .filter(|n| n != "main cloud")
+            .collect()
+    };
+    let warm = mixed(&out[0]);
+    let cold = mixed(&out[3]);
     assert!(cold.len() > warm.len(), "220 K {warm:?}, 80 K {cold:?}");
 }
 

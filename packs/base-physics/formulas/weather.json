@@ -1665,6 +1665,144 @@
    }
   },
   {
+   "id": "sse.weather.cloud_layer_seen",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cloud_density",
+     "letter": "rhoc"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "depth",
+     "letter": "f"
+    },
+    {
+     "port": "particle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "particle_radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "W"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "params": [],
+   "checks": [
+    {
+     "port": "cloud_density",
+     "min": 0,
+     "finite": true,
+     "says": "a cloud's mass density must be zero or more, got {}"
+    },
+    {
+     "port": "scale_height",
+     "min": 0,
+     "finite": true,
+     "says": "a scale height must be zero or more, got {}"
+    },
+    {
+     "port": "depth",
+     "min": 0,
+     "finite": true,
+     "says": "a layer's depth must be zero or more, got {}"
+    },
+    {
+     "port": "particle_density",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's density must be more than zero, got {}"
+    },
+    {
+     "port": "particle_radius",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's radius must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Braude, A. S., Irwin, P. G. J. et al. 2020, Colour and tropospheric cloud structure of Jupiter from MUSE/VLT, Icarus 338, 113589 (main cloud retrieved as a mass density in a layer). doi:10.1016/j.icarus.2019.113589",
+    "Irwin, P. G. J. et al. 2026, arXiv 2607.25542 (abstract read 1 Dec 2026: an optically thick lower cloud at 1 to 2 bar with particles of about 10 µm, possibly water ice, holding the chromophore)"
+   ],
+   "shown": "W = ρ_c f H, τ = 3W / (2 ρ_p r_eff)",
+   "equation": {
+    "name": "A cloud layer as retrievals see it",
+    "formula": "W = rhoc * f * H\ntau = 3 * W / (2 * rho * r)",
+    "inputs": {
+     "rhoc": {
+      "kind": "weather.cloud_density",
+      "unit": "kg m-3",
+      "name": "mass of cloud in each cubic metre of air"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "pressure scale height at the layer"
+     },
+     "f": {
+      "kind": "weather.cloud_depth",
+      "unit": "1",
+      "name": "the layer's depth in scale heights"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "density of the particles"
+     },
+     "r": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "the particles' effective radius"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud above each square metre"
+     },
+     "tau": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the layer's optical depth straight down"
+     }
+    },
+    "source": {
+     "text": "Braude et al. 2020, Icarus 338, 113589",
+     "doi": "10.1016/j.icarus.2019.113589",
+     "where": "a retrieved cloud as a mass density through a layer; optical depth of large spheres, extinction efficiency 2"
+    },
+    "explain": {
+     "curious": "Telescopes see a thick cloud deep in Jupiter's air that no simple model of freezing gases explains. Until one does, the cloud is drawn as the telescopes measure it: how much cloud fills each cubic metre, how deep the layer is, and how big its particles are.",
+     "science": "A layer of mass density ρ_c over f scale heights holds W = ρ_c f H; spheres much larger than the wavelength have extinction efficiency 2, so τ = 3W / (2 ρ_p r_eff). The layer is an observed stand-in, not a mechanism (fudge row P3-main-cloud)."
+    },
+    "examples": [
+     {
+      "rhoc": 1.7e-06,
+      "H": 22000.0,
+      "f": 1.0,
+      "rho": 900.0,
+      "r": 1e-05,
+      "W": 0.0374,
+      "tau": 6.233333333333333
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.weather.jet_vorticity_step",
    "version": "1.0.0",
    "cost": "trivial",
