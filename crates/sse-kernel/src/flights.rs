@@ -1269,6 +1269,11 @@ pub(crate) fn now(
             v["departs_s"] = q.from_s.into();
         }
     }
+    // What Cancel would do now (design section 10), offered at every second of a flight.
+    if !matches!(stage.as_str(), "before" | "gone" | "unlogged") {
+        let (_, does, risk) = cancel_outcome(&log, at_s, &eph);
+        v["cancel"] = serde_json::json!({ "does": does, "risk": risk });
+    }
     // The next mark ahead, on the voyage under way or the next one.
     if let Some((a, b)) = log.track_span(at_s) {
         let tr = log.track(&eph, a.min(at_s), b.max(at_s), at_s, 2);
@@ -1291,5 +1296,473 @@ fn stage_of_orbit(p: &Piece) -> Option<bool> {
                     .is_some_and(|l| l.starts_with("sys:")),
         ),
         _ => None,
+    }
+}
+
+// ------------------------------------------- TV10: committing and changing
+
+/// The flight a piece belongs to, as `commit_flight` tags it (`src`).
+fn flight_of(p: &Piece) -> Option<&str> {
+    p.src.as_deref().filter(|s| s.starts_with("flight:"))
+}
+
+/// The entries of `c`'s log a new plan from `from_s` replaces: every planned
+/// piece starting at or after it, and every planned event after it. What has
+/// been flown, recorded or authored stays.
+fn plan_ahead(record: &Chronicle, c: &Address, from_s: i64) -> Vec<String> {
+    let (_, es) = assemble(record, c, UniverseTime::seconds(i64::MAX));
+    es.iter()
+        .filter(|e| match e.entry {
+            Entry::Piece => serde_json::from_str::<Piece>(&e.body)
+                .is_ok_and(|p| p.mark == Mark::Planned && p.from_s >= from_s),
+            Entry::Event => serde_json::from_str::<LogEvent>(&e.body)
+                .is_ok_and(|v| v.mark == Mark::Planned && v.at_s > from_s),
+            _ => false,
+        })
+        .map(|e| e.event.clone())
+        .collect()
+}
+
+fn withdraw_all(
+    record: &mut Chronicle,
+    root: &Address,
+    construct: &str,
+    ids: &[String],
+    writer: &str,
+    reason: &str,
+    at_s: i64,
+) -> Result<(), Response> {
+    for id in ids {
+        write(
+            record,
+            Write {
+                root,
+                construct,
+                piece: None,
+                event: None,
+                name: None,
+                about: None,
+                withdraw: Some(id.clone()),
+                writer: writer.to_string(),
+                reason: Some(reason.to_string()),
+                at_s,
+            },
+        )?;
+    }
+    Ok(())
+}
+
+/// One entry to write: a piece or an event.
+enum Put {
+    Piece(serde_json::Value),
+    Event(serde_json::Value),
+}
+
+fn put(
+    record: &mut Chronicle,
+    root: &Address,
+    construct: &str,
+    what: Put,
+    writer: &str,
+    reason: Option<String>,
+    at_s: i64,
+) -> Result<String, Response> {
+    let (piece, event) = match what {
+        Put::Piece(p) => (Some(p), None),
+        Put::Event(e) => (None, Some(e)),
+    };
+    let (id, _, _) = write(
+        record,
+        Write {
+            root,
+            construct,
+            piece,
+            event,
+            name: None,
+            about: None,
+            withdraw: None,
+            writer: writer.to_string(),
+            reason,
+            at_s,
+        },
+    )?;
+    Ok(id)
+}
+
+pub(crate) struct Commit<'a> {
+    pub construct: &'a str,
+    pub legs: &'a [serde_json::Value],
+    pub accel_g: Option<f64>,
+    pub writer: String,
+    pub at_s: i64,
+}
+
+/// `commit_flight` (TV10): planned legs solved (TV1, TV2) and written to the
+/// construct's log in one go, every piece tagged with the flight's id, with
+/// a depart and an arrive stop. The plan already ahead of the ship from the
+/// first leg's start is withdrawn first: a new plan replaces the old one.
+/// Nothing is written unless every leg is a planned leg; a leg that cannot
+/// be solved is written as planned, with the reason in the notes.
+pub(crate) fn commit(
+    u: &mut crate::Universe,
+    nav: &sse_nav::NavSystem,
+    w: Commit,
+) -> Result<serde_json::Value, Response> {
+    let c = crate::in_universe(&u.root, w.construct)?;
+    if w.legs.is_empty() {
+        return Err(bad("commit_flight needs at least one planned leg"));
+    }
+    let mut solved: Vec<Piece> = vec![];
+    let mut marks: Vec<serde_json::Value> = vec![];
+    let mut notes: Vec<String> = vec![];
+    let mut ends: Vec<(i64, String, String)> = vec![];
+    for leg in w.legs {
+        let (ps, ms, ns) = solve_one(leg, nav, w.accel_g)?;
+        let raw: Piece = serde_json::from_value(leg.clone()).expect("checked by solve_one");
+        if let State::Course {
+            course: Course::Planned { course },
+        } = &raw.state
+        {
+            ends.push((
+                raw.from_s,
+                course["from"].as_str().unwrap_or_default().to_string(),
+                course["to"].as_str().unwrap_or_default().to_string(),
+            ));
+        }
+        for p in ps {
+            solved.push(serde_json::from_value(p).map_err(|e| bad(format!("piece: {e}")))?);
+        }
+        marks.extend(ms);
+        notes.extend(ns);
+    }
+    let start = solved.iter().map(|p| p.from_s).min().expect("a leg");
+    let arrive = solved
+        .iter()
+        .filter(|p| matches!(p.state, State::Course { .. }))
+        .filter_map(|p| p.to_s)
+        .max()
+        .unwrap_or(start);
+    let id = format!("flight:{}@{start}", c.last().key());
+    let root = u.root.clone();
+    let cs = c.to_string();
+    let old = plan_ahead(&u.record, &c, start);
+    withdraw_all(
+        &mut u.record,
+        &root,
+        &cs,
+        &old,
+        &w.writer,
+        "replaced by a new plan",
+        w.at_s,
+    )?;
+    let mut entries = vec![];
+    let (from, to) = (
+        ends.first().map(|e| e.1.clone()).unwrap_or_default(),
+        ends.last().map(|e| e.2.clone()).unwrap_or_default(),
+    );
+    let stop = |at: i64, kind: &str, place: &str| serde_json::json!({ "at_s": at, "kind": "stop", "type": kind, "place_id": place, "mark": "planned", "src": id });
+    entries.push(put(
+        &mut u.record,
+        &root,
+        &cs,
+        Put::Event(stop(start, "depart", &from)),
+        &w.writer,
+        None,
+        w.at_s,
+    )?);
+    for p in &solved {
+        let mut p = p.clone();
+        p.src = Some(id.clone());
+        entries.push(put(
+            &mut u.record,
+            &root,
+            &cs,
+            Put::Piece(serde_json::to_value(&p).expect("plain")),
+            &w.writer,
+            None,
+            w.at_s,
+        )?);
+    }
+    entries.push(put(
+        &mut u.record,
+        &root,
+        &cs,
+        Put::Event(stop(arrive, "arrive", &to)),
+        &w.writer,
+        None,
+        w.at_s,
+    )?);
+    Ok(serde_json::json!({
+        "flight_id": id,
+        "entries": entries,
+        "replaced": old.len(),
+        "pieces": solved.iter().map(|p| { let mut p = p.clone(); p.src = Some(id.clone()); serde_json::to_value(p).expect("plain") }).collect::<Vec<_>>(),
+        "marks": marks,
+        "depart_s": start,
+        "arrive_s": arrive,
+        "notes": notes,
+    }))
+}
+
+/// What cancelling a flight at `t_s` leaves the craft doing (design section
+/// 10, "What Cancel means, by stage"), worked out from the path it would be
+/// left on, never from a list of stage names: the piece to write from that
+/// second (None when nothing needs writing beyond dropping the plan ahead),
+/// what that does in words, and the risk (safe, some, high, deadly).
+pub(crate) fn cancel_outcome(
+    log: &FlightLog,
+    t_s: i64,
+    eph: &dyn Ephemeris,
+) -> (Option<Piece>, String, &'static str) {
+    let Some((_, p)) = log.piece_at(t_s) else {
+        return (
+            None,
+            "nothing to cancel: its log does not cover this time".into(),
+            "safe",
+        );
+    };
+    let keep = |why: &str| Piece {
+        from_s: t_s,
+        to_s: None,
+        state: p.state.clone(),
+        mark: p.mark,
+        src: None,
+        why: Some(why.into()),
+        writer: None,
+    };
+    match &p.state {
+        State::Landed { body, .. } => (
+            Some(keep("flight cancelled before leaving: stays on the ground")),
+            format!(
+                "does not take off: stays on the ground on {}",
+                eph.name_of(body)
+            ),
+            "safe",
+        ),
+        State::Docked { to } | State::Mounted { to, .. } => (
+            Some(keep("flight cancelled before leaving: stays docked")),
+            format!("does not undock: stays with {to}"),
+            "safe",
+        ),
+        State::Orbit { around, .. } if stage_of_orbit(p) == Some(false) => (
+            Some(keep("flight cancelled: stays in this orbit")),
+            format!("stays in its parking orbit round {}", eph.name_of(around)),
+            "safe",
+        ),
+        State::Gone { .. } => (None, "nothing to cancel: it is gone".into(), "safe"),
+        _ => {
+            // On its way: the engine stops and the craft keeps the path it is on, round the world whose pull it is
+            // in (a hyperbola's world) or round the star.
+            let at = log.at(t_s, eph);
+            let (Some(r), Some(v)) = (at.r_m, at.v_m_s) else {
+                return (
+                    None,
+                    "the plan ahead is dropped; where it then goes is not worked out (its piece gives no path)"
+                        .into(),
+                    "high",
+                );
+            };
+            let around = match &p.state {
+                State::Course {
+                    course: Course::Coast { around, .. },
+                } if around != "star" => Some(around.clone()),
+                _ => None,
+            };
+            let (centre, name) = match &around {
+                Some(w) => (eph.body(w, Instant::seconds(t_s)), w.clone()),
+                None => (
+                    Some(([0.0; 3], [0.0; 3], eph.star_mu())),
+                    "star".to_string(),
+                ),
+            };
+            let Some((rb, vb, mu)) = centre else {
+                return (None, "the plan ahead is dropped".into(), "high");
+            };
+            let (rr, vv) = (sub(r, rb), sub(v, vb));
+            let Some(el) = elements_from_state(rr, vv, mu, t_s) else {
+                return (None, "the plan ahead is dropped".into(), "high");
+            };
+            let drift = Piece {
+                from_s: t_s,
+                to_s: None,
+                state: State::Orbit {
+                    around: name.clone(),
+                    elements: el,
+                },
+                mark: p.mark,
+                src: None,
+                why: Some("flight cancelled: drifting on the path it was on".into()),
+                writer: None,
+            };
+            let peri = el.a_m * (1.0 - el.e);
+            let ground = around.as_deref().and_then(|w| eph.radius_of(w));
+            let (does, risk) = match (around.as_deref(), ground) {
+                (Some(w), Some(rad)) if peri < rad => {
+                    let falling = crate::flights::dot3(rr, vv) < 0.0;
+                    if falling {
+                        (format!("no capture: the path it is left on meets the ground of {}", eph.name_of(w)), "deadly")
+                    } else {
+                        (format!("drifts out of {}'s pull and on round the star", eph.name_of(w)), "high")
+                    }
+                }
+                (Some(w), _) if el.e < 1.0 => (
+                    format!("drifts in an orbit round {} it was not meant to keep", eph.name_of(w)),
+                    "some",
+                ),
+                (Some(w), _) => {
+                    let falling = crate::flights::dot3(rr, vv) < 0.0;
+                    if falling {
+                        (format!("no capture: flies past {} and on round the star", eph.name_of(w)), "high")
+                    } else {
+                        (format!("drifts out of {}'s pull and on round the star", eph.name_of(w)), "high")
+                    }
+                }
+                _ => (
+                    "no more burns: drifts on round the star, far from any place a course can stop at until one is charted"
+                        .into(),
+                    "high",
+                ),
+            };
+            (Some(drift), does, risk)
+        }
+    }
+}
+
+pub(crate) fn dot3(a: V3, b: V3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+pub(crate) struct Change<'a> {
+    pub construct: &'a str,
+    pub change: &'a str,
+    pub when_s: i64,
+    pub to: Option<serde_json::Value>,
+    pub dry_run: bool,
+    pub writer: String,
+    pub at_s: i64,
+}
+
+/// `change_flight` (TV10, design section 10, "The changes a flight offers"):
+/// `cancel` drops the plan ahead at `when_s` and keeps the path the craft is
+/// on (the flown track stays); `put_back` undoes the flight under way (or the
+/// last one): its entries are withdrawn and a line says the GM did it;
+/// `move` puts the craft at once in the state `to` gives (a piece state:
+/// an orbit, landed, docked), with a "moved by the GM" line, so no track is
+/// drawn for a move that was not flown. Delay and change of course are a
+/// cancel and a new `commit_flight` from the new date.
+pub(crate) fn change(
+    u: &mut crate::Universe,
+    nav: &sse_nav::NavSystem,
+    key: Option<&str>,
+    w: Change,
+) -> Result<serde_json::Value, Response> {
+    let eph = Lenient { inner: nav };
+    let c = crate::in_universe(&u.root, w.construct)?;
+    let cs = c.to_string();
+    let root = u.root.clone();
+    if flights::entries(u.record.events(), &c, UniverseTime::seconds(i64::MAX)).is_empty() {
+        return Err(bad(format!(
+            "{} has no flight log on the record",
+            w.construct
+        )));
+    }
+    let log = record_solved(u, &c, key, &eph);
+    let line = |kind: &str, text: String| serde_json::json!({ "at_s": w.when_s, "kind": "stop", "type": kind, "text": text, "mark": "authored" });
+    match w.change {
+        "cancel" => {
+            let (piece, does, risk) = cancel_outcome(&log, w.when_s, &eph);
+            let old = plan_ahead(&u.record, &c, w.when_s);
+            if w.dry_run {
+                return Ok(serde_json::json!({ "change": "cancel", "dry_run": true, "withdrawn": old.len(), "written": [], "does": does, "risk": risk }));
+            }
+            withdraw_all(&mut u.record, &root, &cs, &old, &w.writer, "flight cancelled", w.at_s)?;
+            let mut written = vec![];
+            if let Some(p) = piece {
+                written.push(put(
+                    &mut u.record,
+                    &root,
+                    &cs,
+                    Put::Piece(serde_json::to_value(&p).expect("plain")),
+                    &w.writer,
+                    Some("flight cancelled".into()),
+                    w.at_s,
+                )?);
+            }
+            written.push(put(&mut u.record, &root, &cs, Put::Event(line("cancelled", does.clone())), &w.writer, None, w.at_s)?);
+            Ok(serde_json::json!({ "change": "cancel", "withdrawn": old.len(), "written": written, "does": does, "risk": risk }))
+        }
+        "put_back" => {
+            // The flight under way at that second, or the last one begun before it.
+            let flight = log
+                .pieces
+                .iter()
+                .rev()
+                .filter(|p| p.from_s <= w.when_s)
+                .find_map(flight_of)
+                .map(str::to_string)
+                .ok_or_else(|| bad("no committed flight to put back at that date"))?;
+            let (_, es) = assemble(&u.record, &c, UniverseTime::seconds(i64::MAX));
+            let mut start = i64::MAX;
+            let ids: Vec<String> = es
+                .iter()
+                .filter(|e| {
+                    let p = serde_json::from_str::<Piece>(&e.body).ok().filter(|_| e.entry == Entry::Piece);
+                    let v = serde_json::from_str::<LogEvent>(&e.body).ok().filter(|_| e.entry == Entry::Event);
+                    let mine = p.as_ref().and_then(flight_of) == Some(flight.as_str())
+                        || v.as_ref().and_then(|v| v.src.as_deref()) == Some(flight.as_str());
+                    if mine {
+                        if let Some(p) = &p {
+                            start = start.min(p.from_s);
+                        }
+                    }
+                    mine
+                })
+                .map(|e| e.event.clone())
+                .collect();
+            if w.dry_run {
+                return Ok(serde_json::json!({ "change": "put_back", "dry_run": true, "flight_id": flight, "withdrawn": ids.len(), "written": [] }));
+            }
+            withdraw_all(&mut u.record, &root, &cs, &ids, &w.writer, "put back by the GM", w.at_s)?;
+            // As if it had not left: the state it was in when the flight began, kept from then.
+            let (after, _) = assemble(&u.record, &c, UniverseTime::seconds(i64::MAX));
+            let mut written = vec![];
+            if let Some((_, p)) = after.piece_at(start.min(w.when_s)).or_else(|| after.piece_at(start - 1)) {
+                if p.to_s.is_some() {
+                    let mut q = p.clone();
+                    q.from_s = p.to_s.unwrap_or(start);
+                    q.to_s = None;
+                    q.src = None;
+                    q.why = Some("put back by the GM: as if it had not left".into());
+                    written.push(put(&mut u.record, &root, &cs, Put::Piece(serde_json::to_value(&q).expect("plain")), &w.writer, Some("put back by the GM".into()), w.at_s)?);
+                }
+            }
+            written.push(put(&mut u.record, &root, &cs, Put::Event(line("put_back", format!("the GM put the ship back as if {flight} had not flown"))), &w.writer, None, w.at_s)?);
+            Ok(serde_json::json!({ "change": "put_back", "flight_id": flight, "withdrawn": ids.len(), "written": written }))
+        }
+        "move" => {
+            let to = w.to.ok_or_else(|| bad("move needs `to`: the state to put the ship in (an orbit, landed or docked)"))?;
+            let state: State = serde_json::from_value(to).map_err(|e| bad(format!("to: {e}")))?;
+            if !matches!(state, State::Orbit { .. } | State::Landed { .. } | State::Docked { .. }) {
+                return Err(bad("a move puts a ship in an orbit, on the ground or docked"));
+            }
+            let old = plan_ahead(&u.record, &c, w.when_s);
+            if w.dry_run {
+                return Ok(serde_json::json!({ "change": "move", "dry_run": true, "withdrawn": old.len(), "written": [] }));
+            }
+            withdraw_all(&mut u.record, &root, &cs, &old, &w.writer, "moved by the GM", w.at_s)?;
+            let p = Piece {
+                from_s: w.when_s,
+                to_s: None,
+                state,
+                mark: Mark::Authored,
+                src: None,
+                why: Some("moved by the GM (not flown)".into()),
+                writer: Some(w.writer.clone()),
+            };
+            let a = put(&mut u.record, &root, &cs, Put::Event(line("moved", "moved by the GM (not flown)".into())), &w.writer, None, w.at_s)?;
+            let b = put(&mut u.record, &root, &cs, Put::Piece(serde_json::to_value(&p).expect("plain")), &w.writer, Some("moved by the GM".into()), w.at_s)?;
+            Ok(serde_json::json!({ "change": "move", "withdrawn": old.len(), "written": [a, b] }))
+        }
+        other => Err(bad(format!("{other}: a flight is changed by cancel, put_back or move (delay and a new course are a cancel and a new commit_flight)"))),
     }
 }

@@ -367,3 +367,203 @@ fn players_see_only_the_ships_their_scene_shows() {
     );
     assert_eq!(p["ships"], json!([]), "{p}");
 }
+
+// ---------------------------------------------------------------- TV10
+
+fn now_of(k: &mut Kernel, t: i64) -> J {
+    let r = ask(
+        k,
+        json!({"op": "flight_now", "construct": SHIP, "at_s": t, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_now_is", "{r}");
+    r["now"].clone()
+}
+
+/// Parked round Earth from the fixture's epoch, open-ended: where the ship is before any flight.
+fn parked_at_earth(k: &mut Kernel) {
+    let p = json!({ "from_s": T0, "mark": "authored", "state": { "kind": "orbit", "around": "Earth",
+        "elements": { "a_m": 7.0e6, "e": 0.0, "epoch_s": T0 } } });
+    let r = ask(
+        k,
+        json!({"op": "log_flight", "construct": SHIP, "piece": p, "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_logged", "{r}");
+}
+
+fn commit(k: &mut Kernel, a: i64, b: i64) -> J {
+    let r = ask(
+        k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [leg(a, b, "torch")], "accel_g": 0.1, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    r["flight"].clone()
+}
+
+#[test]
+fn a_committed_flight_flies_on_the_clock_and_a_new_plan_replaces_it() {
+    let mut k = open();
+    parked_at_earth(&mut k);
+    let (a, b) = (T0 + 10 * D, T0 + 33 * D);
+    let f = commit(&mut k, a, b);
+    assert_eq!(f["depart_s"], a);
+    assert_eq!(f["arrive_s"], b);
+    assert_eq!(f["replaced"], 0);
+    assert!(f["flight_id"]
+        .as_str()
+        .unwrap()
+        .starts_with("flight:beowulf@"));
+    assert_eq!(f["marks"][0]["kind"], "depart");
+    assert_eq!(now_of(&mut k, a + 5 * D)["stage"], "parked");
+    assert_eq!(now_of(&mut k, a + 20 * D + 3 * D / 2)["stage"], "coasting");
+    let w = now_of(&mut k, b + D);
+    assert_eq!(
+        (w["stage"].as_str(), w["at"].as_str()),
+        (Some("parked"), Some("Mars")),
+        "{w}"
+    );
+    // Before it leaves, a new plan to arrive later replaces the old one wholesale.
+    let f2 = commit(&mut k, a, b + 10 * D);
+    assert!(f2["replaced"].as_u64().unwrap() >= 4, "{f2}");
+    let w = now_of(&mut k, b + D);
+    assert!(
+        w["at"].is_null() && w["stage"] != "parked",
+        "the old arrival is gone: {w}"
+    );
+    assert_eq!(w["arrive_s"], b + 10 * D);
+}
+
+#[test]
+fn cancelling_keeps_the_path_it_is_on() {
+    let mut k = open();
+    parked_at_earth(&mut k);
+    let (a, b) = (T0 + 10 * D, T0 + 33 * D);
+    commit(&mut k, a, b);
+    // Offered at every second, with its risk: parked, it is safe.
+    let w = now_of(&mut k, a + 5 * D);
+    assert_eq!(w["cancel"]["risk"], "safe", "{w}");
+    // Mid-flight it is high: the ship drifts on round the star.
+    let mid = a + 21 * D;
+    let w = now_of(&mut k, mid);
+    assert_eq!(w["cancel"]["risk"], "high", "{w}");
+    let before = w["r_m"].clone();
+    // A dry run says the same and writes nothing.
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": mid, "at_s": 0, "fixture": "sol", "dry_run": true}),
+    );
+    assert_eq!(
+        (
+            r["result"]["risk"].as_str(),
+            r["result"]["written"].as_array().map(Vec::len)
+        ),
+        (Some("high"), Some(0)),
+        "{r}"
+    );
+    assert_eq!(now_of(&mut k, b + D)["at"], "Mars");
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": mid, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_changed", "{r}");
+    assert_eq!(r["result"]["risk"], "high");
+    assert!(r["result"]["withdrawn"].as_u64().unwrap() >= 2, "{r}");
+    // The flown part stays; at the cancel it is where it was (to a metre); later it is not at Mars.
+    let after = now_of(&mut k, mid)["r_m"].clone();
+    let gap: f64 = (0..3)
+        .map(|i| {
+            let d = after[i].as_f64().unwrap() - before[i].as_f64().unwrap();
+            d * d
+        })
+        .sum::<f64>()
+        .sqrt();
+    assert!(gap < 1.0, "{gap} m");
+    assert_eq!(now_of(&mut k, a + 20 * D + 3600)["stage"], "burning");
+    let w = now_of(&mut k, b + 10 * D);
+    assert_eq!(w["stage"], "coasting", "{w}");
+    assert!(w["at"].is_null(), "{w}");
+    assert!(w["words"].as_str().unwrap().contains("orbit around"), "{w}");
+}
+
+#[test]
+fn cancelling_while_parked_stays_parked() {
+    let mut k = open();
+    parked_at_earth(&mut k);
+    let (a, b) = (T0 + 10 * D, T0 + 33 * D);
+    commit(&mut k, a, b);
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "cancel", "when_s": a + 5 * D, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["result"]["risk"], "safe", "{r}");
+    let w = now_of(&mut k, b + 30 * D);
+    assert_eq!(
+        (w["stage"].as_str(), w["at"].as_str()),
+        (Some("parked"), Some("Earth")),
+        "{w}"
+    );
+}
+
+#[test]
+fn the_gm_puts_a_flight_back_or_moves_the_ship() {
+    let mut k = open();
+    parked_at_earth(&mut k);
+    let (a, b) = (T0 + 10 * D, T0 + 33 * D);
+    let f = commit(&mut k, a, b);
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "put_back", "when_s": a + 21 * D, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "flight_changed", "{r}");
+    assert_eq!(r["result"]["flight_id"], f["flight_id"]);
+    let w = now_of(&mut k, a + 21 * D);
+    assert_eq!(
+        (w["stage"].as_str(), w["at"].as_str()),
+        (Some("parked"), Some("Earth")),
+        "{w}"
+    );
+    // The log keeps a line saying the GM did it.
+    let l = ask(&mut k, json!({"op": "flight_log", "construct": SHIP}));
+    assert!(
+        l["log"]["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|e| e["type"] == "put_back"),
+        "{l}"
+    );
+    // Moved at once: landed on Mars from that second, with no flight drawn.
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "move", "when_s": a + 25 * D, "at_s": 0, "fixture": "sol",
+               "to": {"kind": "landed", "body": "Mars", "lat_deg": 4.5, "lon_deg": 137.4}}),
+    );
+    assert_eq!(r["type"], "flight_changed", "{r}");
+    let w = now_of(&mut k, a + 26 * D);
+    assert_eq!(
+        (w["stage"].as_str(), w["at"].as_str()),
+        (Some("landed"), Some("Mars")),
+        "{w}"
+    );
+    let r = ask(
+        &mut k,
+        json!({"op": "change_flight", "construct": SHIP, "change": "teleport", "when_s": a, "at_s": 0, "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+}
+
+#[test]
+fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
+    // Falling in to Mars on a hyperbola whose periapsis is under the ground.
+    let (nav, _) = crate::nav::nav_system(crate::nav::Source::Fixture("sol")).unwrap();
+    let eph = sse_nav::flightplan::Lenient { inner: &nav };
+    let log: sse_nav::flightlog::FlightLog = serde_json::from_value(json!({
+        "construct": SHIP, "pieces": [{ "from_s": T0, "to_s": T0 + D, "mark": "planned",
+            "state": { "kind": "course", "course": { "kind": "coast", "around": "Mars", "to": "Mars",
+                "elements": { "a_m": -5.0e6, "e": 1.2, "peri_deg": 0.0, "m0_deg": -200.0, "epoch_s": T0 } } } }]
+    }))
+    .unwrap();
+    let (p, does, risk) = crate::flights::cancel_outcome(&log, T0 + 600, &eph);
+    assert_eq!(risk, "deadly", "{does}");
+    assert!(does.contains("meets the ground"), "{does}");
+    assert!(p.is_some());
+}

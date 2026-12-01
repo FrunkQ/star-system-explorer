@@ -15,7 +15,7 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV2 real ends: escape and capture hyperbolas at a kept parking orbit, burn marks with sizes, `solve_flight` marks, op `flight_now` (the `party.at` read) | done 1 Dec, `packages/TV2.md` | "Build flight planning in the kernel" |
 | TV5 ships and their tracks on Chart 2D and Chart 3D (all three draw paths) | done 29 Nov, same log | "Show ships flying on the chart" |
 | TV6 the Flight HUD layer | proposed | chart room |
-| TV10 the itinerary, flying on the clock | proposed | travel |
+| TV10 the itinerary, flying on the clock | kernel side done 1 Dec (`commit_flight`, `change_flight` cancel, put back, move, dry run; Cancel's risk on `flight_now`), `packages/TV10-kernel.md`; screens in "Build the flight computer screens" | kernel: "Build flight planning in the kernel"; screens: "Build the flight computer screens" |
 | TV7 flight formulas as named Equations (RK3's travel share) | proposed; core lane if outputs move | kernel |
 | TV4 flight marks into `happenings` (needs TP6); TV8 programs that travel (J6 part 2); TV9 ship-roles pack | proposed; wait on TP6, CM3, CM5, CM6 | kernel, pack thread |
 | TV11 Wireframe; TV12 ships in True; TV13 the flight film | proposed; TV13 needs a mock-up accepted first | renderer, landing, Run desk |

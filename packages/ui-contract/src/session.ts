@@ -993,6 +993,22 @@ export class Session implements ViewSession {
     return r.type === "flight_solved" ? { ok: true, pieces: (r.pieces as Json[]) ?? [], marks: (r.marks as Json[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  /** TV10: planned legs solved and written as one flight (replacing the plan ahead). GM only: a record write. */
+  async commitFlight(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are committed on the game master's machine" };
+    const w = await this.#record("commit_flight", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "flight_committed" ? { ok: true, flight: w.reply.flight as Json } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  /** TV10: cancel a flight (what it does and its risk), or, GM only, put it back or move the ship. `dry_run` writes nothing. */
+  async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are changed on the game master's machine; a seat with flight controls asks" };
+    const w = await this.#record("change_flight", { ...ask, when_s: Math.round(ask.when_s), at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "flight_changed" ? { ok: true, result: w.reply.result as Json } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
   /** TV2: where a construct is in its flights at a date, from its flight log alone (stage, the place it is at, next mark). */
   async flightNow(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "flight_now", ...ask, at_s: Math.round(ask.at_s) } as Json);

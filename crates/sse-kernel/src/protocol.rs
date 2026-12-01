@@ -2208,13 +2208,75 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV10: planned legs (flight-log pieces whose course is a voyage leg,
+    /// as `plan_voyage` gives them) solved and written to the construct's
+    /// log in one go, tagged with one flight id, with depart and arrive
+    /// stops. The planned pieces and events already ahead of the ship from
+    /// the first leg's start are withdrawn first (a new plan replaces the
+    /// old). `accel_g` is the ship's thrust for torch legs. With a NAV
+    /// `fixture`, an inline `nav` system or a universe `system`.
+    CommitFlight {
+        construct: String,
+        #[ts(type = "unknown[]")]
+        legs: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV10: change a construct's flight at `when_s` (design section 10):
+    /// `cancel` drops the plan ahead and keeps the path it is on (in orbit,
+    /// on the ground or docked it simply stays; on its way it drifts on the
+    /// conic it was on), replying what that does and its risk; `put_back`
+    /// (GM) withdraws the flight under way as if it had not flown; `move`
+    /// (GM) puts it at once in the state `to` gives (an orbit, landed or
+    /// docked piece state). Each writes a dated line saying so. Delay and a
+    /// new course are a cancel and a new `commit_flight`.
+    ChangeFlight {
+        construct: String,
+        change: String,
+        when_s: i64,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        to: Option<serde_json::Value>,
+        /// Say what the change would do (for cancel: `does` and `risk`) and write nothing.
+        #[serde(default)]
+        #[ts(optional)]
+        dry_run: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
     /// TV2: where a construct is in its flights at `at_s`, read from its
     /// flight log on the record (the one record of where a ship is; the
     /// screens' `party.at` reads this): `{stage, at?, with?, kind, r_m?,
     /// v_m_s?, words, mark, arrive_s?, departs_s?, next_mark?}`. `stage` is
     /// parked, landed, docked, mounted, coasting, burning, before_capture,
     /// between_stars, gone, or before (its log has not begun); `at` is the
-    /// place's address while parked, landed, docked or mounted. With a NAV
+    /// place's address while parked, landed, docked or mounted; `cancel`
+    /// `{does, risk}` says what cancelling would do at that second. With a NAV
     /// `fixture`, an inline `nav` system or a universe `system`. Writes nothing.
     FlightNow {
         construct: String,
@@ -3374,6 +3436,8 @@ impl Request {
             Request::FlightTrack { .. } => "flight_track",
             Request::ShipsAt { .. } => "ships_at",
             Request::FlightNow { .. } => "flight_now",
+            Request::CommitFlight { .. } => "commit_flight",
+            Request::ChangeFlight { .. } => "change_flight",
             Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
             Request::CampaignNow => "campaign_now",
@@ -3838,6 +3902,8 @@ pub fn ops() -> Vec<OpInfo> {
         o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
         o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
         o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
+        o("commit_flight", Cost::Light, "one solve per leg, then one record event per piece"),
+        o("change_flight", Cost::Light, "the log solved once, then a few record events"),
         o("flight_now", Cost::Light, "the construct's log solved once (cached), then one closed-form read"),
         o("hold_flights", Cost::Light, "parses the logs; solved on the first read in each system"),
         o(
@@ -5074,6 +5140,20 @@ pub enum Response {
     FlightTrackIs {
         #[ts(type = "unknown")]
         track: serde_json::Value,
+    },
+    /// `commit_flight`: `{flight_id, entries, replaced, pieces, marks,
+    /// depart_s, arrive_s, notes}`, and the record's hash after.
+    FlightCommitted {
+        #[ts(type = "unknown")]
+        flight: serde_json::Value,
+        record_hash: String,
+    },
+    /// `change_flight`: `{change, withdrawn, written, does?, risk?,
+    /// flight_id?}`, and the record's hash after.
+    FlightChanged {
+        #[ts(type = "unknown")]
+        result: serde_json::Value,
+        record_hash: String,
     },
     /// `flight_now`: where the construct is in its flights (see the request).
     FlightNowIs {

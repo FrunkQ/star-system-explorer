@@ -8051,6 +8051,69 @@ impl Kernel {
                     notes,
                 }
             }
+            Request::CommitFlight {
+                construct,
+                legs,
+                accel_g,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let flight = flights::commit(
+                    u,
+                    &s,
+                    flights::Commit {
+                        construct: &construct,
+                        legs: &legs,
+                        accel_g,
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightCommitted {
+                    flight,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::ChangeFlight {
+                construct,
+                change,
+                when_s,
+                to,
+                dry_run,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let result = flights::change(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    flights::Change {
+                        construct: &construct,
+                        change: &change,
+                        when_s,
+                        to,
+                        dry_run: dry_run.unwrap_or(false),
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightChanged {
+                    result,
+                    record_hash: record_hash(u),
+                }
+            }
             Request::FlightNow {
                 construct,
                 at_s,

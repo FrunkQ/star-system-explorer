@@ -304,5 +304,90 @@
   "construct": "u:fly/sys:1/ship:kestrel",
   "at_s": 63124704000,
   "system": "u:fly/sys:1"
+ },
+ {
+  "op": "commit_flight",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "legs": [
+   {
+    "from_s": 63116064000,
+    "to_s": 63118051200,
+    "mark": "planned",
+    "state": {
+     "kind": "course",
+     "course": {
+      "kind": "planned",
+      "course": {
+       "from": "Earth",
+       "to": "Mars",
+       "course": "torch",
+       "wait_days": 20,
+       "home_days": 23,
+       "means": "course"
+      }
+     }
+    }
+   }
+  ],
+  "accel_g": 0.1,
+  "at_s": 63115200000,
+  "fixture": "sol"
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "at_s": 63117921600,
+  "fixture": "sol"
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "change": "cancel",
+  "when_s": 63117921600,
+  "dry_run": true,
+  "at_s": 63115200000,
+  "fixture": "sol"
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "change": "cancel",
+  "when_s": 63117921600,
+  "at_s": 63115200000,
+  "fixture": "sol"
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "at_s": 63118400000,
+  "fixture": "sol"
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "change": "put_back",
+  "when_s": 63117921600,
+  "at_s": 63115200000,
+  "fixture": "sol"
+ },
+ {
+  "op": "change_flight",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "change": "move",
+  "when_s": 63118000000,
+  "to": {
+   "kind": "landed",
+   "body": "Mars",
+   "lat_deg": 4.5,
+   "lon_deg": 137.4
+  },
+  "at_s": 63115200000,
+  "fixture": "sol"
+ },
+ {
+  "op": "flight_now",
+  "construct": "u:fly/sys:1/ship:wayfarer",
+  "at_s": 63118400000,
+  "fixture": "sol"
  }
 ]

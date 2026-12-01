@@ -1,0 +1,18 @@
+# TV10, kernel side: committing a flight, and cancelling, putting back or moving it
+
+Thread "Build flight planning in the kernel", 1 Dec 2026. The screens half (the itinerary, Fly, Skip to arrival, the flight panel) is "Build the flight computer screens". Design: `design/SSE4-ship-flight-design.md` section 10 ("The changes a flight offers", "What Cancel means, by stage"). Shapes agreed with the screens thread by message.
+
+## What changed
+- **`commit_flight`** (`flights::commit`): planned legs (as `plan_voyage` gives them) solved (TV1, TV2) and written to the construct's log in one call, every piece and its depart and arrive stops tagged with one flight id (`src: flight:<key>@<depart>`). The planned pieces and events already ahead of the ship from the first leg's start are withdrawn first, so a new plan replaces the old one wholesale and an old arrival never resurfaces. Reply: flight id, entry ids, how many were replaced, the pieces, the marks, depart and arrive seconds, notes.
+- **`change_flight`** (`flights::change`): `cancel` drops the plan ahead at a second and keeps the path the craft is on: on the ground, docked or parked it simply stays (safe); on its way the engine stops and it drifts on the conic it was on, round the world whose pull it is in (a hyperbola's world) or round the star, written as an open-ended orbit piece; the reply says what that does and its risk (safe, some, high, deadly), worked out from that path, never from a stage name (a fall whose periapsis is under the ground is deadly). `put_back` (GM) withdraws every entry of the flight under way and writes a dated line saying the GM did it; the ship continues in the state it was in when the flight began. `move` (GM) puts the ship at once in an orbit, on the ground or docked, with a "moved by the GM (not flown)" line, so no track is drawn for it. `dry_run` says what a change would do and writes nothing. Delay and a new course are a cancel and a new `commit_flight` after the screen re-plans (agreed with the screens thread), so the kernel never re-plans behind the screen's back.
+- **`flight_now`** gains `cancel {does, risk}` at every second of a flight, so the panel shows Cancel's risk before it is pressed.
+- ui-contract: `commit_flight` and `change_flight` are record writes (`RECORD_OPS`); `session.commitFlight`, `session.changeFlight`. Declared in `packs/base-time` and `perf-chunks.json`.
+
+## Evidence
+`flying_tests.rs`: a committed flight is parked, then flying, then parked at Mars on the clock; a second plan replaces the first (the old arrival is gone); Cancel's risk is safe while parked and high mid-flight; a dry run writes nothing; after a cancel the ship is where it was to a metre, the flown part stays, and weeks later it is drifting round the star, not at Mars; cancelled while parked it stays parked round Earth; put back leaves it parked round Earth with a "put_back" line in the log; moved, it is landed on Mars; an unknown change is refused; a capture fall with periapsis under Mars's ground is deadly.
+
+## Goldens
+Core unchanged. Area `flying` re-blessed on purpose: eight new cases (commit, flight_now, dry-run cancel, cancel, flight_now, put back, move, flight_now) and `cancel` on the earlier `flight_now` replies. `tests/golden/time.json` manifest hash only (base-time lists the two ops).
+
+## Honest limits
+A cancelled torch flight drifts with the torch's straight-line velocity, which leaves out the departure world's own motion (fudge F-TV1-torch-straight). Fuel already drawn down by the screens at Fly is not given back by a put back; that is the screens' tank write to undo. Ascent, descent and entry stages (cancel during a powered descent) wait on the landing marches being log pieces.
