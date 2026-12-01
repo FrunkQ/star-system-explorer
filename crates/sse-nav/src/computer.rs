@@ -317,7 +317,7 @@ impl Ctx<'_> {
     fn row(&self, family: &str, ci: usize, c: &Course, air: bool) -> Row {
         let f = self.family(family);
         let torch = c.kind == "torch";
-        let coasting = c.kind == "hohmann" || c.kind == "lambert";
+        let coasting = c.kind == "hohmann" || c.kind == "lambert" || c.kind == "flyby";
         let tb = self.to_body();
         let mut burns = c.burns.clone();
         let mut dv = c.dv_m_s;
@@ -325,6 +325,9 @@ impl Ctx<'_> {
         let mut notes = vec![];
         let mut pass = None;
         let mut air_at = None;
+        if c.kind == "flyby" {
+            notes.push("solve_flight does not fly a slingshot yet: it can be read and compared, not committed".into());
+        }
         let parking_r = tb.map(|b| self.s.parking_radii * b.radius_m);
         // The arrival burn of a coast: the last short burn.
         let capture = if coasting {
@@ -583,6 +586,16 @@ impl Ctx<'_> {
                     &tb.map_or("the destination".into(), |b| b.name.clone()),
                 )
                 .replace(
+                    "{via}",
+                    &c.via.as_ref().map_or("a world".into(), |v| v.name.clone()),
+                )
+                .replace(
+                    "{push}",
+                    &c.via
+                        .as_ref()
+                        .map_or(String::new(), |v| format!("{:.2} km/s", v.dv_m_s / 1000.0)),
+                )
+                .replace(
                     "{speed}",
                     &c.burns
                         .iter()
@@ -594,7 +607,10 @@ impl Ctx<'_> {
         };
         let plain = if family == "cheapest" && c.depart_s <= self.t0 + self.same_departure() {
             fill(&f.plain_now)
-        } else if torch && is_torch_coast(c) && !f.plain_cruise.is_empty() {
+        } else if (torch && is_torch_coast(c)
+            || c.via.as_ref().is_some_and(|v| v.dv_m_s > 0.05 * c.dv_m_s))
+            && !f.plain_cruise.is_empty()
+        {
             fill(&f.plain_cruise)
         } else {
             fill(&f.plain)
@@ -787,6 +803,7 @@ pub fn chart(
     }
     let mut r2 = req.clone();
     r2.ship.accel_g = push;
+    r2.flybys = true;
     let mut main = plan(&s2, sys, &r2)?;
     main.ship = ship.clone();
     // The hard burn at the crew's limit, where the push is past it.
@@ -889,6 +906,14 @@ pub fn chart(
         ),
     };
     let spiral = pick(&|c| c.kind == "spiral", &|c| c.days);
+    // A slingshot is offered where it helps: less Δv than the best direct coast.
+    let direct_dv = [hohmann, now_arc, later]
+        .into_iter()
+        .flatten()
+        .map(|i| cands[i].dv_m_s)
+        .fold(f64::INFINITY, f64::min);
+    let sling = pick(&|c| c.kind == "flyby", &|c| c.dv_m_s)
+        .filter(|&i| cands[i].dv_m_s < direct_dv * (1.0 - margin));
     let refused_why = |prefix: &str| -> Option<String> {
         main.refused
             .iter()
@@ -940,6 +965,7 @@ pub fn chart(
     });
     add(&mut rows, "cheapest_now", now_arc, now_needs, false);
     add(&mut rows, "faster_arc", fast_arc, None, false);
+    add(&mut rows, "slingshot", sling, None, false);
     // Brake in the air: the cheapest coast with its arrival burn swapped for a pass.
     if matches!(aim, Aim::Hold | Aim::Land) {
         if let Some(b) = cx

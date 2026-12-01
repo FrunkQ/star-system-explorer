@@ -276,3 +276,89 @@ fn landing_is_priced_and_a_world_with_no_ground_says_so() {
         hb.breaks
     );
 }
+
+#[test]
+fn a_powered_pass_matches_the_textbook_turn() {
+    use crate::courses::powered_pass;
+    // Equal speeds in and out: no push, and the closest pass is r = (1/sin(δ/2) − 1) μ / v².
+    let (mu, v, turn) = (3.986e14, 5000.0, 60f64.to_radians());
+    let (rp, dv) = powered_pass(mu, v, v, turn, 6.5e6, 1.0e9).unwrap();
+    let want = (1.0 / sse_core::math::sin(0.5 * turn) - 1.0) * mu / (v * v);
+    assert!((rp - want).abs() < 1.0, "{rp} vs {want}");
+    assert!(dv < 1e-6);
+    // Too sharp a turn for the lowest pass: none.
+    assert!(powered_pass(mu, 20000.0, 20000.0, 170f64.to_radians(), 6.5e6, 1.0e9).is_none());
+    // Different speeds: the push makes up the difference at periapsis, less than the difference far away.
+    let (rp, dv) = powered_pass(mu, 5000.0, 6000.0, turn, 6.5e6, 1.0e9).unwrap();
+    assert!(dv > 0.0 && dv < 1000.0, "{dv}");
+    let e = |v: f64| sse_core::math::sqrt(v * v + 2.0 * mu / rp);
+    assert!((e(6000.0) - e(5000.0) - dv).abs() < 1e-6);
+}
+
+#[test]
+fn the_computer_offers_a_slingshot_only_where_it_helps() {
+    let (s, sys) = (settings(), sol());
+    // A big-tanked kick-stage ship, so every course is within its fuel.
+    let mut big = ship("nuclear-thermal");
+    big.wet_t = 6000.0;
+    let mut req = ask(big);
+    req.to = Some(Endpoint::Body("Jupiter".into()));
+    req.window_days = 1200.0;
+    let (plan, o) = chart(&s, &sys, &req, Aim::Hold, &Dials::default()).unwrap();
+    let flybys: Vec<&crate::Course> = plan
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "flyby")
+        .collect();
+    assert!(
+        !flybys.is_empty(),
+        "the search finds passes: {:?}",
+        plan.refused
+    );
+    for c in &flybys {
+        let v = c.via.as_ref().unwrap();
+        let b = sys.body(&v.body).unwrap();
+        assert!(
+            v.closest_m >= s.parking_radii * b.radius_m - 1.0,
+            "{} at {}",
+            v.name,
+            v.closest_m
+        );
+        assert!(c.hazards.iter().any(|h| h.kind == "flyby"));
+        assert!(v.at_s > 0.0 && v.at_s < c.arrive_s - c.depart_s);
+    }
+    match o.courses.iter().find(|r| r.family == "slingshot") {
+        Some(r) => {
+            assert_eq!(r.real_name, "Gravity assist (slingshot)");
+            assert!(r.plain.starts_with("Swing by "), "{}", r.plain);
+            let direct = o
+                .courses
+                .iter()
+                .filter(|x| {
+                    x.offered && matches!(x.family.as_str(), "cheapest" | "cheapest_now" | "delay")
+                })
+                .map(|x| x.dv_m_s)
+                .fold(f64::INFINITY, f64::min);
+            assert!(r.dv_m_s < direct, "{} vs {direct}", r.dv_m_s);
+        }
+        None => {
+            let best = flybys
+                .iter()
+                .map(|c| c.dv_m_s)
+                .fold(f64::INFINITY, f64::min);
+            let direct = plan
+                .candidates
+                .iter()
+                .filter(|c| c.kind == "hohmann" || c.kind == "lambert")
+                .map(|c| c.dv_m_s)
+                .fold(f64::INFINITY, f64::min);
+            assert!(
+                best >= 0.9 * direct,
+                "a helpful pass ({best}) was not offered against {direct}"
+            );
+        }
+    }
+    // A plain plan_route asks for none, so its replies are as before.
+    let p = crate::plan(&s, &sys, &req).unwrap();
+    assert!(p.candidates.iter().all(|c| c.kind != "flyby"));
+}

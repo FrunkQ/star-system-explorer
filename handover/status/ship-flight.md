@@ -21,7 +21,8 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV11 Wireframe; TV12 ships in True; TV13 the flight film | proposed; TV13 needs a mock-up accepted first | renderer, landing, Run desk |
 | TV14 `can_fly`, the verdict the builder's spec asks | done 1 Dec, `packages/TV14.md` | "Build flight planning in the kernel" |
 | TV15 kernel: aim, three dials and named course families on `plan_route` (`computer`) | done 1 Dec, `packages/TV15-kernel.md`; screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
-| TV16 slingshots; TV19 drive kinds | proposed | travel, pack thread |
+| TV16 slingshots: the search and the flight computer's row | done 1 Dec, `packages/TV16.md`; flying a slingshot (`solve_flight`) and "by way of" left | "Build flight planning in the kernel" |
+| TV19 drive kinds | proposed | travel, pack thread |
 | TV20 kernel: op `places_for` (every kind of place at a world with its verdict) | done 1 Dec, `packages/TV20-kernel.md`; picker screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
 | TV17 crew g limits from species and fittings | proposed | manifest thread with travel |
 | TV18 spin gravity for parts, constructs and boom-held pairs | proposed | kernel with the builder thread |

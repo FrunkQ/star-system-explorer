@@ -84,6 +84,7 @@ pub fn golden() -> serde_json::Value {
         .into_iter()
         .map(|(name, ship, from, to, prefer)| {
             let req = RouteRequest {
+                flybys: false,
                 ship,
                 from,
                 to,

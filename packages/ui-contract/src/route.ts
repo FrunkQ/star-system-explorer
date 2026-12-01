@@ -156,7 +156,7 @@ export interface FlightDials { push_g?: number; fuel_share?: number; risk?: "saf
 
 /** One named course on the flight computer's list (sse-nav `computer::Row`). Times are universe seconds. */
 export interface CourseRow {
-  family: "cheapest" | "delay" | "cheapest_now" | "faster_arc" | "air_brake" | "steady_push" | "hard_burn" | "crew_limit" | "spiral" | string;
+  family: "cheapest" | "delay" | "cheapest_now" | "faster_arc" | "slingshot" | "air_brake" | "steady_push" | "hard_burn" | "crew_limit" | "spiral" | string;
   plain: string;
   real_name: string;
   facts: { burns: string; time: string; best_for: string; why: string };
@@ -227,6 +227,8 @@ export interface Course {
   track: [number, number, number][];
   /** Speed over escape at the destination before the arrival burn, m/s (0 for a torch flight). */
   arrive_v_inf_m_s?: number;
+  /** A slingshot's pass (TV16, `flyby` courses): the world, seconds after departure, closest approach from its centre, speeds over escape in and out, the turn, and the push there. */
+  via?: { body: string; name: string; at_s: number; closest_m: number; v_in_m_s: number; v_out_m_s: number; turn_deg: number; dv_m_s: number };
 }
 
 export interface WayOut { kind: string; label: string; body?: string; dv_m_s: number; at_s: number; days: number; feasible: boolean; why: string[] }

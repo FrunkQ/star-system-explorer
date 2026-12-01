@@ -477,5 +477,20 @@
   "from": "Earth",
   "body": "Vulcan",
   "fixture": "sol"
+ },
+ {
+  "op": "plan_route",
+  "fixture": "sol",
+  "ship": {
+   "name": "Big kick stage",
+   "accel_g": 0.2,
+   "exhaust_km_s": 8.8,
+   "wet_t": 6000,
+   "dry_t": 120
+  },
+  "from": "Earth",
+  "to": "Mercury",
+  "window_days": 4000,
+  "aim": "hold"
  }
 ]

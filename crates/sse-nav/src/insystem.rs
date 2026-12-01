@@ -194,6 +194,7 @@ impl LegMaker for InSystem<'_> {
             let both_bodies = self.body(from).is_some() && self.body(to).is_some();
             let legs: Vec<Leg> = if both_bodies {
                 let req = RouteRequest {
+                    flybys: false,
                     ship: self.with_propellant(pr),
                     from: Endpoint::Body(self.places[from].id.clone()),
                     to: Some(Endpoint::Body(self.places[to].id.clone())),
@@ -300,6 +301,7 @@ impl LegMaker for InSystem<'_> {
                 let mut why = vec![];
                 if self.body(start).is_some() && self.body(t).is_some() {
                     let req = RouteRequest {
+                        flybys: false,
                         ship: self.ship.clone(),
                         from: Endpoint::Body(self.places[start].id.clone()),
                         to: Some(Endpoint::Body(self.places[t].id.clone())),

@@ -88,6 +88,9 @@ pub struct NavSettings {
     /// The flight computer's course families and its rules (TV15).
     #[serde(default)]
     pub computer: computer::ComputerSettings,
+    /// The slingshot search (TV16).
+    #[serde(default)]
+    pub flyby: courses::FlybySettings,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -651,6 +654,9 @@ pub struct RouteRequest {
     /// A ship to come to the rescue (drift); the pack's rescue template otherwise.
     #[serde(default)]
     pub rescue: Option<Ship>,
+    /// Also search slingshots past a third world (TV16; the flight computer asks for them).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flybys: bool,
 }
 fn window() -> f64 {
     365.0
@@ -715,6 +721,9 @@ pub struct Course {
     /// aerocapture would shed instead (0 for a torch flight braked by its drive).
     #[serde(default)]
     pub arrive_v_inf_m_s: f64,
+    /// A slingshot's pass of a third world (TV16), on `flyby` courses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<courses::Via>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

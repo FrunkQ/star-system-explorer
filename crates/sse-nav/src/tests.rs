@@ -7,6 +7,7 @@ use sse_core::quantity::consts::{AU, DAY, GM_SUN, R_SUN};
 
 fn req(ship: Ship, from: Endpoint, to: Option<Endpoint>, prefer: Prefer) -> RouteRequest {
     RouteRequest {
+        flybys: false,
         ship,
         from,
         to,
