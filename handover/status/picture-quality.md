@@ -75,7 +75,8 @@ Small packages, biggest visible win first. "Judged against" names the folder in 
 | PQ10 | **Ice that is not clean:** radiation-darkened and salty ice (Europa's brown lines along cracks), nitrogen and methane frost from the climate (Pluto, Triton), Pluto's haze. A short design first; papers after 1 Dec. | physics, design first | Europa cream with brown lineae; Pluto with bright frost plains and dark tholin belt. | `europa`, `pluto-colour`, `triton-voyager` | design not started |
 | PQ11 | **Reference postcards, shipped.** One postcard per famous photograph at its date and viewpoint, opened live so the user can look around. Needs distance and framing on the pose (one lens thread), worlds turned by date in the system view, and the 1968 date opening. PQ1's grid can show this set. | content, after its systems | Earthrise, Blue Marble and Saturn's portrait reopen at the photograph's framing. | each postcard's own photograph | waits on LN and the free camera design |
 | PQ12 | **Ice that stays bright.** Found by PQ3 (1 Dec): the kernel's dust lag on old ice (IG1, one lag time for every world) darkens every icy moon to about 0.25, right for Callisto (measured 0.19) and the outer Uranian moons, far too dark for Enceladus (measured 1.0), Tethys 0.80, Triton 0.72, Rhea and Dione 0.70, Mimas 0.60, Pluto 0.52. The lag has no resurfacing term: plume fallout and E-ring grains, seasonal frost from a thin air, a young surface. Give the lag its loss terms from facts the kernel already has (plumes, ring grains met on the orbit, the climate's volatile exchange, surface age), never a per-moon number. Gate: kernel mean albedo against the catalogue's measured geometric albedo for all icy moons, table in the log, Enceladus over 0.8 and Callisto under 0.3. Changes goldens. | physics | Saturn's inner moons bright, Callisto still dark, with one rule. | `enceladus-cassini`, `rhea-full`, `triton-voyager` | not started; before it lands those moons look too dark, which is the kernel's honest state |
-| later | Io (after heat flow lands), giants' cloud colours (MP33, W10a) and stirred clouds (PR 739), the Ultraviolet band for Venus (LN2). | | | | with their owners |
+| PQ13 | **Giants that look stirred, with their storms** (Alex, 1 Dec: "we need the cloud stirring, no storm on Jupiter"). In order: (a) trace why the system view's Jupiter shows even stripes when the note says its storms are drawn from the weather's cells (12 patches): are they too small at a disc's size, too low in contrast, or lost at the 128 by 64 face; (b) land the stirred still, draft PR 739 (WS5d), untouched since 28 Nov, with WS5 and WS5b, so the stirred face is what every view shows at rest; (c) the Great Red Spot's size and colour from the kernel's storm, which has had no owner; (d) the cloud colours the sheet lacks (ammonium hydrosulphide and hydrogen sulphide ice are drawn white; TA3, MP33, W10a). | hand-off first, then renderer, data sheet | Jupiter with turbulent belt edges, festoons, a red oval a sixth of the disc wide in the south, white ovals; Saturn butterscotch with soft bands. | `jupiter-marble`, `jupiter-great-red-spot`, `saturn-portrait` | not started; (b) belongs to the stirred clouds thread |
+| later | Io (after heat flow lands), the Ultraviolet band for Venus (LN2). | | | | with their owners |
 
 Gallery or postcards first? The gallery is far cheaper (a layout over what Sizes already draws) and shows every world
 at once, so it comes first. Postcards are the better test, because they fix date, phase and framing, but they lean on
@@ -100,6 +101,22 @@ lit from the side. Read from the code on main; a builder should confirm in the b
   merged). Not checked that Mars, Earth and Titan keep relief today; PQ0 checks it.
 
 So the capability is real and the default path does not use it. PQ0 makes it the default.
+
+## 4B. What Alex named on 1 Dec, and where each sits
+
+After the round 2 sheets ("not there yet"). Nothing drawn in round 2 includes any PQ work: it is main of 29 Nov.
+
+| He named | Package | State on 1 Dec |
+|---|---|---|
+| Cloud stirring | PQ13 (b) | draft PR 739, stalled since 28 Nov |
+| No storm on Jupiter | PQ13 (a), (c) | not started |
+| Planets the wrong colour | PQ3 (brightness), PQ4 (haze), PQ6 (Mars), PQ12 (bright ice), PQ13 (d) (giants) | PQ3 in checks (PR 828), PQ4 written, the rest not started |
+| Splotches too even | PQ7 | not started |
+| Soft craters | PQ0 | in checks (PR 834) |
+
+Ready for a builder now, biggest visible win first: PQ13, PQ7, PQ6 (the paper search is back), then PQ5, PQ12,
+PQ8, PQ9. PQ7 and PQ12 change goldens, so they take the lane one at a time. The next shoot is worth doing once PQ0,
+PQ3 and PQ4 are on main; new ideas from the guide come after that shoot, not before.
 
 ## 5. Questions for Alex
 
