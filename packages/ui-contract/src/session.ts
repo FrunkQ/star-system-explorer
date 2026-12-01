@@ -381,6 +381,8 @@ export interface ViewSession {
   nameSample(ask: import("./names.ts").SampleAsk): Promise<{ ok: true; value: import("./names.ts").NameSample } | { ok: false; code: string; message: string }>;
   /** MP10: the master data sheet as the stack has it (kernel `read_matter`): the listing, a table's ids, or one row with sources and readers. Read only. */
   readMatter(ask: { table?: string; id?: string }): Promise<{ ok: true; value: Json } | { ok: false; code: string; message: string }>;
+  /** MP17: the phase of a substance at a pressure and temperature (kernel `phase_at`), with why. Read only. */
+  phaseAt(ask: { substance: string; p_pa: number; t_k: number }): Promise<{ ok: true; phase: string; why: string } | { ok: false; code: string; message: string }>;
   /** ER11a: a table baked from the physics in force (kernel `bake`, format `sse.table/1`), sized by the quality tier. Read only. */
   bake(ask: { table: string; subject?: Json; tier?: string }): Promise<{ ok: true; table: import("./table.ts").Table; kept: boolean } | { ok: false; code: string; message: string }>;
   kernelVersion(): Promise<string>;
@@ -1109,6 +1111,12 @@ export class Session implements ViewSession {
   async readMatter(ask: { table?: string; id?: string }): Promise<{ ok: true; value: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_matter", ...ask } as Json);
     return r.type === "matter" ? { ok: true, value: (r as unknown as { value: Json }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async phaseAt(ask: { substance: string; p_pa: number; t_k: number }): Promise<{ ok: true; phase: string; why: string } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "phase_at", ...ask } as Json);
+    const v = (r as unknown as { value?: { phase?: string; why?: string } }).value;
+    return r.type === "matter" && typeof v?.phase === "string" ? { ok: true, phase: v.phase, why: String(v.why ?? "") } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async bake(ask: { table: string; subject?: Json; tier?: string }): Promise<{ ok: true; table: import("./table.ts").Table; kept: boolean } | { ok: false; code: string; message: string }> {

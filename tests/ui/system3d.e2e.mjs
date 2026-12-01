@@ -59,6 +59,24 @@ try {
       await gm.waitForTimeout(900); // the camera eases back out to show the moons
       assert.deepEqual((await pins()).sort(), [VAULT, `${VAULT}/body:0`, `${VAULT}/body:1`, `${VAULT}/body:2`]);
       await shot(gm, `v6-gm-3d-vault-${mode}`);
+      // FC1: the framing steps for Vault on the place line, the one in view marked; Alone comes closer, With Kestrel's
+      // star goes back to the star's frame looking at Vault; pressing Vault itself steps the same ladder.
+      const strip = gm.locator("[data-frame-steps]");
+      await strip.waitFor();
+      assert.deepEqual(await strip.locator("[data-frame-step]").evaluateAll((b) => b.map((x) => x.getAttribute("data-frame-step"))), ["moons", "alone", "parent"]);
+      assert.equal(await strip.locator("[aria-pressed='true']").getAttribute("data-frame-step"), "moons");
+      const d26 = Number(await view.getAttribute("data-dist"));
+      await strip.locator("[data-frame-step='alone']").click();
+      await gm.waitForFunction(() => document.querySelector("[data-frame-steps] [aria-pressed='true']")?.getAttribute("data-frame-step") === "alone");
+      await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart']")?.hasAttribute("data-flying"));
+      assert.ok(Number(await view.getAttribute("data-dist")) < d26, "alone is closer than with moons");
+      await view.locator(`[data-body='${VAULT}']`).click();
+      await gm.waitForFunction(() => document.querySelector("[data-frame-steps] [aria-pressed='true']")?.getAttribute("data-frame-step") === "parent");
+      await gm.waitForFunction((v) => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-frame") !== v, VAULT);
+      await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart']")?.hasAttribute("data-flying"));
+      await view.locator(`[data-body='${VAULT}']`).click();
+      await gm.waitForFunction((v) => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-frame") === v, VAULT);
+      await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart']")?.hasAttribute("data-flying"));
       // Zooming out past the frame's reach hands back to the star's frame.
       for (let i = 0; i < 12 && (await view.getAttribute("data-frame")) === VAULT; i++) await view.getByRole("button", { name: "Zoom out" }).click();
       assert.notEqual(await view.getAttribute("data-frame"), VAULT, "zoom out hands back");
@@ -67,6 +85,12 @@ try {
       await view.focus();
       await gm.keyboard.press("ArrowLeft");
       await gm.waitForFunction((b) => document.querySelector(`[aria-roledescription='3D chart'] [data-body='${"u:kestrel/sys:1/body:4"}']`)?.getAttribute("data-x") !== b, before);
+      // With nothing focused (the page just opened, or focus left with a press on the bar) the arrows still turn it
+      // (real-GPU shoot, 1 Dec: they did nothing until the picture was clicked).
+      await gm.evaluate(() => document.activeElement?.blur?.());
+      const unfocused = await view.locator(`[data-body='${VAULT}']`).getAttribute("data-x");
+      await gm.keyboard.press("ArrowLeft");
+      await gm.waitForFunction((b) => document.querySelector(`[aria-roledescription='3D chart'] [data-body='${"u:kestrel/sys:1/body:4"}']`)?.getAttribute("data-x") !== b, unfocused);
       // True (V10a), one press from the chart: the same frame against space with the star in its own colour. The test
       // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
       // needs a GPU.
@@ -142,6 +166,11 @@ try {
         await gm.waitForFunction((id) => document.querySelector("[aria-roledescription='3D chart'] .pin.sel")?.getAttribute("data-body") === id, q.id, { timeout: 15000 });
         await settled(); // the fly-in to its close-up
         clicked++;
+        // FC1: the star leads with its own close-up (the framing ladder); a second press steps out to the whole system.
+        if (clicked === 1 && (await view.getAttribute("data-frame")) === id && !(await view.locator(".bar button").filter({ hasText: /^‹ / }).count())) {
+          await gm.mouse.click(q.x, q.y);
+          await settled();
+        }
         const back = view.locator(".crumb button, button").filter({ hasText: /^‹ / }).first();
         if (await back.isVisible().catch(() => false)) {
           if (clicked === 1) await shot(gm, `close-up-${mode}`);

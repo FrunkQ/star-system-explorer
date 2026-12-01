@@ -64,7 +64,7 @@ try {
     await page.waitForSelector("nav.place[data-stepper]");
     assert.equal(await scale(), "system");
     const levels = await nav.evaluate((n) => [...n.querySelectorAll("[data-place-step], h1[data-place]")].map((e) => e.getAttribute("data-place-step") ?? e.getAttribute("data-place")));
-    assert.deepEqual(levels, ["web", "cluster", "galaxy", "system", "world"]);
+    assert.deepEqual(levels, ["web", "cluster", "galaxy", "local", "system", "world"]);
     assert.equal(await nav.locator('[data-place-step="world"]').getAttribute("data-unvisited"), "");
     assert.ok(await page.locator("[data-step-in]").isDisabled(), "nothing selected: nothing to go into");
     await shot("1-run");

@@ -20,6 +20,8 @@ export { default as Lenses } from "./Lenses.svelte";
 export { default as KnownEye } from "./KnownEye.svelte";
 export { default as KnownTo } from "./KnownTo.svelte";
 export { default as Picker } from "./Picker.svelte";
+export { default as FrameSteps } from "./FrameSteps.svelte";
+export { default as LevelPicker } from "./LevelPicker.svelte";
 export { default as Pencilled } from "./Pencilled.svelte";
 export { default as AreaKey } from "./AreaKey.svelte";
 export { PEN_WORDS, penOf, penRing, penStyle, type Pen } from "./pencil.ts";

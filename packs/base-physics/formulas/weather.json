@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.weather",
- "about": "A giant's stirring from the heat it sends out (track WS, design SSE4-stirred-clouds-design.md sections 3.2 and 3.3): the power into eddies, an eddy's speed by its width, and whether the band's shear holds an eddy or tears it apart.",
+ "about": "A giant's stirring from the heat it sends out (track WS, design SSE4-stirred-clouds-design.md sections 3.2 and 3.3): the power into eddies, an eddy's speed by its width, and whether the band's shear holds an eddy or tears it apart; and the giants' cloud decks from their gas mix (P1): the skin temperature above the clouds, the particles' size and the cloud held (Ackerman and Marley 2001); and the giants' cloud decks from their gas mix (P1): the skin temperature above the clouds, the particles' size and the cloud held (Ackerman and Marley 2001).",
  "atoms": [
   {
    "id": "sse.weather.eddy_power",
@@ -939,6 +939,572 @@
       "tf": 9653034.426075874,
       "ru": 1.225870791041297e-07,
       "tau": 4421229.119813919
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.skin_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat_out",
+     "letter": "F"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "skin_temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "checks": [
+    {
+     "port": "heat_out",
+     "min": 0,
+     "finite": true,
+     "says": "the heat sent out must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press, chapter 2 (skin temperature). doi:10.1017/9781139020558"
+   ],
+   "shown": "T_skin = (F / 2σ)^¼",
+   "equation": {
+    "name": "How cold the top of a giant's air gets",
+    "formula": "T = (F / (2 * sigma)) ^ (1/4)",
+    "inputs": {
+     "F": {
+      "kind": "weather.heat_out",
+      "unit": "W m-2",
+      "name": "heat the air sends out: from inside plus absorbed sunlight"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "atmosphere.skin_temperature",
+      "unit": "K",
+      "name": "temperature of the thin air above the clouds"
+     }
+    },
+    "source": {
+     "text": "Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge University Press",
+     "doi": "10.1017/9781139020558",
+     "where": "chapter 2, the skin temperature of a grey atmosphere"
+    },
+    "explain": {
+     "curious": "Climb a giant's air and it cools until the air gets too thin to hold heat in; above that it stops cooling. That coldest point sets which gases can freeze into clouds at all: Saturn's is too warm for methane snow, Uranus's is not.",
+     "science": "A thin top layer of a grey atmosphere, heated from below by the outgoing radiation, settles at the skin temperature T_eff / 2^¼, with σ T_eff⁴ the heat sent out. The dry adiabat below cools until it meets it; above, the air is taken as isothermal."
+    },
+    "examples": [
+     {
+      "F": 13.0,
+      "T": 103.47261026363213
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.cloud_particle_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "internal_heat_flux",
+     "letter": "F"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "kappa",
+     "letter": "kap"
+    },
+    {
+     "port": "particle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "sedimentation_efficiency",
+     "letter": "fs"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "eddy_diffusivity",
+     "letter": "K"
+    },
+    {
+     "port": "mixing_speed",
+     "letter": "w"
+    },
+    {
+     "port": "lofted_radius",
+     "letter": "rw"
+    },
+    {
+     "port": "effective_radius",
+     "letter": "reff"
+    }
+   ],
+   "constants": {
+    "R": "sheet/R_gas"
+   },
+   "models": {
+    "T3": {
+     "value": 300.0,
+     "grade": "derived",
+     "source": "definition: the reference temperature of the viscosity setting"
+    }
+   },
+   "params": [
+    {
+     "param": "size_spread",
+     "letter": "sg",
+     "default": 2.0,
+     "range": [
+      1.0,
+      5.0
+     ],
+     "description": "geometric standard deviation of the log-normal particle sizes (Ackerman and Marley 2001's baseline, 2)"
+    },
+    {
+     "param": "fall_exponent",
+     "letter": "al",
+     "default": 2.0,
+     "range": [
+      1.0,
+      2.0
+     ],
+     "description": "how fall speed grows with radius near the lofted size, v ∝ r^α: 2 for slow viscous fall (Stokes), less once particles fall fast; Ackerman and Marley fit 1.3 for Jupiter's ammonia"
+    },
+    {
+     "param": "least_mixing",
+     "letter": "kmin",
+     "default": 10.0,
+     "range": [
+      0.0,
+      10000.0
+     ],
+     "description": "the least eddy mixing, m²/s, where little heat rises (Ackerman and Marley 2001's 10⁵ cm²/s, from breaking waves)"
+    },
+    {
+     "param": "gas_viscosity_300k",
+     "letter": "mu3",
+     "default": 8.9e-06,
+     "range": [
+      1e-07,
+      0.001
+     ],
+     "description": "the air's viscosity at 300 K, Pa s (hydrogen's, about 8.9e-6: a stand-in until the data sheet holds gas viscosities)"
+    },
+    {
+     "param": "viscosity_exponent",
+     "letter": "mun",
+     "default": 0.68,
+     "range": [
+      0.0,
+      1.5
+     ],
+     "description": "how the viscosity grows with temperature, mu = mu(300 K) (T / 300 K)^n (hydrogen's, about 0.68; stand-in)"
+    }
+   ],
+   "checks": [
+    {
+     "port": "internal_heat_flux",
+     "min": 0,
+     "finite": true,
+     "says": "heat from inside must be zero or more, got {}"
+    },
+    {
+     "port": "temperature",
+     "min": 0,
+     "finite": true,
+     "says": "temperature must be more than zero, got {}"
+    },
+    {
+     "port": "molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    },
+    {
+     "port": "pressure",
+     "min": 0,
+     "finite": true,
+     "says": "pressure must be more than zero, got {}"
+    },
+    {
+     "port": "gravity",
+     "min": 0,
+     "finite": true,
+     "says": "gravity must be more than zero, got {}"
+    },
+    {
+     "port": "kappa",
+     "min": 0,
+     "finite": true,
+     "says": "R over c_p must be more than zero, got {}"
+    },
+    {
+     "port": "particle_density",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's density must be more than zero, got {}"
+    },
+    {
+     "port": "sedimentation_efficiency",
+     "min": 0,
+     "finite": true,
+     "says": "the sedimentation efficiency must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1). doi:10.1086/321540",
+    "Stokes, G. G. 1851, On the effect of the internal friction of fluids on the motion of pendulums, Trans. Camb. Phil. Soc. 9, 8: the drag on a small sphere (unverified)"
+   ],
+   "shown": "K = (H/3) (R F / (μ ρ c_p))^⅓, w = K / H, v_Stokes(r_w) = w, r_eff = r_w f^(1/α) e^(−(α+1) ln²σ / 2)",
+   "equation": {
+    "name": "How big a giant's cloud particles grow before they rain out",
+    "formula": "H = R * T / (M * g)\nrhoa = p * M / (R * T)\ncp = R / (M * kap)\nK = max(H / 3 * cbrt(R / M * F / (rhoa * cp)), kmin)\nw = K / H\nmu = mu3 * (T / T3) ^ mun\nrw = sqrt(9 * mu * w / (2 * rho * g))\nls = ln(sg)\nreff = rw * fs ^ (1 / al) * exp(-(al + 1) / 2 * ls * ls)",
+    "inputs": {
+     "F": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "heat rising from inside the giant"
+     },
+     "T": {
+      "kind": "atmosphere.temperature",
+      "unit": "K",
+      "name": "temperature at the cloud's base"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the air"
+     },
+     "p": {
+      "kind": "weather.deck_pressure",
+      "unit": "Pa",
+      "name": "pressure at the cloud's base"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the cloud tops"
+     },
+     "kap": {
+      "kind": "atmosphere.kappa",
+      "unit": "1",
+      "name": "the air's R over c_p"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "density of the particles' solid"
+     },
+     "fs": {
+      "kind": "model.sedimentation_efficiency",
+      "unit": "1",
+      "name": "how fast the particles fall against how fast the air mixes"
+     },
+     "R": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "molar gas constant"
+     },
+     "T3": {
+      "kind": "model.reference_temperature",
+      "unit": "K",
+      "name": "the viscosity setting's reference temperature"
+     },
+     "sg": {
+      "kind": "model.size_spread",
+      "unit": "1",
+      "name": "spread of the particle sizes"
+     },
+     "al": {
+      "kind": "model.fall_exponent",
+      "unit": "1",
+      "name": "how fall speed grows with size"
+     },
+     "kmin": {
+      "kind": "weather.eddy_diffusivity",
+      "unit": "m2 s-1",
+      "name": "the least eddy mixing"
+     },
+     "mu3": {
+      "kind": "model.gas_viscosity",
+      "unit": "Pa s",
+      "name": "the air's viscosity at 300 K"
+     },
+     "mun": {
+      "kind": "model.viscosity_exponent",
+      "unit": "1",
+      "name": "how viscosity grows with temperature"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "weather.eddy_diffusivity",
+      "unit": "m2 s-1",
+      "name": "how fast rising heat mixes the air"
+     },
+     "w": {
+      "kind": "weather.fall_speed",
+      "unit": "m/s",
+      "name": "the mixing speed, which a lofted particle's fall matches"
+     },
+     "rw": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "radius of a particle that falls as fast as the air mixes"
+     },
+     "reff": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "the cloud particles' effective (area-weighted) radius"
+     }
+    },
+    "source": {
+     "text": "Ackerman, A. S. and Marley, M. S. 2001, ApJ 556, 872",
+     "doi": "10.1086/321540",
+     "where": "eqs 5 (mixing from free convection, L = H), 13 and 17 (the size distribution), with Stokes fall"
+    },
+    "explain": {
+     "curious": "A cloud particle keeps growing until it falls faster than the air can lift it, then it rains out. A giant that sends out a lot of heat stirs hard and holds bigger particles; a quiet one like Uranus holds only small ones.",
+     "science": "Free convection carrying the internal heat sets the eddy diffusion K and the mixing speed w = K / L (L the scale height). The radius whose Stokes fall speed equals w is r_w; a log-normal of width σ whose mass falls f_sed times faster than w has the effective radius above (fall speed ∝ r^α)."
+    },
+    "examples": [
+     {
+      "F": 5.4,
+      "T": 148.0,
+      "M": 0.00227,
+      "p": 70000.0,
+      "g": 24.79,
+      "kap": 0.294,
+      "rho": 820.0,
+      "fs": 3.0,
+      "K": 16823.252356666817,
+      "w": 0.7693366873122479,
+      "rw": 3.061836872723768e-05,
+      "reff": 2.5796188217891283e-05
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.cloud_column",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "deep_mole_fraction",
+     "letter": "q"
+    },
+    {
+     "port": "condensate_molar_mass",
+     "letter": "Mc"
+    },
+    {
+     "port": "molar_mass",
+     "letter": "M"
+    },
+    {
+     "port": "pressure",
+     "letter": "p"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "particle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "particle_radius",
+     "letter": "r"
+    },
+    {
+     "port": "sedimentation_efficiency",
+     "letter": "fs"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "W"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    },
+    {
+     "port": "deck_scale_heights",
+     "letter": "hc"
+    }
+   ],
+   "checks": [
+    {
+     "port": "deep_mole_fraction",
+     "min": 0,
+     "finite": true,
+     "says": "a gas's share must be zero or more, got {}"
+    },
+    {
+     "port": "condensate_molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    },
+    {
+     "port": "molar_mass",
+     "min": 0,
+     "finite": true,
+     "says": "molar mass must be more than zero, got {}"
+    },
+    {
+     "port": "pressure",
+     "min": 0,
+     "finite": true,
+     "says": "pressure must be more than zero, got {}"
+    },
+    {
+     "port": "gravity",
+     "min": 0,
+     "finite": true,
+     "says": "gravity must be more than zero, got {}"
+    },
+    {
+     "port": "particle_density",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's density must be more than zero, got {}"
+    },
+    {
+     "port": "particle_radius",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's radius must be more than zero, got {}"
+    },
+    {
+     "port": "sedimentation_efficiency",
+     "min": 0,
+     "finite": true,
+     "says": "the sedimentation efficiency must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Ackerman, A. S. and Marley, M. S. 2001, Precipitating condensation clouds in substellar atmospheres, ApJ 556, 872 (read 1 Dec 2026: eqs 5, 7, 13, 17, 18 and Table 1). doi:10.1086/321540"
+   ],
+   "shown": "W = (M_c / μ) q p / (g (1 + f_sed)), τ = 3W / (2 ρ_p r_eff), H_c / H = 1 / (1 + f_sed)",
+   "equation": {
+    "name": "How much cloud a giant's air holds",
+    "formula": "W = q * Mc / M * p / (g * (1 + fs))\ntau = 3 * W / (2 * rho * r)\nhc = 1 / (1 + fs)",
+    "inputs": {
+     "q": {
+      "kind": "weather.deep_mole_fraction",
+      "unit": "1",
+      "name": "the condensing gas's share of the air below the cloud"
+     },
+     "Mc": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "molar mass of what condenses"
+     },
+     "M": {
+      "kind": "material.molar_mass",
+      "unit": "kg mol-1",
+      "name": "mean molar mass of the air"
+     },
+     "p": {
+      "kind": "weather.deck_pressure",
+      "unit": "Pa",
+      "name": "pressure at the cloud's base"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the cloud tops"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "density of the particles' solid"
+     },
+     "r": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "the particles' effective radius"
+     },
+     "fs": {
+      "kind": "model.sedimentation_efficiency",
+      "unit": "1",
+      "name": "how fast the particles fall against how fast the air mixes"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud held above each square metre"
+     },
+     "tau": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the cloud's optical depth straight down"
+     },
+     "hc": {
+      "kind": "weather.deck_scale_heights",
+      "unit": "1",
+      "name": "the cloud's thickness in pressure scale heights"
+     }
+    },
+    "source": {
+     "text": "Ackerman, A. S. and Marley, M. S. 2001, ApJ 556, 872",
+     "doi": "10.1086/321540",
+     "where": "eq 7 (cloud falling off with height) and eq 18 (column optical depth from the base, L = H, geometric scatterers)"
+    },
+    "explain": {
+     "curious": "Above the level where a gas starts to condense, mixing lifts the cloud and its falling particles drag it down, so the cloud thins out within part of a scale height. More of the gas in the air, or a deeper base, makes a thicker cloud.",
+     "science": "The condensing gas's total share falls off as exp(−f_sed z / L) above the base (L = H), so the column held is q (M_c/μ) p / (g (1 + f_sed)); geometric scatterers (extinction efficiency 2) of effective radius r_eff give τ = 3W / (2 ρ_p r_eff)."
+    },
+    "examples": [
+     {
+      "q": 0.00026,
+      "Mc": 0.017,
+      "M": 0.00227,
+      "p": 70000.0,
+      "g": 24.79,
+      "rho": 820.0,
+      "r": 2.5796188217891283e-05,
+      "fs": 3.0,
+      "W": 1.3745417453748048,
+      "tau": 97.47198347852341,
+      "hc": 0.25
      }
     ]
    }
