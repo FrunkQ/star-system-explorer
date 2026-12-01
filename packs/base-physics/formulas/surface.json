@@ -1166,6 +1166,180 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.rust_iron_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "core_mass_fraction",
+     "letter": "f"
+    },
+    {
+     "port": "iron_molar_mass",
+     "letter": "mfe"
+    },
+    {
+     "port": "feo_molar_mass",
+     "letter": "mfeo"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rock_feo",
+     "letter": "w"
+    },
+    {
+     "port": "rust_strength",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "bulk_iron",
+     "letter": "fe",
+     "default": 0.32,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "iron's share of the rock and metal by mass (bulk Earth 0.32, McDonough 2003; the same default as the redox block)"
+    },
+    {
+     "param": "core_iron",
+     "letter": "fc",
+     "default": 0.85,
+     "range": [
+      0.5,
+      1.0
+     ],
+     "description": "iron's share of the core by mass (Earth 0.85, McDonough 2003)"
+    },
+    {
+     "param": "sample_feo",
+     "letter": "xs",
+     "default": 0.184,
+     "range": [
+      0.01,
+      0.6
+     ],
+     "description": "FeO (total iron) by mass in the soil whose measured optics colour the rust on the data sheet (MMS-2, 18.4 wt%, Martikainen et al. 2023, Table 1)"
+    }
+   ],
+   "references": [
+    "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (tables 3 and 4). doi:10.1016/B0-08-043751-6/02015-6",
+    "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: pyrolite, the silicate Earth's oxides (FeO 8.05 wt%). doi:10.1016/0009-2541(94)00140-4",
+    "Martikainen, J., Muñoz, O., Jardiel, T. et al. 2023, The Astrophysical Journal Supplement Series 268, 47: optical constants of Martian dust analogs at UV-visible-near-infrared wavelengths; Table 1, the MMS-2 simulant holds 18.4 wt% FeO (total iron); of the three analogs its reflectance best matches the Martian regolith seen by NOMAD (section 5.3). doi:10.3847/1538-4365/acf0be",
+    "Morris, R. V., Golden, D. C., Bell, J. F. III et al. 1993, Geochimica et Cosmochimica Acta 57, 4597: pigmenting agents in martian soils; the red colour comes from nanophase ferric oxide made from the iron in weathered basaltic glass. doi:10.1016/0016-7037(93)90185-Y",
+    "Khan, A., Sossi, P. A. et al. 2022, Earth and Planetary Science Letters 578, 117330: geophysical and cosmochemical evidence for a volatile-rich Mars; the Martian mantle holds 13.7 ± 0.4 wt% FeO, core mass fraction 0.250. doi:10.1016/j.epsl.2021.117330",
+    "Lodders, K. and Fegley, B. 1997, Icarus 126: an oxygen isotope model for the composition of Mars; the mantle holds 17.2 wt% FeO. doi:10.1006/icar.1996.5653",
+    "Bell, J. F. III, McSween, H. Y., Crisp, J. A. et al. 2000, Journal of Geophysical Research 105, 1721: Mars Pathfinder soils hold 17.5 wt% iron as Fe2O3 (Table 1); bright soils have red over blue reflectance above 2.5 (Table 5). doi:10.1029/1999JE001060"
+   ],
+   "shown": "w = (f_Fe − f_c f) (M_FeO/M_Fe) / (1 − f), s = min(w / w_sample, 1)",
+   "equation": {
+    "name": "How much iron a world's rock has to rust",
+    "formula": "fem = max(fe - fc * f, 0)\nw = if f >= 1 then 0 else fem * mfeo / mfe / (1 - f)\ns = if xs <= 0 then 0 else min(w / xs, 1)",
+    "inputs": {
+     "f": {
+      "kind": "interior.core_mass_fraction",
+      "unit": "1",
+      "name": "the core's share of the rock and metal",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "mfe": {
+      "kind": "matter.molar_mass_fe",
+      "unit": "kg mol-1",
+      "name": "molar mass of iron"
+     },
+     "mfeo": {
+      "kind": "matter.molar_mass_feo",
+      "unit": "kg mol-1",
+      "name": "molar mass of iron oxide, FeO"
+     },
+     "fe": {
+      "kind": "model.bulk_iron_share",
+      "unit": "1",
+      "name": "iron's share of the rock and metal"
+     },
+     "fc": {
+      "kind": "model.core_iron_share",
+      "unit": "1",
+      "name": "iron's share of the core"
+     },
+     "xs": {
+      "kind": "model.rust_sample_feo",
+      "unit": "1",
+      "name": "FeO in the measured rusty soil"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "surface.rock_feo_share",
+      "unit": "1",
+      "name": "FeO's share of the rock by mass (the iron the core did not take)"
+     },
+     "s": {
+      "kind": "surface.rust_strength",
+      "unit": "1",
+      "name": "how strongly fully rusted ground takes the measured rust's colour, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547",
+     "doi": "10.1016/B0-08-043751-6/02015-6",
+     "where": "the iron the core takes, and so the iron left in the rock"
+    },
+    "explain": {
+     "curious": "Rust needs iron. A world whose core took most of its iron, as Earth's did, has rock with little iron left to rust, and its dry ground goes tan or orange; a world with a small core keeps far more iron in its rock, and its dust rusts deep red, as Mars's does.",
+     "science": "The iron the core did not take stays in the rock as FeO: its mass share is the bulk iron less the core's, recast as FeO, over the silicate's mass (the redox block's mass balance). Earth comes out 8 wt% (pyrolite 8.05, McDonough and Sun 1995). Mars comes out 20 wt%, high: the older models give 17 to 18 (Wänke and Dreibus 1994; Lodders and Fegley 1997, 17.2) and the newer 13.7 to 14.7 (Yoshizaki and McDonough 2020; Khan et al. 2021, with InSight), because one bulk iron share serves every world; Mars's soil holds about 16 wt% FeO (Bell et al. 2000, from Pathfinder), near the sample's. The rust's colour is a measured iron-rich soil's (MMS-2, 18.4 wt% FeO), so the strength with which fully rusted ground takes that colour is the rock's FeO over the sample's, at most 1: taken as linear (fudge register), on the reading that the colour comes from nanophase ferric oxide made from the iron of the weathered rock (Morris et al. 1993), so a soil with half the iron has about half the pigment."
+    },
+    "examples": [
+     {
+      "f": 0.325,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.08338357159200568,
+      "s": 0.45317158473916136
+     },
+     {
+      "f": 0.24,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.1963589069369637,
+      "s": 1
+     },
+     {
+      "f": 0.69,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.0,
+      "s": 0.0
+     },
+     {
+      "f": 0.0,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.4116766048885308,
+      "s": 1
+     }
+    ]
+   }
   }
  ]
 }

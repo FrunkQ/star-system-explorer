@@ -11,14 +11,27 @@
   ],
   "steps": [
     {
-      "id": "out-galaxy",
-      "caption": "The place line says where you are: one star system. The name before it is the level above, the galaxy it sits in.",
+      "id": "out-local",
+      "caption": "The place line says where you are: one star system. The name before it is the level above, the Local galaxy: the stars around home.",
       "target": {
         "css": ".place .step.up"
       },
-      "turn": "Your turn: press it to go out to the galaxy.",
+      "turn": "Your turn: press it to go out to the Local galaxy.",
       "done": {
-        "scale": "galaxy"
+        "scale": "galaxy",
+        "shows": ".place h1[data-local-galaxy]"
+      }
+    },
+    {
+      "id": "out-galaxy",
+      "caption": "The Local galaxy: the systems in this campaign and the stars around home. The level above it is the whole galaxy.",
+      "target": {
+        "css": ".place .step.up"
+      },
+      "turn": "Your turn: press it to go out to the whole galaxy.",
+      "done": {
+        "scale": "galaxy",
+        "shows": ".place h1[data-place=\"galaxy\"]:not([data-local-galaxy])"
       }
     },
     {

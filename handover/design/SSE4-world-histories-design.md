@@ -1,0 +1,253 @@
+# SSE4: writing a world's history by hand (track WH)
+
+Status: **proposed, not accepted. Nothing is built.** Design only, by the thread "Design hand-authored planet histories" (Fable), 1 Dec 2026. Asked for by Alex at 13:32 UTC the same day.
+
+Clickable mock-up: https://claude.ai/artifact/NCRpzYZhTp3F5Sk4pjuPaM (the file and two screens are in project files at `sse4/handover-screens/WH-mockup/`). Its numbers come from a small stand-in model inside the page and are illustrative. Its logic (the gap list, the planner, the routes, the "never" verdict, the class map) is the logic this note proposes, written out and working.
+
+## 1. What Alex asked for
+
+> "tweak parameters on a timeline / kick off events ... user asks to make a world habitable for a race (eg human) ... a catalogue of 'tricks' to settle water / life / atmosphere ... recommend events by the capability they currently have ... options 'tweak x' or 'do x then y' ... not LLM driven, just by our logic ... offer 'never gonna happen unless you change the composition of the planet that initially formed' ... moving the planet ... an interface that works with the user and can 'do it for them' ... a 'mod table' between classifications (draw a line between two to see the changes to get there over a few aeons) ... a habitable planet on a brand-new sun = weird capture event."
+
+And earlier the same day: any user should be able to add events to a planet's history, "overriding the natural one".
+
+## 2. The short answer
+
+1. **A goal is a region, by a date, by someone.** "Make Varda home to humans in shirt sleeves, using a system-spanning people, starting now." The region is a requirement profile or a class from the atlas; both are already ranges per reading. The date is on the one time ruler. The someone is a civilisation's capability, nature alone, or the GM's own hand.
+2. **The gap is read, not written.** The kernel already scores a world against a class per reading (`atlas.fit`), and kernel ask K14 does the same for a profile. The gap list is that answer shown as strips: where the world is, where it needs to be.
+3. **A trick is a dated event that already exists in some design.** Greenhouse factories, mirrors, comets, seeded life, a moved orbit: each is a megastructure component, a dated source on the air's per-gas store, a seeded-life introduction or a push. The catalogue is pack data that names them, says which reading each pushes and which way, and nothing else. What a trick does to the world is whatever the physics says after it is applied.
+4. **The planner is the editing design's "Reach it", run over events instead of handles.** Fixed order (causes before results), a ranked catalogue, a fixed number of bisections. Deterministic, no language model, the same answer on every device.
+5. **It answers with up to three routes** (fastest, lightest touch, closest to nature), each "do x, meanwhile y, then z" with times, and what you would live with. One press writes the route into the world's history as authored events, as one undo step.
+6. **Where no event can do it, it says so and says what would:** change how the world formed (a what-if from birth), ask for less, build a home instead, capture an older world, wait, or just say so (pinned, marked impossible).
+7. **The class map is the same planner** run from one class's example world to another class's region. Nothing is tabulated by hand, so it stays true when the physics or the catalogue changes.
+
+One mechanism serves all seven. It is not a new system beside editing: it is "Could be…" (editing design 11C) given a time axis.
+
+## 3. What exists today, and what this adds
+
+| Thing | Where | State | What this design does with it |
+|---|---|---|---|
+| "Could be…" recipes: steps worked out by Reach it, each optional, Pin it as the way out | editing design 11C; ED10 part 1 built | Recipes change inputs "as it has always been" | Adds a second kind of step: an event at a date. Same line on the card, same grammar |
+| Requirement profiles (Humans, the ammonia-breathing counter-example) as survivability bands | editing design 11C; ED10a and kernel K11, K14 queued | Not built | The goal's target. Needed first |
+| Class atlas: classes as regions per reading, with a fit per reading | `packs/base-atlas`, `atlas.fit` | Built | The other kind of target, and the whole class map |
+| Reverse placement: Placed, Closest here, Needs a helping hand, Forced | classification design 4; `crates/sse-place` | Built for placing a new world | "Needs a helping hand" is this design: the helping hand becomes a worked-out route of events instead of one opaque intervention |
+| "From this date" on any handle | editing design question 6; `SetAuthored` with `occurred_at_s` | Built in the kernel | The simplest authored event: a dated change of an input |
+| Event kind `authored.event` | `crates/sse-chronicle/src/event.rs` | Reserved, unused; no op places a physical event | The kind every step in a route is written as |
+| Built things with components (mirror, intercept, gas, push, enclose, field) and terraforming gear | megastructures design 5 and 7.3 | Accepted, part built | The builders' tricks. A trick's cost and time are that design's books |
+| Capability carried by a civilisation, dated, never "no" | future tech design 5 and 7 | Accepted | "Who does it". Short of the level the trick still runs, slower and bigger, and says so |
+| Air as an amount per gas with dated sources and losses | air-that-ages design (track AG) | Proposed | The store most tricks act on. This design needs AG1 to AG3 |
+| Seeding life at a date | life-from-energy LE7 | Queued | The life tricks |
+| Placing things at the mouse | parity audit P5a | Deliberately parked | Not assumed. Every piece here opens from a world that already exists |
+
+So the new parts are small: the catalogue (data), the planner (one op), the event op (one op), and six interface pieces.
+
+## 4. The goal
+
+One sentence with three parts, each a control:
+
+> Make **[world]** **[what]** using **[who]**, **[when]**.
+
+- **What:** a requirement profile ("home to humans in shirt sleeves", "with a breather", "in suits", any species' profile a pack or 4.1 brings) or an atlas class ("a temperate ocean world"). Both are ranges per reading with a comfortable core and a bearable fringe, so one test serves both.
+- **Who:** nobody (nature alone), a named civilisation in the campaign (its level on the setting's ladder at that date), or "my own hand": things nature could do, at the date the GM says.
+- **When:** "starting now" (events run forward from the ruler's time), "so that it is ready by now" (the route is laid backwards so it ends at now, and history from its first event is worked out again), or any date on the ruler.
+
+Fill in the detail applies: pressing "Could be home to humans" on a card fills the sentence with the campaign's nearest civilisation and "starting now", and the answer is already on screen. Nothing has to be chosen before something useful shows.
+
+## 5. The gap list
+
+One row per reading the target cares about: its name, a strip with the bearable and comfortable ranges and the world's mark, the value in words then figures ("6 mbar, too thin"), and one verdict:
+
+| Verdict | Meaning |
+|---|---|
+| Fine as it is / Bearable as it is | Inside the range now |
+| Within reach | The chosen people have a route that brings it in |
+| Needs *who* | They do not; the least capable people who do are named |
+| Never by events | Nobody does. Section 9 |
+
+After events are written, each strip carries a second mark in authored ink: where the reading ends up.
+
+The readings are the atlas's own axes (temperature, pressure, the gases, gravity, dose at the ground, open liquid, and so on), so a pack that adds an axis adds a row with no code.
+
+## 6. The catalogue of tricks
+
+A trick is one record in a pack:
+
+| Field | Meaning |
+|---|---|
+| name, one line of what it is | For people |
+| what it becomes | The event it writes: a built thing with named components, a dated source or sink on a store, a seeded-life introduction, a push, an impact, an eruption |
+| pushes | Which readings it is *for*, and which way. A hint for the planner's search. It is never used to work out the effect |
+| a size, with its range | The one number the planner solves for (how much sunlight, how many oceans of ice) |
+| who | The advances it leans on, read from its parts as the future tech design does, so nothing is typed twice |
+| needs first | A test over the world's state ("open water exists") |
+| nature's version | Where nature can do the same thing (a late bombardment, great eruptions, a close stellar pass, life learning to make oxygen): its name and nature's own pace |
+
+The base pack's first list, each already described somewhere:
+
+| Group | Trick | Is | Nature's version |
+|---|---|---|---|
+| Air | Bring in nitrogen | ice mover (megastructures 7.3) | |
+| Air | Atmosphere processors | gas source and sink | |
+| Air | Lock carbon into rock | albedo farms and seas; needs open water | weathering (air-that-ages) |
+| Air | Skim the air away | world megastructure, move mass | a giant impact strips the air |
+| Heat | Greenhouse-gas factories | gas source, reject heat | |
+| Heat | Darken the frost | change ground | |
+| Heat | Great eruptions | | the eruption stream (air-that-ages AG3b) |
+| Light | Orbiting mirrors, a sunshade | mirror, intercept | |
+| Orbit | Move the world | push | a close pass, a migrating giant |
+| Spin | Change the day | spin | a giant impact |
+| Water | A rain of comets | ice mover | a late bombardment |
+| Life | Seed oxygen-makers, seed soil-makers | seeded life (LE7; evolution design's soil) | life gets there itself |
+| Shelter | A magnetic shield | field | |
+| Shelter | Roof it over, a home that spins | enclose, spin | |
+| Any | Change a figure from this date | `SetAuthored` at a date | |
+
+A game pack adds its own (a fictional "stasis field", Traveller's terraforming rules) as records; a fictional advance carries the fictional mark as it does on a ship.
+
+**Rule:** a trick is never a switch that sets a class or a "terraformed" flag (megastructures ruling 5). It adds or removes something real at a date and the world answers.
+
+## 7. The planner
+
+One kernel op, `plan_route`: a world, a target, a who, a when, a style. Fixed work, keyed to nothing random.
+
+1. **Read the gap** with `atlas.fit` or K14.
+2. **Mark what no event can move** (section 9) and leave those readings out.
+3. **Take the readings in a fixed order, causes before results:** gravity and star first (never moved), then the amount of air, the heat, the liquid, the gases life makes, the poisons, the dose. The order is data on the atlas's axes.
+4. **For a reading out of range, rank the tricks that push it the right way** and that the chosen people can do and whose "needs first" is met. Three rankings give the three routes: by time, by scale of the works, by closeness to what nature does.
+5. **Size the best one by bisection** on its one number, a fixed count of steps, against the *quick* answer for that reading (the same quick rules reverse placement uses for its bounds). If it cannot get all the way, keep it at full and take the next.
+6. **After every pass, size each step again with the others in place**, so side effects are absorbed (thicker air warms the world, so the mirror shrinks). At most three passes.
+7. **Order the steps in time:** a step with a "needs first" waits for what it needs; a step that remakes the whole air or the orbit goes before the rest; everything else runs side by side.
+8. **Run the real thing once per route:** the route's events are written to a scratch what-if and the world's histories (air, heat, life) are marched once. The route card shows *that* answer, not the quick one. If the real run misses, the card says "closest it gets" and names what is still out.
+
+Cost: the search uses quick rules (microseconds each, a few thousand calls). The expensive part is step 8, three marches of a few milliseconds each under the air-that-ages budget. That is inside "practical in a browser".
+
+**What you would live with.** A route's card ends with plain consequences read off the end state, never a refusal: "No magnetic field: the new air leaks, half gone in 80 million years", "Oxygen with nothing alive making it", "Needs keeping: if the builders leave, the world drifts back". These are the story hooks of editing design 11C. Each is a test record in a pack, like "could be".
+
+**Three ways to use it,** matching Alex's "tweak x" or "do x then y" or "do it for them":
+
+- *Make it so*: one press writes the whole route.
+- *Step by step*: every step on a route has its own button, as in "Could be…". Do one and not the others.
+- *By hand*: add any trick from the catalogue at any date and drag its size. The gap list and the traces follow. The planner is not involved.
+
+## 8. Events in the history
+
+**One op, `author_event`:** a world, a kind from the catalogue, a date, a size, and who did it. It writes a chronicle event of kind `authored.event` whose payload names the trick, and the stores read it as a dated source, sink or change exactly as they read nature's.
+
+- **Add.** A new event at a date. Everything after is worked out again; everything before is untouched. Players' deeds and other authored things stay (edits-reach ruling).
+- **Replace.** One of nature's own events (a drawn eruption, an impact) is struck out and yours runs in its place. The struck one stays in the record, shown struck through, and can be put back.
+- **Pin an outcome.** "Seas by this date", with nothing said about how. It is the existing Pin it, at a date, with the impossible mark where the physics disagrees.
+- **Effects run forward only.**
+- **Honesty marks set themselves:** authored for anything inside the physics, rare for a natural event the GM chose that has long odds (the capture), impossible for a pinned result the physics contradicts, fictional from a pack's fictional advance.
+- **A hand-made eruption draws from the world's lava budget where it can, and is marked "extra, by hand" where it cannot** (Alex, 1 Dec 2026 13:37 UTC: "Agree").
+- **Postcards** (Alex, 1 Dec 2026 13:43 UTC): a postcard of a hand-tuned world cannot be sent as a link. It travels with the save file, which holds the events it needs.
+
+**Events or the birth?** Two different edits, and the interface always says which:
+
+| | Changes | Means | Undo |
+|---|---|---|---|
+| A dated event | the world from that date on | something happened | one step |
+| A change at birth (today's Build edit, "as it has always been") | the whole history | it formed differently | one step; offered as a what-if first |
+
+## 9. "Never, unless it formed differently"
+
+A reading is **never by events** when no trick in the stack's catalogue, at any capability, brings it into the bearable range. Typical cases: gravity (set by mass), a sub-Neptune's deep hydrogen air, the star's own colour and life, a world too young to have cooled. The reason is given in one sentence, from the block that owns the reading.
+
+The panel always offers ways out, the first one that applies leading:
+
+1. **Change how it formed.** Opens a what-if with the birth input moved to where the reading fits (Reach it on mass, makeup or orbit), history grown again. The world stays wholly physical.
+2. **Ask for less.** The nearest profile on the same ladder that this world can meet (shirt sleeves, filter mask, breather, suit, sealed habitat: the atlas's habitability scheme).
+3. **Build a home instead.** Enclose and spin: the world stays as it is.
+4. **Wait,** where time alone does it, with the date.
+5. **Capture an older world** (section 10).
+6. **Just say so.** Pinned, marked impossible, nothing worked out. Never silent.
+
+"Suggest, never refuse": the panel is advice and the last button always works.
+
+## 10. Moving a world, and the new-sun case
+
+**Moving** is an event like any other: a push with a start, an end and a change of orbit. Three makers: builders (the megastructure push, with its energy and time from the books), nature by the GM's hand (a close stellar pass or a migrating giant, dated, marked rare where it is), or a plain "From this date" on the Orbit handle, which shows the energy it implies and carries the authored mark. In every case the orbit stability verdict (ST1) runs on the new arrangement and neighbours are checked.
+
+**A habitable world round a brand-new star** cannot have grown there: there has not been time. The planner sees it as "never by events" on temperature (still molten) and offers: wait, choose an older star, or **capture**. Capture replaces the world in that slot with a wanderer whose history happened elsewhere. The wanderer is grown as a rogue world (the atlas has `physical/rogue` and `physical/captured`), its history ends at the capture date, and from then it ages under the new star. The event is authored and marked rare, with the odds stated where the dynamics blocks can give them. This needs the three-body capture block that Add a moon's "captured" recipe already asks for.
+
+## 11. The class map ("mod table")
+
+A chart of the atlas's classes laid out by two of its axes (colder to hotter, drier to wetter by default; the axes can be chosen). Press one class, then another: a line is drawn and a table reads what changes, by which tricks, and how long it takes for the chosen people.
+
+- It is `plan_route` from the first class's example world (every class has one in the atlas) to the second class's region. Nothing is stored.
+- "A few aeons" falls out: with nobody doing the work the times are nature's; with builders they are centuries to millennia.
+- Where no line can be drawn it says why: "No trick in the catalogue removes an ocean. A pack can add one, or change how the world formed."
+- On a world's own card the same map opens with the world pinned where it sits, so "what could this become" is one look.
+
+It is also a check on the catalogue: a class nothing leads to or from shows as an island.
+
+## 12. The interface, as separate pieces
+
+Alex plans a large rearrangement of the interface near feature complete, so these are six pieces with no fixed home. Each reads the kernel through the ui-contract and none knows about the others.
+
+| Piece | Shows | Opens from |
+|---|---|---|
+| Goal line | the sentence of section 4 | "Could be…" on a card; the class line on a card |
+| Gap list | section 5 | the goal line |
+| Route cards | up to three routes, steps, what you live with, Make it so | the gap list |
+| History strip | nature's events and yours on the one time ruler; the steps as bars; each reading as a trace walking into its range | a world's card (it is the body timeline, grown) |
+| Event card | one event: what it is, its size, dates, who, the mark, Leave it out, Remove, Replace | any event on the strip |
+| Class map | section 11 | a class name anywhere; the Sizes instrument's Lab |
+
+Interface style rules kept: words before numbers, authored things in the one accent ink, one ruler for time, things open from what they describe. If it earns a screen of its own it takes a `rail` entry, never a tab. Common things one press away (Make it so), rare ones in the event's menu (Replace, Pin an outcome).
+
+Desks: Explore opens every route as a what-if at once (as TM4 does for handles); Edit writes it; Play shows the history strip read-only, with a civilisation's own works visible to its players.
+
+## 13. What it asks of others
+
+| Ask | Of | Why |
+|---|---|---|
+| K11 and K14, requirement profiles and the test of a place against one | kernel, editing track | the main target |
+| AG1 to AG3 (air per gas, loss, volcanoes) and the dated-source hook | air-that-ages | most tricks act on the store |
+| LE7, seed life at a date | life track | the life tricks |
+| Megastructure components that change a world (mirror, intercept, gas, push, field) reading the same stores | megastructures | the builders' tricks; their books give cost and time |
+| A capture block | dynamics | section 10; also wanted by Add a moon |
+| An axis order ("causes before results") on the atlas's axes | atlas | step 3 of the planner |
+
+None of these is new work invented here; each is already planned by its owner.
+
+## 14. Parity and beyond
+
+SSE3 had none of this. It had dated edits and a terraformed tag. So all of it is **beyond parity**, and by Alex's rule it waits behind the parity packages. Two parts are cheap and stand on things already built, and could go early if wanted: WH1 (events by hand) and WH5 (the class map, which needs only the atlas and quick rules).
+
+## 15. Packages (track WH), once accepted
+
+| Package | What | Stands on |
+|---|---|---|
+| WH0 | Read the sources for the catalogue's rates and costs; rows on the data sheet, fudge rows where a figure is a guess | megastructures 7.3's unverified list |
+| WH1 | `author_event`: add, replace, strike and restore, on the history strip; the event card; marks | chronicle, `SetAuthored` |
+| WH2 | The catalogue as pack data; "by hand" use: add a trick, drag its size, traces follow | WH1, AG1 to AG3 |
+| WH3 | The gap list and goal line over profiles and classes | K14, atlas |
+| WH4 | `plan_route`, route cards, Make it so, what you live with | WH2, WH3 |
+| WH5 | The class map | atlas; WH4 for times |
+| WH6 | Never, and the ways out; change-the-birth what-if; capture | WH4, the capture block |
+| WH7 | Civilisations as "who": capability at a date, immature tricks slower | future tech FT packages |
+
+Checks to write with them: a route's real run matches its card; the same request gives the same route on every device; a struck event put back restores the history bit for bit; no trick writes a class; the class map has no island the catalogue could bridge.
+
+## 16. What could be wrong
+
+- **The quick rules and the real march disagree,** so a route's promise misses. Step 8 exists for this: the card shows the real run, and "closest it gets" is an honest outcome. If it happens often the quick rules are too crude and get fixed, never the card.
+- **Worlds with two stable states** (frozen or open sea at the same sunlight). Bisection can land on the wrong side. The planner aims a quarter of the way into the range, not at its edge, and the real run decides.
+- **Greedy is not best.** The planner takes readings in order and does not search all combinations. It will sometimes miss a cleverer route. Three rankings and hand editing cover this; a full search is not practical in a browser and is not proposed.
+- **The catalogue's rates are order-of-magnitude** and unverified today. WH0 reads them; until then every time on a card is marked as an estimate.
+- **Long routes meet a changing star.** A two-billion-year natural route must age the star as it goes. The real march does; the quick rules do not, so long routes lean harder on step 8.
+
+## 17. Questions for Alex
+
+1. **Is the goal sentence the way in: "Make [world] [what] using [who], [when]", opened from "Could be…" on a world's card?** Recommended: yes. It is one sentence, it fills itself in, and it reuses a line people already know.
+2. **Up to three routes (fastest, lightest touch, closest to nature), with "Make it so" as one undo step, and every step also pressable alone?** Recommended: yes.
+3. **A trick beyond a people's level still runs, ten times slower per level short and marked a stretch, as ships already do?** Recommended: yes. It is the future tech rule and it keeps "never refuse".
+4. **"My own hand" means things nature could do, at nature's pace, at the date the GM says; anything faster needs builders or a pin?** Recommended: yes. It keeps the physics honest and still lets a GM date a bombardment or a capture.
+5. **The class map is worked out live from the atlas and the catalogue, never a typed table?** Recommended: yes. A typed table would drift the first time a block changed.
+6. **Capture is the offered answer for an old world round a young star, marked rare with its odds?** Recommended: yes.
+7. **Order: behind the parity packages, except WH1 (events by hand) and WH5 (class map), which could go early?** Recommended: yes, WH1 early because the Earth acceptance test for air-that-ages needs hand-written events anyway.
+
+## 18. Routine choices, for the coordinator
+
+- Track code WH, status file `handover/status/world-histories.md`.
+- The catalogue lives in a new base pack beside the atlas, so a game pack can replace or extend it.
+- The mock-up's stand-in model is not a starting point for kernel code. Its planner (about sixty lines) is a fair sketch of `plan_route`.

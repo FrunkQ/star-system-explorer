@@ -1,0 +1,3 @@
+| Where | What it computes | Blocks it would need | View that would show it |
+|---|---|---|---|
+| `sse-weather` `giants.rs` `mix_decks`, `first_saturation` (P1) | where each condensable on the sheet first saturates going up the giant's profile (a vapour curve, or two gases' partial pressures against an equilibrium constant), deepest first, a pair taking the scarcer gas away above its base | [profile T(p)] → [saturation test per condensable] → [root find up the column] → [take the used gas away]; the per-deck sums are already blocks (`sse.weather.skin_temperature`, `sse.weather.cloud_particle_size`, `sse.weather.cloud_column`) | the column as a pressure axis: the profile, each gas's partial pressure against its curve, the decks where they cross |
