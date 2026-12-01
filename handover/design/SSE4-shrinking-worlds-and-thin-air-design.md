@@ -1,6 +1,6 @@
 # SSE4: shrinking worlds, thin air made from the ground, and small magnetic bubbles (track TX)
 
-**Status: proposed, 1 Dec 2026. Not yet accepted; nothing here is built.** Written by the thread "Design Mercury's scarps and exosphere generally" (Fable, design only) on Alex's ask of 1 Dec 2026 09:01 UTC. Checked against `main` at cdc94b21. The questions for Alex are in section 11.
+**Status: proposed, 1 Dec 2026. Not yet accepted; nothing here is built.** Written by the thread "Design Mercury's scarps and exosphere generally" (Fable, design only) on Alex's ask of 1 Dec 2026 09:01 UTC. Checked against `main` at cdc94b21. The questions for Alex are in section 11. Checked against Alex's browser-cost rule of 1 Dec in section 7A.
 
 Alex's ask, in short: Mercury would be more realistic with the wrinkles of a shrinking planet, an exosphere ("different atmosphere systems") and the "aurora tornadoes"; is this an Orac test; could it be done with the blocks we have; these look like general cases for iron-rich worlds and worlds close to their star, where other elements could be ionised into the thin air, so maybe a general system; the point is interesting descriptions, and an occasional image, for storytelling and science; BepiColombo will bring more.
 
@@ -143,6 +143,31 @@ So the honest answer to "with the blocks we have": no kernel physics has to be i
 
 ---
 
+## 7A. Cost in a browser (Alex, 1 Dec 2026 09:24 UTC)
+
+Alex's rule, given after this note first reached him: "lean into the real science IF PRACTICAL (in a browser). eg a few simple questions for each planet is miliseconds... deep iterative analysis - probbaly not suitable". Each mechanism checked against it. The counts are of formula evaluations and are estimates; nothing has been timed because nothing is built.
+
+| Part | Work per world | Iteration? | Verdict |
+|---|---|---|---|
+| A, radius history | six one-line terms added at each step of the heat history that already runs | none | well inside the rule; no new pass over time |
+| A, strain and fault totals | about ten formulas, once | none | inside |
+| A, placing faults on the map | the surface engine's existing landform pass, with scarps as one more kind | none | inside, **with one limit:** Mercury has thousands of mapped faults. Only the largest are placed, up to the landform budget S6 already keeps; the rest are a total (a count and a strain) on the card, not objects |
+| B, thin air | about ten formulas per gas (six sources, four losses), about ten gases: roughly a hundred evaluations, only when a card, lens or sensor asks | none | inside; well under a millisecond |
+| C, bubble under gusts | four or five formulas; the share of time pushed to the ground is one closed-form read of the wind's pressure spread | none | inside |
+| C, flux ropes | two formulas for a rate and a size | none | inside |
+| Hot end (TX8), rock-vapour air | see below | **yes, in the published method** | **simplified** |
+
+Where this note deliberately does less than the papers do, so that it stays a few simple questions:
+
+1. **No particle simulation of the exosphere.** The research models follow millions of hopping atoms [E8]. Here the amount aloft is supply × lifetime in closed form. The cost is that where the gas sits is given as a few zones (day side, dawn, poles, tail) with one formula each, not a map, and the walk of volatiles to the cold poles is a single share, marked argued.
+2. **No plasma simulation of the bubble.** The research uses global plasma codes. Here everything comes from the nose distance already computed and published scalings for how often and how big.
+3. **No chemical equilibrium solver for lava worlds.** The published rock-vapour models solve a coupled gas and melt chemistry by iteration. TX8 instead reads a cited table of each gas's vapour pressure against temperature for a few melt compositions and interpolates. That is a table in the fudge register with its replacement stated, and it is the only place in this design where the proper method is too heavy for the browser.
+4. **No fault mechanics.** Faults are not grown or interacted; their sizes are drawn from the published size statistics so that their total matches the strain.
+
+Nothing here adds work to the resolve of a system that nobody is looking at closely: A rides on the heat history, B and C are answered on request.
+
+---
+
 ## 8. Is this an Orac test?
 
 **Thin air: yes, and it complements the white dwarf demo.** Alex's demo plan (29 Nov) ends with "a second paper never built by hand is the clincher". Thin air suits that role because:
@@ -187,10 +212,10 @@ Order within each mechanism only; none starts before its "needs".
 | TX5 | **Orac's test:** the other gases and electron-stimulated desorption from the papers, as a pack | TX4, ND5 | Orac, on camera or not | each addition passes the kernel's checks; ours kept to compare only for sodium |
 | TX6 | Bubble under gusts: ground reached, core stiffening, rain onto ground with X-ray footprint | MF6 (built), O10 | light thread | Mercury's dayside bubble lost only under strong ejections; no visible aurora without gas |
 | TX7 | Turnover time and rope rate; Mag layer drawing | MF5 | light thread, then renderer | Mercury minutes, Earth about an hour |
-| TX8 | Hot end: hand-over from thin air to rock-vapour atmosphere at the edge | TX4, the atmosphere's per-gas inventory | climate thread | a lava world's dayside pressure in the published range [X2] |
+| TX8 | Hot end: hand-over from thin air to rock-vapour atmosphere at the edge, from a cited vapour-pressure table and no equilibrium solver (section 7A) | TX4, the atmosphere's per-gas inventory | climate thread | a lava world's dayside pressure in the published range [X2] |
 | TX9 | Sodium filter and long exposure in the lens; pick-up wave sensor row | TX4, one-lens L packages, MF15 | lens thread | tail invisible unfiltered, visible filtered |
 
-Fudge register entries this will add, stated now: the slip-to-length ratio's spread; the elastic limit's width; meteoroid vapour yield; surface binding energies where unmeasured for a mineral; reconnection strength's scaling; ropes drawn from a rate.
+Fudge register entries this will add, stated now: the rock-vapour pressure table standing in for an equilibrium solver; gas placement by zone; the slip-to-length ratio's spread; the elastic limit's width; meteoroid vapour yield; surface binding energies where unmeasured for a mineral; reconnection strength's scaling; ropes drawn from a rate.
 
 ---
 
