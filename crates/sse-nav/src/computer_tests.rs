@@ -362,3 +362,28 @@ fn the_computer_offers_a_slingshot_only_where_it_helps() {
     let p = crate::plan(&s, &sys, &req).unwrap();
     assert!(p.candidates.iter().all(|c| c.kind != "flyby"));
 }
+
+#[test]
+fn the_cheapest_track_ends_where_the_target_will_be() {
+    let (s, sys) = (settings(), sol());
+    let (plan, o) = chart(
+        &s,
+        &sys,
+        &ask(ship("chemical-transfer")),
+        Aim::Hold,
+        &Dials::default(),
+    )
+    .unwrap();
+    let c = row(&o, "cheapest");
+    let i = c.candidate.expect("a course");
+    let track = &plan.candidates[i].track;
+    let end = track.last().expect("a track");
+    let at = c.ends.as_ref().expect("ends").to_at_arrive_m;
+    let d = sse_core::math::sqrt(
+        (end[0] - at[0]) * (end[0] - at[0])
+            + (end[1] - at[1]) * (end[1] - at[1])
+            + (end[2] - at[2]) * (end[2] - at[2]),
+    );
+    // Absolute: within a million km of Mars on arrival (the ideal ellipse missed by ~52 million).
+    assert!(d < 1.0e9, "track ends {:.0} km from Mars", d / 1000.0);
+}

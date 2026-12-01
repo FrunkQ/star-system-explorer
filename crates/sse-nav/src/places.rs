@@ -1,7 +1,10 @@
 //! The place picker's list (TV20, ship flight design section 8D): the places
 //! of one world a ship might go to, each with its kind, its target, the aim
-//! it is flown with by default, a few figures, and the verdict of `can_fly`
-//! for this ship from where it is, in words with the way out.
+//! it is flown with by default, a few figures, and the verdict for this ship
+//! from where it is, in words with the way out. The trip there is the flight
+//! computer's recommended course (`computer::chart_aims`), so the place list
+//! and the course list agree; `can_fly` prices it where the computer cannot
+//! (a start that is not a body).
 //!
 //! Every kind is listed, reachable or not: a place out of reach says why (no
 //! synchronous orbit because the world turns too slowly; no ground on a
@@ -10,15 +13,19 @@
 //! by the screen from the record.
 
 use crate::canfly::{best_landing, can_fly, reason, Aim, Stop, Verdict};
+use crate::computer::{chart_aims, span_words, Dials, Offer};
 use crate::courses::hohmann_dv;
 use crate::entry::at_world;
-use crate::{NavBody, NavSettings, NavSystem, Ship, AU, G0, M_EARTH_KG, M_SUN_KG};
+use crate::{
+    Endpoint, NavBody, NavSettings, NavSystem, Prefer, RoutePlan, RouteRequest, Ship, AU, G0,
+    M_EARTH_KG, M_SUN_KG,
+};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::BTreeMap;
 
 /// The picker's rules (`computer.places` in base-nav).
-#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct PlaceSettings {
     /// A high orbit's radius as a share of the world's Hill radius (prograde orbits hold to about half).
     #[serde(default)]
@@ -26,6 +33,23 @@ pub struct PlaceSettings {
     /// L4 and L5 hold where the larger mass is more than this many times the smaller (Routh).
     #[serde(default)]
     pub l45_mass_ratio: f64,
+    /// How long the trip there may wait for its window, days (as the course list).
+    #[serde(default = "places_window")]
+    pub window_days: f64,
+}
+
+fn places_window() -> f64 {
+    365.0
+}
+
+impl Default for PlaceSettings {
+    fn default() -> Self {
+        PlaceSettings {
+            high_hill_share: 0.0,
+            l45_mass_ratio: 0.0,
+            window_days: places_window(),
+        }
+    }
 }
 
 /// A construct or a site the seat knows of at this world.
@@ -93,15 +117,93 @@ fn period(mu: f64, r: f64) -> f64 {
     2.0 * m::PI * m::sqrt(r * r * r / mu.max(1e-30))
 }
 
+/// The trip to the world for one aim: the verdict, and what is left after.
+struct Trip {
+    can: String,
+    words: String,
+    way_out: Vec<String>,
+    /// Δv the ship still has on arrival, m/s.
+    left_m_s: f64,
+    dose_msv: Option<f64>,
+}
+
+impl Trip {
+    fn from_verdict(v: &Verdict) -> Trip {
+        Trip {
+            can: v.can.clone(),
+            words: v.words.clone(),
+            way_out: v
+                .fails
+                .first()
+                .map(|f| f.would_pass.clone())
+                .unwrap_or_default(),
+            left_m_s: v.stops.last().and_then(|s| s.dv_left_m_s).unwrap_or(0.0),
+            dose_msv: v.stops.last().and_then(|s| s.dose_msv),
+        }
+    }
+
+    /// The flight computer's recommended row, in the picker's words.
+    fn from_offer(o: &Offer, plan: &RoutePlan, ship: &Ship, world: &str, t0: f64) -> Trip {
+        let Some(r) = o.recommended.map(|i| &o.courses[i]) else {
+            return Trip {
+                can: "no".into(),
+                words: format!("cannot reach {world}: {}", o.decided_by),
+                way_out: o
+                    .courses
+                    .iter()
+                    .filter_map(|r| r.needs.as_ref().map(|n| format!("{}: {n}", r.real_name)))
+                    .collect(),
+                left_m_s: 0.0,
+                dose_msv: None,
+            };
+        };
+        let tank = (ship.wet_t - ship.dry_t).max(0.0);
+        let share = r.strip.fuel_left.last().map_or(0.0, |f| f[1]);
+        let mut after = ship.clone();
+        after.propellant_t = Some(share * tank);
+        let dose_msv = r.candidate.map(|i| plan.candidates[i].dose_msv);
+        let leaving = if r.leaves_s > t0 + sse_core::sheet::DAY {
+            format!(", leaving in {}", span_words(r.leaves_s - t0))
+        } else {
+            String::new()
+        };
+        let mut words = format!(
+            "reaches {world} in {} by {}{leaving}; {:.0}% of the tank",
+            span_words(r.time_s),
+            r.real_name,
+            100.0 * r.fuel_share
+        );
+        let fatal = r
+            .breaks
+            .iter()
+            .find(|b| b.starts_with("cannot land") || b.contains("frame"));
+        let can = if let Some(b) = fatal {
+            words = b.clone();
+            "no"
+        } else if !r.breaks.is_empty() {
+            words = format!("{words}, but it {}", r.breaks.join("; "));
+            "cost"
+        } else if r.risk.level != "safe" {
+            words = format!("{words}, at {} risk: {}", r.risk.level, r.risk.worst);
+            "cost"
+        } else {
+            "yes"
+        };
+        Trip {
+            can: can.into(),
+            words,
+            way_out: vec![],
+            left_m_s: after.dv_m_s(),
+            dose_msv,
+        }
+    }
+}
+
 /// The verdict for a place reached by `v` (the trip there), and then a
 /// change of orbit from the parking orbit costing `extra_dv` m/s.
-fn from_trip(v: &Verdict, extra_dv: f64, what: &str) -> PlaceVerdict {
-    let way_out = v
-        .fails
-        .first()
-        .map(|f| f.would_pass.clone())
-        .unwrap_or_default();
-    let dose_msv = v.stops.last().and_then(|s| s.dose_msv);
+fn from_trip(v: &Trip, extra_dv: f64, what: &str) -> PlaceVerdict {
+    let way_out = v.way_out.clone();
+    let dose_msv = v.dose_msv;
     if v.can == "no" {
         return PlaceVerdict {
             can: "no".into(),
@@ -110,7 +212,7 @@ fn from_trip(v: &Verdict, extra_dv: f64, what: &str) -> PlaceVerdict {
             dose_msv,
         };
     }
-    let left = v.stops.last().and_then(|s| s.dv_left_m_s).unwrap_or(0.0);
+    let left = v.left_m_s;
     if extra_dv > 0.0 && left < extra_dv {
         return PlaceVerdict {
             can: "no".into(),
@@ -120,7 +222,7 @@ fn from_trip(v: &Verdict, extra_dv: f64, what: &str) -> PlaceVerdict {
                 left / 1000.0
             ),
             way_out: vec!["more fuel, or a stop to refuel on the way".into()],
-dose_msv: None,
+            dose_msv,
         };
     }
     let words = if extra_dv > 0.0 {
@@ -165,21 +267,46 @@ pub fn places_for(
     let r_park = s.parking_radii.max(1.0) * r_body;
     let hill = b.hill_m(sys.star_mass_msun);
     let r_high = (ps.high_hill_share * hill).max(r_park);
-    // The trip there for each aim, priced once (or, already here, the ship as it is).
-    let trip = |aim: Aim| -> Option<Verdict> {
-        (!here).then(|| {
-            can_fly(
-                s,
-                sys,
-                ship,
-                from,
-                &[Stop {
-                    to: b.address.clone(),
-                    aim,
-                }],
-                t0_s,
-            )
+    // The trip there for each aim, priced once on one chart (or, already
+    // here, the ship as it is).
+    let aims = [Aim::Hold, Aim::Dock, Aim::Land, Aim::FlyPast];
+    let charted = (!here)
+        .then(|| {
+            let req = RouteRequest {
+                ship: ship.clone(),
+                from: Endpoint::Body(from.into()),
+                to: Some(Endpoint::Body(b.address.clone())),
+                depart_s: Some(t0_s),
+                window_days: s.computer.places.window_days,
+                prefer: Prefer::default(),
+                rescue: None,
+                flybys: false,
+            };
+            chart_aims(s, sys, &req, &aims, &Dials::default()).ok()
         })
+        .flatten();
+    let trip = |aim: Aim| -> Option<Trip> {
+        if here {
+            return None;
+        }
+        if let Some((plan, offers)) = &charted {
+            let k = aims
+                .iter()
+                .position(|&a| a == aim)
+                .expect("every aim is charted");
+            return Some(Trip::from_offer(&offers[k], plan, ship, &b.name, t0_s));
+        }
+        Some(Trip::from_verdict(&can_fly(
+            s,
+            sys,
+            ship,
+            from,
+            &[Stop {
+                to: b.address.clone(),
+                aim,
+            }],
+            t0_s,
+        )))
     };
     let hold = trip(Aim::Hold);
     let left_here = ship.dv_m_s();
@@ -488,7 +615,8 @@ pub fn places_for(
                     can: "yes".into(),
                     words: "already here".into(),
                     way_out: vec![],
-dose_msv: None,                },
+dose_msv: None,
+                },
             },
             notes: vec![
                 "priced as a pass; the deepest the hull stands, the stay and the climb out come with the dive's own course".into(),
