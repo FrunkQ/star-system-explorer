@@ -68,6 +68,9 @@ mod inventory;
 mod known;
 #[cfg(test)]
 mod known_tests;
+mod lab_giant;
+#[cfg(test)]
+mod lab_giant_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -7646,6 +7649,11 @@ impl Kernel {
                 at_s,
             } => self.classify_preview(packs, scheme, scope, at_s)?,
             Request::ClassSample { packs, classes } => self.class_sample(packs, classes)?,
+            Request::LabGiants {
+                base,
+                base_age_myr,
+                cells,
+            } => lab_giant::lab_giants(base, base_age_myr, cells)?,
             Request::ElementsIn {
                 address,
                 semi_major_axis_m,
