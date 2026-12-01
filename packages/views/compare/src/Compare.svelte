@@ -48,6 +48,7 @@
   // together"): every one of this system's bodies, moons too, then anything else in the lineup, each at one disc size
   // in a grid, standing still in three-quarter light. The judging tool for every world against its photograph.
   let portraits = $state(false);
+  let surfaceCount = $state<{ read: number; plain: string[]; of: number } | null>(null);
   const portraitItems = $derived.by(() => {
     const all = [...own, ...items.filter((i) => !own.some((o) => o.key === i.key))];
     return sorted ? all.sort((a, b) => a.radius_km - b.radius_km) : all;
@@ -298,7 +299,7 @@
   <div class="stage" bind:clientWidth={w}>
     {#if grid && look}
       <div class="frame globes" class:space={look === "true"} data-portraits={grid.placed.length}>
-        <Lineup3D {ctx} system={scene.system} placed={grid.placed} width={Math.max(280, w - 8)} height={grid.height} base={0} {look} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} still onfail={() => (noGpu = true)} />
+        <Lineup3D {ctx} system={scene.system} placed={grid.placed} width={Math.max(280, w - 8)} height={grid.height} base={0} {look} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} still onsurfaces={(n) => (surfaceCount = n)} onfail={() => (noGpu = true)} />
         <svg width={Math.max(280, w - 8)} height={grid.height} role="img" aria-label={`Portraits, every body drawn the same size, not to scale: ${grid.placed.map((p) => p.item.label).join(", ")}`}>
           {#each grid.placed as p (p.item.key)}
             <g class="disc" data-item={p.item.key} role="button" tabindex="0" aria-label={`${p.item.label}, ${tidy(p.item.radius_km)}`} aria-pressed={ws.selection === p.item.key} onclick={() => pick(p.item)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(p.item))}>
@@ -363,7 +364,7 @@
     {/if}
   </div>
   {#if grid}
-    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.</p>
+    <p class="note" data-hint="portraits">Portraits: every body drawn the same size, so this is not a scale. Each stands still, lit from the side so about three quarters of its face is in light{look === "true" ? ". A world's surface is read in turn, a few seconds each, and shows plain grey until it is read" : ""}. Press one to see its card.{#if look === "true" && surfaceCount}<span data-surfaces-read={surfaceCount.read}> Surfaces read: {surfaceCount.read} of {surfaceCount.of}.{#if surfaceCount.plain.length} Drawn plain, as no surface could be read: {surfaceCount.plain.join(", ")}.{/if}</span>{/if}</p>
   {/if}
   {#if look && !grid}
     <p class="note turning" data-pace={pace}>
