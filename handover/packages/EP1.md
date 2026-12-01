@@ -12,14 +12,18 @@ Design: `handover/design/SSE4-jet-barriers-design.md`, question 2. The coordinat
 
 ## Effects
 
-| | before | after |
+Measured on the same main (dbe3e2c0) with only the efficiency changed:
+
+| | before (η 0.0068) | after (η 0.0022) |
 |---|---|---|
 | Jupiter's eddy power | 2.30e-5 W/kg | 7.45e-6 W/kg |
 | Jupiter's eddies drawn on day 1000 (5-day span) | 4,203 | 3,566 |
-| Jupiter's cloud life (renewal) | 32.1 days | 64.5 days |
-| JB1 parcels (32): crossed an eastward jet | 0.00% | 0.00% |
-| JB1 parcels: colour kept at 15 to 30° | 0.923 | 0.970 |
-| Heat ×100: crossed | 29.6% | 14.5% (over the longer life) |
+| Jupiter's cloud life (renewal) | 64.5 days | 64.5 days (unchanged: no eddy term in `renewal_s`) |
+| JB1 parcels (32), with the hold: crossed an eastward jet | 0.00% | 0.00% |
+| The same eddies with no hold: crossed | 17.3% | 6.1% |
+| JB1 parcels: colour kept at 15 to 30° | 0.909 | 0.970 |
+| Heat ×100: crossed | 35.5% | 14.5% |
 
+- Jupiter's cloud life was 32.1 days in JB1's runs. It is 64.5 days on main because of P1 (37be3b55, the decks condensed from the air's mix), which landed between JB1's runs and this package. It is not EP1's doing.
 - Core goldens (`tests/golden/contract.jsonl`) are unchanged. The area digests in `weather-giants.json` and the carry fixture move.
 - Caveat (coordinator, 1 Dec): the catalogued giants have no heat of their own in the app today, so their eddies run on absorbed sunlight alone until the gallery thread's fix lands. The fixture worlds above carry their own heat.
