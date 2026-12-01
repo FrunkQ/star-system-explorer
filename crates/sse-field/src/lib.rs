@@ -137,6 +137,11 @@ pub struct Body {
     /// for the plasma ledger.
     #[serde(default)]
     pub gm_m3_s2: f64,
+    /// Radial diffusion of trapped electrons, D_LL = D0 L³, D0 in planet
+    /// radii squared per second (0 if unknown: moons then sweep no gap
+    /// below the belt's limit).
+    #[serde(default)]
+    pub radial_diffusion_d0_per_s: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

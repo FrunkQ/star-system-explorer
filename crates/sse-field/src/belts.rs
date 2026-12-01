@@ -314,16 +314,20 @@ pub(crate) fn belts_of(
         }
         2.0 * m::PI * s * m::PI / n as f64
     };
-    // Plasma design 4.8: below the limit where losses beat the refill. At
-    // each distance and energy the belt keeps t_loss / (t_loss + t_refill)
-    // of the limit, where moons sweep electrons that drift past them and
-    // the moons' neutral gas slows them (Coulomb loss). With no moons and
-    // no gas in a shell it keeps all of it.
+    // Plasma design 4.8: below the limit where moons and gas take electrons.
+    // A moon is a gate the inward-diffusing electrons must cross: the share
+    // that gets across is exp(−t_cross / t_sweep), t_cross the time to
+    // diffuse across the band the moon sweeps (its width plus a gyroradius
+    // each side, D_LL = D0 L³) and t_sweep the time for an electron in that
+    // band to drift round to the moon (long near the energy that keeps pace
+    // with the moon, short above it). Shells inward of a moon take its share;
+    // the moon's own orbit takes the square root (halfway across, in log).
+    // The moons' neutral gas slows electrons (Coulomb loss), kept as
+    // t_loss / (t_loss + t_refill) with the ledger's transport time.
     let grid: Vec<f64> = (0..=FILL_STEPS)
         .map(|i| FILL_LO_KEV * m::pow(FILL_HI_KEV / FILL_LO_KEV, i as f64 / FILL_STEPS as f64))
         .collect();
     let refill_s = disc.map(|d| d.transport_s).unwrap_or(bs.refill_s);
-    let shell_share = m::ln(outer / inner) / bs.shells.max(2) as f64;
     let mc2 = q.mass_kg * C * C;
     let s_si = bs.stopping_mev_cm2_g * 1e6 * q.charge_c * 1e-4 / 1e-3;
     let spin_rate = if b.spin_period_s > 0.0 {
@@ -331,18 +335,44 @@ pub(crate) fn belts_of(
     } else {
         0.0
     };
-    let fill_at = |d: f64| -> Vec<f64> {
-        let width = d * shell_share;
-        let l = d / r;
-        let mut swept = vec![];
-        if spin_rate > 0.0 && b.gm_m3_s2 > 0.0 {
-            for mo in &b.moons {
-                if mo.radius_m > 0.0 && (mo.orbit_m - d).abs() < 0.5 * width {
-                    let kepler = m::sqrt(b.gm_m3_s2 / (mo.orbit_m * mo.orbit_m * mo.orbit_m));
-                    swept.push((2.0 * mo.radius_m / width, kepler));
-                }
-            }
+    let d0 = b.radial_diffusion_d0_per_s;
+    let gates: Vec<&MoonOrbit> = if spin_rate > 0.0 && b.gm_m3_s2 > 0.0 && d0 > 0.0 {
+        b.moons
+            .iter()
+            .filter(|mo| mo.radius_m > 0.0 && mo.orbit_m > inner && mo.orbit_m < outer)
+            .collect()
+    } else {
+        vec![]
+    };
+    // Per energy: momentum p c, speed and the drift of an equatorial electron
+    // at distance d (against the spin, for a field along the spin axis).
+    let kin = |e_kev: f64| {
+        let e = e_kev * 1e3 * q.charge_c;
+        let g = 1.0 + e / mc2;
+        let pc = m::sqrt(e * (e + 2.0 * mc2));
+        (
+            e,
+            pc,
+            C * m::sqrt(1.0 - 1.0 / (g * g)),
+            (g * g - 1.0) / g * mc2,
+        )
+    };
+    let gate_share = |mo: &MoonOrbit, e_kev: f64| -> f64 {
+        let (_, pc, _, pv) = kin(e_kev);
+        let a = mo.orbit_m;
+        let l = a / r;
+        let gyro = pc / C / (q.charge_c * field(a));
+        let band = 2.0 * (mo.radius_m + gyro);
+        let t_cross = (band / r) * (band / r) / (d0 * l * l * l);
+        let kepler = m::sqrt(b.gm_m3_s2 / (a * a * a));
+        let drift = 3.0 * l * pv / (2.0 * q.charge_c * b0 * r * r);
+        let rel = (spin_rate - kepler - drift).abs();
+        if rel <= 0.0 {
+            return 1.0;
         }
+        m::exp(-t_cross * rel / (2.0 * m::PI))
+    };
+    let fill_at = |d: f64| -> Vec<f64> {
         let mut gas = vec![];
         for src in disc.map(|x| x.sources.as_slice()).unwrap_or(&[]) {
             let w = bs.gas_ring_spread * src.orbit_m;
@@ -353,21 +383,21 @@ pub(crate) fn belts_of(
         }
         grid.iter()
             .map(|e_kev| {
-                let e = e_kev * 1e3 * q.charge_c;
-                let g = 1.0 + e / mc2;
-                let pv = (g * g - 1.0) / g * mc2;
-                let v = C * m::sqrt(1.0 - 1.0 / (g * g));
-                // Gradient-curvature drift of an equatorial electron, against
-                // the spin for a field along the spin axis.
-                let drift = 3.0 * l * pv / (2.0 * q.charge_c * b0 * r * r);
-                let mut rate = 0.0;
-                for (share, kepler) in &swept {
-                    rate += share * (spin_rate - kepler - drift).abs() / (2.0 * m::PI);
+                let (e, _, v, _) = kin(*e_kev);
+                let mut keep = 1.0;
+                for mo in &gates {
+                    let t = gate_share(mo, *e_kev);
+                    if (mo.orbit_m - d).abs() <= mo.radius_m.max(1.0) {
+                        keep *= m::sqrt(t);
+                    } else if mo.orbit_m > d {
+                        keep *= t;
+                    }
                 }
+                let mut rate = 0.0;
                 for rho in &gas {
                     rate += s_si * rho * v / e;
                 }
-                1.0 / (1.0 + rate * refill_s)
+                keep / (1.0 + rate * refill_s)
             })
             .collect()
     };

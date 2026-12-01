@@ -156,7 +156,9 @@
     "scale_height_m": 27000.0,
     "gravity_m_s2": 24.79,
     "source": "NASA NSSDCA planetary fact sheets: sidereal rotation period, 1 bar gravity, scale height and the atmosphere's makeup by volume. https://nssdc.gsfc.nasa.gov/planetary/factsheet/"
-   }
+   },
+   "radial_diffusion_d0_per_s": 1.3e-09,
+   "radial_diffusion_src": "de Pater, I. and Goertz, C. K. 1994, Radial diffusion models of energetic electrons and Jupiter's synchrotron radiation: 2. Time variability, J. Geophys. Res. 99, 2271: D_LL = D3 L³ with D3 = 1.3 ± 0.2e-9 per second (planet radii squared). doi:10.1029/93JA02097"
   },
   "saturn": {
    "polarity": 1,

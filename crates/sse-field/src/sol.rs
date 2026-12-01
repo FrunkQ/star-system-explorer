@@ -180,6 +180,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                 .map_err(|e| format!("sol-field upper air for {id}: {e}"))?,
             rings_outer_m: num(ex, &["rings_outer_m"]).unwrap_or(0.0),
             gm_m3_s2: num(sb, &["values", "body.mass", "v"]).unwrap_or(0.0) * sse_core::sheet::G,
+            radial_diffusion_d0_per_s: num(ex, &["radial_diffusion_d0_per_s"]).unwrap_or(0.0),
         };
         let read = read(&body, set)?;
         let rr = num(m, &["reference_radius_m"]).unwrap_or(radius);

@@ -37,6 +37,7 @@ fn body(address: &str, r: f64, mom: f64, d_au: f64) -> Body {
         upper_air: None,
         rings_outer_m: 0.0,
         gm_m3_s2: 0.0,
+        radial_diffusion_d0_per_s: 0.0,
     }
 }
 
@@ -734,4 +735,107 @@ fn pl1_plasma_ledger_from_moons() {
     for id in ["sol/earth", "sol/uranus", "sol/neptune"] {
         assert!(get(id).read.plasma.is_none(), "{id}");
     }
+}
+
+/// Plasma design 4.8, moons as gates: with a radial diffusion row, a moon
+/// takes electrons only where they drift past it faster than they diffuse
+/// across its band. At Jupiter (de Pater and Goertz 1994, D3 1.3e-9 per
+/// second) diffusion is fast, so the belt barely moves: Europa keeps over
+/// nine tenths of what it gets with no gate. A world with the same moons and
+/// a hundred-times slower diffusion loses far more inward of its moons, and
+/// keeps most electrons near the energy that keeps pace with a moon.
+#[test]
+fn moons_gate_the_belt_by_diffusion() {
+    let set = sheet();
+    let all = solar_system(&set, 1.672_621_923_69e-27).unwrap();
+    let jb = all
+        .iter()
+        .find(|b| b.read.address == "sol/jupiter")
+        .unwrap()
+        .read
+        .belts
+        .clone()
+        .unwrap();
+    let at = |b: &Belts, id: &str| {
+        b.orbits
+            .iter()
+            .find(|o| o.moon.as_deref() == Some(id))
+            .unwrap()
+            .flux_above_1mev_cm2_s
+    };
+    let ungated = |b: &Belts, id: &str| {
+        let o = b
+            .orbits
+            .iter()
+            .find(|o| o.moon.as_deref() == Some(id))
+            .unwrap();
+        // Undo the fill: the flux the same normalisation gives with none.
+        let shape = sse_atoms::belts::Shape {
+            index: set.belts.index,
+            break_kev: b.break_kev,
+            break_index: b.break_index,
+            anisotropy: set.belts.anisotropy,
+        };
+        let n = 400;
+        let ln = m::ln(1e5 / 1e3);
+        let mut s = 0.0;
+        for i in 0..n {
+            let e = 1e3 * m::exp(ln * (i as f64 + 0.5) / n as f64);
+            s += shape.at(e) * e * ln / n as f64;
+        }
+        let mut omni = 0.0;
+        for i in 0..180 {
+            let a = (i as f64 + 0.5) / 180.0 * m::PI;
+            omni += m::pow(m::sin(a), 2.0 * set.belts.anisotropy) * m::sin(a);
+        }
+        o.belt_c * s * 2.0 * m::PI * omni * m::PI / 180.0
+    };
+    let kept = at(&jb, "sol/europa") / ungated(&jb, "sol/europa");
+    assert!((0.9..=1.0001).contains(&kept), "Europa keeps {kept}");
+    // Slow diffusion: the same Jupiter with D0 a hundred times lower.
+    let mut j = body("jupiter", R_J, moment(4.17e-4, R_J), 5.2);
+    j.spin_period_s = 35730.0;
+    j.gm_m3_s2 = 1.266_865_34e17;
+    j.moons = [
+        ("io", 5.9, 1.8216e6, 1250.0),
+        ("europa", 9.4, 1.5608e6, 0.0),
+    ]
+    .iter()
+    .map(|(n, a, rad, gas)| MoonOrbit {
+        address: (*n).into(),
+        orbit_m: a * R_J,
+        radius_m: *rad,
+        gas_kg_s: *gas,
+        ion_mass_u: 22.0,
+    })
+    .collect();
+    j.orbits_m = vec![7.5 * R_J];
+    let fast = {
+        j.radial_diffusion_d0_per_s = 1.3e-9;
+        read(&j, &set).unwrap().belts.unwrap()
+    };
+    let slow = {
+        j.radial_diffusion_d0_per_s = 1.3e-11;
+        read(&j, &set).unwrap().belts.unwrap()
+    };
+    let between = |b: &Belts| {
+        b.orbits
+            .iter()
+            .find(|o| o.moon.is_none())
+            .unwrap()
+            .flux_above_1mev_cm2_s
+    };
+    assert!(
+        between(&slow) < 0.5 * between(&fast),
+        "{} {}",
+        between(&slow),
+        between(&fast)
+    );
+    // No diffusion row, no gate: the fill is empty.
+    j.radial_diffusion_d0_per_s = 0.0;
+    let none = read(&j, &set).unwrap().belts.unwrap();
+    assert!(none
+        .orbits
+        .iter()
+        .all(|o| o.fill.is_empty() || o.fill.iter().all(|x| *x > 0.99)));
 }
