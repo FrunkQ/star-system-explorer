@@ -146,6 +146,17 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 |---|---|---|---|---|
 | air.ts `TOP_PA` | Robinson and Catling 2014, Nature Geoscience 7, 12, doi:10.1038/ngeo2020 | A tropopause near 0.1 bar in thick atmospheres (Earth, Titan, the giants), used as the top of the weather where a pasted gas is asked whether it condenses | unverified (already cited by base-surface for the same 0.1 bar; not re-read here) | The figure as base-surface uses it; the skin temperature T_eff/2^(1/4) beside it is the textbook grey-air limit (fudge AIR-PASTE-1) |
 
+## PQ13. Giant storms and their red (`crates/sse-weather/src/giants.rs`, `packs/base-weather`, `packs/base-reference`)
+
+| Where | Reference as written (short) | Relied on | Status | What was checked |
+|---|---|---|---|---|
+| `weather_giants.ovals` size | Simon et al. 2018, AJ 155, 151, doi 10.3847/1538-3881/aaae01 | Great Red Spot about 16,300 km long in 2017, shrinking in length and width | verified | abstract read through Consensus (shrink rates 0.194 and 0.048 degrees a year); the 16,300 km and aspect 1.36 are from a secondary summary of the same Hubble record, not re-read in the paper |
+| `weather_giants.ovals` size | Simon et al. 2024, Planet. Sci. J., doi 10.3847/psj/ad71d1 | the Great Red Spot is still larger than its latitude band, the jets deflecting round it | verified | full-text excerpt read through Consensus |
+| `weather_giants.ovals.min_rossby` | Mitchell et al. 1981, JGR 86, 8751, doi 10.1029/JA086iA10p08751 | vortex Rossby numbers 0.45 (Great Red Spot) and 0.33 (white oval BC) | verified | full-text excerpt read through Consensus (section on vorticity, Table 3) |
+| `chromophore.held_tau_1um`, `held_fill_years` | Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008 | GRS chromophore column about 25 ug/cm2, optical depth 2.15 at 900 nm (their benchmark from Anguiano-Arteaga et al. 2021); build-up no faster than about 7 years, reference run settling after about 11 | verified | full text read through Consensus (sections 2.3 and 3, Table 2) |
+| `chromophore.held_tau_1um` | Anguiano-Arteaga et al. 2021, JGR Planets, doi 10.1029/2021je006996 | the 900 nm optical depth, as quoted by the 2026 paper | unverified | not read directly |
+| `h2s`, `nh4sh` condensed colour | West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026; Loeffler et al. 2016 | the giants' predicted condensates are white in visible light; NH4SH colours only after irradiation | unverified | read only as quoted in Anguiano-Arteaga et al. 2026 |
+
 ## Counts
 
 | | count |

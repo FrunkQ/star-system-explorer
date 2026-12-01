@@ -41,7 +41,7 @@
         "Sea of Zenorna",
         "Sea of Isis"
       ],
-      "layers": "4157ae9c7f082713d2f9f7e44f4b5d8acc497f0bb1b444e751f1da08affaab5b",
+      "layers": "667e36b3a5465d97a0061cead8ec9c9e3b7760d3f8e621a0e5537c2289d65a5b",
       "register": "4c58a513db00a245f33a03198b899ccc6f469aa4a3e6bc69f3efdbb9dea22663",
       "tiles": [
         "e8f9ee92b4321d20fc2f3e84b88f84852ada9201010453d4fd8e33c1613f416e",
@@ -55,14 +55,14 @@
       "built": 2,
       "cells": 1,
       "climate": "u:sol/sys:0/body:3/moon:1|climate-v1|orbit|4500|3f859691d16f033c",
-      "deposits": 600,
+      "deposits": 601,
       "features": {
         "base": 2,
         "crater": 1243,
         "deep": 1,
-        "peak": 6,
+        "peak": 5,
         "plains": 42,
-        "range": 6
+        "range": 5
       },
       "first_names": [
         "Orri Range",
@@ -71,11 +71,11 @@
         "Mount Mior",
         "Ororbe Range"
       ],
-      "layers": "04dea6930f8299464f9bba3131c580ef57fbcc22a3e96c5f043d26678c209afe",
-      "register": "3ddfcb83ec7d32088056ebe08ae7e335d79935417a137835318b1c0247df9ec7",
+      "layers": "435eb30bd0e519f76f8d5e45642dd2595a9743967b36efdc2f65106677dfd798",
+      "register": "704853807a378d884f63c40b88596b53e73b057fb3469773a24ebe7c17fc85a7",
       "tiles": [
-        "d3d22032b3c96ba2542bb2cb8192d033b58af9b5f2eed78d66998d5fa72e3120",
-        "9068dadcb3866130ca7f977f0317649551533a80d97edced83785b362e8bf903",
+        "a8d3682e654f46e191c37dd98a0f90fb7e7e04e63277a6861af91c9462bad27f",
+        "2a6b8928ea0000cacef4451630b8171e93ea74b04e89c9d68f52f3bd890bf4b5",
         "736bafbdfcecc70fb540143ac4aad5e63d81869b9c71788deca22ec4ac6abd1e"
       ]
     }
