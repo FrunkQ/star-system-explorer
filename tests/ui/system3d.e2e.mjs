@@ -93,11 +93,14 @@ try {
         assert.match(await live.innerText(), /glare/, "the glow says what it is");
         assert.match(await live.innerText(), /flare/, "the flares are named");
         await shot(gm, `sg-true-star-${mode}`);
-        // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat.
-        for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"]]) {
+        // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat, and
+        // Radio each body as one brightness from its own light there (LN2's whole-body floor), the line saying so.
+        for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"], ["Radio", "whole"]]) {
           await pick(gm, "Lens", b);
           await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
         }
+        assert.equal(await gm.locator("[data-lens-line]").first().getAttribute("data-step"), "whole-body");
+        await shot(gm, `ln2-gm-true-radio-${mode}`);
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
         await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));

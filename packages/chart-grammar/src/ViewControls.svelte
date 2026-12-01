@@ -84,6 +84,7 @@
     {/if}
   </div>
   {#if legend}<p class="legend" data-composite-legend data-mapped={legend.mapped ? "yes" : "no"}>{legend.text}</p>{/if}
+  {#if o.line && o.shown.style !== "chart"}<p class="hint" data-lens-line data-step={o.step ?? ""}>{o.line}</p>{/if}
   {#if o.shown.seen === "free" && o.turnable}<p class="hint" data-free-hint>{FREE_HINT}</p>{/if}
 </div>
 

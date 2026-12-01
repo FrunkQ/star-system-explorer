@@ -19,7 +19,7 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import { clockAt, constant, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
@@ -47,6 +47,7 @@
     hud = true,
     star = null,
     band = "visible",
+    glow,
     fields = new Map(),
     pencil,
     reframe = 0,
@@ -94,6 +95,10 @@
     /** True look: the band it is seen in (rule 12). Visible, X-ray (the star's corona; worlds dark) and Infrared (each
      * body's own heat, mapped grey) are drawn; the others draw Visible and say so. */
     band?: string;
+    /** The whole-body floor (one lens design 3.6, LN2): in a band True has no picture of its own, each body's level, 0
+     * (dark) to 1 (the brightest), from its light in that band as the kernel's light model gives it (ui-contract
+     * whole-body.ts). Absent while it is read: the band is then drawn as Visible and says so. */
+    glow?: ReadonlyMap<string, number>;
     /** Mag (V10e): each world's field facts (read_field) by body id; worlds without are drawn dark and fieldless. */
     fields?: ReadonlyMap<string, FieldReadJson>;
     /** Who knows (track SV, pencil and ink): true for a body the table does not know, drawn in pencil like the
@@ -122,7 +127,7 @@
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
   } = $props();
-  const trueBand = $derived(band === "xray" || band === "infrared" ? band : "visible");
+  const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
   const overlay = $derived(hud);
   // Mag (V10e): the picture gives way to the fields, in 3D and True alike: each world's lines and the wind's bubble.
   const mag = $derived(band === "mag");
@@ -576,9 +581,11 @@
         ? "X-rays, in mapped colour: the star's corona on a log scale, brighter over its spots and flares. Worlds give off almost none, so they are dark."
         : trueBand === "infrared"
           ? `Thermal infrared (10 µm), in mapped grey on a log scale ${THERMAL_DECADES} decades deep from the star: each body glows by its own temperature, the same over its whole disc (the Light panel's near-infrared recipes paint the flat chart).`
-          : band !== "visible" && band !== "mag"
-            ? "True draws Visible, Infrared and X-ray for now; this band is drawn as Visible."
-            : "",
+          : trueBand === "whole"
+            ? `Each body as one brightness in this band, in mapped grey, from its own light here as the light model gives it (the starlight it reflects and its own glow), spread over its disc, on a log scale ${WHOLE_BODY_DECADES} decades deep from the brightest. A body drawn dark gives off almost none here; nothing is mapped across a disc yet.`
+            : band !== "visible" && band !== "mag"
+              ? "Reading each body's light in this band; drawn as Visible until it is in."
+              : "",
   );
   const magNote = $derived(
     !mag
@@ -795,11 +802,11 @@
             const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
             // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
             // the worlds dark (they give off almost none).
-            const face = isStar && !mag && trueBand !== "infrared" ? faceFor(b, outline) : undefined;
+            const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? faceFor(b, outline) : undefined;
             // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius.
             const radius = face ? outline : drawnR;
             // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
-            const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "xray" && !isStar ? 0 : undefined;
+            const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
             // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
             // whatever looks other builders hook in there.
             // Its own heat in Visible (hot-glow.ts) and its plumes (plumes.ts), visible light only.
