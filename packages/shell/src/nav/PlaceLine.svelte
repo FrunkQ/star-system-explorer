@@ -244,7 +244,7 @@
     {/if}
     {#if s.current && insideLast.length}
       <span class="sep trail-sep" aria-hidden="true">›</span>
-      <LevelPicker label={trail.length ? `Round ${trail.at(-1)!.label}` : `Worlds of ${title}`} rows={insideLast.map((r) => ({ ...r, address: r.id }))} onpick={pressBody} />
+      <span class="inside-at"><LevelPicker label={trail.length ? `Round ${trail.at(-1)!.label}` : `Worlds of ${title}`} rows={insideLast.map((r) => ({ ...r, address: r.id }))} onpick={pressBody} /></span>
     {/if}
     {#if s.current}
       <!-- The picker: the level above, this level and what is in it, the systems in the campaign, and recent places. -->
@@ -322,7 +322,7 @@
     text-decoration: underline dotted var(--sse-rule);
     text-underline-offset: 6px;
   }
-  .crumb-at {
+  .place > span.crumb-at {
     display: inline-flex;
     align-items: baseline;
     flex: 0 4 auto;
@@ -330,6 +330,8 @@
     overflow: hidden;
   }
   .crumb {
+    flex: 0 1 auto;
+    min-width: 0;
     padding: 0;
     border: 0;
     background: none;
@@ -348,17 +350,14 @@
     outline: 2px solid var(--sse-accent);
     outline-offset: 1px;
   }
-  .cards-at {
+  .cards-at,
+  .inside-at {
     flex: none;
   }
   /* With a trail below the system the system's name steps down a size, so the trail and Find keep their room. */
   .place.trailed .title {
     font-size: 21px;
-    min-width: 4em;
-  }
-  .place.trailed .goto {
-    flex: none;
-    min-width: 0;
+    min-width: 3em;
   }
   /* A phone folds the trail to its last step (design 4.9); the ▾ beside it still lists that level. */
   @media (max-width: 760px) {
@@ -369,7 +368,11 @@
     .crumb {
       font-size: 15px;
     }
+    .place > span.crumb-at {
+      min-width: 0;
+    }
     .cards-at,
+    .place.trailed .inside-at,
     .place.trailed .title-switch,
     .place.trailed[data-scale="system"] .title {
       display: none;
@@ -384,6 +387,13 @@
     .steps-at {
       display: none;
     }
+  }
+  /* Notes gives way first when the line is full (FC1's trail and Find share it). */
+  .place .notes-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
   }
   .notes-btn {
     padding: 2px 2px;
