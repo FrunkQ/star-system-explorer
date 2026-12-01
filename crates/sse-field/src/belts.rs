@@ -11,8 +11,14 @@
 
 use super::*;
 use sse_atoms::belts::{self as bl, Brems, Electron, Photons, Shape};
+const C: f64 = sse_core::sheet::C;
 
 const SHIELDING: &str = include_str!("../data/shielding.json");
+
+/// The energies at which a belt's fill below its limit is worked out, keV.
+const FILL_LO_KEV: f64 = 10.0;
+const FILL_HI_KEV: f64 = 1e5;
+const FILL_STEPS: usize = 16;
 
 /// The shield's photon data (`data/shielding.json`, NIST and Koch and Motz).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -75,6 +81,12 @@ pub struct BeltSettings {
     pub inward_share: f64,
     pub shield: ShieldData,
     pub shells: usize,
+    /// Time for electrons to refill a shell where no plasma ledger gives
+    /// one, s (the ledger's transport time otherwise).
+    pub refill_s: f64,
+    /// Half-width of a moon's neutral gas ring, as a share of its orbit
+    /// (radially and above and below the equator).
+    pub gas_ring_spread: f64,
 }
 
 impl Default for BeltSettings {
@@ -98,6 +110,8 @@ impl Default for BeltSettings {
             inward_share: 0.5,
             shield: ShieldData::default(),
             shells: 16,
+            refill_s: sse_atoms::plasma::TRANSPORT_S,
+            gas_ring_spread: 0.25,
         }
     }
 }
@@ -118,6 +132,10 @@ pub struct BeltShell {
     pub dose_sv_h: Vec<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub swept_by: Option<String>,
+    /// Share of the limit kept at each energy of `Belts::fill_grid_kev`
+    /// where moons or gas take electrons faster than they refill (empty: all).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fill: Vec<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -132,8 +150,13 @@ pub struct BeltDose {
     pub distance_m: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub moon: Option<String>,
+    /// The spectrum's normalisation here, per cm² s sr keV at 1 keV.
+    #[serde(default)]
+    pub belt_c: f64,
     pub flux_above_1mev_cm2_s: f64,
     pub dose_sv_h: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fill: Vec<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -156,6 +179,8 @@ pub struct Belts {
     pub shield_cut_mev: Vec<f64>,
     /// Share of the dose behind each shield from X-rays (bremsstrahlung).
     pub xray_share: Vec<f64>,
+    /// Energies, keV, at which each shell's and orbit's `fill` is given.
+    pub fill_grid_kev: Vec<f64>,
     pub shells: Vec<BeltShell>,
     pub gaps: Vec<BeltGap>,
     pub orbits: Vec<BeltDose>,
@@ -210,7 +235,13 @@ pub(crate) fn belts_of(
         "sse.belts.electron_range",
         "sse.belts.radiation_yield",
     ]);
-    let spun = b.plasma_source_kg_s > 0.0;
+    // Spun: moons load the spinning field with plasma (the ledger's sources),
+    // a state, not a rate above zero; a typed rate stands in where no
+    // ledger was worked out.
+    let spun = match disc {
+        Some(d) => !d.sources.is_empty(),
+        None => b.plasma_source_kg_s > 0.0,
+    };
     let shape = Shape {
         index: bs.index,
         break_kev: if spun {
@@ -283,27 +314,79 @@ pub(crate) fn belts_of(
         }
         2.0 * m::PI * s * m::PI / n as f64
     };
-    // Omnidirectional flux above e_kev for C = 1, per cm² s.
-    let flux_above = |e_kev: f64| {
-        let n = 120;
-        let (lo, hi) = (e_kev.max(1.0), 1e5);
-        let ln = m::ln(hi / lo);
-        let mut s = 0.0;
-        for i in 0..n {
-            let e = lo * m::exp(ln * (i as f64 + 0.5) / n as f64);
-            s += shape.at(e) * e * ln / n as f64;
+    // Plasma design 4.8: below the limit where losses beat the refill. At
+    // each distance and energy the belt keeps t_loss / (t_loss + t_refill)
+    // of the limit, where moons sweep electrons that drift past them and
+    // the moons' neutral gas slows them (Coulomb loss). With no moons and
+    // no gas in a shell it keeps all of it.
+    let grid: Vec<f64> = (0..=FILL_STEPS)
+        .map(|i| FILL_LO_KEV * m::pow(FILL_HI_KEV / FILL_LO_KEV, i as f64 / FILL_STEPS as f64))
+        .collect();
+    let refill_s = disc.map(|d| d.transport_s).unwrap_or(bs.refill_s);
+    let shell_share = m::ln(outer / inner) / bs.shells.max(2) as f64;
+    let mc2 = q.mass_kg * C * C;
+    let s_si = bs.stopping_mev_cm2_g * 1e6 * q.charge_c * 1e-4 / 1e-3;
+    let spin_rate = if b.spin_period_s > 0.0 {
+        2.0 * m::PI / b.spin_period_s
+    } else {
+        0.0
+    };
+    let fill_at = |d: f64| -> Vec<f64> {
+        let width = d * shell_share;
+        let l = d / r;
+        let mut swept = vec![];
+        if spin_rate > 0.0 && b.gm_m3_s2 > 0.0 {
+            for mo in &b.moons {
+                if mo.radius_m > 0.0 && (mo.orbit_m - d).abs() < 0.5 * width {
+                    let kepler = m::sqrt(b.gm_m3_s2 / (mo.orbit_m * mo.orbit_m * mo.orbit_m));
+                    swept.push((2.0 * mo.radius_m / width, kepler));
+                }
+            }
         }
-        omni * s
+        let mut gas = vec![];
+        for src in disc.map(|x| x.sources.as_slice()).unwrap_or(&[]) {
+            let w = bs.gas_ring_spread * src.orbit_m;
+            if (src.orbit_m - d).abs() < w && src.neutral_kg > 0.0 {
+                let volume = 2.0 * m::PI * src.orbit_m * (2.0 * w) * (2.0 * w);
+                gas.push(src.neutral_kg / volume);
+            }
+        }
+        grid.iter()
+            .map(|e_kev| {
+                let e = e_kev * 1e3 * q.charge_c;
+                let g = 1.0 + e / mc2;
+                let pv = (g * g - 1.0) / g * mc2;
+                let v = C * m::sqrt(1.0 - 1.0 / (g * g));
+                // Gradient-curvature drift of an equatorial electron, against
+                // the spin for a field along the spin axis.
+                let drift = 3.0 * l * pv / (2.0 * q.charge_c * b0 * r * r);
+                let mut rate = 0.0;
+                for (share, kepler) in &swept {
+                    rate += share * (spin_rate - kepler - drift).abs() / (2.0 * m::PI);
+                }
+                for rho in &gas {
+                    rate += s_si * rho * v / e;
+                }
+                1.0 / (1.0 + rate * refill_s)
+            })
+            .collect()
+    };
+    let fill_of = |f: &[f64], e_kev: f64| -> f64 {
+        if f.is_empty() {
+            return 1.0;
+        }
+        let t = m::ln(e_kev.max(FILL_LO_KEV).min(FILL_HI_KEV) / FILL_LO_KEV)
+            / m::ln(FILL_HI_KEV / FILL_LO_KEV)
+            * FILL_STEPS as f64;
+        let i = (t as usize).min(FILL_STEPS - 1);
+        let u = t - i as f64;
+        f[i] * (1.0 - u) + f[i + 1] * u
     };
     let cut: Vec<f64> = bs
         .shields_kg_m2
         .iter()
         .map(|x| bl::penetration_energy(*x))
         .collect();
-    let per_c: Vec<f64> = cut.iter().map(|c| flux_above(c * 1e3)).collect();
-    let above_1mev = flux_above(1e3);
-    // MeV cm²/g to J m²/kg, and per second to per hour.
-    let s_si = bs.stopping_mev_cm2_g * 1e6 * q.charge_c * 1e-4 / 1e-3;
     // X-rays from the electrons stopped in each shield, Gy/s for C = 1.
     let photons = Photons {
         energy_mev: bs.shield.energy_mev.clone(),
@@ -317,24 +400,62 @@ pub(crate) fn belts_of(
         photons: &photons,
         j_per_mev: 1e6 * q.charge_c,
     };
-    let spectrum = |e_kev: f64| omni * shape.at(e_kev);
-    let electron_part: Vec<f64> = per_c.iter().map(|f| f * 1e4 * s_si).collect();
-    let xray_part: Vec<f64> = bs
-        .shields_kg_m2
+    // For C = 1 and a fill: flux above 1 MeV, the electrons' and the X-rays'
+    // dose behind each shield (Gy/s).
+    struct Read {
+        above_1mev: f64,
+        electron: Vec<f64>,
+        xray: Vec<f64>,
+    }
+    let read_with = |f: &[f64]| -> Read {
+        let flux_above = |e_kev: f64| {
+            let n = 120;
+            let (lo, hi) = (e_kev.max(1.0), 1e5);
+            let ln = m::ln(hi / lo);
+            let mut s = 0.0;
+            for i in 0..n {
+                let e = lo * m::exp(ln * (i as f64 + 0.5) / n as f64);
+                s += shape.at(e) * fill_of(f, e) * e * ln / n as f64;
+            }
+            omni * s
+        };
+        let spectrum = |e_kev: f64| omni * shape.at(e_kev) * fill_of(f, e_kev);
+        Read {
+            above_1mev: flux_above(1e3),
+            electron: cut
+                .iter()
+                .map(|c| flux_above(c * 1e3) * 1e4 * s_si)
+                .collect(),
+            xray: bs
+                .shields_kg_m2
+                .iter()
+                .map(|x| bl::bremsstrahlung_dose(*x, &spectrum, &brems))
+                .collect(),
+        }
+    };
+    let full = read_with(&[]);
+    let xray_share: Vec<f64> = full
+        .electron
         .iter()
-        .map(|x| bl::bremsstrahlung_dose(*x, &spectrum, &brems))
-        .collect();
-    let xray_share: Vec<f64> = electron_part
-        .iter()
-        .zip(&xray_part)
+        .zip(&full.xray)
         .map(|(e, x)| if e + x > 0.0 { x / (e + x) } else { 0.0 })
         .collect();
-    let dose = |c: f64| -> Vec<f64> {
-        electron_part
+    let dose = |c: f64, rd: &Read| -> Vec<f64> {
+        rd.electron
             .iter()
-            .zip(&xray_part)
+            .zip(&rd.xray)
             .map(|(e, x)| c * (e + x) * 3600.0)
             .collect()
+    };
+    // A fill only where something is lost; elsewhere the belt's full read.
+    let at = |d: f64| -> (Vec<f64>, Option<Read>) {
+        let f = fill_at(d);
+        if f.iter().all(|x| *x >= 1.0) {
+            (vec![], None)
+        } else {
+            let rd = read_with(&f);
+            (f, Some(rd))
+        }
     };
     // Gaps swept by moons on a shell inside the belt.
     let mut gaps = vec![];
@@ -362,16 +483,19 @@ pub(crate) fn belts_of(
         } else {
             bs.fill * cap(d)
         };
+        let (f, rd) = at(d);
+        let rd = rd.as_ref().unwrap_or(&full);
         shells.push(BeltShell {
             distance_m: d,
             l: d / r,
             field_t: field(d),
             limit_c: c_k,
             belt_c: c,
-            intensity_1mev: c * shape.at(1e3),
-            flux_above_1mev_cm2_s: c * above_1mev,
-            dose_sv_h: dose(c),
+            intensity_1mev: c * shape.at(1e3) * fill_of(&f, 1e3),
+            flux_above_1mev_cm2_s: c * rd.above_1mev,
+            dose_sv_h: dose(c, rd),
             swept_by: swept,
+            fill: f,
         });
     }
     // Doses at chosen orbits and at each moon (a moon meets the electrons
@@ -384,16 +508,17 @@ pub(crate) fn belts_of(
             .map(|mo| (mo.orbit_m, Some(mo.address.clone()))),
     );
     for (d, moon) in targets {
-        let c = if d > inner && d < outer {
-            bs.fill * cap(d)
-        } else {
-            0.0
-        };
+        let inside = d > inner && d < outer;
+        let c = if inside { bs.fill * cap(d) } else { 0.0 };
+        let (f, rd) = if inside { at(d) } else { (vec![], None) };
+        let rd = rd.as_ref().unwrap_or(&full);
         orbits.push(BeltDose {
             distance_m: d,
             moon,
-            flux_above_1mev_cm2_s: c * above_1mev,
-            dose_sv_h: dose(c),
+            belt_c: c,
+            flux_above_1mev_cm2_s: c * rd.above_1mev,
+            dose_sv_h: dose(c, rd),
+            fill: f,
         });
     }
     // The dose behind the second shield (1 g/cm² by default) picks the peak.
@@ -440,6 +565,7 @@ pub(crate) fn belts_of(
         shields_kg_m2: bs.shields_kg_m2.clone(),
         shield_cut_mev: cut,
         xray_share,
+        fill_grid_kev: grid,
         shells,
         gaps,
         orbits,
@@ -476,16 +602,23 @@ pub fn energy_bands(
         anisotropy: bs.anisotropy,
     };
     let inside = distance_m > belts.inner_m && distance_m < belts.outer_m;
-    // The belt's flux above 1 MeV at this orbit, as the read gives it.
-    let c = if inside {
-        belts
-            .orbits
-            .iter()
-            .find(|o| (o.distance_m - distance_m).abs() < 1.0)
-            .map(|o| o.flux_above_1mev_cm2_s)
-            .unwrap_or(0.0)
-    } else {
-        0.0
+    // The belt's normalisation and fill at this orbit, as the read gives them.
+    let dose = belts
+        .orbits
+        .iter()
+        .find(|o| inside && (o.distance_m - distance_m).abs() < 1.0);
+    let c = dose.map(|o| o.belt_c).unwrap_or(0.0);
+    let fill = dose.map(|o| o.fill.as_slice()).unwrap_or(&[]);
+    let fill_of = |e_kev: f64| -> f64 {
+        let g = &belts.fill_grid_kev;
+        if fill.is_empty() || g.len() != fill.len() || g.len() < 2 {
+            return 1.0;
+        }
+        let (lo, hi) = (g[0], g[g.len() - 1]);
+        let t = m::ln(e_kev.max(lo).min(hi) / lo) / m::ln(hi / lo) * (g.len() - 1) as f64;
+        let i = (t as usize).min(g.len() - 2);
+        let u = t - i as f64;
+        fill[i] * (1.0 - u) + fill[i + 1] * u
     };
     let omni = {
         let n = 180;
@@ -506,13 +639,6 @@ pub fn energy_bands(
         }
         s
     };
-    // `flux_above_1mev` is c times this; recover c.
-    let unit_above = omni * log_int(1e3, 1e5, &|e| shape.at(e));
-    let c = if unit_above > 0.0 {
-        c / unit_above
-    } else {
-        0.0
-    };
     let deposit = |e_kev: f64| {
         let e = e_kev / 1e3;
         let r = bl::electron_range(e);
@@ -525,7 +651,7 @@ pub fn energy_bands(
     edges_kev
         .windows(2)
         .map(|w| {
-            let per = |e: f64| c * omni * shape.at(e) / 4.0;
+            let per = |e: f64| c * omni * shape.at(e) * fill_of(e) / 4.0;
             EnergyBand {
                 from_kev: w[0],
                 to_kev: w[1],
