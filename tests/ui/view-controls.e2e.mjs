@@ -49,10 +49,10 @@ try {
   assert.match(await style.getByRole("button", { name: "Wireframe" }).getAttribute("title"), /coming/);
   // HUD and Band, changed far less, fold into one chip that says what they are; it opens both switches beside it.
   const chip = vc.locator("[data-view-more]");
-  assert.equal(await vc.getByRole("group", { name: "Band" }).count(), 0, "Band is folded away until asked for");
+  assert.equal(await vc.getByRole("group", { name: "Lens" }).count(), 0, "Lens is folded away until asked for");
   assert.match(await chip.innerText(), /^HUD on · Visible/);
   await chip.click();
-  const band = vc.getByRole("group", { name: "Band" });
+  const band = vc.getByRole("group", { name: "Lens" });
   assert.deepEqual(await band.locator("button").allInnerTexts(), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio", "Mag", "Composite"]);
   assert.equal(await vc.getAttribute("data-band"), "visible");
   assert.equal(await vc.getByRole("group", { name: "HUD" }).count(), 1);

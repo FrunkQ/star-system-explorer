@@ -1,0 +1,1 @@
+{"key": "ruderman1993", "citation": "Ruderman 1993", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-time/src/neutron_star.rs"], "claims": ["//!   Ruderman 1993) the radio beam is off for good."], "tier": 3}

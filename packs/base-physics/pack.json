@@ -2433,6 +2433,20 @@
         "range": null
       },
       {
+        "description": "a body's resistance to changes in its spin",
+        "dim": [
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.moment_of_inertia",
+        "range": null
+      },
+      {
         "description": "moment of inertia over mass times radius squared: 0.4 for a uniform ball, less as mass gathers in the middle",
         "dim": [
           0,
@@ -8569,6 +8583,76 @@
         "range": null
       },
       {
+        "description": "time since a remnant was born",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.age",
+        "range": null
+      },
+      {
+        "description": "a neutron star's spin period at birth",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.birth_period",
+        "range": null
+      },
+      {
+        "description": "a pulsar's age read off its period and its slowing, P over 2 Pdot",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.characteristic_age",
+        "range": null
+      },
+      {
+        "description": "GM/(Rc²): how close a body is to being a black hole",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.compactness",
+        "range": null
+      },
+      {
+        "description": "how far a neutron star is above the radio pulsar death line (1 on it)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.death_margin",
+        "range": null
+      },
+      {
         "description": "mass of the hydrogen a white dwarf keeps on top of its helium",
         "dim": [
           0,
@@ -8580,6 +8664,20 @@
           0
         ],
         "id": "remnant.hydrogen_layer_mass",
+        "range": null
+      },
+      {
+        "description": "distance from a spinning star at which co-rotation would need the speed of light",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.light_cylinder",
         "range": null
       },
       {
@@ -8597,6 +8695,20 @@
         "range": null
       },
       {
+        "description": "how fast a pulsar's period grows, seconds per second",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.period_derivative",
+        "range": null
+      },
+      {
         "description": "time an element takes to sink out of a white dwarf's outer mixed layer",
         "dim": [
           0,
@@ -8608,6 +8720,48 @@
           0
         ],
         "id": "remnant.settling_time",
+        "range": null
+      },
+      {
+        "description": "spin energy a pulsar loses each second",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.spin_down_power",
+        "range": null
+      },
+      {
+        "description": "a neutron star's spin period",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.spin_period",
+        "range": null
+      },
+      {
+        "description": "a neutron star's magnetic field at its magnetic equator",
+        "dim": [
+          0,
+          1,
+          -2,
+          -1,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.surface_field",
         "range": null
       },
       {

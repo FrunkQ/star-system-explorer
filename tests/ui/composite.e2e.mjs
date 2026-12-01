@@ -38,7 +38,7 @@ try {
   const openFold = async () => {
     if ((await vc.locator("[data-view-more]").getAttribute("aria-expanded")) !== "true") await vc.locator("[data-view-more]").click();
   };
-  const band = vc.getByRole("group", { name: "Band", exact: true });
+  const band = vc.getByRole("group", { name: "Lens", exact: true });
 
   // The flat chart: Composite listed, quiet, with why.
   await openFold();
@@ -100,7 +100,7 @@ try {
   const pvc = p.locator(".viewbar [data-view-controls]");
   await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "3D" }).click();
   await pvc.locator("[data-view-more]").click();
-  await pvc.getByRole("group", { name: "Band", exact: true }).getByRole("button", { name: "Composite" }).click();
+  await pvc.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");
   assert.equal((await p.locator("[data-composite-stack]").getAttribute("data-layers")).split(" ").length, 2);
   await pvc.locator('[data-tick="ultraviolet"]').click();

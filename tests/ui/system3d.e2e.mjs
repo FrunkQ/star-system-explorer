@@ -95,11 +95,11 @@ try {
         await shot(gm, `sg-true-star-${mode}`);
         // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat.
         for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"]]) {
-          await pick(gm, "Band", b);
+          await pick(gm, "Lens", b);
           await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
         }
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
-        await pick(gm, "Band", "Visible");
+        await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
       }
       await shot(gm, `v10a-gm-true-${mode}`);

@@ -3,7 +3,7 @@
 // `photographView` (PC2 part 2); other views join as they gain stills, and until then the card says so plainly and
 // shows the stamp if it has one.
 import type { Globe, Postcard, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-import { COMPOSITE, COMPOSITE_WORD, globeOfPose, sceneFromResolved, VIEW_BAND_WORDS } from "../../../ui-contract/src/index.ts";
+import { COMPOSITE, COMPOSITE_WORD, choiceBand, globeOfPose, sceneFromResolved, VIEW_BAND_WORDS } from "../../../ui-contract/src/index.ts";
 import { LIBRARY, photograph, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
@@ -19,7 +19,7 @@ function lookBlocker(p: Postcard): string | null {
   if (!b.pose) return "It has no camera, so it cannot be drawn the same way again.";
   // The system view (PC2): drawn in True from its camera, whatever band (the view draws the bands it can and says so).
   if (b.instrument === "system") return null;
-  const band = b.view?.band ?? "visible";
+  const band = choiceBand(b.view);
   if (band !== "visible" && band !== "mag") return `The globe is drawn in visible light for now, not ${band === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[band]}.`;
   return null;
 }
