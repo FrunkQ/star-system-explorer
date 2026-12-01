@@ -85,7 +85,19 @@ sources?: unknown,
 /**
  * Which weather block, `{id, version, level}`; default the rule block.
  */
-block?: unknown, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
+block?: unknown, 
+/**
+ * `want: "field"` or `"patch"` on a giant: each cell also carries
+ * `seen_rgb`, its colour seen from above (linear sRGB as a
+ * reflectance, 0 to 1), worked out layer by layer from the gas mix,
+ * the decks and the hazes (picture quality P2).
+ */
+colour?: boolean, 
+/**
+ * The light's black-body temperature for `colour`, K; default the
+ * Sun's.
+ */
+light_t_k?: number, } | { "op": "read_light", fixture?: string, bodies?: unknown[], } | { "op": "bake", table: string, subject?: unknown, tier?: string, values?: boolean, } | { "op": "read_light_paths", fixture?: string, bodies?: unknown[], table?: boolean, } | { "op": "detect", targets: unknown[], sensors: unknown[], radar?: unknown, 
 /**
  * The setting's range bands (a measure, RK11): each detection's
  * distance and range are labelled with them.
