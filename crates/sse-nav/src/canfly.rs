@@ -68,6 +68,10 @@ pub struct StopVerdict {
     pub propellant_left_t: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub dv_left_m_s: Option<f64>,
+    /// The crew's radiation dose on the way to this stop, mSv (cosmic rays,
+    /// storms and the belts crossed, as the course gives it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dose_msv: Option<f64>,
     /// The landing or take-off check that decided the stop, as `ship_at_world` gives it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub checks: Vec<Check>,
@@ -88,7 +92,7 @@ pub struct Verdict {
 }
 
 /// A check's reason in words (its title is `words`, the reasons are `why`).
-fn reason(c: &Check) -> String {
+pub(crate) fn reason(c: &Check) -> String {
     if c.why.is_empty() {
         c.words.to_lowercase()
     } else {
@@ -108,7 +112,7 @@ fn rank(v: &str) -> u8 {
 /// The best way down at a world from the checks: entry, a runway landing or a
 /// powered landing, the safest first, and among equals the one that spends
 /// no propellant.
-fn best_landing(checks: &[Check]) -> Option<&Check> {
+pub(crate) fn best_landing(checks: &[Check]) -> Option<&Check> {
     checks
         .iter()
         .filter(|c| {
@@ -167,6 +171,7 @@ pub fn can_fly(
             refuels: None,
             propellant_left_t: None,
             dv_left_m_s: None,
+            dose_msv: None,
             checks: vec![],
         };
         if stopped {
@@ -237,6 +242,8 @@ pub fn can_fly(
                 let last = voy.legs.last();
                 ship.propellant_t = last.map(|l| l.propellant_left_t).or(ship.propellant_t);
                 v.refuels = Some(voy.refuels);
+                let doses: Vec<f64> = voy.legs.iter().filter_map(|l| l.dose_msv).collect();
+                v.dose_msv = (!doses.is_empty()).then(|| doses.iter().sum());
                 v.days = Some(voy.home_days);
                 t += voy.home_days * DAY_S;
                 let v_inf = last.and_then(|l| {

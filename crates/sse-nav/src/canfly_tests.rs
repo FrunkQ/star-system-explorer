@@ -38,6 +38,7 @@ fn a_torch_reaches_mars_orbit_with_its_margin_said() {
     assert!(v.words.starts_with("reaches Mars in"), "{}", v.words);
     assert!(v.words.contains("% of its Δv left"), "{}", v.words);
     assert!(v.fails.is_empty());
+    assert!(v.stops[0].dose_msv.is_some_and(|d| d > 0.0), "the dose on the way is said");
     let left = v.stops[0].dv_left_m_s.unwrap();
     assert!(left > 0.0 && left < v.dv_full_m_s, "{left}");
     // What the ship does not say is named, never guessed silently.
