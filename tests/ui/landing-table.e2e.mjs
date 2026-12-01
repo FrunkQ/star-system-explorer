@@ -32,7 +32,7 @@ try {
   gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
   await gm.goto(base + "#chart");
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-  await desk(gm, "Run");
+  await desk(gm, "Play");
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
   await gm.getByRole("button", { name: "Share with players" }).click();
   (await popup)?.close();

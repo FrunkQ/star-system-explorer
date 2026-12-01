@@ -41,7 +41,7 @@
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import type { KernelRing } from "../../../renderer/src/index.ts";
-  import { readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
+  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, readDeep, readFiner } from "../../body/src/finer-tiles.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
@@ -436,7 +436,7 @@
   // choice (a screen document elsewhere) stays on Chart.
   const viewed = $derived(viewOptions(SYSTEM_CHART_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
-  // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Build and Run desks
+  // Pencil (track SV): a body the table does not know is drawn in pencil on the GM's chart, on the Edit and Play desks
   // whatever the lens, and wherever a lens carries the "What the table knows" layer; never through a player lens.
   const pencilOn = $derived(!!known && !through && hudShows(shownView.hud, "known") && (hasLayer(L, "known") || ctx.workspace.desk === "build" || ctx.workspace.desk === "run"));
   const dims = $derived(shownView.style === "3d" || shownView.style === "true" ? "3d" : "2d");
@@ -706,6 +706,25 @@
       })(),
     );
   });
+  // Aurorae in True: each world's plan read once per system (renderer true-aurora.ts: one field read, then the air of
+  // each world that has an aurora; a few requests, so not held back for the surfaces), GM seat only, so system True
+  // draws the shells the Body globe and Land draw.
+  let aurorae = $state.raw<{ key: string; map: Map<string, { plan: AuroraPlan; radius_m: number }> } | null>(null);
+  let auroraeAsking = "";
+  $effect(() => {
+    const sys = scene.system;
+    if (!looksTrue || ctx.session.seat.authority !== "gm" || aurorae?.key === sys || auroraeAsking === sys) return;
+    const worlds = untrack(() => bodies3d).filter((b) => b.parent !== null && !b.small).map((b) => ({ address: b.id, label: b.name, radius_m: b.radius_m ?? 0 }));
+    auroraeAsking = sys;
+    untrack(() =>
+      void (async () => {
+        const map = await loadSystemAurorae(ctx.session as unknown as AuroraSystemReader, sys, worlds, () => scene.system === sys && looksTrue);
+        auroraeAsking = "";
+        if (scene.system !== sys || !looksTrue) return;
+        aurorae = { key: sys, map };
+      })(),
+    );
+  });
   // RW16a: every scene body below the round size is drawn as its own lump in True, never a sphere: the kernel's
   // `small_shape` from its address, read once per system after the worlds' surfaces, on every seat.
   let lumps = $state<{ key: string; map: Map<string, SmallShape> } | null>(null);
@@ -830,7 +849,7 @@
 <div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined}>
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} {starColour} {trueNote} star={liveStar} {band} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

@@ -44,23 +44,32 @@ test("weathering darkens and reddens: fresh soil at 0, the mature row at 1, betw
   assert.equal(groundReflectance(o, "granite", 1), null);
 });
 
-test("bare ground takes the measured colour on every world, drawn mature without a weathering age; the sea keeps its own", async () => {
+test("bare ground takes its hue from the sheet and its brightness from the kernel's albedo; the sea keeps its own", async () => {
   forgetGroundOptics();
   const o = await readGroundOptics(sheet);
   const basalt = SURFACE_MATERIALS.indexOf("basalt");
-  const tile = (maturity?: number[]): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [basalt, basalt, basalt, basalt], cover: [0, 0, 1, 0], albedo: [300, 300, 300, 300], slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", ...(maturity ? { maturity } : {}) });
+  const granite = SURFACE_MATERIALS.indexOf("granite");
+  const tile = (albedo: number, maturity?: number[], material = basalt): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [material, material, material, material], cover: [0, 0, 1, 0], albedo: [albedo, albedo, albedo, albedo], slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", ...(maturity ? { maturity } : {}) });
+  const lin = (c: readonly number[]) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4)));
   // Whole tiles of one maturity, so the softening over neighbours (natural outlines) leaves each colour as it is.
-  const [airy, airless, young] = withGround([tile(), tile([255, 255, 255, 255]), tile([0, 0, 0, 0])], o);
+  const [airy, airless, young, bright, rock] = withGround([tile(57), tile(57, [255, 255, 255, 255]), tile(57, [0, 0, 0, 0]), tile(600, [255, 255, 255, 255]), tile(200, undefined, granite)], o);
   // No weathering age from the kernel yet: drawn fully mature (fudge register), never the typed palette.
   assert.deepEqual(sampleColour(airy!, 0), sampleColour(airless!, 0), "no maturity: drawn mature");
-  const mature = sampleColour(airless!, 0);
-  const fresh = sampleColour(young!, 1);
-  // Mature mare soil is about 6 % reflective: dark grey, a touch warm, nowhere near the palette's 158, 148, 132 beige.
-  assert.ok(mature[1] > 55 && mature[1] < 80, `mature ${mature}`);
-  assert.ok(mature[0] >= mature[2] && mature[0] - mature[2] < 30, `mature ${mature}`);
-  assert.ok(fresh[1] > mature[1] + 30, `fresh ${fresh} brighter than mature ${mature}`);
+  // PQ3, absolute: the 550 nm band is the kernel's albedo, whatever the row's own brightness.
+  for (const [t, a] of [[airless, 0.057], [young, 0.057], [bright, 0.6], [rock, 0.2]] as const) {
+    const g = lin(sampleColour(t!, 0))[1]!;
+    assert.ok(Math.abs(g - a) < 0.01, `green ${g.toFixed(3)} for albedo ${a}`);
+  }
+  // The hue is the rows': mature soil redder than fresh (weathering), both a touch warm.
+  const m = lin(sampleColour(airless!, 0));
+  const f = lin(sampleColour(young!, 0));
+  assert.ok(m[2]! / m[0]! < f[2]! / f[0]!, `mature ${m} redder than fresh ${f}`);
+  assert.ok(m[0]! >= m[2]!, `mature ${m} warm`);
+  // A material the sheet has no row for keeps the palette's hue at the kernel's brightness.
+  const p = lin(sampleColour(rock!, 0));
+  assert.ok(p[0]! > p[2]!, `granite ${p} keeps its warm palette hue`);
   // A sea sample is not ground.
-  assert.deepEqual(sampleColour(airless!, 2), sampleColour(tile(), 2));
+  assert.deepEqual(sampleColour(airless!, 2), sampleColour(tile(57), 2));
 });
 
 test("the rows ground-rows.json names are on the kernel's data sheet, read through readMatter", async () => {

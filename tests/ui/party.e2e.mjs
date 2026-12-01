@@ -187,9 +187,9 @@ try {
   assert.ok((await jumped.count()) >= 2, "the trip to Mars and the jump each read as a flight");
   await shot(gm, "party-ship-log");
 
-  // Shown to the table (Known to on Build, MC2), Beowulf's card on the players' screen reads its tanks
+  // Shown to the table (Known to on Edit, MC2), Beowulf's card on the players' screen reads its tanks
   // (MC8), and the players' screen stays live: the reveal replays there (travel's record intents, PR 452).
-  await toDesk(gm, "Build");
+  await toDesk(gm, "Edit");
   await go(gm, "constructs");
   const shipRow = desk.locator("li", { has: gm.locator("[data-construct]", { hasText: "Beowulf" }) });
   await shipRow.locator("[data-known-open]").click();

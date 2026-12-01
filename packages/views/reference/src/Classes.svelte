@@ -6,7 +6,7 @@
   with their units, what it needs beyond numbers, and the named worlds the atlas is checked against (and the near
   misses that are not in it). A class is a label read off a world's results: it never decides anything about a world,
   and the page says so. When no pack on the stack carries classes, the shipped atlases are shown, stamped as not in
-  this campaign, and the Build desk offers to add one. The still and turning pictures from a sample world per class
+  this campaign, and the Edit desk offers to add one. The still and turning pictures from a sample world per class
   follow when the kernel picks the sample (class_sample).
 -->
 <script lang="ts">
@@ -175,7 +175,7 @@
       {#if editable}
         <button type="button" class="btn ink" data-classes-add onclick={addAtlas} disabled={adding}>Add {shownAtlas?.label ?? "this atlas"}</button>
       {:else}
-        <p class="muted small">Choose the Build desk to add one.</p>
+        <p class="muted small">Choose the Edit desk to add one.</p>
       {/if}
     {:else if !atlas}
       <p class="note">{offerFailed ? `No pack in this campaign carries classes, and the shipped atlases could not be read (${offerFailed}).` : "Reading the class atlases…"}</p>

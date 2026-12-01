@@ -58,7 +58,7 @@
     session?: Pick<ViewSession, "record" | "addNote"> | null;
     /** The system in view's address ("u:kestrel/sys:1"); the campaign's notes live at its root. */
     systemAddress?: string;
-    /** The Run desk's form (three desks design 3.2): every level drawn, Out and In at the end, Page Up and Page Down. */
+    /** The Play desk's form (three desks design 3.2): every level drawn, Out and In at the end, Page Up and Page Down. */
     stepper?: boolean;
     /** FC1: the view in front's framing steps for the selection, and the press of one. */
     framing?: Framing | null;

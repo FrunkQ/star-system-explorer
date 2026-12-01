@@ -1,4 +1,4 @@
-// What is due (three desks design 7.3; time scales design 8): the Run desk's clock shows the next few dated things
+// What is due (three desks design 7.3; time scales design 8): the Play desk's clock shows the next few dated things
 // as ticks on a short line, and "Jump to a date…" says what a jump will pass over. Both read one reply: the kernel's
 // `happenings` op (package TP6), the same for every scale. This file is that reply's shape and the pure reads of it,
 // so the clock is built against the op before the op exists. Until TP6 lands the shell has no source, and the clock

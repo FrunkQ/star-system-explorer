@@ -6,7 +6,7 @@
 <script lang="ts">
   // Pictures of anything with an address, with a selector (Alex, 24 Nov): the views its owner draws from data, passed
   // in as `views` and drawn by the `view` snippet (a ship's plans and 3D model, a world's chart and globe), and up to
-  // four pictures the GM gives it (scaled down, raster only). On the Build desk (`editing`) pictures are added and
+  // four pictures the GM gives it (scaled down, raster only). On the Edit desk (`editing`) pictures are added and
   // removed and the one last chosen is kept as the one it opens on, everywhere. On Explore and Run any of them can be
   // chosen, nothing is kept and nothing changes (play changes what is aboard, never the thing itself).
   import type { Snippet } from "svelte";
@@ -30,7 +30,7 @@
     views?: readonly { id: string; label: string }[];
     /** Draws one view; `choose` lets the view report a switch made inside it (a plans/model toggle of its own). */
     view?: Snippet<[string, (id: string) => void]>;
-    /** A line beside the Build controls, about what else is kept (a ship's style and remix). */
+    /** A line beside the Edit controls, about what else is kept (a ship's style and remix). */
     hint?: string;
   } = $props();
   const session = $derived(ctx.session);

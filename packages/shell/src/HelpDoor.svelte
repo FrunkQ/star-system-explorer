@@ -67,7 +67,7 @@
       <li><b>Open the Solar System</b> from the start sheet, or <button type="button" class="linkbtn" data-help-sol onclick={onsol}>open it now</button>.</li>
       <li><b>Pick a world</b> on the chart. Its card shows what it is made of and how it moves.</li>
       <li><b>Ask why.</b> Every value has a "why?" beside it: where it came from, at the depth you choose (Curious, Science or Engine).</li>
-      <li><b>Change something.</b> Choose the Build desk and type a new value. Whatever follows from it changes too, and Ctrl+Z takes it back.</li>
+      <li><b>Change something.</b> Choose the Edit desk and type a new value. Whatever follows from it changes too, and Ctrl+Z takes it back.</li>
       <li><b>Open the world</b> with "Open … ›" on its card: its globe, Mag for its magnetic field, and Cutaway on the rail.</li>
       <li><b>Run time</b> with Play on the ruler at the bottom.</li>
       <li><b>Go out and back.</b> The place line at the top goes out to the galaxy and the cosmic web; "‹ Back" on the rail returns you.</li>
@@ -88,18 +88,18 @@
       <dt>[ and ]</dt><dd>Previous or next body</dd>
       <dt>C, T</dt><dd>Go to the chart, go to the time ruler</dd>
       <dt>Page Up, Page Down, Home, End</dt><dd>On the ruler, larger steps</dd>
-      <dt>A</dt><dd>Add here: a world round the selected star, or a moon round the selected planet (Build desk)</dd>
-      <dt>Drag a body, or Page Up, Page Down on it</dt><dd>Move its orbit out or in (Build desk)</dd>
-      <dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>Copy the selected body with everything that orbits it; cut a pasted body; paste a copied body (Build desk)</dd>
+      <dt>A</dt><dd>Add here: a world round the selected star, or a moon round the selected planet (Edit desk)</dd>
+      <dt>Drag a body, or Page Up, Page Down on it</dt><dd>Move its orbit out or in (Edit desk)</dd>
+      <dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>Copy the selected body with everything that orbits it; cut a pasted body; paste a copied body (Edit desk)</dd>
       <dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>Undo, redo (each is a new correction on the chart's history)</dd>
       <dt>why?</dt><dd>On any value: where it came from, at three depths (Curious, Science, Engine); "Open the flow" puts its physics on the bench</dd>
       <dt>B</dt><dd>Bookmarks: keep where you are and how you are looking, or go back to one</dd>
       <dt>P</dt><dd>Chart or Physics: the flow editor and change requests</dd>
-      <dt>V, E, R</dt><dd>Desk: Explore (look), Build (change), Run (the table)</dd>
-      <dt>Page Up, Page Down (Run desk)</dt><dd>Out and In along the place line: up a level, or down onto what is selected</dd>
+      <dt>V, E, R</dt><dd>Desk: Explore (look), Edit (change), Play (the table)</dd>
+      <dt>Page Up, Page Down (Play desk)</dt><dd>Out and In along the place line: up a level, or down onto what is selected</dd>
       <dt>.</dt><dd>Frame what is selected in the 3D view; press again for the next step (with moons, alone, with its parent)</dd>
       <dt>/</dt><dd>Find: the search on the place line</dd>
-      <dt>F (Run desk)</dt><dd>Fill the screen: the picture alone; the bar comes back at the top edge, and F or Esc brings everything back</dd>
+      <dt>F (Play desk)</dt><dd>Fill the screen: the picture alone; the bar comes back at the top edge, and F or Esc brings everything back</dd>
       <dt>D</dt><dd>Depth: Curious, Science, Engine (how much every card and number says)</dd>
       <dt>N</dt><dd>Chart room or Night chart</dd>
       <dt>L</dt><dd>See the desk through the next lens (Basic, Advanced, Building, Running, as players see it)</dd>

@@ -5,7 +5,7 @@
   main line until the GM keeps it (as history, or moving "now" too).
   Ages past the predictability horizon are one plausible future and say so.
   On Explore a look-ahead can be looked at and thrown away; keeping it is a Build act (three desks design 7.1), so
-  Explore's button reads "Keep on Build…": it switches desk with the look-ahead still open, and Build offers the keeps.
+  Explore's button reads "Keep on Edit…": it switches desk with the look-ahead still open, and Edit offers the keeps.
 -->
 <script lang="ts">
   import { KIND_WORDS, fmtAge, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -30,9 +30,9 @@
     onkept: (note: string, now_myr: number | null, state_hash: string) => void;
     given?: SystemSpec | null;
     writeBack?: boolean;
-    /** False on a desk that only looks (Explore): the keeps give way to "Keep on Build…". */
+    /** False on a desk that only looks (Explore): the keeps give way to "Keep on Edit…". */
     canKeep?: boolean;
-    /** Switch to the Build desk, leaving this look-ahead open there. */
+    /** Switch to the Edit desk, leaving this look-ahead open there. */
     onbuild?: () => void;
     /** Whether the panel is open: the shell opens it for "Age the Sun" and from the ruler's note. */
     open?: boolean;
@@ -136,7 +136,7 @@
             <button type="button" class="linkbtn" onclick={() => keep(false)} title="The future events join the chronicle; now stays where it is">Keep as history</button>
             <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {fmtAge(snap.age_myr)}</button>
           {:else}
-            <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Build desk: this switches to Build with the look-ahead still open">Keep on Build…</button>
+            <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Edit desk: this switches to Edit with the look-ahead still open">Keep on Edit…</button>
           {/if}
         </div>
       {/if}

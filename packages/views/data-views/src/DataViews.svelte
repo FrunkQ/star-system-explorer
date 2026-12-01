@@ -163,7 +163,7 @@
   {:else}
     <section class="views" aria-label="Data views">
       <h2>What players can learn</h2>
-      <p>Every fact sits at a tier. A data view says which tiers a table sees. To show the table something, press the eye by its name on a card (Build and Run desks): one press reveals it; hold the eye for who knows what.</p>
+      <p>Every fact sits at a tier. A data view says which tiers a table sees. To show the table something, press the eye by its name on a card (Edit and Play desks): one press reveals it; hold the eye for who knows what.</p>
       <div class="k">Data views · from {applied.pack}</div>
       <ul class="vlist">
         {#each draft.views as v (v.id)}
