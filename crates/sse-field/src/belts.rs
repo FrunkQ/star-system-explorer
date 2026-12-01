@@ -168,6 +168,7 @@ pub(crate) fn belts_of(
     set: &Settings,
     reach: f64,
     q: Option<&Electron>,
+    disc: Option<&crate::PlasmaDisc>,
     why: &mut Vec<String>,
     stand_ins: &mut Vec<String>,
     used: &mut Vec<&'static str>,
@@ -244,16 +245,28 @@ pub(crate) fn belts_of(
         q,
     );
     let limit = |d: f64| c_ref * (field(d) / field(inner)) * (path(inner) / path(d));
-    // The source shell: a spun belt is fed outward from the innermost moon
-    // in it (a stand-in for the moon that loads the plasma); a wind-driven
-    // one from injections near half the stand-off.
-    let (source, source_by) = match b
+    // The source shell: a spun belt is fed outward from the moon that loads
+    // the most plasma (the ledger's, PL1), else the innermost moon in it (a
+    // stand-in when no ledger was worked out); a wind-driven one from
+    // injections near half the stand-off.
+    let loader = disc.and_then(|d| {
+        d.sources
+            .iter()
+            .filter(|s| s.orbit_m > inner && s.orbit_m < outer)
+            .fold(None::<&crate::PlasmaSource>, |a, s| match a {
+                Some(x) if x.plasma_kg_s >= s.plasma_kg_s => Some(x),
+                _ => Some(s),
+            })
+            .map(|s| (s.orbit_m, s.moon.clone()))
+    });
+    let innermost = b
         .moons
         .iter()
         .filter(|mo| spun && mo.orbit_m > inner && mo.orbit_m < outer)
         .min_by(|a, c| a.orbit_m.total_cmp(&c.orbit_m))
-    {
-        Some(mo) => (mo.orbit_m, mo.address.clone()),
+        .map(|mo| (mo.orbit_m, mo.address.clone()));
+    let (source, source_by) = match loader.filter(|_| spun).or(innermost) {
+        Some(x) => x,
         None => (
             (bs.source_share * reach).clamp(inner, outer),
             "injections".to_string(),

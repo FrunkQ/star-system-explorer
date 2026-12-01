@@ -127,6 +127,8 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                         address: format!("sol/{}", mo["id"].as_str().unwrap_or_default()),
                         orbit_m: num(mo, &["orbit_m"]).unwrap_or(0.0),
                         radius_m: num(mo, &["radius_m"]).unwrap_or(0.0),
+                        gas_kg_s: num(mo, &["gas_kg_s"]).unwrap_or(0.0),
+                        ion_mass_u: num(mo, &["ion_mass_u"]).unwrap_or(0.0),
                     })
                     .collect()
             })
@@ -142,6 +144,8 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                     address: format!("sol/{}", mid.as_str().unwrap_or_default()),
                     orbit_m: num(mb, &["values", "orbit.semi_major_axis", "v"]).unwrap_or(0.0),
                     radius_m: num(mb, &["values", "body.radius", "v"]).unwrap_or(0.0),
+                    gas_kg_s: 0.0,
+                    ion_mass_u: 0.0,
                 });
             }
         }
@@ -175,6 +179,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                 .transpose()
                 .map_err(|e| format!("sol-field upper air for {id}: {e}"))?,
             rings_outer_m: num(ex, &["rings_outer_m"]).unwrap_or(0.0),
+            gm_m3_s2: num(sb, &["values", "body.mass", "v"]).unwrap_or(0.0) * sse_core::sheet::G,
         };
         let read = read(&body, set)?;
         let rr = num(m, &["reference_radius_m"]).unwrap_or(radius);

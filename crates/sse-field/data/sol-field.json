@@ -114,13 +114,14 @@
   },
   "jupiter": {
    "polarity": 1,
-   "plasma_source_kg_s": 1000.0,
-   "plasma_src": "Bagenal, F. and Dols, V. 2020, The space environment of Io and Europa, J. Geophys. Res. Space Physics 125, e2019JA027485: Io supplies about a tonne of plasma a second. doi:10.1029/2019JA027485",
    "moons": [
     {
      "id": "io",
      "orbit_m": 421800000.0,
-     "radius_m": 1821500.0
+     "radius_m": 1821500.0,
+     "gas_kg_s": 1250.0,
+     "ion_mass_u": 22.0,
+     "gas_src": "Bagenal, F. and Delamere, P. A. 2011, Flow of mass and energy in the magnetospheres of Jupiter and Saturn, J. Geophys. Res. 116, A05209: Io's neutral source 600 to 2600 kg/s (here the geometric middle, 1250); torus ions mostly O+ and S+ ions from SO2, mean mass about 22 u. doi:10.1029/2010JA016294. The plasma rate is worked out by the ledger (PL1); Bagenal and Dols 2020's 'about a tonne of plasma a second' is now the test."
     },
     {
      "id": "europa",
@@ -170,7 +171,10 @@
     {
      "id": "enceladus",
      "orbit_m": 238020000.0,
-     "radius_m": 252000.0
+     "radius_m": 252000.0,
+     "gas_kg_s": 200.0,
+     "ion_mass_u": 17.0,
+     "gas_src": "Hansen, C. J. et al. 2006, Enceladus' water vapor plume, Science 311, 1422: about 150 to 350 kg/s of water vapour (here 200, as the plume block's calibration uses). doi:10.1126/science.1121254. Ions are the water group (O+, OH+, H2O+), mean about 17 u."
     },
     {
      "id": "tethys",

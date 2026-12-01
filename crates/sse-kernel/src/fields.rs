@@ -164,6 +164,7 @@ pub(crate) fn read_system(
             // ovals carry a power and no lines until then (stand-in said).
             upper_air: None,
             rings_outer_m: 0.0,
+            gm_m3_s2: 0.0,
         };
         let mut r = sse_field::read(&body, &set).map_err(|e| err("bad_field", e))?;
         if field == "unresolved" {

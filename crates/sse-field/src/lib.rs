@@ -22,11 +22,13 @@ use sse_flow::Reference;
 
 mod belts;
 pub mod glow;
+mod plasma;
 mod sol;
 pub use belts::{
     energy_bands, BeltDose, BeltGap, BeltSettings, BeltShell, Belts, EnergyBand, ShieldData,
 };
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
+pub use plasma::{PlasmaDisc, PlasmaSettings, PlasmaSource};
 pub use sol::{solar_system, MeasuredField, SolField, WindField};
 pub use sse_atoms::belts::Electron;
 
@@ -131,6 +133,10 @@ pub struct Body {
     /// Outer edge of rings dense enough to absorb trapped particles, m (0: none).
     #[serde(default)]
     pub rings_outer_m: f64,
+    /// G times the body's mass, m³/s² (0 if unknown): moons' orbital speeds
+    /// for the plasma ledger.
+    #[serde(default)]
+    pub gm_m3_s2: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -139,6 +145,12 @@ pub struct MoonOrbit {
     pub orbit_m: f64,
     #[serde(default)]
     pub radius_m: f64,
+    /// Gas the moon gives off into the field, kg/s (plumes, volcanoes, its
+    /// air stripped), and the mean mass of its ions once broken up, u.
+    #[serde(default)]
+    pub gas_kg_s: f64,
+    #[serde(default)]
+    pub ion_mass_u: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -166,6 +178,8 @@ pub struct Settings {
     pub belts: BeltSettings,
     /// MF9 part 2b: the energy of the electrons each driver rains in.
     pub aurora: AuroraSettings,
+    /// PL1: the plasma ledger's cited rows.
+    pub plasma: PlasmaSettings,
     /// Electron mass, charge and ε₀, read from the master data sheet by the
     /// caller; without them no belts are computed.
     #[serde(skip)]
@@ -187,6 +201,7 @@ impl Default for Settings {
             muon_share: 0.0045,
             belts: BeltSettings::default(),
             aurora: AuroraSettings::default(),
+            plasma: PlasmaSettings::default(),
             electron: None,
         }
     }
@@ -340,6 +355,9 @@ pub struct FieldRead {
     pub aurora: Option<Aurora>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub belts: Option<Belts>,
+    /// PL1: the plasma disc the moons' gas fills.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plasma: Option<PlasmaDisc>,
     pub why: Vec<String>,
     pub stand_ins: Vec<String>,
     pub references: Vec<Reference>,
@@ -370,6 +388,10 @@ const FIELD_BLOCKS: &[&str] = &[
     "sse.glow.wind_power",
     "sse.glow.spin_power",
     "sse.glow.line_survival",
+    "sse.plasma.pickup",
+    "sse.plasma.ionised_share",
+    "sse.plasma.gas_lifetime",
+    "sse.plasma.disc",
 ];
 
 fn refs_of(ids: &[&str]) -> Vec<Reference> {
@@ -563,6 +585,20 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
             "sse.shield.air_dose",
         ]);
     }
+    // PL1: the moons' gas fills a plasma disc; its rate, not a typed one,
+    // drives the spin oval and the belts' spectrum.
+    let plasma = plasma::disc_of(b, set, own_reach, &mut why, &mut stand_ins, &mut used);
+    let with_disc;
+    let b = match &plasma {
+        Some(d) => {
+            with_disc = Body {
+                plasma_source_kg_s: d.plasma_kg_s,
+                ..b.clone()
+            };
+            &with_disc
+        }
+        None => b,
+    };
     let aurora = aurora_of(
         b,
         set,
@@ -577,6 +613,7 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         set,
         own_reach,
         set.electron.as_ref(),
+        plasma.as_ref(),
         &mut why,
         &mut stand_ins,
         &mut used,
@@ -593,6 +630,7 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         shield,
         aurora,
         belts,
+        plasma,
         why,
         stand_ins,
         references: refs_of(&used),

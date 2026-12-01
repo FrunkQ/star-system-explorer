@@ -1,0 +1,449 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.plasma",
+ "about": "PL1, the supply side of a magnetosphere's plasma ledger (plasma design sections 4.1 to 4.4): pickup, the ionised share and gas lifetime (cited rows with two anchors), and the disc.",
+ "atoms": [
+  {
+   "id": "sse.plasma.pickup",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin",
+     "letter": "P"
+    },
+    {
+     "port": "orbit",
+     "letter": "a"
+    },
+    {
+     "port": "gm",
+     "letter": "mu"
+    },
+    {
+     "port": "ion_mass",
+     "letter": "m"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "models": {
+    "tau": {
+     "value": 6.283185307179586,
+     "grade": "derived",
+     "source": "definition"
+    }
+   },
+   "params": [],
+   "references": [
+    "Delamere, P. A., Bagenal, F., Dols, V. and Ray, L. C. 2007, Saturn's neutral torus versus Jupiter's plasma torus, Geophys. Res. Lett. 34, L09105: new ions are picked up at the field's spin speed less the moon's orbital speed, 57 km/s at Io and 26 km/s at Enceladus; the lower pickup energy at Enceladus leaves electrons too cool to ionise, so Saturn's torus stays mostly neutral. doi:10.1029/2007GL029437"
+   ],
+   "shown": "v = |2π a / P − √(GM / a)|; E = ½ m v²",
+   "equation": {
+    "name": "How hard a spinning field flings a moon's new ions",
+    "formula": "v = if P <= 0 or a <= 0 or mu <= 0 then 0 else abs(tau * a / P - sqrt(mu / a))\nE = max(m, 0) * v * v / 2",
+    "inputs": {
+     "P": {
+      "kind": "body.rotation_period",
+      "unit": "s",
+      "name": "time for the planet to turn once"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "the moon's distance from the planet"
+     },
+     "mu": {
+      "kind": "body.gravitational_parameter",
+      "unit": "m3 s-2",
+      "name": "G times the planet's mass"
+     },
+     "m": {
+      "kind": "plasma.ion_mass",
+      "unit": "kg",
+      "name": "mean mass of one ion of the moon's gas"
+     },
+     "tau": {
+      "kind": "model.full_turn",
+      "unit": "1",
+      "name": "radians in a full turn"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "plasma.pickup_speed",
+      "unit": "m/s",
+      "name": "speed of a new ion against the moon's gas"
+     },
+     "E": {
+      "kind": "plasma.pickup_energy",
+      "unit": "J",
+      "name": "energy each new ion gains"
+     }
+    },
+    "source": {
+     "text": "Delamere, Bagenal, Dols and Ray 2007, Geophys. Res. Lett. 34, L09105",
+     "doi": "10.1029/2007GL029437",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "Gas that leaks from a moon is caught by the planet's spinning magnetic field and flung round at the field's speed. At Io that is 57 km/s faster than the moon, enough to give each new ion hundreds of electronvolts.",
+     "science": "A new ion is swept up to the corotation speed Ω a; relative to the neutral gas, which orbits at the Kepler speed, it moves at v = Ω a − √(GM/a) and gains ½ m v²."
+    },
+    "examples": [
+     {
+      "P": 35730.0,
+      "a": 421800000.0,
+      "mu": 1.26686534e+17,
+      "m": 3.65318594652e-26,
+      "v": 56843.761267302805,
+      "E": 5.902111317117777e-17
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.ionised_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "e_low",
+     "letter": "Elo",
+     "default": 9.613059804e-18,
+     "range": [
+      1e-19,
+      1e-14
+     ],
+     "description": "pickup energy of the low anchor (Enceladus's gas), J"
+    },
+    {
+     "param": "share_low",
+     "letter": "flo",
+     "default": 0.27,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share of the gas that becomes plasma at the low anchor"
+    },
+    {
+     "param": "e_high",
+     "letter": "Ehi",
+     "default": 5.9280535458e-17,
+     "range": [
+      1e-19,
+      1e-14
+     ],
+     "description": "pickup energy of the high anchor (Io's gas), J"
+    },
+    {
+     "param": "share_high",
+     "letter": "fhi",
+     "default": 0.42,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share of the gas that becomes plasma at the high anchor"
+    }
+   ],
+   "positive": [],
+   "references": [
+    "Bagenal, F. and Delamere, P. A. 2011, Flow of mass and energy in the magnetospheres of Jupiter and Saturn, J. Geophys. Res. 116, A05209: at Jupiter a third to a half of Io's gas becomes plasma, at Saturn 17 to 38 per cent of Enceladus's; Jupiter holds 1.5 million tonnes of plasma to 70 thousand of neutral gas, Saturn 83 thousand of plasma to a million of gas; plasma moves outward in one to nine weeks; rotation energy 7.5e18 J at Jupiter, 8e16 J at Saturn (Table 5). doi:10.1029/2010JA016294",
+    "Delamere, P. A., Bagenal, F., Dols, V. and Ray, L. C. 2007, Saturn's neutral torus versus Jupiter's plasma torus, Geophys. Res. Lett. 34, L09105: new ions are picked up at the field's spin speed less the moon's orbital speed, 57 km/s at Io and 26 km/s at Enceladus; the lower pickup energy at Enceladus leaves electrons too cool to ionise, so Saturn's torus stays mostly neutral. doi:10.1029/2007GL029437"
+   ],
+   "shown": "f = f_lo + (f_hi − f_lo) ln(E/E_lo) / ln(E_hi/E_lo), held flat outside the anchors",
+   "equation": {
+    "name": "Share of a moon's gas that becomes plasma",
+    "formula": "t = if E <= Elo or Ehi <= Elo then 0 else if E >= Ehi then 1 else ln(E / Elo) / ln(Ehi / Elo)\nf = min(max(flo + t * (fhi - flo), 0), 1)",
+    "inputs": {
+     "E": {
+      "kind": "plasma.pickup_energy",
+      "unit": "J",
+      "name": "energy each new ion gains"
+     },
+     "Elo": {
+      "kind": "model.plasma_anchor_low_energy",
+      "unit": "J",
+      "name": "pickup energy at the low anchor"
+     },
+     "flo": {
+      "kind": "model.plasma_anchor_low_share",
+      "unit": "1",
+      "name": "share made plasma at the low anchor"
+     },
+     "Ehi": {
+      "kind": "model.plasma_anchor_high_energy",
+      "unit": "J",
+      "name": "pickup energy at the high anchor"
+     },
+     "fhi": {
+      "kind": "model.plasma_anchor_high_share",
+      "unit": "1",
+      "name": "share made plasma at the high anchor"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "plasma.ionised_share",
+      "unit": "1",
+      "name": "share of the gas that becomes plasma"
+     }
+    },
+    "source": {
+     "text": "Bagenal and Delamere 2011, J. Geophys. Res. 116, A05209",
+     "doi": "10.1029/2010JA016294",
+     "where": "sections 3 and 4"
+    },
+    "explain": {
+     "curious": "Jupiter turns nearly half of Io's gas into charged plasma; Saturn turns only about a quarter of Enceladus's, and keeps a huge cloud of plain gas. The difference is how hard the new ions are flung.",
+     "science": "A cited row, not derived (fudge register): the ionised share depends on how warm the picked-up energy keeps the electrons, which the papers solve with an iterated chemistry model. Linear in log energy between the two measured systems, held at the nearer anchor outside them."
+    },
+    "examples": [
+     {
+      "E": 5.902111317117777e-17,
+      "Elo": 9.613059804e-18,
+      "flo": 0.27,
+      "Ehi": 5.9280535458e-17,
+      "fhi": 0.42,
+      "f": 0.41963836711939073
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.gas_lifetime",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "lifetime",
+     "letter": "T"
+    }
+   ],
+   "params": [
+    {
+     "param": "e_low",
+     "letter": "Elo",
+     "default": 9.613059804e-18,
+     "range": [
+      1e-19,
+      1e-14
+     ],
+     "description": "pickup energy of the low anchor (Enceladus's gas), J"
+    },
+    {
+     "param": "life_low",
+     "letter": "Tlo",
+     "default": 3456000.0,
+     "range": [
+      3600.0,
+      1000000000.0
+     ],
+     "description": "how long the gas lasts at the low anchor, s"
+    },
+    {
+     "param": "e_high",
+     "letter": "Ehi",
+     "default": 5.9280535458e-17,
+     "range": [
+      1e-19,
+      1e-14
+     ],
+     "description": "pickup energy of the high anchor (Io's gas), J"
+    },
+    {
+     "param": "life_high",
+     "letter": "Thi",
+     "default": 86400.0,
+     "range": [
+      3600.0,
+      1000000000.0
+     ],
+     "description": "how long the gas lasts at the high anchor, s"
+    }
+   ],
+   "references": [
+    "Bagenal, F. and Delamere, P. A. 2011, Flow of mass and energy in the magnetospheres of Jupiter and Saturn, J. Geophys. Res. 116, A05209: at Jupiter a third to a half of Io's gas becomes plasma, at Saturn 17 to 38 per cent of Enceladus's; Jupiter holds 1.5 million tonnes of plasma to 70 thousand of neutral gas, Saturn 83 thousand of plasma to a million of gas; plasma moves outward in one to nine weeks; rotation energy 7.5e18 J at Jupiter, 8e16 J at Saturn (Table 5). doi:10.1029/2010JA016294"
+   ],
+   "shown": "ln τ = ln τ_lo + (ln τ_hi − ln τ_lo) ln(E/E_lo) / ln(E_hi/E_lo), held flat outside the anchors",
+   "equation": {
+    "name": "How long a moon's neutral gas lasts",
+    "formula": "t = if E <= Elo or Ehi <= Elo then 0 else if E >= Ehi then 1 else ln(E / Elo) / ln(Ehi / Elo)\nT = Tlo * exp(t * ln(Thi / Tlo))",
+    "inputs": {
+     "E": {
+      "kind": "plasma.pickup_energy",
+      "unit": "J",
+      "name": "energy each new ion gains"
+     },
+     "Elo": {
+      "kind": "model.plasma_anchor_low_energy",
+      "unit": "J",
+      "name": "pickup energy at the low anchor"
+     },
+     "Tlo": {
+      "kind": "model.plasma_anchor_low_lifetime",
+      "unit": "s",
+      "name": "how long gas lasts at the low anchor"
+     },
+     "Ehi": {
+      "kind": "model.plasma_anchor_high_energy",
+      "unit": "J",
+      "name": "pickup energy at the high anchor"
+     },
+     "Thi": {
+      "kind": "model.plasma_anchor_high_lifetime",
+      "unit": "s",
+      "name": "how long gas lasts at the high anchor"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "plasma.gas_lifetime",
+      "unit": "s",
+      "name": "how long the moon's gas lasts"
+     }
+    },
+    "source": {
+     "text": "Bagenal and Delamere 2011, J. Geophys. Res. 116, A05209",
+     "doi": "10.1029/2010JA016294",
+     "where": "neutral masses over supply rates"
+    },
+    "explain": {
+     "curious": "Io's gas cloud is cleared out in about a day; Enceladus's lingers for weeks, so Saturn's moons orbit inside a thick fog of water molecules.",
+     "science": "A cited row, not derived (fudge register): the neutral mass over the supply rate at each planet, linear in log energy and log time between the two anchors, held flat outside them."
+    },
+    "examples": [
+     {
+      "E": 5.902111317117777e-17,
+      "Elo": 9.613059804e-18,
+      "Tlo": 3456000.0,
+      "Ehi": 5.9280535458e-17,
+      "Thi": 86400.0,
+      "T": 87171.82258172768
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.disc",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rate",
+     "letter": "Q"
+    },
+    {
+     "port": "speed",
+     "letter": "v"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "params": [
+    {
+     "param": "transport",
+     "letter": "tr",
+     "default": 3456000.0,
+     "range": [
+      604800.0,
+      5443200.0
+     ],
+     "description": "time plasma takes to work its way out of the inner magnetosphere, s"
+    }
+   ],
+   "references": [
+    "Bagenal, F. and Delamere, P. A. 2011, Flow of mass and energy in the magnetospheres of Jupiter and Saturn, J. Geophys. Res. 116, A05209: at Jupiter a third to a half of Io's gas becomes plasma, at Saturn 17 to 38 per cent of Enceladus's; Jupiter holds 1.5 million tonnes of plasma to 70 thousand of neutral gas, Saturn 83 thousand of plasma to a million of gas; plasma moves outward in one to nine weeks; rotation energy 7.5e18 J at Jupiter, 8e16 J at Saturn (Table 5). doi:10.1029/2010JA016294",
+    "Delamere, P. A. and Bagenal, F. 2013, Magnetotail structure of the giant magnetospheres: implications of the viscous interaction with the solar wind, J. Geophys. Res. Space Physics 118, 7045: radial transport times of 20 to 60 days in the inner magnetospheres of Jupiter and Saturn. doi:10.1002/2013JA019179"
+   ],
+   "shown": "M = Ṁ τ; E = ½ M v²",
+   "equation": {
+    "name": "The plasma disc a spinning field holds",
+    "formula": "M = max(Q, 0) * max(tr, 0)\nE = M * v * v / 2",
+    "inputs": {
+     "Q": {
+      "kind": "magnetosphere.plasma_source_rate",
+      "unit": "kg/s",
+      "name": "plasma added each second"
+     },
+     "v": {
+      "kind": "plasma.corotation_speed",
+      "unit": "m/s",
+      "name": "speed of the spinning plasma at its source"
+     },
+     "tr": {
+      "kind": "model.plasma_transport_time",
+      "unit": "s",
+      "name": "time plasma takes to move outward"
+     }
+    },
+    "outputs": {
+     "M": {
+      "kind": "plasma.disc_mass",
+      "unit": "kg",
+      "name": "mass of the plasma disc"
+     },
+     "E": {
+      "kind": "plasma.rotation_energy",
+      "unit": "J",
+      "name": "energy of the disc's rotation"
+     }
+    },
+    "source": {
+     "text": "Bagenal and Delamere 2011; Delamere and Bagenal 2013",
+     "doi": "10.1029/2010JA016294",
+     "where": "Table 5; transport times"
+    },
+    "explain": {
+     "curious": "Jupiter's spinning field holds about a million and a half tonnes of Io's plasma at any time, spread in a thin sheet that turns with the planet once every ten hours.",
+     "science": "The disc holds what is added during the time plasma takes to move outward: M = Ṁ τ. Its energy of rotation is ½ M v² at the corotation speed of the source."
+    },
+    "examples": [
+     {
+      "Q": 420.0,
+      "v": 74174.29506208646,
+      "tr": 3456000.0,
+      "M": 1451520000.0,
+      "E": 3.9930052725656084e+18
+     }
+    ]
+   }
+  }
+ ]
+}
