@@ -1,6 +1,6 @@
 # SSE4: shrinking worlds, thin air made from the ground, and small magnetic bubbles (track TX)
 
-**Status: proposed, 1 Dec 2026. Not yet accepted; nothing here is built.** Written by the thread "Design Mercury's scarps and exosphere generally" (Fable, design only) on Alex's ask of 1 Dec 2026 09:01 UTC. Checked against `main` at cdc94b21. The questions for Alex are in section 11. Checked against Alex's browser-cost rule of 1 Dec in section 7A.
+**Status: accepted by Alex, 1 Dec 2026 10:22 UTC** ("yes to all... the tornados you can miss"; question 4 at 10:22: "new rule makes sense"). Rulings in section 11A. The flux ropes ("tornadoes") are dropped from scope. Nothing here is built. Written by the thread "Design Mercury's scarps and exosphere generally" (Fable, design only) on Alex's ask of 1 Dec 2026 09:01 UTC. Checked against `main` at cdc94b21. The questions as put to Alex are in section 11 and his answers in 11A. Checked against Alex's browser-cost rule of 1 Dec in section 7A.
 
 Alex's ask, in short: Mercury would be more realistic with the wrinkles of a shrinking planet, an exosphere ("different atmosphere systems") and the "aurora tornadoes"; is this an Orac test; could it be done with the blocks we have; these look like general cases for iron-rich worlds and worlds close to their star, where other elements could be ionised into the thin air, so maybe a general system; the point is interesting descriptions, and an occasional image, for storytelling and science; BepiColombo will bring more.
 
@@ -211,7 +211,7 @@ Order within each mechanism only; none starts before its "needs".
 | TX4 | Thin air frame and sodium by hand: source and loss blocks, per-gas flow, facts on the body, card section | ER3, the table block, TX0, TX3 | light thread (it owns line glow and the escape side of MF8) | section 5's checks |
 | TX5 | **Orac's test:** the other gases and electron-stimulated desorption from the papers, as a pack | TX4, ND5 | Orac, on camera or not | each addition passes the kernel's checks; ours kept to compare only for sodium |
 | TX6 | Bubble under gusts: ground reached, core stiffening, rain onto ground with X-ray footprint | MF6 (built), O10 | light thread | Mercury's dayside bubble lost only under strong ejections; no visible aurora without gas |
-| TX7 | Turnover time and rope rate; Mag layer drawing | MF5 | light thread, then renderer | Mercury minutes, Earth about an hour |
+| TX7 | **Dropped (Alex, 1 Dec: "the tornados you can miss").** Turnover time and rope rate; Mag layer drawing. Section 6 item 4 stays as a record of the science only | | | |
 | TX8 | Hot end: hand-over from thin air to rock-vapour atmosphere at the edge, from a cited vapour-pressure table and no equilibrium solver (section 7A) | TX4, the atmosphere's per-gas inventory | climate thread | a lava world's dayside pressure in the published range [X2] |
 | TX9 | Sodium filter and long exposure in the lens; pick-up wave sensor row | TX4, one-lens L packages, MF15 | lens thread | tail invisible unfiltered, visible filtered |
 
@@ -229,6 +229,14 @@ Fudge register entries this will add, stated now: the rock-vapour pressure table
 6. **Sodium tails and other thin-air glows shown at honest brightness, so they need a filter and a long exposure unless the world is hot enough to show unaided?** Recommended: yes, through the one lens.
 7. **Flux ropes ("tornadoes") published as a rate and size and drawn illustratively, not simulated one by one?** Recommended: yes ("don't simulate what makes no difference").
 8. **Did "aurora tornadoes" mean flux transfer events and the X-ray ground aurora, as read here?** If it meant something in the video I could not watch, say what and I will correct section 6.
+
+## 11A. Rulings (Alex, 1 Dec 2026)
+
+- 09:24 UTC, a standing rule: "lean into the real science IF PRACTICAL (in a browser). eg a few simple questions for each planet is miliseconds... deep iterative analysis - probbaly not suitable". Section 7A.
+- 10:22 UTC, on question 4 after a fuller explanation: "new rule makes sense - better physiacs able to be used across more use cases? yeah?" The S6 scarp rule is replaced, not kept beside the new one.
+- 10:22 UTC: "yes to all... the tornados you can miss - discussed the the video with an image". So questions 1 to 6 are rulings as recommended. On 7 and 8: the tornadoes were something shown in the video, and they are left out. TX7 is dropped; section 6 items 1 to 3 (the bubble pushed to the ground, the core pushing back, the rain landing on rock) stand.
+
+So: three general mechanisms and no Mercury special; thin air is Orac's second test with sodium built by hand; nothing is built until the heat track's parked work, ER3 and the table block land; an airless world's aurora is shown only in X-rays and the Mag layer; thin-air glows at honest brightness through the lens.
 
 ---
 
