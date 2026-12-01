@@ -268,6 +268,8 @@ Ships on the chart are marks from the chart grammar (it already has a construct 
 | **Wireframe** | The screen-in-a-film look: the ship as a wire model built from its own parts, worlds as wire globes, the track as a bright line, figures beside it. Cheap enough for any phone, and the base for in-universe looks (green CRT). The default for the players' flight screen |
 | **True** | Real space travel. At true scale a ship is far smaller than a pixel, so from outside it is a point of light as bright as it really is: sunlight off its hull, and its drive plume when burning (a new cited block for plume light from jet power and temperature). Close up or from the chase camera it is its real model with real lighting and shadows. No lines unless the HUD is on. Nothing streaks or whooshes; near light speed the stars bunch and shift colour, which the exotic objects track already works out |
 
+Alex, 1 Dec 13:58, on the mock-up: "view style 2d/3d, same? just call it Chart? Maybe do the same on the rest of the app." For a ship in flight the two rows above are one style held two ways, so the flight screens treat them as one, **Chart**, with flat or tilted as how the chart is held (a drag or a small switch), not a second style. Renaming 2D and 3D to Chart across the whole app is a top-level interface change and is the coordinator's to place (`SSE4-top-level-ui-and-onboarding.md`); this note follows whatever the app settles on.
+
 The view styles note was held "until it makes most sense". Travel is where Wireframe makes sense; question 6 asks to release its first step.
 
 True never enlarges a ship to make it visible. When the ship is too small to see, the view offers "Ride along" (the chase camera) instead.
