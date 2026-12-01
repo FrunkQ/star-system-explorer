@@ -19506,6 +19506,24 @@
      }
     },
     {
+     "id": "interplanetary-dust",
+     "names": {
+      "physics": "interplanetary dust particles",
+      "plain": "space dust",
+      "story": "meteoric dust"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "the porous rock and carbon grains, tenths of a millimetre across, that drift between the planets and rain onto them",
+     "density": {
+      "v": 2200.0,
+      "unit": "kg m-3",
+      "src": "carrillosanchez2016",
+      "check": "unverified",
+      "note": "bulk density of the grains, pores included; after Consolmagno et al. 2008"
+     }
+    },
+    {
      "id": "water-ice-fine",
      "names": {
       "physics": "water ice, fine grains (~70 micron)",
@@ -20180,6 +20198,12 @@
      "text": "Buecker, D. and Wagner, W. 2006, J. Phys. Chem. Ref. Data 35, 205: a reference equation of state for the thermodynamic properties of ethane from the melting line to 675 K and pressures up to 900 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1063/1.1859286"
+    },
+    {
+     "id": "carrillosanchez2016",
+     "text": "Carrillo-Sánchez, J. D., Nesvorný, D., Pokorný, P., Janches, D. and Plane, J. M. C. 2016, Geophysical Research Letters 43, 11979: sources of cosmic dust in the Earth's atmosphere; 43 ± 14 t/day, dust grains of 2.2 g/cm³",
+     "status": "unverified",
+     "doi": "10.1002/2016GL071697"
     },
     {
      "id": "cezairliyan1977",

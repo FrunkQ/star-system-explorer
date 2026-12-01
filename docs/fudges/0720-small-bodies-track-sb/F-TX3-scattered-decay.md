@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TX3-scattered-decay | sse-small dust.rs comet feed; sse-atoms `comet_feed`; pack `comet_share` 0.3 | A scattered reservoir hands on its mass as M / age a second, a third of it as comets (Levison and Duncan 1997), with the comets' sizes cut where they arrive once per drift time | The decay of a scattered population is close to 1/t over billions of years, but its true rate depends on the planets inside it; no integration is run | The reservoir's loss rate from the scatterers' masses and places (Volk and Malhotra 2008 measured 3 to 7 per 100 billion a year for the Solar System) | stand-in |

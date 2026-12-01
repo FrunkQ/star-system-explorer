@@ -2839,6 +2839,62 @@
         "range": null
       },
       {
+        "description": "diameter of a grain or small body",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.body_diameter",
+        "range": null
+      },
+      {
+        "description": "how many more grains can break a grain than are its own size or larger",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.collision_boost",
+        "range": null
+      },
+      {
+        "description": "energy per kilogram that shatters a body and scatters half of it",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.disruption_energy",
+        "range": null
+      },
+      {
+        "description": "speed at which dust grains meet each other or a world",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.encounter_speed",
+        "range": null
+      },
+      {
         "description": "how much dust dims light at a wavelength, relative to the V band (A_λ / A_V)",
         "dim": [
           0,
@@ -2850,6 +2906,216 @@
           0
         ],
         "id": "dust.extinction_ratio",
+        "range": null
+      },
+      {
+        "description": "density of a dust grain or a small body's material",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.grain_density",
+        "range": null
+      },
+      {
+        "description": "radius of the dust grains that carry a system's drifting dust",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.grain_radius",
+        "range": null
+      },
+      {
+        "description": "gravity term's coefficient of a disruption energy fit",
+        "dim": [
+          5,
+          -1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.gravity_coefficient",
+        "range": null
+      },
+      {
+        "description": "gravity term's power of the radius in a disruption energy fit",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.gravity_power",
+        "range": null
+      },
+      {
+        "description": "dust mass reaching each square metre of a world's ground each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.impact_flux",
+        "range": null
+      },
+      {
+        "description": "dust mass drifting inward past a distance from the star each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.mass_inflow",
+        "range": null
+      },
+      {
+        "description": "dust mass still drifting inward after crossing a step towards the star",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.mass_inflow_left",
+        "range": null
+      },
+      {
+        "description": "how well a grain takes up starlight's momentum (radiation pressure efficiency)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.pr_efficiency",
+        "range": null
+      },
+      {
+        "description": "starlight's push on a grain over the star's pull (beta)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.radiation_beta",
+        "range": null
+      },
+      {
+        "description": "differential size index of a collisional cascade, n(D) proportional to D^-q",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.size_index",
+        "range": null
+      },
+      {
+        "description": "dust mass in each cubic metre of space",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.space_density",
+        "range": null
+      },
+      {
+        "description": "distance a step of the dust's inward march crosses",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.step_length",
+        "range": null
+      },
+      {
+        "description": "strength term's coefficient of a disruption energy fit, for a body 1 cm in radius",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.strength_coefficient",
+        "range": null
+      },
+      {
+        "description": "strength term's power of the radius in a disruption energy fit",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.strength_power",
+        "range": null
+      },
+      {
+        "description": "dust mass on each square metre of a disc seen face on",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "dust.surface_density",
         "range": null
       },
       {
@@ -9679,6 +9945,48 @@
           0.0,
           1.0
         ]
+      },
+      {
+        "description": "share of the bodies a planet hands inward that become comets near the star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "small.comet_share",
+        "range": null
+      },
+      {
+        "description": "share of a small body's mass that is rock and carbon, not ice",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "small.refractory_share",
+        "range": null
+      },
+      {
+        "description": "mass held in a reservoir of small bodies (a belt or a scattered disc)",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "small.reservoir_mass",
+        "range": null
       },
       {
         "description": "latitude on a star's surface where its magnetic activity sits",

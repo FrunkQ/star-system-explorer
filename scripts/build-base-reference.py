@@ -46,6 +46,7 @@ import band_rows  # noqa: E402
 import photo_rows  # noqa: E402
 import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
+import dust_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -925,6 +926,11 @@ for _k, _v in melt_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 melt_rows.apply(MIXTURES, val)
+# TX3: the grains of a system's drifting dust (scripts/dust_rows.py).
+for _k, _v in dust_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+dust_rows.apply(MIXTURES, val)
 # Lifetimes of gases in sunlight, for the ice ground and the comets (scripts/photo_rows.py).
 for _k, _v in photo_rows.SOURCES.items():
     assert _k not in SOURCES, _k

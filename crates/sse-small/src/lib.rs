@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod comet;
+pub mod dust;
 pub mod figure;
 mod member;
 pub mod ring;
@@ -44,6 +45,8 @@ use std::collections::BTreeMap;
 mod comet_tests;
 #[cfg(test)]
 mod design_tests;
+#[cfg(test)]
+mod dust_tests;
 #[cfg(test)]
 mod ring_tests;
 #[cfg(test)]
