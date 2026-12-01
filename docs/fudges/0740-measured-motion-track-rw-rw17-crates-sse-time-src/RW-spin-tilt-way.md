@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| RW-spin-tilt-way | `crates/sse-kernel/src/orbits.rs` `axes_at` | A world turned by its own day (no model) has its spin axis tipped toward its orbit's ascending node, and its prime meridian at its equator's node on the orbit at the orbit's epoch, unless `body.prime_meridian` says | The record gives how far the axis leans (body.obliquity), not which way, nor where longitude 0 faced at a date | A drawn or authored pole direction and meridian phase per world (facts the generator could draw) | Stand-in; the same choice the rings' pole makes |

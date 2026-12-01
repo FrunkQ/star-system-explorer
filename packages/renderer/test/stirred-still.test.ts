@@ -72,3 +72,34 @@ test("cloud sheared along its band is averaged along the band alone: the bands k
     assert.ok(Math.abs(v - want) < 2, `pixel ${i}, ${j}: ${v}, its band is ${want}`);
   }
 });
+
+/** The Neptune table as JB3's kernel gives it: three read ages along one path, the rest old (stirred-carry.ts `readsOf`). */
+const t3: CarryTable = { ...t, stir_horizon_days: 12, read_ages_days: [2, 6, 10], read_weights: [0.3, 0.2, 0.1], old_weight: 0.4 };
+const readsBy = (f: (lat: number, lon: number, r: number) => [number, number], w = W, h = H, reads = 3): Float32Array => {
+  const p = placesFor(w, h);
+  const out = new Float32Array(w * h * reads * 2);
+  for (let k = 0; k < w * h; k++) for (let r = 0; r < reads; r++) out.set(f(p[k * 2]!, p[k * 2 + 1]!, r), (k * reads + r) * 2);
+  return out;
+};
+
+test("read to the horizon (JB3): each read age weighed by its share, and the old share read from the mixed face", () => {
+  const step = 360 / W;
+  const mixed = faceOf(() => [100, 100, 100]);
+  // Read age r came from r + 1 pixels west; the old cloud is the mixed face's plain grey.
+  const s = composeStill(stripes, t3, readsBy((la, lo, r) => [la, lo - step * (r + 1)]), { mixed });
+  for (const [i, j] of [[5, 3], [0, 10], [40, 20]] as const) {
+    const at = (x: number) => stripes.data[(j * W + ((x + W) % W)) * 4]!;
+    const want = 0.3 * at(i - 1) + 0.2 * at(i - 2) + 0.1 * at(i - 3) + 0.4 * 100;
+    assert.ok(Math.abs(s.data[(j * W + i) * 4]! - want) <= 0.5 + 1e-9, `pixel ${i}, ${j}: ${s.data[(j * W + i) * 4]} against ${want}`);
+  }
+});
+
+test("on a path grid half the face's size, a still wind still gives the face, and a pixel's shift is a pixel's shift", () => {
+  const still = composeStill(stripes, t, readsBy((la, lo) => [la, lo], W / 2, H / 2, 2), { path: { width: W / 2, height: H / 2 } });
+  assert.deepEqual(Array.from(still.data), Array.from(stripes.data));
+  // Cloud from one of the face's pixels west, on the coarse grid as on the full one.
+  const step = 360 / W;
+  const fine = composeStill(stripes, t, readOf((la, lo, g) => [la, lo - step * (g + 1)]));
+  const coarse = composeStill(stripes, t, readsBy((la, lo, r) => [la, lo - step * (r + 1)], W / 2, H / 2, 2), { path: { width: W / 2, height: H / 2 } });
+  assert.deepEqual(Array.from(coarse.data), Array.from(fine.data));
+});

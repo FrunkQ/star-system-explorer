@@ -18,7 +18,7 @@ use sse_small::{Host, Makeup, Member, Pins, Settings};
 /// The small-body settings in force: the stack's `small_bodies` block and
 /// its sheet (ER1), or the base pack's outside a call or on a stack without
 /// one.
-fn settings() -> Settings {
+pub(crate) fn settings() -> Settings {
     if let Some(p) = sse_physics::now() {
         if let Some(v) = p.settings("small_bodies") {
             let json = serde_json::to_value(v).ok();
@@ -32,7 +32,7 @@ fn settings() -> Settings {
 }
 
 /// The star and age the run formed: the primary's luminosity now.
-fn host_of(run: &SystemRun) -> Host {
+pub(crate) fn host_of(run: &SystemRun) -> Host {
     let h = &run.history;
     let age_myr = h.inheritance.age_gyr * 1000.0;
     let lum = h
