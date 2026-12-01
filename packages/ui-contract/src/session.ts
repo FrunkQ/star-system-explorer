@@ -485,6 +485,10 @@ export interface LabCellAsk {
   age_myr?: number;
   /** Its own heat, W/m², in place of the base's. */
   own_heat_w_m2?: number;
+  /** Its star's metals, [Fe/H] in dex: its air is grown from them for the base's mass (TC1), replacing `gases`. */
+  star_feh?: number;
+  /** Hand-set colourant factors (`atmosphere.colourant.<id>`), by colourant id. */
+  colourants?: Record<string, number>;
 }
 
 /** One lab giant made (kernel `lab_giants`). */
@@ -498,6 +502,9 @@ export interface LabGiant {
   /** The star's temperature it is lit by, K (null when the stack has no data sheet). */
   star_t_k: number | null;
   decks: { condensate: string; gases: string[]; base_bar: number; top_bar: number; optical_depth: number; from_mix: boolean; why: string }[];
+  /** What colours it beyond its gases and clouds (TC1), and why the rest do not form. */
+  colourants?: { id: string; name: string; optical_depth: number; at_nm: number; natural: number; set_by_hand: number | null; why: string }[];
+  colour_why_not?: { id: string; name: string; why: string }[];
   said: string[];
 }
 

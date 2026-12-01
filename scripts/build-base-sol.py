@@ -253,6 +253,7 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     row = {"id": pid, "name": name, "kind": kind, "host": host, "values": values}
     values.update(surface_facts(pid, src))
     values.update(composition_facts(pid, src))
+    values.update(TRACE_GASES.get(pid, {}))
     values.update(interior_facts(pid))
     values.update(motion_facts(pid))
     if pid in NOTES:
@@ -335,6 +336,15 @@ COMPOSITION = {
     "uranus": ({"h2": 0.825, "he": 0.152, "ch4": 0.023}, "at the 1 bar level; HD (148 ppm) left out"),
     "neptune": ({"h2": 0.80, "he": 0.19, "ch4": 0.015}, "at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"),
 }
+
+# Trace gases the NSSDCA sheets leave out but a colourant is made from (TC1), each read from its paper.
+TRACE_GASES = {
+    "saturn": {"atmosphere.composition.ph3": val(5e-6, "1", "sromovsky2021-sol",
+                                                 note="by volume, the deep abundance under the main cloud; it falls off above the cloud top near 300 mbar, where sunlight breaks it into the upper haze")},
+}
+TRACE_SOURCES = [
+    {"id": "sromovsky2021-sol", "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS (deep PH3 about 5e-6, abstract)", "status": "verified", "doi": "10.1016/j.icarus.2021.114409"},
+]
 
 
 # Rocky worlds' measured interiors (proven core, 24 Nov 2026): the core's share
@@ -445,7 +455,7 @@ def build():
         b["values"].update(spin_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + TRACE_SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],

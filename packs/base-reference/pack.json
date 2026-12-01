@@ -15668,6 +15668,96 @@
      }
     },
     {
+     "id": "ph3",
+     "formula": {
+      "p": 1,
+      "h": 3
+     },
+     "names": {
+      "physics": "phosphine",
+      "plain": "phosphine",
+      "story": "phosphine"
+     },
+     "phases": {
+      "boiling_point_k": {
+       "v": 185.4,
+       "unit": "K",
+       "src": "crc-ph3",
+       "check": "unverified",
+       "note": "at one atmosphere"
+      }
+     },
+     "optical": {
+      "visible_clear": {
+       "v": true,
+       "src": "chen1991",
+       "check": "unverified",
+       "note": "absorbs below about 235 nm only"
+      }
+     }
+    },
+    {
+     "id": "p2h4",
+     "formula": {
+      "p": 2,
+      "h": 4
+     },
+     "names": {
+      "physics": "diphosphine (P2H4)",
+      "plain": "phosphorus haze",
+      "story": "phosphorus haze"
+     },
+     "phases": {
+      "density_solid": {
+       "v": 1010.0,
+       "unit": "kg m-3",
+       "src": "crc-ph3",
+       "check": "unverified",
+       "note": "the liquid's density, standing in for the solid"
+      }
+     },
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        350.0,
+        400.0,
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        700.0,
+        800.0,
+        950.0
+       ],
+       "n": [
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74
+       ],
+       "k": [
+        0.02,
+        0.008,
+        0.002,
+        0.0006,
+        0.0002,
+        6e-05,
+        1e-05,
+        5e-06,
+        5e-06
+       ],
+       "src": "wohlfarth2008",
+       "check": "authored",
+       "note": "n 1.74 at 195 K (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); k an estimate of an absorption edge in the blue, as Saturn's upper haze absorbs at short visible wavelengths (Perez-Hoyos et al. 2005, as Sromovsky et al. 2019 quote it) and Sromovsky et al. found Noy et al. 1981's shape at a tenth its strength fits; not measured (fudge register, giant colourants)"
+      }
+     }
+    },
+    {
      "id": "o+2",
      "formula": {
       "o": 1
@@ -20569,6 +20659,11 @@
      "doi": "10.1201/9781315380476"
     },
     {
+     "id": "crc-ph3",
+     "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: phosphine (boiling point -87.75 C) and diphosphine (density 1.01 g/cm3)",
+     "status": "unverified"
+    },
+    {
      "id": "crc-sulfur",
      "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: sulfur (rhombic), density 2.07 g/cm3",
      "status": "unverified"
@@ -21545,6 +21640,18 @@
      "doi": "10.1063/1.1349047"
     },
     {
+     "id": "sromovsky2019",
+     "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2020, Icarus 344, 113398: Saturn's south polar cloud composition and structure inferred from 2006 Cassini/VIMS spectra and ISS images",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2019.113398"
+    },
+    {
+     "id": "sromovsky2021",
+     "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2021.114409"
+    },
+    {
      "id": "sse-light-bands",
      "text": "SSE4 nebulae and light design, the fixed band set (handover/design/SSE4-nebulae-and-light-design.md): band edges are conventions chosen for the renderer, not measurements; the ultraviolet and visible edges follow common astronomical usage",
      "status": "authored"
@@ -21689,6 +21796,11 @@
      "text": "Wikipedia, Phases of ice (read 22 Nov 2026): table of phases with formation conditions; used only where it agrees with the LSBU tables",
      "status": "verified",
      "url": "https://en.wikipedia.org/wiki/Phases_of_ice"
+    },
+    {
+     "id": "wohlfarth2008",
+     "text": "Wohlfarth, C. 2008, Refractive index of diphosphine, in Landolt-Boernstein III/47, Optical Constants, Springer; as quoted by Sromovsky et al. 2019, section 3.4.2",
+     "status": "unverified"
     },
     {
      "id": "wu1998",

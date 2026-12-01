@@ -235,7 +235,7 @@ export * from "./namescarried.ts";
 export * from "./rollrecords.ts";
 export { reachIt, resolveWith, resultFrom, surfaceKelvin } from "./reach.ts";
 export type { ReachAsk, Reached } from "./reach.ts";
-export { AIR_CLIP_KEEP, airClip, airKindEdits, airKinds, airLevels, airMix, airNeeds, condensesBelow, emissionK, formulaOf, gasesToAdd, gasNames, isGasPhase, mixEdits, MIX_FIELD, needWords, ONE_BAR_PA, pasteEdits, readAirClip, keepAirClip, keptAirClip, retrade, substanceNames, TOP_PA, TRACE } from "./air.ts";
+export { AIR_CLIP_KEEP, airClip, COLOURANT_FIELD, colourantFactors, type ColourantMade, type ColourantNot, airKindEdits, airKinds, airLevels, airMix, airNeeds, condensesBelow, emissionK, formulaOf, gasesToAdd, gasNames, isGasPhase, mixEdits, MIX_FIELD, needWords, ONE_BAR_PA, pasteEdits, readAirClip, keepAirClip, keptAirClip, retrade, substanceNames, TOP_PA, TRACE } from "./air.ts";
 export { hydrogenAir, labCells, labClip, labKey, LAB_BASE_AGE_MYR, LAB_OWN_HEAT_W_M2, LAB_ROWS } from "./giant-lab.ts";
 export type { LabRow } from "./giant-lab.ts";
 export type { AirClip, AirKind, AirLevel, AirNeed, AirPlace, MixGas, PhaseOf } from "./air.ts";

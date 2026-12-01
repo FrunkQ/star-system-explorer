@@ -9,6 +9,11 @@ column). This module adds the rows the colourants need that no other module hold
   estimate of that curve's shape from what Gao et al. state (k rising steeply below 0.45 um, scattering only
   beyond it, n near 2) and the well-known yellow of sulphur. It is marked estimate, with a fudge row
   (giant colourants), until the handbook's numbers are read.
+- `ph3` and `p2h4`: phosphine, the gas Saturn's upper haze is made from, and diphosphine, that haze's leading
+  candidate (Fouchet et al. 2009, as Sromovsky et al. 2019 and 2021 use it). Diphosphine's index is known only as a
+  real part, 1.74 at 195 K (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); its absorption at short visible
+  wavelengths is an estimate of the shape they describe (Perez-Hoyos et al. 2005: the layer absorbs in the blue), with a
+  fudge row (giant colourants) until a measured k is found.
 - `optical.visible_clear` on gases that absorb only in the ultraviolet, so the colour sum can say "clear in visible
   light" instead of "no data". Each is unverified until its cross-section paper is read.
 """
@@ -22,6 +27,10 @@ SOURCES = {
     "crc-sulfur": ("Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: sulfur (rhombic), density 2.07 g/cm3", None, None, U),
     "vandaele2009": ("Vandaele, A. C., Hermans, C. and Fally, S. 2009, J. Quant. Spectrosc. Radiat. Transfer 110, 2115: Fourier transform measurements of SO2 absorption cross sections, 227 to 420 nm", "10.1016/j.jqsrt.2009.05.006", None, U),
     "wu1998": ("Wu, C. Y. R. and Chen, F. Z. 1998, J. Quant. Spectrosc. Radiat. Transfer 60, 17: temperature-dependent photoabsorption cross sections of H2S, 160 to 260 nm", "10.1016/S0022-4073(97)00151-6", None, U),
+    "sromovsky2019": ("Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2020, Icarus 344, 113398: Saturn's south polar cloud composition and structure inferred from 2006 Cassini/VIMS spectra and ISS images", "10.1016/j.icarus.2019.113398", None, "verified"),
+    "sromovsky2021": ("Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS", "10.1016/j.icarus.2021.114409", None, "verified"),
+    "wohlfarth2008": ("Wohlfarth, C. 2008, Refractive index of diphosphine, in Landolt-Boernstein III/47, Optical Constants, Springer; as quoted by Sromovsky et al. 2019, section 3.4.2", None, None, U),
+    "crc-ph3": ("Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: phosphine (boiling point -87.75 C) and diphosphine (density 1.01 g/cm3)", None, None, U),
     "chen1991": ("Chen, F., Judge, D. L., Wu, C. Y. R., Caldwell, J., White, H. P. and Wagener, R. 1991, J. Geophys. Res. 96, 17519: high-resolution, low-temperature photoabsorption cross sections of C2H2, PH3, AsH3 and GeH4", "10.1029/91JE01687", None, U),
 }
 
@@ -31,9 +40,15 @@ S8_NM = [380.0, 400.0, 420.0, 440.0, 460.0, 480.0, 500.0, 550.0, 600.0, 700.0, 8
 S8_N = [2.35, 2.30, 2.25, 2.20, 2.16, 2.13, 2.11, 2.07, 2.04, 2.01, 1.99, 1.97]
 S8_K = [0.05, 0.02, 0.006, 0.0015, 3.0e-4, 5.0e-5, 1.0e-5, 2.0e-6, 1.0e-6, 1.0e-6, 1.0e-6, 1.0e-6]
 
+# Estimated diphosphine absorption (see the module note): n is Wohlfarth's 1.74 throughout; k an edge in the blue.
+P2H4_NM = [350.0, 400.0, 450.0, 500.0, 550.0, 600.0, 700.0, 800.0, 950.0]
+P2H4_N = [1.74] * len(P2H4_NM)
+P2H4_K = [0.02, 0.008, 0.002, 6.0e-4, 2.0e-4, 6.0e-5, 1.0e-5, 5.0e-6, 5.0e-6]
+
 # Gases whose absorption lies wholly in the ultraviolet: what the colour sum may call clear in visible light.
 VISIBLE_CLEAR = {
     "h2s": ("wu1998", "absorbs below about 260 nm only"),
+    "ph3": ("chen1991", "absorbs below about 235 nm only"),
     "so2": ("vandaele2009", "absorbs below about 320 nm, its tail fading by 400 nm (a faint yellowing in very thick columns is left out)"),
 }
 
@@ -54,6 +69,23 @@ def apply(mixtures, val, substances=None):
             "lambda_nm": S8_NM, "n": S8_N, "k": S8_K, "src": "fuller1998", "check": E,
             "note": "an estimate of Fuller et al. 1998's curve as Gao et al. 2017 plot and describe it (k rising below 0.45 um from vibrational modes, scattering beyond, n near 2); not read from the handbook's table (fudge register, giant colourants)"}},
     })
+    if substances is not None:
+        assert not any(s.get("id") in ("ph3", "p2h4") for s in substances)
+        substances.append({
+            "id": "ph3",
+            "formula": {"p": 1, "h": 3},
+            "names": {"physics": "phosphine", "plain": "phosphine", "story": "phosphine"},
+            "phases": {"boiling_point_k": val(185.4, "K", "crc-ph3", U, note="at one atmosphere")},
+        })
+        substances.append({
+            "id": "p2h4",
+            "formula": {"p": 2, "h": 4},
+            "names": {"physics": "diphosphine (P2H4)", "plain": "phosphorus haze", "story": "phosphorus haze"},
+            "phases": {"density_solid": val(1010.0, "kg m-3", "crc-ph3", U, note="the liquid's density, standing in for the solid")},
+            "optical": {"refractive_index": {
+                "lambda_nm": P2H4_NM, "n": P2H4_N, "k": P2H4_K, "src": "wohlfarth2008", "check": E,
+                "note": "n 1.74 at 195 K (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); k an estimate of an absorption edge in the blue, as Saturn's upper haze absorbs at short visible wavelengths (Perez-Hoyos et al. 2005, as Sromovsky et al. 2019 quote it) and Sromovsky et al. found Noy et al. 1981's shape at a tenth its strength fits; not measured (fudge register, giant colourants)"}},
+        })
     for s in substances or []:
         if s.get("id") in VISIBLE_CLEAR:
             src, note = VISIBLE_CLEAR[s["id"]]

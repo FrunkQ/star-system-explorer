@@ -590,6 +590,42 @@
        ],
        "estimate": true,
        "source": "Hydrogen sulphide broken by starlight above the clouds of a temperate giant ends as S8, about 1 ppmv, which condenses into a haze where the air there is colder than about 325 K for solar metals (350 K at ten times: here the amount follows the sulphur); the amount is set by the hydrogen sulphide coming up, not by the ultraviolet; colder giants lose their hydrogen sulphide to ammonium hydrosulphide cloud lower down, so make none (Gao et al. 2017, AJ 153, 139, doi 10.3847/1538-3881/aa5fab, section 2, after Zahnle et al. 2016). Nominal haze: 10^11 particles per cm2 of 0.1 um radius near 10 mbar, optical depth above 1 (their section 3.2); the reference depth here, 48 at 550 nm, is that column through the sheet's sulphur index by the Mie block (Q_ext 1.53 at 0.1 um). TC1 estimates (fudge register, giant colourants): spread 0.1 to 3 (their tests run 10^8 to 10^12 per cm2; all supersaturated S8 condensing is the upper case), the reference hydrogen sulphide share is the protosolar one."
+      },
+      {
+       "id": "phosphorus_haze",
+       "material": "p2h4",
+       "name": "phosphorus haze",
+       "parents": [
+        "ph3"
+       ],
+       "made_bar": 0.3,
+       "sits": "cloud_top",
+       "half_share": 5e-06,
+       "light_power": 1.0,
+       "light_cap": 10.0,
+       "gravity_power": 2.0,
+       "reference": {
+        "world": "Saturn",
+        "tau": 10.0,
+        "at_nm": 814.0,
+        "parent_share": 5e-06,
+        "flux_w_m2": 14.8,
+        "gravity_m_s2": 10.44
+       },
+       "zone_share": 0.6,
+       "radius_belt_um": 1.0,
+       "radius_zone_um": 1.0,
+       "spread": [
+        0.5,
+        2.0
+       ],
+       "colour": [
+        0.85,
+        0.75,
+        0.55
+       ],
+       "estimate": true,
+       "source": "Saturn's upper tropospheric haze, the layer that hides its ammonia cloud almost everywhere: no near-infrared ice signature, absorbing at short visible wavelengths, from about 400 mbar up to 50 to 100 mbar, optical depth 20 to 40 at the equator and about 4 near 86 S at 814 nm (Perez-Hoyos et al. 2005 as quoted by Sromovsky et al. 2019, Icarus 344, 113398, doi 10.1016/j.icarus.2019.113398, section 1; 4 to 6 at 2 um in Storm Alley). Its leading candidate is diphosphine, P2H4, from phosphine photolysed above the main cloud (Fouchet et al. 2009; Ferris and Khwaja 1985, Icarus 62, 415, find P2H4 particles condense at Jovian and Saturnian temperatures), and Cassini finds phosphine falling off with height just where the haze sits, the haze shielding it below (Sromovsky et al. 2021, Icarus 362, 114409, doi 10.1016/j.icarus.2021.114409: deep PH3 about 5 ppm, its break-point at the main cloud top near 300 mbar). So the haze forms from the air's phosphine and sunlight, at about 0.3 bar. TC1 estimates (fudge register, giant colourants): reference optical depth 10 at 814 nm, between the equatorial and polar values; half_share 5e-6, Saturn's own phosphine; light_power 1 with cap 10 (photon-limited, as the chromophore); gravity_power 2, a falling particle's column going as production over fall speed (Stokes, as g) and the layer's depth (scale height, as 1/g); zone_share 0.6, as the haze is banded far less than Jupiter's chromophore; radius 1 um and the colour stand-in not read from a fit; the spread 0.5 to 2 spans the seasonal and latitudinal changes Sromovsky et al. 2019 and 2021 report (a factor of four over the north polar hexagon in three years)."
       }
      ],
      "metal_poor_share": 0.00015,

@@ -216,15 +216,7 @@ fn one(
             "why": d.why,
         })).collect::<Vec<_>>(),
         // TC1: what colours it beyond its gases and clouds, and why the rest do not form.
-        "colourants": laid.colourants.iter().map(|k| serde_json::json!({
-            "id": k.id,
-            "name": k.name,
-            "optical_depth": k.tau_belt,
-            "at_nm": k.at_nm,
-            "natural": k.natural_tau,
-            "set_by_hand": k.set_by_hand,
-            "why": k.why,
-        })).collect::<Vec<_>>(),
+        "colourants": colourant_words(&laid.colourants),
         "colour_why_not": laid.colour_why_not,
         "said": said,
     }))
@@ -278,4 +270,21 @@ pub(crate) fn lab_giants(
         cells: out,
         refused,
     })
+}
+
+/// The colourants a giant's air makes, as the Giant lab and the Air box read them (TC1).
+pub(crate) fn colourant_words(made: &[sse_weather::colourants::Made]) -> Vec<serde_json::Value> {
+    made.iter()
+        .map(|k| {
+            serde_json::json!({
+                "id": k.id,
+                "name": k.name,
+                "optical_depth": k.tau_belt,
+                "at_nm": k.at_nm,
+                "natural": k.natural_tau,
+                "set_by_hand": k.set_by_hand,
+                "why": k.why,
+            })
+        })
+        .collect()
 }
