@@ -9,19 +9,21 @@
   True (V10a): the same frame against black space, each world wrapped in its
   own surface (given in `surfaces`, read from its tiles) and lit by its star,
   the star in its own colour; given `star` (V10c), the star itself as the
-  kernel has it, turning on its spin with its spots and flares, on a clock of
-  its own that runs six hours a second. HUD (every style, Alex 23 Nov): orbit lines,
+  kernel has it, turning on its spin with its spots and flares. Everything that
+  moves (the star, the worlds round their orbits, the belts' members) moves on
+  the campaign's clock (`clock`, CLK1): still while it is stopped. HUD (every style, Alex 23 Nov): orbit lines,
   belts, names and locator rings; off, names show on hover only and True
   looks like a photograph. Scale Real: distances and sizes in proportion.
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, BELT_SECONDS_PER_SECOND, beltAt, beltParticles, drawStarNow, GLOW_REACH_DEG, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, STAR_SECONDS_PER_SECOND, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
-  import { constant, SEEN_ELEVATION, thermalColour, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { clockAt, constant, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
-  import { bandLines, hasChildren, layout, layoutReal, moonsOf, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
+  import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
 
   let {
     bodies,
@@ -55,6 +57,9 @@
     aim = null,
     onaimed,
     range = [],
+    clock = null,
+    ships = null,
+    onship,
   }: {
     bands?: Band3D[];
     bodies: Body3D[];
@@ -110,6 +115,12 @@
     onaimed?: () => void;
     /** Range rings (RK12), drawn with the HUD round each holder (a body id) in this frame. */
     range?: readonly { holder: string; rings: readonly RangeRing[] }[];
+    /** The picture's clock (CLK1, ui-contract picture-clock.ts): every motion here reads its time from it; stopped, the picture is still. */
+    clock?: PictureClock | null;
+    /** Ships and their tracks (TV5), as the shell reads them for this system at the date shown; drawn in the star's frame. */
+    ships?: { now: ShipsAt; tracks: ReadonlyMap<string, Track>; at_s: number } | null;
+    /** A ship pressed: follow it. */
+    onship?: (construct: string) => void;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : "visible");
   const overlay = $derived(hud);
@@ -130,9 +141,35 @@
   const root = $derived(bodies.find((b) => b.parent === null)?.id ?? bodies[0]?.id ?? "");
   let frame = $state<string | null>(null);
   const centreId = $derived(frame && bodies.some((b) => b.id === frame) ? frame : root);
-  const lay = $derived(realScale ? layoutReal(bodies, centreId) : layout(bodies, centreId));
+  // The picture's time (CLK1): seconds since the campaign's epoch, from the clock. While it runs, a frame loop moves it
+  // on; stopped, it sits at the time in view and nothing moves. Positions follow every frame (at most thirty a
+  // second); the star's face, drawn on the CPU, ten times a second.
+  const PICTURES_PER_S = 30;
+  const STAR_PICTURES_PER_S = 10;
+  let pictureT = $state(0);
+  let starClockT = $state(0);
+  $effect(() => {
+    const c = clock;
+    if (!c) return;
+    const at = (now: number) => clockAt(c, now);
+    pictureT = starClockT = at(performance.now());
+    if (!(c.rate > 0)) return;
+    let raf = 0;
+    let last = 0;
+    let lastStar = 0;
+    const step = (now: number) => {
+      if (now - last >= 1000 / PICTURES_PER_S - 1) ((last = now), (pictureT = at(now)));
+      if (now - lastStar >= 1000 / STAR_PICTURES_PER_S - 1) ((lastStar = now), (starClockT = at(now)));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  });
+  // Each body where its orbit has carried it since the kernel's last answer (its own period, mean motion).
+  const moving = $derived(clock ? bodies.map((b) => (b.period_s && b.phase_at_s !== undefined ? { ...b, phase_deg: phaseAt(b.phase_deg, b.phase_at_s, b.period_s, pictureT) } : b)) : bodies);
+  const lay = $derived(realScale ? layoutReal(moving, centreId) : layout(moving, centreId));
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
-  const byId = (id: string | null) => bodies.find((b) => b.id === id);
+  const byId = (id: string | null) => moving.find((b) => b.id === id);
 
   // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's).
   $effect(() => {
@@ -173,11 +210,13 @@
     lastScale = r;
   });
   // Real scale lets the camera come much closer: the worlds are small. True lets it come down to a grazing orbit over
-  // the world at the centre (close-up, Alex 25 Nov): a few km over its ground (renderer close-up.ts).
+  // the world at the centre (close-up, Alex 25 Nov): a few km over its ground (renderer close-up.ts). A star at the
+  // centre lets it come in until its whole disc fills the view, limb and prominences in sight.
   const centreBody = $derived(lay?.centre);
-  const centreR = $derived(!centreBody || centreBody.parent === null ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
+  const centreStar = $derived(!!centreBody && centreBody.parent === null);
+  const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
   const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0);
-  const MIN = $derived(closeUp ? closeMin(centreR, centreBody?.radius_m) : realScale ? 0.3 : 4);
+  const MIN = $derived(closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = 60;
   let w = $state(0);
   let h = $state(0);
@@ -199,7 +238,7 @@
   let groundSent: string | null = null;
   $effect(() => {
     if (!onground) return;
-    const g = closeUp && centreBody ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height) : null;
+    const g = closeUp && centreBody && !centreStar ? groundUnder(centreBody.id, cam.eye, [0, 0, 0], centreR, centreBody.radius_m, cam.fovY, cam.height) : null;
     const now = performance.now();
     const k = g ? `${g.body}|${g.toward.join(",")}|${g.m_per_px}` : "";
     if (k === groundSent || (g && groundSent && now - groundAt < 200)) return;
@@ -328,6 +367,12 @@
     dist = 26;
     onselect(back);
   }
+  // At the nearest the camera may come, with nothing chosen to enter, Zoom in has nothing left to do.
+  const atFloor = $derived(dist <= MIN * (1 + 1e-9) && !canEnterNow());
+  function canEnterNow(): boolean {
+    const sel = byId(selection);
+    return !!sel && sel.id !== centreId && hasChildren(bodies, sel.id);
+  }
   // Rule 4: zoom past what the frame carries hands over to the chosen body's frame, or back up.
   function zoomBy(f: number) {
     // Near a world in True a step scales the height over its ground, so the last kilometres take as many steps as the first.
@@ -367,6 +412,10 @@
     }
     return out;
   }
+  // A world with a spin model is turned by its real axes (RW17 part 3): x to longitude 0, z its pole, y = z × x.
+  function spinFrame([x, z]: [[number, number, number], [number, number, number]]): [Vec3, Vec3, Vec3] {
+    return [x, [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z];
+  }
   const relOf = (id: string): Vec3 => {
     const n = lay!.nodes.find((x) => x.id === id)!;
     return [Math.fround(n.local[0] - cam.eye[0]), Math.fround(n.local[1] - cam.eye[1]), Math.fround(n.local[2] - cam.eye[2])];
@@ -392,8 +441,28 @@
       return rangeRingLines(g.rings, centre, toLocal, { ring: "accent", odds: "faint" });
     });
   });
+  // Ships and tracks (TV5): metres from the star into the frame's units by the frame's own scale, as the range rings
+  // are; the height out of the plane is scaled with the distance, so a track rises out of the plane as it truly does.
+  const shipToLocal = (p: readonly [number, number, number]): Vec3 => {
+    const r = Math.hypot(p[0], p[1], p[2]);
+    const d = r > 0 && lay ? lay.dist(r) : 0;
+    return r > 0 ? [(d * p[0]) / r, (d * p[1]) / r, (d * p[2]) / r] : [0, 0, 0];
+  };
+  const shipsLocal = $derived.by(() => {
+    if (!lay || !ships || centreId !== root) return { lines: [], marks: [] };
+    const own = new Set(ships.now.ships.filter((x) => x.source === "record").map((x) => x.construct));
+    const lines = ships.now.ships.flatMap((x) => {
+      const tr = ships!.tracks.get(x.construct);
+      if (!tr) return [];
+      const strong = own.has(x.construct) || x.construct === selection;
+      return splitAtNow(tr, ships!.at_s).map((run) => ({ points: run.points.map(shipToLocal), strong: strong && run.pen === "ink" && run.recorded }));
+    });
+    const marks = ships.now.ships.map((x) => ({ id: x.construct, name: x.name || x.construct, words: x.words, local: shipToLocal(x.r_m), strong: own.has(x.construct) || x.construct === selection }));
+    return { lines, marks };
+  });
   const rel = (p: [number, number, number]): Vec3 => [Math.fround(p[0] - cam.eye[0]), Math.fround(p[1] - cam.eye[1]), Math.fround(p[2] - cam.eye[2])];
   const pins = $derived(shown.map((b) => ({ b, p: project(t, cam, b.id) })));
+  const shipPins = $derived(lay ? shipsLocal.marks.map((m) => ({ m, p: project(t, cam, lay!.centre.id, m.local) })) : []);
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let gpu = $state<Gpu | null>(null);
@@ -493,26 +562,12 @@
     return { from: [-Math.cos(a), -Math.sin(a), 0.15] };
   }
 
-  // The living star (V10c): its own clock, six hours of the star's time a second, from the star's present. Ten
-  // pictures a second; each shows any flare that peaked since the last. The universe clock is not moved.
-  let starT = $state(0);
-  $effect(() => {
-    const s = star;
-    if (!s || !isTrue || using !== "gpu") return;
-    const t0 = performance.now();
-    starT = s.age_s;
-    let last = 0;
-    let raf = 0;
-    const step = (now: number) => {
-      if (now - last >= 100) {
-        last = now;
-        starT = s.age_s + ((now - t0) / 1000) * STAR_SECONDS_PER_SECOND;
-      }
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  });
+  // The living star (V10c) on the picture's clock (CLK1): it turns on its own spin, its cells live their own lives and
+  // its flares rise and fade at their own speeds, as fast as the clock runs. Its time is its age at the campaign's
+  // epoch plus the clock's seconds, so the same date always shows the same face. Ten pictures a second; each shows
+  // any flare that peaked since the last, and the cells blur as a picture stands for more of their lives.
+  const starRate = $derived(clock?.rate ?? 0);
+  const starT = $derived(star ? star.age_s + starClockT : 0);
   const starK = $derived(bodies.find((b) => b.parent === null)?.t_k ?? star?.teff ?? constant("T_sun"));
   const bandNote = $derived(
     !isTrue
@@ -535,11 +590,11 @@
           : `Mag: ${magShapes.size === 1 ? "one world's" : `${magShapes.size} worlds'`} magnetic fields from the kernel's facts (read_field), traced as on each world's own Mag layer. Orange where the field points away from the world, blue where it points in; the faint outlines are the wind's bubble (magnetopause), its nose toward the star.${realScale ? " Real scale: each field at its true size." : " Readable scale: each field is drawn to its world's enlarged size and stopped short of the nearest body drawn; Real shows them at their true size."}`,
   );
   // What the star showed in its last picture (star-now.ts): flares on screen, ejections leaving, words for the note.
-  let starNow = $state<StarNow | null>(null);
+  let starNow = $state.raw<StarNow | null>(null);
   const flaringNow = $derived(starNow ? starNow.shown.length : 0);
   const calm = reducedMotion();
-  // The face is drawn at about the size the disc shows on the screen, in steps so its texture is not remade each zoom.
-  const FACE_STEPS = [16, 32, 64, 128, 256];
+  // The face is drawn at about the size the disc shows on the screen, in steps so its texture is not remade each zoom
+  // (renderer star-now.ts FACE_STEPS, up to 512 for the star close-up).
   const FACE_DISC = 0.92;
   const XRAY_DISC = 0.6;
   let faceBuf: { width: number; data: Uint8ClampedArray } | null = null;
@@ -551,21 +606,41 @@
     const d = Math.hypot(r[0], r[1], r[2]);
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr / FACE_DISC;
-    const width = FACE_STEPS.find((n) => n >= px) ?? 256;
+    const width = FACE_STEPS.find((n) => n >= px) ?? FACE_STEPS[FACE_STEPS.length - 1]!;
     if (!faceBuf || faceBuf.width !== width) faceBuf = { width, data: new Uint8ClampedArray(width * width * 4) };
     const xray = trueBand === "xray";
     // In X-rays the corona reaches past the disc: the disc takes less of the square.
     const disc = xray ? XRAY_DISC : FACE_DISC;
     // The glow round the star (star-glow.ts) is an angle on the screen: the disc's angular radius sets its shape.
+    // `radius` is the outline's (outlineRadius), so this is the sphere's true angular radius, asin(r/d).
     const discDeg = (Math.atan(radius / Math.max(1e-9, d)) * 180) / Math.PI;
-    if (!haloBuf) haloBuf = { width: HALO_PX, data: new Uint8ClampedArray(HALO_PX * HALO_PX * 4) };
-    starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: STAR_SECONDS_PER_SECOND, span: STAR_SECONDS_PER_SECOND / 10, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg });
-    const version = ++faceVersion;
-    halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: d * Math.tan((GLOW_REACH_DEG * Math.PI) / 180) };
-    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc };
+    // Seen large, the halo reaches further past the limb (haloReachDeg) and is drawn finer, in steps by its size on
+    // the screen, so what stands over the limb keeps its shape in the close-up.
+    const reachDeg = haloReachDeg(discDeg);
+    const haloSpan = d * Math.tan((reachDeg * Math.PI) / 180);
+    const haloPx = ((haloSpan / Math.max(1e-6, d)) * h) / Math.tan(cam.fovY / 2) * dpr;
+    const haloWidth = HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!;
+    if (!haloBuf || haloBuf.width !== haloWidth) haloBuf = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
+    // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
+    // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
+    // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
+    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
+    if (drawn !== faceDrawn || faceBuf.width !== width) {
+      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      faceDrawn = drawn;
+      ++faceVersion;
+    }
+    const version = faceVersion;
+    halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: haloSpan };
+    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
+  let faceDrawn = "";
+  // Each star read gets its own number, so a new read of the same body is drawn afresh.
+  const starIds = new WeakMap<object, number>();
+  let starCount = 0;
+  const starId = (x: object) => starIds.get(x) ?? (starIds.set(x, ++starCount), starCount);
   // The halo: the eye's glare round the star and any mass ejection leaving it, added to the scene as light.
-  const HALO_PX = 160;
+  const HALO_STEPS = [160, 320, 640];
   let haloBuf: { width: number; data: Uint8ClampedArray } | null = null;
   let halo: GpuGlow | null = null;
 
@@ -596,30 +671,36 @@
   // Belts in True: a haze of points between each disc belt's drawn edges, in the star's frame, as faint as starlight
   // on dust allows a screen to show (fudge register: the count is a drawing's, not the belt's).
   const BELT_POINTS = 2400;
-  // Each member keeps its own orbit (made once per belt) and goes round at the Kepler rate on the belts' own clock.
+  // Each member keeps its own orbit (made once per belt) and goes round at the Kepler rate √(GM/a³) on the picture's
+  // clock (CLK1), so the inner edge laps the outer; the same date always puts every member in the same place.
   const beltMembers = $derived(bands.filter((b) => b.shape !== "sphere").map((b) => ({ b, ps: beltParticles(b.a_in_m, b.a_out_m, 0.08, BELT_POINTS) })));
-  let beltT = $state(0);
-  $effect(() => {
-    if (!isTrue || using !== "gpu" || !beltMembers.some((m) => m.b.gm)) return;
-    const still = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) return;
-    const t0 = performance.now();
-    let last = 0;
-    let raf = 0;
-    const step = (now: number) => {
-      if (now - last >= 100) ((last = now), (beltT = ((now - t0) / 1000) * BELT_SECONDS_PER_SECOND));
-      raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+  const beltHazes = $derived(lay && centreId === root ? beltMembers.map(({ b, ps }) => ({ b, pts: beltAt(ps, b.gm ? pictureT : 0, b.gm ?? 1, (a) => lay!.dist(a), 11.5) })) : []);
+  // What moves faster than the pictures can show (CLK1, picture-clock.ts `tooFast`): drawn where it truly is at each
+  // picture, never slowed to look smooth, and named in the note. The star's cells blur instead (granuleBlur): a
+  // picture that stands for many of their lives shows their average, as a long exposure would.
+  const fastNames = $derived.by(() => {
+    if (!clock || !(clock.rate > 0) || !lay) return [] as string[];
+    const span = pictureSpan(clock, PICTURES_PER_S);
+    const out = lay.placed.filter((b) => b.period_s && tooFast(b.period_s, span)).map((b) => b.name);
+    const spin = Number(star?.activity.rotation_period_s ?? 0);
+    if (isTrue && star && tooFast(spin, pictureSpan(clock, STAR_PICTURES_PER_S))) out.unshift("the star's spin");
+    const inner = beltMembers.filter(({ b }) => b.gm && tooFast(2 * Math.PI * Math.sqrt(b.a_in_m ** 3 / b.gm), span)).map(({ b }) => `the ${b.name}`);
+    return [...out, ...(isTrue && centreId === root ? inner : [])];
   });
-  const beltHazes = $derived(lay && centreId === root ? beltMembers.map(({ b, ps }) => ({ b, pts: beltAt(ps, b.gm ? beltT : 0, b.gm ?? 1, (a) => lay!.dist(a), 11.5) })) : []);
+  // Said while the clock runs, and in True while it is stopped (where a still star could look broken).
+  const motionNote = $derived(clock && (clock.rate > 0 || (isTrue && using === "gpu")) ? motionWords(clock, fastNames) : "");
   const ringed = $derived(shown.filter((b) => b.rings?.length).map((b) => b.name));
-  const ringsAssumed = $derived(shown.some((b) => b.rings?.some((r) => r.tau === null || r.albedo === null)));
+  const ringsAssumed = $derived(shown.some((b) => !b.ring_kernel && b.rings?.some((r) => r.tau === null || r.albedo === null)));
+  // The kernel's rings (VP-R3): what it says about the one in the middle of the frame, else a line for all of them.
+  const kernelRinged = $derived(shown.filter((b) => b.ring_kernel));
+  const ringWhy = $derived(kernelRinged.find((b) => b.id === centreId)?.ring_kernel?.why.slice(0, 3).join("; ") ?? "");
   const ringNote = $derived(
     [
-      ringed.length ? `Rings of ${ringed.join(", ")} from their edges, optical depth and albedo${ringsAssumed ? " (a ring with none on record is drawn as a middling one)" : ""}, in the world's equator.` : "",
-      beltHazes.length ? "Belts are a haze of points between their edges going round at the Kepler rate on their own clock, thirty days a second: a drawing, not their real numbers." : "",
+      kernelRinged.length
+        ? `Rings of ${kernelRinged.map((b) => b.name).join(", ")} as the kernel works them out: bands, gaps and waves placed by the moons, depth varying across each band, grains coloured by what they are made of, lit from each side with the opposition surge and backlit dust.${ringWhy ? ` ${ringWhy[0]!.toUpperCase()}${ringWhy.slice(1)}.` : ""}`
+        : "",
+      ringed.length > kernelRinged.length ? `Rings of ${shown.filter((b) => b.rings?.length && !b.ring_kernel).map((b) => b.name).join(", ")} from their edges, optical depth and albedo${ringsAssumed ? " (a ring with none on record is drawn as a middling one)" : ""}, in the world's equator.` : "",
+      beltHazes.length ? "Belts are a haze of points between their edges, each going round at the Kepler rate on the campaign's clock (the inner edge laps the outer): their number is a drawing's, not the belt's." : "",
     ]
       .filter(Boolean)
       .join(" "),
@@ -709,10 +790,14 @@
         const items = shown.map((b) => {
             const t = tex(b);
             const isStar = b.parent === null;
-            const radius = sizeOf(b, b === lay!.centre);
+            const drawnR = sizeOf(b, b === lay!.centre);
+            // The star's face is a flat picture facing the camera: up close it is drawn at the sphere's outline.
+            const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
             // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
             // the worlds dark (they give off almost none).
-            const face = isStar && !mag && trueBand !== "infrared" ? faceFor(b, radius) : undefined;
+            const face = isStar && !mag && trueBand !== "infrared" ? faceFor(b, outline) : undefined;
+            // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius.
+            const radius = face ? outline : drawnR;
             // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
             const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "xray" && !isStar ? 0 : undefined;
             // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
@@ -722,9 +807,9 @@
             const pf = visible ? plumes.get(b.id) : undefined;
             const toLight = lightOf(b);
             const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.sea ? { sea: a.sea } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.mass_kg ? { mass_kg: b.mass_kg, moons: moonsOf(bodies, b.id) } : {}) } : {}), pole: poleOf(b.tilt_rad) , ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : {}) });
+            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}) });
             const shade = emit === undefined && !isStar ? shadeOf(b) : null;
-            return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
+            return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           });
         // The controller's settings: moving, the placed tier's; on a sharpening frame, the still passes at full size.
         void qv;
@@ -744,7 +829,7 @@
           ...(typeof bodiesQ["sphere_detail"] === "number" ? { sphere_detail: bodiesQ["sphere_detail"] } : {}),
           ...(step ? { jitter: step.jitter } : {}),
           items,
-          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...magRings(fieldOut, fieldIn, faint)],
+          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
@@ -786,10 +871,11 @@
         items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection })),
         rings: [...magRings(fieldOut, fieldIn, faint), ...(!hud ? [] : [
           ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
+          ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
           ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
           ...lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
         ])],
-        dots: hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : [],
+        dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
         forward: f,
         up: u,
         fovY: cam.fovY,
@@ -826,6 +912,20 @@
           const p = project(t, cam, lay.centre.id, q);
           if (p) g.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
         }
+      }
+      // Ships' tracks (TV5) with the HUD, as projected lines; the ships themselves are the buttons over the picture.
+      for (const l of hud ? shipsLocal.lines : []) {
+        g.beginPath();
+        let started = false;
+        for (const q of l.points) {
+          const p = project(t, cam, lay.centre.id, q);
+          if (!p) continue;
+          if (started) g.lineTo(p.x, p.y);
+          else (g.moveTo(p.x, p.y), (started = true));
+        }
+        g.strokeStyle = l.strong ? accent : faint;
+        g.lineWidth = 1;
+        g.stroke();
       }
       // Range rings (RK12) with the HUD, as projected loops.
       for (const l of hud ? rangeLocal : []) {
@@ -984,6 +1084,7 @@
   data-frame={centreId}
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-scale={realScale ? "real" : "readable"}
+  data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
   data-flying={tweening ? "yes" : undefined}
@@ -1000,6 +1101,7 @@
         class:locate={realScale && overlay}
         style="left: {p.x}px; top: {p.y}px; --r: {Math.max(7, radiusPx(b, p.depth))}px"
         aria-pressed={b.id === selection}
+        aria-label="{b.name}{pencil?.(b.id) ? ', not known to the table' : ''}"
         data-body={b.id}
         data-address={b.id}
         data-x={p.x.toFixed(2)}
@@ -1010,12 +1112,17 @@
       ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
     {/if}
   {/each}
+  {#each shipPins as { m, p } (m.id)}
+    {#if p && p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
+      <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => onship?.(m.id)}>{#if labels && m.strong}<span class="name">{m.name}</span>{/if}</button>
+    {/if}
+  {/each}
   <div class="bar">
     {#if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>
   <div class="zoom" role="group" aria-label="Zoom">
-    <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
+    <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
   <p class="note">
@@ -1027,7 +1134,8 @@
     {#if isTrue && using === "gpu" && smallNote && trueBand === "visible" && !mag}<span data-true-small={smallShown.length} data-true-comets={cometLooks.length}>{smallNote}</span>{/if}
     {#if isTrue && bandNote && using === "gpu"}<span data-true-band={trueBand}>{bandNote}</span>{/if}
     {#if mag}<span data-true-band="mag" data-mag-worlds={magShapes.size}>{magNote}</span>{/if}
-    {#if isTrue && star && using === "gpu"}<span data-star-live={flaringNow ? "flaring" : "quiet"} data-star-turn={turnAt(star, starT).toFixed(1)} data-star-ejections={starNow?.ejections.length ?? 0} data-star-calm={calm ? "yes" : "no"}>The star runs on its own clock, six hours a second: it turns on its spin, its spots go round with it{flaringNow ? ", and it is flaring now" : ""}. {(starNow?.words ?? []).join(" ")}</span>{/if}
+    {#if motionNote}<span data-clock-rate={clock?.rate ?? 0} data-clock-fast={fastNames.length}>{motionNote}</span>{/if}
+    {#if isTrue && star?.reading && using === "gpu"}<span data-star-reading>{(starNow?.words ?? []).join(" ")}</span>{:else if isTrue && star && using === "gpu"}<span data-star-live={flaringNow ? "flaring" : "quiet"} data-star-turn={turnAt(star, starT).toFixed(1)} data-star-ejections={starNow?.ejections.length ?? 0} data-star-calm={calm ? "yes" : "no"}>The star turns on its own spin, its spots go round with it and its cells live their own lives, on the campaign's clock{flaringNow ? "; it is flaring now" : ""}. {(starNow?.words ?? []).join(" ")}</span>{/if}
   </p>
 </div>
 
@@ -1054,6 +1162,30 @@
   }
   .off {
     visibility: hidden;
+  }
+  .ship-pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+  .ship-pin.sel {
+    box-shadow: 0 0 0 1.5px var(--sse-accent);
+  }
+  .ship-pin .name {
+    position: absolute;
+    left: 14px;
+    top: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+    font-family: var(--sse-font-body);
+    color: var(--sse-ink);
+    pointer-events: none;
   }
   .pin {
     position: absolute;
@@ -1126,6 +1258,9 @@
     left: 50%;
     transform: translateX(-50%);
     bottom: 64px;
+    /* Over the note: in True the note can run to more lines than the gap below the bar, and it must never cover
+       the way back out of a close-up. */
+    z-index: 2;
     display: flex;
     gap: 10px;
     align-items: center;

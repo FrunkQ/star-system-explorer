@@ -87,23 +87,51 @@ export interface Workspace {
   turned?(): void;
   /** A view sets the viewer's choice for them, as a press of its own asks (the size comparison's Gallery opens in True). */
   pickView?(c: import("./view-controls.ts").ViewChoice): void;
-  /** The time being viewed (the ruler's stroke); views derive and draw at it. */
-  now_yr: number;
+  /**
+   * The session clock, `sse.clock/1` (clock.ts, TP3): the campaign's now, the time in view and the calendar's start in
+   * whole seconds, with the rate and pace. The shell's is always set; the years below are read from it. Optional so
+   * plain test workspaces need not build one.
+   */
+  time?: import("./clock.ts").SessionClock;
+  /** Put the whole clock (a save reopened, a campaign moved to another system's present, a kept look-ahead). */
+  setClock?(c: import("./clock.ts").SessionClock): void;
+  /** Move the campaign's now by a span in whole seconds and look at it there (the Run desk's clock). */
+  stepCampaign?(span_s: bigint): void;
+  /** The time being viewed (the ruler's stroke), in years for display: the clock's `view_s`. Views derive and draw at it. */
+  readonly now_yr: number;
   /**
    * The campaign's own now (U11): the date in the story, which players'
    * screens follow. Viewing another time never moves it; setCampaignNow does.
    * Optional so views built before it keep working.
    */
-  campaign_now_yr?: number;
+  readonly campaign_now_yr?: number;
   /** Where the campaign's calendar starts (day 1 of year 1) on this system's time: its present when the campaign opened. */
-  campaign_epoch_yr?: number;
-  /** The top pack's calendar, when a pack gives one (kernel `calendar`); the ruler counts dates in it. */
+  readonly campaign_epoch_yr?: number;
+  /**
+   * The picture's clock (CLK1, picture-clock.ts): what every moving thing on screen reads its time from, and how fast
+   * time is passing (0 while stopped). Follows the time in view; the ruler's play and the Run desk's clock set its rate.
+   */
+  clock?: import("./picture-clock.ts").PictureClock;
+  /** Bring the picture's clock to the time in view (a step, a bookmark, a save opened, a moved epoch): reactive on that time. */
+  followClock?(): void;
+  /** Set how fast time passes on screen, clock seconds per real second (0 stops it). */
+  setRate?(rate: number): void;
+  /** The top pack's calendar, when a pack gives one (kernel `calendar`), or a real-sky system's own; dates count in it. */
   pack_calendar?: PackCalendar | null;
+  /**
+   * The universe second the viewed system was born (kernel `resolved_system`'s `birth_s`): the screen's years count
+   * from it, so the second drawn is the birth second plus the screen's age (`drawnSecond`). Absent or null for the campaign's own scene.
+   */
+  birth_s?: bigint | null;
   mode: "edit" | "view";
   /** The GM's desk (Explore, Build, Run): the "Known to" eyes show on Build and Run only (SV2). */
   desk?: "explore" | "build" | "run";
   /** Players' screens connected now (the share's count): while any are, a reveal is held two seconds (SV2). */
   players_online?: number;
+  /** What the time ruler opens on for this desk at this level (TM6, top-level 12.1); `key` changes on a desk or level switch. */
+  ruler_opens?: { key: string; span: number | string | null };
+  /** The GM chose a ruler span: a length of time, or null for the whole history; the shell keeps it for this desk and level. */
+  setRulerSpan?(span: number | null): void;
   /** True once the campaign has been shared with players: secrecy has become relevant (SV2). */
   shared?: boolean;
   /**
@@ -124,6 +152,11 @@ export interface Workspace {
   aim?: import("./pose.ts").Pose | null;
   /** The Playbook (PB3): the GM's presets in chapters, pages and sections, kept with the campaign. */
   playbook?: import("./playbook.ts").Playbook;
+  /**
+   * True while nothing on the stage can be seen or should compete with a door (the start sheet covers it, or a door is
+   * entering a system): views hold their heavy kernel reads (True faces, the sky) until it clears. Set by the shell.
+   */
+  held?: boolean;
   /** Layouts the GM made (PB13): players' screen documents with `mine.` ids, kept with the campaign. */
   layouts?: import("./screen.ts").ScreenDoc[];
   /** The table, for the Switchboard (PB2): the board, roles and screens, and the ways to change what they show. */
@@ -190,6 +223,11 @@ export interface ViewContext {
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */
   rangeRings?(): readonly { holder: string; label: string; rings: readonly import("./range-rings.ts").RangeRing[] }[];
+  /**
+   * Ships on the chart (TV5): every ship in the system shown, at the date shown (kernel `ships_at`, read by the shell
+   * as the clock moves), and the tracks asked for so far (kernel `flight_track`), by construct. Null: none to draw.
+   */
+  ships?(): { now: import("./ships.ts").ShipsAt; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track> } | null;
 }
 
 /** What a shell offers views about style documents. Presentation only: kept on the device, never in the universe. */

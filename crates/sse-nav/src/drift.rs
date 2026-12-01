@@ -189,7 +189,7 @@ pub fn ways_out(
             None => ("leaves the system, slowly".into(), None),
         }
     } else {
-        let flux = sys.luminosity_w() / (4.0 * m::PI * c.periapsis_m * c.periapsis_m);
+        let flux = sys.starlight_w_m2(c.periapsis_m);
         if flux > ship.flux_limit_w_m2 {
             (
                 format!(

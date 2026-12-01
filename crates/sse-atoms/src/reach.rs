@@ -33,6 +33,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
         Reach::Follows(&["G"]),
     ),
     ("sse.orbit.apsides", Reach::Follows(&[])),
+    ("sse.shade.disc_overlap", Reach::Follows(&[])),
+    ("sse.shade.ring_slant", Reach::Follows(&[])),
     ("sse.orbit.kepler_position", Reach::Follows(&[])),
     ("sse.orbit.hill_radius", Reach::Follows(&[])),
     ("sse.orbit.roche_limit", Reach::Follows(&[])),
@@ -95,6 +97,11 @@ pub const DECLARED: &[(&str, Reach)] = &[
     ("math.cos", Reach::Follows(&[])),
     ("math.tan", Reach::Follows(&[])),
     ("math.atan2", Reach::Follows(&[])),
+    // Tanks and dishes (CM13 part 2): closed forms, the link reading k_B.
+    ("sse.ship.tank_wall_mass", Reach::Follows(&[])),
+    ("sse.ship.split_surface", Reach::Follows(&[])),
+    ("sse.ship.dish_gain", Reach::Follows(&[])),
+    ("sse.ship.link_rate", Reach::Follows(&["k_B"])),
 ];
 
 /// The cosmos chain's stages (DM1, galaxy histories design section 3.3).

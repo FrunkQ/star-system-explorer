@@ -4,7 +4,7 @@
 // strip is a kernel fact or a catalogued one, said by the units engine, and a moved handle is one set_value.
 import sheet from "./handles.json" with { type: "json" };
 import { constant } from "./sheet.ts";
-import { say, type About, type Said, type SayOptions } from "./figures.ts";
+import { factUnit, say, type About, type HostView, type Said, type SayOptions } from "./figures.ts";
 import type { Json } from "./json.ts";
 import type { SolSheet } from "./sol.ts";
 import type { Depth } from "./depth.ts";
@@ -105,6 +105,30 @@ export function subjectClass(s: { kind: string; facts?: readonly { field: string
   if (s.kind === "station" || s.kind === "construct" || s.kind === "craft") return "construct";
   const m = s.facts?.find((f) => f.field === "mass_earth")?.value;
   return scaleClass(s.kind, typeof m === "number" ? m * constant("M_earth") : undefined);
+}
+
+type Subjectish = { address: string; kind: string; label: string; parent?: string; orbit?: { a_au: number }; facts?: readonly { field: string; value: unknown; unit?: string }[] };
+
+/** A fact in SI by its unit on the sheet, or undefined. */
+function factSI(s: Subjectish, re: RegExp): number | undefined {
+  const f = s.facts?.find((x) => re.test(x.field) && typeof x.value === "number");
+  const u = f && factUnit(f.unit);
+  return f && u ? (f.value as number) * u.factor + u.offset : undefined;
+}
+
+/**
+ * What a body orbits, as the units engine's "seen from" readings need it (`HostView`): its parent (the system's primary
+ * star when a body with an orbit names none), the parent's radius when the scene has one, and this body's orbit round
+ * it. Undefined for a body with no orbit or no host in the scene.
+ */
+export function hostView(scene: { subjects: readonly Subjectish[] }, s: Subjectish): HostView | undefined {
+  const a_au = s.orbit?.a_au ?? (s.facts?.find((f) => f.field === "a_au")?.value as number | undefined);
+  if (typeof a_au !== "number" || !(a_au > 0)) return undefined;
+  const host = s.parent ? scene.subjects.find((x) => x.address === s.parent) : scene.subjects.find((x) => x.kind === "star" && !x.orbit);
+  if (!host || host.address === s.address) return undefined;
+  const e = s.facts?.find((f) => f.field === "eccentricity")?.value;
+  const radius_m = factSI(host, /^radius/);
+  return { name: host.label, a_m: a_au * constant("au"), e: typeof e === "number" && e >= 0 && e < 1 ? e : 0, ...(radius_m && radius_m > 0 ? { radius_m } : {}) };
 }
 
 export const aboutFor = (h: Handle, cls: string): About => ({ class: cls, ...(h.part.what ? { what: h.part.what } : {}) });

@@ -86,6 +86,88 @@
    }
   },
   {
+   "id": "sse.star.luminosity",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "teff",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "constants": {
+    "sigma": "constants/sigma_SB"
+   },
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "teff",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Stefan-Boltzmann law; definition of effective temperature, e.g. Carroll, B. W. and Ostlie, D. A. 2017, An Introduction to Modern Astrophysics, 2nd edn, Cambridge University Press, eq. 3.17. doi:10.1017/9781108380980"
+   ],
+   "shown": "L = 4π R² σ T_eff⁴",
+   "equation": {
+    "name": "How much light a star gives off",
+    "formula": "L = 4 * pi * R * R * sigma * T^4",
+    "inputs": {
+     "R": {
+      "kind": "star.radius",
+      "unit": "m",
+      "name": "radius of the star"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "surface temperature"
+     },
+     "sigma": {
+      "kind": "constant.sigma_SB",
+      "unit": "W m-2 K-4",
+      "name": "Stefan-Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     }
+    },
+    "source": {
+     "text": "Carroll, B. W. and Ostlie, D. A. 2017, An Introduction to Modern Astrophysics, 2nd edn, Cambridge University Press",
+     "doi": "10.1017/9781108380980",
+     "where": "eq. 3.17"
+    },
+    "explain": {
+     "curious": "A star's brightness follows from how big it is and how hot its surface shines: twice the size, four times the light; twice as hot, sixteen times.",
+     "science": "The Stefan-Boltzmann law over the star's surface, the definition of effective temperature read the other way. A catalogued radius and temperature give the luminosity the star actually has, rather than a model star's."
+    },
+    "examples": [
+     {
+      "R": 750000000.0,
+      "T": 6000.0,
+      "L": 5.194564329760362e+26
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.star.ms_lifetime",
    "version": "1.0.0",
    "cost": "trivial",
@@ -190,6 +272,699 @@
       "M": 2.1e+30,
       "L": 4.1e+26,
       "t": 3.1117551991424026e+17
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.thermal_timescale",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "core_mass",
+     "letter": "Mc"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "timescale",
+     "letter": "tau"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "share",
+     "letter": "k",
+     "default": 0.5,
+     "range": [
+      0.1,
+      2.0
+     ],
+     "description": "share of the envelope's binding energy the star must radiate (0.5, matching the 1.5e7 yr of Hurley, Tout and Pols 2002 eq. 61)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, Evolution of binary stars and the effect of tides on binary populations, MNRAS 329, 897: overflow rate F(M) [ln(R/R_L)]³ M☉/yr with F = 3e-6 (min(M, 5))² (eq. 58), capped by the donor's thermal timescale τ_KH = 1.5e7 M (M − M_c) / (R L) yr in solar units (eq. 61). https://arxiv.org/abs/astro-ph/0201220",
+    "Kelvin, Lord 1862 and Helmholtz, H. von 1856: a star's thermal timescale is the time its light takes to carry off its gravitational binding energy."
+   ],
+   "shown": "τ_KH = k G M (M − M_c) / (R L)",
+   "equation": {
+    "name": "How long a star takes to settle after its outer layers are disturbed",
+    "formula": "tau = k * G * M * max(M - Mc, 0) / (R * L)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "Mc": {
+      "kind": "star.core_mass",
+      "unit": "kg",
+      "name": "mass of its core"
+     },
+     "R": {
+      "kind": "star.radius",
+      "unit": "m",
+      "name": "radius of the star"
+     },
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "power the star gives out"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "k": {
+      "kind": "model.thermal_share",
+      "unit": "1",
+      "name": "share of the binding energy"
+     }
+    },
+    "outputs": {
+     "tau": {
+      "kind": "star.thermal_timescale",
+      "unit": "s",
+      "name": "time for the star's light to carry off its envelope's binding energy"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897",
+     "url": "https://arxiv.org/abs/astro-ph/0201220",
+     "where": "eq. 61"
+    },
+    "explain": {
+     "curious": "A star can only shrink or swell as fast as its light carries energy away: for the Sun about thirty million years, for a giant's loose envelope a few thousand.",
+     "science": "The Kelvin-Helmholtz time of the envelope. It caps how fast a star can hand gas to a partner, and how fast a partner can take it. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 2e+30,
+      "Mc": 0.0,
+      "R": 700000000.0,
+      "L": 3.8e+26,
+      "tau": 501827067669172.8
+     },
+     {
+      "M": 2e+30,
+      "Mc": 8e+29,
+      "R": 70000000000.0,
+      "L": 3.8e+28,
+      "tau": 30109624060.15038
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.magnetic_braking",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "envelope",
+     "letter": "Me"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "spin",
+     "letter": "w"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "torque",
+     "letter": "jdot"
+    }
+   ],
+   "constants": {
+    "M_sun": "sheet/M_sun",
+    "R_sun": "sheet/R_sun",
+    "yr": "sheet/yr_julian"
+   },
+   "models": {
+    "k": {
+     "value": 5.83e-16,
+     "grade": "fitted",
+     "source": "Hurley, Tout and Pols 2002 eq. 50"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897, eq. 50: magnetic braking J̇ = −5.83e-16 (M_env/M) (R ω)³ M☉ R☉² yr⁻² (R in R☉, ω in yr⁻¹), after Rappaport, Verbunt and Joss 1983, ApJ 275, 713. https://arxiv.org/abs/astro-ph/0201220"
+   ],
+   "shown": "J̇ = −5.83×10⁻¹⁶ (M_env/M) (R ω)³ M☉ R☉² yr⁻²",
+   "equation": {
+    "name": "How fast a star's magnetised wind brakes its spin",
+    "formula": "rw = R / R_sun * w * yr\njdot = -k * (Me / M) * rw * rw * rw * M_sun * R_sun * R_sun / (yr * yr)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "Me": {
+      "kind": "star.envelope_mass",
+      "unit": "kg",
+      "name": "mass of its convective envelope"
+     },
+     "R": {
+      "kind": "star.radius",
+      "unit": "m",
+      "name": "radius of the star"
+     },
+     "w": {
+      "kind": "star.spin_rate",
+      "unit": "s-1",
+      "name": "how fast it turns, radians a second"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "R_sun": {
+      "kind": "constant.R_sun",
+      "unit": "m",
+      "name": "the Sun's radius"
+     },
+     "yr": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "one year"
+     },
+     "k": {
+      "kind": "model.magnetic_braking_scale",
+      "unit": "1",
+      "name": "braking strength in solar units"
+     }
+    },
+    "outputs": {
+     "jdot": {
+      "kind": "star.spin_down_torque",
+      "unit": "kg m2 s-2",
+      "name": "spin angular momentum carried off each second (negative)"
+     }
+    },
+    "source": {
+     "text": "Hurley, J. R., Tout, C. A. and Pols, O. R. 2002, MNRAS 329, 897",
+     "url": "https://arxiv.org/abs/astro-ph/0201220",
+     "where": "eq. 50"
+    },
+    "explain": {
+     "curious": "A star with a churning outer layer flings its wind out along its magnetic field, like a skater flinging out arms, and slows down.",
+     "science": "The Skumanich-type braking law used by the binary code BSE. In a close pair the tides lock the star's spin to the orbit, so the brake drains the orbit itself and the stars draw together: how cataclysmic variables above the period gap are fed. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 2e+30,
+      "Me": 4e+28,
+      "R": 700000000.0,
+      "w": 2.9e-06,
+      "jdot": -8.797809179625897e+21
+     },
+     {
+      "M": 9.94204935e+29,
+      "Me": 5.96522961e+29,
+      "R": 313065000.0,
+      "w": 0.0002,
+      "jdot": -7.744639688750917e+27
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.nova_ignition",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "transfer_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ignition_mass",
+     "letter": "dM"
+    },
+    {
+     "port": "recurrence",
+     "letter": "trec"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "models": {
+    "Pc": {
+     "value": 2e+18,
+     "grade": "fitted",
+     "source": "Truran and Livio 1986; Fujimoto 1982: hydrogen ignites when the pressure at the base of the accreted layer reaches about 2e19 dyn cm^-2 (2e18 Pa)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Fujimoto, M. Y. 1982, A theory of hydrogen shell flashes on accreting white dwarfs, ApJ 257, 767: the accreted layer ignites at a critical pressure at its base. https://ui.adsabs.harvard.edu/abs/1982ApJ...257..767F",
+    "Truran, J. W. and Livio, M. 1986, On the frequency of occurrence of oxygen-neon-magnesium white dwarfs in classical nova systems, ApJ 308, 721: ignition at a base pressure of about 2e19 dyn cm^-2. https://doi.org/10.1086/164545",
+    "Townsley, D. M. and Bildsten, L. 2004, Classical novae as a probe of the cataclysmic variable population, ApJ 600, 390: ignition mass from the base pressure, and recurrence from the transfer rate. https://doi.org/10.1086/379647"
+   ],
+   "shown": "ΔM_ign = 4π R⁴ P_crit / (G M),  t_rec = ΔM_ign / Ṁ",
+   "equation": {
+    "name": "How much gas a white dwarf gathers before it goes off as a nova",
+    "formula": "dM = 4 * pi * R^4 * Pc / (G * M)\ntrec = if Md <= 0 then 0 else dM / Md",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "white dwarf's radius"
+     },
+     "Md": {
+      "kind": "binary.transfer_rate",
+      "unit": "kg s-1",
+      "name": "gas it gathers each second"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "Pc": {
+      "kind": "model.nova_ignition_pressure",
+      "unit": "Pa",
+      "name": "pressure at the layer's base where hydrogen ignites"
+     }
+    },
+    "outputs": {
+     "dM": {
+      "kind": "nova.ignition_mass",
+      "unit": "kg",
+      "name": "hydrogen layer's mass when it ignites"
+     },
+     "trec": {
+      "kind": "nova.recurrence_time",
+      "unit": "s",
+      "name": "time between one nova and the next (0 when nothing is fed)"
+     }
+    },
+    "source": {
+     "text": "Townsley, D. M. and Bildsten, L. 2004, ApJ 600, 390",
+     "url": "https://doi.org/10.1086/379647",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "Gas from a companion piles up on a white dwarf. When the layer's weight squeezes its base hard enough, the hydrogen there ignites all at once: a nova. Then it starts piling up again.",
+     "science": "The layer's base pressure is its weight over its area, G M ΔM / (4π R⁴). Ignition at a critical pressure gives the layer's mass; dividing by the feeding rate gives the time between novae. With the base pressure near 2e18 Pa a white dwarf near the heaviest gathers a few millionths of a solar mass and, fed fast, goes off every few decades (RS Ophiuchi). A heavy, small white dwarf needs far less gas, so it goes off far more often: the recurrent novae. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 1.6e+30,
+      "R": 8500000.0,
+      "Md": 3000000000000000.0,
+      "dM": 1.2285415699983196e+27,
+      "trec": 409513856666.10657
+     },
+     {
+      "M": 2.6e+30,
+      "R": 4000000.0,
+      "Md": 6e+16,
+      "dM": 3.707667271676947e+25,
+      "trec": 617944545.2794912
+     },
+     {
+      "M": 2e+30,
+      "R": 7000000.0,
+      "Md": 0.0,
+      "dM": 4.520602287142678e+26,
+      "trec": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.nova_peak",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "peak_magnitude",
+     "letter": "Mb"
+    },
+    {
+     "port": "decline_time",
+     "letter": "t3"
+    },
+    {
+     "port": "peak_luminosity",
+     "letter": "Lp"
+    }
+   ],
+   "constants": {
+    "M_sun": "sheet/M_sun",
+    "day": "sheet/day"
+   },
+   "models": {
+    "a": {
+     "value": -8.3,
+     "grade": "fitted",
+     "source": "Livio 1992: peak blue absolute magnitude at one solar mass"
+    },
+    "b": {
+     "value": -10.0,
+     "grade": "fitted",
+     "source": "Livio 1992: peak magnitude per decade of white dwarf mass"
+    },
+    "t0": {
+     "value": 51.3,
+     "grade": "fitted",
+     "source": "Livio 1992: decline time scale, days"
+    },
+    "L0": {
+     "value": 3.0128e+28,
+     "grade": "measured",
+     "source": "IAU 2015 Resolution B2: the luminosity of bolometric absolute magnitude zero, W (the peak's colour taken as bolometric)"
+    },
+    "Mch": {
+     "value": 1.4,
+     "grade": "assumed",
+     "source": "Livio 1992: the Chandrasekhar mass the decline scales with, solar masses"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Livio, M. 1992, Classical novae and the extragalactic distance scale, ApJ 393, 516: a nova's peak brightness and decline time from its white dwarf's mass. https://doi.org/10.1086/171524",
+    "Mamajek, E. E. et al. 2015, IAU 2015 Resolution B2 on recommended zero points for the absolute and apparent bolometric magnitude scales, arXiv:1510.06262. https://arxiv.org/abs/1510.06262"
+   ],
+   "shown": "M_max = −8.3 − 10 log(M/M☉),  t₃ = 51.3 d (M/M☉)^−½ ((M/M_Ch)^−⅔ − (M/M_Ch)^⅔)^{3/2}",
+   "equation": {
+    "name": "How bright a nova gets and how fast it fades",
+    "formula": "m = M / M_sun\nx = m / Mch\nMb = a + b * log10(m)\nt3 = t0 * day * m^(-1/2) * max(0, x^(-2/3) - x^(2/3))^(3/2)\nLp = L0 * 10^(-2/5 * Mb)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "solar mass"
+     },
+     "day": {
+      "kind": "constant.day",
+      "unit": "s",
+      "name": "one day"
+     },
+     "a": {
+      "kind": "model.nova_magnitude_offset",
+      "unit": "1",
+      "name": "peak magnitude at one solar mass"
+     },
+     "b": {
+      "kind": "model.nova_magnitude_slope",
+      "unit": "1",
+      "name": "peak magnitude per decade of mass"
+     },
+     "t0": {
+      "kind": "model.nova_decline_scale",
+      "unit": "1",
+      "name": "decline time scale in days"
+     },
+     "L0": {
+      "kind": "model.bolometric_zero_point",
+      "unit": "W",
+      "name": "luminosity of absolute magnitude zero"
+     },
+     "Mch": {
+      "kind": "model.nova_chandrasekhar_mass",
+      "unit": "1",
+      "name": "heaviest a white dwarf can be, in solar masses"
+     }
+    },
+    "outputs": {
+     "Mb": {
+      "kind": "nova.peak_magnitude",
+      "unit": "1",
+      "name": "absolute magnitude at the peak"
+     },
+     "t3": {
+      "kind": "nova.decline_time",
+      "unit": "s",
+      "name": "time to fade three magnitudes from the peak"
+     },
+     "Lp": {
+      "kind": "nova.peak_luminosity",
+      "unit": "W",
+      "name": "light given off at the peak"
+     }
+    },
+    "source": {
+     "text": "Livio, M. 1992, ApJ 393, 516",
+     "url": "https://doi.org/10.1086/171524",
+     "where": "equations 8 and 9"
+    },
+    "explain": {
+     "curious": "A nova on a heavy white dwarf flares brighter and fades faster: a nova near the heaviest a white dwarf can be outshines a hundred thousand Suns for a few days.",
+     "science": "The peak sits near the white dwarf's Eddington luminosity, which grows with its mass; the envelope it must blow off shrinks with mass, so the light falls faster. Livio's fit to theory and observed novae; the peak's colour is taken as bolometric. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 1.2e+30,
+      "Mb": -6.106753358394151,
+      "t3": 7329758.168123094,
+      "Lp": 8.349714885114622e+30
+     },
+     {
+      "M": 2e+30,
+      "Mb": -8.325240854557716,
+      "t3": 1309537.010218441,
+      "Lp": 6.442681238514375e+31
+     },
+     {
+      "M": 2.6e+30,
+      "Mb": -9.464674377626082,
+      "t3": 106567.2948007906,
+      "Lp": 1.8400941885320882e+32
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.white_dwarf_burning",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "transfer_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "kept_share",
+     "letter": "eta"
+    },
+    {
+     "port": "regime",
+     "letter": "regime"
+    }
+   ],
+   "constants": {
+    "M_sun": "sheet/M_sun",
+    "yr": "sheet/yr_julian"
+   },
+   "models": {
+    "k": {
+     "value": 7.5e-07,
+     "grade": "fitted",
+     "source": "Hachisu, Kato and Nomoto 1996: the highest rate burnt steadily, 0.75e-6 (M/M_sun - 0.40) M_sun a year"
+    },
+    "m0": {
+     "value": 0.4,
+     "grade": "fitted",
+     "source": "Hachisu, Kato and Nomoto 1996: the mass where the steady band closes, solar masses"
+    },
+    "s": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "Nomoto et al. 2007: the lowest steady rate is about half the highest (from their figure; a stand-in)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Hachisu, I., Kato, M. and Nomoto, K. 1996, A new model for progenitor systems of type Ia supernovae, ApJ 470, L97: above a critical rate a white dwarf burns what it can and blows the rest off in an optically thick wind. https://doi.org/10.1086/310303",
+    "Nomoto, K., Saio, H., Kato, M. and Hachisu, I. 2007, Thermal stability of white dwarfs accreting hydrogen-rich matter and progenitors of type Ia supernovae, ApJ 663, 1269: the steady burning band and the novae below it. https://doi.org/10.1086/518465",
+    "Yaron, O., Prialnik, D., Shara, M. M. and Kovetz, A. 2005, An extended grid of nova models. II, ApJ 623, 398: below the band a nova blows off about what was gathered. https://doi.org/10.1086/428435"
+   ],
+   "shown": "Ṁ_cr = 0.75×10⁻⁶ (M/M☉ − 0.40) M☉/yr;  kept: 0 below ½Ṁ_cr (novae), all up to Ṁ_cr (steady), Ṁ_cr/Ṁ above (wind)",
+   "equation": {
+    "name": "What a white dwarf keeps of the gas it is given",
+    "formula": "m = M / M_sun\nup = k * max(0, m - m0) * M_sun / yr\nlo = s * up\neta = if Md <= lo then 0 else if Md <= up then 1 else up / Md\nregime = if Md <= lo then 0 else if Md <= up then 1 else 2",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "Md": {
+      "kind": "binary.transfer_rate",
+      "unit": "kg s-1",
+      "name": "gas it is given each second"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "solar mass"
+     },
+     "yr": {
+      "kind": "constant.yr_julian",
+      "unit": "s",
+      "name": "one year"
+     },
+     "k": {
+      "kind": "model.steady_burning_scale",
+      "unit": "1",
+      "name": "highest steady rate per solar mass, solar masses a year"
+     },
+     "m0": {
+      "kind": "model.steady_burning_mass",
+      "unit": "1",
+      "name": "mass where the steady band closes"
+     },
+     "s": {
+      "kind": "model.steady_burning_floor",
+      "unit": "1",
+      "name": "lowest steady rate over the highest"
+     }
+    },
+    "outputs": {
+     "eta": {
+      "kind": "nova.kept_share",
+      "unit": "1",
+      "name": "share of the gas the white dwarf keeps"
+     },
+     "regime": {
+      "kind": "nova.regime",
+      "unit": "1",
+      "name": "0 novae, 1 steady burning, 2 burning with a wind"
+     }
+    },
+    "source": {
+     "text": "Nomoto, K. et al. 2007, ApJ 663, 1269",
+     "url": "https://doi.org/10.1086/518465",
+     "where": "section 4"
+    },
+    "explain": {
+     "curious": "Fed slowly, a white dwarf saves gas up and blows it off in novae, keeping almost nothing. Fed within a narrow band it burns the hydrogen as it arrives and grows. Fed faster still, it keeps what it can burn and a wind blows off the rest.",
+     "science": "Hydrogen burns steadily only between about half and all of a critical rate that grows with the white dwarf's mass (Hachisu, Kato and Nomoto 1996; Nomoto et al. 2007). Below it, shell flashes eject about what was gathered (Yaron et al. 2005), taken here as all of it. Growing towards the Chandrasekhar mass needs the band or the wind. Unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "M": 1.6e+30,
+      "Md": 100000000000000.0,
+      "eta": 0,
+      "regime": 0
+     },
+     {
+      "M": 2e+30,
+      "Md": 1.6e+16,
+      "eta": 1,
+      "regime": 1
+     },
+     {
+      "M": 2.4e+30,
+      "Md": 1e+17,
+      "eta": 0.38135886087363574,
+      "regime": 2
      }
     ]
    }

@@ -6,6 +6,7 @@
 use super::*;
 use sse_core::math as m;
 use sse_core::quantity::consts::*;
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 const M_SUN: f64 = GM_SUN / G;
@@ -107,10 +108,88 @@ fn every_atom_is_cited_explained_and_versioned() {
             );
         }
     }
-    assert_eq!(
-        n, 190,
-        "first-wave atom count changed: update handover/packages/P1.md"
+    // The count is derived from the declarations themselves, so two pull
+    // requests that each add an atom never edit the same line (it was a
+    // hand-kept number, and every addition conflicted with every other).
+    let declared = declared_atom_ids();
+    let registered: BTreeSet<String> = reg.decls().map(|d| d.id.clone()).collect();
+    let unregistered: Vec<&String> = declared
+        .iter()
+        .filter(|id| !registered.contains(*id))
+        .collect();
+    let undeclared: Vec<&String> = registered
+        .iter()
+        .filter(|id| !declared.contains(*id))
+        .collect();
+    assert!(
+        unregistered.is_empty() && undeclared.is_empty(),
+        "declared but not in atoms(): {unregistered:?}; in atoms() but not found as a declaration: {undeclared:?}"
     );
+    assert_eq!(
+        atoms().len(),
+        n,
+        "two atoms share an id (the registry keeps only one of them)"
+    );
+    assert_eq!(declared.len(), n);
+    // A floor, not a count: additions never touch it. It catches an atom lost
+    // by accident (a dropped block in a merge). Lower it only when an atom is
+    // removed on purpose, and say so in the package log.
+    const ATOM_FLOOR: usize = 183;
+    assert!(
+        n >= ATOM_FLOOR,
+        "{n} atoms, fewer than the floor {ATOM_FLOOR}: an atom was lost (lower the floor only for a removal on purpose)"
+    );
+}
+
+/// Every atom id declared in the sources: each `id: "sse.…"` in the Rust atom
+/// modules and each entry of each formula file in `packs/base-physics/formulas/`.
+/// Fails on a formula file that `formulas::FILES` does not read, and on an id
+/// declared twice.
+fn declared_atom_ids() -> BTreeSet<String> {
+    let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let mut ids: Vec<String> = vec![];
+    let mut rust: Vec<PathBuf> = std::fs::read_dir(crate_dir.join("src"))
+        .expect("src")
+        .map(|e| e.expect("entry").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "rs"))
+        .filter(|p| p.file_name().is_some_and(|f| f != "tests.rs"))
+        .collect();
+    rust.sort();
+    for p in &rust {
+        let text = std::fs::read_to_string(p).expect("read atom module");
+        for line in text.lines() {
+            if let Some(rest) = line.trim_start().strip_prefix("id: \"sse.") {
+                let end = rest.find('"').expect("closing quote");
+                ids.push(format!("sse.{}", &rest[..end]));
+            }
+        }
+    }
+    let dir = crate_dir.join("../../packs/base-physics/formulas");
+    let mut on_disk: Vec<String> = std::fs::read_dir(&dir)
+        .expect("formulas dir")
+        .map(|e| e.expect("entry").path())
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+        .map(|p| p.file_stem().expect("stem").to_string_lossy().into_owned())
+        .collect();
+    on_disk.sort();
+    let mut read: Vec<String> = formulas::FILES.iter().map(|(f, _)| f.to_string()).collect();
+    read.sort();
+    assert_eq!(
+        on_disk, read,
+        "every formula file in packs/base-physics/formulas/ must be listed in formulas::FILES"
+    );
+    for family in &on_disk {
+        let text =
+            std::fs::read_to_string(dir.join(format!("{family}.json"))).expect("formula file");
+        let doc: serde_json::Value = serde_json::from_str(&text).expect("formula json");
+        for a in doc["atoms"].as_array().into_iter().flatten() {
+            ids.push(a["id"].as_str().expect("formula atom id").to_string());
+        }
+    }
+    let total = ids.len();
+    let set: BTreeSet<String> = ids.into_iter().collect();
+    assert_eq!(set.len(), total, "an atom id is declared twice");
+    set
 }
 
 #[test]
@@ -395,6 +474,102 @@ fn io_tidal_heating() {
 }
 
 #[test]
+fn maxwell_response_limits() {
+    // HF4a: a uniform Maxwell body. Stiff and cold, it is elastic, k2 =
+    // 3/2 / (1 + 19μ/2ρgR) with no lag; runny, it is a fluid, k2 = 3/2
+    // with no lag; between, Im k2 peaks at ωη/μ = 1/(1 + A) at
+    // (3/2) A / (2 (1 + A)). Io: μ 6.5e10 Pa, ρ 3530, g 1.796, R 1821.6 km.
+    let (mu, rho, g, r, w) = (6.5e10, 3530.0, 1.796, 1.8216e6, 4.11e-5);
+    let a = 19.0 * mu / (2.0 * rho * g * r);
+    let at = |eta: f64| run("sse.tides.maxwell_response", &[mu, eta, rho, g, r, w]);
+    let stiff = at(1e30);
+    close(stiff[1], 1.5 / (1.0 + a), 1e-6, "elastic Re k2");
+    assert!(stiff[0] < 1e-9, "elastic Im k2 {}", stiff[0]);
+    let runny = at(1e3);
+    close(runny[1], 1.5, 1e-6, "fluid Re k2");
+    assert!(runny[0] < 1e-9, "fluid Im k2 {}", runny[0]);
+    let peak = at(mu / (w * (1.0 + a)));
+    close(peak[0], 0.75 * a / (1.0 + a), 1e-9, "peak Im k2");
+    // Io's solid k2 is about 0.03 (absolute, not a ratio).
+    assert!(
+        stiff[1] > 0.02 && stiff[1] < 0.04,
+        "Io elastic k2 {}",
+        stiff[1]
+    );
+}
+
+#[test]
+fn andrade_response_is_maxwell_with_creep_off() {
+    // HF4b.0: with its slow creep switched off the Andrade block is the
+    // Maxwell block exactly, at every viscosity; with it on, a stiff Io
+    // (1e19 Pa s, where Maxwell gives almost nothing) still lags: Andrade's
+    // Im k2 there is above 1e-4 (absolute), Maxwell's below 1e-5.
+    let (mu, rho, g, r, w) = (6.5e10, 3530.0, 1.796, 1.8216e6, 4.11e-5);
+    for eta in [1e10, 1e13, 1.6e14, 1e16, 1e19, 1e22] {
+        let mx = run("sse.tides.maxwell_response", &[mu, eta, rho, g, r, w]);
+        let an = run_p(
+            "sse.tides.andrade_response",
+            &[mu, eta, rho, g, r, w, 0.3],
+            &[("transient_creep", 0.0)],
+        );
+        close(an[0], mx[0], 1e-12, "Im k2, creep off");
+        close(an[1], mx[1], 1e-12, "Re k2, creep off");
+    }
+    let mx = run("sse.tides.maxwell_response", &[mu, 1e19, rho, g, r, w]);
+    let an = run("sse.tides.andrade_response", &[mu, 1e19, rho, g, r, w, 0.3]);
+    assert!(mx[0] < 1e-5, "Maxwell Im k2 at 1e19 Pa s: {}", mx[0]);
+    assert!(an[0] > 1e-4, "Andrade Im k2 at 1e19 Pa s: {}", an[0]);
+}
+
+#[test]
+fn lid_conduction_without_burial_is_plain_conduction() {
+    // HF4b.0: with no lava burying it the lid conducts k dT / D, its own
+    // heat split half up and half down; burial chokes the top and feeds the
+    // base, and the two still differ by exactly the heat made in the lid
+    // plus what the moving lid carries (steady state: base - top = rho c v dT - h).
+    let (k, tl, ts, d, h, kap) = (3.0, 1500.0, 220.0, 1.0e5, 0.005, 1.0e-6);
+    let q = run(
+        "sse.heat.lid_conduction_with_burial",
+        &[k, tl, ts, d, h, 0.0, kap],
+    );
+    close(q[0], k * (tl - ts) / d + h / 2.0, 1e-12, "top, no burial");
+    close(q[1], k * (tl - ts) / d - h / 2.0, 1e-12, "base, no burial");
+    let v = 3.0e-11;
+    let b = run(
+        "sse.heat.lid_conduction_with_burial",
+        &[k, tl, ts, d, h, v, kap],
+    );
+    assert!(
+        b[0] < q[0] && b[1] > q[1],
+        "burial chokes the top and feeds the base"
+    );
+    close(
+        b[1] - b[0],
+        k / kap * v * (tl - ts) - h,
+        1e-9,
+        "advected heat",
+    );
+}
+
+#[test]
+fn melt_heat_split_adds_up() {
+    // HF4b.0: the mantle's loss to melt is what the lid receives from
+    // intrusions plus what erupted lava gives the surface less the lava's
+    // cooling below the lid's base (rho Pe c (Tl - Ts)), to round-off.
+    let (rho, pe, pi, l, c, tm, tl, ts) =
+        (2800.0, 10.0, 42.0, 4.0e5, 1200.0, 1700.0, 1520.0, 220.0);
+    let o = run("sse.melt.heat_carried", &[rho, pe, pi, l, c, tm, tl, ts]);
+    close(
+        o[0],
+        o[1] + o[2] - rho * pe * c * (tl - ts),
+        1e-12,
+        "melt heat",
+    );
+    let e = run("sse.melt.erupted_share", &[52.0, 4.17e13]);
+    close(e[0] + e[1], 52.0, 1e-12, "erupted plus intruded");
+}
+
+#[test]
 fn locking_time_formula() {
     let (w, a, mb, r, mh) = (
         2.0 * m::PI / (12.0 * 3600.0),
@@ -476,6 +651,7 @@ fn build_pack() -> serde_json::Value {
         "licence": "Apache-2.0",
         "provides": {
             "quantity_kinds": kinds().into_values().collect::<Vec<_>>(),
+            "units": units(),
             "flows": flows,
         }
     })
@@ -1048,6 +1224,23 @@ fn formula_blocks_follow_a_changed_constant() {
     c.g *= 2.0;
     let after = sse_core::constants::with(c, || a.eval(&[6.0e24, 6.4e6], &[]).unwrap()[0]);
     assert_eq!(after, 2.0 * before);
+}
+
+/// CM13 part 2: the link rate reads k_B through the handle, so a doubled
+/// Boltzmann constant (twice the noise per kelvin) halves the rate.
+#[test]
+fn the_link_rate_follows_a_changed_boltzmann_constant() {
+    let a = formula_atom("sse.ship.link_rate");
+    let ins = [20.0, 5.8e4, 3.0e6, 0.0357, 1.0e12, 25.0, 2.5];
+    let before = a.eval(&ins, &[]).unwrap()[0];
+    let mut c = sse_core::constants::Constants::REAL;
+    c.k_b *= 2.0;
+    let after = sse_core::constants::with(c, || a.eval(&ins, &[]).unwrap()[0]);
+    assert!(
+        before > 1.0e4,
+        "a 20 W probe at 1e12 m sends {before} bit/s"
+    );
+    assert_eq!(after, before / 2.0);
 }
 
 #[test]
@@ -1628,6 +1821,301 @@ fn ice_ground_blocks_match_their_sums() {
     // Callisto's old ground is dark, Europa's young ground bright.
     assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.4e17, ig::LAG_TAU_S)) < 0.25);
     assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.9e15, ig::LAG_TAU_S)) > 0.9);
+}
+
+#[test]
+fn prominence_blocks_match_their_sums() {
+    use crate::activity as a;
+    for ro in [0.02, 0.13, 0.5, 1.8, 3.0] {
+        let got = run("sse.activity.surface_field", &[ro])[0];
+        let want = a::surface_field(ro, 2050.0, -0.11, 199.0, -1.26, 0.13);
+        assert!(
+            (got - want).abs() <= 1e-12 * want,
+            "{ro}: {got} against {want}"
+        );
+    }
+    // The Sun: about a hundred gauss, a corona near 1.7 MK about 2e14 per m³ at its foot.
+    let b = a::surface_field(1.8, 2050.0, -0.11, 199.0, -1.26, 0.13);
+    assert!((0.008..0.011).contains(&b), "{b}");
+    let lx = m::pow(10.0, a::SUN_LOG_RX) * L_SUN;
+    let g = GM_SUN / (R_SUN * R_SUN);
+    let t = run("sse.activity.corona_temperature", &[lx, R_SUN])[0];
+    assert!(
+        (t - a::corona_temperature(lx, R_SUN, 0.11, 0.26)).abs() < 1e-6,
+        "{t}"
+    );
+    assert!((1.4e6..2.0e6).contains(&t), "{t}");
+    let n = run("sse.activity.corona_base_density", &[lx, R_SUN, t, g])[0];
+    let nw = a::corona_base_density(lx, R_SUN, t, g, 1.2e-35, 0.6);
+    assert!((n - nw).abs() <= 1e-9 * nw, "{n} against {nw}");
+    assert!((5e13..1e15).contains(&n), "{n}");
+    // The Sun's co-rotation radius is far outside its closed field; AB Doradus's is inside.
+    let day = sse_core::sheet::DAY;
+    let rk = run(
+        "sse.orbit.semi_major_axis_from_period",
+        &[26.09 * day, M_SUN],
+    )[0];
+    assert!((rk - a::corotation_radius(M_SUN, 26.09 * day)).abs() <= 1e-9 * rk);
+    assert!((30.0..45.0).contains(&(rk / R_SUN)), "{}", rk / R_SUN);
+    for bf in [b, 0.285] {
+        let got = run("sse.activity.closed_corona_radius", &[bf])[0];
+        let want = a::closed_corona_radius(bf, 2.5, 95.0, 1.0 / 3.0);
+        assert!((got - want).abs() <= 1e-12 * want, "{got} against {want}");
+    }
+    let rk_abdor = a::corotation_radius(0.86 * M_SUN, 0.514 * day) / (0.96 * R_SUN);
+    assert!(rk_abdor < a::closed_corona_radius(0.285, 2.5, 95.0, 1.0 / 3.0));
+}
+
+#[test]
+fn active_region_blocks_match_their_sums() {
+    use crate::activity as a;
+    for lat in [0.0, 0.3, -0.7, 1.2] {
+        let got = run("sse.activity.differential_rotation", &[lat])[0];
+        let want = a::differential_rotation(lat, 14.713, -2.396, -1.787);
+        assert!((got - want).abs() < 1e-12, "{lat}: {got} against {want}");
+        let got = run("sse.activity.joy_tilt", &[lat])[0];
+        let want = a::joy_tilt(lat, 32.1);
+        assert!((got - want).abs() < 1e-12, "{lat}: {got} against {want}");
+    }
+    for p in [-0.2, 0.0, 0.4, 1.0, 1.3] {
+        let got = run("sse.activity.butterfly_latitude", &[p])[0];
+        let want = a::butterfly_latitude(p, 28.0, 8.0);
+        assert!((got - want).abs() < 1e-12, "{p}: {got} against {want}");
+    }
+    for area in [30.0, 300.0, 3000.0] {
+        let got = run("sse.activity.spot_group_life", &[area])[0];
+        let want = a::spot_group_life(area, 10.0);
+        assert!(
+            (got - want).abs() <= 1e-9 * want,
+            "{area}: {got} against {want}"
+        );
+    }
+    // Absolute: the Sun's poles turn about a third slower than its equator; a cycle's
+    // spots start near 28 degrees and end near 8; a 1000 MSH group lives about 100 days
+    // and is tilted about 8 degrees at 15 degrees latitude.
+    let pole = a::differential_rotation(m::PI / 2.0, 14.713, -2.396, -1.787);
+    assert!((0.6..0.72).contains(&pole), "{pole}");
+    let deg = 180.0 / m::PI;
+    assert!((a::butterfly_latitude(0.0, 28.0, 8.0) * deg - 28.0).abs() < 1e-9);
+    assert!((a::butterfly_latitude(1.0, 28.0, 8.0) * deg - 8.0).abs() < 1e-9);
+    let d = a::spot_group_life(1000.0, 10.0) / sse_core::sheet::DAY;
+    assert!((99.0..101.0).contains(&d), "{d}");
+    let t = a::joy_tilt(15.0 / deg, 32.1) * deg;
+    assert!((7.0..10.0).contains(&t), "{t}");
+}
+
+#[test]
+fn pair_blocks_match_their_sums() {
+    use crate::binary as b;
+    for (q, a) in [(1.0, 1e11), (0.3, 2e10), (5.0, 3e9)] {
+        let got = run("sse.orbit.roche_lobe", &[q, a])[0];
+        let want = b::roche_lobe(q, a);
+        assert!(
+            (got - want).abs() <= 1e-12 * want,
+            "{q}: {got} against {want}"
+        );
+    }
+    // Absolute: equal stars each own 38 % of the separation; a light star much less.
+    assert!((0.37..0.39).contains(&b::roche_lobe(1.0, 1.0)));
+    assert!((0.2..0.26).contains(&b::roche_lobe(0.2, 1.0)));
+    for (mk, x) in [(2e30, 1.0), (2e30, 1.1), (3e31, 1.02)] {
+        let got = run("sse.orbit.overflow_rate", &[mk, x])[0];
+        let want = b::overflow_rate(mk, x, 5.0);
+        assert!(
+            (got - want).abs() <= 1e-12 * want.max(1e-30),
+            "{mk} {x}: {got} against {want}"
+        );
+    }
+    let m = sse_core::sheet::M_SUN;
+    for (ms, mc, r, l) in [(2e30, 0.0, 7e8, 3.8e26), (2e30, 8e29, 7e10, 3.8e28)] {
+        let got = run("sse.star.thermal_timescale", &[ms, mc, r, l])[0];
+        let want = b::thermal_timescale(ms, mc, r, l, 0.5);
+        assert!((got - want).abs() <= 1e-12 * want, "{got} against {want}");
+    }
+    // The Sun settles in about 15 million years (HTP02's 1.5e7 yr).
+    let sun = b::thermal_timescale(m, 0.0, R_SUN, L_SUN, 0.5) / JULIAN_YEAR;
+    assert!((1.2e7..1.9e7).contains(&sun), "{sun}");
+    for (m1, m2, a) in [(m, m, R_SUN), (0.6 * m, 0.2 * m, 0.5 * R_SUN)] {
+        let got = run("sse.orbit.gw_decay", &[m1, m2, a])[0];
+        let want = b::gw_decay(m1, m2, a, 12.8);
+        assert!(
+            (got - want).abs() <= 1e-12 * want.abs(),
+            "{got} against {want}"
+        );
+    }
+    for (ms, me, r, w) in [
+        (m, 0.02 * m, R_SUN, 2.9e-6),
+        (0.5 * m, 0.3 * m, 0.45 * R_SUN, 2e-4),
+    ] {
+        let got = run("sse.star.magnetic_braking", &[ms, me, r, w])[0];
+        let want = b::magnetic_braking(ms, me, r, w, 5.83e-16);
+        assert!(
+            (got - want).abs() <= 1e-12 * want.abs(),
+            "{got} against {want}"
+        );
+    }
+    // Absolute: the Hulse-Taylor pulsar's pair (1.44 + 1.39 Msun, a = 1.95e9 m)
+    // would shrink 0.3 m a year if circular (its e = 0.617 makes it about 12 times
+    // faster, the measured 3.5 m a year); a 0.6 + 0.2 pair 0.5 Rsun
+    // apart merges by waves alone in a few hundred million years (a / 4|adot|).
+    let ht = -b::gw_decay(1.44 * m, 1.39 * m, 1.95e9, 12.8) * JULIAN_YEAR;
+    assert!((0.25..0.35).contains(&ht), "{ht}");
+    let t = 0.5 * R_SUN / (4.0 * -b::gw_decay(0.6 * m, 0.2 * m, 0.5 * R_SUN, 12.8)) / JULIAN_YEAR;
+    assert!((1e7..3e9).contains(&t), "{t}");
+}
+
+#[test]
+fn kick_jump_block_matches_its_sum() {
+    use crate::binary as b;
+    for x in [
+        [3e31, 1.5e12, 4e4, 0.0, 0.0, 0.0, 0.0],
+        [1.4e31, 4e11, 6e4, 1.5e4, -5e4, 2e4, 1e4],
+        [6e30, 3e12, 3e4, 0.0, 2e5, 0.0, 0.0],
+    ] {
+        let got = run("sse.orbit.kick_jump", &x);
+        let (wa, we) = b::kick_jump(x[0], x[1], x[2], x[3], [x[4], x[5], x[6]]);
+        assert!(
+            (got[0] - wa).abs() <= 1e-12 * wa.abs(),
+            "{got:?} against {wa}"
+        );
+        assert!(
+            (got[1] - we).abs() <= 1e-12 * we.abs(),
+            "{got:?} against {we}"
+        );
+    }
+    // Absolute (Blaauw 1961): with no kick a circular pair keeping Ma of Mb
+    // widens to a Ma / (2 Ma - Mb) with e = (Mb - Ma) / Ma, and losing more
+    // than half its mass unbinds it.
+    let g = sse_core::quantity::consts::G;
+    let circ = |mb: f64, a: f64| sse_core::math::sqrt(g * mb / a);
+    let (a1, e1) = b::kick_jump(3e31, 1e11, circ(4e31, 1e11), 0.0, [0.0; 3]);
+    assert!((a1 / 1.5e11 - 1.0).abs() < 1e-9, "{a1}");
+    assert!((e1 - 1.0 / 3.0).abs() < 1e-9, "{e1}");
+    let (a2, e2) = b::kick_jump(1.9e31, 1e11, circ(4e31, 1e11), 0.0, [0.0; 3]);
+    assert!(a2 < 0.0 && e2 > 1.0, "{a2} {e2}");
+    // A kick backwards along the motion can keep together a pair that would
+    // otherwise fly apart.
+    let v0 = circ(4e31, 1e11);
+    let (a3, _) = b::kick_jump(1.9e31, 1e11, v0, 0.0, [-0.4 * v0, 0.0, 0.0]);
+    assert!(a3 > 0.0, "{a3}");
+}
+
+#[test]
+fn nova_blocks_match_their_sums() {
+    use crate::binary as b;
+    for x in [
+        [1.6e30, 8.5e6, 3e15],
+        [2.6e30, 4.0e6, 6e16],
+        [2.0e30, 7.0e6, 0.0],
+    ] {
+        let got = run("sse.star.nova_ignition", &x);
+        let (dm, t) = b::nova_ignition(x[0], x[1], x[2], b::NOVA_IGNITION_PA);
+        assert!((got[0] - dm).abs() <= 1e-12 * dm, "{got:?} against {dm}");
+        assert!(
+            (got[1] - t).abs() <= 1e-12 * t.abs().max(1.0),
+            "{got:?} against {t}"
+        );
+    }
+    for mass in [1.2e30, 2.0e30, 2.6e30] {
+        let got = run("sse.star.nova_peak", &[mass]);
+        let (mb, t3, lp) = b::nova_peak(mass, b::NOVA_PEAK);
+        assert!((got[0] - mb).abs() <= 1e-12, "{got:?} against {mb}");
+        assert!(
+            (got[1] - t3).abs() <= 1e-12 * t3.max(1.0),
+            "{got:?} against {t3}"
+        );
+        assert!((got[2] - lp).abs() <= 1e-12 * lp, "{got:?} against {lp}");
+    }
+    // Absolute: the layer's weight over its area is the ignition pressure.
+    let g = sse_core::quantity::consts::G;
+    let (m, r) = (2.0e30, 5.6e6);
+    let (dm, t) = b::nova_ignition(m, r, 1e16, 2e18);
+    let p = g * m * dm / (4.0 * sse_core::math::PI * r * r * r * r);
+    assert!((p / 2e18 - 1.0).abs() < 1e-12, "{p}");
+    assert!((t - dm / 1e16).abs() < 1e-6 * t);
+    // Livio 1992 at one solar mass: magnitude -8.3, fading three magnitudes in
+    // 51.3 d ((1/1.4)^-2/3 - (1/1.4)^2/3)^1.5, about 15.6 days.
+    let msun = sse_core::sheet::M_SUN;
+    let (mb, t3, _) = b::nova_peak(msun, b::NOVA_PEAK);
+    assert!((mb + 8.3).abs() < 1e-12, "{mb}");
+    assert!((t3 / 86400.0 - 15.610).abs() < 0.001, "{}", t3 / 86400.0);
+    // Heavier white dwarfs flare brighter and fade faster.
+    let (mb2, t32, _) = b::nova_peak(1.3 * msun, b::NOVA_PEAK);
+    assert!(mb2 < mb && t32 < t3);
+}
+
+#[test]
+fn white_dwarf_burning_block_matches_its_sum() {
+    use crate::binary as b;
+    let msun = sse_core::sheet::M_SUN;
+    let yr = sse_core::sheet::YR_JULIAN;
+    for x in [
+        [1.6e30, 1e14],
+        [2.0e30, 1.6e16],
+        [2.4e30, 1e17],
+        [1.9e30, 0.0],
+    ] {
+        let got = run("sse.star.white_dwarf_burning", &x);
+        let (eta, regime) = b::white_dwarf_burning(x[0], x[1], b::WHITE_DWARF_BURNING);
+        assert!((got[0] - eta).abs() <= 1e-12, "{got:?} against {eta}");
+        assert_eq!(got[1], f64::from(regime), "{got:?}");
+    }
+    // Absolute: a 1.0 solar mass white dwarf burns steadily up to 4.5e-7
+    // solar masses a year and from 2.25e-7; at twice the top it keeps half.
+    let rate = |msun_yr: f64| msun_yr * msun / yr;
+    assert_eq!(
+        b::white_dwarf_burning(msun, rate(1e-9), b::WHITE_DWARF_BURNING),
+        (0.0, 0)
+    );
+    assert_eq!(
+        b::white_dwarf_burning(msun, rate(3e-7), b::WHITE_DWARF_BURNING),
+        (1.0, 1)
+    );
+    let (eta, r) = b::white_dwarf_burning(msun, rate(9e-7), b::WHITE_DWARF_BURNING);
+    assert!((eta - 0.5).abs() < 1e-12 && r == 2, "{eta} {r}");
+}
+
+/// BX4: the pair stepper's Eddington mirror is `sse.feed.eddington`'s sum.
+#[test]
+fn eddington_mirror_matches_its_block() {
+    let msun = sse_core::sheet::M_SUN;
+    for x in [[1.4 * msun, 0.1], [10.0 * msun, 0.057], [msun, 0.0]] {
+        let got = run("sse.feed.eddington", &x);
+        let (le, me) = crate::binary::eddington(x[0], x[1]);
+        assert!((got[0] / le - 1.0).abs() <= 1e-12, "{got:?} against {le}");
+        assert!(
+            (got[1] - me).abs() <= 1e-12 * me.abs().max(1.0),
+            "{got:?} against {me}"
+        );
+    }
+    // Absolute: one solar mass shines at most about 1.26e31 W.
+    let (le, _) = crate::binary::eddington(msun, 0.1);
+    assert!((le / 1.257e31 - 1.0).abs() < 0.01, "{le}");
+}
+
+/// BX5: the circularisation mirror is its block's sum.
+#[test]
+fn circularisation_mirror_matches_its_block() {
+    for x in [[0.5, 1e10, 5e9], [0.1, 3e9, 2.1e9], [2.0, 1e11, 4.1e10]] {
+        let got = run("sse.orbit.circularisation_radius", &x);
+        let want = crate::binary::circularisation_radius(x[0], x[1], x[2]);
+        assert!(
+            (got[0] / want - 1.0).abs() <= 1e-12,
+            "{got:?} against {want}"
+        );
+    }
+    // Absolute: L1 halfway between equal stars gives a ring at an eighth of the separation.
+    assert_eq!(crate::binary::circularisation_radius(1.0, 8.0, 4.0), 1.0);
+}
+
+/// BX5: the hot spot mirror is its block's sum.
+#[test]
+fn hot_spot_mirror_matches_its_block() {
+    for x in [[1e14, 1e6], [3e12, 4.5e5], [0.0, 1e6]] {
+        let got = run("sse.feed.hot_spot", &x);
+        assert_eq!(got[0], crate::binary::hot_spot(x[0], x[1]), "{x:?}");
+    }
+    assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
 }
 
 #[test]

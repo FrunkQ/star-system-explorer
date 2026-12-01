@@ -531,6 +531,7 @@ dependencies = [
  "sse-catalogue",
  "sse-core",
  "sse-import-v3",
+ "sse-pack",
 ]
 
 [[package]]
@@ -540,7 +541,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-flow",
  "sse-pack",
+ "sse-physics",
  "sse-reference",
  "sse-time",
 ]
@@ -594,6 +597,7 @@ dependencies = [
  "sse-flow",
  "sse-nebula",
  "sse-pack",
+ "sse-physics",
  "sse-reference",
  "sse-resolve",
 ]
@@ -670,6 +674,7 @@ dependencies = [
  "sse-core",
  "sse-field",
  "sse-flow",
+ "sse-light-door",
  "sse-physics",
  "sse-reference",
 ]
@@ -705,6 +710,8 @@ dependencies = [
  "sse-field",
  "sse-flow",
  "sse-formation",
+ "sse-formula",
+ "sse-gravity",
  "sse-hazard",
  "sse-import-v3",
  "sse-life",
@@ -744,6 +751,7 @@ dependencies = [
  "sse-core",
  "sse-observe",
  "sse-pack",
+ "sse-physics",
  "sse-reference",
  "sse-suite",
  "sse-world",
@@ -758,9 +766,19 @@ dependencies = [
  "sse-atoms",
  "sse-core",
  "sse-flow",
+ "sse-formula",
+ "sse-gravity",
+ "sse-light-door",
  "sse-pack",
  "sse-physics",
  "sse-reference",
+]
+
+[[package]]
+name = "sse-light-door"
+version = "0.1.0"
+dependencies = [
+ "sse-core",
 ]
 
 [[package]]
@@ -794,7 +812,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-light-door",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]
@@ -860,6 +880,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-life",
+ "sse-light-door",
  "sse-pack",
  "sse-physics",
  "sse-sift",
@@ -918,6 +939,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-light",
+ "sse-light-door",
  "sse-nav",
  "sse-physics",
  "sse-reference",
@@ -981,7 +1003,9 @@ dependencies = [
  "sse-climate",
  "sse-core",
  "sse-formation",
+ "sse-light-door",
  "sse-pack",
+ "sse-physics",
  "sse-reference",
 ]
 
@@ -1001,10 +1025,13 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-atoms",
  "sse-chronicle",
  "sse-core",
+ "sse-flow",
  "sse-formation",
  "sse-pack",
+ "sse-physics",
 ]
 
 [[package]]
@@ -1051,6 +1078,7 @@ dependencies = [
  "sse-climate",
  "sse-core",
  "sse-pack",
+ "sse-physics",
  "sse-reference",
  "sse-surface",
 ]

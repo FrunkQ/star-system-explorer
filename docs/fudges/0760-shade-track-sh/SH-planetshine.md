@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| SH-planetshine | `crates/sse-climate/src/shade.rs` (absent) | A moon gets only its star's light: the light its planet reflects onto it and the heat the planet radiates are left out. Io loses 5.3 % of its starlight to Jupiter's shadow and would get back roughly 1 to 2 % of it as Jupiter's reflected light and infrared on its near side (rough, unverified) | Not a shadow: a separate source of light, and the shadow work came first | A planetshine block from the planet's albedo, phase and emitted heat over the moon's orbit (SH3) | Open: loop to close with SH3 |

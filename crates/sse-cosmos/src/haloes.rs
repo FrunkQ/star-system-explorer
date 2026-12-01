@@ -241,7 +241,46 @@ fn stream(s: &str) -> Stream {
     Stream::new(s).expect("valid stream")
 }
 
+/// GZ15 (grand zoom design 6.3 points 6 and 7): a halo's one place at a
+/// time, the same at every level. The catalogue keeps where its matter
+/// started (`start`, the cell's key); the place is where the web's own
+/// Zel'dovich step has carried it by then, the step the web cube takes, and
+/// the drift is that step's velocity.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Place {
+    /// Comoving Mpc, at the time asked.
+    pub position: [f64; 3],
+    /// Where its matter started (the catalogue's `position`), comoving Mpc.
+    pub start: [f64; 3],
+    /// Peculiar velocity, km/s (physical): a H(a) f(a) times the
+    /// displacement, f = d ln D / d ln a.
+    pub velocity_kms: [f64; 3],
+}
+
 impl Haloes<'_> {
+    /// GZ15: where a halo is at scale factor `a`, and how it drifts. One
+    /// Zel'dovich step on the field smoothed where it is still about linear
+    /// (truncated Zel'dovich, as `Web::slice` and the web cube), so a
+    /// galaxy sits in the same place in the cube, the cluster map, the sky
+    /// and the chain of places. Shortcut (fudge F37d): one linear step for
+    /// every halo, with no second-order term and no bound group's own
+    /// orbits inside it.
+    pub fn place(&self, cache: &mut Cache, h: &Halo, a: f64) -> Place {
+        let c = self.cosmo;
+        let d = c.growth(a);
+        let upto = self.web.truncation(d).min(self.web.params.octaves - 1);
+        let x = self.web.displaced(cache, h.position, upto, d);
+        // f = d ln D / d ln a, by a centred step in ln a.
+        let e = 1.0e-3;
+        let f = (m::ln(c.growth(a * m::exp(e))) - m::ln(c.growth(a * m::exp(-e)))) / (2.0 * e);
+        let k = a * c.p.h0 * c.e(a) * f;
+        Place {
+            position: x,
+            start: h.position,
+            velocity_kms: [0, 1, 2].map(|i| k * (x[i] - h.position[i])),
+        }
+    }
+
     /// The octave whose spacing matches the cell (the cell's smoothing scale).
     fn cell_octave(&self) -> u32 {
         let mut j = 0;
@@ -290,6 +329,20 @@ impl Haloes<'_> {
     /// haloes `cell` gives above the floor.
     pub fn cell_above(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
         self.cell_from(idx, bins, floor, false).haloes
+    }
+
+    /// As `cell_above`, with each halo's mergers and bigger neighbour too:
+    /// exactly the haloes `cell` gives above the floor, mergers and
+    /// neighbours included (a neighbour is always bigger, so it is above the
+    /// floor too). For searches that only want big haloes (GZ12's home).
+    pub fn cell_above_full(&self, idx: [i64; 3], bins: &[(f64, f64)], floor: f64) -> Vec<Halo> {
+        let mut haloes = self.cell_from(idx, bins, floor, false).haloes;
+        for h in haloes.iter_mut() {
+            let addr: Address = h.address.parse().expect("a halo address");
+            h.mergers = self.mergers(h, &addr);
+        }
+        self.link_neighbours(&mut haloes);
+        haloes
     }
 
     fn cell_from(&self, idx: [i64; 3], table: &[(f64, f64)], floor: f64, full: bool) -> Cell {
@@ -478,7 +531,9 @@ impl Haloes<'_> {
     /// Each halo's nearest more massive halo within the search radius, with a two-body sketch.
     fn link_neighbours(&self, haloes: &mut [Halo]) {
         let r = self.params.neighbour_mpc;
-        let g_mpc = 4.300_917e-9; // G in Mpc (km/s)^2 / Msun
+        // G in Mpc (km/s)^2 per solar mass, from GM_sun in force and the parsec.
+        let mpc_m = sse_core::sheet::PC * 1.0e6;
+        let g_mpc = gm_sun() / mpc_m / 1.0e6;
         let h0 = self.cosmo.p.h0;
         let snapshot: Vec<(String, f64, [f64; 3])> = haloes
             .iter()
@@ -508,7 +563,7 @@ impl Haloes<'_> {
                 let approach = bound.then(|| {
                     // Radial free fall from rest at d: t = (pi / 2) sqrt(d^3 / (2 G M)).
                     let t_s =
-                        0.5 * m::PI * m::sqrt(d * d * d / (2.0 * g_mpc * mt)) * 3.085_677_581e19;
+                        0.5 * m::PI * m::sqrt(d * d * d / (2.0 * g_mpc * mt)) * (mpc_m / 1.0e3);
                     t_s / YEAR_S / 1.0e9
                 });
                 h.neighbour = Some(Neighbour {
@@ -585,4 +640,17 @@ pub fn half_mass_z(h: &Halo) -> f64 {
         }
     }
     0.5 * (lo + hi)
+}
+
+/// GM_sun in force, m3 s-2: the stack's data sheet inside a kernel call, so an
+/// edit reaches the halo links; the shipped sheet outside one (tests, tools).
+fn gm_sun() -> f64 {
+    static BASE: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    sse_physics::constant("GM_sun").unwrap_or_else(|| {
+        *BASE.get_or_init(|| {
+            sse_reference::Reference::base()
+                .constant("GM_sun")
+                .expect("GM_sun on the shipped sheet")
+        })
+    })
 }

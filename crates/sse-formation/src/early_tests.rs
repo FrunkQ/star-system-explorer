@@ -6,7 +6,7 @@ use crate::scenario::world;
 use std::collections::BTreeMap as Map;
 
 fn sun() -> (Fits, LifeLine) {
-    let f = Fits::new(0.02);
+    let f = Fits::new(crate::hurley::Z_SUN);
     let l = LifeLine::new(&f, 1.0).unwrap();
     (f, l)
 }
@@ -231,4 +231,40 @@ fn the_mantle_sets_what_the_magma_ocean_breathes_out() {
     assert!(v.desiccated);
     assert_eq!(v.outgas[0] + v.outgas[1], 0.0, "{:?}", v.outgas);
     assert!((v.outgas[2] + v.outgas[3] - 1.0).abs() < 1e-12);
+}
+
+/// HF7.0b: the magma ocean shares its water between rock and air by
+/// solubility, and water is conserved. A world whose steam escapes (Venus)
+/// keeps less in its mantle, as a share of its water, than one that keeps
+/// its air (Earth, Mars).
+#[test]
+fn the_mantle_keeps_the_water_its_melt_could_hold() {
+    let (f, l) = sun();
+    let e = early_life(&world(3, 1.0, 1.0, 0.001, 0.0), &f, &l);
+    let v = early_life(&world(2, 0.815, 0.723, 0.001, 0.0), &f, &l);
+    let m = early_life(&world(4, 0.107, 1.524, 0.001, 0.0), &f, &l);
+    let share = |w: &WorldStart| {
+        let total = w.water_fraction * w.mass_earth * M_EARTH_KG;
+        w.mantle_water_kg / total
+    };
+    for (n, w) in [("Earth", &e), ("Venus", &v), ("Mars", &m)] {
+        let total = w.water_fraction * w.mass_earth * M_EARTH_KG;
+        let air = w.surface_water_oceans * EARTH_OCEAN_KG;
+        eprintln!(
+            "{n}: mantle keeps {:.3} of {:.3e} kg ({:.2} oceans), air {:.2} oceans",
+            share(w),
+            total,
+            w.mantle_water_kg / EARTH_OCEAN_KG,
+            w.surface_water_oceans
+        );
+        assert!(w.mantle_water_kg > 0.0, "{n}");
+        if !w.desiccated {
+            // Conserved: the mantle's and the air's water are all of it.
+            assert!(
+                ((w.mantle_water_kg + air) / total - 1.0).abs() < 1e-9,
+                "{n}"
+            );
+        }
+    }
+    assert!(share(&v) < share(&e) && share(&v) < share(&m));
 }

@@ -89,6 +89,8 @@
   "min": { "word": "minutes", "word_one": "minute" },
   "gee": { "word": "g" },
   "degree": { "word": "°", "tight": true },
+  "arcmin": { "tight": true },
+  "arcsec": { "tight": true },
   "tonne": { "symbol": "tonnes", "word": "tonnes", "word_one": "tonne" },
   "percent": { "tight": true }
  },
@@ -104,22 +106,30 @@
     ],
     "*.orbit": [
      { "id": "scientific", "family": "scientific", "rungs": [{ "unit": "km", "words": true }, { "unit": "au", "from": 0.01 }, { "unit": "ly", "from": 0.2 }] },
+     { "id": "light", "family": "scientific", "through": "light", "rungs": [{ "unit": "s" }, { "unit": "min", "from": 1 }, { "unit": "h", "from": 1 }, { "unit": "day", "from": 1 }] },
+     { "id": "host_sky", "family": "scientific", "through": "host_sky", "rungs": [{ "unit": "arcsec" }, { "unit": "arcmin", "from": 1 }, { "unit": "degree", "from": 1 }] },
+     { "id": "host_radii", "family": "scientific", "through": "host_radii", "rungs": [{ "unit": "one" }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "km", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "mi", "words": true }] }
     ],
     "moon.orbit": [
      { "id": "scientific", "family": "scientific", "rungs": [{ "unit": "km", "words": true }, { "unit": "au", "from": 0.05 }] },
+     { "id": "host_radii", "family": "scientific", "through": "host_radii", "rungs": [{ "unit": "one" }] },
+     { "id": "host_sky", "family": "scientific", "through": "host_sky", "rungs": [{ "unit": "arcsec" }, { "unit": "arcmin", "from": 1 }, { "unit": "degree", "from": 1 }] },
+     { "id": "light", "family": "scientific", "through": "light", "rungs": [{ "unit": "s" }, { "unit": "min", "from": 1 }, { "unit": "h", "from": 1 }, { "unit": "day", "from": 1 }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "km", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "mi", "words": true }] }
     ],
     "*.size": [
      { "id": "scientific", "family": "scientific", "rungs": [{ "unit": "m" }, { "unit": "km", "from": 1, "words": true }] },
      { "id": "earth", "family": "scientific", "rungs": [{ "unit": "r_earth" }] },
+     { "id": "sky", "family": "scientific", "through": "seen", "rungs": [{ "unit": "arcsec" }, { "unit": "arcmin", "from": 1 }, { "unit": "degree", "from": 1 }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "m" }, { "unit": "km", "from": 1, "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "ft" }, { "unit": "mi", "from": 1, "words": true }] }
     ],
     "moon.size": [
      { "id": "scientific", "family": "scientific", "rungs": [{ "unit": "m" }, { "unit": "km", "from": 1, "words": true }] },
+     { "id": "sky", "family": "scientific", "through": "seen", "rungs": [{ "unit": "arcsec" }, { "unit": "arcmin", "from": 1 }, { "unit": "degree", "from": 1 }] },
      { "id": "moon", "family": "scientific", "rungs": [{ "unit": "r_moon" }] },
      { "id": "earth", "family": "scientific", "rungs": [{ "unit": "r_earth" }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "m" }, { "unit": "km", "from": 1, "exponent": true }] },
@@ -129,12 +139,14 @@
      { "id": "jupiter", "family": "scientific", "rungs": [{ "unit": "r_jupiter" }] },
      { "id": "earth", "family": "scientific", "rungs": [{ "unit": "r_earth" }] },
      { "id": "km", "family": "scientific", "rungs": [{ "unit": "km", "words": true }] },
+     { "id": "sky", "family": "scientific", "through": "seen", "rungs": [{ "unit": "arcsec" }, { "unit": "arcmin", "from": 1 }, { "unit": "degree", "from": 1 }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "km", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "mi", "words": true }] }
     ],
     "star.size": [
      { "id": "sun", "family": "scientific", "rungs": [{ "unit": "km", "words": true }, { "unit": "r_sun", "from": 0.05 }] },
      { "id": "jupiter", "family": "scientific", "rungs": [{ "unit": "r_jupiter" }] },
+     { "id": "sky", "family": "scientific", "through": "seen", "rungs": [{ "unit": "arcsec" }, { "unit": "arcmin", "from": 1 }, { "unit": "degree", "from": 1 }] },
      { "id": "si", "family": "si", "rungs": [{ "unit": "km", "exponent": true }] },
      { "id": "imperial", "family": "imperial", "rungs": [{ "unit": "mi", "words": true }] }
     ],

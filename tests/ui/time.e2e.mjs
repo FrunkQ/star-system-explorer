@@ -1,12 +1,13 @@
 // U11 in a real browser, against the built shell (scripts/build-shell.sh
 // first). Usage: node tests/ui/time.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// Human-scale time on the ruler: it opens at the campaign's now; Show "A
-// week" zooms to days; stepping forward while at now moves the campaign
+// Human-scale time on the ruler: it opens at the campaign's now, on Explore in human time with "Whole life ›" beside
+// it (top-level 12.1); Show "A week" zooms to days; stepping forward while at now moves the campaign
 // (time passes); the track itself only looks, leaving the campaign where it
 // was; Back to now returns; Make this now moves it; Play advances; the
 // campaign's now survives a reload. On a phone the ruler fits its width.
 // On the Run desk the clock takes the ruler's place (three desks design 7.3): it shows the same now, says what is due
 // (nothing until the kernel's happenings op), and "Jump to a date…" says where it lands before it moves the campaign.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -41,12 +42,18 @@ try {
       await page.goto(base + "#chart");
       await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
-      // Opens at the campaign's now, in deep time.
+      // Opens at the campaign's now. On Explore at a system that is human time, with "Whole life ›" beside it (top-level
+      // design 12.1); Whole life › shows the deep time.
       assert.equal(await linked(), "yes");
       assert.match(await ruler.innerText(), /Now\s*in the campaign/i);
-      assert.match(await readout(), /Gyr/);
+      assert.equal(await readout(), "Year 1, day 1, 00:00");
+      const opened = Number(await ruler.getAttribute("data-span"));
+      assert.ok(Math.abs(opened - 7 * DAY) < 1e-6, `opens on a week, not ${opened} years`);
       const start = await viewing();
       await shot("1-open");
+      await ruler.locator("[data-whole-life]").click();
+      await page.waitForFunction(() => /Gyr/.test(document.querySelector(".area-ruler .ruler .now")?.textContent ?? ""));
+      assert.equal(await ruler.locator("[data-whole-life]").count(), 0, "no Whole life › on the whole life");
 
       // A week on screen: dates and hours.
       await page.getByLabel("Show", { exact: true }).selectOption("week");
@@ -117,6 +124,16 @@ try {
       assert.equal(await ruler.count(), 0, "no ruler on Run");
       const clockDate = () => clock.locator("[data-clock-date]").innerText();
       assert.equal(await clockDate(), before);
+      // On a phone the clock is one row (three desks design section 8): the date, one step and "…" for the rest.
+      const more = clock.locator("[data-clock-more]");
+      assert.equal(await more.isVisible(), vpName === "phone", "… only on a phone");
+      if (vpName === "phone") {
+        assert.deepEqual(await clock.locator("[data-clock-step]").evaluateAll((bs) => bs.filter((b) => b.checkVisibility()).length), 1, "one step chip");
+        assert.ok(!(await clock.locator("[data-clock-jump]").isVisible()), "Jump waits under …");
+        const note = page.locator("[data-kept-note]");
+        if (await note.isVisible()) await note.getByRole("button", { name: "OK" }).click();
+        await more.click();
+      }
       assert.equal(await clock.locator("[data-due-none]").innerText(), "Nothing due");
       await shot("5-run-clock");
 
@@ -133,20 +150,51 @@ try {
       await clock.locator("[data-clock-jump]").click();
       await dialog.locator("[data-jump-n]").fill("2");
       await dialog.locator("[data-jump-unit]").selectOption("week");
-      // The day is exact; the minute may round either way while the clock is years in a double (time scales audit,
-      // finding 3; TP3 moves the clock to whole seconds and this can then match the minute too).
-      const [, day] = before.match(/day (\d+), /);
-      const lands = (await dialog.locator("[data-jump-lands]").innerText()).match(/^Lands on (Year 1, day (\d+), \d\d:\d\d), 14 days from now\. Players' screens follow\.$/);
+      // The day and the minute are exact: the clock counts whole seconds (TP3b; before it, years in a double rounded
+      // the minute either way, time scales audit finding 3).
+      const [, day, hhmm] = before.match(/day (\d+), (\d\d:\d\d)/);
+      const lands = (await dialog.locator("[data-jump-lands]").innerText()).match(/^Lands on (Year 1, day (\d+), (\d\d:\d\d)), 14 days from now\. Players' screens follow\.$/);
       assert.ok(lands, "the dialog says where the jump lands");
       assert.equal(Number(lands[2]), Number(day) + 14);
+      assert.equal(lands[3], hhmm, "a jump of 14 days lands on the same minute");
       const after = lands[1];
       assert.equal(await dialog.locator("[data-jump-passes]").innerText(), "Nothing is marked on the way.");
       await shot("6-jump");
+      const hashBefore = await page.locator("[data-state-hash]").getAttribute("data-state-hash");
       await dialog.locator("[data-jump-go]").click();
       await dialog.waitFor({ state: "hidden" });
       assert.equal(await clockDate(), after);
+      // The kernel is told the campaign's new date (TP3b): a record is written once the clock is still, so the
+      // universe's state moves with it and every view that asks the kernel for now reads the same date.
+      await page.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashBefore, { timeout: 15000 });
       const clockOver = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(clockOver <= 1, `the page overflows by ${clockOver}px on Run`);
+      await page.context().close();
+    }
+    // The time in view moved from outside the ruler (the Sol door opens on today, 42.7 million years before the sample
+    // system's now): the window goes with it, at its span, so the ticks read the days around today.
+    {
+      const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+      page.on("pageerror", (e) => errors.push(e.message));
+      const ruler = page.locator(".area-ruler .ruler");
+      const at = async () => ({
+        from: Number(await ruler.getAttribute("data-from")),
+        to: Number(await ruler.getAttribute("data-to")),
+        viewing: Number(await ruler.locator(".now").getAttribute("data-viewing")),
+      });
+      await page.goto(base);
+      await page.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 120000 });
+      await page.locator('[data-door="sol"]').click();
+      await page.locator('.area-chart .body[aria-label^="Jupiter,"]').first().waitFor({ timeout: 120000 });
+      // Sol's time in view is today, the Sun's age (4.5673 Gyr); the sample system's was 4.61 Gyr.
+      await page.waitForFunction(() => Math.abs(Number(document.querySelector(".area-ruler .ruler .now")?.getAttribute("data-viewing")) - 4.5673e9) < 1e6, null, { timeout: 60000 });
+      const w = await at();
+      assert.ok(w.to - w.from < 30 * DAY, `Explore at Sol opens on human time, not ${w.to - w.from} years`);
+      assert.ok(w.from <= w.viewing && w.viewing <= w.to, `the window ${w.from}..${w.to} holds the time in view ${w.viewing}`);
+      assert.equal(await ruler.locator(".present").count(), 1, "the marker of the time in view is on the ruler");
+      const ticks = (await ruler.locator(".tl").allTextContents()).join(" | ");
+      assert.doesNotMatch(ticks, /\d{5,}/, `the ticks read the days around today, not the sample system's year: ${ticks}`);
+      if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/desk-7-sol-door.png` }));
       await page.context().close();
     }
     assert.deepEqual(errors, []);

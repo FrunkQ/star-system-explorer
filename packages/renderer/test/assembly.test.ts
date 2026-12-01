@@ -1,0 +1,109 @@
+// A station built piece by piece (HC2): the ISS in Sol today on any day is every element there that day at its latest
+// place; on every day it changed, every piece finds its part and its port, no two pieces share a port, and nothing
+// floats free of what carries it.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { assemblyAt, assemblySteps, heldBuilds, type Assembly } from "../src/assembly.ts";
+import { frameOf, placeBuild } from "../src/ship-build.ts";
+import { bundlePack, type PartsPalette } from "../../ui-contract/src/index.ts";
+
+const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
+const BASE = json("../../../packs/base-parts/pack.json").provides.other.palette as PartsPalette;
+const HIST = json("../../../store-packs/sol-today/builds/parts.json").parts;
+const ISS = json("../../../store-packs/sol-today/builds/iss.json") as Assembly;
+const PALETTE: PartsPalette = { ...BASE, parts: [...BASE.parts, ...HIST] };
+
+test("the ISS grows: Zarya alone, then Unity, then the truss, then the modules; pieces move and leave on their days", () => {
+  const keys = (d: string) => assemblyAt(ISS, d).present;
+  assert.deepEqual(keys("1998-11-25").sort(), ["zarya", "zarya-wing-l", "zarya-wing-r"]);
+  assert.ok(keys("1998-12-06").includes("unity"));
+  assert.ok(!keys("2001-02-09").includes("destiny") && keys("2001-02-10").includes("destiny"));
+  // Harmony on Unity's port side for three weeks, then in front of Destiny.
+  const h = (d: string) => assemblyAt(ISS, d).build.parts.find((b) => b.key === "harmony");
+  assert.equal(h("2007-11-01")!.on, "unity");
+  assert.equal(h("2007-11-14")!.on, "destiny");
+  // Pirs left on 26 Jul 2021; Nauka took its port three days later.
+  assert.ok(keys("2021-07-25").includes("pirs") && !keys("2021-07-26").includes("pirs"));
+  assert.ok(keys("2021-07-29").includes("nauka"));
+});
+
+test("on every day the ISS changed, every piece finds its part and its port and none shares a port", () => {
+  const days = [...new Set(assemblySteps(ISS).map((s) => s.day))];
+  assert.ok(days.length > 30, `${days.length}`);
+  for (const d of days) {
+    const { build, notes } = assemblyAt(ISS, d);
+    assert.deepEqual(notes, [], d);
+    const { placed, notes: n2 } = placeBuild(build, PALETTE);
+    assert.deepEqual(n2, [], d);
+    assert.equal(placed.length, build.parts.length, d);
+    const ports = new Set<string>();
+    const ends = new Set<string>();
+    for (const b of build.parts) {
+      if (b.place === "port") {
+        const k = `${b.on}:${b.point}`;
+        assert.ok(!ports.has(k), `${d}: two pieces at ${k}`);
+        ports.add(k);
+      }
+      if (b.place === "front" || b.place === "behind") {
+        const k = `${b.on}:${b.place}`;
+        assert.ok(!ends.has(k), `${d}: two pieces ${b.place} ${b.on}`);
+        ends.add(k);
+      }
+    }
+  }
+});
+
+test("today's ISS has the shape of the real one: the truss about 100 m across, the modules along x, the arrays at its ends", () => {
+  const { build } = assemblyAt(ISS, "2024-01-01");
+  const { placed } = placeBuild(build, PALETTE);
+  const at = Object.fromEntries(placed.map((q) => [q.key, frameOf(q).c]));
+  const ys = placed.map((q) => frameOf(q).c[1]);
+  assert.ok(Math.max(...ys) - Math.min(...ys) > 90 && Math.max(...ys) - Math.min(...ys) < 110, `${Math.min(...ys)}..${Math.max(...ys)}`);
+  // Zvezda aft, Zarya, Unity, Destiny, Harmony forward.
+  const xs = ["zvezda", "zarya", "unity", "destiny", "harmony"].map((k) => at[k]![0]);
+  assert.deepEqual([...xs].sort((a, b) => a - b), xs);
+  // Columbus to starboard (+y), Kibo to port (-y), the truss above Destiny, Nauka below Zvezda.
+  assert.ok(at.columbus![1] > 0 && at["jem-pm"]![1] < 0 && at.s0![2] > 0 && at.nauka![2] < 0);
+});
+
+test("a pack in the stack hands its parts and assemblies to the builder", () => {
+  const pack = { format: "sse.pack/1", provides: { other: { files: { builds: "builds/" }, builds: { parts: "builds/parts.json", assemblies: ["builds/iss.json"] } } } };
+  const files: Record<string, unknown> = { "builds/parts.json": { parts: HIST }, "builds/iss.json": ISS };
+  const bundled = bundlePack(pack, (p: string) => (files[p] ?? null) as never, () => Object.keys(files));
+  assert.deepEqual(bundled.problems, []);
+  const got = heldBuilds([bundled.pack]);
+  assert.equal(got.parts.length, HIST.length);
+  assert.equal(got.assemblies[0]?.id, "iss");
+});
+
+test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {
+  const { buildTotals } = await import("../src/ship-build.ts");
+  const { build } = assemblyAt(ISS, "2025-01-01");
+  const { placed } = placeBuild(build, PALETTE);
+  const t = buildTotals(build, placed, {}, BASE.mass_by_kind ?? []);
+  assert.deepEqual(t.unmassed, []);
+  // The elements as launched add to about 300 t; the real station is about 420 t with the racks and supplies carried
+  // up since, and its visiting craft, none of which is here yet.
+  assert.ok(t.dry_t > 280 && t.dry_t < 340, `${t.dry_t}`);
+  // Arrays are inside the truss that carried them up.
+  assert.match(t.mass_from["s6-wing-a"]!, /inside S6 truss/);
+});
+
+test("the robot arms: Canadarm2 on Destiny from 2001, on the truss's base from 2002 and bent over it; Kibo's and Nauka's stowed", () => {
+  const at = (d: string) => {
+    const { build } = assemblyAt(ISS, d);
+    const { placed } = placeBuild(build, PALETTE);
+    return (k: string) => placed.find((q) => q.key === k);
+  };
+  const y01 = at("2001-05-01");
+  assert.equal(y01("arm-a")!.built.on, "destiny");
+  const now = at("2025-01-01");
+  assert.equal(now("arm-a")!.built.on, "s0");
+  // The first boom stands up off the truss; the second turns off at the elbow, level, at the first one's top.
+  const s0 = frameOf(now("s0")!).c, a = frameOf(now("arm-a")!).c, b = frameOf(now("arm-b")!).c;
+  assert.ok(a[2] > s0[2] + 3, `${a} ${s0}`);
+  assert.ok(Math.abs(b[2] - (a[2] + 3.8)) < 0.6 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 3, `${a} ${b}`);
+  for (const k of ["jemrms", "era", "dextre"]) assert.ok(now(k), k);
+  assert.ok(!at("2008-03-01")("dextre") && at("2008-03-20")("dextre"));
+});

@@ -9,11 +9,14 @@ pub mod birth;
 pub mod cosmology;
 pub mod envelope;
 pub mod epochs;
+pub mod event_tree;
 pub mod events;
 pub mod feed;
 pub mod galaxy;
+pub mod galaxy_events;
 pub mod glow_mix;
 pub mod haloes;
+pub mod home;
 pub mod infall;
 pub mod ledger;
 pub mod model;
@@ -24,6 +27,7 @@ pub mod remains;
 pub mod rings;
 pub mod scenario;
 pub mod sky;
+pub mod slot;
 pub mod star_tree;
 pub mod stars;
 pub mod structure;
@@ -163,6 +167,8 @@ mod gh3_tests;
 mod gh4_tests;
 #[cfg(test)]
 mod gz0_tests;
+#[cfg(test)]
+mod gz12_tests;
 #[cfg(test)]
 mod web_light_tests;
 #[cfg(test)]

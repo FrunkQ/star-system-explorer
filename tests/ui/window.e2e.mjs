@@ -4,6 +4,7 @@
 // the star is a blinding disc, some planets are points of light, and the
 // table lists only what is seen. The telescope looking at a giant resolves
 // its lit disc; the GM can list what the eyes miss. Night chart and phone too.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -107,7 +108,7 @@ try {
       await sb.locator("[data-sky-canvas]").click({ position: { x: spot[0] * box.width, y: spot[1] * box.height } });
       await gm.waitForSelector("[data-sky-picked]", { timeout: 5000 });
       assert.match(await sb.locator("[data-sky-picked]").innerText(), /^Picked: a star of magnitude/);
-      await view(gm, "Band", "Infrared");
+      await view(gm, "Lens", "Infrared");
       await gm.waitForSelector("[data-sky-beyond=on][data-sky-band=Ks]", { timeout: 5000 });
       await gm.waitForFunction(() => /shown in Ks; brightest in Ks:/.test(document.querySelector("[data-sky-words]")?.textContent ?? ""), null, { timeout: 5000 });
       await shot(gm, "y5-sky-infrared");

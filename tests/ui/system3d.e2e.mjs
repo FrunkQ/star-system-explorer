@@ -5,6 +5,7 @@
 // opening its moons hands the camera to Vault's frame; zooming out hands back.
 // A players' 3D screen draws too. With WebGL turned off, the same views fall
 // back to Canvas 2D. (The pixel-stability proof is packages/renderer/test.)
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { view as pick } from "./nav.mjs";
@@ -78,19 +79,27 @@ try {
         await gm.waitForFunction(() => /^(gpu-high|gpu-basic|gpu-ultra)\|\d+\|/.test(document.querySelector("[aria-roledescription='3D chart'] canvas.gpu")?.getAttribute("data-quality") ?? ""), null, { timeout: 30000 });
         const live = view.locator("[data-star-live]");
         await live.waitFor({ timeout: 30000 });
+        // CLK1: everything moves on the campaign's clock. Stopped, the star stands still and the note says so; played
+        // (a day a second), it turns on its own spin, and stopped again it holds.
         const turn0 = await live.getAttribute("data-star-turn");
+        assert.match(await view.locator("[data-clock-rate]").innerText(), /clock is stopped, so the picture is still/);
+        await gm.waitForTimeout(600);
+        assert.equal(await live.getAttribute("data-star-turn"), turn0, "a stopped clock is a still picture");
+        await gm.getByRole("button", { name: "Play", exact: true }).click();
         await gm.waitForFunction((t) => document.querySelector("[data-star-live]")?.getAttribute("data-star-turn") !== t, turn0, { timeout: 10000 });
+        assert.match(await view.locator("[data-clock-rate]").innerText(), /on the campaign's clock, a day a second/);
+        await gm.getByRole("button", { name: "Pause", exact: true }).click();
         // SG1 to SG3: the star's glow is the eye's glare, said beside the view, and its flares and ejections are named.
         assert.match(await live.innerText(), /glare/, "the glow says what it is");
         assert.match(await live.innerText(), /flare/, "the flares are named");
         await shot(gm, `sg-true-star-${mode}`);
         // Bands through True (rule 12, one set of controls): X-ray draws the corona, Infrared each body's own heat.
         for (const [b, id] of [["X-ray", "xray"], ["Infrared", "infrared"]]) {
-          await pick(gm, "Band", b);
+          await pick(gm, "Lens", b);
           await gm.waitForFunction((x) => document.querySelector("[aria-roledescription='3D chart'] [data-true-band]")?.getAttribute("data-true-band") === x, id, { timeout: 20000 });
         }
         await shot(gm, `v10d-gm-true-infrared-${mode}`);
-        await pick(gm, "Band", "Visible");
+        await pick(gm, "Lens", "Visible");
         await gm.waitForFunction(() => !document.querySelector("[aria-roledescription='3D chart'] [data-true-band]"));
       }
       await shot(gm, `v10a-gm-true-${mode}`);

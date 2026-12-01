@@ -1,13 +1,12 @@
-// O1 (UI side) in a real browser, against the built shell
+// O1 (UI side) and LN1 (one lens) in a real browser, against the built shell
 // (scripts/build-shell.sh first). Usage:
 //   node tests/ui/light.e2e.mjs [chromium firefox webkit] [--screens <dir>]
-// The Light control starts on the chart's own colours. Every recipe, once
-// chosen, shows a legend chip with its honesty label and a legend saying what
-// its colours mean; stubbed spectra are marked as stubbed. The star's colour
-// under Eye is the one Node computes for the same derived scene. Switching
-// recipe never changes the state hash. The band is chosen once, in the view
-// controls' Band; the panel lists that band's recipes. Players get the same
-// control (every band, as they have no view controls yet).
+// The chart opens on its own colours. The one Lens control in the view controls chooses how marks are painted:
+// pressing a band picks its first lens, pressing the lit band again steps to the next (LN1). Every lens that paints
+// shows a legend chip with its honesty label and a legend saying what its colours mean; stubbed spectra are marked as
+// stubbed. The star's colour under Eye is the one Node computes for the same derived scene. Choosing a lens never
+// changes the state hash. The lens is kept for the device. Players get the same Lens control.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { view } from "./nav.mjs";
@@ -16,7 +15,8 @@ import { createRequire } from "node:module";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat } from "../../packages/ui-contract/src/seat.ts";
 import { deriveScene } from "../../packages/ui-contract/src/derivation.ts";
-import { describeLight, litFromSystem, paint, recipeBand } from "../../packages/ui-contract/src/light.ts";
+import { describeLight, litFromSystem, paint } from "../../packages/ui-contract/src/light.ts";
+import { lensBand, lensRecipe, viewLenses } from "../../packages/ui-contract/src/view-lens.ts";
 import { VIEW_BAND_WORDS } from "../../packages/ui-contract/src/view-controls.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
@@ -33,7 +33,9 @@ await new Promise((r) => setTimeout(r, 400));
 const shot = async (page, n) => {
   if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
 };
-const recipes = doc("packages/shell/src/documents/light.recipes.json").recipes;
+// The lenses that paint a mark: every one of the one list with light of its own (not a composite of whole bands).
+const lenses = viewLenses().filter((l) => lensRecipe(l) && !l.layers.some((x) => "view" in x.source));
+const recipes = lenses.map((l) => ({ ...lensRecipe(l), band: lensBand(l) }));
 const STAR = "u:kestrel/sys:1/body:0";
 
 // What Node paints for the GM's opening scene under each recipe.
@@ -62,13 +64,48 @@ try {
     await gm.waitForTimeout(1200);
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const control = gm.locator(".ruler-side .light");
+    const vc = gm.locator("[data-view-controls]").first();
     const starMark = () => gm.locator(`.area-chart .body[data-address="${STAR}"] [data-mark]`).first().getAttribute("data-mark");
-    assert.equal(await control.getAttribute("data-light"), "symbols", "opens on the chart's own colours");
+    assert.equal(await vc.getAttribute("data-view-lens"), "symbols", "opens on the chart's own colours");
+    assert.equal(await control.count(), 0, "the chart's own colours need no legend chip");
+    assert.equal(await gm.locator(".ruler-side").getByRole("button", { name: /^Light:/ }).count(), 0, "no second chooser: the Light control is gone");
     const before = await starMark();
     const h0 = await hash();
-
+    // A press on a band, pressed again until the lens is the one asked for (LN1: the lit band steps through its lenses).
+    const lens = async (r) => {
+      for (let i = 0; i < 8 && (await vc.getAttribute("data-view-lens")) !== r.id; i++) {
+        await view(gm, "Lens", VIEW_BAND_WORDS[r.band]);
+        await gm.waitForTimeout(60);
+      }
+      assert.equal(await vc.getAttribute("data-view-lens"), r.id, `${r.id}: reached by pressing ${r.band}`);
+    };
+    const panel = gm.getByRole("group", { name: "What the colours mean" });
+    for (const r of recipes) {
+      await lens(r);
+      assert.equal(await vc.getAttribute("data-band"), r.band);
+      await control.waitFor();
+      assert.equal(await control.getAttribute("data-light"), r.id);
+      const chip = control.locator("[data-legend-chip]");
+      assert.match(await chip.innerText(), /colour/i, `${r.id}: the chip says what kind of colour`);
+      assert.match(await chip.innerText(), /stubbed spectra/i, `${r.id}: stubbed spectra are marked`);
+      await control.getByRole("button", { name: /^Colours:/ }).click();
+      assert.ok((await panel.innerText()).includes(r.legend.slice(0, 30)), `${r.id}: legend shown`);
+      await gm.keyboard.press("Escape");
+      await panel.waitFor({ state: "detached" });
+      const want = expected[r.id];
+      await gm.waitForFunction(
+        ([a, w]) => {
+          const m = document.querySelector(`.area-chart .body[data-address="${a}"] [data-mark]`)?.getAttribute("data-mark") ?? "";
+          return w ? m.includes(w) : !m.includes("#");
+        },
+        [STAR, want],
+        { timeout: 5000 },
+      );
+      assert.equal(await hash(), h0, `${r.id}: the state hash does not move`);
+      if (r.id === "eye" || r.id === "mid-ir") await shot(gm, `o1-gm-${r.id}`);
+    }
     // Both corner panels open above their own button and close on ×, a press elsewhere and Escape (Alex, 23 Nov).
-    for (const [cls, name, button] of [["light", "Light", /Light:/], ["sound", "Sound", /Sound/]]) {
+    for (const [cls, name, button] of [["light", "What the colours mean", /^Colours:/], ["sound", "Sound", /Sound/]]) {
       const c = gm.locator(`.ruler-side .${cls}`);
       const toggle = c.getByRole("button", { name: button });
       const group = gm.getByRole("group", { name });
@@ -88,68 +125,40 @@ try {
       await group.waitFor({ state: "detached" });
     }
     assert.equal(await hash(), h0, "opening and closing the panels changes nothing");
-    const panel = gm.getByRole("group", { name: "Light" });
-    const openLight = async () => (await panel.count()) || (await control.getByRole("button", { name: /Light:/ }).click());
-    // Band (one set of controls, Alex 23 Nov): the view controls choose it; the panel only offers that band's recipes.
-    await openLight();
-    assert.equal(await panel.getByRole("radio", { name: /Radio/ }).count(), 0, "Visible: no radio recipe on offer");
-    for (const r of recipes) {
-      const b = recipeBand(r);
-      if ((await gm.locator("[data-view-controls]").getAttribute("data-band")) !== b) {
-        await view(gm, "Band", VIEW_BAND_WORDS[b]);
-        await gm.waitForFunction((w) => document.querySelector("[data-view-controls]")?.getAttribute("data-band") === w, b);
-        // A new band starts on its first recipe; the panel lists its own band.
-        await openLight();
-        assert.match(await panel.locator("legend").textContent(), new RegExp(`^${VIEW_BAND_WORDS[b]}`));
-      }
-      await openLight();
-      await panel.getByRole("radio", { name: new RegExp(`^${r.name.replace(/[()]/g, "\\$&")}`) }).check();
-      assert.equal(await control.getAttribute("data-light"), r.id);
-      const chip = control.locator("[data-legend-chip]");
-      assert.match(await chip.innerText(), /colour/i, `${r.id}: the chip says what kind of colour`);
-      assert.match(await chip.innerText(), /stubbed spectra/i, `${r.id}: stubbed spectra are marked`);
-      assert.ok((await panel.getByLabel("What the colours mean").innerText()).includes(r.legend.slice(0, 30)), `${r.id}: legend shown`);
-      const want = expected[r.id];
-      await gm.waitForFunction(
-        ([a, w]) => {
-          const m = document.querySelector(`.area-chart .body[data-address="${a}"] [data-mark]`)?.getAttribute("data-mark") ?? "";
-          return w ? m.includes(w) : !m.includes("#");
-        },
-        [STAR, want],
-        { timeout: 5000 },
-      );
-      assert.equal(await hash(), h0, `${r.id}: the state hash does not move`);
-      if (r.id === "eye" || r.id === "mid-ir") await shot(gm, `o1-gm-${r.id}`);
-    }
     // Why per body.
+    await control.getByRole("button", { name: /^Colours:/ }).click();
     await panel.getByRole("button", { name: "Why is Tarn this colour?" }).click();
     assert.match(await panel.locator(".why").innerText(), /Stubbed/);
-    await view(gm, "Band", "Visible");
-    await openLight();
-    await panel.getByRole("radio", { name: /Chart colours/ }).check();
+    await gm.keyboard.press("Escape");
+    // Back round Visible to the chart's own colours: the symbology exactly, and no chip.
+    await lens({ id: "symbols", band: "visible" });
     assert.equal(await starMark(), before, "back to the symbology exactly");
-    assert.equal(await control.locator("[data-legend-chip]").count(), 0);
+    assert.equal(await control.count(), 0);
 
     // Kept on this device across a reload.
-    await panel.getByRole("radio", { name: /^Eye/ }).check();
+    await lens({ id: "eye", band: "visible" });
     await gm.reload();
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+    assert.equal(await vc.getAttribute("data-view-lens"), "eye");
     assert.equal(await control.getAttribute("data-light"), "eye");
 
-    // Players: the same control, light only from what their view gives.
+    // Players: the same Lens control, light only from what their view gives; the device's one lens (Eye, kept above).
     const pl = await ctx.newPage();
     pl.on("pageerror", (e) => errors.push(`players: ${e.message}`));
     await pl.goto(`${base}players.html`);
-    const pc = pl.locator(".soundbar .light");
-    await pc.waitFor({ timeout: 20000 });
-    await pc.getByRole("button", { name: /Light:/ }).click();
-    await pl.getByRole("group", { name: "Light" }).getByRole("radio", { name: /Thermal infrared/ }).check();
-    assert.equal(await pc.getAttribute("data-honesty"), "mapped");
+    const plens = pl.locator(".soundbar [data-players-lens]");
+    await plens.waitFor({ timeout: 20000 });
+    assert.equal(await plens.getAttribute("data-players-lens"), "eye", "one lens per device");
+    await plens.getByRole("button", { name: /^Lens:/ }).click();
+    await pl.getByRole("group", { name: "Lens", exact: true }).last().getByRole("button", { name: "Infrared", exact: true }).click();
+    // Infrared comes back on the lens last used there on this device (Near infrared, from the GM's walk above).
+    await pl.waitForFunction(() => document.querySelector("[data-players-lens]")?.getAttribute("data-players-lens") === "near-ir");
+    assert.equal(await pl.locator(".soundbar .light").getAttribute("data-honesty"), "mapped");
     await pl.waitForTimeout(300);
     await shot(pl, "o1-players-thermal");
     assert.deepEqual(errors, []);
     await browser.close();
-    console.log(`PASS ${name}: ${recipes.length} recipes each show a legend and honesty label; star colour equals Node's; state hash unmoved; players have the control`);
+    console.log(`PASS ${name}: ${recipes.length} lenses reached through the one Lens control (press again to step), each with a legend and honesty label; star colour equals Node's; state hash unmoved; kept for the device; players have the same control`);
   }
 } finally {
   server.kill();

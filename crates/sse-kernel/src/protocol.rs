@@ -583,6 +583,14 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         lon: Option<f64>,
+        /// `want: "patch"`: half the patch's width, km, round `lat`, `lon`.
+        #[serde(default)]
+        #[ts(optional)]
+        half_km: Option<f64>,
+        /// `want: "flow"`: the span of days from `day` the table covers (0 to 60).
+        #[serde(default)]
+        #[ts(optional)]
+        span_days: Option<f64>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
         pins: Option<Vec<serde_json::Value>>,
@@ -608,6 +616,44 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
         bodies: Option<Vec<serde_json::Value>>,
+    },
+    /// ER11a: bake a table for the renderer (`sse.table/1`, edits-reach
+    /// design section 11) from the physics in force: `table` is its id
+    /// (`"sse.light.disc"`), `subject` what it is baked for, and `tier` the
+    /// renderer's quality tier, which picks its size. Kept by id, subject,
+    /// size and physics hash. An unknown id lists the known ones. With
+    /// `values: false` the numbers are left out (the hash still names them).
+    Bake {
+        table: String,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        subject: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        tier: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        values: Option<bool>,
+    },
+    /// Light near a mass (XO2, XO3; exotic objects design 3.5): for each body
+    /// and its far viewer, which bender applies, the sizes from the gravity
+    /// blocks, the bend table's hash and layout, the feed (what falls onto
+    /// it, through which flow, where its disc ends), the disc traced point
+    /// by point as that viewer sees it, its light by band, and the viewer's
+    /// clock rate and tide. Each of `bodies` is `sse_light::paths::PathsAsk`;
+    /// `fixture: "black-holes"` reads design 3.4's three (a 10 Sun hole fed
+    /// by a companion, a quasar, a starved galactic centre). `table: true`
+    /// adds the bend table itself (fetch it once, keyed by its hash).
+    ReadLightPaths {
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        bodies: Option<Vec<serde_json::Value>>,
+        #[serde(default)]
+        #[ts(optional)]
+        table: Option<bool>,
     },
     /// Sensing (O9): for each target (light given as `conditions` or a ready
     /// `light`, distance, dust as A_V, bright neighbours with their sky
@@ -661,6 +707,103 @@ pub enum Request {
     ReadBows {
         #[ts(type = "unknown[]")]
         items: Vec<serde_json::Value>,
+    },
+    /// A pair of stars aged together (BX1): `node` is a star `{node: "star",
+    /// address, mass_msun}` or a pair `{node: "pair", a, b, separation_au,
+    /// eccentricity}` of nodes; the answer is its dated line from birth to
+    /// `to_myr` (each star's phase, mass, radius and lobe fill; the orbit; the
+    /// transfer; common envelopes, mergers, strippings, supernovae; what each
+    /// planet in `planets` `{address, host, semi_major_axis_au}` ends up doing).
+    AgePair {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown[]")]
+        planets: Option<Vec<serde_json::Value>>,
+        /// BX2: keys where on the orbit a death falls and its kick ("sse4" if left out).
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
+    /// BX4: the novae of a pair between two of its ages (Myr since its
+    /// birth): `node`, `z` and `seed` as for `age_pair`, aged to `to_myr`;
+    /// the answer is every span of novae with its recurrence and peak
+    /// (absolute magnitude, light, days to fade three magnitudes), the first
+    /// `limit` novae dated (100 if left out) and how many go off in all.
+    ReadNovae {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u32>,
+    },
+    /// BX5: the flow between the stars of a pair at one of its ages (Myr
+    /// since its birth): `node`, `z` and `seed` as for `age_pair`. For each
+    /// pair in the tree, its lobe fills and inner Lagrange point; where one
+    /// star is passing gas, the stream's path from L1, where it would settle
+    /// into a ring, the disc (or the fed star's surface) it strikes, the hot
+    /// spot there, and what the fed star does with the gas (BX4).
+    PairFlow {
+        #[ts(type = "unknown")]
+        node: serde_json::Value,
+        age_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
+    /// B3a: a white dwarf's surface at its ages (Myr from the star's birth):
+    /// the star's birth `mass_msun`, `z` (the kernel's default when left out),
+    /// its `address` (its draws are keyed by it) and an optional `belt`
+    /// `{mass_me, onset_myr?}` scattered onto it. The answer is
+    /// `sse_time::white_dwarf::WhiteDwarfRead`: its hydrogen layer and
+    /// lineage, then per age the gas on top, the traces (rubble, dredged
+    /// carbon, mixed hydrogen), the pressure and density where the light
+    /// leaves and the class read off those facts.
+    ReadWhiteDwarf {
+        mass_msun: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        ages_myr: Vec<f64>,
+        address: String,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        belt: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+    },
+    /// B3c: a neutron star's spin and field at its ages (Myr from the star's
+    /// birth): the star's birth `mass_msun`, `z`, its `address` (its birth spin
+    /// and field are drawn keyed by it) and `seed`. The answer is
+    /// `sse_time::neutron_star::NeutronStarRead`: radius, moment of inertia,
+    /// birth period and field, then per age P, Pdot, spin-down power,
+    /// characteristic age, light cylinder and whether it is still a radio pulsar.
+    ReadNeutronStar {
+        mass_msun: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        z: Option<f64>,
+        ages_myr: Vec<f64>,
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
     },
     /// Phase tables per kind of particle (K-e): each of `items` is
     /// `sse_light::scatter::Particle` `{id, radius_m, wavelength_m, n and k
@@ -776,19 +919,25 @@ pub enum Request {
     /// activity level, cycle, spots and coronal X-rays, the state at `at_s`
     /// (default: the star's age), and, with `window`, its flares and mass
     /// ejections as keyed events, each ejection hitting or missing the
-    /// star's `targets` by geometry.
+    /// star's `targets` by geometry. With `prominences` ({from_s, to_s}),
+    /// each star's field and corona and the prominences alive in that window
+    /// (SG6): cool gas held in its loops, or slung round a fast spinner.
     ReadActivity {
         #[ts(type = "unknown[]")]
         stars: Vec<serde_json::Value>,
         #[serde(default)]
         #[ts(optional)]
         seed: Option<String>,
+        /// A date in seconds: a whole number is read exactly (TP1).
         #[serde(default)]
-        #[ts(optional)]
-        at_s: Option<f64>,
+        #[ts(optional, type = "number")]
+        at_s: Option<sse_core::time::Seconds>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         window: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        prominences: Option<serde_json::Value>,
     },
     /// What stops the wind at each body (MF6 part 1): for each of `bodies`
     /// (radius, dipole moment, air, the star's wind there, the host for a
@@ -861,6 +1010,38 @@ pub enum Request {
         #[ts(optional)]
         r_au: Option<f64>,
     },
+    /// VP-R3: one ring, whole (sse-small ring.rs): its zones, the marks its
+    /// moons leave (edges, gaps, density-wave trains), optical depth across
+    /// it and its grains' colour from what they are made of. Give `ask`
+    /// (sse-small `RingAsk` {key, variant, host {mass_kg, radius_m, j2?,
+    /// flattening?, rotation_period_s?}, sculptors [{id, name, a_m,
+    /// mass_kg}], ring {inner_m, outer_m, mass_kg?, makeup?, grain_radius_m?,
+    /// contaminant?, zones [{name?, inner_m, outer_m, tau?, tau_range?,
+    /// albedo?, share?, makeup?, contaminant?, contaminant_grain_m?,
+    /// source?}]}, samples?, window?}); or `system` and `cloud` for a ring
+    /// formation made (the kernel builds the ask from the run). `variant` 0
+    /// is the generator's pick; others are other plausible rings from the
+    /// same inputs. Nothing is stored.
+    RingStructure {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        cloud: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ask: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        variant: Option<u64>,
+        #[serde(default)]
+        #[ts(optional)]
+        samples: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        window: Option<[f64; 2]>,
+    },
     /// SB2: a small body a GM adds by hand (the Add list), made of the
     /// system's own nearest cloud: `kind` asteroid, comet-nucleus,
     /// contact-binary or binary-pair, a `diameter_km` or `mass_kg`, at
@@ -879,6 +1060,58 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         e: Option<f64>,
+        /// RW16a, the small-body designer's pins (each optional; left out,
+        /// the field decides): `pair` single, contact or separated; `makeup`
+        /// mass shares of metal, rock, carbon and ice; `structure`
+        /// rubble-pile, monolith or relaxed; one turn in `spin_hours`;
+        /// `battered` 0 to 1 within its structure's relief range; a pair's
+        /// `size_ratio`. A pin is never refused: the answer's `takes` says
+        /// what an implausible one would need. In a system with no
+        /// formation record the body is made of a designed field.
+        #[serde(default)]
+        #[ts(optional)]
+        pair: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        makeup: Option<Vec<f64>>,
+        #[serde(default)]
+        #[ts(optional)]
+        structure: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        spin_hours: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        battered: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        size_ratio: Option<f64>,
+    },
+    /// RW16a: the shape of any body below the size at which it pulls itself
+    /// round (a small moon, an imported or catalogued asteroid), from its
+    /// address, so it is the same lump on every device and in every view.
+    /// Give what is known: `diameter_km`, `mass_kg` (with both, the makeup
+    /// follows the bulk density), an `ice` share, `spin_hours`, `a_au`. The
+    /// answer is the body as `make_small_body` makes it (single, never a
+    /// pair) with `round` and `round_km`. Needs no formation record.
+    SmallShape {
+        system: String,
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        diameter_km: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        mass_kg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        ice: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        spin_hours: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        a_au: Option<f64>,
     },
     /// Natural resource inventory (TG11, MP8b): for each world of `system`
     /// (or `body`), the kilograms of each resource kind in `kinds` (pack
@@ -1877,6 +2110,104 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV1: a planned flight-log piece (a course whose `course` is a voyage
+    /// leg: `from`, `to`, `course`, `wait_days`) solved into the pieces that
+    /// place the ship at any second of it: the wait in the planner's parking
+    /// orbit, then a coast with its own elements, a torch flight or a
+    /// spiral, each ending on the world it meets (checked in metres). Writes
+    /// nothing: the screens write the pieces with `log_flight`, so the plan's
+    /// numbers are kept and never solved again. With a NAV `fixture`, an
+    /// inline `nav` system or a universe `system`; `accel_g` is the ship's
+    /// own thrust for a torch flight (absent: the least that crosses in time).
+    SolveFlight {
+        #[ts(type = "unknown")]
+        piece: serde_json::Value,
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV3: a construct's track for drawing, read at `at_s` (the date the
+    /// screen shows): each travelling piece as points, in ink behind the date
+    /// and pencil ahead, stretches with words only as "not recorded" joins,
+    /// marks (burns, flybys, turnover, stops) with their places, and ticks at
+    /// even steps of time. By default the voyage under way (or the last) and
+    /// the one before, with the plan ahead; `from_s` and `to_s`, or `all`,
+    /// widen it. The construct's log on the record, or one held with
+    /// `hold_flights`. Writes nothing.
+    FlightTrack {
+        construct: String,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        from_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        to_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        all: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV3: every ship in a system at `at_s` (ship flight design section 7):
+    /// each construct with a flight log on the record, and each log held
+    /// with `hold_flights`, placed by one closed-form read of its log. A read
+    /// only: nothing about a ship depends on whether it was asked for. With
+    /// `audience` (absent: the GM), players get the constructs their scene
+    /// of the system shows, and held logs marked public.
+    ShipsAt {
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        audience: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV3: hold flight logs for drawing, beside the record (a pack's
+    /// recorded flights, such as Sol today's): kept in the open universe's
+    /// memory under `source`, never in the record, read by `ships_at` and
+    /// `flight_track`. The same source again replaces its logs; an empty
+    /// list lets them go. `public` (default true): every audience may see
+    /// them, as published history. With `system`, the logs are read only in
+    /// that system (a pack's logs name its own copy of the Solar System's
+    /// worlds); absent, in any.
+    HoldFlights {
+        source: String,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[ts(type = "unknown[]")]
+        logs: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        public: Option<bool>,
+    },
     /// ST1: whether the orbits at or under `system` last (Hill spacing,
     /// angular momentum deficit, moon limits, Kozai-Lidov swings, binary
     /// limits), each check a formula block shown with its numbers. Reads the
@@ -2049,6 +2380,23 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         push_m_s: Option<f64>,
+        /// CM2: write it `authored` when the flight logs have the two craft
+        /// further apart than a capture allows (it is then made, with a note).
+        #[serde(default)]
+        #[ts(optional)]
+        authored: Option<bool>,
+        /// CM2: the system the flight logs are read in (a NAV `fixture`, an
+        /// inline `nav` system or an adopted universe `system`), to check
+        /// the capture's reach; without one it is not checked.
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
         at_s: i64,
     },
     /// CM1: release. `address` leaves what carries it at `at_s` (`from`,
@@ -2062,6 +2410,39 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         push_m_s: Option<f64>,
+        /// CM2: the system the released construct's first flight-log piece
+        /// is worked out in (as for `mount_construct`); without one the
+        /// carrier's orbit is copied and the push only noted.
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        at_s: i64,
+    },
+    /// CM3: move `t` tonnes of propellant from `from` to `to` at `at_s`,
+    /// across mounts that carry a `propellant` line (the two in one
+    /// compound at that second). Moves the kept `fuel.propellant_t` (or
+    /// `fuel.jump_t` with `tank: "jump"`) on both and, where both have one,
+    /// their `construct.mass_kg`. Both tanks must have a kept level: a
+    /// level never set reads "full", which the kernel cannot put a number on.
+    TransferPropellant {
+        from: String,
+        to: String,
+        t: f64,
+        #[serde(default)]
+        #[ts(optional, type = "\"propellant\" | \"jump\"")]
+        tank: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        reason: Option<String>,
         at_s: i64,
     },
     /// The GM answers a queued intent; yes applies it at `at_s` (default: when it was sent).
@@ -2189,6 +2570,92 @@ pub enum Request {
         sheet: Option<String>,
         at_s: i64,
     },
+    /// GZ12: the universe's home galaxy, one of the web's own catalogued
+    /// haloes: the GM's choice (`set_home`) if made, else the halo that best
+    /// fits the cosmology pack's home wish, searched cell by cell outward
+    /// from the origin cell. Worked out once per universe; read only.
+    HomeGalaxy,
+    /// GZ12 "Make this home": choose another catalogued halo
+    /// (`…/cell:x.y.z/halo:n`) as the universe's home, written as one record
+    /// event; `halo` absent or null returns to the web's own choice. Every
+    /// op that reads the campaign's galaxy follows it. GM machine only.
+    SetHome {
+        #[serde(default)]
+        #[ts(optional)]
+        halo: Option<String>,
+    },
+    /// GZ13: a system's star slot, the drawn star of the home galaxy it
+    /// stands for (given at adoption, or the GM's move), with where it is,
+    /// what of it is authored over the drawn star, and advice where the
+    /// authored star is unusual for that birthplace. Read only.
+    StarSlot {
+        system: String,
+    },
+    /// GZ13 "Move it": give a system another drawn star as its slot
+    /// (`…/halo:n/cell:x_y_z/sys:f<frame>k<slot>`), or with `star` absent
+    /// look again as at adoption. The old slot's star goes back to the fill.
+    /// GM machine only.
+    SetStarSlot {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        star: Option<String>,
+    },
+    /// GZ13: what a system's star slot has lived through, from its birth (or
+    /// `from_myr`) to now (or `to_myr`), galaxy time in Myr: supernovae,
+    /// kilonovae, gamma-ray bursts, nucleus episodes, close passes of other
+    /// stars and spiral-arm crossings on the star's own path (G6). Read only.
+    SiteHistory {
+        system: String,
+        #[serde(default)]
+        #[ts(optional)]
+        from_myr: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        to_myr: Option<f64>,
+    },
+    /// TF2: the home galaxy's supernovae, kilonovae and gamma-ray bursts between
+    /// `from_myr` and `to_myr` (galaxy time, Myr), in a sphere of `radius_pc`
+    /// round `centre_pc` (the galaxy's frame at the window's middle, pc) or, with
+    /// no centre, the whole disc. Each burst names the charted worlds its jets
+    /// point at. More than `limit` expected events (default 20,000) returns the
+    /// expected counts alone, for a glow by rate. `kinds` narrows it to some of
+    /// core_collapse, type_ia, kilonova, gamma_ray_burst (bursts alone skip the
+    /// supernova draw, so a long window is cheap). Read only.
+    ReadGalaxyEvents {
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        centre_pc: Option<[f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        radius_pc: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u64>,
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
+    },
+    /// GZ2: one read for the whole chain of places, from the cosmic web
+    /// down to `address` (a system, a body in it, or with `lat_deg` and
+    /// `lon_deg` a site on a body) at campaign time `at_s` (default the
+    /// campaign's now): each rung's target with its position, velocity,
+    /// natural size and orientation in its parent's frame, and honesty
+    /// marks. Read only.
+    PlaceChain {
+        address: String,
+        #[serde(default)]
+        #[ts(optional)]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional)]
+        lat_deg: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        lon_deg: Option<f64>,
+    },
     /// G2 for V9's cluster map: one halo cell (8 Mpc a side at pack
     /// defaults) of the open universe, its haloes biggest first down to
     /// `min_mass_msun` (default 1e10, the catalogue floor), at most `limit` (default 300), with
@@ -2203,6 +2670,32 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         limit: Option<u32>,
+    },
+    /// TF3: one halo cell's galaxies' supernovae, kilonovae and gamma-ray
+    /// bursts between `from_myr` and `to_myr` (universe time, Myr), the
+    /// biggest `galaxies` (default 300) above `min_mass_msun` (default 1e10),
+    /// each from its own history. A burst is a burst only when home lies in
+    /// one of its jets. More than `limit` expected events (default 20,000)
+    /// returns the counts and rates alone, for a glow by rate. The home
+    /// galaxy is named and left to `read_galaxy_events`. Read only.
+    ReadCellEvents {
+        #[serde(default)]
+        #[ts(optional)]
+        cell: Option<[i64; 3]>,
+        from_myr: f64,
+        to_myr: f64,
+        #[serde(default)]
+        #[ts(optional)]
+        min_mass_msun: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        galaxies: Option<u32>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u64>,
+        #[serde(default)]
+        #[ts(optional)]
+        kinds: Option<Vec<String>>,
     },
     /// DM3: one halo cell's matter ledger today: dark matter in catalogued
     /// haloes, in haloes below the catalogue floor and never collapsed;
@@ -2277,6 +2770,24 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         satellite_paths: Option<bool>,
+        /// GZ15b: the galaxies' light (default true). False lists every
+        /// galaxy in reach nearest first with its place, drift, type and
+        /// masses only: no magnitudes, colours or dust, and no `limit_mag`
+        /// cut. The coarse picture of Galaxies nearby.
+        #[serde(default)]
+        #[ts(optional)]
+        galaxy_light: Option<bool>,
+        /// GZ15b: galaxies in haloes lighter than this (solar masses) are
+        /// left out before they are grown (default none).
+        #[serde(default)]
+        #[ts(optional)]
+        min_halo_msun: Option<f64>,
+        /// GZ15b: list galaxies out to this distance from home (Mpc), at
+        /// most the sky's own reach (the default). Fewer halo cells are
+        /// read, which is most of a first read's cost.
+        #[serde(default)]
+        #[ts(optional)]
+        galaxy_reach_mpc: Option<f64>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
@@ -2596,6 +3107,16 @@ pub enum Request {
         #[ts(optional)]
         limit: Option<u32>,
     },
+    /// TP4 (time design sections 6 and 9): the pace ladder. Every process
+    /// the stack declares (`provides.other.processes`, base-time) with its
+    /// shape (line, stream, march), anchor, own time `tau_s` worked out at
+    /// each reference subject from its block or Equation and the sheet in
+    /// force (a march driven by another process follows its driver's; the
+    /// campaign's record is paced by its own marks and has none), the
+    /// marks it can publish, a march's grid, and the ops that read it;
+    /// ordered fastest first. Declarations whose form is wrong are listed
+    /// under `refused` with why. Read-only; needs no universe.
+    PaceLadder,
 }
 
 /// `adopt`'s formation request: the `run_formation` fields.
@@ -2709,6 +3230,8 @@ impl Request {
             Request::ReadWorldStack { .. } => "read_world_stack",
             Request::Weather { .. } => "weather",
             Request::ReadLight { .. } => "read_light",
+            Request::ReadLightPaths { .. } => "read_light_paths",
+            Request::Bake { .. } => "bake",
             Request::ReadNebulae { .. } => "read_nebulae",
             Request::SurveyPlanets { .. } => "survey_planets",
             Request::ReadActivity { .. } => "read_activity",
@@ -2717,6 +3240,8 @@ impl Request {
             Request::ReadInventory { .. } => "read_inventory",
             Request::SmallBody { .. } => "small_body",
             Request::MakeSmallBody { .. } => "make_small_body",
+            Request::SmallShape { .. } => "small_shape",
+            Request::RingStructure { .. } => "ring_structure",
             Request::ReadPhotometry { .. } => "read_photometry",
             Request::ReadSpectrum { .. } => "read_spectrum",
             Request::ReadAirOptics { .. } => "read_air_optics",
@@ -2725,6 +3250,11 @@ impl Request {
             Request::ReadLimb { .. } => "read_limb",
             Request::FogOfWar { .. } => "fog_of_war",
             Request::ReadBows { .. } => "read_bows",
+            Request::AgePair { .. } => "age_pair",
+            Request::ReadNovae { .. } => "read_novae",
+            Request::ReadWhiteDwarf { .. } => "read_white_dwarf",
+            Request::ReadNeutronStar { .. } => "read_neutron_star",
+            Request::PairFlow { .. } => "pair_flow",
             Request::HazardMap { .. } => "hazard_map",
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
@@ -2778,6 +3308,10 @@ impl Request {
             Request::ShipPower { .. } => "ship_power",
             Request::LogFlight { .. } => "log_flight",
             Request::FlightLog { .. } => "flight_log",
+            Request::SolveFlight { .. } => "solve_flight",
+            Request::FlightTrack { .. } => "flight_track",
+            Request::ShipsAt { .. } => "ships_at",
+            Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
             Request::CampaignNow => "campaign_now",
             Request::Calendar => "calendar",
@@ -2794,6 +3328,7 @@ impl Request {
             Request::JoinConstructs { .. } => "join_constructs",
             Request::MountConstruct { .. } => "mount_construct",
             Request::ReleaseConstruct { .. } => "release_construct",
+            Request::TransferPropellant { .. } => "transfer_propellant",
             Request::Programs { .. } => "programs",
             Request::AttachProgram { .. } => "attach_program",
             Request::DetachProgram { .. } => "detach_program",
@@ -2803,7 +3338,15 @@ impl Request {
             Request::ExportSector { .. } => "export_sector",
             Request::RollProfile { .. } => "roll_profile",
             Request::SectorMap { .. } => "sector_map",
+            Request::HomeGalaxy => "home_galaxy",
+            Request::SetHome { .. } => "set_home",
+            Request::StarSlot { .. } => "star_slot",
+            Request::SetStarSlot { .. } => "set_star_slot",
+            Request::SiteHistory { .. } => "site_history",
+            Request::ReadGalaxyEvents { .. } => "read_galaxy_events",
+            Request::PlaceChain { .. } => "place_chain",
             Request::HaloCell { .. } => "halo_cell",
+            Request::ReadCellEvents { .. } => "read_cell_events",
             Request::MatterBudget { .. } => "matter_budget",
             Request::StarCell { .. } => "star_cell",
             Request::SkyFromHere { .. } => "sky_from_here",
@@ -2825,6 +3368,7 @@ impl Request {
             Request::PackReports { .. } => "pack_reports",
             Request::AtmosphereAdvice { .. } => "atmosphere_advice",
             Request::ReadCatalogue { .. } => "read_catalogue",
+            Request::PaceLadder => "pace_ladder",
         }
     }
 }
@@ -2967,6 +3511,31 @@ pub fn ops() -> Vec<OpInfo> {
             "per item: one or two formula blocks",
         ),
         o(
+            "age_pair",
+            Cost::Light,
+            "per pair: up to a few thousand steps of both life lines, a few formula blocks each",
+        ),
+        o(
+            "read_novae",
+            Cost::Light,
+            "per pair: its line aged as age_pair, then one pass over its rows",
+        ),
+        o(
+            "read_neutron_star",
+            Cost::Light,
+            "per star: its life line, then three formula blocks per age asked (64 at most)",
+        ),
+        o(
+            "read_white_dwarf",
+            Cost::Light,
+            "per star: its life line, then a few formula blocks per age asked (64 at most)",
+        ),
+        o(
+            "pair_flow",
+            Cost::Light,
+            "per pair: its line aged as age_pair, then a few thousand steps of one stream and the feed's blocks",
+        ),
+        o(
             "read_scattering",
             Cost::Light,
             "per item: the Mie series, about x + 4x^(1/3) terms for each angle and each of up to nine sizes",
@@ -3037,6 +3606,16 @@ pub fn ops() -> Vec<OpInfo> {
             "one body: the same as small_body on a one-member field",
         ),
         o(
+            "small_shape",
+            Cost::Trivial,
+            "one body: the same as make_small_body, no formation run needed",
+        ),
+        o(
+            "ring_structure",
+            Cost::Trivial,
+            "one ring: a few hundred resonance solves and four samples per profile pixel (4,096 by default)",
+        ),
+        o(
             "read_photometry",
             Cost::Trivial,
             "per star: one Planck evaluation and one extinction block per band",
@@ -3055,6 +3634,16 @@ pub fn ops() -> Vec<OpInfo> {
             "read_light",
             Cost::Light,
             "per body: one small flow run and about 2,000 Planck evaluations",
+        ),
+        o(
+            "bake",
+            Cost::Light,
+            "per table: one block evaluation per node (about 34,000 at the medium size), kept by subject, size and physics hash",
+        ),
+        o(
+            "read_light_paths",
+            Cost::Light,
+            "per body: about 100,000 rays, each a bend-table read and one formula block, then band integrals; the bend table is worked out once per process",
         ),
         o(
             "adopt",
@@ -3178,6 +3767,10 @@ pub fn ops() -> Vec<OpInfo> {
         o("ship_power", Cost::Trivial, "linear in the ship's parts"),
         o("log_flight", Cost::Trivial, "one record event, and one for each construct a split or join touches"),
         o("flight_log", Cost::Light, "linear in the record events; with where_at, one Kepler or Lambert solve"),
+        o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
+        o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
+        o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
+        o("hold_flights", Cost::Light, "parses the logs; solved on the first read in each system"),
         o(
             "orbit_stability",
             Cost::Light,
@@ -3257,6 +3850,46 @@ pub fn ops() -> Vec<OpInfo> {
             "sector_map",
             Cost::Light,
             "GM machine only; one code reading per mapped system",
+        ),
+        o(
+            "home_galaxy",
+            Cost::Medium,
+            "the first time per universe, searches the halo cells round the origin for the best fit to the home wish (1 to 125 cells of big haloes, about 0.005 to 0.4 s native), then kept; read only",
+        ),
+        o(
+            "set_home",
+            Cost::Medium,
+            "GM machine only; reads the chosen halo's cell to check it, then one record event",
+        ),
+        o(
+            "star_slot",
+            Cost::Medium,
+            "reads the home galaxy's stars (kept per universe) and one origin reconstruction; read only",
+        ),
+        o(
+            "set_star_slot",
+            Cost::Medium,
+            "GM machine only; draws the chosen star (or searches up to 343 cells of 10 pc round the Sun's place), then two to three record events",
+        ),
+        o(
+            "site_history",
+            Cost::Heavy,
+            "the event layer along the slot star's path over the window: every cell the path passes within reach of, per time bin; read only",
+        ),
+        o(
+            "read_galaxy_events",
+            Cost::Heavy,
+            "the nested event draw over the window and region: a whole disc's first read about a fifth of a second natively, then about a tenth per read of up to 100,000 years (space weights kept per galaxy); refuses windows that run backwards; past `limit` expected events, counts only",
+        ),
+        o(
+            "read_cell_events",
+            Cost::Heavy,
+            "one halo cell's galaxies grown (kept per world) and each one's events drawn over the window by halves of time; past `limit` expected events, counts and rates only",
+        ),
+        o(
+            "place_chain",
+            Cost::Medium,
+            "reads the home galaxy (kept per universe), the slot star's orbit and the system's orbits at three times; read only",
         ),
         o(
             "halo_cell",
@@ -3359,6 +3992,11 @@ pub fn ops() -> Vec<OpInfo> {
             "read_catalogue",
             Cost::Light,
             "linear in the rows above the cut (a packed file is decoded only to the cut); one SHA-256 per block read; read only",
+        ),
+        o(
+            "pace_ladder",
+            Cost::Trivial,
+            "one block or Equation run per declared subject; read only",
         ),
     ]
 }
@@ -3678,6 +4316,24 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         bodies: Vec<serde_json::Value>,
     },
+    /// `bake`: `table` is `sse_physics::table::Table` (`sse.table/1`);
+    /// `kept` says it came from the kernel's cache.
+    Baked {
+        #[ts(type = "unknown")]
+        table: serde_json::Value,
+        kept: bool,
+    },
+    /// `read_light_paths`: each of `paths` is `sse_light::paths::LightPaths`;
+    /// `bend_table`, when asked, is `{ hash, rows, cols, row_length, flat }`
+    /// with `flat` as `sse_gravity::BendTable::flat` lays it out.
+    LightPathsRead {
+        source: String,
+        #[ts(type = "unknown[]")]
+        paths: Vec<serde_json::Value>,
+        #[ts(optional, type = "unknown")]
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bend_table: Option<serde_json::Value>,
+    },
     /// `detect`: each of `detections` is `sse_sense::Detection` (target by
     /// sensor, in order); `radar` is `sse_sense::RadarRanges` when asked.
     Detected {
@@ -3697,6 +4353,31 @@ pub enum Response {
     GasPassed {
         #[ts(type = "unknown[]")]
         passages: Vec<serde_json::Value>,
+    },
+    /// `age_pair`: `line` is `sse_time::pair::PairLine`.
+    PairAged {
+        #[ts(type = "unknown")]
+        line: serde_json::Value,
+    },
+    /// `read_neutron_star`: `neutron_star` is `sse_time::neutron_star::NeutronStarRead`.
+    NeutronStarRead {
+        #[ts(type = "unknown")]
+        neutron_star: serde_json::Value,
+    },
+    /// `read_white_dwarf`: `white_dwarf` is `sse_time::white_dwarf::WhiteDwarfRead`.
+    WhiteDwarfRead {
+        #[ts(type = "unknown")]
+        white_dwarf: serde_json::Value,
+    },
+    /// `read_novae`: `novae` is `sse_time::pair::NovaRead`.
+    NovaeRead {
+        #[ts(type = "unknown")]
+        novae: serde_json::Value,
+    },
+    /// `pair_flow`: each of `flows` is one pair's flow at the date.
+    PairFlowed {
+        #[ts(type = "unknown")]
+        flows: serde_json::Value,
     },
     /// `read_bows`: each of `items` is `sse_light::bows::Bows`.
     BowsRead {
@@ -3781,6 +4462,16 @@ pub enum Response {
         #[ts(optional, type = "unknown[]")]
         notables: Option<Vec<serde_json::Value>>,
     },
+    /// `ring_structure`: `ring` (sse-small `RingSystem`: inner_m, outer_m,
+    /// mass_kg, j2, variant, zones [{name?, inner_m, outer_m, mass_kg, tau,
+    /// tau_range?, sigma_kg_m2, albedo, rgb, dark_share, contaminant, cause
+    /// {kind, sculptor?, m?}, assumed}], marks [{kind, sculptor, m, r_m,
+    /// half_width_m, ratio, depth, wave_lambda_m?, damping_m?, edge_wave_m?,
+    /// edge_amplitude_m?}], profile {lo_m, hi_m, tau [], zone []}, why []).
+    RingStructureIs {
+        #[ts(type = "unknown")]
+        ring: serde_json::Value,
+    },
     /// `read_inventory`: each of `bodies` is a world's address, mass and
     /// kinds (id, matter, reach, kg, per_kg, by_reservoir, note), with
     /// stand-ins.
@@ -3819,6 +4510,11 @@ pub enum Response {
         systems: Vec<String>,
         facts: u32,
         state_hash: String,
+        /// GZ13: the star slot each adopted system was given (as
+        /// `star_slot`), or `{system, star: null, why}` when none could be.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(type = "unknown[]", optional)]
+        places: Vec<serde_json::Value>,
     },
     /// `life_view`: `source` is `fixture:<name>` (or the body's address).
     /// `held`: for a body, what was held at today's value or left out, in words.
@@ -4170,7 +4866,8 @@ pub enum Response {
     /// clock_deg?, stand_off_m?, push_m_s?, docked?}`), the compound the
     /// carrier is in after the event (`{root, members: [{address, depth,
     /// mount?, mass_kg?}], mass_kg, mass_unknown}`), and notes on what could
-    /// not be checked.
+    /// not be checked. When either construct has a flight log, the release
+    /// or capture is written there too (CM2): `logged` lists the entries.
     ConstructMounted {
         address: String,
         #[ts(type = "unknown")]
@@ -4178,6 +4875,8 @@ pub enum Response {
         #[ts(type = "unknown")]
         compound: serde_json::Value,
         notes: Vec<String>,
+        /// CM2: the flight-log entries written (the carrier's split or join event, the carried construct's piece).
+        logged: Vec<String>,
         event_id: String,
         state_hash: String,
     },
@@ -4188,8 +4887,30 @@ pub enum Response {
         #[ts(type = "unknown")]
         compound: serde_json::Value,
         notes: Vec<String>,
+        /// CM2: the flight-log entries written (the carrier's split or join event, the carried construct's piece).
+        logged: Vec<String>,
         event_id: String,
         state_hash: String,
+    },
+    /// `transfer_propellant`: the kept level each side holds after
+    /// (`{address, t}`), the constructs whose mounts it crossed, the whole
+    /// mass moved with it (0 when neither has a `construct.mass_kg`), the
+    /// record changes and the universe event (absent when no mass moved).
+    PropellantTransferred {
+        kind: String,
+        t: f64,
+        #[ts(type = "unknown")]
+        from: serde_json::Value,
+        #[ts(type = "unknown")]
+        to: serde_json::Value,
+        crossed: Vec<String>,
+        mass_kg: f64,
+        change_ids: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
+        state_hash: String,
+        record_hash: String,
     },
     /// `join_constructs`.
     ConstructsJoined {
@@ -4243,6 +4964,14 @@ pub enum Response {
         event_id: String,
         seeded: Vec<String>,
         notes: Vec<String>,
+        /// CM5: a burn naming its tanks drew them down: the record changes
+        /// (one per tank) and the universe event lowering their masses.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        #[ts(optional, as = "Option<Vec<String>>")]
+        drawn: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        burn_event: Option<String>,
         record_hash: String,
     },
     /// `flight_log`: the assembled log (sse-nav `FlightLog`), its entries as
@@ -4257,6 +4986,45 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         at: Option<serde_json::Value>,
+    },
+    /// `solve_flight`: the pieces to write in place of the planned one, and
+    /// notes (why a leg could not be solved; it is then returned unchanged).
+    FlightSolved {
+        #[ts(type = "unknown[]")]
+        pieces: Vec<serde_json::Value>,
+        notes: Vec<String>,
+    },
+    /// `flight_track`: `{construct, name, from_s, to_s, runs: [{from_s,
+    /// to_s, pen, recorded, mark, points: [{t_s, r_m}], words}], marks:
+    /// [{at_s, kind, r_m?, words, mark}], ticks, tick_s, notes}`.
+    FlightTrackIs {
+        #[ts(type = "unknown")]
+        track: serde_json::Value,
+    },
+    /// `ships_at`: each ship placed here (`{construct, name, source, kind,
+    /// r_m, v_m_s?, with?, stood_in?, mark, words}`; every record ship, and
+    /// held craft travelling or round the star), held craft at a world
+    /// gathered there, the record's ships that are not placed here
+    /// (`elsewhere`, with words), how many held craft are elsewhere, and notes.
+    ShipsAre {
+        at_s: i64,
+        #[ts(type = "unknown[]")]
+        ships: Vec<serde_json::Value>,
+        #[ts(type = "unknown[]")]
+        elsewhere: Vec<serde_json::Value>,
+        /// Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
+        /// `{with, count, kinds, names, r_m, stood_in}`.
+        #[ts(type = "unknown[]")]
+        gathered: Vec<serde_json::Value>,
+        held_elsewhere: usize,
+        notes: Vec<String>,
+    },
+    /// `hold_flights`: how many logs the source holds now, and the ones that
+    /// could not be read, with why.
+    FlightsHeld {
+        source: String,
+        held: usize,
+        skipped: Vec<String>,
     },
     /// `orbit_stability`: `verdict` (`lasts`, `watch` or `unstable`, the
     /// worst check), `checks` (`{check, block, around, bodies, level, says,
@@ -4343,6 +5111,12 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional, type = "unknown")]
         spec: Option<serde_json::Value>,
+        /// The universe second the system was born (time design section 4,
+        /// `system.birth_s`): a screen counting time from the star's birth
+        /// draws universe second `birth_s + age`. Absent with no spec.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        birth_s: Option<i64>,
         #[ts(type = "unknown[]")]
         surfaces: Vec<serde_json::Value>,
         #[ts(type = "unknown[]")]
@@ -4477,6 +5251,68 @@ pub enum Response {
     Error {
         code: String,
         message: String,
+    },
+    /// `home_galaxy`: `{halo, key, cell, mass_msun, position_mpc, neighbour,
+    /// by ("web" or "gm"), fits_wish, why, cells_read, wish, model}`.
+    HomeGalaxy {
+        #[ts(type = "unknown")]
+        home: serde_json::Value,
+    },
+    /// `set_home`: the home now (as `home_galaxy`), the event that chose it
+    /// and the state hash.
+    HomeSet {
+        #[ts(type = "unknown")]
+        home: serde_json::Value,
+        event_id: String,
+        state_hash: String,
+    },
+    /// `star_slot`: `{system, star, by ("drawn", "map", "fit" or "gm"),
+    /// fits, galaxy, in_home, cell, xyz_pc, r_kpc, phi_deg, authored_over,
+    /// drawn, origin: {feh_gas, birth_r_kpc, unusual}, advice, model}`;
+    /// `star` null when the system has no slot.
+    StarSlot {
+        #[ts(type = "unknown")]
+        slot: serde_json::Value,
+    },
+    /// `set_star_slot`: the slot now (as `star_slot`), the events written
+    /// and the state hash.
+    StarSlotSet {
+        #[ts(type = "unknown")]
+        slot: serde_json::Value,
+        events: Vec<String>,
+        state_hash: String,
+    },
+    /// `site_history`: `{system, star, from_myr, to_myr, counts, harmful,
+    /// hits: [G6 hits], encounters, arm_crossings, model}`.
+    SiteHistory {
+        #[ts(type = "unknown")]
+        history: serde_json::Value,
+    },
+    /// `read_galaxy_events`: `{from_myr, to_myr, now_myr, region, expected,
+    /// too_many, counts, events: [{kind, id, t_myr, grid_pc, galactic_pc,
+    /// shows_as, jet_axis?, toward?: [{system, star, distance_pc, arrives_myr,
+    /// harmful}]}], charted, model}`.
+    GalaxyEventsRead {
+        #[ts(type = "unknown")]
+        events: serde_json::Value,
+    },
+    /// `read_cell_events`: `{cell, from_myr, to_myr, now_myr,
+    /// home_position_mpc, galaxies: [{address, key, position_mpc, home,
+    /// morphology, disc_kpc, expected, rate_per_myr}], expected_total,
+    /// too_many, events: [{galaxy, kind, id, t_myr, offset_kpc, shows_as,
+    /// jet_axis?, toward?}], kinds, model}`.
+    CellEventsRead {
+        #[ts(type = "unknown")]
+        events: serde_json::Value,
+    },
+    /// `place_chain`: `{address, system, at_s, t_galaxy_myr, rungs: [{rung
+    /// ("web", "cluster", "galaxy", "stars", "system", "world"), target,
+    /// parent, frame, position: {value, unit}, velocity: {value, unit},
+    /// size: {value, unit, is}, orientation: {pole, is}, marks: [{on, mark,
+    /// why}]}], marks, model}`.
+    PlaceChain {
+        #[ts(type = "unknown")]
+        chain: serde_json::Value,
     },
     /// `halo_cell`: `{address, index, side_mpc, origin_mpc, delta_l, mass_msun,
     /// halo_mass_msun, total, above_min, haloes: [{address, key, mass_msun,
@@ -4624,6 +5460,15 @@ pub enum Response {
     CatalogueRead {
         #[ts(type = "unknown")]
         preview: serde_json::Value,
+    },
+    /// `pace_ladder`: `{processes, rungs ([{id, says, shape, anchor,
+    /// subject, tau_s, tau_from, why, marks, grid, ops, how, pack}]),
+    /// refused ([{pack, id, why}])}`. `tau_s` is null for a process paced
+    /// by its own marks, or (with `why`) one whose own time could not be
+    /// worked out.
+    PaceLadder {
+        #[ts(type = "unknown")]
+        ladder: serde_json::Value,
     },
 }
 

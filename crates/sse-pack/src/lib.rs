@@ -14,7 +14,12 @@ use sse_flow::FlowDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod label;
+pub mod layering;
 pub mod trust;
+
+pub use label::{about_of, label_of, About, PackLabel};
+pub use layering::{layering, Layering};
 
 pub const PACK_FORMAT: &str = "sse.pack/1";
 
@@ -109,6 +114,20 @@ pub struct PackManifest {
     pub kind: Vec<PackKind>,
     #[serde(default)]
     pub requires: Vec<Requirement>,
+    /// SP3: packs this one "looks better with", offered unticked on the
+    /// "this needs" sheet and never required. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggests: Vec<Requirement>,
+    /// SP3: the one `about` block (title, summary, maker, shelf, credits,
+    /// notice, fan setting, downloaded data, changes). Only an object is
+    /// read; left out when empty, so existing packs keep their hashes. Read
+    /// it through [`about_of`], which also takes the older spellings.
+    #[serde(
+        default,
+        deserialize_with = "label::about_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub about: Option<About>,
     pub kernel_range: String,
     /// Invented physics: everything downstream is labelled fictional.
     #[serde(default)]
@@ -134,8 +153,25 @@ pub struct PackManifest {
 }
 
 impl PackManifest {
+    /// A pack from its text. Its numbers are read by value, as
+    /// [`json_numbers`] says, so the text and the browser's copy of it are
+    /// one pack with one hash.
     pub fn from_json(s: &str) -> Result<Self, String> {
-        serde_json::from_str(s).map_err(|e| format!("pack manifest: {e}"))
+        let parsed = serde_json::from_str::<serde_json::Value>(s)
+            .map_err(|e| e.to_string())
+            .and_then(|v| Self::from_value(&v).map_err(|e| e.to_string()));
+        // On a fault, the text's own reading names the line and column.
+        parsed.map_err(|_| match serde_json::from_str::<Self>(s) {
+            Err(e) => format!("pack manifest: {e}"),
+            Ok(_) => "pack manifest: unreadable numbers".into(),
+        })
+    }
+    /// A pack as a client sent it (the kernel's `load_stack` and the ops
+    /// that take packs), numbers read as [`json_numbers`] says.
+    pub fn from_value(v: &serde_json::Value) -> Result<Self, serde_json::Error> {
+        let mut v = v.clone();
+        json_numbers(&mut v);
+        serde_json::from_value(v)
     }
     pub fn content_hash(&self) -> ContentHash {
         ContentHash::of(self).expect("pack holds no NaN")
@@ -330,6 +366,30 @@ pub fn resolve(
         // explicit replacements first
         let mut replaced_here = BTreeSet::new();
         for r in &p.replaces {
+            // SP2: a data thing (`engines/paper.orion`) is not a flow or box;
+            // it says a clash is on purpose (`layering`). Its pack and range
+            // are checked like any other.
+            if layering::is_data_thing(&r.flow) {
+                match (VersionReq::parse(&r.range), seen.get(&r.pack)) {
+                    (Err(e), _) => issue(pid, format!("replaces {}@{}: {e}", r.flow, r.range)),
+                    (_, None) => issue(
+                        pid,
+                        format!(
+                            "replaces {} from {}, which is not lower in the stack",
+                            r.flow, r.pack
+                        ),
+                    ),
+                    (Ok(req), Some(v)) if !req.matches(v) => issue(
+                        pid,
+                        format!(
+                            "replaces {}@{}, but the stack has {} {v}",
+                            r.flow, r.range, r.pack
+                        ),
+                    ),
+                    _ => {}
+                }
+                continue;
+            }
             let from = flows
                 .get(&r.flow)
                 .map(|a| a.pack.clone())
@@ -521,4 +581,36 @@ fn uses_fictional_box(
 }
 
 #[cfg(test)]
+mod label_tests;
+#[cfg(test)]
 mod tests;
+
+/// One reading of a JSON number for every client. A browser holds every
+/// JSON number as a double and writes it back by value, never by spelling:
+/// `281.0` goes out as `281`, and `4.560563969097498e17` as
+/// `456056396909749800` (the shortest digits that read back as the same
+/// double, not its exact value, which is 456056396909749824). So a number in
+/// a pack is read as the nearest double, and then by the one rule of
+/// [`sse_core::cbor::json_number`]: integral and below 2^63 in size, the
+/// integer that double is exactly; otherwise that double. Native text and
+/// the browser's copy of it then hold the same value and hash alike.
+pub fn json_numbers(v: &mut serde_json::Value) {
+    use serde_json::Value as J;
+    match v {
+        J::Number(n) => {
+            if let Some(x) = n.as_f64() {
+                *n = match sse_core::cbor::json_number(x) {
+                    sse_core::cbor::Value::Int(i) if i < 0 => (i as i64).into(),
+                    sse_core::cbor::Value::Int(i) => (i as u64).into(),
+                    _ => match serde_json::Number::from_f64(x) {
+                        Some(f) => f,
+                        None => return,
+                    },
+                };
+            }
+        }
+        J::Array(a) => a.iter_mut().for_each(json_numbers),
+        J::Object(m) => m.values_mut().for_each(json_numbers),
+        _ => {}
+    }
+}

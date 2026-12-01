@@ -224,9 +224,18 @@ fn dimming(mag: f64) -> f64 {
     m::pow(10.0, -0.4 * mag)
 }
 
-/// Flux of a light description in [a, b] at distance d, W/m².
+/// Flux of a light description in [a, b] at distance d, W/m², through the
+/// light door (LD1) in that band.
 pub fn flux_in(light: &LightDescription, a: f64, b: f64, d: f64, table: &LightTable) -> f64 {
-    power_between(light, a, b, table) / (4.0 * m::PI * d * d)
+    sse_light_door::Door::open().w_m2(
+        sse_light_door::Band::new(a, b),
+        &[sse_light_door::Source::named(
+            &light.address,
+            power_between(light, a, b, table),
+            d,
+        )],
+        &sse_light_door::inverse_square,
+    )
 }
 
 /// S/N for signal and noise rates over a stare.

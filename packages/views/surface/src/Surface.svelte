@@ -13,7 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Landmark, SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import type { Landmark, PartsPalette, SurfaceTile } from "../../../ui-contract/src/index.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
@@ -24,8 +24,8 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, adaptedExposure, starsOverSite, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, readPropellants, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle } from "../../../renderer/src/index.ts";
+  import { clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, adaptedExposure, starsOverSite, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
 
@@ -134,7 +134,11 @@
         if (g !== gen) return;
         air = ao.ok && ao.airs[0] ? airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req) : null;
       }
+      // A body below the round size stands on its lump, the one the chart and the Body globe draw (RW16a).
+      const figure = await readShape(ctx!.session, sys, sub as SystemScene["subjects"][number]);
+      if (g !== gen) return;
       world = {
+        ...(figure ? { figure } : {}),
         radius_m: radius,
         pressure_bar: surfacePressureOf(f) / 1e5,
         t_k: surf?.t_surface_now_k ?? 0,
@@ -289,6 +293,8 @@
   // Lava tube openings near the site (TRUE6): the kernel's cave survey, its fallen roofs cut into the walk patch.
   let openings = $state<CaveOpening[]>([]);
   const NEAR_HALF = 6000;
+  // The sea's clock wraps once a day of clock time (CLK1; see the sea in `frame`).
+  const SEA_WRAP_S = constant("day");
   const DETAIL_HALF = 2000;
   const FAR_HALF = 120000;
   const WALK_HALF = DETAIL_HALF - 100;
@@ -307,9 +313,9 @@
         continue;
       }
       if (!r.tiles.length) return r.refused[0]?.why ?? "no tiles";
-      // The finer ground stained as the globe it sits in (TRUE4).
+      // The finer ground stained as the globe it sits in (TRUE4), and stood on the lump (RW16a).
       const laid = stainTiles(r.tiles, stainsOf.get(`${system}|${sub.address}`) ?? []);
-      return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m));
+      return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), 0, w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined);
     }
     return "the kernel would not give tiles at any level asked";
   }
@@ -337,10 +343,10 @@
     toGround();
   }
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
-  // and stations does), how its fuels are stored and the design kept with the construct (its style, remix and
-  // overrides), and sends them with the landing; every screen designs it from the base-ships pack and stands it on its
-  // tail where it came down. A stock lander keeps the stock shape.
-  let ownModel = $state<{ ship: Json; store: Json; style: string; seed?: number; overrides?: Json } | null>(null);
+  // and stations does), how its fuels are stored and the build kept with the construct (CM14b: a ship is its parts),
+  // and sends them with the landing; every screen builds it from the parts pack (a ship with no kept build opens as
+  // parts, as the ship builder opens it) and stands it on its tail where it came down. A stock lander keeps the stock shape.
+  let ownModel = $state<{ ship: Json; store: Json; style: string; seed?: number; overrides?: Json; build?: Json } | null>(null);
   let mgen = 0;
   $effect(() => {
     const ph = landerPick === "party" ? partyHere : null;
@@ -356,32 +362,35 @@
       const sc = await session.scene(sys).catch(() => null);
       const c = sc?.ok ? sc.scene.subjects.find((x) => x.address === ph.ship) : undefined;
       const recipe = c ? designOf(factOf(c, DESIGN_FIELD)) : null;
+      const build = c ? buildOf(factOf(c, DESIGN_FIELD)) : null;
       const store = await readPropellants(session, (r.ship as { fuels?: string[] }).fuels ?? []).catch(() => ({}));
       if (g !== mgen) return;
-      ownModel = JSON.parse(JSON.stringify({ ship: r.ship, store, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}) })) as typeof ownModel;
+      ownModel = JSON.parse(JSON.stringify({ ship: r.ship, store, style: recipe?.style ?? "", seed: recipe?.seed ?? 1, ...(recipe?.overrides ? { overrides: recipe.overrides } : {}), ...(build ? { build } : {}) })) as typeof ownModel;
     });
   });
   const modelText = $derived(JSON.stringify((watching ? show?.ship_model : ownModel) ?? null));
-  type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle> };
+  type ShipsPack = { rules: DesignRules; styles: Record<string, ShipStyle>; palette: PartsPalette };
   const SHIPS_PACK = "packs/base-ships.json";
+  const PARTS_PACK = "packs/base-parts.json";
   let shipsPack = $state.raw<ShipsPack | null>(null);
   $effect(() => {
     if (modelText === "null" || shipsPack) return;
     // The shell serves the pack beside the page (scripts/build-shell.sh), as the ship views read it.
-    void fetch(new URL(SHIPS_PACK, document.baseURI))
-      .then((r) => r.json())
-      .then((p: { provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }) => (shipsPack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles }))
+    const read = (path: string) => fetch(new URL(path, document.baseURI)).then((r) => r.json());
+    void Promise.all([read(SHIPS_PACK), read(PARTS_PACK)])
+      .then(([p, q]: [{ provides: { other: { ship_design: DesignRules; ship_styles: Record<string, ShipStyle> } } }, { provides: { other: { palette: PartsPalette } } }]) => (shipsPack = { rules: p.provides.other.ship_design, styles: p.provides.other.ship_styles, palette: q.provides.other.palette }))
       .catch(() => undefined);
   });
   const landerShip = $derived.by<LanderShip | null>(() => {
-    const m = JSON.parse(modelText) as { ship: DesignShip; store: Propellants; style: string; seed?: number; overrides?: DesignOverrides } | null;
+    const m = JSON.parse(modelText) as { ship: DesignShip; store: Propellants; style: string; seed?: number; overrides?: DesignOverrides; build?: BuildRecipe } | null;
     const pk = shipsPack;
     if (!m || !pk) return null;
     const id = m.style && pk.styles[m.style] ? m.style : Object.keys(pk.styles)[0];
     const style = id ? pk.styles[id] : undefined;
     if (!id || !style) return null;
     try {
-      const mesh = shipMesh(designShip(m.ship, m.store, pk.rules, id, style, m.seed ?? 1, m.overrides ?? {}), { segments: 16, panel_m: style.skin?.panel_m ?? 2 });
+      const build = m.build ?? fromLayout(designShip(m.ship, m.store, pk.rules, id, style, m.seed ?? 1, m.overrides ?? {}), m.ship, pk.palette).recipe;
+      const mesh = shipMesh(buildLayout(build, pk.palette, m.store, pk.rules), { segments: 16, panel_m: style.skin?.panel_m ?? 2 });
       // On the ground the drive is off and its radiators are stowed (fudge register, "The lander on the ground").
       const { radiators: _stowed, ...surfaces } = mesh.surfaces;
       void _stowed;
@@ -755,7 +764,14 @@
       }
       // What the picture depends on: while it is the same, the view rests and sharpens; any change draws it moving.
       const r = look === "true" ? run : null;
-      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow ? now : 0, landerSet, siteStars?.key ?? "", lamps].join("|") : "";
+      // The sea's waves on the picture's clock (CLK1): real time when the clock runs at real time, faster as it runs
+      // faster, still when it is stopped. A players' screen with no clock of its own keeps the page's time. Wrapped to a
+      // day (the drawing counts in 32-bit floats, which would lose the fraction of a second after a few months of
+      // clock time): the waves jump once a day of clock time (fudge register, "The sea's clock wraps each day").
+      const clk = watching ? null : (ctx?.workspace.clock ?? null);
+      const seaT = clk ? clockAt(clk, now) : now / 1000;
+      const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;
+      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow ? seaTime : 0, landerSet, siteStars?.key ?? "", lamps].join("|") : "";
       const still = r !== null && key === heldKey;
       heldKey = key;
       const step = still ? r!.rest.next(now) : null;
@@ -786,7 +802,7 @@
         ground: tok("--sse-ground"),
         ink: tok("--sse-ink"),
         contour_m: contourFor(eye[2] - siteZ),
-        ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: now / 1000, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
+        ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: seaTime, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
       });
       if (r) {
         const work = performance.now() - t0;

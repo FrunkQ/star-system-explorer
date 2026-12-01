@@ -3,11 +3,11 @@
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
 import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, WebGPURenderer } from "three/webgpu";
-import { cubeTexture, normalize, positionLocal, texture as textureNode, uv as uvNode, vec3, vec4 } from "three/tsl";
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
+import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
-import { ringLight } from "./rings.ts";
+import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale } from "./true-shape.ts";
@@ -40,14 +40,14 @@ export interface GpuItem {
    * disc filling `disc` of the square. It faces the camera, so the limb darkening drawn into it is the true one.
    * A new `version` uploads new pixels.
    */
-  face?: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number };
+  face?: { key: string; version: number; width: number; data: Uint8ClampedArray; disc: number; round?: boolean };
   /** True look in a band other than visible: the body's own light as a mapped grey, 0..1 (0 is dark), not lit. */
   emit?: number;
   /**
    * True look: the world's rings (rings.ts `ringProfile`), lit by the star: edges in units of the world's drawn
    * radius, the ring plane's normal, and the profile's row of RGBA pixels from the inner edge out. Keyed: uploaded once.
    */
-  rings?: { key: string; inner: number; outer: number; normal: Vec3; width: number; data: Uint8ClampedArray };
+  rings?: { key: string; inner: number; outer: number; normal: Vec3; width: number; data: Uint8ClampedArray; /** Per pixel, what the light reads (rings.ts `ringLook`, VP-R2): with it, each pixel is lit by its own depth. */ look?: RingLookData };
   /**
    * The globe's own axes (x, y, and z its north pole) in camera space: it is drawn turned and tilted to them, so a
    * surface or a graticule turns with it (the size comparison's spinning globes). Left out: pole on z, unturned.
@@ -77,7 +77,7 @@ export interface GpuItem {
    * True look: the body's own shape instead of a sphere (small-body.ts `smallBodyMesh`: an asteroid's figure, two lobes
    * of a contact binary), in units of `radius`, its long axis on x and spin axis on z. Keyed: built once.
    */
-  mesh?: { key: string; positions: Float32Array; normals: Float32Array; index: Uint32Array };
+  mesh?: { key: string; positions: Float32Array; normals: Float32Array; index: Uint32Array; uvs?: Float32Array };
   /** True look: how much the world's spin flattens it (true-shape.ts, TA6), drawn along its pole, volume kept. */
   flatten?: number;
   /** The world's north pole in camera space, for `flatten` when no `frame` is given. */
@@ -254,6 +254,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       g = new BufferGeometry();
       g.setAttribute("position", new Float32BufferAttribute(mesh.positions, 3));
       g.setAttribute("normal", new Float32BufferAttribute(mesh.normals, 3));
+      if (mesh.uvs) g.setAttribute("uv", new Float32BufferAttribute(mesh.uvs, 2));
       g.setIndex(Array.from(mesh.index));
       meshGeoms.set(mesh.key, g);
     }
@@ -322,10 +323,20 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
-  const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial; version: number; width: number }>();
+  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0.04) };
+  const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean }>();
+  // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
+  // any zoom, however few texels the face has (the GPU check of 28 Nov 2026 found the texture's edge stepped).
+  const roundFace = (tex: DataTexture, disc: number) => {
+    const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false });
+    const r = length(uvNode().sub(vec2(0.5, 0.5))).mul(float(2 / disc));
+    m.colorNode = vec4(textureNode(tex).rgb, float(1));
+    m.opacityNode = clamp(float(1).sub(r).div(fwidth(r).max(1e-6)).add(0.5), 0, 1);
+    return m;
+  };
   const faceMat = (f: NonNullable<GpuItem["face"]>) => {
     let e = faces.get(f.key);
-    if (e && e.width !== f.width) {
+    if (e && (e.width !== f.width || e.round !== !!f.round)) {
       e.tex.dispose();
       e.mat.dispose();
       faces.delete(f.key);
@@ -336,7 +347,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       tex.colorSpace = SRGBColorSpace;
       tex.magFilter = LinearFilter;
       tex.minFilter = LinearFilter;
-      e = { tex, mat: new SpriteMaterial({ map: tex, transparent: true, depthWrite: false }), version: -1, width: f.width };
+      e = { tex, mat: f.round ? roundFace(tex, f.disc) : new SpriteMaterial({ map: tex, transparent: true, depthWrite: false }), version: -1, width: f.width, round: !!f.round };
       faces.set(f.key, e);
     }
     if (e.version !== f.version) {
@@ -411,7 +422,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   };
   const torus = new TorusGeometry(1.8, 0.08, 6, 48);
   // A world's rings: an annulus in units of its radius, its texture's u running from the inner edge out.
-  const ringSets = new Map<string, { geom: RingGeometry; tex: DataTexture; mat: MeshBasicNodeMaterial }>();
+  // `tex` is the profile (face-on cover in alpha, what the ring shadow reads); a ring the kernel describes is shown
+  // through `lookTex`, its pixels lit by their own depth for this sun and eye (rings.ts ringLook, VP-R2), refreshed
+  // when the angles move.
+  const ringSets = new Map<string, { geom: RingGeometry; tex: DataTexture; mat: MeshBasicNodeMaterial; lookTex?: DataTexture; lookAt?: string }>();
   const zAxis = new Vector3(0, 0, 1);
   const ringSet = (r: NonNullable<GpuItem["rings"]>, id: string) => {
     const hit = ringSets.get(r.key);
@@ -426,12 +440,20 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     tex.magFilter = LinearFilter;
     tex.minFilter = LinearFilter;
     tex.needsUpdate = true;
-    // Lit by hand (ringLight in rings.ts), not by the scene's lights: a ring is a layer of particles, not a surface.
-    // The world's shadow lies across it (gpu-shade.ts), soft at its edge by the star's disc.
-    const mat = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false });
-    const t = textureNode(tex, uvNode());
+    let lookTex: DataTexture | undefined;
+    if (r.look) {
+      lookTex = new DataTexture(new Uint8Array(r.width * 4), r.width, 1, RGBAFormat);
+      lookTex.colorSpace = SRGBColorSpace;
+      lookTex.magFilter = LinearFilter;
+      lookTex.minFilter = LinearFilter;
+    }
+    // Lit by hand (ringLight or ringLook in rings.ts), not by the scene's lights: a ring is a layer of particles, not a surface.
+    // The world's shadow lies across it (gpu-shade.ts), soft at its edge by the star's disc. A kernel ring's pixels are
+    // premultiplied, so the shadow darkens their colour and leaves their cover.
+    const mat = new MeshBasicNodeMaterial({ transparent: true, side: DoubleSide, depthWrite: false, premultipliedAlpha: !!lookTex });
+    const t = textureNode(lookTex ?? tex, uvNode());
     mat.colorNode = vec4(t.xyz.mul(vec3(shadeOf(id).ringLight())), t.w);
-    const e = { geom, tex, mat };
+    const e: { geom: RingGeometry; tex: DataTexture; mat: MeshBasicNodeMaterial; lookTex?: DataTexture; lookAt?: string } = { geom, tex, mat, ...(lookTex ? { lookTex } : {}) };
     ringSets.set(r.key, e);
     return e;
   };
@@ -491,16 +513,17 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       if (o.light) {
         // The star lights its worlds with no fall-off across the frame (the distances are drawn on a log scale);
         // a trace of ambient keeps a night side from vanishing against space.
+        // The same light objects every draw: three keys its compiled materials by the lights' ids, so new lights
+        // each frame rebuilt every lit material on every frame.
         if (o.light.at) {
-          const l = new PointLight(0xffffff, 3, 0, 0);
-          l.position.set(o.light.at[0], o.light.at[1], o.light.at[2]);
-          scene.add(l);
+          lamps.point.position.set(o.light.at[0], o.light.at[1], o.light.at[2]);
+          scene.add(lamps.point);
         } else if (o.light.from) {
-          const l = new DirectionalLight(0xffffff, 3);
-          l.position.set(o.light.from[0], o.light.from[1], o.light.from[2]);
-          scene.add(l);
+          lamps.sun.position.set(o.light.from[0], o.light.from[1], o.light.from[2]);
+          scene.add(lamps.sun);
         }
-        scene.add(new AmbientLight(0xffffff, o.light.ambient ?? 0.04));
+        lamps.ambient.intensity = o.light.ambient ?? 0.04;
+        scene.add(lamps.ambient);
       }
       for (const it of o.items) {
         if (o.light && it.face) {
@@ -574,7 +597,18 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const toLight: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           const toEye: Vec3 = [-it.rel[0], -it.rel[1], -it.rel[2]];
           // The point light's strength (3) over π, as a lit world's diffuse surface gets.
-          shadeOf(it.id).uRingScale.value = (3 / Math.PI) * ringLight(n, toLight, toEye);
+          if (rs.lookTex && it.rings.look) {
+            const look: RingLookData = it.rings.look;
+            // Refreshed only when the sun or the eye has moved by about a tenth of a degree as seen from the ring.
+            const u = (v: Vec3) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return v.map((x) => Math.round((x / l) * 600)).join(","); };
+            const at = `${u(toLight)}|${u(toEye)}|${u(n)}`;
+            if (rs.lookAt !== at) {
+              ringLook(look, n, toLight, toEye, rs.lookTex.image.data as Uint8Array);
+              rs.lookTex.needsUpdate = true;
+              rs.lookAt = at;
+            }
+            shadeOf(it.id).uRingScale.value = (3 / Math.PI) * RING_LOOK_SCALE;
+          } else shadeOf(it.id).uRingScale.value = (3 / Math.PI) * ringLight(n, toLight, toEye);
           const rm = new Mesh(rs.geom, rs.mat);
           rm.position.copy(m.position);
           rm.scale.setScalar(it.radius);

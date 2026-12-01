@@ -15,10 +15,13 @@
 //! landers, probes and station modules: a split names the new constructs,
 //! each with its own log from that moment. Times are whole universe seconds.
 
-use crate::kepler::{lambert, propagate, state, to_ecliptic, Elements, V3};
+use crate::kepler::{
+    cross, dot, lambert, norm, propagate, scale, state, sub, to_ecliptic, Elements, V3,
+};
 use crate::NavSystem;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
+use sse_core::time::Instant;
 
 /// Who stands behind a piece or event.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -138,6 +141,48 @@ pub enum Course {
     Lambert { to: String, arrive_s: i64 },
     /// A NAV course or voyage leg as planned, kept as given.
     Planned { course: serde_json::Value },
+    /// A coast solved once, when the plan was written (TV1, ship flight
+    /// design section 6): the arc's own elements round `around` (the star),
+    /// so a read is one Kepler solve and never a Lambert search. The small
+    /// gap at each end (out of the arc's plane at the start, the window's
+    /// miss at the end) is closed in a straight line across the flight
+    /// (fudge register: "drawn coasts close their end gaps linearly").
+    Coast {
+        around: String,
+        elements: OrbitElements,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        from_off_m: V3,
+        #[serde(default, skip_serializing_if = "is_zero")]
+        to_off_m: V3,
+    },
+    /// A torch flight (TV1): a straight line from `from_m` to `to_m` in the
+    /// star's frame, at a steady `accel_m_s2` for `burn_s`, a coast, and the
+    /// same braking at the end. The star's pull is checked by the planner,
+    /// not followed here (fudge register: "torch flights fly straight").
+    Torch {
+        from_m: V3,
+        to_m: V3,
+        accel_m_s2: f64,
+        burn_s: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+    },
+    /// A slow spiral under low thrust (TV1): from `from_m` to `to_m` round
+    /// the star, the speed changing evenly between the two circular speeds
+    /// (Edelbaum's constant-thrust spiral), turning `sweep_deg` in all.
+    Spiral {
+        from_m: V3,
+        to_m: V3,
+        sweep_deg: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to: Option<String>,
+    },
+}
+
+fn is_zero(v: &V3) -> bool {
+    *v == [0.0; 3]
 }
 
 /// What a craft is doing over one piece of its log.
@@ -159,6 +204,15 @@ pub enum State {
     },
     Docked {
         to: String,
+    },
+    /// Carried by another construct (CM2, compound ships design 6.1): where
+    /// it is, is where its carrier is. `place` is one of the mount's five
+    /// (front, behind, inside, hull, outside); a dock reads as the hull.
+    Mounted {
+        to: String,
+        place: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port: Option<String>,
     },
     BetweenStars {
         leg: serde_json::Value,
@@ -214,6 +268,14 @@ pub struct Stop {
     pub from_construct_id: Option<String>,
 }
 
+/// One tank's share of a burn (CM5): the construct holding it (an address,
+/// or a bare key for a sibling of the log's construct) and the tonnes drawn.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Drawn {
+    pub tank: String,
+    pub t: f64,
+}
+
 /// What happens where pieces meet.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind")]
@@ -224,6 +286,12 @@ pub enum What {
         propellant_t: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         engine: Option<String>,
+        /// CM5: the tanks it drew and how much from each (the log's own
+        /// construct, or one mounted with it across a propellant line);
+        /// checked against their kept levels at that second and drawn down.
+        /// Empty for logs written before CM5.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tanks: Vec<Drawn>,
     },
     Flyby {
         body: String,
@@ -274,7 +342,7 @@ pub struct FlightLog {
 /// Where a craft was, in the star's frame.
 #[derive(Clone, PartialEq, Debug, Serialize)]
 pub struct At {
-    /// The piece's kind (orbit, course, landed, docked, between_stars, track, gone), or `before` its log.
+    /// The piece's kind (orbit, course, landed, docked, mounted, between_stars, track, gone), or `before` its log.
     pub kind: String,
     /// Position and velocity around the star, when the log can say.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -286,17 +354,34 @@ pub struct At {
     pub with: Option<String>,
     pub mark: Option<Mark>,
     pub words: String,
+    /// Between the stars: the share of the distance flown (0 to 1), when the
+    /// leg says enough to work it out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub progress: Option<f64>,
 }
 
 /// Where bodies are: the star at the origin, each body on its orbit.
 pub trait Ephemeris {
     /// A body's position and velocity around the star, and its GM; `star` is the origin.
-    fn body(&self, name: &str, t_s: f64) -> Option<(V3, V3, f64)>;
+    /// `t` is a whole-second date (TP1), so a body moves every second at any age.
+    fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)>;
     fn star_mu(&self) -> f64;
+    /// A body's GM, which does not change with the date.
+    fn mu_of(&self, name: &str) -> Option<f64> {
+        self.body(name, Instant::ORIGIN).map(|b| b.2)
+    }
+    /// A body's radius, where the ephemeris knows it (a parking orbit's size).
+    fn radius_of(&self, _name: &str) -> Option<f64> {
+        None
+    }
+    /// The name a body goes by, for words (a log may name it by its address).
+    fn name_of(&self, name: &str) -> String {
+        name.to_string()
+    }
 }
 
 impl Ephemeris for NavSystem {
-    fn body(&self, name: &str, t_s: f64) -> Option<(V3, V3, f64)> {
+    fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
         // The star: by word, by name, or by the system's own address (the one every body's address starts with).
         let sys_addr = !name.is_empty()
             && self.bodies.iter().any(|b| {
@@ -308,11 +393,20 @@ impl Ephemeris for NavSystem {
             return Some(([0.0; 3], [0.0; 3], self.mu()));
         }
         let b = NavSystem::body(self, name)?;
-        let (r, v) = self.at(b, t_s);
+        let (r, v) = self.at_date(b, t);
         Some((r, v, b.mu()))
     }
     fn star_mu(&self) -> f64 {
         self.mu()
+    }
+    fn radius_of(&self, name: &str) -> Option<f64> {
+        NavSystem::body(self, name).map(|b| b.radius_m)
+    }
+    fn name_of(&self, name: &str) -> String {
+        if name == "star" {
+            return self.name.clone();
+        }
+        NavSystem::body(self, name).map_or_else(|| name.to_string(), |b| b.name.clone())
     }
 }
 
@@ -352,6 +446,7 @@ impl FlightLog {
                 v_m_s: None,
                 with: None,
                 mark: None,
+                progress: None,
                 words: if before {
                     "before its log begins".into()
                 } else {
@@ -366,8 +461,9 @@ impl FlightLog {
             with,
             mark: Some(p.mark),
             words,
+            progress: None,
         };
-        let t = t_s as f64;
+        let t = Instant::seconds(t_s);
         match &p.state {
             State::Orbit { around, elements } => match eph.body(around, t) {
                 Some((rb, vb, mu)) => {
@@ -378,7 +474,8 @@ impl FlightLog {
                         v_m_s: Some(add(vb, v)),
                         with: Some(around.clone()),
                         mark: Some(p.mark),
-                        words: format!("in orbit around {around}"),
+                        words: format!("in orbit around {}", eph.name_of(around)),
+                        progress: None,
                     }
                 }
                 None => blank(
@@ -396,13 +493,14 @@ impl FlightLog {
                 } else {
                     self.at_piece(i - 1, p.from_s, eph)
                 };
-                let end = eph.body(to, *arrive_s as f64);
+                let end = eph.body(to, Instant::seconds(*arrive_s));
                 let tof = (*arrive_s - p.from_s) as f64;
                 match (start, end) {
                     (Some(r1), Some((r2, _, _))) if tof > 0.0 => {
                         match lambert(r1, r2, tof, eph.star_mu()) {
                             Some((v1, _)) => {
-                                let (r, v) = propagate(r1, v1, eph.star_mu(), t - p.from_s as f64);
+                                let (r, v) =
+                                    propagate(r1, v1, eph.star_mu(), (t_s - p.from_s) as f64);
                                 At {
                                     kind: "course".into(),
                                     r_m: Some(r),
@@ -410,6 +508,7 @@ impl FlightLog {
                                     with: Some(to.clone()),
                                     mark: Some(p.mark),
                                     words: format!("on its way to {to}, solved to arrive on time"),
+                                    progress: None,
                                 }
                             }
                             None => blank(
@@ -434,10 +533,29 @@ impl FlightLog {
                     with: Some(body.clone()),
                     mark: Some(p.mark),
                     words: format!("on the ground on {body}"),
+                    progress: None,
                 }
             }
             State::Docked { to } => blank("docked", Some(to.clone()), format!("docked with {to}")),
-            State::BetweenStars { .. } => blank("between_stars", None, "between stars".into()),
+            State::Mounted { to, place, .. } => blank(
+                "mounted",
+                Some(to.clone()),
+                match place.as_str() {
+                    "front" => format!("carried at the front of {to}"),
+                    "behind" => format!("carried behind {to}"),
+                    "inside" => format!("carried inside {to}"),
+                    "outside" => format!("held clear outside {to}"),
+                    _ => format!("carried on the hull of {to}"),
+                },
+            ),
+            State::Course {
+                course: c @ (Course::Coast { .. } | Course::Torch { .. } | Course::Spiral { .. }),
+            } => crate::flightplan::at_solved(c, p, t_s, eph),
+            State::BetweenStars { leg } => {
+                let mut a = blank("between_stars", None, "between stars".into());
+                a.progress = crate::flightplan::star_progress(leg, p, t_s);
+                a
+            }
             State::Track { file } => blank("track", None, format!("on a recorded track ({file})")),
             State::Gone { how } => blank(
                 "gone",
@@ -474,4 +592,117 @@ impl FlightLog {
         }
         out
     }
+}
+
+/// Settings for mounts (CM2; `provides.other.nav.mounts` in base-nav): the
+/// separation push a release gives when the mount does not say, how close
+/// and how slow two craft must be for a capture, and the flight times tried
+/// for a rendezvous, as fractions of the target's orbital period.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct MountSettings {
+    pub push_m_s: f64,
+    pub capture_reach_m: f64,
+    pub capture_speed_m_s: f64,
+    pub rendezvous_tof_fractions: Vec<f64>,
+}
+
+impl MountSettings {
+    /// The `mounts` block of a nav settings block, checked.
+    pub fn from_nav(nav: &serde_json::Value) -> Result<Self, String> {
+        let s: MountSettings = serde_json::from_value(nav["mounts"].clone())
+            .map_err(|e| format!("nav.mounts: {e}"))?;
+        let ok = |x: f64| x.is_finite() && x >= 0.0;
+        if !(ok(s.push_m_s) && ok(s.capture_reach_m) && ok(s.capture_speed_m_s))
+            || s.rendezvous_tof_fractions
+                .iter()
+                .any(|f| !(f.is_finite() && *f > 0.0))
+        {
+            return Err(
+                "nav.mounts: pushes, reaches and speeds of 0 or more, flight times above 0".into(),
+            );
+        }
+        Ok(s)
+    }
+}
+
+/// The way a release pushes the released craft, from where it was carried.
+/// The stack's attitude is not modelled, so the push is taken along the
+/// flight for the front, against it behind, and straight out from the body
+/// orbited for the hull, a bay or a tether (fudge register: "release push
+/// direction from the place").
+pub fn push_direction(place: &str, r: V3, v: V3) -> V3 {
+    let unit = |x: V3| {
+        let n = norm(x);
+        if n > 0.0 {
+            scale(x, 1.0 / n)
+        } else {
+            [0.0; 3]
+        }
+    };
+    match place {
+        "front" => unit(v),
+        "behind" => scale(unit(v), -1.0),
+        _ => unit(r),
+    }
+}
+
+/// Orbital elements from a position and velocity around a body of GM `mu`
+/// (the parent's frame), with `epoch_s` the moment of the state. None for an
+/// exactly parabolic or degenerate state. The inverse of
+/// [`OrbitElements::state`]: argument of periapsis and mean anomaly are given
+/// (`peri_deg`, `m0_deg`); a hyperbola has `e` above 1 and `a_m` below 0.
+/// A circular orbit measures from the node, an equatorial one from the x axis.
+pub fn elements_from_state(r: V3, v: V3, mu: f64, epoch_s: i64) -> Option<OrbitElements> {
+    let rn = norm(r);
+    let h = cross(r, v);
+    let hn = norm(h);
+    if !(rn > 0.0 && hn > 0.0 && mu > 0.0) {
+        return None;
+    }
+    let v2 = dot(v, v);
+    let ev = scale(sub(scale(r, v2 - mu / rn), scale(v, dot(r, v))), 1.0 / mu);
+    let e = norm(ev);
+    let energy = v2 / 2.0 - mu / rn;
+    if energy == 0.0 {
+        return None;
+    }
+    let a = -mu / (2.0 * energy);
+    let small = 1e-11;
+    let inc = m::acos((h[2] / hn).clamp(-1.0, 1.0));
+    let node_v = [-h[1], h[0], 0.0];
+    let (node, refd) = if norm(node_v) > small * hn {
+        (
+            m::atan2(node_v[1], node_v[0]),
+            scale(node_v, 1.0 / norm(node_v)),
+        )
+    } else {
+        (0.0, [1.0, 0.0, 0.0])
+    };
+    // The angle from `from` to `to` in the orbit's own plane, counted with the motion.
+    let angle = |from: V3, to: V3| m::atan2(dot(cross(from, to), h) / hn, dot(from, to));
+    let (argp, nu) = if e > small {
+        (angle(refd, ev), angle(ev, r))
+    } else {
+        (0.0, angle(refd, r))
+    };
+    let mean = if e < 1.0 {
+        let big_e = m::atan2(m::sqrt(1.0 - e * e) * m::sin(nu), e + m::cos(nu));
+        big_e - e * m::sin(big_e)
+    } else if e > 1.0 {
+        let hh = m::asinh(m::sqrt(e * e - 1.0) * m::sin(nu) / (1.0 + e * m::cos(nu)));
+        e * m::sinh(hh) - hh
+    } else {
+        return None;
+    };
+    Some(OrbitElements {
+        a_m: a,
+        e,
+        i_deg: inc.to_degrees(),
+        node_deg: node.to_degrees(),
+        peri_deg: Some(argp.to_degrees()),
+        m0_deg: Some(mean.to_degrees()),
+        varpi_deg: None,
+        mean_longitude_deg: None,
+        epoch_s,
+    })
 }

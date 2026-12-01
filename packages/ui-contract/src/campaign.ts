@@ -25,8 +25,11 @@ export interface CampaignSave {
     applied: Record<string, { value: Json; display: string; event_id: string }>;
     undo: AppliedEdit[];
     redo: AppliedEdit[];
+    /** The time in view in years, kept for readers of the save; the clock below is the authority. */
     now_yr: number;
-    /** U11: the campaign's now and where its calendar starts (older saves have neither; they open at now_yr). */
+    /** The session clock in whole seconds, `sse.clock/1` (TP3; older saves have none and are read from their years). */
+    clock?: import("./clock.ts").ClockSaved;
+    /** Before TP3: the campaign's now and where its calendar starts (U11), in years. Read on old saves only. */
     campaign_now_yr?: number;
     campaign_epoch_yr?: number;
     /** Where the GM put each pack overlay (overlay.ts), by overlay id (older saves have none). */
@@ -43,6 +46,8 @@ export interface CampaignSave {
     playbook?: import("./playbook.ts").Playbook;
     /** Layouts the GM made, `sse.screen/1` with `mine.` ids (older saves have none). */
     layouts?: import("./screen.ts").ScreenDoc[];
+    /** The fingerprint of the Solar System sheet the campaign entered Sol from (solFingerprint; older saves have none). */
+    sol_sheet?: string;
   };
   /**
    * The packs over the opening stack (Packs screen) and the campaign's own

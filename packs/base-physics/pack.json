@@ -1327,6 +1327,134 @@
       },
       {
         "format": "sse.flow/1",
+        "hook": "ship.tank_wall",
+        "id": "sse.base.ship-tank-wall",
+        "inputs": [
+          {
+            "kind": "ship.tank_pressure",
+            "name": "tank_pressure"
+          },
+          {
+            "kind": "ship.stowed_volume",
+            "name": "stowed_volume"
+          },
+          {
+            "kind": "ship.wall_density",
+            "name": "wall_density"
+          },
+          {
+            "kind": "ship.wall_stress",
+            "name": "wall_stress"
+          },
+          {
+            "kind": "ship.vessel_shape",
+            "name": "vessel_shape"
+          }
+        ],
+        "nodes": [
+          {
+            "atom": "sse.ship.tank_wall_mass",
+            "id": "wall"
+          }
+        ],
+        "publishes": [
+          {
+            "from": "wall.wall_mass",
+            "kind": "ship.wall_mass"
+          }
+        ],
+        "tests": [
+          {
+            "expect": {
+              "ship.wall_mass": {
+                "tol": 0.001,
+                "unit": "kg",
+                "value": 5.058
+              }
+            },
+            "inputs": {
+              "stowed_volume": {
+                "unit": "m3",
+                "value": 1.0
+              },
+              "tank_pressure": {
+                "unit": "pa",
+                "value": 300000.0
+              },
+              "vessel_shape": {
+                "unit": "one",
+                "value": 1.5
+              },
+              "wall_density": {
+                "unit": "kg_m3",
+                "value": 2810.0
+              },
+              "wall_stress": {
+                "unit": "pa",
+                "value": 250000000.0
+              }
+            },
+            "name": "the block's own worked example: a 1 m3 sphere at 3 bar in a 250 MPa aluminium wall"
+          },
+          {
+            "expect": {
+              "ship.wall_mass": {
+                "tol": 0.001,
+                "unit": "kg",
+                "value": 6.744
+              }
+            },
+            "inputs": {
+              "stowed_volume": {
+                "unit": "m3",
+                "value": 1.0
+              },
+              "tank_pressure": {
+                "unit": "pa",
+                "value": 300000.0
+              },
+              "vessel_shape": {
+                "unit": "one",
+                "value": 2.0
+              },
+              "wall_density": {
+                "unit": "kg_m3",
+                "value": 2810.0
+              },
+              "wall_stress": {
+                "unit": "pa",
+                "value": 250000000.0
+              }
+            },
+            "name": "a long cylinder weighs a third more than a sphere of the same room (shape factor 2 against 1.5)"
+          }
+        ],
+        "version": "0.1.0",
+        "wires": [
+          {
+            "from": "in.tank_pressure",
+            "to": "wall.tank_pressure"
+          },
+          {
+            "from": "in.stowed_volume",
+            "to": "wall.stowed_volume"
+          },
+          {
+            "from": "in.wall_density",
+            "to": "wall.wall_density"
+          },
+          {
+            "from": "in.wall_stress",
+            "to": "wall.wall_stress"
+          },
+          {
+            "from": "in.vessel_shape",
+            "to": "wall.vessel_shape"
+          }
+        ]
+      },
+      {
+        "format": "sse.flow/1",
         "hook": "star.main_sequence",
         "id": "sse.base.star-main-sequence",
         "inputs": [
@@ -1563,6 +1691,20 @@
         "range": null
       },
       {
+        "description": "carbon atoms per helium atom at the surface",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.carbon_to_helium",
+        "range": null
+      },
+      {
         "description": "mass of air above a unit area of ground",
         "dim": [
           -2,
@@ -1717,6 +1859,20 @@
         "range": null
       },
       {
+        "description": "mean opacity of the gas where a star's light leaves",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.mean_opacity",
+        "range": null
+      },
+      {
         "description": "molecules per cubic metre of air",
         "dim": [
           -3,
@@ -1731,6 +1887,20 @@
         "range": null
       },
       {
+        "description": "mean mass of one particle of a gas",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.particle_mass",
+        "range": null
+      },
+      {
         "description": "mass of an escaping particle in atomic mass units",
         "dim": [
           0,
@@ -1742,6 +1912,34 @@
           0
         ],
         "id": "atmosphere.particle_mass_amu",
+        "range": null
+      },
+      {
+        "description": "density where a star's light leaves (optical depth two thirds)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.photosphere_density",
+        "range": null
+      },
+      {
+        "description": "pressure where a star's light leaves (optical depth two thirds)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.photosphere_pressure",
         "range": null
       },
       {
@@ -1812,6 +2010,20 @@
           0
         ],
         "id": "atmosphere.temperature",
+        "range": null
+      },
+      {
+        "description": "share by mass of one element in the surface layer",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.trace_mass_fraction",
         "range": null
       },
       {
@@ -1994,6 +2206,132 @@
           0
         ],
         "id": "belts.wave_path",
+        "range": null
+      },
+      {
+        "description": "radius at which gas passed from one star settles into a ring round the other",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.circularisation_radius",
+        "range": null
+      },
+      {
+        "description": "one component of a newborn remnant's kick speed",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.kick_velocity",
+        "range": null
+      },
+      {
+        "description": "distance from a star to the inner Lagrange point between it and its partner",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.l1_distance",
+        "range": null
+      },
+      {
+        "description": "a star's radius over its Roche lobe's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.lobe_fill",
+        "range": null
+      },
+      {
+        "description": "one star's mass over its partner's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.mass_ratio",
+        "range": null
+      },
+      {
+        "description": "radius of the sphere with the volume of a star's Roche lobe",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.roche_lobe_radius",
+        "range": null
+      },
+      {
+        "description": "how fast a pair's separation changes",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.separation_rate",
+        "range": null
+      },
+      {
+        "description": "both bodies' mass together",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.total_mass",
+        "range": null
+      },
+      {
+        "description": "mass a star gives its partner each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "binary.transfer_rate",
         "range": null
       },
       {
@@ -2193,6 +2531,20 @@
         "range": null
       },
       {
+        "description": "a body's resistance to changes in its spin",
+        "dim": [
+          2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.moment_of_inertia",
+        "range": null
+      },
+      {
         "description": "moment of inertia over mass times radius squared: 0.4 for a uniform ball, less as mass gathers in the middle",
         "dim": [
           0,
@@ -2246,6 +2598,20 @@
           0
         ],
         "id": "body.rotation_period",
+        "range": null
+      },
+      {
+        "description": "area of the world's surface",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.surface_area",
         "range": null
       },
       {
@@ -2501,6 +2867,62 @@
         "range": null
       },
       {
+        "description": "mass of rubble reaching a white dwarf each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "debris.accretion_rate",
+        "range": null
+      },
+      {
+        "description": "mass of an asteroid belt that feeds a white dwarf",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "debris.belt_mass",
+        "range": null
+      },
+      {
+        "description": "mass of one element reaching a white dwarf each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "debris.element_accretion_rate",
+        "range": null
+      },
+      {
+        "description": "time since a belt began to be scattered onto its star",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "debris.time_since_onset",
+        "range": null
+      },
+      {
         "description": "mass of an element held in an ore deposit",
         "dim": [
           0,
@@ -2554,6 +2976,34 @@
           0
         ],
         "id": "dust.extinction_ratio",
+        "range": null
+      },
+      {
+        "description": "all the water a young world was built with",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.bulk_water",
+        "range": null
+      },
+      {
+        "description": "1 when the world's magma ocean was inside the runaway limit and its steam escaped to space, else 0",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.desiccated",
         "range": null
       },
       {
@@ -2666,6 +3116,20 @@
           0
         ],
         "id": "early.outgassed_pressure",
+        "range": null
+      },
+      {
+        "description": "water a young world's magma ocean left in its air and oceans",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.surface_water",
         "range": null
       },
       {
@@ -2935,6 +3399,272 @@
         "range": null
       },
       {
+        "description": "distance inside which a mass captures the gas round it (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.capture_radius",
+        "range": null
+      },
+      {
+        "description": "light at which the push of radiation on infalling gas balances gravity (W)",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.eddington_luminosity",
+        "range": null
+      },
+      {
+        "description": "feeding rate that gives the Eddington luminosity (kg/s)",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.eddington_rate",
+        "range": null
+      },
+      {
+        "description": "feeding rate as a share of the Eddington rate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.eddington_share",
+        "range": null
+      },
+      {
+        "description": "share of the rest energy of matter falling through a disc that comes out as light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.efficiency",
+        "range": null
+      },
+      {
+        "description": "strength of the hot, puffed-up thin flow, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.flow_hot",
+        "range": null
+      },
+      {
+        "description": "strength of the thick, swollen disc, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.flow_thick",
+        "range": null
+      },
+      {
+        "description": "strength of the thin bright disc, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.flow_thin",
+        "range": null
+      },
+      {
+        "description": "density of the gas round a mass that sweeps it up (kg/m³)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.gas_density",
+        "range": null
+      },
+      {
+        "description": "how well a hot flow shines against a thin disc fed as fast, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.hot_lit_share",
+        "range": null
+      },
+      {
+        "description": "light given off where a stream of gas strikes a disc or a star",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.hot_spot_luminosity",
+        "range": null
+      },
+      {
+        "description": "speed of a stream of gas against what it strikes",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.impact_speed",
+        "range": null
+      },
+      {
+        "description": "where a disc ends on the inside: surface, last stable orbit or magnetic field (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.inner_edge",
+        "range": null
+      },
+      {
+        "description": "where a body's magnetic field takes over from its disc (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.magnetospheric_radius",
+        "range": null
+      },
+      {
+        "description": "a companion's mass over the fed body's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.mass_ratio",
+        "range": null
+      },
+      {
+        "description": "where a disc ends on the outside (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.outer_edge",
+        "range": null
+      },
+      {
+        "description": "mass falling onto a body each second through its feed (kg/s)",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.rate",
+        "range": null
+      },
+      {
+        "description": "speed of a mass through the gas round it (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.relative_speed",
+        "range": null
+      },
+      {
+        "description": "sound speed in the gas round a mass (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "feed.sound_speed",
+        "range": null
+      },
+      {
         "description": "period with which the outside magnetic field seen by a body changes",
         "dim": [
           0,
@@ -3142,6 +3872,34 @@
           0
         ],
         "id": "fog.speed",
+        "range": null
+      },
+      {
+        "description": "share of a stirred belt a world catches as Trojans",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "formation.captured_share",
+        "range": null
+      },
+      {
+        "description": "share of a world's caught Trojans still there after billions of years",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "formation.long_lived_share",
         "range": null
       },
       {
@@ -3845,6 +4603,174 @@
         "range": null
       },
       {
+        "description": "temperature drop across the mantle's top boundary layer",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "heat.boundary_layer_temperature_drop",
+        "range": null
+      },
+      {
+        "description": "how fast erupted lava buries the surface",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.burial_speed",
+        "range": null
+      },
+      {
+        "description": "heat of melt freezing inside the lid",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.intruded_flux",
+        "range": null
+      },
+      {
+        "description": "heat conducted away from the lid's base",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.lid_base_flux",
+        "range": null
+      },
+      {
+        "description": "how fast the lid's base moves down (negative: the lid thins)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.lid_growth_rate",
+        "range": null
+      },
+      {
+        "description": "heat made inside the lid, per square metre of surface (its crust's radioactivity)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.lid_heating",
+        "range": null
+      },
+      {
+        "description": "heat conducted out of the surface",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.lid_surface_flux",
+        "range": null
+      },
+      {
+        "description": "heat the convecting mantle delivers to the lid's base",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.mantle_flux",
+        "range": null
+      },
+      {
+        "description": "heat erupted lava gives the surface",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.melt_erupted",
+        "range": null
+      },
+      {
+        "description": "heat frozen melt gives the lid",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.melt_intruded",
+        "range": null
+      },
+      {
+        "description": "heat the mantle loses to the melt",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.melt_mantle_loss",
+        "range": null
+      },
+      {
+        "description": "heat the mantle gains beyond what it loses (only a gain melts rock)",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.surplus_power",
+        "range": null
+      },
+      {
         "description": "the host planet's magnetic field strength at a moon's orbit",
         "dim": [
           0,
@@ -3943,6 +4869,20 @@
         "range": null
       },
       {
+        "description": "how the rock's slow creep spreads over time scales (Andrade exponent)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.andrade_exponent",
+        "range": null
+      },
+      {
         "description": "heat flux at the core's top beyond what conduction along the adiabat carries",
         "dim": [
           0,
@@ -3954,6 +4894,20 @@
           0
         ],
         "id": "interior.convected_flux",
+        "range": null
+      },
+      {
+        "description": "typical speed of the mantle's flow",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.convection_speed",
         "range": null
       },
       {
@@ -4027,6 +4981,20 @@
           0
         ],
         "id": "interior.core_top_temperature",
+        "range": null
+      },
+      {
+        "description": "how strongly the rock's stiffness depends on temperature (activation energy)",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          -1,
+          0
+        ],
+        "id": "interior.creep_activation_energy",
         "range": null
       },
       {
@@ -4226,6 +5194,20 @@
         "range": null
       },
       {
+        "description": "depth of the convecting mantle",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.mantle_depth",
+        "range": null
+      },
+      {
         "description": "mass of the silicate mantle and crust",
         "dim": [
           0,
@@ -4240,6 +5222,34 @@
         "range": null
       },
       {
+        "description": "temperature of the convecting mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "interior.mantle_temperature",
+        "range": null
+      },
+      {
+        "description": "water held in the mantle's rock",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.mantle_water",
+        "range": null
+      },
+      {
         "description": "metal's mass share of a separated body's metal and silicate",
         "dim": [
           0,
@@ -4251,6 +5261,20 @@
           0
         ],
         "id": "interior.metal_fraction",
+        "range": null
+      },
+      {
+        "description": "temperature of the rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "interior.parcel_temperature",
         "range": null
       },
       {
@@ -4338,6 +5362,20 @@
         "range": null
       },
       {
+        "description": "shear modulus of a world's rock or ice: how stiffly it resists being bent",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.rigidity",
+        "range": null
+      },
+      {
         "description": "how far a world separated into metal and silicate, 0 to 1",
         "dim": [
           0,
@@ -4363,6 +5401,48 @@
           0
         ],
         "id": "interior.silicate_mass",
+        "range": null
+      },
+      {
+        "description": "how well the lid's rock conducts heat",
+        "dim": [
+          1,
+          1,
+          -3,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "interior.thermal_conductivity",
+        "range": null
+      },
+      {
+        "description": "how fast heat spreads through the lid's rock",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.thermal_diffusivity",
+        "range": null
+      },
+      {
+        "description": "dynamic viscosity of a world's insides over long times: how slowly the solid rock or ice creeps",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.viscosity",
         "range": null
       },
       {
@@ -4758,6 +5838,20 @@
         "range": null
       },
       {
+        "description": "angle round a picture from a disc's axis as seen, towards the viewer's left, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.image_angle",
+        "range": null
+      },
+      {
         "description": "cosine of the angle sunlight arrives at on a surface",
         "dim": [
           0,
@@ -4968,6 +6062,20 @@
         "range": null
       },
       {
+        "description": "seen frequency over emitted frequency of light from a moving or deep source",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.shift_factor",
+        "range": null
+      },
+      {
         "description": "light arriving at this wavelength",
         "dim": [
           -1,
@@ -5007,6 +6115,20 @@
           0
         ],
         "id": "light.upper_level_weight",
+        "range": null
+      },
+      {
+        "description": "angle between the line of sight and a disc's axis, radians (0 face on)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.view_tilt",
         "range": null
       },
       {
@@ -5080,6 +6202,20 @@
         "range": null
       },
       {
+        "description": "downslope creep driven by wind, per pascal of surface air (m² s⁻¹ Pa⁻¹)",
+        "dim": [
+          3,
+          -1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.air_creep_diffusivity",
+        "range": null
+      },
+      {
         "description": "a formation material's summed CI weight over its riders, bound oxygen included",
         "dim": [
           0,
@@ -5094,6 +6230,20 @@
         "range": null
       },
       {
+        "description": "a ground's downslope creep under one process, as a topographic diffusivity (m² s⁻¹)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.creep_diffusivity",
+        "range": null
+      },
+      {
         "description": "density of ice at low pressure",
         "dim": [
           -3,
@@ -5105,6 +6255,20 @@
           0
         ],
         "id": "material.ice_density",
+        "range": null
+      },
+      {
+        "description": "heat given out when a kilogram of a substance condenses (J/kg)",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "material.latent_heat",
         "range": null
       },
       {
@@ -5217,6 +6381,370 @@
           0
         ],
         "id": "matter.molar_mass_feo",
+        "range": null
+      },
+      {
+        "description": "density of the melt",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.density",
+        "range": null
+      },
+      {
+        "description": "how much denser the rock is than its melt",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.density_contrast",
+        "range": null
+      },
+      {
+        "description": "melt erupted at the surface, volume per second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.erupted_rate",
+        "range": null
+      },
+      {
+        "description": "share of the rock that can still melt (falls as basalt is taken)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.fertile_share",
+        "range": null
+      },
+      {
+        "description": "share of the rock that is molten",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.fraction",
+        "range": null
+      },
+      {
+        "description": "size of the rock's grains",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.grain_size",
+        "range": null
+      },
+      {
+        "description": "share of that heat landing in the melting zone (its volume share; all of a tide's heat)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.heat_share",
+        "range": null
+      },
+      {
+        "description": "melt frozen inside the lid, volume per second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.intruded_rate",
+        "range": null
+      },
+      {
+        "description": "share of the mantle's fertile rock, water and heat-making elements left behind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.kept_factor",
+        "range": null
+      },
+      {
+        "description": "where the rock is wholly molten at this depth (liquidus)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_temperature",
+        "range": null
+      },
+      {
+        "description": "melt share at which the grains stop touching",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.lockup_share",
+        "range": null
+      },
+      {
+        "description": "the permeability law's constant: permeability is b² φⁿ / C",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.permeability_constant",
+        "range": null
+      },
+      {
+        "description": "how fast the rock's permeability grows with its melt share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.permeability_exponent",
+        "range": null
+      },
+      {
+        "description": "share of the mantle that passed through the melting zone this step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.processed_share",
+        "range": null
+      },
+      {
+        "description": "melt made, volume per second",
+        "dim": [
+          3,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.production_rate",
+        "range": null
+      },
+      {
+        "description": "share of the rock that is melt waiting to leave",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.retained_share",
+        "range": null
+      },
+      {
+        "description": "where the rock starts to melt at this depth (solidus)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_temperature",
+        "range": null
+      },
+      {
+        "description": "how runny the melt is (its viscosity)",
+        "dim": [
+          -1,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.viscosity",
+        "range": null
+      },
+      {
+        "description": "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_kept_share",
+        "range": null
+      },
+      {
+        "description": "how solubility grows with steam pressure (the power of the pressure)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_solubility_exponent",
+        "range": null
+      },
+      {
+        "description": "the reference steam pressure the solubility is quoted at",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_solubility_pressure",
+        "range": null
+      },
+      {
+        "description": "water's solubility in the melt, mass fraction, at the reference pressure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_solubility_ref",
+        "range": null
+      },
+      {
+        "description": "how strongly melt weakens the rock's flow",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.weakening_exponent",
+        "range": null
+      },
+      {
+        "description": "mean molten share across the melting zone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_mean_fraction",
+        "range": null
+      },
+      {
+        "description": "area of the melting zone's top",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_top_area",
+        "range": null
+      },
+      {
+        "description": "volume of the melting zone under the lid",
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_volume",
         "range": null
       },
       {
@@ -5444,6 +6972,104 @@
         "range": null
       },
       {
+        "description": "time a nova takes to fade three magnitudes from its peak",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.decline_time",
+        "range": null
+      },
+      {
+        "description": "mass of a white dwarf's hydrogen layer when it ignites as a nova",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.ignition_mass",
+        "range": null
+      },
+      {
+        "description": "share of the gas a white dwarf is given that it keeps",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.kept_share",
+        "range": null
+      },
+      {
+        "description": "light a nova gives off at its peak",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.peak_luminosity",
+        "range": null
+      },
+      {
+        "description": "a nova's absolute magnitude at its peak",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.peak_magnitude",
+        "range": null
+      },
+      {
+        "description": "time between one nova and the next on the same white dwarf",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.recurrence_time",
+        "range": null
+      },
+      {
+        "description": "how a white dwarf burns the gas it is given: 0 novae, 1 steady, 2 with a wind",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nova.regime",
+        "range": null
+      },
+      {
         "description": "distance of a viewer from a body's centre (m)",
         "dim": [
           1,
@@ -5654,6 +7280,34 @@
         "range": null
       },
       {
+        "description": "1 if a neighbour shakes a world's Trojans loose, 0 if not",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.coorbital_disturbed",
+        "range": null
+      },
+      {
+        "description": "distance between two orbiting bodies at one moment",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.distance",
+        "range": null
+      },
+      {
         "description": "eccentric anomaly in radians",
         "dim": [
           0,
@@ -5683,6 +7337,20 @@
           0.0,
           1.0
         ]
+      },
+      {
+        "description": "how many giant worlds sit between a world and a belt",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.giants_between",
+        "range": null
       },
       {
         "description": "inner apoapsis to outer periapsis, in mutual Hill radii",
@@ -5752,6 +7420,34 @@
           0
         ],
         "id": "orbit.kozai_time",
+        "range": null
+      },
+      {
+        "description": "1 if the points 60 degrees ahead of and behind a world (L4, L5) hold small bodies, 0 if not",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.lagrange_stable",
+        "range": null
+      },
+      {
+        "description": "a world's share of its own and its host's mass together, mu",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.mass_ratio",
         "range": null
       },
       {
@@ -5853,6 +7549,20 @@
         "range": null
       },
       {
+        "description": "the outer of two orbits' period over the inner's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.period_ratio",
+        "range": null
+      },
+      {
         "description": "current distance from the host as a fraction of the semi-major axis",
         "dim": [
           0,
@@ -5892,6 +7602,34 @@
           0
         ],
         "id": "orbit.resonance_offset",
+        "range": null
+      },
+      {
+        "description": "a mean motion resonance's outer number (p in p:q)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.resonance_p",
+        "range": null
+      },
+      {
+        "description": "a mean motion resonance's inner number (q in p:q)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.resonance_q",
         "range": null
       },
       {
@@ -5965,6 +7703,20 @@
         "range": null
       },
       {
+        "description": "how far a Trojan's orbit size swings round the world's, as a fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.tadpole_width",
+        "range": null
+      },
+      {
         "description": "sum of the two masses in a two-body orbit",
         "dim": [
           0,
@@ -5990,6 +7742,20 @@
           0
         ],
         "id": "orbit.true_anomaly",
+        "range": null
+      },
+      {
+        "description": "one component of an orbiting body's velocity relative to the other",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "orbit.velocity",
         "range": null
       },
       {
@@ -7237,6 +9003,202 @@
         "range": null
       },
       {
+        "description": "time since a remnant was born",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.age",
+        "range": null
+      },
+      {
+        "description": "a neutron star's spin period at birth",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.birth_period",
+        "range": null
+      },
+      {
+        "description": "a pulsar's age read off its period and its slowing, P over 2 Pdot",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.characteristic_age",
+        "range": null
+      },
+      {
+        "description": "GM/(Rc²): how close a body is to being a black hole",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.compactness",
+        "range": null
+      },
+      {
+        "description": "how far a neutron star is above the radio pulsar death line (1 on it)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.death_margin",
+        "range": null
+      },
+      {
+        "description": "mass of the hydrogen a white dwarf keeps on top of its helium",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.hydrogen_layer_mass",
+        "range": null
+      },
+      {
+        "description": "distance from a spinning star at which co-rotation would need the speed of light",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.light_cylinder",
+        "range": null
+      },
+      {
+        "description": "mass of a white dwarf's outer mixed layer (its convection zone, or the layer above where the light leaves)",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.mixed_mass",
+        "range": null
+      },
+      {
+        "description": "how fast a pulsar's period grows, seconds per second",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.period_derivative",
+        "range": null
+      },
+      {
+        "description": "time an element takes to sink out of a white dwarf's outer mixed layer",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.settling_time",
+        "range": null
+      },
+      {
+        "description": "spin energy a pulsar loses each second",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.spin_down_power",
+        "range": null
+      },
+      {
+        "description": "a neutron star's spin period",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.spin_period",
+        "range": null
+      },
+      {
+        "description": "a neutron star's magnetic field at its magnetic equator",
+        "dim": [
+          0,
+          1,
+          -2,
+          -1,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.surface_field",
+        "range": null
+      },
+      {
+        "description": "a ring's optical depth looking straight through it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ring.normal_optical_depth",
+        "range": null
+      },
+      {
         "description": "mean density of a satellite",
         "dim": [
           -3,
@@ -7251,6 +9213,20 @@
         "range": null
       },
       {
+        "description": "share of a world's sunlit disc a body in front of it covers",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.covered_share",
+        "range": null
+      },
+      {
         "description": "distance behind a world, along its shadow",
         "dim": [
           1,
@@ -7262,6 +9238,62 @@
           0
         ],
         "id": "shadow.distance",
+        "range": null
+      },
+      {
+        "description": "radius of a body in front of a world over the world's own radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.radius_ratio",
+        "range": null
+      },
+      {
+        "description": "share of starlight that gets through a ring on its slant path",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.ring_transmission",
+        "range": null
+      },
+      {
+        "description": "distance between a body's centre and a world's across the line to their star, over the world's radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.separation_ratio",
+        "range": null
+      },
+      {
+        "description": "sine of the star's height above a ring's plane",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "shadow.sun_elevation_sine",
         "range": null
       },
       {
@@ -7433,6 +9465,34 @@
         "range": null
       },
       {
+        "description": "share of a dish's area that works",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.aperture_efficiency",
+        "range": null
+      },
+      {
+        "description": "energy per bit over noise density a link's coding needs, as a ratio",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.bit_energy_ratio",
+        "range": null
+      },
+      {
         "description": "people aboard",
         "dim": [
           0,
@@ -7458,6 +9518,48 @@
           0
         ],
         "id": "ship.crew_volume",
+        "range": null
+      },
+      {
+        "description": "bits a second a link supports",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.data_rate",
+        "range": null
+      },
+      {
+        "description": "width of a dish antenna",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.dish_aperture",
+        "range": null
+      },
+      {
+        "description": "gain of a dish over a bare antenna, as a ratio",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.dish_gain",
         "range": null
       },
       {
@@ -7517,6 +9619,34 @@
         "range": null
       },
       {
+        "description": "distance a link spans",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.link_distance",
+        "range": null
+      },
+      {
+        "description": "wavelength a radio or laser link works at",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.link_wavelength",
+        "range": null
+      },
+      {
         "description": "share of a pressurised module left free once equipment is in",
         "dim": [
           0,
@@ -7528,6 +9658,34 @@
           0
         ],
         "id": "ship.net_to_gross",
+        "range": null
+      },
+      {
+        "description": "system noise temperature of a receiver",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "ship.noise_temperature",
+        "range": null
+      },
+      {
+        "description": "surface of one tank holding the whole load",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.one_tank_surface",
         "range": null
       },
       {
@@ -7587,6 +9745,34 @@
         "range": null
       },
       {
+        "description": "gain of the receiving dish, as a ratio",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.receive_gain",
+        "range": null
+      },
+      {
+        "description": "surface of all the tanks a load is split into",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.split_surface",
+        "range": null
+      },
+      {
         "description": "mass of propellant or cargo carried",
         "dim": [
           0,
@@ -7615,6 +9801,34 @@
         "range": null
       },
       {
+        "description": "number of like tanks a load is split into",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.tank_count",
+        "range": null
+      },
+      {
+        "description": "pressure a tank holds its load at",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.tank_pressure",
+        "range": null
+      },
+      {
         "description": "push a drive gives",
         "dim": [
           1,
@@ -7626,6 +9840,76 @@
           0
         ],
         "id": "ship.thrust",
+        "range": null
+      },
+      {
+        "description": "power a link sends",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.transmit_power",
+        "range": null
+      },
+      {
+        "description": "pressure vessel shape factor: 1.5 for a sphere, 2 for a long cylinder",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.vessel_shape",
+        "range": null
+      },
+      {
+        "description": "density of a tank wall's material",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.wall_density",
+        "range": null
+      },
+      {
+        "description": "mass of a pressure tank's wall",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.wall_mass",
+        "range": null
+      },
+      {
+        "description": "stress a tank wall may carry: its strength over the safety factor",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.wall_stress",
         "range": null
       },
       {
@@ -7691,6 +9975,34 @@
         ]
       },
       {
+        "description": "latitude on a star's surface where its magnetic activity sits",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.active_latitude",
+        "range": null
+      },
+      {
+        "description": "tilt of a spot group's pair of opposite polarities from east to west",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.active_region_tilt",
+        "range": null
+      },
+      {
         "description": "length of a star's spot and activity cycle",
         "dim": [
           0,
@@ -7719,6 +10031,20 @@
         "range": null
       },
       {
+        "description": "reach of a star's closed magnetic field, in stellar radii",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.closed_corona_extent",
+        "range": null
+      },
+      {
         "description": "time for the churning outer layer of a cool star to turn over once",
         "dim": [
           0,
@@ -7730,6 +10056,62 @@
           0
         ],
         "id": "star.convective_turnover_time",
+        "range": null
+      },
+      {
+        "description": "mass of a star's burnt-out core (helium or carbon and oxygen)",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.core_mass",
+        "range": null
+      },
+      {
+        "description": "particles per cubic metre at the foot of a star's corona",
+        "dim": [
+          -3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.corona_base_density",
+        "range": null
+      },
+      {
+        "description": "mean temperature of a star's corona",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "star.corona_temperature",
+        "range": null
+      },
+      {
+        "description": "share of a star's activity cycle gone since its minimum",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.cycle_progress",
         "range": null
       },
       {
@@ -7758,6 +10140,20 @@
           0
         ],
         "id": "star.element_ratio",
+        "range": null
+      },
+      {
+        "description": "mass of a star's convective outer layer",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.envelope_mass",
         "range": null
       },
       {
@@ -7859,6 +10255,104 @@
         "range": null
       },
       {
+        "description": "a star's surface spin rate at a latitude over its equator's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.rotation_rate_share",
+        "range": null
+      },
+      {
+        "description": "spin angular momentum a star's wind carries off each second",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.spin_down_torque",
+        "range": null
+      },
+      {
+        "description": "how fast a star turns, radians a second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.spin_rate",
+        "range": null
+      },
+      {
+        "description": "a spot group's peak area, millionths of a hemisphere",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.spot_group_area",
+        "range": null
+      },
+      {
+        "description": "how long a spot group lives",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.spot_group_life",
+        "range": null
+      },
+      {
+        "description": "mean magnetic field strength over a star's surface",
+        "dim": [
+          0,
+          1,
+          -2,
+          -1,
+          0,
+          0,
+          0
+        ],
+        "id": "star.surface_field",
+        "range": null
+      },
+      {
+        "description": "time a star's light takes to carry off its envelope's binding energy",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.thermal_timescale",
+        "range": null
+      },
+      {
         "description": "share of a star's power given out as coronal X-rays (L_X / L_bol)",
         "dim": [
           0,
@@ -7884,6 +10378,20 @@
           0
         ],
         "id": "star.xray_luminosity",
+        "range": null
+      },
+      {
+        "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.creep_diffusivity",
         "range": null
       },
       {
@@ -7999,6 +10507,20 @@
         "range": null
       },
       {
+        "description": "share of the time ground had liquid water on it, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.wet_share",
+        "range": null
+      },
+      {
         "description": "the star's wind flux at the world against its flux at 1 AU (the inverse square of distance)",
         "dim": [
           0,
@@ -8041,6 +10563,20 @@
         "range": null
       },
       {
+        "description": "how fast a tide flexes a world, as an angular rate: the orbit's mean motion for a locked moon",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.frequency",
+        "range": null
+      },
+      {
         "description": "tidal heating power",
         "dim": [
           2,
@@ -8052,6 +10588,62 @@
           0
         ],
         "id": "tides.heating_power",
+        "range": null
+      },
+      {
+        "description": "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.host_k2_over_q",
+        "range": null
+      },
+      {
+        "description": "the most heat the host's tide can keep feeding the moon",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.host_power_ceiling",
+        "range": null
+      },
+      {
+        "description": "radius of the host",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.host_radius",
+        "range": null
+      },
+      {
+        "description": "imaginary part of a world's tidal Love number k2: the share of a tide's work turned to heat, the k2/Q of the heating law",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.im_k2",
         "range": null
       },
       {
@@ -8125,6 +10717,34 @@
         "range": null
       },
       {
+        "description": "real part of a world's tidal Love number k2: how far its shape follows a tide",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.re_k2",
+        "range": null
+      },
+      {
+        "description": "length of the step",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "time.step",
+        "range": null
+      },
+      {
         "description": "length of one step of a run",
         "dim": [
           0,
@@ -8136,6 +10756,286 @@
           0
         ],
         "id": "time.step_length",
+        "range": null
+      },
+      {
+        "description": "a band's own vorticity where an eddy sits, signed as the eddy's turning (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.band_vorticity",
+        "range": null
+      },
+      {
+        "description": "heat a giant's tall storms carry up, averaged over the sphere (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.convected_flux",
+        "range": null
+      },
+      {
+        "description": "an eddy's or storm's own core vorticity (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.core_vorticity",
+        "range": null
+      },
+      {
+        "description": "pressure inside a cloud deck (Pa)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.deck_pressure",
+        "range": null
+      },
+      {
+        "description": "a cloud deck's thickness in pressure scale heights",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.deck_scale_heights",
+        "range": null
+      },
+      {
+        "description": "a cloud deck's thickness (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.deck_thickness",
+        "range": null
+      },
+      {
+        "description": "a condensing gas's share of the air below its cloud, by molecules",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.deep_mole_fraction",
+        "range": null
+      },
+      {
+        "description": "the deformation radius N H / f, where a giant's air stops behaving as a flat sheet (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.deformation_radius",
+        "range": null
+      },
+      {
+        "description": "power fed to the eddies per kilogram of the weather layer (W/kg)",
+        "dim": [
+          2,
+          0,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_power",
+        "range": null
+      },
+      {
+        "description": "how fast an eddy's winds run at its edge (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_speed",
+        "range": null
+      },
+      {
+        "description": "an eddy's width (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_width",
+        "range": null
+      },
+      {
+        "description": "how fast a cloud's particles fall through the air (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.fall_speed",
+        "range": null
+      },
+      {
+        "description": "heat a world's air sends to space, from inside plus absorbed sunlight, averaged over the sphere (W/m²)",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.heat_out",
+        "range": null
+      },
+      {
+        "description": "pressure at the base of a giant's weather layer, where its eddies are fed (Pa)",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.layer_pressure",
+        "range": null
+      },
+      {
+        "description": "how fast air rising and sinking through a cloud deck replaces it (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.overturn_rate",
+        "range": null
+      },
+      {
+        "description": "tall storms rising from inside a giant, alive at once",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.plume_count",
+        "range": null
+      },
+      {
+        "description": "how long a cloud deck takes to fall out and be made anew (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.renewal_time",
+        "range": null
+      },
+      {
+        "description": "how long a torn eddy lasts: one shear time, 0 when it holds (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.tear_time",
+        "range": null
+      },
+      {
+        "description": "1 when a band's shear tears an eddy apart, 0 when it holds a steady shape",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.torn",
+        "range": null
+      },
+      {
+        "description": "a vortex's steady length along the wind over its width",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.vortex_aspect",
         "range": null
       },
       {
@@ -8193,6 +11093,23 @@
         ],
         "id": "wind.transverse_field",
         "range": null
+      }
+    ],
+    "units": [
+      {
+        "dim": [
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "m3",
+        "offset": 0.0,
+        "scale": 1.0,
+        "symbol": "m³"
       }
     ]
   },

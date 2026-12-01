@@ -4,6 +4,7 @@
 // with presets and each band's colour; the legend lists every layer. In 3D and True the system and the galaxy are
 // drawn once per band and laid into one picture. Unticking a band takes its layer away; a preset sets the mix. The
 // flat chart lists Composite quiet with its reason. On a phone at most two bands are laid. Choosing writes nothing.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -37,7 +38,7 @@ try {
   const openFold = async () => {
     if ((await vc.locator("[data-view-more]").getAttribute("aria-expanded")) !== "true") await vc.locator("[data-view-more]").click();
   };
-  const band = vc.getByRole("group", { name: "Band", exact: true });
+  const band = vc.getByRole("group", { name: "Lens", exact: true });
 
   // The flat chart: Composite listed, quiet, with why.
   await openFold();
@@ -99,7 +100,7 @@ try {
   const pvc = p.locator(".viewbar [data-view-controls]");
   await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "3D" }).click();
   await pvc.locator("[data-view-more]").click();
-  await pvc.getByRole("group", { name: "Band", exact: true }).getByRole("button", { name: "Composite" }).click();
+  await pvc.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");
   assert.equal((await p.locator("[data-composite-stack]").getAttribute("data-layers")).split(" ").length, 2);
   await pvc.locator('[data-tick="ultraviolet"]').click();

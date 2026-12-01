@@ -1,0 +1,913 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.remnant",
+ "about": "Stellar remnants (star census B3): what a white dwarf keeps on its surface, what falls onto it and how its light leaves. Each block is a formula with its source.",
+ "atoms": [
+  {
+   "id": "sse.remnant.hydrogen_layer",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hydrogen_layer_mass",
+     "letter": "Mh"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun"
+   },
+   "models": {
+    "q0": {
+     "value": -4.0,
+     "grade": "fitted",
+     "source": "Renedo et al. 2010; Romero et al. 2019: a 0.6 solar mass white dwarf leaves the giant branch with about 1e-4 of its mass in hydrogen, the most residual burning lets it keep (log10 of that share)"
+    },
+    "m0": {
+     "value": 0.6,
+     "grade": "assumed",
+     "source": "the white dwarf mass (solar) the share q0 is quoted at"
+    },
+    "s": {
+     "value": -3.0,
+     "grade": "fitted",
+     "source": "Renedo et al. 2010 table 1; Romero et al. 2019: heavier white dwarfs keep less, about a thousandth as much hydrogen at 1.0 solar mass as at 0.5 (dex per solar mass)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Iben, I. Jr. and Tutukov, A. V. 1984, Cooling of low-mass carbon-oxygen dwarfs, ApJ 282, 615: residual nuclear burning sets the most hydrogen a white dwarf can keep. https://doi.org/10.1086/162241",
+    "Renedo, I. et al. 2010, New cooling sequences for old white dwarfs, ApJ 717, 183: hydrogen envelope masses left by full evolution, falling with white dwarf mass. https://doi.org/10.1088/0004-637X/717/1/183",
+    "Romero, A. D. et al. 2019, White dwarf mass distribution with the hydrogen envelope from evolution, MNRAS 484, 2711. https://doi.org/10.1093/mnras/stz160"
+   ],
+   "shown": "log₁₀(M_H / M) = q₀ + s (M / M☉ − m₀)",
+   "equation": {
+    "name": "How much hydrogen a white dwarf keeps when it is born",
+    "formula": "Mh = M * exp(ln(10) * (q0 + s * (M / Ms - m0)))",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "white dwarf's mass"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "q0": {
+      "kind": "model.hydrogen_share_log",
+      "unit": "1",
+      "name": "log10 of the hydrogen share at the reference mass"
+     },
+     "m0": {
+      "kind": "model.reference_mass",
+      "unit": "1",
+      "name": "reference white dwarf mass, solar masses"
+     },
+     "s": {
+      "kind": "model.hydrogen_share_slope",
+      "unit": "1",
+      "name": "change of that log share per solar mass"
+     }
+    },
+    "outputs": {
+     "Mh": {
+      "kind": "remnant.hydrogen_layer_mass",
+      "unit": "kg",
+      "name": "hydrogen left on top, most it can keep"
+     }
+    },
+    "source": {
+     "text": "Renedo, I. et al. 2010, ApJ 717, 183",
+     "url": "https://doi.org/10.1088/0004-637X/717/1/183",
+     "where": "table 1"
+    },
+    "explain": {
+     "curious": "A dying star blows off its outer layers, but the white dwarf left behind keeps a thin skin of hydrogen on top. Heavy white dwarfs keep much less.",
+     "science": "Residual hydrogen burning at the base of the envelope eats any hydrogen above a limit set by the core's mass and gravity, so a star that leaves the giant branch normally ends with close to the most it can keep: about 1e-4 of its mass at 0.6 solar masses, much less when heavier. A star that suffers a final helium flash after leaving (a late thermal pulse) burns or dilutes almost all of it instead; that draw is made outside this block. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "M": 1.1930459224188305e+30,
+      "Mh": 1.1930459224188295e+26
+     },
+     {
+      "M": 1.789568883628246e+30,
+      "Mh": 2.252933743755715e+25
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.photosphere",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "opacity",
+     "letter": "kappa"
+    },
+    {
+     "port": "temperature",
+     "letter": "T"
+    },
+    {
+     "port": "particle_mass",
+     "letter": "mp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "pressure",
+     "letter": "P"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    }
+   ],
+   "constants": {
+    "k_B": "constants/k_B"
+   },
+   "positive": [
+    {
+     "port": "opacity",
+     "says": "opacity"
+    },
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres, 3rd edn, Cambridge University Press: in a grey atmosphere the light leaves from optical depth 2/3, where the pressure is (2/3) g / kappa. https://doi.org/10.1017/CBO9781316036570",
+    "Kowalski, P. M. and Saumon, D. 2006, Found: the missing blue opacity in cool white dwarfs, ApJ 651, L137: cool helium atmospheres are dense enough that the ideal gas law fails. https://doi.org/10.1086/509723"
+   ],
+   "shown": "P = 2g / (3κ),  ρ = P m̄ / (k_B T)",
+   "equation": {
+    "name": "The pressure and density where a star's light leaves",
+    "formula": "P = 2 * g / (3 * kappa)\nrho = P * mp / (k_B * T)",
+    "inputs": {
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m/s2",
+      "name": "surface gravity"
+     },
+     "kappa": {
+      "kind": "atmosphere.mean_opacity",
+      "unit": "m2/kg",
+      "name": "mean opacity of the gas there"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "surface temperature"
+     },
+     "mp": {
+      "kind": "atmosphere.particle_mass",
+      "unit": "kg",
+      "name": "mean mass of one particle of the gas"
+     },
+     "k_B": {
+      "kind": "constant.k_B",
+      "unit": "J/K",
+      "name": "Boltzmann constant"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "atmosphere.photosphere_pressure",
+      "unit": "Pa",
+      "name": "pressure where the light leaves"
+     },
+     "rho": {
+      "kind": "atmosphere.photosphere_density",
+      "unit": "kg/m3",
+      "name": "density where the light leaves (ideal gas)"
+     }
+    },
+    "source": {
+     "text": "Gray, D. F. 2005, The Observation and Analysis of Stellar Photospheres",
+     "url": "https://doi.org/10.1017/CBO9781316036570",
+     "where": "chapter 9, the grey atmosphere"
+    },
+    "explain": {
+     "curious": "You see a star's light from the depth where the gas stops being see-through. On a white dwarf that layer is squeezed by enormous gravity, so it is far denser than the air we breathe on a cold helium one.",
+     "science": "Light escapes from about optical depth 2/3. With a mean opacity kappa the gas column above it is 2/(3 kappa), and its weight per area is the pressure there. The ideal gas law gives the density; in cool helium atmospheres it reaches liquid-like densities where that law fails, which the stand-in says rather than hides."
+    },
+    "examples": [
+     {
+      "g": 10000.0,
+      "kappa": 0.1,
+      "T": 10000.0,
+      "mp": 1.674e-27,
+      "P": 66666.66666666666,
+      "rho": 0.000808315509590055
+     },
+     {
+      "g": 10000.0,
+      "kappa": 1e-06,
+      "T": 5000.0,
+      "mp": 6.646e-27,
+      "P": 6666666666.666666,
+      "rho": 641.8237606613508
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.debris_supply",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "belt_mass",
+     "letter": "Mb"
+    },
+    {
+     "port": "time",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    }
+   ],
+   "models": {
+    "f": {
+     "value": 0.01,
+     "grade": "assumed",
+     "source": "Bonsor, Mustill and Wyatt 2011; Debes, Walsh and Stark 2012: of order a percent of a belt is scattered inward and torn apart onto the white dwarf"
+    },
+    "ts": {
+     "value": 3.15576e+16,
+     "grade": "assumed",
+     "source": "Mustill et al. 2018; Veras 2016: the inward scattering goes on for Gyr after the planetary nebula (1 Gyr e-folding, s)"
+    }
+   },
+   "positive": [],
+   "references": [
+    "Debes, J. H. and Sigurdsson, S. 2002, Are there unstable planetary systems around white dwarfs?, ApJ 572, 556. https://doi.org/10.1086/340291",
+    "Bonsor, A., Mustill, A. J. and Wyatt, M. C. 2011, Dynamical effects of stellar mass-loss on a Kuiper-like belt, MNRAS 414, 930. https://doi.org/10.1111/j.1365-2966.2011.18524.x",
+    "Mustill, A. J. et al. 2018, Unstable low-mass planetary systems as drivers of white dwarf pollution, MNRAS 476, 3939. https://doi.org/10.1093/mnras/sty446"
+   ],
+   "shown": "Ṁ = f M_belt / τ_s · e^(−t/τ_s)",
+   "equation": {
+    "name": "How fast a belt's rubble rains onto its white dwarf",
+    "formula": "Md = if t < 0 then 0 else f * Mb / ts * exp(-t / ts)",
+    "inputs": {
+     "Mb": {
+      "kind": "debris.belt_mass",
+      "unit": "kg",
+      "name": "mass of the asteroid belt"
+     },
+     "t": {
+      "kind": "debris.time_since_onset",
+      "unit": "s",
+      "name": "time since the scattering began"
+     },
+     "f": {
+      "kind": "model.share_accreted",
+      "unit": "1",
+      "name": "share of the belt that ends on the star"
+     },
+     "ts": {
+      "kind": "model.scattering_time",
+      "unit": "s",
+      "name": "time over which the scattering fades"
+     }
+    },
+    "outputs": {
+     "Md": {
+      "kind": "debris.accretion_rate",
+      "unit": "kg/s",
+      "name": "rubble reaching the star each second"
+     }
+    },
+    "source": {
+     "text": "Bonsor, Mustill and Wyatt 2011, MNRAS 414, 930",
+     "url": "https://doi.org/10.1111/j.1365-2966.2011.18524.x",
+     "where": "section 4"
+    },
+    "explain": {
+     "curious": "When the star shrank to a white dwarf its pull weakened, the planets' orbits shifted, and a giant planet began knocking asteroids inward. They are torn apart and fall in, a steady rain that fades over billions of years.",
+     "science": "A share f of the belt is scattered onto star-grazing orbits, tidally disrupted and accreted, at a rate that fades as the unstable orbits are used up. The single e-folding is a stand-in for the N-body rates. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "Mb": 2.7e+21,
+      "t": -1.0,
+      "Md": 0.0
+     },
+     {
+      "Mb": 2.7e+21,
+      "t": 0.0,
+      "Md": 855.5783709787817
+     },
+     {
+      "Mb": 2.7e+21,
+      "t": 3.15576e+16,
+      "Md": 314.74969299404717
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.settled_trace",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    },
+    {
+     "port": "settling_time",
+     "letter": "tau"
+    },
+    {
+     "port": "mixed_mass",
+     "letter": "Mc"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mass_fraction",
+     "letter": "X"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mixed_mass",
+     "says": "mixed mass"
+    }
+   ],
+   "references": [
+    "Koester, D. 2009, Accretion and diffusion in white dwarfs, A&A 498, 517: in steady state the mass of an element in the mixed outer layer is its accretion rate times its sinking time. https://doi.org/10.1051/0004-6361/200811468",
+    "Dupuis, J., Fontaine, G., Pelletier, C. and Wesemael, F. 1992, A study of metal abundance patterns in cool white dwarfs I, ApJS 82, 505. https://doi.org/10.1086/191728"
+   ],
+   "shown": "X = Ṁ τ_diff / M_cvz",
+   "equation": {
+    "name": "How much of what falls in stays in the white dwarf's surface",
+    "formula": "X = min(Md * tau / Mc, 1)",
+    "inputs": {
+     "Md": {
+      "kind": "debris.element_accretion_rate",
+      "unit": "kg/s",
+      "name": "this element arriving each second"
+     },
+     "tau": {
+      "kind": "remnant.settling_time",
+      "unit": "s",
+      "name": "time it takes to sink out of sight"
+     },
+     "Mc": {
+      "kind": "remnant.mixed_mass",
+      "unit": "kg",
+      "name": "mass of the stirred outer layer"
+     }
+    },
+    "outputs": {
+     "X": {
+      "kind": "atmosphere.trace_mass_fraction",
+      "unit": "1",
+      "name": "share of the surface layer by mass"
+     }
+    },
+    "source": {
+     "text": "Koester, D. 2009, A&A 498, 517",
+     "url": "https://doi.org/10.1051/0004-6361/200811468",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "A white dwarf's gravity drags anything heavy down out of sight, so metals on its surface mean something is falling in right now. The longer they take to sink, the more pile up.",
+     "science": "Heavy elements sink out of the outer mixed layer on a diffusion time tau. With a steady supply the layer holds the supply times tau; the share by mass is that over the layer's mass. Minutes to days on a hot hydrogen surface, up to millions of years under a deep cool helium convection zone."
+    },
+    "examples": [
+     {
+      "Md": 100000.0,
+      "tau": 30000000000000.0,
+      "Mc": 1e+25,
+      "X": 3e-07
+     },
+     {
+      "Md": 1000000000.0,
+      "tau": 100000000000000.0,
+      "Mc": 1e+20,
+      "X": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.carbon_dredge",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "carbon_ratio",
+     "letter": "C"
+    }
+   ],
+   "models": {
+    "c0": {
+     "value": -10.0,
+     "grade": "fitted",
+     "source": "Dufour et al. 2005; Pelletier et al. 1986: log10 C/He of cool DQ white dwarfs, falling from about -4.6 at 12000 K to about -7.7 at 5000 K (value at 0 K of the straight line)"
+    },
+    "c1": {
+     "value": 0.00045,
+     "grade": "fitted",
+     "source": "the same line's slope, dex per kelvin"
+    },
+    "Th": {
+     "value": 12000.0,
+     "grade": "fitted",
+     "source": "Pelletier et al. 1986: the helium convection zone reaches the carbon diffusing up from the core once the star has cooled below about 12000 K"
+    }
+   },
+   "positive": [
+    {
+     "port": "temperature",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Pelletier, C., Fontaine, G., Wesemael, F., Michaud, G. and Wegner, G. 1986, Carbon pollution in helium-rich white dwarfs, ApJ 307, 242. https://doi.org/10.1086/164410",
+    "Dufour, P., Bergeron, P. and Fontaine, G. 2005, Detailed spectroscopic and photometric analysis of DQ white dwarfs, ApJ 627, 404. https://doi.org/10.1086/430373"
+   ],
+   "shown": "log₁₀(C/He) = c₀ + c₁ T  (T ≤ T_h)",
+   "equation": {
+    "name": "How much carbon a cool helium white dwarf dredges up from its core",
+    "formula": "C = if T > Th then 0 else exp(ln(10) * (c0 + c1 * T))",
+    "inputs": {
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "surface temperature"
+     },
+     "c0": {
+      "kind": "model.carbon_ratio_log",
+      "unit": "1",
+      "name": "log10 C/He of the line at zero"
+     },
+     "c1": {
+      "kind": "model.carbon_ratio_slope",
+      "unit": "1/K",
+      "name": "dex per kelvin"
+     },
+     "Th": {
+      "kind": "model.dredge_temperature",
+      "unit": "K",
+      "name": "cooling below this, the convection reaches the carbon"
+     }
+    },
+    "outputs": {
+     "C": {
+      "kind": "atmosphere.carbon_to_helium",
+      "unit": "1",
+      "name": "carbon atoms per helium atom at the surface (0 when hotter)"
+     }
+    },
+    "source": {
+     "text": "Dufour, P., Bergeron, P. and Fontaine, G. 2005, ApJ 627, 404",
+     "url": "https://doi.org/10.1086/430373",
+     "where": "figure 12"
+    },
+    "explain": {
+     "curious": "Under a white dwarf's helium skin lies its carbon core. As it cools, the stirring in the helium reaches down far enough to bring a little carbon up, and the star shows carbon's bands: a DQ white dwarf.",
+     "science": "Carbon diffusing upward from the core meets the deepening helium convection zone once the star is cooler than about 12000 K; the surface carbon then falls as the zone deepens further and the tail thins. A straight line in log C/He against temperature stands in for the dredge-up models. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "T": 15000.0,
+      "C": 0.0
+     },
+     {
+      "T": 10000.0,
+      "C": 3.162277660168377e-06
+     },
+     {
+      "T": 6000.0,
+      "C": 5.0118723362726985e-08
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.neutron_star_inertia",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "compactness",
+     "letter": "b"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "c": "constants/c"
+   },
+   "models": {
+    "k": {
+     "value": 0.237,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12: the leading factor of their fit"
+    },
+    "c1": {
+     "value": 4.2,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12"
+    },
+    "c4": {
+     "value": 90.0,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Lattimer, J. M. and Schutz, B. F. 2005, Constraining the equation of state with moment of inertia measurements, ApJ 629, 979: I = 0.237 M R² (1 + 4.2 β + 90 β⁴) fits realistic equations of state. https://doi.org/10.1086/431543"
+   ],
+   "shown": "I = 0.237 M R² (1 + 4.2β + 90β⁴),  β = GM/(Rc²)",
+   "equation": {
+    "name": "How hard a neutron star is to spin up or slow down",
+    "formula": "b = G * M / (R * c^2)\nI = k * M * R^2 * (1 + c1 * b + c4 * b^4)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "neutron star's mass"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "neutron star's radius"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "k": {
+      "kind": "model.inertia_factor",
+      "unit": "1",
+      "name": "leading factor"
+     },
+     "c1": {
+      "kind": "model.inertia_linear",
+      "unit": "1",
+      "name": "first-order term"
+     },
+     "c4": {
+      "kind": "model.inertia_quartic",
+      "unit": "1",
+      "name": "fourth-order term"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "b": {
+      "kind": "remnant.compactness",
+      "unit": "1",
+      "name": "compactness GM/(Rc²)"
+     }
+    },
+    "source": {
+     "text": "Lattimer, J. M. and Schutz, B. F. 2005, ApJ 629, 979",
+     "url": "https://doi.org/10.1086/431543",
+     "where": "eq. 12"
+    },
+    "explain": {
+     "curious": "A neutron star packs more than the Sun's mass into a city-sized ball. How much it resists changes to its spin sets how fast its pulses slow.",
+     "science": "For realistic equations of state the moment of inertia follows the compactness closely; the fit is good to a few percent across them. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "M": 2.783773818977271e+30,
+      "R": 12400.0,
+      "I": 1.7952843480011548e+38,
+      "b": 0.1667157301024334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.dipole_spindown",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_period",
+     "letter": "P0"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "period_derivative",
+     "letter": "Pd"
+    },
+    {
+     "port": "spin_down_power",
+     "letter": "E"
+    },
+    {
+     "port": "characteristic_age",
+     "letter": "tau"
+    },
+    {
+     "port": "light_cylinder",
+     "letter": "Rl"
+    }
+   ],
+   "constants": {
+    "c": "constants/c",
+    "mu0": "sheet/mu0"
+   },
+   "positive": [
+    {
+     "port": "birth_period",
+     "says": "birth period"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "moment_of_inertia",
+     "says": "moment of inertia"
+    }
+   ],
+   "references": [
+    "Ostriker, J. P. and Gunn, J. E. 1969, On the nature of pulsars I, ApJ 157, 1395: a spinning magnetic dipole loses its spin as radiation. https://doi.org/10.1086/150160",
+    "Lorimer, D. R. and Kramer, M. 2005, Handbook of Pulsar Astronomy, Cambridge University Press: B = 3.2e19 √(P Ṗ) G, τ = P / 2Ṗ, Ė = 4π² I Ṗ / P³. https://ui.adsabs.harvard.edu/abs/2004hpa..book.....L"
+   ],
+   "shown": "P Ṗ = 32π³ R⁶ B² / (3 μ₀ c³ I),  P(t) = √(P₀² + 2 P Ṗ t)",
+   "equation": {
+    "name": "How a pulsar's spin slows as its magnetic field drags on it",
+    "formula": "K = 32 * pi^3 * R^6 * B^2 / (3 * mu0 * c^3 * I)\nP = sqrt(P0^2 + 2 * K * t)\nPd = K / P\nE = 4 * pi^2 * I * Pd / P^3\ntau = P / (2 * Pd)\nRl = c * P / (2 * pi)",
+    "inputs": {
+     "P0": {
+      "kind": "remnant.birth_period",
+      "unit": "s",
+      "name": "spin period at birth"
+     },
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "t": {
+      "kind": "remnant.age",
+      "unit": "s",
+      "name": "time since birth"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period now"
+     },
+     "Pd": {
+      "kind": "remnant.period_derivative",
+      "unit": "1",
+      "name": "how fast the period grows (s per s)"
+     },
+     "E": {
+      "kind": "remnant.spin_down_power",
+      "unit": "W",
+      "name": "spin energy lost each second"
+     },
+     "tau": {
+      "kind": "remnant.characteristic_age",
+      "unit": "s",
+      "name": "age read off P and Ṗ"
+     },
+     "Rl": {
+      "kind": "remnant.light_cylinder",
+      "unit": "m",
+      "name": "where keeping up with the spin would need light speed"
+     }
+    },
+    "source": {
+     "text": "Lorimer, D. R. and Kramer, M. 2005, Handbook of Pulsar Astronomy",
+     "url": "https://ui.adsabs.harvard.edu/abs/2004hpa..book.....L",
+     "where": "section 3.1"
+    },
+    "explain": {
+     "curious": "A pulsar is a spinning magnet. Its field drags on the space around it, carrying spin energy away, so it slows: fast when young, then ever more gently.",
+     "science": "Magnetic dipole braking with a constant field keeps P Ṗ fixed, so P² grows linearly with age. The characteristic age P/2Ṗ equals the true age only once P has grown well past its birth value. The field is the equatorial surface field of the usual B = 3.2e19 √(PṖ) G convention."
+    },
+    "examples": [
+     {
+      "P0": 0.3,
+      "B": 450000000.0,
+      "R": 12400.0,
+      "I": 1.7e+38,
+      "t": 0.0,
+      "P": 0.3,
+      "Pd": 1.4099098059287864e-13,
+      "E": 3.504581991666289e+28,
+      "tau": 1063897842040.9425,
+      "Rl": 14314035.477710826
+     },
+     {
+      "P0": 0.02,
+      "B": 450000000.0,
+      "R": 12400.0,
+      "I": 1.7e+38,
+      "t": 31557600000.0,
+      "P": 0.05540399066398283,
+      "Pd": 7.634340716427911e-13,
+      "E": 3.0127080938191585e+31,
+      "tau": 36286034853.5153,
+      "Rl": 2643515.626570032
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.death_line",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "death_margin",
+     "letter": "D"
+    }
+   ],
+   "models": {
+    "Bd": {
+     "value": 17000000.0,
+     "grade": "fitted",
+     "source": "Chen and Ruderman 1993: radio emission stops below about B / P² = 0.17e12 G s^-2 (1.7e7 T s^-2), where the polar gap can no longer make pairs"
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Chen, K. and Ruderman, M. 1993, Pulsar death lines and death valley, ApJ 402, 264. https://doi.org/10.1086/172129"
+   ],
+   "shown": "D = B / (P² B_d);  a radio pulsar while D ≥ 1",
+   "equation": {
+    "name": "Whether a neutron star still shines as a radio pulsar",
+    "formula": "D = B / (P^2 * Bd)",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period"
+     },
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "Bd": {
+      "kind": "model.death_line_field",
+      "unit": "T/s2",
+      "name": "field over period squared at the death line"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "remnant.death_margin",
+      "unit": "1",
+      "name": "how far above the death line (1 on it)"
+     }
+    },
+    "source": {
+     "text": "Chen, K. and Ruderman, M. 1993, ApJ 402, 264",
+     "url": "https://doi.org/10.1086/172129",
+     "where": "eq. 9"
+    },
+    "explain": {
+     "curious": "A pulsar's radio beam needs a strong field turning fast enough to tear electron and positron pairs out of the vacuum over its poles. Slow down enough and the beam switches off for good.",
+     "science": "The voltage across the polar gap goes as B / P²; below a critical value no pair cascade starts and the radio pulsar dies. The line's place is uncertain by a factor of a few, a death valley rather than a line. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "P": 0.5,
+      "B": 450000000.0,
+      "D": 105.88235294117646
+     },
+     {
+      "P": 10.0,
+      "B": 100000000.0,
+      "D": 0.058823529411764705
+     }
+    ]
+   }
+  }
+ ]
+}

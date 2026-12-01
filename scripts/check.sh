@@ -9,10 +9,16 @@ cargo test --workspace -q
 python3 scripts/build-base-reference.py --check
 # The catalogued Solar System must match its sources and agree with the sheet.
 python3 scripts/build-base-sol.py --check
+# Its measured-motion tables are well formed (RW17; rebuilt from source files by the same script).
+python3 scripts/build-sol-motion.py --check
 # The Solar System catalogue build (RW7) on its invented fixture.
 cargo build -q -p sse-cli
 python3 scripts/test-build-sol-catalogues.py --sse target/debug/sse
 python3 scripts/build-base-starters.py --check
+# The Trojan blocks are written by their builder (CO1).
+python3 scripts/build-coorbital-blocks.py --check
+# The shade blocks are written by their builder (SH1).
+python3 scripts/build-shade-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
 python3 scripts/build-base-atlas.py --check
@@ -20,6 +26,8 @@ python3 scripts/build-base-atlas.py --check
 python3 scripts/build-traveller-pack.py --check
 # The future tech base pack works its figures out from the sheet (FT1).
 python3 scripts/build-base-tech.py --check
+# The parts palette is generated from the Sol today pack's parts and craft (CM13).
+python3 scripts/build-base-parts.py --check
 # The Paper spacecraft store pack is generated from its studies (RK6).
 python3 scripts/build-paper-spacecraft.py --check
 # MP22 closed: no typed constant or material number anywhere outside the sheet.
@@ -33,10 +41,38 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-side-doors.py --check
 fi
+# LD1: no new code works out light at a place for itself; it asks the light door
+# (crates/sse-light-door). The ledger of sites still doing so may only shrink: move a
+# site to the door, then run `python3 scripts/audit-light-door.py --shrink`.
+python3 scripts/test-audit-light-door.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-light-door.py --check --base origin/main
+else
+  python3 scripts/audit-light-door.py --check
+fi
+# LN1: one list of lenses. A view reads the lens it draws from the view controls; the ledger of views that
+# still keep a band list of their own may only shrink: move one, then `python3 scripts/audit-band-lists.py --shrink`.
+python3 scripts/test-audit-band-lists.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-band-lists.py --check --base origin/main
+else
+  python3 scripts/audit-band-lists.py --check
+fi
+# Block copies (equation blocks audit, ruling 1, 29 Nov): no new Rust copy of a formula block; the
+# ledger may only shrink. Run the block through sse_physics::run, then `audit-block-copies.py --shrink`.
+python3 scripts/test-audit-block-copies.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-block-copies.py --check --base origin/main
+else
+  python3 scripts/audit-block-copies.py --check
+fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).
 python3 scripts/test-citations.py >/dev/null
 python3 scripts/citations.py --check --warn
+# The fudge register and the build rulings are one file per entry (scripts/registers.py).
+python3 scripts/test-registers.py >/dev/null
+python3 scripts/registers.py --check
 # The importer must still build without formation (the converter module).
 cargo build -q -p sse-convert-wasm
 echo "all checks passed"

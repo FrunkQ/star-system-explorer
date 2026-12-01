@@ -5,6 +5,7 @@
 // preview. Add the sample V3 save too, look ahead on it and keep with "move
 // now": the star read back has aged (luminosity up). Back to Kestrel Reach,
 // Tarn is on the chart again. Adding the same system twice is refused.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -116,8 +117,12 @@ try {
     await gm.waitForSelector(".ahead:not([data-ahead])", { timeout: 15000 });
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, h1);
     assert.match(await gm.locator(".ruler-side [role=status]").innerText(), /written back/);
-    await gm.waitForTimeout(500);
-    const l1 = await sunLum();
+    // The card reads the written-back star asynchronously; a slow runner can show the old value for a while.
+    let l1 = await sunLum();
+    for (let i = 0; i < 30 && !(l1 > l0 * 1.2); i++) {
+      await gm.waitForTimeout(500);
+      l1 = await sunLum();
+    }
     assert.ok(l1 > l0 * 1.2, `the Sun read back has aged: ${l0} -> ${l1}`);
     const card = await gm.locator(".area-card").innerText();
     assert.match(card, /aged by a kept look-ahead/);

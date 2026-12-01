@@ -60,7 +60,13 @@
         "kind": "early.surface_water",
         "read_by": "climate, surface (S) oceans, life (L)",
         "unit": "kg",
-        "value": 4.180517507453965e+21
+        "value": 5.620385964927316e+21
+      },
+      {
+        "kind": "interior.mantle_water",
+        "read_by": "surface (S) thermal history: the mantle's starting water",
+        "unit": "kg",
+        "value": 3.5178190286406425e+20
       },
       {
         "kind": "early.co2_partial_pressure",
@@ -90,46 +96,47 @@
         "kind": "early.outgas_h2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.39279094961240935
+        "value": 0.4027254263554483
       },
       {
         "kind": "early.outgas_h2o",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.508463450742015
+        "value": 0.5219021635480812
       },
       {
         "kind": "early.outgas_co",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.07651114066997443
+        "value": 0.058168354143693896
       },
       {
         "kind": "early.outgas_co2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.021800729236369585
+        "value": 0.016640473198841835
       },
       {
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.000433729739231647
+        "value": 0.0005635827539350128
       }
     ],
     "magma_ocean_end_myr": 54.0,
+    "mantle_water_kg": 3.5178190286406425e+20,
     "mass_earth": 1.0,
     "outgas": [
-      0.39279094961240935,
-      0.508463450742015,
-      0.07651114066997443,
-      0.021800729236369585,
-      0.000433729739231647
+      0.4027254263554483,
+      0.5219021635480812,
+      0.058168354143693896,
+      0.016640473198841835,
+      0.0005635827539350128
     ],
     "radius": 0.9992499933968251,
     "redox_iw": 0.18508269698165325,
     "solid_radius": 0.9992499933968251,
-    "surface_water_oceans": 2.986083933895689,
+    "surface_water_oceans": 4.014561403519512,
     "water_fraction": 0.001
   },
   {
@@ -196,6 +203,12 @@
         "value": 0.0
       },
       {
+        "kind": "interior.mantle_water",
+        "read_by": "surface (S) thermal history: the mantle's starting water",
+        "unit": "kg",
+        "value": 1.3594508317173816e+20
+      },
+      {
         "kind": "early.co2_partial_pressure",
         "read_by": "climate, surface (S) carbonate cycle",
         "unit": "pa",
@@ -251,6 +264,7 @@
       }
     ],
     "magma_ocean_end_myr": 150.0,
+    "mantle_water_kg": 1.3594508317173816e+20,
     "mass_earth": 0.815,
     "outgas": [
       0.0,
@@ -326,7 +340,13 @@
         "kind": "early.surface_water",
         "read_by": "climate, surface (S) oceans, life (L)",
         "unit": "kg",
-        "value": 4.473153732975743e+20
+        "value": 6.156192559792909e+20
+      },
+      {
+        "kind": "interior.mantle_water",
+        "read_by": "surface (S) thermal history: the mantle's starting water",
+        "unit": "kg",
+        "value": 2.3402705874386956e+19
       },
       {
         "kind": "early.co2_partial_pressure",
@@ -356,46 +376,47 @@
         "kind": "early.outgas_h2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.39373480380153153
+        "value": 0.40464474732727745
       },
       {
         "kind": "early.outgas_h2o",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.5076037734730962
+        "value": 0.521679265623469
       },
       {
         "kind": "early.outgas_co",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.07687214903942849
+        "value": 0.05740058795515718
       },
       {
         "kind": "early.outgas_co2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.021782144932340926
+        "value": 0.016265942489063753
       },
       {
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 7.128753602909017e-6
+        "value": 9.45660503261723e-6
       }
     ],
     "magma_ocean_end_myr": 54.0,
+    "mantle_water_kg": 2.3402705874386956e+19,
     "mass_earth": 0.107,
     "outgas": [
-      0.39373480380153153,
-      0.5076037734730962,
-      0.07687214903942849,
-      0.021782144932340926,
-      7.128753602909017e-6
+      0.40464474732727745,
+      0.521679265623469,
+      0.05740058795515718,
+      0.016265942489063753,
+      9.45660503261723e-6
     ],
     "radius": 0.5461921390090946,
     "redox_iw": 0.18508269698165325,
     "solid_radius": 0.5461921390090946,
-    "surface_water_oceans": 0.3195109809268388,
+    "surface_water_oceans": 0.4397280399852078,
     "water_fraction": 0.001
   },
   {
@@ -462,6 +483,12 @@
         "value": 0.0
       },
       {
+        "kind": "interior.mantle_water",
+        "read_by": "surface (S) thermal history: the mantle's starting water",
+        "unit": "kg",
+        "value": 0.0
+      },
+      {
         "kind": "early.co2_partial_pressure",
         "read_by": "climate, surface (S) carbonate cycle",
         "unit": "pa",
@@ -517,6 +544,7 @@
       }
     ],
     "magma_ocean_end_myr": 150.0,
+    "mantle_water_kg": 0.0,
     "mass_earth": 5.15,
     "outgas": [
       0.0,
@@ -595,6 +623,12 @@
         "value": 0.0
       },
       {
+        "kind": "interior.mantle_water",
+        "read_by": "surface (S) thermal history: the mantle's starting water",
+        "unit": "kg",
+        "value": 0.0
+      },
+      {
         "kind": "early.co2_partial_pressure",
         "read_by": "climate, surface (S) carbonate cycle",
         "unit": "pa",
@@ -650,6 +684,7 @@
       }
     ],
     "magma_ocean_end_myr": 54.0,
+    "mantle_water_kg": 0.0,
     "mass_earth": 5.15,
     "outgas": [
       0.0,
@@ -725,7 +760,13 @@
         "kind": "early.surface_water",
         "read_by": "climate, surface (S) oceans, life (L)",
         "unit": "kg",
-        "value": 4.1805175074539655e+24
+        "value": 5.857530568074894e+24
+      },
+      {
+        "kind": "interior.mantle_water",
+        "read_by": "surface (S) thermal history: the mantle's starting water",
+        "unit": "kg",
+        "value": 1.1463729971648713e+23
       },
       {
         "kind": "early.co2_partial_pressure",
@@ -755,13 +796,13 @@
         "kind": "early.outgas_h2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.13987286495112516
+        "value": 0.1399135651094761
       },
       {
         "kind": "early.outgas_h2o",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.8600175679984442
+        "value": 0.8600082365598518
       },
       {
         "kind": "early.outgas_co",
@@ -773,28 +814,29 @@
         "kind": "early.outgas_co2",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.00006294169134319499
+        "value": 0.000044921672832828175
       },
       {
         "kind": "early.outgas_ch4",
         "read_by": "climate early air, life (L)",
         "unit": "one",
-        "value": 0.00004662535908742413
+        "value": 0.00003327665783904688
       }
     ],
     "magma_ocean_end_myr": 54.0,
+    "mantle_water_kg": 1.1463729971648713e+23,
     "mass_earth": 2.0,
     "outgas": [
-      0.13987286495112516,
-      0.8600175679984442,
+      0.1399135651094761,
+      0.8600082365598518,
       0.0,
-      0.00006294169134319499,
-      0.00004662535908742413
+      0.000044921672832828175,
+      0.00003327665783904688
     ],
     "radius": 1.5593106061686304,
     "redox_iw": 1.5411324386942153,
     "solid_radius": 1.5593106061686304,
-    "surface_water_oceans": 2986.08393389569,
+    "surface_water_oceans": 4183.950405767781,
     "water_fraction": 0.5
   }
 ]

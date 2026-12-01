@@ -36,6 +36,12 @@ pub struct Accretion {
     pub rate_kg_s: f64,
     pub r_inner_m: f64,
     pub r_outer_m: f64,
+    /// The viewer's angle from the disc's axis, degrees (0 face on). Given,
+    /// the disc is traced as that viewer sees it (XO3): tilt, beaming and
+    /// the climb out of gravity, through the bend table. Absent, it is seen
+    /// alike from every side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt_deg: Option<f64>,
 }
 
 /// A built thing's heat radiator.
@@ -195,25 +201,30 @@ pub fn describe(
     let mut d = LightDescription::new(&c.address);
     let r = c.radius_m;
     let surface = 4.0 * m::PI * r * r;
-    let insolation: f64 = c
+    // The light arriving, through the light door (LD1).
+    let sources: Vec<sse_light_door::Source> = c
         .lit_by
         .iter()
-        .filter(|s| s.distance_m > 0.0)
-        .map(|s| s.luminosity_w / (4.0 * m::PI * s.distance_m * s.distance_m))
-        .sum();
+        .map(|s| sse_light_door::Source::named(&s.address, s.luminosity_w, s.distance_m))
+        .collect();
+    let lit = sse_light_door::Door::open().light_at(
+        sse_light_door::Band::ALL,
+        &sources,
+        &sse_light_door::inverse_square,
+    );
+    let insolation = lit.w_m2;
     let internal = c.own_luminosity_w.max(0.0) / surface;
     // The wind comes from the body lighting it most.
-    let wind_from =
-        c.lit_by
-            .iter()
-            .filter(|s| s.distance_m > 0.0)
-            .fold(None::<&Source>, |best, s| {
-                let f = s.luminosity_w / (s.distance_m * s.distance_m);
-                match best {
-                    Some(b) if b.luminosity_w / (b.distance_m * b.distance_m) >= f => Some(b),
-                    _ => Some(s),
-                }
-            });
+    let wind_from = c
+        .lit_by
+        .iter()
+        .zip(&lit.from_sources)
+        .filter(|(s, _)| s.distance_m > 0.0)
+        .fold(None::<(&Source, f64)>, |best, (s, a)| match best {
+            Some(b) if b.1 >= a.w_m2 => Some(b),
+            _ => Some((s, a.w_m2)),
+        })
+        .map(|(s, _)| s);
     let (moment, distance) = match wind_from {
         Some(s) => (c.magnetic_moment_a_m2.max(0.0), s.distance_m),
         None => (0.0, 1.0),
@@ -331,20 +342,40 @@ pub fn describe(
             .push("No global magnetic field, so no magnetosphere and no auroral radio.".into());
     }
     if let Some(a) = &c.accretion {
-        d.parts.push(Part::Disc {
-            mass_kg: a.mass_kg,
-            accretion_kg_s: a.rate_kg_s,
-            r_inner_m: a.r_inner_m,
-            r_outer_m: a.r_outer_m,
-            cause: "accretion disc".into(),
-        });
         d.why.push(format!(
             "Gas falling in at {:.2e} kg/s through a disc heats it to {:.2e} K near the inner edge.",
             a.rate_kg_s,
             disc_temperature(a.mass_kg, a.rate_kg_s, a.r_inner_m, a.r_inner_m * 49.0 / 36.0)
         ));
-        d.stand_ins
-            .push("the disc is seen from all sides alike: no tilt, no relativistic beaming or redshift (O7)".into());
+        match a.tilt_deg {
+            Some(tilt) => {
+                let img = crate::disc_image::trace(
+                    a.mass_kg,
+                    a.rate_kg_s,
+                    a.r_inner_m,
+                    a.r_outer_m,
+                    tilt.clamp(0.0, 90.0) * m::PI / 180.0,
+                    sse_gravity::scenario::table(),
+                    &model.table,
+                )?;
+                d.parts.push(crate::disc_image::part(&img));
+                d.why.extend(img.why.iter().cloned());
+                d.stand_ins.extend(img.stand_ins.iter().cloned());
+                d.stand_ins.push(crate::feed::NEWTONIAN_DISC.into());
+                d.references.push(crate::disc_image::luminet_reference());
+            }
+            None => {
+                d.parts.push(Part::Disc {
+                    mass_kg: a.mass_kg,
+                    accretion_kg_s: a.rate_kg_s,
+                    r_inner_m: a.r_inner_m,
+                    r_outer_m: a.r_outer_m,
+                    cause: "accretion disc".into(),
+                });
+                d.stand_ins
+                    .push("the disc is seen from all sides alike: no tilt, no relativistic beaming or redshift (O7)".into());
+            }
+        }
         d.references.push(Reference {
             text: R_SS73.into(),
             doi: None,

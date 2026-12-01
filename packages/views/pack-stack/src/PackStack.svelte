@@ -7,6 +7,7 @@
 <script lang="ts">
   import {
     checkPackDoc,
+    layeringOf,
     packSummary,
     percentWords,
     previewStack,
@@ -36,6 +37,13 @@
     ...[...opening].reverse().map((p) => ({ p, role: "opening" as const })),
   ]);
   const editable = $derived(ws.mode === "edit" && session.seat.authority === "gm");
+  // SP2 (warnings first): where two packs define one thing differently, which wins; and which calendar is in force.
+  const overlap = $derived(layeringOf([...info.base, ...(info.campaign ? [info.campaign] : [])]));
+  const silent = $derived(overlap.clashes.filter((c) => !c.on_purpose));
+  const titleOf = (id: string) => {
+    const p = [...info.base, ...(info.campaign ? [info.campaign] : [])].find((x) => x.id === id);
+    return p ? (packSummary(p).title ?? id) : id;
+  };
 
   let check = $state<StackPreview | null>(null);
   let checking = $state(false);
@@ -109,9 +117,16 @@
         {@const s = packSummary(p)}
         <li class="layer" class:fictional={s.fictional} data-pack={p.id}>
           <div class="lhead">
-            <span class="name">{p.id}</span>
+            <span class="name" title={s.title ? p.id : undefined}>{s.title ?? p.id}</span>
             <span class="k">{s.kinds.join(", ")}{s.fictional ? " · fictional" : ""}</span>
           </div>
+          {#if s.summary}<div class="sum">{s.summary}</div>{/if}
+          <ul class="touches" data-pack-touches={p.id}>
+            {#each s.lines as line (line)}<li class:phys={line.startsWith("Changes physics")}>{line}</li>{/each}
+          </ul>
+          {#if s.kinds_added.length}
+            <div class="muted" data-pack-added={s.kinds_added.join(" ")}>Its contents also make it {s.kinds_added.join(" and ")}{s.physics_from.length && s.kinds_added.includes("physics") ? ` (it carries ${s.physics_from.join(", ")})` : ""}.</div>
+          {/if}
           <div class="muted">
             v{s.version} · {ROLE[role]} · {s.flows.length} flows{s.quantity_kinds ? `, ${s.quantity_kinds} quantity kinds` : ""}{s.other.length ? `, ${s.other.join(", ")}` : ""}
           </div>
@@ -123,6 +138,19 @@
         </li>
       {/each}
     </ol>
+    {#if silent.length || overlap.one_at_a_time.length}
+      <div class="overlap" data-pack-overlap={silent.length}>
+        <div class="k">Where packs overlap</div>
+        <ul class="plain">
+          {#each silent as c (c.thing)}
+            <li data-clash={c.thing}><span class="m">{c.thing}</span>: {titleOf(c.wins)} wins over {c.packs.slice(0, -1).map(titleOf).join(", ")}. Not marked as on purpose; the higher pack can name it in <span class="m">replaces</span>.</li>
+          {/each}
+          {#each overlap.one_at_a_time as o (o.family)}
+            <li data-one-at-a-time={o.family}>One {o.family} at a time: {titleOf(o.in_force)}'s is in force (also in {o.packs.slice(0, -1).map(titleOf).join(", ")}).</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     <p class="fic"><Stamp kind="fictional" tilt={false} /> Anything a fictional pack touches carries this stamp, so real and invented physics never get mixed up.</p>
     {#if editable}
       <div class="add">
@@ -181,6 +209,7 @@
                     </li>
                   {/each}
                 </ul>
+                <a class="register" href="/fudges.html" target="_blank" rel="noopener" data-fudge-register>Every fudge in SSE4 (the register)</a>
               {/if}
               {#if rep.reproduction.length}
                 <div class="k">Reproduction checks</div>
@@ -263,6 +292,11 @@
   .report a {
     color: var(--sse-accent-ink);
   }
+  .register {
+    display: inline-block;
+    margin: 0 0 10px;
+    font-size: 12px;
+  }
   h3 {
     margin: 0 0 6px;
     font-family: var(--sse-font-display);
@@ -315,11 +349,31 @@
   }
   .notice {
     margin-top: 4px;
-    font-size: 0.85em;
+    font-size: 12px;
   }
   .notice summary {
     cursor: pointer;
     color: var(--sse-ink-muted);
+  }
+  .sum {
+    font-size: 12px;
+    margin: 2px 0;
+  }
+  .touches {
+    list-style: none;
+    margin: 3px 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  .touches .phys {
+    color: var(--sse-alert);
+  }
+  .overlap {
+    margin: 10px 0;
+    font-size: 12px;
+  }
+  .overlap .m {
+    font-family: var(--sse-font-mono);
   }
   .rep {
     font-family: var(--sse-font-mono);

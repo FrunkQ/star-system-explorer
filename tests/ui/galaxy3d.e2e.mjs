@@ -3,6 +3,7 @@
 // Open the galaxy chart; the view controls offer 3D and True. 3D turns the disc as a diagram; True draws it in light
 // on the GPU tier, and every band says what it maps; Seen from Edge-on shows the disc's bend; HUD off leaves the
 // picture alone. The Chart style still carries the scars and the edge-on strip. Nothing is written.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -47,11 +48,11 @@ try {
   await gm.locator("[data-galaxy-band='visible']").waitFor({ timeout: 20000 });
   await shot(gm, "v9t-galaxy-true-visible");
   for (const [b, id] of [["Infrared", "infrared"], ["Ultraviolet", "ultraviolet"], ["X-ray", "xray"], ["Radio", "radio"]]) {
-    await view(gm, "Band", b);
+    await view(gm, "Lens", b);
     await gm.locator(`[data-galaxy-band='${id}']`).waitFor({ timeout: 20000 });
     await shot(gm, `v9t-galaxy-true-${id}`);
   }
-  await view(gm, "Band", "Visible");
+  await view(gm, "Lens", "Visible");
   await gm.getByRole("group", { name: "Seen from" }).getByRole("button", { name: "Edge-on" }).click();
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
   await shot(gm, "v9t-galaxy-true-edge");

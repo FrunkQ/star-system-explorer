@@ -527,6 +527,7 @@ fn golden() -> serde_json::Value {
             let s1 = giant_systems(&gs, c, Date { day: 1000.0 });
             let s2 = giant_systems(&gs, c, Date { day: 9000.0 });
             let t = giant_tile(&gs, c, Date { day: 1000.0 }, key, 8);
+            let flow = crate::eddies::flow_table(&gs, &crate::scenario::settings().climate, c, 1000.0, 5.0);
             serde_json::json!({
                 "world": c.label,
                 "jets": l.jets,
@@ -542,6 +543,9 @@ fn golden() -> serde_json::Value {
                 "layout": digest(&l),
                 "systems": digest(&(s1, s2)),
                 "field": digest(&t),
+                "flow": digest(&flow),
+                "eddies_day_1000_span_5": flow.eddies.len(),
+                "eddy_power_w_kg": flow.facts.eddy_power_w_kg,
             })
         })
         .collect();
@@ -588,4 +592,251 @@ fn deck_bases_sit_where_their_vapour_saturates() {
     set_heights(&gs, &cs, &c, &l, &mut cell);
     assert!(cell.layers[2].base_m > cell.layers[1].base_m);
     assert!(cell.layers[2].top_m > cell.layers[2].base_m);
+}
+
+#[test]
+fn sheared_ovals_follow_the_steady_patch_relation() {
+    let gs = base_settings();
+    let c = fixture("Jupiter");
+    let l = layout(&gs, &c);
+    let a = c.radius_m;
+    let mut seen = 0;
+    for k in 0..40 {
+        let p = prepare(
+            &gs,
+            &c,
+            Date {
+                day: 250.0 * k as f64,
+            },
+        );
+        for s in p.systems.iter().filter(|s| s.kind == "oval") {
+            seen += 1;
+            // The relation, back from the aspect: ζ / ω = λ (λ - 1) / (λ + 1).
+            let lam = s.aspect;
+            let h = if s.lat_deg >= 0.0 { 1.0 } else { -1.0 };
+            let omega = -h * 2.0 * m::exp(0.5) * s.strength / (0.5 * s.size_km * 1000.0);
+            let q = zonal_vorticity(&gs, &l, a, s.lat_deg) / omega;
+            let back = lam * (lam - 1.0) / (lam + 1.0);
+            assert!(
+                (back - q).abs() < 1e-9 || (lam - (m::sqrt(2.0) - 1.0)).abs() < 1e-12,
+                "{}: λ {lam} gives {back}, ζ/ω {q}",
+                s.id
+            );
+            assert!(lam > 0.0);
+        }
+    }
+    assert!(seen > 0, "no oval in forty dates");
+    // Absolute: an anticyclone in anticyclonic shear of a third its own vorticity: λ² - (4/3)λ - 1/3 = 0.
+    let want = (4.0 / 3.0 + m::sqrt(16.0 / 9.0 + 4.0 / 3.0)) / 2.0;
+    let q = 1.0 / 3.0;
+    assert!((want * (want - 1.0) / (want + 1.0) - q).abs() < 1e-12);
+    assert!((want - 1.548_583_770_354_863_5).abs() < 1e-9);
+}
+
+#[test]
+fn an_oval_is_longer_along_the_wind() {
+    let gs = base_settings();
+    let c = fixture("Jupiter");
+    let mut p = prepare(&gs, &c, Date { day: 0.0 });
+    // One oval alone, 2.0 times longer east-west, at 20°N.
+    p.systems = vec![WeatherSystem {
+        id: "test".into(),
+        kind: "oval".into(),
+        lat_deg: 20.0,
+        lon_deg: 0.0,
+        track: vec![],
+        size_km: 10000.0,
+        strength: 100.0,
+        born: 0.0,
+        ends: 1e9,
+        aspect: 2.0,
+        count: 0,
+        why: String::new(),
+        evidence: "rule".into(),
+    }];
+    let a = c.radius_m;
+    let deg = |km: f64| km * 1000.0 / a * 180.0 / m::PI;
+    // 5000 km east and 2500 km north are both on the same contour (r = 5000 / (5000 √2) √2... equal elliptical radius).
+    let east = giant_cell(
+        &gs,
+        &c,
+        &p,
+        20.0,
+        deg(5000.0 * m::sqrt(2.0)) / m::cos(20.0 * m::PI / 180.0),
+    );
+    let north = giant_cell(&gs, &c, &p, 20.0 + deg(5000.0 / m::sqrt(2.0)), 0.0);
+    // The storm's own share: the deck with it over the deck without it, at the same place.
+    let mut bare = p.clone();
+    bare.systems.clear();
+    let gain = |x: &Cell| {
+        x.layers[2].optical_depth
+            - giant_cell(&gs, &c, &bare, x.lat_deg, x.lon_deg).layers[2].optical_depth
+    };
+    assert!(
+        (gain(&east) - gain(&north)).abs() < 0.02,
+        "east {} north {}",
+        gain(&east),
+        gain(&north)
+    );
+    assert!(gain(&east) > 0.5);
+    // And the same distance north is further out than east.
+    let n2 = giant_cell(&gs, &c, &p, 20.0 + deg(5000.0 * m::sqrt(2.0)), 0.0);
+    assert!(gain(&n2) < 0.5 * gain(&east));
+}
+
+#[test]
+fn a_backwards_spinner_mirrors_its_winds_and_vortices() {
+    let gs = base_settings();
+    let fwd = fixture("Jupiter");
+    let mut back = fwd.clone();
+    back.rotation_hours = -fwd.rotation_hours;
+    let (lf, lb) = (layout(&gs, &fwd), layout(&gs, &back));
+    assert!(lb.retrograde && !lf.retrograde);
+    for lat in [-60.0, -20.0, 0.0, 15.0, 45.0] {
+        let (u, v) = (
+            zonal_wind(&gs, &lf, fwd.radius_m, lat),
+            zonal_wind(&gs, &lb, back.radius_m, lat),
+        );
+        assert!((u + v).abs() < 1e-9, "{lat}: {u} vs {v}");
+    }
+    // The north polar vortex's winds go round the other way.
+    let pf = prepare(&gs, &fwd, Date { day: 0.0 });
+    let pb = prepare(&gs, &back, Date { day: 0.0 });
+    let s = pf
+        .systems
+        .iter()
+        .find(|s| s.lat_deg > 80.0 && s.kind == "cyclone")
+        .expect("a polar cyclone");
+    let lat = s.lat_deg - 0.3 * (0.5 * s.size_km) * 1000.0 / fwd.radius_m * 180.0 / m::PI;
+    let cf = giant_cell(&gs, &fwd, &pf, lat, s.lon_deg);
+    let cb = giant_cell(&gs, &back, &pb, lat, s.lon_deg);
+    let (wf, wb) = (cf.layers[2].wind_m_s[0], cb.layers[2].wind_m_s[0]);
+    assert!(wf * wb < 0.0, "{wf} vs {wb}");
+}
+
+#[test]
+fn a_patch_reads_the_same_cells_closer() {
+    let gs = base_settings();
+    let c = fixture("Saturn");
+    let block = crate::scenario::block();
+    let date = Date { day: 0.0 };
+    let pt = block.patch(&c, date, 90.0, 0.0, 20000.0, 24, &[]);
+    assert_eq!(pt.cells.len(), 24 * 24);
+    // Each cell is the giant's own cell at its place.
+    let p = prepare(&gs, &c, date);
+    for k in [0usize, 100, 300, 575] {
+        let x = &pt.cells[k];
+        let want = giant_cell(&gs, &c, &p, x.lat_deg, x.lon_deg);
+        assert_eq!(x.layers[2].optical_depth, want.layers[2].optical_depth);
+    }
+    // The hexagon: cells inside its edge have the thinner high deck, cells just outside the thicker one, on a vertex
+    // ray and a mid-side ray alike, though the edge sits nearer the pole along the mid-side ray.
+    let l = layout(&gs, &c);
+    let q = l.poles.iter().find(|q| q.north).unwrap();
+    assert_eq!(q.polygon_sides, 6);
+    let r_jet = (90.0 - l.polar_jet_lat_deg) / (180.0 / m::PI) * c.radius_m / 1000.0;
+    let mid = polygon_edge_km(r_jet, 6, q.orient_lon_deg, q.orient_lon_deg + 30.0);
+    assert!((mid - r_jet * m::cos(m::PI / 6.0)).abs() < 1e-6);
+    // Directions round the centre: patch_dir at a pole gives the bearing's longitude.
+    let d = crate::rules::patch_dir(c.radius_m, 90.0, 0.0, 1000.0, 0.0);
+    let (lat, lon) = crate::rules::lat_lon(d);
+    assert!((lon - 90.0).abs() < 1e-6 && lat < 90.0 && lat > 89.0);
+    let d = crate::rules::patch_dir(c.radius_m, 0.0, 30.0, 0.0, 1000.0);
+    let (lat, lon) = crate::rules::lat_lon(d);
+    assert!(lat > 0.0 && (lon - 30.0).abs() < 1e-9);
+}
+
+/// Largest divergence and largest vorticity of the top deck's wind over a small grid round a place, s⁻¹, by central
+/// differences on the sphere: div = (1 / a cos φ) (∂u/∂λ + ∂(v cos φ)/∂φ).
+fn div_and_curl(
+    gs: &GiantSettings,
+    c: &Conditions,
+    p: &GiantPrepared,
+    lat0: f64,
+    lon0: f64,
+    half_deg: f64,
+) -> (f64, f64) {
+    let d = m::PI / 180.0;
+    let a = c.radius_m;
+    let h = 1e-3;
+    let w = |lat: f64, lon: f64| giant_cell(gs, c, p, lat, lon).layers[2].wind_m_s;
+    let (mut div, mut curl) = (0.0f64, 0.0f64);
+    for i in 0..9 {
+        for j in 0..9 {
+            let lat = lat0 + half_deg * (i as f64 / 4.0 - 1.0);
+            let lon = lon0 + half_deg * (j as f64 / 4.0 - 1.0);
+            let cp = m::cos(lat * d);
+            let (e, wst) = (w(lat, lon + h), w(lat, lon - h));
+            let (n, s) = (w(lat + h, lon), w(lat - h, lon));
+            let du_dl = (e[0] - wst[0]) / (2.0 * h * d);
+            let dv_dl = (e[1] - wst[1]) / (2.0 * h * d);
+            let dvc = (n[1] * m::cos((lat + h) * d) - s[1] * m::cos((lat - h) * d)) / (2.0 * h * d);
+            let duc = (n[0] * m::cos((lat + h) * d) - s[0] * m::cos((lat - h) * d)) / (2.0 * h * d);
+            div = div.max(((du_dl + dvc) / (a * cp)).abs());
+            curl = curl.max(((dv_dl - duc) / (a * cp)).abs());
+        }
+    }
+    (div, curl)
+}
+
+#[test]
+fn ws1_a_sheared_ovals_winds_pile_nothing_up() {
+    let gs = base_settings();
+    let c = fixture("Saturn");
+    let p = prepare(&gs, &c, Date { day: 0.0 });
+    let s = p
+        .systems
+        .iter()
+        .filter(|s| s.kind == "oval" && s.aspect > 1.2)
+        .max_by(|x, y| x.aspect.total_cmp(&y.aspect))
+        .expect("a sheared oval");
+    let half = 0.5 * s.size_km * 1000.0 / c.radius_m * 180.0 / m::PI;
+    let (div, curl) = div_and_curl(&gs, &c, &p, s.lat_deg, s.lon_deg, half);
+    // Absolute: the vortex turns at about 2e-4 s⁻¹; the round direction inside a stretched distance gave a
+    // divergence of 2e-5 s⁻¹, a tenth of that. What is left is the differencing's own error, near 1e-9.
+    assert!(curl > 1e-5, "curl {curl:e}");
+    assert!(
+        div < 1e-8,
+        "divergence {div:e} against vorticity {curl:e} (aspect {})",
+        s.aspect
+    );
+}
+
+#[test]
+fn ws1_the_hexagons_wind_runs_along_its_sides() {
+    let gs = base_settings();
+    let c = fixture("Saturn");
+    let p = prepare(&gs, &c, Date { day: 0.0 });
+    let l = &p.layout;
+    let q = l.poles.iter().find(|q| q.north).unwrap();
+    assert_eq!(q.polygon_sides, 6);
+    let d = m::PI / 180.0;
+    let r_jet = (90.0 - l.polar_jet_lat_deg) * d * c.radius_m / 1000.0;
+    // A point on the edge a quarter of the way along a side, and the side's direction in the polar plane.
+    let lon = q.orient_lon_deg + 15.0;
+    let r = polygon_edge_km(r_jet, 6, q.orient_lon_deg, lon);
+    let lat = 90.0 - r / (c.radius_m / 1000.0) / d;
+    let wind = giant_cell(&gs, &c, &p, lat, lon).layers[2].wind_m_s;
+    let v1 = [m::cos(q.orient_lon_deg * d), m::sin(q.orient_lon_deg * d)];
+    let v2 = [
+        m::cos((q.orient_lon_deg + 60.0) * d),
+        m::sin((q.orient_lon_deg + 60.0) * d),
+    ];
+    let side = [v2[0] - v1[0], v2[1] - v1[1]];
+    let (sl, cl) = (m::sin(lon * d), m::cos(lon * d));
+    let flow = [wind[0] * -sl + wind[1] * -cl, wind[0] * cl + wind[1] * -sl];
+    let cross = (flow[0] * side[1] - flow[1] * side[0])
+        / (m::hypot(flow[0], flow[1]) * m::hypot(side[0], side[1]));
+    assert!(m::hypot(flow[0], flow[1]) > 50.0, "{wind:?}");
+    assert!(
+        cross.abs() < m::sin(0.5 * d),
+        "the wind crosses the side at {:.2}°",
+        m::asin(cross.abs()) / d
+    );
+    // And it piles nothing up there either, off the corners.
+    let (div, curl) = div_and_curl(&gs, &c, &p, lat, lon, 0.5);
+    assert!(
+        curl > 1e-6 && div < 1e-8,
+        "divergence {div:e} against vorticity {curl:e}"
+    );
 }

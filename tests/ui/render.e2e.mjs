@@ -10,6 +10,7 @@
 //  - on an emulated low-end phone (Playwright's Moto G4 with Chromium's CPU
 //    slowed 4x, as Lighthouse does for mobile; not a real phone) the governor
 //    steps quality down until frames fit the budget, and the badge says so.
+import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -268,12 +269,21 @@ try {
         await shot(gm, `render-lapse-ice-age-${name}`);
         console.log(`  time lapse: ${await iceStrip.getAttribute("data-lapse-ice")} ice ages on their own strip`);
       } else console.log("  time lapse: this world has no dated ice ages (no orbit track)");
-      // Play steps forward through the keyframes.
-      const before = Number(await lc.getAttribute("data-lapse-t"));
+      // Play steps forward through the keyframes, and Pause holds it. Play runs from where the scrubber is and stops by
+      // itself at today (from the start if it is already there), so it starts from the world's start, with the whole
+      // history ahead: the step before leaves the time wherever its mark was, and from the last ice age, a few thousand
+      // years before today, Play reached today and turned back into Play before Pause could be pressed.
+      await slider.fill(String(min));
+      await gm.waitForFunction((t) => Number(document.querySelector("[data-lapse-controls]")?.getAttribute("data-lapse-t")) === t, min);
+      const lapseT = () => gm.evaluate(() => Number(document.querySelector("[data-lapse-controls]")?.getAttribute("data-lapse-t")));
       await lc.getByRole("button", { name: "Play" }).click();
-      await gm.waitForTimeout(1300);
+      await gm.waitForFunction((t) => Number(document.querySelector("[data-lapse-controls]")?.getAttribute("data-lapse-t")) > t + 1, min);
       await lc.getByRole("button", { name: "Pause" }).click();
-      assert.ok(Number(await lc.getAttribute("data-lapse-t")) > before, "Play moves time forward");
+      const paused = await lapseT();
+      assert.ok(paused > min, "Play moves time forward");
+      await gm.waitForTimeout(1000);
+      assert.equal(await lapseT(), paused, "Pause holds the time");
+      assert.equal(await lc.locator("button.play").getAttribute("aria-pressed"), "false");
       await lc.getByRole("button", { name: "Back to today" }).click();
       await gm.waitForSelector('[data-lapse-controls][data-lapse="off"]');
       assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash, "time lapse never changes the state hash");

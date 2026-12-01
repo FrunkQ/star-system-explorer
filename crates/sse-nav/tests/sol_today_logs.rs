@@ -158,7 +158,7 @@ fn cassini_rewinds_through_its_flybys_to_saturn() {
     for (t, body) in &flybys {
         let just = l.at(t - 1, &sys);
         assert_eq!(just.kind, "course", "{body}");
-        let b = Ephemeris::body(&sys, body, *t as f64).unwrap();
+        let b = Ephemeris::body(&sys, body, sse_core::time::Instant::seconds(*t)).unwrap();
         let miss = norm(sub(just.r_m.unwrap(), b.0));
         assert!(miss < 1.0e6, "missed {body} by {} km", miss / 1e3);
     }
@@ -172,7 +172,12 @@ fn cassini_rewinds_through_its_flybys_to_saturn() {
     let after = l.at(soi + 86_400, &sys);
     assert_eq!(after.kind, "orbit");
     assert_eq!(after.with.as_deref(), Some("u:sol/sys:sun/body:saturn"));
-    let saturn = Ephemeris::body(&sys, "u:sol/sys:sun/body:saturn", (soi + 86_400) as f64).unwrap();
+    let saturn = Ephemeris::body(
+        &sys,
+        "u:sol/sys:sun/body:saturn",
+        sse_core::time::Instant::seconds(soi + 86_400),
+    )
+    .unwrap();
     let d = norm(sub(after.r_m.unwrap(), saturn.0));
     assert!(d < 1.0e10, "{} km from Saturn", d / 1e3);
     // 2018: gone into Saturn.
@@ -230,7 +235,9 @@ fn every_solved_course_arrives() {
                 course: Course::Lambert { to, arrive_s },
             } = &p.state
             {
-                let Some(b) = Ephemeris::body(&sys, to, *arrive_s as f64) else {
+                let Some(b) =
+                    Ephemeris::body(&sys, to, sse_core::time::Instant::seconds(*arrive_s))
+                else {
                     continue;
                 };
                 let just = l.at(arrive_s - 1, &sys);
@@ -267,7 +274,12 @@ fn iss_phase_drift_against_horizons() {
             .map(|x| x.as_f64().unwrap() * 1e3)
             .collect();
         let at = l.at(t, &sys);
-        let earth = Ephemeris::body(&sys, "u:sol/sys:sun/body:earth", t as f64).unwrap();
+        let earth = Ephemeris::body(
+            &sys,
+            "u:sol/sys:sun/body:earth",
+            sse_core::time::Instant::seconds(t),
+        )
+        .unwrap();
         let geo = sub(at.r_m.unwrap(), earth.0);
         let err = norm(sub(geo, [r[0], r[1], r[2]]));
         println!("{date}: off by {:.0} km", err / 1e3);
@@ -728,4 +740,60 @@ fn memorials_are_real_with_two_sources() {
     let a = scobee["where"]["elements"]["a_m"].as_f64().unwrap() / 1.495_978_707e11;
     assert!((a - 2.311).abs() < 0.01, "3350 Scobee at {a} au");
     assert_eq!(scobee["h_mag"], 14.72);
+}
+
+/// TV1 and TV3 (ship flight design 10B): with the pack's logs solved once
+/// against the Solar System, every recorded arc becomes its coast's elements
+/// (nothing is searched again on a read), Voyager 2 meets each of its four
+/// planets, and its track draws the whole cruise in ink with a mark at each
+/// flyby.
+#[test]
+fn the_pack_flies_from_its_logs_solved_once() {
+    use sse_nav::flightplan::Lenient;
+    let sys = sol();
+    let eph = Lenient { inner: &sys };
+    let all = logs();
+    let (mut arcs, mut kept) = (0, 0);
+    for l in all.values() {
+        let (s, _) = l.solved(&eph, Some(1.1), None);
+        for (a, b) in l.pieces.iter().zip(&s.pieces) {
+            if let State::Course {
+                course: Course::Lambert { .. },
+            } = &a.state
+            {
+                arcs += 1;
+                if matches!(
+                    b.state,
+                    State::Course {
+                        course: Course::Coast { .. }
+                    }
+                ) {
+                    kept += 1;
+                }
+            }
+        }
+    }
+    assert!(arcs >= 100, "{arcs} arcs");
+    // An arc whose world the NAV fixture lacks (Halley, Bennu) cannot be solved; the rest are.
+    assert!(kept * 10 >= arcs * 9, "{kept} of {arcs} arcs solved");
+    let v2 = &all["voyager-2"];
+    let (s, notes) = v2.solved(&eph, Some(1.1), None);
+    assert!(notes.is_empty(), "{notes:?}");
+    for e in &v2.events {
+        if let What::Flyby { body, .. } = &e.what {
+            // The arc in, a second before (the piece after it is the next arc, or the pack's own escape orbit).
+            let r = s.at(e.at_s - 1, &eph).r_m.expect("a place at the flyby");
+            let (rb, _, _) = eph
+                .body(body, sse_core::time::Instant::seconds(e.at_s))
+                .unwrap();
+            let miss = norm(sub(r, rb));
+            assert!(miss < 1.0e6, "{body}: {miss} m");
+        }
+    }
+    let first = s.pieces[2].from_s;
+    let last = s.pieces[5].to_s.unwrap();
+    let tr = s.track(&eph, first, last, last, 32);
+    assert_eq!(tr.runs.len(), 4);
+    assert!(tr.runs.iter().all(|r| r.pen == "ink" && r.recorded));
+    assert_eq!(tr.marks.iter().filter(|m| m.kind == "flyby").count(), 4);
 }

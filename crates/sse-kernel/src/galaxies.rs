@@ -1,7 +1,8 @@
 //! Y4 part 1: other galaxies in the sky (night sky design section 6).
 //!
-//! Our galaxy (the campaign's median halo) sits at a home point of the
-//! cosmic web, and the region cells within reach give the other galaxies.
+//! Our galaxy is the universe's home halo (GZ12), one of the web's own
+//! catalogued haloes, and the region cells within reach of its place give
+//! the other galaxies.
 //! Each is grown by G3 (`galaxy::evolve`), the same growth `galaxy_chart`
 //! shows, and read at the epoch its light left: the comoving distance on the
 //! light cone gives the scale factor. Its light is its star formation
@@ -144,6 +145,18 @@ pub(crate) struct GalaxyAsk<'a> {
     /// the torn apart and the merged), for Galaxies nearby's Play and its
     /// streams. Off by default; the sky does not ask.
     pub paths: bool,
+    /// GZ15b: the galaxies' light (magnitudes, colours, our dust in front
+    /// of them, the limit). Off, every galaxy in reach is listed with its
+    /// place, drift, type and masses only, nearest first: the coarse
+    /// picture of the neighbourhood, without the light and dust work.
+    pub light: bool,
+    /// GZ15b: haloes lighter than this (solar masses) are passed over
+    /// before their galaxy is grown (none by default).
+    pub min_halo_msun: f64,
+    /// GZ15b: how far out from home to list galaxies (Mpc), at most the
+    /// sky's own reach (`sky.galaxy_reach_mpc`). A smaller reach reads
+    /// fewer halo cells, which is most of a first read's cost.
+    pub reach_mpc: Option<f64>,
 }
 
 /// GZ6: one member's path, thinned to one point every `PATH_EVERY` of the
@@ -165,9 +178,26 @@ pub(crate) fn galaxies_seen(
     ask: GalaxyAsk,
 ) -> Result<(Vec<(f64, serde_json::Value)>, serde_json::Value), Response> {
     let ssp = Ssp::of(&st.params);
-    let home = sky.home_mpc;
+    // GZ12: home is our own halo's place in the web; GZ15: every halo at
+    // its one place at the observer's time, the web's own Zel'dovich step
+    // (as the web cube), with the drift that step gives.
+    // The campaign's time is on our galaxy's clock, whose now is its last
+    // history step; the web's now is the cosmology's age. The place is read
+    // that long after the web's now, so at the campaign's default date the
+    // sky and every other level read the web's now.
+    let since_gyr = ask.t_myr / 1000.0 - st.env.galaxy.now.t_gyr;
+    let a_obs = if since_gyr == 0.0 {
+        1.0
+    } else {
+        c.scale_of_time((c.age_gyr() + since_gyr).max(1.0e-3))
+    };
+    let mut cache = sse_cosmos::web::Cache::default();
+    let home_at = hs.place(&mut cache, host, a_obs);
+    let home = home_at.position;
     let side = hs.params.cell_mpc;
-    let reach = sky.galaxy_reach_mpc;
+    let reach = ask
+        .reach_mpc
+        .map_or(sky.galaxy_reach_mpc, |r| r.clamp(0.0, sky.galaxy_reach_mpc));
     let lo = |v: f64| m::floor((v - reach) / side) as i64;
     let hi = |v: f64| m::floor((v + reach) / side) as i64;
     let pc_m = MPC_M / 1.0e6;
@@ -198,11 +228,16 @@ pub(crate) fn galaxies_seen(
                     continue;
                 }
                 cells += 1;
-                let cell = hs.cell([x, y, z]);
+                let cell = crate::cosmos::halo_cell_kept(hs, gp, [x, y, z]);
                 for h in &cell.haloes {
                     haloes += 1;
+                    // Our own halo is us, not a galaxy in our sky.
+                    if h.address == host.address {
+                        continue;
+                    }
+                    let at = hs.place(&mut cache, h, a_obs);
                     if let Some(v) = seen(
-                        c, gp, st, sky, &ssp, h, home, pc_m, now_gyr, t_obs_gyr, &ask,
+                        c, hs, gp, st, sky, &ssp, h, &at, &home_at, pc_m, now_gyr, t_obs_gyr, &ask,
                     )? {
                         out.push(v);
                     }
@@ -279,27 +314,28 @@ fn group_edge(
 #[allow(clippy::too_many_arguments)]
 fn seen(
     c: &Cosmology,
+    hs: &Haloes,
     gp: &sse_cosmos::galaxy::GalaxyParams,
     st: &Stars,
     sky: &SkyParams,
     ssp: &Ssp,
     h: &Halo,
-    home: [f64; 3],
+    at: &sse_cosmos::haloes::Place,
+    home: &sse_cosmos::haloes::Place,
     pc_m: f64,
     now_gyr: f64,
     t_obs_gyr: f64,
     ask: &GalaxyAsk,
 ) -> Result<Option<(f64, serde_json::Value)>, Response> {
     let o = ask.observer_pc;
-    let rel = [
-        (h.position[0] - home[0]) * 1.0e6 - o[0],
-        (h.position[1] - home[1]) * 1.0e6 - o[1],
-        (h.position[2] - home[2]) * 1.0e6 - o[2],
-    ];
+    let rel = [0, 1, 2].map(|i| (at.position[i] - home.position[i]) * 1.0e6 - o[i]);
     let d_pc = m::sqrt(dot(rel, rel));
     let d_mpc = d_pc / 1.0e6;
-    // Inside our own halo: that is us (fudge F37).
-    if d_mpc < sky.home_exclusion_mpc || d_mpc > sky.galaxy_reach_mpc {
+    // Inside our own halo's reach: taken to be part of us (fudge F37).
+    let reach = ask
+        .reach_mpc
+        .map_or(sky.galaxy_reach_mpc, |r| r.clamp(0.0, sky.galaxy_reach_mpc));
+    if d_mpc < sky.home_exclusion_mpc || d_mpc > reach {
         return Ok(None);
     }
     let dir = [rel[0] / d_pc, rel[1] / d_pc, rel[2] / d_pc];
@@ -308,7 +344,12 @@ fn seen(
             return Ok(None);
         }
     }
-    let g = sse_cosmos::galaxy::evolve(c, gp, h);
+    if h.mass < ask.min_halo_msun {
+        return Ok(None);
+    }
+    // Grown once per world and kept (GZ15c): the same galaxy as `evolve`.
+    let g = crate::cosmos::galaxy_kept(hs, gp, h);
+    let g = &*g;
     look(
         c,
         st,
@@ -316,11 +357,14 @@ fn seen(
         ssp,
         Look {
             rel_pc: rel,
-            g: &g,
+            g,
             quench_gyr: None,
             address: &h.address,
             halo_mass: h.mass,
             stars_kept: 1.0,
+            return_fraction: gp.return_fraction,
+            drift_kms: Some([0, 1, 2].map(|i| at.velocity_kms[i] - home.velocity_kms[i])),
+            start_mpc: Some(at.start),
         },
         pc_m,
         now_gyr,
@@ -339,6 +383,13 @@ struct Look<'a> {
     halo_mass: f64,
     /// GH2: the share of its stars still bound (tidal stripping).
     stars_kept: f64,
+    /// G3's share of a formed mass handed back by dying stars.
+    return_fraction: f64,
+    /// GZ15: its drift against ours (km/s), from the web's displacement;
+    /// none for a satellite (its orbit is its motion).
+    drift_kms: Option<[f64; 3]>,
+    /// GZ15: where its matter started in the web (the catalogue's key).
+    start_mpc: Option<[f64; 3]>,
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -366,7 +417,13 @@ fn look(
     // When its light left: the light cone, on the web's clock, shifted to
     // the campaign's own now.
     let a_emit = c.scale_at_comoving(d_mpc);
-    let z = 1.0 / a_emit - 1.0;
+    let z_cos = 1.0 / a_emit - 1.0;
+    // GZ15: its drift along the line of sight adds a Doppler shift to the
+    // expansion's, (1 + z) = (1 + z_cos)(1 + v/c): a near neighbour falling
+    // toward us is blueshifted (as Andromeda is).
+    let v_los = lk.drift_kms.map_or(0.0, |v| dot(v, dir));
+    let c_kms = sse_core::quantity::consts::C / 1000.0;
+    let z = (1.0 + z_cos) * (1.0 + v_los / c_kms) - 1.0;
     let lookback = now_gyr - c.time_of_scale(a_emit);
     let t_emit = t_obs_gyr - lookback;
     if t_emit <= 0.0 {
@@ -380,9 +437,78 @@ fn look(
         return Ok(None);
     }
     let kept = lk.stars_kept;
-    let born: Vec<(f64, f64)> = births(g, t_stop)
+    // Where it is, how it drifts and what it is: the same with or without
+    // its light. Shape: an exponential disc's half-light radius is 1.678
+    // scale lengths; tilt and turn keyed by the halo, isotropic.
+    let addr: sse_core::Address = lk
+        .address
+        .parse()
+        .map_err(|e| err("bad_address", format!("{e:?}")))?;
+    let d = sse_core::Draws::new(
+        st.seed,
+        addr,
+        sse_core::Stream::new("cosmos.galaxy.sky.v1")
+            .map_err(|e| err("bad_request", e.to_string()))?,
+    );
+    let cos_i = d.unit(0);
+    let pa = 180.0 * d.unit(1);
+    let morph = sse_cosmos::galaxy::classify(then, g.barred);
+    let spheroid = matches!(morph, sse_cosmos::galaxy::Morphology::Elliptical);
+    let axis_ratio = if spheroid {
+        0.6 + 0.4 * cos_i
+    } else {
+        cos_i.max(0.15)
+    };
+    let r_half_kpc = 1.678 * then.disc_kpc;
+    let d_a_kpc = d_mpc * 1000.0 / (1.0 + z_cos);
+    let ang_arcmin = (r_half_kpc / d_a_kpc).to_degrees() * 60.0;
+    let (l, b) = crate::sky::lb(ask.axes, dir);
+    let mut out = serde_json::json!({
+        "address": lk.address,
+        "halo_mass_msun": lk.halo_mass,
+        "distance_mpc": d_mpc,
+        "redshift": z,
+        "redshift_expansion": z_cos,
+        "drift_kms": lk.drift_kms,
+        "radial_kms": lk.drift_kms.map(|_| v_los),
+        "start_mpc": lk.start_mpc,
+        "lookback_myr": lookback * 1000.0,
+        "seen_at_gyr": t_emit,
+        "l_deg": l,
+        "b_deg": b,
+        "dir": dir,
+        "stellar_mass_msun": then.stars * kept,
+        "stellar_mass_now_msun": g.now.stars * kept,
+        // G3's envelope: the galaxy chart follows its tree (GH3).
+        "about": true,
+        "sfr_msun_yr": if t_stop < t_emit { 0.0 } else { then.sfr },
+        "morphology": morph,
+        "half_light_kpc": r_half_kpc,
+        "half_light_arcmin": ang_arcmin,
+        "axis_ratio": axis_ratio,
+        "inclination_deg": m::acos(cos_i).to_degrees(),
+        "position_angle_deg": pa,
+    });
+    if !ask.light {
+        // Nearest first.
+        return Ok(Some((d_mpc, out)));
+    }
+    let formed = births(g, t_stop);
+    // Stars brought in by mergers and smooth accretion (G3's ex-situ stars)
+    // are in `then.stars` but not in its own star formation history, so the
+    // history alone leaves them dark: a group's central elliptical, mostly
+    // ex-situ, read M/L_V 13 (found by GZ12). They are lit as if they formed
+    // like the galaxy's own stars (fudge F37): the history is scaled so the
+    // stars it leaves match the galaxy's.
+    let own: f64 = formed.iter().map(|(_, mm)| mm).sum::<f64>() * (1.0 - lk.return_fraction);
+    let lit = if own > 0.0 {
+        (then.stars / own).max(1.0)
+    } else {
+        1.0
+    };
+    let born: Vec<(f64, f64)> = formed
         .into_iter()
-        .map(|(age, mass)| (age + (t_emit - t_stop), mass * kept))
+        .map(|(age, mass)| (age + (t_emit - t_stop), mass * kept * lit))
         .collect();
     // Rest-frame L_λ (W per m).
     let l_rest = |lam: f64| -> f64 {
@@ -390,9 +516,10 @@ fn look(
             .map(|(age, mass)| mass * ssp.at(*age, lam))
             .sum()
     };
-    // Observed flux density: L_λ(λ/(1+z)) / (4π d_L² (1+z)), d_L = (1+z) D_M.
+    // Observed flux density: L_λ(λ/(1+z)) / (4π d_L² (1+z)), d_L = (1+z) D_M
+    // (the expansion's z in d_L; the whole z stretches the light).
     let dm_m = d_mpc * MPC_M;
-    let dl = (1.0 + z) * dm_m;
+    let dl = (1.0 + z_cos) * dm_m;
     let fl = |lam: f64| l_rest(lam / (1.0 + z)) / (4.0 * m::PI * dl * dl * (1.0 + z));
     // Our galaxy's dust, out to where the disc has none left (four legs, so
     // the thin dust layer near us is sampled finely).
@@ -441,61 +568,12 @@ fn look(
         },
         ask.bands,
     );
-    // Shape: an exponential disc's half-light radius is 1.678 scale lengths;
-    // tilt and turn keyed by the halo, isotropic.
-    let addr: sse_core::Address = lk
-        .address
-        .parse()
-        .map_err(|e| err("bad_address", format!("{e:?}")))?;
-    let d = sse_core::Draws::new(
-        st.seed,
-        addr,
-        sse_core::Stream::new("cosmos.galaxy.sky.v1")
-            .map_err(|e| err("bad_request", e.to_string()))?,
-    );
-    let cos_i = d.unit(0);
-    let pa = 180.0 * d.unit(1);
-    let morph = sse_cosmos::galaxy::classify(then, g.barred);
-    let spheroid = matches!(morph, sse_cosmos::galaxy::Morphology::Elliptical);
-    let axis_ratio = if spheroid {
-        0.6 + 0.4 * cos_i
-    } else {
-        cos_i.max(0.15)
-    };
-    let r_half_kpc = 1.678 * then.disc_kpc;
-    let d_a_kpc = d_mpc * 1000.0 / (1.0 + z);
-    let ang_arcmin = (r_half_kpc / d_a_kpc).to_degrees() * 60.0;
-    let (l, b) = crate::sky::lb(ask.axes, dir);
-    Ok(Some((
-        lim,
-        serde_json::json!({
-            "address": lk.address,
-            "halo_mass_msun": lk.halo_mass,
-            "distance_mpc": d_mpc,
-            "redshift": z,
-            "lookback_myr": lookback * 1000.0,
-            "seen_at_gyr": t_emit,
-            "l_deg": l,
-            "b_deg": b,
-            "dir": dir,
-            "a_v": a_v,
-            "stellar_mass_msun": then.stars * kept,
-            "stellar_mass_now_msun": g.now.stars * kept,
-            // G3's envelope: the galaxy chart follows its tree (GH3).
-            "about": true,
-            "sfr_msun_yr": if t_stop < t_emit { 0.0 } else { then.sfr },
-            "morphology": morph,
-            "half_light_kpc": r_half_kpc,
-            "half_light_arcmin": ang_arcmin,
-            "axis_ratio": axis_ratio,
-            "inclination_deg": m::acos(cos_i).to_degrees(),
-            "position_angle_deg": pa,
-            "mag": lim,
-            "magnitudes": ph.magnitudes,
-            "colours": ph.colours,
-            "absolute": abs.magnitudes,
-        }),
-    )))
+    out["a_v"] = serde_json::json!(a_v);
+    out["mag"] = serde_json::json!(lim);
+    out["magnitudes"] = serde_json::json!(ph.magnitudes);
+    out["colours"] = serde_json::json!(ph.colours);
+    out["absolute"] = serde_json::json!(abs.magnitudes);
+    Ok(Some((lim, out)))
 }
 
 /// The satellites of our own galaxy, seen from an observer in it (Y4 part
@@ -594,6 +672,9 @@ pub(crate) fn satellites_seen(
                 address: &halo.address,
                 halo_mass: p.mass_at_infall_msun,
                 stars_kept: fate.stars_kept,
+                return_fraction: gp.return_fraction,
+                drift_kms: None,
+                start_mpc: None,
             },
             pc_m,
             now_gyr,

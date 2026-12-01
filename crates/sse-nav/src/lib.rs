@@ -18,6 +18,7 @@ pub mod descent;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;
+pub mod flightplan;
 pub mod ftl;
 pub mod hazards;
 pub mod insystem;
@@ -544,6 +545,15 @@ impl NavSystem {
     pub fn luminosity_w(&self) -> f64 {
         self.star_luminosity_lsun * L_SUN
     }
+    /// The star's light `r_m` from it, W/m², through the light door (LD1):
+    /// every ship reading starlight (power, hull heat, a drifting orbit's
+    /// periapsis) asks here, so what the door learns they all see.
+    pub fn starlight_w_m2(&self, r_m: f64) -> f64 {
+        sse_light_door::Door::open().whole_w_m2(
+            &[sse_light_door::Source::new(self.luminosity_w(), r_m)],
+            &sse_light_door::inverse_square,
+        )
+    }
     pub fn body(&self, address: &str) -> Option<&NavBody> {
         self.bodies
             .iter()
@@ -563,6 +573,23 @@ impl NavSystem {
             mean_longitude_deg: b.mean_longitude_deg,
         };
         kepler::state(&el, self.mu() + b.mu(), t_s - self.t0_s)
+    }
+    /// As `at`, at a whole-second date (TP1): the span from the elements'
+    /// date is taken in integers and the angle formed exactly, so the body
+    /// moves every second at any age. `t0_s` itself is read as the exact
+    /// value of its double.
+    pub fn at_date(&self, b: &NavBody, t: sse_core::time::Instant) -> (V3, V3) {
+        let el = Elements {
+            a_m: b.a_au * AU,
+            e: b.e,
+            i_deg: b.i_deg,
+            node_deg: b.node_deg,
+            varpi_deg: b.varpi_deg,
+            mean_longitude_deg: b.mean_longitude_deg,
+        };
+        let epoch = sse_core::time::Instant::from_seconds_f64(self.t0_s)
+            .unwrap_or(sse_core::time::Instant::ORIGIN);
+        kepler::state_at(&el, self.mu() + b.mu(), t, epoch)
     }
 }
 

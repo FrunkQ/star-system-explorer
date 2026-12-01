@@ -1,0 +1,57 @@
+{
+  "schema": "sse.guide/1",
+  "id": "grow-a-system",
+  "title": "Grow a new system",
+  "summary": "From a cloud of gas, every stage kept",
+  "opens": {
+    "door": "grow"
+  },
+  "steps": [
+    {
+      "id": "seed",
+      "caption": "The seed decides the system: the same seed and settings always grow the same one. Some grow no worlds, and say why.",
+      "target": {
+        "role": "input",
+        "name": "Seed",
+        "within": "dialog[open]"
+      },
+      "turn": "Your turn: type any word as the seed, then press Next."
+    },
+    {
+      "id": "grow",
+      "caption": "Grow it runs the nine stages of formation, from a disc of gas to finished worlds.",
+      "target": {
+        "name": "Grow it",
+        "within": "dialog[open]"
+      },
+      "turn": "Your turn: press Grow it.",
+      "done": {
+        "shows": "[data-watch-form], dialog[open] summary"
+      }
+    },
+    {
+      "id": "history",
+      "caption": "How it formed lists what happened on the way: impacts, migrations, air lost.",
+      "target": {
+        "css": "dialog[open] summary"
+      },
+      "turn": "Your turn: open How it formed.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "add",
+      "caption": "Nothing is in your campaign yet. Add it, and it opens on the chart with its history kept.",
+      "target": {
+        "name": "Add this system to the campaign",
+        "within": "dialog[open]"
+      },
+      "turn": "Your turn: add it to the campaign.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "Watch it form plays the history back, and the star can be chosen from the gallery first."
+}
