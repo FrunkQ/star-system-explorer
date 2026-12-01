@@ -198,6 +198,9 @@ pub struct Atlas {
     renewal_age_myr: Option<f64>,
     /// IG1: no air to speak of, so worn-down debris is regolith, not sediment.
     airless: bool,
+    /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
+    /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
+    fresh_ice_kg_m2_s: f64,
 }
 
 /// S4's craters, plains and shields on an atlas.
@@ -405,6 +408,7 @@ impl Atlas {
             ice_ground: false,
             airless: false,
             renewal_age_myr: None,
+            fresh_ice_kg_m2_s: 0.0,
         }
     }
 
@@ -559,6 +563,12 @@ impl Atlas {
         if let Some(ps) = self.plates.as_mut() {
             ps.land_material = ps.land_material.map(|x| land(ice, airless, x));
         }
+        self
+    }
+
+    /// PQ12: fresh ice settling on the ground, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`).
+    pub fn with_fresh_ice(mut self, kg_m2_s: Option<f64>) -> Self {
+        self.fresh_ice_kg_m2_s = kg_m2_s.unwrap_or(0.0).max(0.0);
         self
     }
 
@@ -1345,13 +1355,19 @@ impl Atlas {
                 let bare_now = COVERS[*cover.last().expect("pushed") as usize] == "none";
                 let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
                 if bare_now && ice_now && self.airless {
-                    // IG1: old open ice gathers a dark lag of dust and rock.
+                    // IG1: old open ice gathers a dark lag of dust and rock,
+                    // buried where fresh ice settles on it (PQ12).
                     let go = crate::ice_ground::ground_optics();
-                    let d = sse_atoms::ice_ground::lag_share(
-                        open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN,
-                        sse_atoms::ice_ground::LAG_TAU_S,
-                    );
-                    al = sse_atoms::ice_ground::lagged_reflectance(al, go.dust, d);
+                    al = sse_physics::run(
+                        "sse.surface.ice_dust_lag",
+                        &[
+                            open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN,
+                            al,
+                            go.dust,
+                            self.fresh_ice_kg_m2_s,
+                        ],
+                    )
+                    .expect("the lag block runs")[1];
                 }
                 if let Some(wx) = &self.weathering {
                     // SW1: bare ground matures with the time it has lain open.
