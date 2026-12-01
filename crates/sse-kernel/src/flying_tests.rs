@@ -567,3 +567,38 @@ fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
     assert!(does.contains("meets the ground"), "{does}");
     assert!(p.is_some());
 }
+
+// ---------------------------------------------------------------- TV14
+
+#[test]
+fn can_fly_answers_in_words_and_cargo_changes_the_answer() {
+    let mut k = open();
+    let r = ask(
+        &mut k,
+        json!({"op": "can_fly", "ship": "fusion-torch", "from": "Earth", "stops": [{"to": "Mars"}], "fixture": "sol"}),
+    );
+    assert_eq!(r["type"], "fly_verdict", "{r}");
+    let v = &r["verdict"];
+    assert_eq!(v["can"], "yes", "{v}");
+    assert!(
+        v["words"].as_str().unwrap().starts_with("reaches Mars"),
+        "{v}"
+    );
+    // A giant has no ground: no, with the reason, and the stop after it not tried.
+    let r = ask(
+        &mut k,
+        json!({"op": "can_fly", "ship": "fusion-torch", "from": "Earth", "stops": [{"to": "Jupiter", "aim": "land"}, {"to": "Earth"}], "fixture": "sol"}),
+    );
+    let v = &r["verdict"];
+    assert_eq!(v["can"], "no", "{v}");
+    assert_eq!(v["stops"][1]["can"], "not_tried", "{v}");
+    // Heavier cargo leaves less Δv at Mars.
+    let left = |k: &mut Kernel, c: f64| {
+        let r = ask(
+            k,
+            json!({"op": "can_fly", "ship": "fusion-torch", "from": "Earth", "stops": [{"to": "Mars"}], "cargo_t": c, "fixture": "sol"}),
+        );
+        r["verdict"]["stops"][0]["dv_left_m_s"].as_f64().unwrap()
+    };
+    assert!(left(&mut k, 0.0) > left(&mut k, 500.0));
+}

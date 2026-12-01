@@ -13,6 +13,7 @@
 //! with the star's pull checked against the thrust and flagged when it is
 //! not small. Moons and planets' pulls along the way come later.
 
+pub mod canfly;
 pub mod courses;
 pub mod descent;
 pub mod drift;

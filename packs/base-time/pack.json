@@ -329,7 +329,8 @@
        "ships_at",
        "flight_now",
        "commit_flight",
-       "change_flight"
+       "change_flight",
+       "can_fly"
       ],
       "how": "The plan is the state (ship flight design, TV1): each piece of a flight log keeps the numbers that place the ship at any second of its span (a coast's elements, a torch flight's line and burn, a spiral's ends and sweep), so where a ship is at any date is one closed-form read from its piece's own start, never stepped, and the same whether it was watched or not."
      }

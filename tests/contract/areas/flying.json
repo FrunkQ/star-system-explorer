@@ -389,5 +389,33 @@
   "construct": "u:fly/sys:1/ship:wayfarer",
   "at_s": 63118400000,
   "fixture": "sol"
+ },
+ {
+  "op": "can_fly",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "stops": [
+   {
+    "to": "Mars"
+   },
+   {
+    "to": "Earth",
+    "aim": "land"
+   }
+  ],
+  "fixture": "sol"
+ },
+ {
+  "op": "can_fly",
+  "ship": "chemical-transfer",
+  "from": "Earth",
+  "stops": [
+   {
+    "to": "Jupiter",
+    "aim": "land"
+   }
+  ],
+  "cargo_t": 50,
+  "fixture": "sol"
  }
 ]

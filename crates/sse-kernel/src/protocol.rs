@@ -2208,6 +2208,40 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV14: can this ship fly this itinerary? The same planner the flight
+    /// computer flies and the same checks a ship at a world gets, stop by
+    /// stop from `from` with the tanks carried on: `{can: yes|cost|no,
+    /// words, stops: [{to, name, aim, can, words, days?, refuels?,
+    /// propellant_left_t?, dv_left_m_s?, checks}], fails: [{stop, what,
+    /// words, would_pass}] worst first, missing: [words], dv_full_m_s}`.
+    /// `stops` are `{to, aim: hold|dock|land|fly_past}`; `cargo_t` replaces
+    /// the cargo aboard. The builder's "What can it do?" and the place
+    /// picker ask this and nothing else. Read only.
+    CanFly {
+        #[ts(type = "unknown")]
+        ship: serde_json::Value,
+        from: String,
+        #[ts(type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\" }>")]
+        stops: Vec<sse_nav::canfly::Stop>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_t: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        depart_s: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+    },
     /// TV10: planned legs (flight-log pieces whose course is a voyage leg,
     /// as `plan_voyage` gives them) solved and written to the construct's
     /// log in one go, tagged with one flight id, with depart and arrive
@@ -3437,6 +3471,7 @@ impl Request {
             Request::ShipsAt { .. } => "ships_at",
             Request::FlightNow { .. } => "flight_now",
             Request::CommitFlight { .. } => "commit_flight",
+            Request::CanFly { .. } => "can_fly",
             Request::ChangeFlight { .. } => "change_flight",
             Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
@@ -3902,6 +3937,7 @@ pub fn ops() -> Vec<OpInfo> {
         o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
         o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
         o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
+        o("can_fly", Cost::Medium, "one in-system voyage search per stop, and the world checks where it lands"),
         o("commit_flight", Cost::Light, "one solve per leg, then one record event per piece"),
         o("change_flight", Cost::Light, "the log solved once, then a few record events"),
         o("flight_now", Cost::Light, "the construct's log solved once (cached), then one closed-form read"),
@@ -5140,6 +5176,11 @@ pub enum Response {
     FlightTrackIs {
         #[ts(type = "unknown")]
         track: serde_json::Value,
+    },
+    /// `can_fly`: the verdict (see the request).
+    FlyVerdict {
+        #[ts(type = "unknown")]
+        verdict: serde_json::Value,
     },
     /// `commit_flight`: `{flight_id, entries, replaced, pieces, marks,
     /// depart_s, arrive_s, notes}`, and the record's hash after.

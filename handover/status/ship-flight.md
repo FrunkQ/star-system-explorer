@@ -19,7 +19,7 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV7 flight formulas as named Equations (RK3's travel share) | proposed; core lane if outputs move | kernel |
 | TV4 flight marks into `happenings` (needs TP6); TV8 programs that travel (J6 part 2); TV9 ship-roles pack | proposed; wait on TP6, CM3, CM5, CM6 | kernel, pack thread |
 | TV11 Wireframe; TV12 ships in True; TV13 the flight film | proposed; TV13 needs a mock-up accepted first | renderer, landing, Run desk |
-| TV14 `can_fly`, the verdict the builder's spec asks | proposed | travel with the builder thread |
+| TV14 `can_fly`, the verdict the builder's spec asks | done 1 Dec, `packages/TV14.md` | "Build flight planning in the kernel" |
 | TV15 the course offer and three dials; TV16 slingshots; TV19 drive kinds | proposed | travel, pack thread |
 | TV17 crew g limits from species and fittings | proposed | manifest thread with travel |
 | TV18 spin gravity for parts, constructs and boom-held pairs | proposed | kernel with the builder thread |

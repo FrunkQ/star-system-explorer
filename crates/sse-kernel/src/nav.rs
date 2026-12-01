@@ -618,3 +618,43 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
     }
     Ok(out)
 }
+
+/// `can_fly` (TV14): the verdict for a ship flying an itinerary from a place,
+/// on the same planner and the same checks at a world as everything else
+/// (`sse_nav::canfly`). `cargo_t` replaces the cargo aboard (it is inside the
+/// ship's dry mass), so the same ship emptied gets its own honest answer.
+pub(crate) struct FlyAsk<'a> {
+    pub ship: &'a serde_json::Value,
+    pub from: &'a str,
+    pub stops: &'a [sse_nav::canfly::Stop],
+    pub cargo_t: Option<f64>,
+    pub depart_s: Option<f64>,
+    pub sheet: &'a sse_reference::Reference,
+    pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
+}
+
+pub(crate) fn can_fly(source: Source, a: FlyAsk) -> Result<serde_json::Value, Response> {
+    let s = sse_nav::scenario::settings();
+    let (mut sys, t_read) = nav_system(source)?;
+    fill_belts(&mut sys, a.sheet, &s);
+    let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);
+    let mut base = ship(&s, a.ship)?;
+    if let Some(c) = a.cargo_t {
+        if !(c.is_finite() && c >= 0.0) {
+            return Err(bad("cargo_t: tonnes, 0 or more"));
+        }
+        let was = base.cargo_t.unwrap_or(0.0);
+        base.dry_t += c - was;
+        base.wet_t += c - was;
+        base.cargo_t = Some(c);
+    }
+    let ends = [Some(a.from), a.stops.first().map(|s| s.to.as_str())]
+        .map(|p| p.and_then(|p| flux_at(&sys, &serde_json::Value::from(p))));
+    let (ship, _) = powered(base, a.engines, &ends, t0);
+    let v = sse_nav::canfly::can_fly(&s, &sys, &ship, a.from, a.stops, t0);
+    let mut out = serde_json::to_value(&v).expect("plain");
+    out["ship"] = ship.name.clone().into();
+    out["system"] = sys.name.clone().into();
+    out["depart_s"] = t0.into();
+    Ok(out)
+}
