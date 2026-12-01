@@ -34,7 +34,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -879,7 +879,13 @@
   // N1: the sound bed for the frame in view (off until the GM turns it on; never touches the session).
   // The lens (LN1) paints the marks: the one chosen, whatever this style shows (a mark is a chart's, and a composite or
   // a field paints none). Presentation only, on this device.
-  const markLens = $derived(chosenLens(ws.view));
+  // The lens paints only in True (Alex, 1 Dec 2026): a chart, 3D or Wireframe keeps its own marks.
+  // In True the chart's own colours are not a picture: nothing chosen yet shows as the eye, as the view controls say.
+  const markLens = $derived.by(() => {
+    if (ws.view?.style !== "true") return viewLensById(SYMBOLS_LENS)!;
+    const l = chosenLens(ws.view);
+    return l.mode === "symbols" ? viewLensById(EYE_LENS)! : l;
+  });
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
