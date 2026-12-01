@@ -26,3 +26,8 @@ ui:check clean, ui:test 1362 pass, band-list ledger unchanged at 29 sites.
 Left for part 2: System 3D Infrared still uses the renderer's `thermalGrey` (each body's temperature, the same model in
 spirit, not the light door); a world with no albedo on record reflects nothing in the light model (kernel default 0), so
 it shows only its own glow; the globe, ground and Window floors.
+
+CI fix (1 Dec): the lens line first sat as a row under the controls, which shortened the black hole canvas and lifted the
+starved centre's mean brightness past the test's limit (black-hole e2e line 156; passed with the line removed, failed
+with it). The line now sits in the Show fold under the Lens control, and the step is on the controls as
+`data-lens-step`. The same push records Alex's 1 Dec ruling (design section 3.0): the Lens is a True control only.
