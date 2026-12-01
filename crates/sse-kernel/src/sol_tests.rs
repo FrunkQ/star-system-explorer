@@ -106,6 +106,25 @@ fn sol_from_its_catalogue_alone() {
     assert_eq!(m["core"]["dynamo_now"], false, "{m}");
 }
 
+/// Catalogued Sol reads the measured fields of its planets (`sse_field::solar_system`).
+/// A catalogued system's spec is named by its address, so the match is on the address's
+/// `sys:sol`, as the renderer's aurora does.
+#[test]
+fn catalogued_sol_reads_its_measured_fields() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "read_field", "system": SOL}),
+    );
+    assert_eq!(r["type"], "field_read", "{r}");
+    let bodies = r["bodies"]
+        .as_array()
+        .or_else(|| r["worlds"].as_array())
+        .expect("bodies");
+    let earth = bodies.iter().find(|b| b["name"] == "Earth").expect("Earth");
+    assert_eq!(earth["glance"]["field"], "measured", "{earth}");
+}
+
 /// A world with no catalogued temperature (the Moon: NSSDCA prints only a
 /// range) sits at its equilibrium temperature from its own Bond albedo.
 #[test]
@@ -1736,24 +1755,6 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
     assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
 }
-
-/// Catalogued Sol reads the measured fields of its planets (`sse_field::solar_system`).
-/// A catalogued system's spec is named by its address, so the match is on the address's
-/// `sys:sol`, as the renderer's aurora does.
-#[test]
-fn catalogued_sol_reads_its_measured_fields() {
-    let mut k = open_sol(&[]);
-    let r = send(
-        &mut k,
-        serde_json::json!({"op": "read_field", "system": SOL}),
-    );
-    assert_eq!(r["type"], "field_read", "{r}");
-    let bodies = r["bodies"]
-        .as_array()
-        .or_else(|| r["worlds"].as_array())
-        .expect("bodies");
-    let earth = bodies.iter().find(|b| b["name"] == "Earth").expect("Earth");
-    assert_eq!(earth["glance"]["field"], "measured", "{earth}");
 
 /// P2: each giant's colour seen from above, worked out layer by layer from
 /// its own gas mix, decks and hazes. The ice giants come out bluer than
