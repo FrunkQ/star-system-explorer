@@ -72,3 +72,19 @@ large world".
   gallery on Sizes and can call `wantFiner`). Postcards always reading full detail (Alex's rule) waits for the one
   lens work's postcard path.
 - A persistent cache across visits is a question for Alex (see the thread's reply).
+
+## How this folds into the shared world-pictures store (track WP)
+
+`sse4/designs/SSE4-world-pictures-design.md` (PR 826) proposes one in-memory store, `WorldPictures`, that every
+screen draws from, with a byte budget and the least recently shown world dropped first. PQ0 is that design's WP3 built
+ahead of the store, for the system view only, and is meant to be absorbed by it:
+
+- `ground-wants.ts` (each drawn world's disc size, wanted level and seen side) is the input WP3 needs from every
+  canvas. It stays, and the store reads it in place of `SystemChart.svelte`.
+- `finer-tiles.ts` `wantFiner` (one queue, largest on screen first, near side first, idle warming, measured depth)
+  becomes the store's reader. `keepSystem` and the `WarmCache` budget become the store's budget: dropping by world is
+  already "least recently shown first", with warmed worlds before shown ones.
+- What this does not yet do and WP2 does: drop kernel tiles once their face is composed. Here they stay, but inside a
+  400 MB budget for the system in view, released on a system change. On main before this PR they were never released
+  (about 290 MB for each world ever chosen).
+- The tiles-only kernel read and the partial recompose in `withFiner` serve the store as they are.
