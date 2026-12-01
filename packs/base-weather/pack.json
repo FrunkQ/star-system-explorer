@@ -485,6 +485,10 @@
       ],
       "source": "Sromovsky et al. 2017, Icarus 291, 232 (doi 10.1016/j.icarus.2016.12.014): one red chromophore in a thin layer from the ammonia cloud top up to 0.9 of its pressure; fits give 1 um optical depth 0.06 to 0.76 and effective radius 0.12 to 0.29 um, about 0.05 to 0.06 over the Equatorial Zone and 0.5 to 0.76 over the South Equatorial Belt at medium phase (tables 6 to 8). Zone and belt values here sit inside those. The ammonia deck's 1.0 um radius is Braude et al. 2020's MUSE fit (Icarus 338, 113589; Sromovsky's fits span 0.3 to 2.4 um). Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md)"
      },
+     "mix": {
+      "f_sed": 3.0,
+      "source": "P1, decks from the air's own mix: every substance on the data sheet that can condense (a vapour curve, or two gases reacting into a solid such as NH4SH, Lewis 1969) is tested on the giant's temperature profile, the deepest base forming first. The cloud held, its particles and its thickness follow Ackerman and Marley 2001 (ApJ 556, 872): mixing from free convection carrying the internal heat, a log-normal of particles 2 wide, and f_sed 3, their baseline (Table 1) and inside the 1 to 3 that matched Carlson et al. 1994's Jovian ammonia cloud. Belts hold the share of the column the belt_tau / zone_tau ratio gives (stand-in, docs/fudges.md). The chemistry table below is the cited fallback for an air in which nothing on the sheet condenses."
+     },
      "chemistry": [
       {
        "max_k": 90.0,

@@ -1719,6 +1719,20 @@
         "range": null
       },
       {
+        "description": "the air's gas constant over its heat capacity, R / c_p: how fast rising air cools",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.kappa",
+        "range": null
+      },
+      {
         "description": "total mass of the atmosphere",
         "dim": [
           0,
@@ -1884,6 +1898,20 @@
           0
         ],
         "id": "atmosphere.scale_height",
+        "range": null
+      },
+      {
+        "description": "temperature of the thin air above a giant's clouds, where it stops cooling with height (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "atmosphere.skin_temperature",
         "range": null
       },
       {
@@ -6622,6 +6650,20 @@
         "range": null
       },
       {
+        "description": "how fast a cloud's particles fall against how fast the air mixes them (f_sed)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "model.sedimentation_efficiency",
+        "range": null
+      },
+      {
         "description": "time since the nebula's cause (a star's death, an explosion, a cluster's birth)",
         "dim": [
           0,
@@ -10339,6 +10381,20 @@
         "range": null
       },
       {
+        "description": "mass of cloud held above each square metre (kg/m²)",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.condensed_column",
+        "range": null
+      },
+      {
         "description": "heat a giant's tall storms carry up, averaged over the sphere (W/m²)",
         "dim": [
           0,
@@ -10434,6 +10490,20 @@
           0
         ],
         "id": "weather.deformation_radius",
+        "range": null
+      },
+      {
+        "description": "how fast rising heat mixes the air up and down (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_diffusivity",
         "range": null
       },
       {
