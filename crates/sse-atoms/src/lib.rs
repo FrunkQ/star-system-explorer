@@ -891,7 +891,10 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("shape.flattening", "how much shorter the pole-to-pole radius is, as a share of the equator's"),
     ("shape.equatorial_radius", "radius at the equator"),
     ("shape.polar_radius", "radius at the poles"),
-    ("shape.spin_parameter", "spin's pull outward at the equator over gravity's pull in"),    // HF4b.0: the melt and lid blocks (formulas/melt.json).
+    ("shape.spin_parameter", "spin's pull outward at the equator over gravity's pull in"),
+    ("shape.long_radius", "radius toward what a moon circles, its longest"),
+    ("shape.middle_radius", "radius along a moon's orbit"),
+    ("shape.short_radius", "radius at a moon's poles, its shortest"),    // HF4b.0: the melt and lid blocks (formulas/melt.json).
     ("interior.parcel_temperature", "temperature of the rock"),
     ("melt.solidus_temperature", "where the rock starts to melt at this depth (solidus)"),
     ("melt.liquidus_temperature", "where the rock is wholly molten at this depth (liquidus)"),
