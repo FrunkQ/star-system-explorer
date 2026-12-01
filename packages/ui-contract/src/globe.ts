@@ -177,8 +177,16 @@ export function globeCellAngle(globe: Globe): number {
   return t ? (Math.PI / 2 / (t.samples * (1 << t.key.level))) * 0.72 : 0;
 }
 
+/**
+ * PQ7: how rough each kind of edge is drawn, in blended-share units: how far the edge noise may move it between two
+ * samples (under half, so every sample's centre keeps its own fact). One number per use, keyed on place and never on
+ * time: a coast and an ice edge stay gentle; a change of bare ground (a lava plain's edge on old regolith, a frost or
+ * debris edge) is drawn rougher, as such edges look in photographs (Alex, 30 Nov: "splotches are far too uniform").
+ */
+export const ROUGHNESS: Readonly<{ coast: number; ice: number; ground: number }> = { coast: 0.3, ice: 0.3, ground: 0.45 };
+
 /** How far the edge noise moves an edge in natural outlines, in blended-share units (under half: centres keep their fact). */
-export const NATURAL_EDGE = 0.3;
+export const NATURAL_EDGE = ROUGHNESS.coast;
 
 type Kind = 0 | 1 | 2;
 /** A sample's kind for outlines: 0 bare ground, 1 ice, 2 liquid (water, magma, hydrocarbon). */

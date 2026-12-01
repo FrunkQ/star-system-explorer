@@ -260,6 +260,9 @@ pub fn surface_frames(
         water: &water,
         pressure_bar: body.pressure_bar,
         plates: Some(&h),
+        // The frames read only when and where plains erupted, not their
+        // outlines, so level ground (disc floods) is enough here.
+        ground: None,
     };
     let (feat, _) = impacts(&s, &e, seed, &ii, epoch_gyr)?;
     let x = opts.extra(opts.rotation_hours);
