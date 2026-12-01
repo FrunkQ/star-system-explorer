@@ -1601,7 +1601,8 @@ fn orbit_cache_key(
     format!(
         "{}/{}",
         sse_surface::detail::orbit_key(env, seed, epoch_gyr),
-        serde_json::to_string(&(&opts.gases, opts.star_distance_au)).expect("plain data")
+        serde_json::to_string(&(&opts.gases, opts.star_distance_au, opts.fresh_ice_kg_m2_s))
+            .expect("plain data")
     )
 }
 
@@ -1609,13 +1610,31 @@ fn orbit_cache_key(
 fn orbit_opts(
     facts: &Facts,
     bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
     b: &sse_surface::Body,
+    seed: &Seed,
 ) -> sse_surface::survey::SurveyOptions {
     sse_surface::survey::SurveyOptions {
         gases: catalogued_gases(facts.get(&b.address)),
         star_distance_au: star_distance_au(bodies, b),
+        fresh_ice_kg_m2_s: fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s),
         ..Default::default()
     }
+}
+
+/// PQ12: fresh ice settling on a world from its own plumes and the rings its
+/// siblings' plumes feed (`sse_surface::fresh_ice`); `envelopes` pairs with
+/// `bodies`.
+pub(crate) fn fresh_ice_of(
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+    seed: &Seed,
+) -> Option<sse_surface::fresh_ice::FreshIce> {
+    let worlds: Vec<(&sse_surface::Body, &sse_surface::SurfaceEnvelope)> =
+        bodies.iter().zip(envelopes).collect();
+    let i = bodies.iter().position(|x| x.address == b.address)?;
+    sse_surface::fresh_ice::fresh_ice(&worlds, i, seed)
 }
 
 fn orbit_atlas<'c>(
@@ -1784,7 +1803,7 @@ pub(crate) fn resolved_system(
             (Some(key), Some((b, env))) => {
                 // Orbit detail (S16): the coarse plate run, the same world a
                 // survey later refines; reused while it is in the cache.
-                let opts = orbit_opts(&facts, &bodies, b);
+                let opts = orbit_opts(&facts, &bodies, &envelopes, b, seed);
                 let atlas = orbit_atlas(
                     orbits,
                     &s,
@@ -1845,6 +1864,10 @@ pub(crate) fn resolved_system(
                 {
                     v["weathering"] = serde_json::to_value(w).expect("plain data");
                 }
+                // PQ12: fresh ice settling on it, and from where.
+                if let Some(fi) = fresh_ice_of(&bodies, &envelopes, b, seed) {
+                    v["fresh_ice"] = serde_json::to_value(fi).expect("plain data");
+                }
                 // IG1: why its bare ground is ice, where it is.
                 if let Some(ig) =
                     sse_surface::ice_ground::ice_ground(&s, b, e, star_distance_au(&bodies, b))
@@ -1858,7 +1881,7 @@ pub(crate) fn resolved_system(
                     e,
                     seed,
                     (b.age_gyr + shift_gyr).max(0.0),
-                    &orbit_opts(&facts, &bodies, b),
+                    &orbit_opts(&facts, &bodies, &envelopes, b, seed),
                 );
                 if let Some((_, a)) = orbits.iter().find(|(k, _)| *k == key) {
                     let st = sse_surface::stains::stains_of(b, e, a);

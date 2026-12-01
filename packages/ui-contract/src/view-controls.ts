@@ -5,7 +5,9 @@
 // the viewer (any seat), is kept on their device, and later per panel. Presentation only: never in the campaign.
 import { SHEET_BANDS } from "./sheet.ts";
 import { DEFAULT_MIX, deviceMaxLayers, fitMix, readMix, type CompositeLayer, type CompositeMix } from "./composite.ts";
-import { DEFAULT_LENS, EYE_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
+import { STEP_WORDS, type LensStep } from "./whole-body.ts";
+import { HONESTY_WORDS } from "./light.ts";
+import { DEFAULT_LENS, EYE_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensHonesty, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
 export type ViewStyle = (typeof VIEW_STYLES)[number];
@@ -84,6 +86,9 @@ export interface ViewControlsSpec {
   opens?: { scale?: ViewScale };
   /** Whether True here can draw the sky's stars at a long exposure (VP2). Left out: it cannot. */
   long?: Can;
+  /** How finely it draws each band it draws, in its turnable styles (one lens design 3.6, LN2): marks, whole body,
+   * mapped or full. Every band a view says it draws names its step (view-steps.test). A flat chart draws marks. */
+  steps?: Partial<Record<ViewBand, LensStep>>;
 }
 
 /** The viewer's choice, kept on the device. */
@@ -165,7 +170,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string } {
   const style = shownStyle(spec, choice);
   const flat = !!spec.flat && style === "chart";
   const turnTo = flat && can(spec.styles["3d"]);
@@ -216,11 +221,18 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   }
   const shownBand: ViewBand = composite ? (layers.find((l) => l.band === "visible") ?? layers[0]!).band : layers.length === 1 ? layers[0]!.band : lensViewBands(lens)[0]!;
   if (!composite) layers = lensLayers(lens).length === 1 ? lensLayers(lens) : [{ band: shownBand, colour: shownBand === "visible" ? "natural" : lensLayers(lens).find((l) => l.band === shownBand)!.colour }];
+  // How finely the shown band is drawn here, and the one line under the picture that says so (LN2): the lens's name,
+  // its honesty and the step. A composite says the step of each layer that is not drawn fully.
+  const stepOf = (b: ViewBand): LensStep | undefined => (flat ? "marks" : spec.steps?.[b]);
+  const step = stepOf(shownBand);
+  const honest = lensHonesty(lens);
+  const stepped = composite ? [...new Set(layers.map((l) => stepOf(l.band)).filter((s): s is LensStep => !!s && s !== "full"))] : step && step !== "full" ? [step] : [];
+  const line = lens.mode === "symbols" ? "" : [lens.name, honest ? HONESTY_WORDS[honest] : null, ...stepped.map((s) => STEP_WORDS[s])].filter(Boolean).join(" · ");
   // A long exposure is a True picture's choice; the diagrams draw their own stars or none.
   const longWhy = style !== "true" ? "A long exposure is for True" : spec.long === true ? undefined : (spec.long ?? "True here does not draw the sky's stars yet");
   const exposures: ViewOption<ViewExposure>[] = VIEW_EXPOSURES.map((e) => ({ value: e, label: EXPOSURE_WORDS[e], ...(e === "long" && longWhy ? { unavailable: longWhy } : {}) }));
   const shownExposure: ViewExposure = choice.exposure !== "eye" && !longWhy ? "long" : "eye";
-  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk };
+  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";

@@ -7,6 +7,7 @@ fn input(ages: &[f64], address: &str) -> NeutronStarIn {
         z: 0.0142,
         ages_myr: ages.to_vec(),
         address: address.into(),
+        glitches: None,
     }
 }
 
@@ -119,4 +120,88 @@ fn it_refuses_what_is_not_a_neutron_star() {
     i.mass_msun = 2.0;
     assert!(read(&i, &seed, &s).is_err());
     assert!(read(&input(&[1.0], "u:ns/sys:0/star:0"), &seed, &s).is_err());
+}
+
+fn with_glitches(age: f64, years: f64, address: &str) -> NeutronStarRead {
+    let mut i = input(&[age], address);
+    i.glitches = Some(GlitchWindowIn {
+        from_myr: age,
+        years,
+    });
+    read(
+        &i,
+        &Seed::from_text("sse4"),
+        &NeutronStarSettings::default(),
+    )
+    .unwrap()
+}
+
+#[test]
+fn a_vela_like_pulsar_glitches_every_few_years() {
+    // Absolute: Vela (P 89.3 ms, Pdot 1.25e-13) glitches about every three
+    // years with jumps near two parts in a million.
+    let g = sse_physics::run("sse.pulsar.glitch", &[0.0893, 1.25e-13, -6.0, 0.5]).unwrap();
+    let every_yr = 1.0 / (g[0] * sse_core::quantity::consts::JULIAN_YEAR);
+    assert!((2.0..5.0).contains(&every_yr), "{every_yr}");
+    assert!(g[1] > 1e-6 && g[1] < 3e-6, "{}", g[1]);
+}
+
+#[test]
+fn young_pulsars_glitch_and_old_ones_almost_never() {
+    let b = born();
+    let young = with_glitches(b + 0.02, 300.0, "u:ns/sys:1/star:0");
+    let w = young.glitches.as_ref().unwrap();
+    let n = w.glitches.len() as f64;
+    let expected = w.rate_per_yr * 300.0;
+    assert!(expected > 5.0, "{expected}");
+    // Within five Poisson spreads of the expectation (the rate falls a
+    // little across the window).
+    assert!(
+        (n - expected).abs() < 5.0 * expected.sqrt() + 1.0,
+        "{n} {expected}"
+    );
+    for g in &w.glitches {
+        assert!(g.step > 1e-8 && g.step < 1e-4, "{}", g.step);
+        assert!(g.at_myr >= b + 0.02 && g.at_myr <= b + 0.02 + 300e-6 + 1e-9);
+    }
+    assert!(w.glitches.windows(2).all(|x| x[0].at <= x[1].at));
+    let old = with_glitches(b + 100.0, 300.0, "u:ns/sys:1/star:0");
+    let w = old.glitches.as_ref().unwrap();
+    assert!(w.rate_per_yr * 300.0 < 0.5, "{}", w.rate_per_yr);
+}
+
+#[test]
+fn a_glitch_keeps_its_date_whatever_window_is_asked() {
+    let b = born();
+    let long = with_glitches(b + 0.02, 500.0, "u:ns/sys:2/star:0");
+    let short = with_glitches(b + 0.02 + 100e-6, 50.0, "u:ns/sys:2/star:0");
+    let (l, s) = (
+        long.glitches.unwrap().glitches,
+        short.glitches.unwrap().glitches,
+    );
+    assert!(!s.is_empty());
+    for g in &s {
+        assert!(l.contains(g), "{g:?}");
+    }
+    let lo = s[0].at;
+    let inside: Vec<_> = l
+        .iter()
+        .filter(|g| g.at >= lo && g.at <= s[s.len() - 1].at)
+        .collect();
+    assert_eq!(inside.len(), s.len());
+}
+
+#[test]
+fn a_glitch_window_must_be_sensible() {
+    let b = born();
+    let mut i = input(&[b + 1.0], "u:ns/sys:0/star:0");
+    let seed = Seed::from_text("sse4");
+    let s = NeutronStarSettings::default();
+    for (from, years) in [(b + 1.0, 0.0), (b + 1.0, 2000.0), (b - 1.0, 10.0)] {
+        i.glitches = Some(GlitchWindowIn {
+            from_myr: from,
+            years,
+        });
+        assert!(read(&i, &seed, &s).is_err(), "{from} {years}");
+    }
 }

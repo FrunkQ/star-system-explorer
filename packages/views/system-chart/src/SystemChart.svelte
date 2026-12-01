@@ -34,7 +34,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import ShipsLayer from "./ShipsLayer.svelte";
@@ -806,6 +806,37 @@
       if (umbrasFor === key) umbras = m;
     });
   });
+  // The whole-body floor (one lens design 3.6, LN2): in a band this view declares "whole-body", each body is one
+  // brightness from its own light in that band, as the kernel's light model gives it (read_light, through the light
+  // door), read once per system and set of distances. Nothing here works light out.
+  let lightReads = $state.raw<{ key: string; reads: BodyLightRead[] } | null>(null);
+  let lightAsking = "";
+  const wholeBands = $derived(([...new Set([shownView.band, ...viewed.layers.map((l) => l.band)])] as ViewBand[]).filter((b) => SYSTEM_CHART_CONTROLS.steps?.[b] === "whole-body"));
+  $effect(() => {
+    if (!looksTrue || !wholeBands.length || !bodies3d.length) return;
+    const top = bodies3d.find((b) => b.parent === null);
+    const fromStar = (id: string) => {
+      let b = bodies3d.find((x) => x.id === id);
+      while (b && b.parent !== null && b.parent !== top?.id) b = bodies3d.find((x) => x.id === b!.parent);
+      return b?.a_m ?? null;
+    };
+    const conds = lightConditions(bodies3d.filter((b) => !b.small).map((b) => ({ id: b.id, parent: b.parent, radius_m: b.radius_m ?? null, luminosity_w: b.luminosity_w ?? null, t_k: b.t_k ?? null, bond_albedo: b.bond_albedo ?? null, distance_m: b.parent === null ? null : fromStar(b.id) })));
+    const key = JSON.stringify(conds);
+    if (lightReads?.key === key || lightAsking === key) return;
+    lightAsking = key;
+    void ctx.session.readLight({ bodies: conds as unknown as Json[] }).then((r) => {
+      if (lightAsking !== key) return;
+      lightAsking = "";
+      lightReads = { key, reads: r.ok ? (r.bodies as unknown as BodyLightRead[]) : [] };
+    });
+  });
+  const wholeGlow = $derived.by(() => {
+    const out = new Map<string, Map<string, number>>();
+    if (!lightReads) return out;
+    const radii = new Map(bodies3d.filter((b) => b.radius_m).map((b) => [b.id, b.radius_m!]));
+    for (const band of wholeBands) out.set(band, wholeBodyLevels(lightReads.reads, radii, band));
+    return out;
+  });
   // PC2: the 3D camera about the world at the centre, kept on the workspace for a bookmark or postcard made here (the
   // pose's distance in metres from the world's radius); a bookmark's camera handed to the 3D view once its world is centred.
   function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number } | null) {
@@ -849,7 +880,7 @@
 <div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined}>
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
