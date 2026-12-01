@@ -406,17 +406,18 @@
         const near = Math.max(MIN, Math.min(3, dist / 6));
         if (!(await tweenCam({ pan: [node.local[0], node.local[1]], dist: near }, 380, easeIn))) return;
       }
+      // With its parent: the parent's frame, looking at the body where it is drawn there. Worked out before the frame
+      // changes, so the frame, the look and the distance change in one step: a picture drawn between them would put the
+      // body off screen for a moment and take the keyboard's focus with its pin.
+      const at = target !== id ? layFor(moving, target)?.nodes.find((n) => n.id === id)?.local : undefined;
+      const toPan: [number, number] = at ? [at[0], at[1]] : [0, 0];
       const changed = target !== centreId;
       if (changed) {
         flying += 1;
         frame = target === root ? null : target;
+        pan = toPan;
+        dist = node ? 2.5 : Math.max(0.3, Math.min(MAX, dist * 0.35));
       }
-      await tick();
-      if (run !== framings) return;
-      // With its parent: the parent's frame, looking at the body where it is drawn there.
-      const at = target !== id ? lay?.nodes.find((n) => n.id === id)?.local : undefined;
-      const toPan: [number, number] = at ? [at[0], at[1]] : [0, 0];
-      if (changed) ((pan = toPan), (dist = Math.max(MIN, Math.min(MAX, node ? 2.5 : dist * 0.35))));
       await tick();
       if (run !== framings) return;
       const shot = shotFor(step, f.facts, { fov_deg: LENS_DEG, aspect: Math.max(1, w) / Math.max(1, h) }, { min: MIN, max: MAX, ...LENSES });
