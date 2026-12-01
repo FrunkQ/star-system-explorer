@@ -61,6 +61,9 @@ pub struct PlaceVerdict {
     pub words: String,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub way_out: Vec<String>,
+    /// The crew's radiation dose on the way there, mSv, where the trip is flown.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dose_msv: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -98,11 +101,13 @@ fn from_trip(v: &Verdict, extra_dv: f64, what: &str) -> PlaceVerdict {
         .first()
         .map(|f| f.would_pass.clone())
         .unwrap_or_default();
+    let dose_msv = v.stops.last().and_then(|s| s.dose_msv);
     if v.can == "no" {
         return PlaceVerdict {
             can: "no".into(),
             words: v.words.clone(),
             way_out,
+            dose_msv,
         };
     }
     let left = v.stops.last().and_then(|s| s.dv_left_m_s).unwrap_or(0.0);
@@ -115,6 +120,7 @@ fn from_trip(v: &Verdict, extra_dv: f64, what: &str) -> PlaceVerdict {
                 left / 1000.0
             ),
             way_out: vec!["more fuel, or a stop to refuel on the way".into()],
+dose_msv: None,
         };
     }
     let words = if extra_dv > 0.0 {
@@ -126,6 +132,7 @@ fn from_trip(v: &Verdict, extra_dv: f64, what: &str) -> PlaceVerdict {
         can: v.can.clone(),
         words,
         way_out,
+        dose_msv,
     }
 }
 
@@ -134,6 +141,7 @@ fn no(words: String) -> PlaceVerdict {
         can: "no".into(),
         words,
         way_out: vec![],
+        dose_msv: None,
     }
 }
 
@@ -198,6 +206,7 @@ pub fn places_for(
                             "already here".into()
                         },
                         way_out: vec![],
+                        dose_msv: None,
                     }
                 } else {
                     PlaceVerdict {
@@ -208,6 +217,7 @@ pub fn places_for(
                             left_here / 1000.0
                         ),
                         way_out: vec!["more fuel".into()],
+                        dose_msv: None,
                     }
                 }
             }
@@ -379,16 +389,19 @@ pub fn places_for(
                 can: "yes".into(),
                 words: format!("lands on {}", b.name),
                 way_out: vec![],
+                dose_msv: None,
             },
             Some(k) if k.verdict == "risky" => PlaceVerdict {
                 can: "cost".into(),
                 words: format!("lands on {} at a risk: {}", b.name, reason(k)),
                 way_out: k.would_pass.clone(),
+                dose_msv: None,
             },
             Some(k) => PlaceVerdict {
                 can: "no".into(),
                 words: format!("cannot land on {}: {}", b.name, reason(k)),
                 way_out: k.would_pass.clone(),
+                dose_msv: None,
             },
             None => no(format!("cannot land on {}: no way down", b.name)),
         }
@@ -475,7 +488,7 @@ pub fn places_for(
                     can: "yes".into(),
                     words: "already here".into(),
                     way_out: vec![],
-                },
+dose_msv: None,                },
             },
             notes: vec![
                 "priced as a pass; the deepest the hull stands, the stay and the climb out come with the dive's own course".into(),

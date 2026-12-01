@@ -28,6 +28,10 @@ fn mars_has_its_orbits_its_points_and_its_ground() {
     let low = kind(&p, "low_orbit");
     assert_eq!(low.verdict.can, "yes", "{}", low.verdict.words);
     assert_eq!(low.default_aim, Aim::Hold);
+    assert!(
+        low.verdict.dose_msv.is_some_and(|d| d > 0.0),
+        "the dose on the way is said"
+    );
     let sync = kind(&p, "sync_orbit");
     // Areostationary orbit: about 17,000 km up (20,428 km from the centre).
     let r = sync.target.r_m.unwrap();
