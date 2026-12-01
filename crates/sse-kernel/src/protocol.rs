@@ -795,7 +795,9 @@ pub enum Request {
     /// birth period and field, then per age P, Pdot, spin-down power,
     /// characteristic age, light cylinder and whether it is still a radio pulsar.
     /// With `glitches {from_myr, years}` (at most 1000 years) it also lists
-    /// the glitches in that window, each a dated jump in spin.
+    /// the glitches in that window, each a dated jump in spin; with
+    /// `bursts {from_myr, years, min_energy_j}` (at most 1000 years) the
+    /// bursts and giant flares its decaying field gives out.
     ReadNeutronStar {
         mass_msun: f64,
         #[serde(default)]
@@ -806,6 +808,9 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         glitches: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        bursts: Option<serde_json::Value>,
         #[serde(default)]
         #[ts(optional)]
         seed: Option<String>,

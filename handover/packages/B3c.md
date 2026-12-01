@@ -47,3 +47,25 @@ Two cases appended to area `remnants` (a 1000-year window for the seed "pulsar" 
 ## Checks the tests make
 
 Absolute: Vela's P and Ṗ give a glitch every 2 to 5 years with a mean jump between 1e-6 and 3e-6. A young pulsar's count over 300 years is within five Poisson spreads of the rate; an old one expects fewer than 0.5 in 300 years; every glitch in a short window appears with the same date in a long window that holds it; nonsense windows are refused.
+
+# B3c part 2b: magnetars (MF11 magnetar birth, decay and giant flares; exotic objects 4.4)
+
+Thread "Build white dwarfs and pulsars", 1 Dec 2026.
+
+## What it does
+
+- **Born a magnetar.** A tenth of neutron stars are drawn as magnetars (`time.ns.birth.v1` draw 2) with a birth field near 3e14 G (log10 10.5 ± 0.3 in tesla); the rest keep part 1's draw unchanged (fudge F-NS3). `magnetar_birth` says which.
+- **Field decay.** `sse.remnant.field_decay` (Goldreich and Reisenegger 1992; Cumming, Arras and Zweibel 2004; Viganò et al. 2013): B = B∞ + (B₀ − B∞) / (1 + t/τ_H), with τ_H = 1e4 years × (1e15 G / B₀) and B∞ = min(B₀, 1e13 G). A 1e15 G field is within a factor of 3 of 1e13 G by a million years (MF11's check); a field under 1e13 G never changes, so ordinary pulsars keep part 1's numbers. The block also gives the loss rate and the field-weighted age ∫(B/B₀)² dt in closed form.
+- **Braking with a fading field.** The period is `sse.remnant.dipole_spindown` with the birth field over the field-weighted age; Pdot, power, characteristic age and light cylinder from the same block at that period with the field now. Rows gain `field_t`, and the state reads "magnetar" while the field is above the quantum critical field (4.4e13 G, a label only).
+- **Bursts and giant flares.** `sse.magnetar.burst_rate` (Kaspi and Beloborodov 2017; Cheng et al. 1996; Göğüş et al. 2000; Hurley et al. 2005): the outer dipole's energy 4π R³ B² / (3μ₀) gives up L = 8π R³ B |Ḃ| / (3μ₀) each second; half of it comes out in bursts on a power law of slope 1.66 from 1e29 to 1e39 J, which fixes the rate above any energy. `read_neutron_star` takes `bursts {from_myr, years (at most 1000), min_energy_j}` and lists each with its date, energy and kind ("giant flare" from 1e37 J, a label). Drawn per year-long bin and per tenth of a decade of energy (stream `time.ns.burst.v1`), so a burst keeps its date and energy whatever window or lowest energy is asked. More than 2000 expected is refused with a hint.
+- A young magnetar glows at about 1e28 W from its decaying field (1e35 erg/s, as measured), and gives a giant flare about once in a few hundred to a few thousand years.
+
+Both new blocks run through the physics in force; no Rust copies. Pictures, reach and dose of a giant flare, and the activity event list are XO12's.
+
+## Goldens
+
+Two cases appended to area `remnants` (a magnetar's rows and 1000 years of bursts above 1e35 J; a refused window); the earlier neutron star lines move by their notes, block list and the new `field_t` and `magnetar_birth`, and the seed "pulsar" star's lines (rows and glitch window) move further because the new draw makes it a magnetar (born at 4.3e14 G, turning in 6.4 s at two thousand years). Two reach files; `tests/golden/time.json` manifest and head (base-time gained four settings). No core line moves.
+
+## Checks the tests make
+
+Absolute: a 1e15 G field is between 1e13 and 3e13 G at a million years and above 0.8e15 G at a thousand; a usual field and its weighted age are untouched; P Pdot / B² is the same at every age. Shape: between 20 and 70 of 400 are born magnetars; a young magnetar turns in 1 to 30 s and loses its label by 10 Myr; its field power is 1e26 to 1e30 W and its giant flare rate 1e-4 to 1e-2 a year; its burst count over 1000 years is within five Poisson spreads of the rate; bursts above ten times the energy are between a fifteenth and a half of the count; the rate falls as the field fades; nested windows hold the same bursts; a usual pulsar gives none; too many, empty or zero-energy windows are refused.
