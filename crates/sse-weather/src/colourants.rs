@@ -167,7 +167,8 @@ fn stream_of(id: &str) -> Stream {
 /// The factor a world draws for a colourant inside its row's spread, evenly in the logarithm.
 pub fn drawn_factor(c: &Conditions, r: &Colourant) -> f64 {
     let [lo, hi] = r.spread;
-    if !(lo > 0.0 && hi >= lo) {
+    // A world whose air is on record is drawn as measured: no chance on top of what was seen.
+    if c.air_on_record || !(lo > 0.0 && hi >= lo) {
         return 1.0;
     }
     let d = Draws::new(

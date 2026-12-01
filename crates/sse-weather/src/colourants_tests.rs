@@ -217,3 +217,12 @@ fn sulphur_reference_is_gaos_column() {
         r.reference.tau
     );
 }
+
+/// A world whose air is on record (a catalogued Jupiter) shows its measured self: no draw.
+#[test]
+fn air_on_record_is_not_drawn() {
+    let r = row(&base_settings(), "chromophore");
+    let mut c = fixture("Jupiter");
+    c.air_on_record = true;
+    assert_eq!(drawn_factor(&c, &r), 1.0);
+}
