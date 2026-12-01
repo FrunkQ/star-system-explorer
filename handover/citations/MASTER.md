@@ -1008,7 +1008,7 @@ Status words: *unchecked*, *confirmed*, *wrong citation*, *says something else*,
 | braun1958 | von Braun, 1958 |  | store-packs/sol-today/logs/v-2-mw-18014.json /about | unchecked |  |  |
 | byrne2014 | Byrne et al. 2014, Nature Geosci. 7, 301. doi:10.1038/ngeo2097 | 10.1038/ngeo2097 | packs/base-surface/pack.json sse.base-surface | unchecked |  |  |
 | chandrasekhar1931 | Chandrasekhar, S. 1931, ApJ 74, 81 | 10.1086/143324 | packs/base-reference/pack.json chandrasekhar1931 | unchecked |  |  |
-| creation1995 | Creation (1995). Each filter passes a few nanometres around one emission line |  | packages/shell/src/documents/light.recipes.json sho | unchecked |  |  |
+| creation1995 | Creation (1995). Each filter passes a few nanometres around one emission line |  | packages/ui-contract/src/view-lenses.json sho | unchecked |  |  |
 | dohnanyi1969 | Dohnanyi, J. S. 1969, JGR 74, 2531 |  | crates/sse-formation/src/leftovers.rs | unchecked |  |  |
 | duric2004 | Duric 2004, Advanced Astrophysics, section 4.3 |  | crates/sse-codes/src/plan.rs | unchecked |  |  |
 | fields2020 | Fields, B. D., Olive, K. A., Yeh, T.-H. and Young, C. 2020, JCAP 03, 010 |  | packs/base-reference/pack.json fields2020 | unchecked |  |  |
