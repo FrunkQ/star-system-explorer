@@ -1,0 +1,59 @@
+{
+  "schema": "sse.guide/1",
+  "id": "zoom-out",
+  "title": "Zoom all the way out",
+  "summary": "From one star system out to the cosmic web, and back again",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "out-galaxy",
+      "caption": "The place line says where you are: one star system. The name before it is the level above, the galaxy it sits in.",
+      "target": {
+        "css": ".place .step.up"
+      },
+      "turn": "Your turn: press it to go out to the galaxy.",
+      "done": {
+        "scale": "galaxy"
+      }
+    },
+    {
+      "id": "out-nearby",
+      "caption": "This is our galaxy, with the system you came from marked. The level above it is the galaxies nearby.",
+      "target": {
+        "css": ".place .step.up"
+      },
+      "turn": "Your turn: press it to go out to the galaxies nearby. The first time they take a few seconds to draw.",
+      "done": {
+        "scale": "cluster"
+      }
+    },
+    {
+      "id": "out-web",
+      "caption": "Galaxies nearby, each one a dot. The last level up is the cosmic web, where galaxies gather along threads.",
+      "target": {
+        "css": ".place .step.up"
+      },
+      "turn": "Your turn: press it to go out to the cosmic web.",
+      "done": {
+        "scale": "web"
+      }
+    },
+    {
+      "id": "back-system",
+      "caption": "That is as far out as it goes. The way back down is always there, one press away.",
+      "target": {
+        "css": ".rail [data-go=\"back\"]"
+      },
+      "turn": "Your turn: go back to the Solar System.",
+      "done": {
+        "scale": "system"
+      }
+    }
+  ],
+  "end": "Every screen has the same place line, so you can always step out and back. On the Run desk it becomes Out and In, with Page Up and Page Down."
+}

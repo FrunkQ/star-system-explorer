@@ -651,6 +651,7 @@ fn build_pack() -> serde_json::Value {
         "licence": "Apache-2.0",
         "provides": {
             "quantity_kinds": kinds().into_values().collect::<Vec<_>>(),
+            "units": units(),
             "flows": flows,
         }
     })
@@ -1997,4 +1998,122 @@ fn kick_jump_block_matches_its_sum() {
     let v0 = circ(4e31, 1e11);
     let (a3, _) = b::kick_jump(1.9e31, 1e11, v0, 0.0, [-0.4 * v0, 0.0, 0.0]);
     assert!(a3 > 0.0, "{a3}");
+}
+
+#[test]
+fn nova_blocks_match_their_sums() {
+    use crate::binary as b;
+    for x in [
+        [1.6e30, 8.5e6, 3e15],
+        [2.6e30, 4.0e6, 6e16],
+        [2.0e30, 7.0e6, 0.0],
+    ] {
+        let got = run("sse.star.nova_ignition", &x);
+        let (dm, t) = b::nova_ignition(x[0], x[1], x[2], b::NOVA_IGNITION_PA);
+        assert!((got[0] - dm).abs() <= 1e-12 * dm, "{got:?} against {dm}");
+        assert!(
+            (got[1] - t).abs() <= 1e-12 * t.abs().max(1.0),
+            "{got:?} against {t}"
+        );
+    }
+    for mass in [1.2e30, 2.0e30, 2.6e30] {
+        let got = run("sse.star.nova_peak", &[mass]);
+        let (mb, t3, lp) = b::nova_peak(mass, b::NOVA_PEAK);
+        assert!((got[0] - mb).abs() <= 1e-12, "{got:?} against {mb}");
+        assert!(
+            (got[1] - t3).abs() <= 1e-12 * t3.max(1.0),
+            "{got:?} against {t3}"
+        );
+        assert!((got[2] - lp).abs() <= 1e-12 * lp, "{got:?} against {lp}");
+    }
+    // Absolute: the layer's weight over its area is the ignition pressure.
+    let g = sse_core::quantity::consts::G;
+    let (m, r) = (2.0e30, 5.6e6);
+    let (dm, t) = b::nova_ignition(m, r, 1e16, 2e18);
+    let p = g * m * dm / (4.0 * sse_core::math::PI * r * r * r * r);
+    assert!((p / 2e18 - 1.0).abs() < 1e-12, "{p}");
+    assert!((t - dm / 1e16).abs() < 1e-6 * t);
+    // Livio 1992 at one solar mass: magnitude -8.3, fading three magnitudes in
+    // 51.3 d ((1/1.4)^-2/3 - (1/1.4)^2/3)^1.5, about 15.6 days.
+    let msun = sse_core::sheet::M_SUN;
+    let (mb, t3, _) = b::nova_peak(msun, b::NOVA_PEAK);
+    assert!((mb + 8.3).abs() < 1e-12, "{mb}");
+    assert!((t3 / 86400.0 - 15.610).abs() < 0.001, "{}", t3 / 86400.0);
+    // Heavier white dwarfs flare brighter and fade faster.
+    let (mb2, t32, _) = b::nova_peak(1.3 * msun, b::NOVA_PEAK);
+    assert!(mb2 < mb && t32 < t3);
+}
+
+#[test]
+fn white_dwarf_burning_block_matches_its_sum() {
+    use crate::binary as b;
+    let msun = sse_core::sheet::M_SUN;
+    let yr = sse_core::sheet::YR_JULIAN;
+    for x in [
+        [1.6e30, 1e14],
+        [2.0e30, 1.6e16],
+        [2.4e30, 1e17],
+        [1.9e30, 0.0],
+    ] {
+        let got = run("sse.star.white_dwarf_burning", &x);
+        let (eta, regime) = b::white_dwarf_burning(x[0], x[1], b::WHITE_DWARF_BURNING);
+        assert!((got[0] - eta).abs() <= 1e-12, "{got:?} against {eta}");
+        assert_eq!(got[1], f64::from(regime), "{got:?}");
+    }
+    // Absolute: a 1.0 solar mass white dwarf burns steadily up to 4.5e-7
+    // solar masses a year and from 2.25e-7; at twice the top it keeps half.
+    let rate = |msun_yr: f64| msun_yr * msun / yr;
+    assert_eq!(
+        b::white_dwarf_burning(msun, rate(1e-9), b::WHITE_DWARF_BURNING),
+        (0.0, 0)
+    );
+    assert_eq!(
+        b::white_dwarf_burning(msun, rate(3e-7), b::WHITE_DWARF_BURNING),
+        (1.0, 1)
+    );
+    let (eta, r) = b::white_dwarf_burning(msun, rate(9e-7), b::WHITE_DWARF_BURNING);
+    assert!((eta - 0.5).abs() < 1e-12 && r == 2, "{eta} {r}");
+}
+
+/// BX4: the pair stepper's Eddington mirror is `sse.feed.eddington`'s sum.
+#[test]
+fn eddington_mirror_matches_its_block() {
+    let msun = sse_core::sheet::M_SUN;
+    for x in [[1.4 * msun, 0.1], [10.0 * msun, 0.057], [msun, 0.0]] {
+        let got = run("sse.feed.eddington", &x);
+        let (le, me) = crate::binary::eddington(x[0], x[1]);
+        assert!((got[0] / le - 1.0).abs() <= 1e-12, "{got:?} against {le}");
+        assert!(
+            (got[1] - me).abs() <= 1e-12 * me.abs().max(1.0),
+            "{got:?} against {me}"
+        );
+    }
+    // Absolute: one solar mass shines at most about 1.26e31 W.
+    let (le, _) = crate::binary::eddington(msun, 0.1);
+    assert!((le / 1.257e31 - 1.0).abs() < 0.01, "{le}");
+}
+
+/// BX5: the circularisation mirror is its block's sum.
+#[test]
+fn circularisation_mirror_matches_its_block() {
+    for x in [[0.5, 1e10, 5e9], [0.1, 3e9, 2.1e9], [2.0, 1e11, 4.1e10]] {
+        let got = run("sse.orbit.circularisation_radius", &x);
+        let want = crate::binary::circularisation_radius(x[0], x[1], x[2]);
+        assert!(
+            (got[0] / want - 1.0).abs() <= 1e-12,
+            "{got:?} against {want}"
+        );
+    }
+    // Absolute: L1 halfway between equal stars gives a ring at an eighth of the separation.
+    assert_eq!(crate::binary::circularisation_radius(1.0, 8.0, 4.0), 1.0);
+}
+
+/// BX5: the hot spot mirror is its block's sum.
+#[test]
+fn hot_spot_mirror_matches_its_block() {
+    for x in [[1e14, 1e6], [3e12, 4.5e5], [0.0, 1e6]] {
+        let got = run("sse.feed.hot_spot", &x);
+        assert_eq!(got[0], crate::binary::hot_spot(x[0], x[1]), "{x:?}");
+    }
+    assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
 }

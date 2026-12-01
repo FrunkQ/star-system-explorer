@@ -2,26 +2,39 @@
 // selection made on the chart reaches the card and the ruler.
 import { withChoice, type AppliedEdit, type ChangeRequest, type DeriveRef, type Workspace } from "../../ui-contract/src/index.ts";
 import { untrack } from "svelte";
-import { emptyPlaybook, followTime, stoppedAt, withRate, YEAR_SECONDS } from "../../ui-contract/src/index.ts";
+import { clockRate, clockStarting, clockYears, emptyPlaybook, followTime, fromYears, lookAt, makeNow, stepBy, stoppedAt, withRate, YEAR_SECONDS, type SessionClock } from "../../ui-contract/src/index.ts";
 
 const wallNow = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
 export function createWorkspace(start_yr: number): Workspace {
-  // The one place the time in view, still kept in years (TP1 ledger; TP2 and TP3 move it to whole seconds), becomes the
-  // picture clock's seconds since the campaign's epoch, with how finely a year that size can say it.
-  const sinceEpoch = () => {
-    const [yr, epoch] = [ws.now_yr, ws.campaign_epoch_yr ?? ws.now_yr];
-    return { s: (yr - epoch) * YEAR_SECONDS, grain_s: Math.abs(yr) * Number.EPSILON * 4 * YEAR_SECONDS };
-  };
+  // The picture clock's seconds since the campaign's epoch, from the session clock (TP3): whole seconds subtracted
+  // exactly. A time handed over in years (the ruler's, until TP3c) carries a year double's grain at that age.
+  const sinceEpoch = (grain_s: number) => ({ s: Number(ws.time!.view_s - ws.time!.epoch_s), grain_s });
+  const yearGrain = (yr: number) => Math.abs(yr) * Number.EPSILON * 4 * YEAR_SECONDS;
+  let grain_s = yearGrain(start_yr);
   const follow = () => {
-    const t = sinceEpoch();
+    const t = sinceEpoch(grain_s);
     return followTime(untrack(() => ws.clock) ?? stoppedAt(t.s), t.s, t.grain_s, wallNow());
+  };
+  // Field by field, so a view reading only the campaign's now is not woken by a look elsewhere or a change of rate.
+  const put = (c: SessionClock) => {
+    const t = ws.time!;
+    (t.now_s = c.now_s), (t.view_s = c.view_s), (t.epoch_s = c.epoch_s), (t.rate = c.rate), (t.pace = c.pace);
   };
   const ws: Workspace = $state({
     selection: null,
-    now_yr: start_yr,
-    campaign_now_yr: start_yr,
-    campaign_epoch_yr: start_yr,
+    // The session clock, sse.clock/1 (clock.ts): every time the screens keep, in whole seconds. The years below are
+    // read from it, never kept beside it, so nothing can drift.
+    time: clockStarting(fromYears(start_yr)),
+    get now_yr() {
+      return clockYears(this.time!.view_s);
+    },
+    get campaign_now_yr() {
+      return clockYears(this.time!.now_s);
+    },
+    get campaign_epoch_yr() {
+      return clockYears(this.time!.epoch_s);
+    },
     clock: stoppedAt(0),
     mode: "edit",
     applied: {},
@@ -49,7 +62,18 @@ export function createWorkspace(start_yr: number): Workspace {
       ws.revision += 1;
     },
     setTime(yr: number) {
-      ws.now_yr = yr;
+      grain_s = yearGrain(yr);
+      put(lookAt(untrack(() => ws.time!), fromYears(yr)));
+      ws.clock = follow();
+    },
+    setClock(c) {
+      grain_s = 0;
+      put(c);
+      ws.clock = follow();
+    },
+    stepCampaign(span_s: bigint) {
+      grain_s = 0;
+      put(stepBy(untrack(() => ws.time!), span_s));
       ws.clock = follow();
     },
     followClock() {
@@ -58,9 +82,10 @@ export function createWorkspace(start_yr: number): Workspace {
     },
     setRate(rate: number) {
       ws.clock = withRate(untrack(follow), rate, wallNow());
+      put(clockRate(untrack(() => ws.time!), rate));
     },
     setCampaignNow(yr: number) {
-      ws.campaign_now_yr = yr;
+      put(makeNow(untrack(() => ws.time!), fromYears(yr)));
     },
     party: null,
     setParty(p) {

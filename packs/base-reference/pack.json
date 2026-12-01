@@ -16112,6 +16112,30 @@
        "src": "miller2014",
        "check": "unverified",
        "note": "k = d^2 phi^n / C"
+      },
+      "water_partition": {
+       "v": 0.01,
+       "unit": "1",
+       "src": "hirth-kohlstedt1996",
+       "check": "unverified",
+       "note": "water in the minerals over water in the melt they grew from"
+      },
+      "trapped_share": {
+       "v": 0.01,
+       "unit": "1",
+       "src": "elkins-tanton2008",
+       "check": "unverified",
+       "note": "melt left between grains when a magma ocean's rock locks up"
+      },
+      "water_solubility": {
+       "fit": "x = a p^b, x mass fraction of water in the melt, p water vapour pressure in Pa",
+       "coeffs": [
+        6.8e-08,
+        0.7
+       ],
+       "src": "lebrun2013",
+       "check": "unverified",
+       "note": "after Carroll and Holloway 1994; basaltic to peridotitic melt"
       }
      },
      "thermal": {
@@ -17201,6 +17225,70 @@
       "check": "unverified",
       "note": "2480 C; late Rover and NERVA fuels used (U,Zr)C solid solutions to run hotter"
      }
+    },
+    {
+     "id": "al-2219-t87",
+     "names": {
+      "physics": "aluminium alloy 2219-T87 (Al-6.3Cu)",
+      "plain": "aluminium tank alloy",
+      "story": "tank alloy"
+     },
+     "recipe": {},
+     "by": "mass",
+     "density": {
+      "v": 2840.0,
+      "unit": "kg m-3",
+      "src": "aerospacemetals-2219",
+      "check": "unverified",
+      "note": "2.84 g/cc"
+     },
+     "yield_strength": {
+      "v": 393000000.0,
+      "unit": "Pa",
+      "src": "aerospacemetals-2219",
+      "check": "unverified",
+      "note": "393 MPa (57000 psi), typical"
+     },
+     "tensile_strength": {
+      "v": 476000000.0,
+      "unit": "Pa",
+      "src": "aerospacemetals-2219",
+      "check": "unverified",
+      "note": "476 MPa (69000 psi), typical"
+     },
+     "note": "typical values from the Aluminum Association, not design minimums; the product form and direction are not stated"
+    },
+    {
+     "id": "al-2195-t8",
+     "names": {
+      "physics": "aluminium-lithium alloy 2195-T8 (Al-Cu-Li)",
+      "plain": "aluminium-lithium alloy",
+      "story": "light alloy"
+     },
+     "recipe": {},
+     "by": "mass",
+     "density": {
+      "v": 3000.0,
+      "unit": "kg m-3",
+      "src": "makeitfrom-2195",
+      "check": "unverified",
+      "note": "3.0 g/cm3, to one decimal"
+     },
+     "yield_strength": {
+      "v": 560000000.0,
+      "unit": "Pa",
+      "src": "makeitfrom-2195",
+      "check": "unverified",
+      "note": "560 MPa, yield (proof)"
+     },
+     "tensile_strength": {
+      "v": 590000000.0,
+      "unit": "Pa",
+      "src": "makeitfrom-2195",
+      "check": "unverified",
+      "note": "590 MPa"
+     },
+     "note": "the Space Shuttle's super lightweight external tank (first flown 1998); the density is the source's, given to one decimal"
     },
     {
      "id": "polyethylene",
@@ -20017,6 +20105,12 @@
      "doi": "10.1103/PhysRevLett.119.161101"
     },
     {
+     "id": "aerospacemetals-2219",
+     "text": "Aerospace Metals, Aluminum 2219-T87 data sheet (Aluminum Association typical values, 'not for design'): density 2.84 g/cc; ultimate tensile strength 476 MPa (69000 psi); tensile yield strength 393 MPa (57000 psi)",
+     "status": "unverified",
+     "url": "https://www.aerospacemetals.com/wp-content/uploads/2023/06/Aluminum-2219-T87.pdf"
+    },
+    {
      "id": "ame2020",
      "text": "Wang, M., Huang, W. J., Kondev, F. G., Audi, G. and Naimi, S. 2021, Chinese Phys. C 45, 030003: the AME 2020 atomic mass evaluation (II), tables",
      "status": "unverified",
@@ -20211,6 +20305,12 @@
      "url": "https://www.npsg.uwaterloo.ca/data/sand.php"
     },
     {
+     "id": "elkins-tanton2008",
+     "text": "Elkins-Tanton, L. T. 2008, Earth and Planetary Science Letters 271, 181: linked magma ocean solidification and atmospheric growth for Earth and Mars (melt trapped in the freezing rock, volatiles kept)",
+     "status": "unverified",
+     "doi": "10.1016/j.epsl.2008.03.062"
+    },
+    {
      "id": "evonik-h2o2",
      "text": "Evonik Active Oxygens, hydrogen peroxide physico-chemical properties (manufacturer's table): 100% density 1.450 g/ml at 20 C, boiling point 150 C at 1013 mbar",
      "status": "unverified",
@@ -20313,6 +20413,12 @@
      "text": "Hirschmann, M. M. 2000, Geochemistry, Geophysics, Geosystems 1, 1042: mantle solidus, experimental constraints and the effects of peridotite composition (dry peridotite solidus fit, 0 to 10 GPa)",
      "status": "unverified",
      "doi": "10.1029/2000GC000070"
+    },
+    {
+     "id": "hirth-kohlstedt1996",
+     "text": "Hirth, G. and Kohlstedt, D. L. 1996, Earth and Planetary Science Letters 144, 93: water in the oceanic upper mantle, implications for rheology, melt extraction and the evolution of the lithosphere (water partition between minerals and melt)",
+     "status": "unverified",
+     "doi": "10.1016/0012-821X(96)00154-9"
     },
     {
      "id": "hirth-kohlstedt2003",
@@ -20501,6 +20607,12 @@
      "doi": "10.1063/1.3160306"
     },
     {
+     "id": "lebrun2013",
+     "text": "Lebrun, T. et al. 2013, Journal of Geophysical Research: Planets 118, 1155: thermal evolution of an early magma ocean in interaction with the atmosphere (water solubility in magma, after Carroll and Holloway 1994)",
+     "status": "unverified",
+     "doi": "10.1002/jgre.20068"
+    },
+    {
      "id": "lemmon-jacobsen2004",
      "text": "Lemmon, E. W. and Jacobsen, R. T 2004, Int. J. Thermophys. 25, 21: viscosity and thermal conductivity equations for nitrogen, oxygen, argon and air; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
@@ -20559,6 +20671,12 @@
      "text": "Lundberg, L. B. 1985, Refractory metals in the space age, LA-UR-85-4120 (DE86 003650), Los Alamos National Laboratory, Table 1: melting points W 3683 K, Re 3453 K, Ta 3269 K, Mo 2883 K, Nb 2741 K; tungsten heat shields operate near 2800 K",
      "status": "unverified",
      "url": "https://www.osti.gov/servlets/purl/6468954"
+    },
+    {
+     "id": "makeitfrom-2195",
+     "text": "MakeItFrom.com, 2195 (2195-T8) aluminum: density 3.0 g/cm3 (to one decimal); ultimate tensile strength 590 MPa; tensile yield (proof) strength 560 MPa",
+     "status": "unverified",
+     "url": "https://www.makeitfrom.com/material-properties/2195-2195-T8-Aluminum"
     },
     {
      "id": "mangano2005",

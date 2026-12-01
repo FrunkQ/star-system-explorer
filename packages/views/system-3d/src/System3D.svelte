@@ -17,9 +17,10 @@
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { clockAt, constant, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
@@ -58,6 +59,8 @@
     onaimed,
     range = [],
     clock = null,
+    ships = null,
+    onship,
   }: {
     bands?: Band3D[];
     bodies: Body3D[];
@@ -117,6 +120,10 @@
     range?: readonly { holder: string; rings: readonly RangeRing[] }[];
     /** The picture's clock (CLK1, ui-contract picture-clock.ts): every motion here reads its time from it; stopped, the picture is still. */
     clock?: PictureClock | null;
+    /** Ships and their tracks (TV5), as the shell reads them for this system at the date shown; drawn in the star's frame. */
+    ships?: { now: ShipsAt; tracks: ReadonlyMap<string, Track>; at_s: number } | null;
+    /** A ship pressed: follow it. */
+    onship?: (construct: string) => void;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : "visible");
   const overlay = $derived(hud);
@@ -437,8 +444,28 @@
       return rangeRingLines(g.rings, centre, toLocal, { ring: "accent", odds: "faint" });
     });
   });
+  // Ships and tracks (TV5): metres from the star into the frame's units by the frame's own scale, as the range rings
+  // are; the height out of the plane is scaled with the distance, so a track rises out of the plane as it truly does.
+  const shipToLocal = (p: readonly [number, number, number]): Vec3 => {
+    const r = Math.hypot(p[0], p[1], p[2]);
+    const d = r > 0 && lay ? lay.dist(r) : 0;
+    return r > 0 ? [(d * p[0]) / r, (d * p[1]) / r, (d * p[2]) / r] : [0, 0, 0];
+  };
+  const shipsLocal = $derived.by(() => {
+    if (!lay || !ships || centreId !== root) return { lines: [], marks: [] };
+    const own = new Set(ships.now.ships.filter((x) => x.source === "record").map((x) => x.construct));
+    const lines = ships.now.ships.flatMap((x) => {
+      const tr = ships!.tracks.get(x.construct);
+      if (!tr) return [];
+      const strong = own.has(x.construct) || x.construct === selection;
+      return splitAtNow(tr, ships!.at_s).map((run) => ({ points: run.points.map(shipToLocal), strong: strong && run.pen === "ink" && run.recorded }));
+    });
+    const marks = ships.now.ships.map((x) => ({ id: x.construct, name: x.name || x.construct, words: x.words, local: shipToLocal(x.r_m), strong: own.has(x.construct) || x.construct === selection }));
+    return { lines, marks };
+  });
   const rel = (p: [number, number, number]): Vec3 => [Math.fround(p[0] - cam.eye[0]), Math.fround(p[1] - cam.eye[1]), Math.fround(p[2] - cam.eye[2])];
   const pins = $derived(shown.map((b) => ({ b, p: project(t, cam, b.id) })));
+  const shipPins = $derived(lay ? shipsLocal.marks.map((m) => ({ m, p: project(t, cam, lay!.centre.id, m.local) })) : []);
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let gpu = $state<Gpu | null>(null);
@@ -518,13 +545,12 @@
     return st?.t_k && st.radius_m && top.a_m ? { t_k: st.t_k, r_m: st.radius_m, d_m: top.a_m } : null;
   }
   // Aurorae (aurora.ts): the world's plan under the view's exposure, its star's light at the top of its air as the
-  // point light's strength (3) gives it, so the shells and the lit ground share one exposure; Long lifts faint light.
+  // point light's strength (3) gives it (hot-glow.ts `daylightFlux`, the renderer's one copy of the light door's sum), so the shells and the lit ground share one exposure; Long lifts faint light.
   function auroraOf(b: Body3D): AuroraDraw | null {
     const a = aurorae.get(b.id);
     const day = daylightOf(b);
     if (!a || !day) return null;
-    const flux = constant("sigma_SB") * day.t_k ** 4 * (day.r_m / day.d_m) ** 2;
-    return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, flux);
+    return exposeAurora(a.plan, a.radius_m, long ? "long" : "eye", 3, daylightFlux(day));
   }
   const auroraNote = $derived(isTrue && trueBand === "visible" && !mag ? shown.filter((b) => aurorae.has(b.id)).map((b) => `${b.name}: ${aurorae.get(b.id)!.plan.note}`).join(" ") : "");
   const neg = (v: Vec3): Vec3 => [-v[0], -v[1], -v[2]];
@@ -576,7 +602,7 @@
           : `Mag: ${magShapes.size === 1 ? "one world's" : `${magShapes.size} worlds'`} magnetic fields from the kernel's facts (read_field), traced as on each world's own Mag layer. Orange where the field points away from the world, blue where it points in; the faint outlines are the wind's bubble (magnetopause), its nose toward the star.${realScale ? " Real scale: each field at its true size." : " Readable scale: each field is drawn to its world's enlarged size and stopped short of the nearest body drawn; Real shows them at their true size."}`,
   );
   // What the star showed in its last picture (star-now.ts): flares on screen, ejections leaving, words for the note.
-  let starNow = $state<StarNow | null>(null);
+  let starNow = $state.raw<StarNow | null>(null);
   const flaringNow = $derived(starNow ? starNow.shown.length : 0);
   const calm = reducedMotion();
   // The face is drawn at about the size the disc shows on the screen, in steps so its texture is not remade each zoom
@@ -607,11 +633,24 @@
     const haloPx = ((haloSpan / Math.max(1e-6, d)) * h) / Math.tan(cam.fovY / 2) * dpr;
     const haloWidth = HALO_STEPS.find((n) => n >= haloPx) ?? HALO_STEPS[HALO_STEPS.length - 1]!;
     if (!haloBuf || haloBuf.width !== haloWidth) haloBuf = { width: haloWidth, data: new Uint8ClampedArray(haloWidth * haloWidth * 4) };
-    starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
-    const version = ++faceVersion;
+    // The face and halo are drawn on the CPU, so only when the star's picture time (ten a second), their sizes or the
+    // angle the disc fills (to a thousandth) move; every other frame reuses them as they are. Redrawing them each
+    // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
+    const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
+    if (drawn !== faceDrawn || faceBuf.width !== width) {
+      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      faceDrawn = drawn;
+      ++faceVersion;
+    }
+    const version = faceVersion;
     halo = xray ? null : { key: `star-glow:${b.id}`, version, texture: haloBuf, rel: r, radius: haloSpan };
-    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc };
+    return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
+  let faceDrawn = "";
+  // Each star read gets its own number, so a new read of the same body is drawn afresh.
+  const starIds = new WeakMap<object, number>();
+  let starCount = 0;
+  const starId = (x: object) => starIds.get(x) ?? (starIds.set(x, ++starCount), starCount);
   // The halo: the eye's glare round the star and any mass ejection leaving it, added to the scene as light.
   const HALO_STEPS = [160, 320, 640];
   let haloBuf: { width: number; data: Uint8ClampedArray } | null = null;
@@ -802,7 +841,7 @@
           ...(typeof bodiesQ["sphere_detail"] === "number" ? { sphere_detail: bodiesQ["sphere_detail"] } : {}),
           ...(step ? { jitter: step.jitter } : {}),
           items,
-          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...magRings(fieldOut, fieldIn, faint)],
+          rings: [...(hud ? lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })) : []), ...(hud ? rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })) : []), ...(hud ? shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })) : []), ...magRings(fieldOut, fieldIn, faint)],
           // Belts as haze in visible light only: in the other bands they give off next to nothing a screen could show.
           dots: trueBand === "visible" && !mag ? [...beltHazes.map(({ pts }) => ({ points: pts.map(rel), colour: BELT_DUST, size: 1.5 })), ...cometLooks.flatMap((c) => c.dots.map((d) => ({ ...d, points: d.points.map(rel) })))] : [],
           glows: [...(halo ? [halo] : []), ...(trueBand === "visible" && !mag ? cometLooks.map((c) => ({ ...c.coma, rel: rel(c.coma.at) })) : [])],
@@ -844,10 +883,11 @@
         items: shown.map((b) => ({ id: b.id, rel: relOf(b.id), radius: sizeOf(b, b === lay!.centre), colour: colour(b), ring: b.mark?.ring ?? false, selected: b.id === selection })),
         rings: [...magRings(fieldOut, fieldIn, faint), ...(!hud ? [] : [
           ...rangeLocal.map((l) => ({ points: l.points.map((q) => rel(q as [number, number, number])), colour: l.kind === "even odds" ? faint : accent })),
+          ...shipsLocal.lines.map((l) => ({ points: l.points.map(rel), colour: l.strong ? accent : faint })),
           ...bandLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : faint })),
           ...lay.placed.map((b) => ({ points: ringPoints(lay!.ring.get(b.id)!), colour: b.id === selection ? accent : faint })),
         ])],
-        dots: hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : [],
+        dots: [...(hud ? shellLocal.map(({ b, pts }) => ({ points: pts.map(rel), colour: b.id === selection ? accent : haze })) : []), ...shipsLocal.marks.map((m) => ({ points: [rel(m.local)], colour: m.strong ? accent : faint, size: 4 }))],
         forward: f,
         up: u,
         fovY: cam.fovY,
@@ -884,6 +924,20 @@
           const p = project(t, cam, lay.centre.id, q);
           if (p) g.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
         }
+      }
+      // Ships' tracks (TV5) with the HUD, as projected lines; the ships themselves are the buttons over the picture.
+      for (const l of hud ? shipsLocal.lines : []) {
+        g.beginPath();
+        let started = false;
+        for (const q of l.points) {
+          const p = project(t, cam, lay.centre.id, q);
+          if (!p) continue;
+          if (started) g.lineTo(p.x, p.y);
+          else (g.moveTo(p.x, p.y), (started = true));
+        }
+        g.strokeStyle = l.strong ? accent : faint;
+        g.lineWidth = 1;
+        g.stroke();
       }
       // Range rings (RK12) with the HUD, as projected loops.
       for (const l of hud ? rangeLocal : []) {
@@ -1070,6 +1124,11 @@
       ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
     {/if}
   {/each}
+  {#each shipPins as { m, p } (m.id)}
+    {#if p && p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20}
+      <button type="button" class="ship-pin" class:sel={m.id === selection} class:strong={m.strong} style="left: {p.x}px; top: {p.y}px" aria-pressed={m.id === selection} aria-label="{m.name}, {m.words}" title="{m.name}: {m.words}" data-ship={m.id} onclick={() => onship?.(m.id)}>{#if labels && m.strong}<span class="name">{m.name}</span>{/if}</button>
+    {/if}
+  {/each}
   <div class="bar">
     {#if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
@@ -1089,7 +1148,7 @@
     {#if isTrue && bandNote && using === "gpu"}<span data-true-band={trueBand}>{bandNote}</span>{/if}
     {#if mag}<span data-true-band="mag" data-mag-worlds={magShapes.size}>{magNote}</span>{/if}
     {#if motionNote}<span data-clock-rate={clock?.rate ?? 0} data-clock-fast={fastNames.length}>{motionNote}</span>{/if}
-    {#if isTrue && star && using === "gpu"}<span data-star-live={flaringNow ? "flaring" : "quiet"} data-star-turn={turnAt(star, starT).toFixed(1)} data-star-ejections={starNow?.ejections.length ?? 0} data-star-calm={calm ? "yes" : "no"}>The star turns on its own spin, its spots go round with it and its cells live their own lives, on the campaign's clock{flaringNow ? "; it is flaring now" : ""}. {(starNow?.words ?? []).join(" ")}</span>{/if}
+    {#if isTrue && star?.reading && using === "gpu"}<span data-star-reading>{(starNow?.words ?? []).join(" ")}</span>{:else if isTrue && star && using === "gpu"}<span data-star-live={flaringNow ? "flaring" : "quiet"} data-star-turn={turnAt(star, starT).toFixed(1)} data-star-ejections={starNow?.ejections.length ?? 0} data-star-calm={calm ? "yes" : "no"}>The star turns on its own spin, its spots go round with it and its cells live their own lives, on the campaign's clock{flaringNow ? "; it is flaring now" : ""}. {(starNow?.words ?? []).join(" ")}</span>{/if}
   </p>
 </div>
 
@@ -1116,6 +1175,30 @@
   }
   .off {
     visibility: hidden;
+  }
+  .ship-pin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 14px;
+    height: 14px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    cursor: pointer;
+  }
+  .ship-pin.sel {
+    box-shadow: 0 0 0 1.5px var(--sse-accent);
+  }
+  .ship-pin .name {
+    position: absolute;
+    left: 14px;
+    top: 8px;
+    white-space: nowrap;
+    font-size: 11px;
+    font-family: var(--sse-font-body);
+    color: var(--sse-ink);
+    pointer-events: none;
   }
   .pin {
     position: absolute;

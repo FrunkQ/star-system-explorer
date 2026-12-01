@@ -87,16 +87,26 @@ export interface Workspace {
   turned?(): void;
   /** A view sets the viewer's choice for them, as a press of its own asks (the size comparison's Gallery opens in True). */
   pickView?(c: import("./view-controls.ts").ViewChoice): void;
-  /** The time being viewed (the ruler's stroke); views derive and draw at it. */
-  now_yr: number;
+  /**
+   * The session clock, `sse.clock/1` (clock.ts, TP3): the campaign's now, the time in view and the calendar's start in
+   * whole seconds, with the rate and pace. The shell's is always set; the years below are read from it. Optional so
+   * plain test workspaces need not build one.
+   */
+  time?: import("./clock.ts").SessionClock;
+  /** Put the whole clock (a save reopened, a campaign moved to another system's present, a kept look-ahead). */
+  setClock?(c: import("./clock.ts").SessionClock): void;
+  /** Move the campaign's now by a span in whole seconds and look at it there (the Run desk's clock). */
+  stepCampaign?(span_s: bigint): void;
+  /** The time being viewed (the ruler's stroke), in years for display: the clock's `view_s`. Views derive and draw at it. */
+  readonly now_yr: number;
   /**
    * The campaign's own now (U11): the date in the story, which players'
    * screens follow. Viewing another time never moves it; setCampaignNow does.
    * Optional so views built before it keep working.
    */
-  campaign_now_yr?: number;
+  readonly campaign_now_yr?: number;
   /** Where the campaign's calendar starts (day 1 of year 1) on this system's time: its present when the campaign opened. */
-  campaign_epoch_yr?: number;
+  readonly campaign_epoch_yr?: number;
   /**
    * The picture's clock (CLK1, picture-clock.ts): what every moving thing on screen reads its time from, and how fast
    * time is passing (0 while stopped). Follows the time in view; the ruler's play and the Run desk's clock set its rate.
@@ -213,6 +223,11 @@ export interface ViewContext {
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */
   rangeRings?(): readonly { holder: string; label: string; rings: readonly import("./range-rings.ts").RangeRing[] }[];
+  /**
+   * Ships on the chart (TV5): every ship in the system shown, at the date shown (kernel `ships_at`, read by the shell
+   * as the clock moves), and the tracks asked for so far (kernel `flight_track`), by construct. Null: none to draw.
+   */
+  ships?(): { now: import("./ships.ts").ShipsAt; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track> } | null;
 }
 
 /** What a shell offers views about style documents. Presentation only: kept on the device, never in the universe. */

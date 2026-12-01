@@ -57,7 +57,7 @@ export type { EditContext, EditResult, RecipeEdit, TierCost } from "./recipe-edi
 // O10 convection: granules drawn where the disc resolves them.
 export { coronaScaleHeight, CORONA_K, drawStar, GRANULE_DT, granulesFor, granulesShow, limbDarkening, narrateGranules, narrateStar, SPOT_DELTA_K, spotsFor, STAR_REFERENCES } from "./star.ts";
 export type { Convection, FlarePatch, Granules, Spot, StarDraw } from "./star.ts";
-export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, readLiveStar, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
+export { cycleOf, drawLiveStar, flarePlace, flareProfile, flaresAt, PROMINENCE_WINDOW_S, readLiveStar, readingStar, spotsOf, targetsFromFacts, turnAt, type ActivityTarget } from "./live-star.ts";
 export type { Flare, GivenStar, LiveStar, StarReader } from "./live-star.ts";
 export { drawGlow, glarePsf, glareProfile, glowReach, GLARE_EYE, GLOW_REACH_DEG, GLOW_REFERENCES, haloReachDeg, narrateGlow } from "./star-glow.ts";
 export { BIG_CELL_DT_MAX, BIG_CELLS_LEAST, bigCellContrast, cellsAcross, churningBigCells, GAMMA_PHOTOSPHERE, CELL_DRIFT, CHURN_REFERENCES, churningGranules, granuleBlur, limbLumps, LUMP_SCALE_HEIGHTS, narrateLumps } from "./star-churn.ts";
@@ -89,8 +89,16 @@ export type { Callout, DesignBay, DesignOverrides, DesignRecipe, DesignRules, De
 export { compoundMesh, panelTexture, PANEL_UNIT, shipMesh, SURFACE_OF } from "./ship-mesh.ts";
 export { baysFromFacts, designCompound, mountFromFacts, placeCompound, portsFromFacts, reachOf, ringPoints, sizeBays } from "./compound-layout.ts";
 export type { BayFacts, CompoundLayout, CompoundMember, CompoundRules, MountFacts, MountPlace, PlacedMember, PortFacts, PortMark } from "./compound-layout.ts";
-export { budgets, buildLayout, buildPieces, buildRecord, buildTotals, freePoints, fromLayout, fuelDensity, partAsBuilt, placeBuild } from "./ship-build.ts";
+export { budgets, PAINT_SWATCHES, buildLayout, buildPieces, buildRecord, buildTotals, freePoints, fromLayout, fuelDensity, partAsBuilt, placeBuild, portFacts } from "./ship-build.ts";
+export { allowedStress, readAlloys, readTankWalls, TANK_SHAPE_FACTOR, TANK_WALL_FLOW, trussMass, wallKey } from "./ship-walls.ts";
+export type { SheetAlloy, TankWall, TrussMass, WallReader } from "./ship-walls.ts";
+export { betterDriveYear, brokerDrives, brokerRecipe, drawUp, driveFor, enginesFor, enginesThatFit, jobLegs, jobRoom, legsPropellant, readFuelRecipes, waysOut } from "./ship-broker.ts";
+export type { BrokerCourse, BrokerDoors, BrokerDrive, BrokerJob, BrokerLeg, BrokerResult, BrokerSize, BrokerWayOut, FuelRecipes } from "./ship-broker.ts";
 export type { Budget, BuildPlace, BuildRecipe, BuildTotals, BuiltPart, FreePoint, PlacedPart } from "./ship-build.ts";
+export { assemblyAt, assemblySteps, dayOf, heldBuilds } from "./assembly.ts";
+export type { Assembly, AssemblyElement, Placement as AssemblyPlacement } from "./assembly.ts";
+export { engineRing, rocketRecipe } from "./rockets.ts";
+export type { Rocket, RocketStage } from "./rockets.ts";
 export type { ShipMesh, SkinSpec, Surface, SurfaceBuffers, SurfaceLook } from "./ship-mesh.ts";
 // GH9: every collision leaves its mark: warps, ripples, rings, lopsided discs, drawn from the kernel's dated marks.
 export { brightnessAt, edgeOnPaths, faceOnPaths, heightAt, markStrengthAt, SCAR_SHAPES, scarsAt, scarWords } from "./galaxy-marks.ts";
@@ -142,8 +150,8 @@ export { meanColour, ringsAssumed, trueLook } from "./true-body.ts";
 export { trueStill, trueTurn, type TrueStill, type TrueTurn } from "./true-still.ts";
 export type { TrueBody, TrueLook } from "./true-body.ts";
 // Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
-export { drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
-export type { HotGlow } from "./hot-glow.ts";
+export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
+export type { Daylight, HotGlow } from "./hot-glow.ts";
 export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
 export type { PlumeFacts } from "./plumes.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
@@ -185,3 +193,14 @@ export { BAKE_BUDGET, composeFaces, COMPOSE_MAX, cubeBytes, directionFace, FACE_
 export type { Composite, FacePicture, GroundAsk, PatchPicture, TileKey } from "./texture-ladder.ts";
 export { discCover, GLINT_FALLBACK, glintBrdf, MAX_CASTERS, ringPassAt, seenFrom, shadeFor, starLightAt, turnOnto, umbraLight, type Caster, type Placed, type Shade, type ShadowLightRead } from "./eclipse.ts";
 export { readSeaGlint, readUmbras, umbraKey, type GlintReader, type SeaGlint, type UmbraPair, type UmbraReader } from "./eclipse-read.ts";
+// The ship builder's working view (CM14b): the build part by part over its fixed blueprint room, with connection points.
+export type { BuilderCamera, BuilderMarker, BuilderScene, BuilderShow } from "./builder-scene.ts";
+/** The builder's 3D view, loaded only when asked (three.js is heavy). */
+export async function startBuilder(...a: Parameters<typeof import("./builder-scene.ts").mountBuilder>) {
+  const { mountBuilder } = await import("./builder-scene.ts");
+  return mountBuilder(...a);
+}
+// The settle kit (FL2): its wind table and processor twins. The GPU pieces (settle-kit.ts) pull in three/webgpu, so a
+// view imports them directly, as stirred-runner.ts does stirred-gpu.ts.
+export { LOOP_MAX_S, loopLength, rowLat, windAt, windTable, type WindTable } from "./wind-table.ts";
+export { EXPOSURE_TAPS, carryCpu, exposureCpu, fadeCpu, loopPhases, meanShare, rowMeans, sampleAt } from "./settle-kit-cpu.ts";

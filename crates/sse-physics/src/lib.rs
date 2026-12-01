@@ -341,6 +341,37 @@ pub fn constant(id: &str) -> Option<f64> {
     now().and_then(|p| p.sheet().constant(id))
 }
 
+/// The shipped master data sheet, built once: what a compiled reader falls
+/// back on outside a call, where the physics in force has no sheet.
+fn base_sheet() -> &'static Reference {
+    static S: OnceLock<Reference> = OnceLock::new();
+    S.get_or_init(Reference::base)
+}
+
+/// A row of the sheet in force by table and id (`"mixtures"`,
+/// `"mantle-rock"`), for compiled code that reads a material's numbers; the
+/// shipped sheet's row outside a call or when the stack lacks it.
+pub fn row(table: &str, id: &str) -> Option<serde_json::Map<String, serde_json::Value>> {
+    let p = in_force();
+    p.sheet()
+        .row(table, id)
+        .or_else(|| base_sheet().row(table, id))
+        .cloned()
+}
+
+/// A number on a sheet row by its path below the row (`["thermal",
+/// "conductivity"]`): the value of a `{"v": ...}` cell, or a bare number.
+pub fn row_number(row: &serde_json::Map<String, serde_json::Value>, path: &[&str]) -> Option<f64> {
+    let (first, rest) = path.split_first()?;
+    let mut x = row.get(*first)?;
+    for k in rest {
+        x = x.get(k)?;
+    }
+    x.get("v")
+        .and_then(serde_json::Value::as_f64)
+        .or_else(|| x.as_f64())
+}
+
 /// A settings block in force (the topmost pack's `provides.other.<key>`);
 /// none outside a call or when the stack has none. The door for a new
 /// settings read: parse it as the crate's own `from_packs` does.

@@ -14,7 +14,12 @@ use sse_flow::FlowDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod label;
+pub mod layering;
 pub mod trust;
+
+pub use label::{about_of, label_of, About, PackLabel};
+pub use layering::{layering, Layering};
 
 pub const PACK_FORMAT: &str = "sse.pack/1";
 
@@ -109,6 +114,20 @@ pub struct PackManifest {
     pub kind: Vec<PackKind>,
     #[serde(default)]
     pub requires: Vec<Requirement>,
+    /// SP3: packs this one "looks better with", offered unticked on the
+    /// "this needs" sheet and never required. Left out when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suggests: Vec<Requirement>,
+    /// SP3: the one `about` block (title, summary, maker, shelf, credits,
+    /// notice, fan setting, downloaded data, changes). Only an object is
+    /// read; left out when empty, so existing packs keep their hashes. Read
+    /// it through [`about_of`], which also takes the older spellings.
+    #[serde(
+        default,
+        deserialize_with = "label::about_object",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub about: Option<About>,
     pub kernel_range: String,
     /// Invented physics: everything downstream is labelled fictional.
     #[serde(default)]
@@ -347,6 +366,30 @@ pub fn resolve(
         // explicit replacements first
         let mut replaced_here = BTreeSet::new();
         for r in &p.replaces {
+            // SP2: a data thing (`engines/paper.orion`) is not a flow or box;
+            // it says a clash is on purpose (`layering`). Its pack and range
+            // are checked like any other.
+            if layering::is_data_thing(&r.flow) {
+                match (VersionReq::parse(&r.range), seen.get(&r.pack)) {
+                    (Err(e), _) => issue(pid, format!("replaces {}@{}: {e}", r.flow, r.range)),
+                    (_, None) => issue(
+                        pid,
+                        format!(
+                            "replaces {} from {}, which is not lower in the stack",
+                            r.flow, r.pack
+                        ),
+                    ),
+                    (Ok(req), Some(v)) if !req.matches(v) => issue(
+                        pid,
+                        format!(
+                            "replaces {}@{}, but the stack has {} {v}",
+                            r.flow, r.range, r.pack
+                        ),
+                    ),
+                    _ => {}
+                }
+                continue;
+            }
             let from = flows
                 .get(&r.flow)
                 .map(|a| a.pack.clone())
@@ -537,6 +580,8 @@ fn uses_fictional_box(
     })
 }
 
+#[cfg(test)]
+mod label_tests;
 #[cfg(test)]
 mod tests;
 

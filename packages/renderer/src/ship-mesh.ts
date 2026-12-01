@@ -65,6 +65,7 @@ class Builder {
 
 /** A frustum about a line parallel to x through (y, z), radius r0 at x0 and r1 at x1, with flat ends. */
 function body(b: Builder, p: Piece, segments: number, panel: number): void {
+  if (p.axis) return acrossBody(b, p, segments, panel);
   const len = p.x1 - p.x0;
   // The side's normal tilts by the slope of the frustum.
   const slope = (p.r0 - p.r1) / Math.max(len, 1e-9);
@@ -114,6 +115,48 @@ function panelPiece(b: Builder, p: Piece, t: number, panel: number): void {
     // Keep both faces wound outward whichever way the panel reaches.
     const flip = face * Math.sign(s || 1) < 0;
     flip ? b.i.push(q[0]!, q[2]!, q[1]!, q[0]!, q[3]!, q[2]!) : b.i.push(q[0]!, q[1]!, q[2]!, q[0]!, q[2]!, q[3]!);
+  }
+}
+
+/** A frustum on the y or z axis (Piece.axis), from a0 (radius r0) to a1 (radius r1), with flat ends: the same
+ * frustum as `body`, its coordinates turned so x, y, z become the axis and the two across it. */
+function acrossBody(b: Builder, p: Piece, segments: number, panel: number): void {
+  const a0 = p.a0 ?? 0;
+  const a1 = p.a1 ?? 0;
+  const xm = (p.x0 + p.x1) / 2;
+  const dir = a1 >= a0 ? 1 : -1;
+  const len = Math.abs(a1 - a0);
+  const slope = (p.r0 - p.r1) / Math.max(len, 1e-9);
+  const k = 1 / Math.sqrt(1 + slope * slope);
+  // (t along the axis, u, w across it) to (x, y, z), kept right-handed.
+  const put = (t: number, u: number, w: number): [number, number, number] => (p.axis === "y" ? [xm + w, t, p.z + u] : [xm + u, p.y + w, t]);
+  const turn = (t: number, u: number, w: number): [number, number, number] => (p.axis === "y" ? [w, t, u] : [u, w, t]);
+  const vert = (q: [number, number, number], n: [number, number, number], uu: number, vv: number) => b.vert(q[0], q[1], q[2], n[0], n[1], n[2], uu, vv);
+  const base = b.p.length / 3;
+  const rMax = Math.max(p.r0, p.r1);
+  for (let s = 0; s <= segments; s++) {
+    const a = (2 * Math.PI * s) / segments;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    const around = (a * rMax) / panel;
+    const n = turn(dir * slope * k, c * k, sn * k);
+    vert(put(a0, p.r0 * c, p.r0 * sn), n, 0, around);
+    vert(put(a1, p.r1 * c, p.r1 * sn), n, len / panel, around);
+  }
+  for (let s = 0; s < segments; s++) {
+    const a = base + 2 * s;
+    // Winding follows the direction along the axis, so the side faces out either way.
+    dir > 0 ? b.i.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : b.i.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  for (const [t, r, sgn] of [[a0, p.r0, -dir], [a1, p.r1, dir]] as const) {
+    if (r <= 0) continue;
+    const centre = vert(put(t, 0, 0), turn(sgn, 0, 0), 0, 0);
+    const ring: number[] = [];
+    for (let s = 0; s <= segments; s++) {
+      const a = (2 * Math.PI * s) / segments;
+      ring.push(vert(put(t, r * Math.cos(a), r * Math.sin(a)), turn(sgn, 0, 0), (r * Math.cos(a)) / panel, (r * Math.sin(a)) / panel));
+    }
+    for (let s = 0; s < segments; s++) sgn > 0 ? b.i.push(centre, ring[s]!, ring[s + 1]!) : b.i.push(centre, ring[s + 1]!, ring[s]!);
   }
 }
 

@@ -40,6 +40,7 @@ export interface HeatStep {
   lid_cooling?: number;
   lid_km?: number;
   crust_km?: number;
+  melt_made?: number;
 }
 
 export interface HeatEvent {
@@ -263,8 +264,9 @@ const LID_REGIMES = ["stagnant-lid", "episodic-lid", "heat-pipe", "cold-ice-lid"
 
 export function heatCaveats(env: HeatEnvelope, s: HeatStep): HeatCaveat[] {
   const out: HeatCaveat[] = [];
-  if (LID_REGIMES.includes(env.regime_now) && !booksClose(s)) {
-    out.push({ id: "lid-hot", fixedBy: "HF1, then HF4b", words: "Under a lid the kernel's mantles run too hot (above 2,000 K, where published models of Mars give about 1,600 to 1,700 K): the mantle is held at a melting limit instead of melting, and dry rock is made a hundred times stiffer. A known fault, being fixed." });
+  // The lid's mantle stays held at a melting limit until the kernel melts it (HF4b.2): melt made is the sign.
+  if (LID_REGIMES.includes(env.regime_now) && !((s.melt_made ?? 0) > 0)) {
+    out.push({ id: "lid-hot", fixedBy: "HF4b.2 and HF7", words: "Under a lid the kernel's mantles run too hot (above 2,000 K, where published models of Mars give about 1,600 to 1,700 K): the mantle is held at a melting limit instead of melting, and dry rock is made a hundred times stiffer. A known fault, being fixed." });
   }
   // Tides matter where they are a real share of what leaves (a tenth or more).
   if (env.tidal_w_m2 * surfaceArea(env) >= 0.1 * heatBooks(env, s).lost_w && env.tidal_w_m2 > 0) {
@@ -287,6 +289,8 @@ export function heatCaveats(env: HeatEnvelope, s: HeatStep): HeatCaveat[] {
 /** The climate's sunlight books, W/m² of surface (sse_climate `Sunlight`). */
 export interface Sunlight {
   arriving_w_m2: number;
+  /** SH1: starlight the bodies and rings in the way take before it arrives (absent from an older kernel). */
+  shaded_w_m2?: number;
   absorbed_w_m2: number;
   reflected_w_m2: number;
   bond_albedo: number;

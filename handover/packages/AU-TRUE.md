@@ -10,7 +10,7 @@ Render audit (26 Nov 2026, https://claude.ai/artifact/AGx6F4eKYSR4rYBRnv3BCu) bu
 - `System3D.svelte`: the exposure is the shared `exposeAurora` (Long or Eye), with the star's flux at the world (σT⁴(R/d)²); a note says what is drawn (`data-true-aurorae`). `SystemChart.svelte` loads the plans once per system on the GM seat.
 - Status: small-bodies SB4b row (PR 621, `packages/SB4b.md`).
 
-No kernel, golden, fudge or citation change. The exposure stays on fudge "Aurora exposure, temporary" (VP1 finish replaces it for every view).
+No kernel, golden or citation change. The exposure stays on fudge "Aurora exposure, temporary" (VP1 finish replaces it for every view).
 
 ## Drawing paths covered
 System True (`gpu.ts`) now. The Body globe (`gpu-globe.ts`) and Land (`gpu-surface.ts`) already drew aurorae; all three plan from `planAurora`.
@@ -23,3 +23,10 @@ System True (`gpu.ts`) now. The Body globe (`gpu-globe.ts`) and Land (`gpu-surfa
 ## Not done
 - Generated worlds have ovals from read_field but no emission lines yet, so they draw nothing until MF9 part 2 gives the lines. Only Sol's worlds show today.
 - Aurora is drawn still (the kernel gives a steady oval); any motion would run on the campaign clock (PR 652).
+
+## Taken over and landed (30 Nov 2026)
+Thread "Land aurorae on the system view" (package PQ2 of the picture quality plan, `status/picture-quality.md`) took PR 659 over after it sat green but unmerged from 28 Nov. Main merged in (one conflict, `SystemChart.svelte`: main's ships layer and `readingStar` kept, the aurora props added), then brought up to the rules added since:
+- **Light door (LD1).** The PR worked the star's light at each world out in `System3D.svelte` (σT⁴(R/d)²): new code doing for itself what the door does. It now asks `renderer/src/hot-glow.ts` `daylightFlux`, which with `daylightDilution` is the renderer's one copy of the door's sum for one star; the hot glow uses the same dilution, so neither picture keeps its own. Fudge row `docs/fudges/0260-light-rendering-and-sound-1-fudges/au-true-daylight.md` says what replaces it (the kernel handing each world's light through the door). The Rust ledger (`audit-light-door.py`) is unchanged.
+- **Block copies.** No Rust, so nothing for `audit-block-copies.py`.
+- **One lens (PR 818).** The aurora draws only in Visible (`trueBand === "visible"`, not Mag), one band per line, so the band-list ledger of PR 818 gains no site.
+- Test: `tests/ui/system3d-aurora.test.ts` gains an absolute check (the Sun at 1 AU gives 1361 W/m² within 2; Jupiter a 5.2² share), seen red with the dilution's power changed to 2.01.

@@ -1454,3 +1454,188 @@ fn a_giants_carry_table_holds_what_moves_its_cloud() {
     );
     assert_eq!(e["code"], "not_a_giant", "{e:.300}");
 }
+
+/// SH1: the catalogued Solar System's shadows reach the climate. Io spends
+/// about 5.3 % of its time in Jupiter's shadow (its eclipse lasts about 2 h
+/// 15 min of 42.5 h; unverified at source until the paper search returns),
+/// and a ring on record round Saturn shades its winter hemisphere.
+#[test]
+fn sol_moons_and_rings_shade_the_climate() {
+    let mut k = open_sol(&[]);
+    let io = world(&mut k, "Io");
+    let s = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":io["address"],"limit":0}),
+    );
+    let c = &s["survey"]["climate"];
+    let sun = &c["sunlight"];
+    let (got, lost) = (
+        sun["arriving_w_m2"].as_f64().unwrap(),
+        sun["shaded_w_m2"].as_f64().unwrap(),
+    );
+    let share = lost / (got + lost);
+    assert!((0.050..0.056).contains(&share), "Io loses {share}: {sun}");
+    // The B ring on record round Saturn (NSSDCA: 91,975 to 117,507 km, tau 1.45).
+    let saturn = world(&mut k, "Saturn");
+    // A giant has no ground to survey: its climate is the weather's.
+    let kept = |k: &mut crate::Kernel| {
+        let c = send(
+            k,
+            serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":saturn["address"]}),
+        );
+        c["data"]["core"]["conditions"]["shade"]["kept"]
+            .as_f64()
+            .unwrap_or(1.0)
+    };
+    let before = kept(&mut k);
+    let ring = format!("{SOL}/belt:90");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,"evidence":"catalogued","source":"test",
+            "edits":[
+                {"address":ring,"field":"body.kind","value":"ring"},
+                {"address":ring,"field":"orbit.host","value":saturn["address"]},
+                {"address":ring,"field":"body.radius_inner","value":91_975e3},
+                {"address":ring,"field":"body.radius_outer","value":117_507e3},
+                {"address":ring,"field":"ring.optical_depth","value":1.45}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let after = kept(&mut k);
+    // Saturn's moons barely dim it; its B ring takes several per cent.
+    assert!(1.0 - before < 0.001, "moons alone take {}", 1.0 - before);
+    assert!(1.0 - after > 0.02, "with the B ring {}", 1.0 - after);
+}
+
+/// "Age the Sun" (start sheet) runs Look ahead on the catalogued Solar System's
+/// own spec. Base-sol's Earth carries its water as `body.surface_water_oceans`
+/// (1 Earth ocean), not the formation's `body.oceans` flag; the spec read only
+/// the flag, so Earth went into the look-ahead dry and the Sun's brightening
+/// never boiled its seas (found by the controls walk, 29 Nov 2026).
+#[test]
+fn catalogued_earth_goes_into_a_look_ahead_with_its_oceans() {
+    let time: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root().join("packs/base-time/pack.json")).unwrap(),
+    )
+    .unwrap();
+    let mut k = open_sol_with(&[time], &[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    assert_eq!(r["type"], "system_resolved", "{r}");
+    let spec = r["spec"].clone();
+    let earth = spec["planets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Earth")
+        .expect("Earth in the spec")
+        .clone();
+    assert_eq!(earth["oceans"], true, "{earth}");
+    let mars = spec["planets"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == "Mars")
+        .expect("Mars in the spec")
+        .clone();
+    assert_eq!(mars["oceans"], false, "dry Mars stays dry: {mars}");
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"look_ahead","system":spec,"target_myr":9000.0}),
+    );
+    assert_eq!(r["type"], "looked_ahead", "{r}");
+    let lost: Vec<&serde_json::Value> = r["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["kind"] == "oceans_lost")
+        .collect();
+    assert_eq!(lost.len(), 1, "{:?}", r["events"]);
+    let earth_addr = earth["address"].as_str().unwrap();
+    assert!(
+        lost[0]["subjects"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|a| a == earth_addr),
+        "{}",
+        lost[0]
+    );
+}
+
+/// TP11 (time scales design section 6, march rule point 1): a catalogued
+/// system read at another date than the one it was measured at. The
+/// measured star is a line anchored at its measured date: its light, size
+/// and temperature follow its own life line from the catalogue's values, and
+/// each world's mean temperature answers to that light. Moving the campaign
+/// 3 Gyr on brightens the Sun and warms Earth; moving it back gives the
+/// catalogue to the bit.
+#[test]
+fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
+    let mut k = open_sol(&[]);
+    let read = |k: &mut crate::Kernel| {
+        let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        let facts = r["facts"].as_object().unwrap().clone();
+        let sun = facts
+            .values()
+            .find(|f| f.get("star.effective_temperature").is_some())
+            .cloned()
+            .expect("the Sun");
+        let earth = facts
+            .values()
+            .find(|f| f["name"] == "Earth")
+            .cloned()
+            .expect("Earth");
+        let n = |f: &serde_json::Value, k: &str| f[k].as_f64().unwrap_or(f64::NAN);
+        (
+            n(&sun, "star.luminosity"),
+            n(&sun, "body.radius"),
+            n(&sun, "star.effective_temperature"),
+            n(&earth, "planet.surface_temperature"),
+        )
+    };
+    let today = read(&mut k);
+    assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
+    let start = 63_115_200_000_i64;
+    let gyr3 = 3_000_000_000_i64 * 31_557_600;
+    for at in [start, start + gyr3] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"set_campaign_now","at_s":at}),
+        );
+        assert_eq!(r["type"], "campaign_now_is", "{r}");
+    }
+    let later = read(&mut k);
+    assert!(
+        later.0 > 1.2 * today.0,
+        "the Sun brightens: {today:?} then {later:?}"
+    );
+    assert!(later.1 > today.1, "and grows: {today:?} then {later:?}");
+    assert!(
+        later.3 > today.3 + 10.0,
+        "Earth warms: {today:?} then {later:?}"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_campaign_now","at_s":start}),
+    );
+    assert_eq!(r["type"], "campaign_now_is", "{r}");
+    let back = read(&mut k);
+    assert_eq!(
+        (
+            back.0.to_bits(),
+            back.1.to_bits(),
+            back.2.to_bits(),
+            back.3.to_bits()
+        ),
+        (
+            today.0.to_bits(),
+            today.1.to_bits(),
+            today.2.to_bits(),
+            today.3.to_bits()
+        ),
+        "back at the measured date, the catalogue to the bit"
+    );
+}

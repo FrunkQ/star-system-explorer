@@ -160,7 +160,7 @@ More also holds Campaign (save, open, start fresh), Night chart, keyboard help a
 The app opens on one chart-room sheet, not on a fixture and not in a wizard. It has three parts.
 
 1. **Begin**: three doors. *Open the Solar System* (marked "start here"), *Grow a new system*, *Open or bring a campaign* (a campaign file, a V3 save, a Traveller sector). A returning user sees "Carry on: Kestrel Reach, kept today 11:02" above them and can set the app to skip the sheet.
-2. **What it can do**: ten entries, laid out like an atlas contents page, each a verb: Age the Sun, Cut a world open, Take a photograph, See in other light, Follow life, Plan a trip, Look out of the window, Zoom all the way out, Ask why, Run a game. Each opens a two-minute tour on the real desk.
+2. **What it can do** (the list below was replaced on 29 Nov 2026 by `SSE4-start-sheet-and-guided-walks.md`, accepted by Alex): ten entries, laid out like an atlas contents page, each a verb: Age the Sun, Cut a world open, Take a photograph, See in other light, Follow life, Plan a trip, Look out of the window, Zoom all the way out, Ask why, Run a game. Each opens a two-minute tour on the real desk.
 3. One line of reassurance: works in the browser, nothing to install, work is kept on this device.
 
 The Solar System is the default first place because it is familiar, it exercises almost every instrument, and ageing it is Alex's own top wish. Kestrel stays as a sample campaign.

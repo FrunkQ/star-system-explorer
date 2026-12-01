@@ -50,3 +50,14 @@ test("the True door hands the exposed shells to the GPU with the world's pole, a
   assert.equal(trueLook({ key: "s", star: true, colour: "#fff", pole: [0, 0, 1], aurora: d }).aurora, undefined);
   assert.equal(trueLook({ key: "q", star: false, colour: "#888", pole: [0, 0, 1], aurora: null }).aurora, undefined);
 });
+
+test("the aurora is weighed against the world's daylight from the renderer's one copy of the light door's sum", async () => {
+  const { daylightFlux, daylightDilution } = await import("../../packages/renderer/src/index.ts");
+  // The Sun (5772 K, 695,700 km) at 1 AU: the solar constant, about 1361 W/m² (absolute, not a ratio).
+  const earth = daylightFlux({ t_k: 5772, r_m: 6.957e8, d_m: 1.495978707e11 });
+  assert.ok(Math.abs(earth - 1361) < 2, `Earth's daylight ${earth}`);
+  // Jupiter at 5.2 AU gets 1/27 of it; the hot glow's dilution is the same number.
+  const jup = { t_k: 5772, r_m: 6.957e8, d_m: 5.2 * 1.495978707e11 };
+  assert.ok(Math.abs(daylightFlux(jup) * 5.2 ** 2 - earth) < 1e-6 * earth);
+  assert.equal(daylightDilution(jup), (6.957e8 / (5.2 * 1.495978707e11)) ** 2);
+});

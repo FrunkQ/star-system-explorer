@@ -261,7 +261,12 @@ export interface HomeGalaxy {
   key: string;
   cell: [number, number, number];
   mass_msun: number;
+  /** Where the halo is today: its matter carried by the web's Zel'dovich step (GZ15), as in the web cube and the sky. */
   position_mpc: [number, number, number];
+  /** GZ15: where its matter started (the catalogue's key). */
+  start_mpc?: [number, number, number];
+  /** GZ15: its drift (peculiar velocity), km/s. */
+  drift_kms?: [number, number, number];
   /** "web": the kernel's best fit to the home wish; "gm": chosen with "Make this home". */
   by: "web" | "gm";
   fits_wish: boolean;
@@ -434,7 +439,12 @@ export interface CellHalo {
   address: string;
   key: string;
   mass_msun: number;
+  /** Where the halo is today: its matter carried by the web's Zel'dovich step (GZ15), as in the web cube and the sky. */
   position_mpc: [number, number, number];
+  /** GZ15: where its matter started (the catalogue's key). */
+  start_mpc?: [number, number, number];
+  /** GZ15: its drift (peculiar velocity), km/s. */
+  drift_kms?: [number, number, number];
   half_mass_gyr: number;
   spin: number;
   mergers: number;
@@ -558,4 +568,68 @@ export function placeholderGalaxyName(address: string): string {
 export function cellName(index: readonly [number, number, number], biggestAddress: string | null | undefined, homeCell: readonly [number, number, number] | null = HOME_CELL): string {
   if (homeCell && index.every((v, i) => v === homeCell[i])) return "Milky Way neighbourhood";
   return biggestAddress ? `${placeholderGalaxyName(biggestAddress)} neighbourhood` : `Cell ${index.join(" · ")}`;
+}
+
+/** GZ13: a system's star slot (kernel `star_slot`): the drawn star of the home galaxy it stands for. */
+export interface StarSlot {
+  system: string;
+  /** Null when the system has no slot yet. */
+  star: string | null;
+  /** "drawn" (grown from it), "map" (its V3 map position), "fit" (nearest fitting star) or "gm" (moved). */
+  by?: "drawn" | "map" | "fit" | "gm";
+  fits?: boolean;
+  galaxy?: string;
+  in_home?: boolean;
+  cell?: [number, number, number];
+  xyz_pc?: [number, number, number];
+  r_kpc?: number;
+  phi_deg?: number;
+  /** What of the drawn star the system's authored star replaced. */
+  authored_over?: string[];
+  /** The drawn star as the place made it. */
+  drawn?: { mass_msun: number; birth_gyr: number; feh: number; companions: { mass_msun: number; a_au: number }[] } | null;
+  origin?: { feh_gas: number; feh: number; birth_r_kpc: number; unusual: string | null; impossible: string | null };
+  /** "unusual for its birthplace: …", as advice; null when nothing is unusual. */
+  advice?: string | null;
+  why?: string[];
+  model?: string[];
+}
+
+/** GZ13: what a system's slot has lived through (kernel `site_history`, G6 hits). */
+export interface SiteHistory {
+  system: string;
+  star: string;
+  from_myr: number;
+  to_myr: number;
+  now_myr: number;
+  counts: Record<string, number>;
+  harmful: number;
+  showers: number;
+  hits: { kind: string; id: string; occurred_myr: number; activated_myr: number; until_myr: number; distance_pc: number; harmful: boolean; remnant: boolean; shower: boolean; dose: number; passage?: [number, number, number]; why: string }[];
+  model: string[];
+}
+
+/** GZ2: one rung of the chain of places (kernel `place_chain`). */
+export interface PlaceRung {
+  rung: "web" | "cluster" | "galaxy" | "stars" | "system" | "world";
+  target: string;
+  parent: string;
+  frame: string;
+  position: { value: [number, number, number]; unit: string };
+  velocity: { value: [number, number, number] | null; unit: "km/s" };
+  size: { value: number | null; unit: string; is: string };
+  orientation: { pole: [number, number, number] | null; is: string };
+  /** Wherever a number is authored, chosen, found by a search, drawn by a key, a shortcut, or not modelled. */
+  marks: { on: string; mark: string; why: string }[];
+}
+
+/** GZ2: the whole chain from the cosmic web down to a system, a body or a site. */
+export interface PlaceChain {
+  address: string;
+  system: string;
+  at_s: number;
+  t_galaxy_myr: number;
+  rungs: PlaceRung[];
+  marks: { on: string; mark: string; why: string }[];
+  model: string[];
 }

@@ -9,6 +9,7 @@
 // They are drawn as such a filter shows them, on a stated log scale, and only where they stand off the disc: on the
 // disc they are dark threads in hydrogen light and invisible in white light.
 import { sayNumber } from "../../ui-contract/src/index.ts";
+import { srgb255, linear255 } from "./srgb.ts";
 import { rateShare, turnAt, type LiveStar } from "./live-star.ts";
 import { rateShareOf } from "./star-regions.ts";
 import { nebulaColour, type NebulaShape } from "./star-shells.ts";
@@ -77,7 +78,9 @@ export function prominencesAt(s: LiveStar, t: number, reach: number, calm = fals
       // Lifting off: risen at its speed, spread out as it goes, so fainter with the square of its distance.
       const r0 = 1 + h;
       const r = r0 + (p.eruption.speed_m_s * (at - end)) / s.radius;
-      if (r > reach) continue;
+      // Its legs stay in the picture long after its top has left it: it fades by its own thinning (through the
+      // filter's scale), not at the picture's edge (the GPU check of 28 Nov saw it vanish in one frame).
+      if (r > 10 * reach) continue;
       h = r - 1;
       k = (r0 / r) ** 2;
       erupting = true;
@@ -99,10 +102,20 @@ export function prominenceShown(share: number): number {
 }
 
 /** A prominence's colour from its own hydrogen lines (linear, brightest channel 1): red hydrogen-alpha, a touch of blue-green hydrogen-beta. */
-export const prominenceColour = (p: Prominence): [number, number, number] => nebulaColour({ shells: [], light: { lines: p.light?.lines ?? [] } } as unknown as NebulaShape, "visible");
+export const prominenceColour = (p: Prominence): [number, number, number] => {
+  // Kept by the lines' strengths: they are fixed for a prominence, and this ran for every one on every picture.
+  const lines = p.light?.lines ?? [];
+  const key = lines.map((l) => `${l.line}:${l.power_w}`).join("|");
+  let rgb = coloursKept.get(key);
+  if (!rgb) {
+    if (coloursKept.size >= 512) coloursKept.clear();
+    rgb = nebulaColour({ shells: [], light: { lines } } as unknown as NebulaShape, "visible");
+    coloursKept.set(key, rgb);
+  }
+  return rgb;
+};
+const coloursKept = new Map<string, [number, number, number]>();
 
-const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-const encode = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
 
 /** An erupting rope's radius over its height above the surface: the aspect ratio of Thernisien et al.'s croissant
  * model of coronal mass ejections (about 0.3 to 0.5; 0.4 here, from memory, docs/fudges.md). */
@@ -203,7 +216,9 @@ export function addProminences(out: { width: number; data: Uint8ClampedArray }, 
   // densely sampled arch is as bright as its gas, never brighter; then added to the picture in its own colour.
   const a = new Float32Array(n * n);
   for (const p of list) {
-    const v = prominenceShown(p.p.share_visible) * p.k;
+    // A risen rope's gas is spread thinner (k falls as the square of its distance): that is its surface brightness,
+    // so it goes through the filter's log scale; growing in and fading out are a fade of the picture.
+    const v = p.erupting ? prominenceShown(p.p.share_visible * p.k) : prominenceShown(p.p.share_visible) * p.k;
     if (v <= 0) continue;
     const rgb = prominenceColour(p.p);
     // A soft spot as wide as the gas is thick, at least a pixel and a half.
@@ -222,22 +237,28 @@ export function addProminences(out: { width: number; data: Uint8ClampedArray }, 
       const cx = c + x * px;
       const cy = c - y * px;
       const r = Math.ceil(rad * 2);
-      for (let yy = Math.max(0, Math.floor(cy - r)); yy <= Math.min(n - 1, Math.ceil(cy + r)); yy++)
-        for (let xx = Math.max(0, Math.floor(cx - r)); xx <= Math.min(n - 1, Math.ceil(cx + r)); xx++) {
-          const dd = ((xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2) / (rad * rad);
+      for (let yy = Math.max(0, Math.floor(cy - r)); yy <= Math.min(n - 1, Math.ceil(cy + r)); yy++) {
+        // Only the row's span inside two widths of the point.
+        const dy = yy + 0.5 - cy;
+        const half = Math.sqrt(Math.max(0, 4 * rad * rad - dy * dy));
+        for (let xx = Math.max(0, Math.floor(cx - half - 0.5)); xx <= Math.min(n - 1, Math.ceil(cx + half - 0.5)); xx++) {
+          const dd = ((xx + 0.5 - cx) ** 2 + dy * dy) / (rad * rad);
           if (dd > 4) continue;
-          // Stand-off: a pixel on the disc stays the disc's.
+          // Stand-off: a pixel on the disc stays the disc's, faded across the limb by how much of the pixel lies
+          // off the disc, so it meets the face's smooth edge without a beaded seam.
           const bx = (xx + 0.5 - c) / px;
           const by = -(yy + 0.5 - c) / px;
-          if (bx * bx + by * by < 1) continue;
+          const off = Math.min(1, (Math.sqrt(bx * bx + by * by) - 1) * px + 0.5);
+          if (off <= 0) continue;
           const i = yy * n + xx;
-          const w = v * Math.exp(-dd);
+          const w = v * Math.exp(-dd) * off;
           if (w > a[i]!) a[i] = w;
           if (xx < x0) x0 = xx;
           if (xx > x1) x1 = xx;
           if (yy < y0) y0 = yy;
           if (yy > y1) y1 = yy;
         }
+      }
     }
     if (x1 < 0) continue;
     drawn++;
@@ -248,8 +269,8 @@ export function addProminences(out: { width: number; data: Uint8ClampedArray }, 
         if (!(w > 0)) continue;
         a[i] = 0;
         const o = i * 4;
-        for (let ch = 0; ch < 3; ch++) d[o + ch] = 255 * encode(Math.min(1, decode((d[o + ch] ?? 0) / 255) + rgb[ch]! * w));
-        d[o + 3] = 255 * encode(Math.min(1, decode((d[o + 3] ?? 0) / 255) + w));
+        for (let ch = 0; ch < 3; ch++) d[o + ch] = srgb255(linear255(d[o + ch] ?? 0) + rgb[ch]! * w);
+        d[o + 3] = srgb255(linear255(d[o + 3] ?? 0) + w);
       }
   }
   return drawn;
@@ -259,10 +280,15 @@ export function addProminences(out: { width: number; data: Uint8ClampedArray }, 
  * The prominences in words, kept short (it sits in the view's note): how many stand at the limb now and the field
  * holding them. Nothing when none shows. How faint they really are is in the star's card, not here.
  */
-export function narrateProminences(s: LiveStar, now: ProminenceNow[], limb: number): string {
+export function narrateProminences(s: LiveStar, now: ProminenceNow[], limb: number, reach?: number): string {
   if (!limb) return "";
   const c = s.corona as { surface_field_t?: number } | undefined;
   const gauss = Number(c?.surface_field_t ?? 0) * 1e4;
-  const up = now.some((p) => p.erupting) ? ", one erupting" : "";
+  // An eruption crosses the picture in minutes to hours: say how fast, and how long it stays in view, so the clock
+  // can be slowed to watch it go.
+  const e = now.find((p) => p.erupting && p.p.eruption);
+  const speed = e ? e.p.eruption!.speed_m_s : 0;
+  const left = e && reach && speed > 0 ? ((reach - 1 - e.h) * s.radius) / speed : 0;
+  const up = e ? `, one erupting at ${sayNumber(speed / 1e3, 2)} km/s${left > 0 ? ` (out of the picture in ${left < 5400 ? `${Math.max(1, Math.round(left / 60))} minutes` : `${sayNumber(left / 3600, 2)} hours`})` : ""}` : "";
   return `${limb === 1 ? "A prominence" : `${limb} prominences`} at the limb${up}: cool gas held by its ${gauss > 0 ? `${sayNumber(gauss, 2)} gauss ` : ""}field, as a hydrogen-alpha filter shows it.`;
 }

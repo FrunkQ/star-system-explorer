@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV1-end-gaps | `flightplan.rs` `coast` (`from_off_m`, `to_off_m`) | A drawn coast closes the gap between its solved orbit and the worlds' places (from out-of-plane arrival worlds and the elements round trip) by a straight offset growing along the flight, so both ends meet to 1 m | The arrival world is out of the departure plane by up to a few degrees; a planar solve misses it by that much | A three-dimensional Lambert solve (no plane assumed), leaving only rounding to close | stand-in |

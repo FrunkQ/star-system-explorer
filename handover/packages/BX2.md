@@ -35,9 +35,30 @@ New formula block `sse.orbit.kick_jump` (`formulas/orbit.json`). It is Brandt an
 
 The BX1 and BX3 tests are unchanged and pass. Area `pairs` re-blessed; no core line moved.
 
+## Part 2: lone stars (29 Nov 2026)
+
+`crates/sse-time/src/epoch.rs`, the lone star's ageing stepper:
+
+- **A collapse is a jump.** In the step that ends at a neutron star's or black hole's birth, the orbits are no longer widened by the a·M rule. `Ageing::collapse` drops the mass at once, kicks the remnant (the pair stepper's Maxwellian, `kick_sigma_kms` and `kick_reference_msun` now in `packs/base-time` with their sources) and, for each planet, draws its place on its orbit and lays the kick in its plane (`sse.orbit.kick_jump`). It is kept on its new orbit or set loose.
+- **Every other death is slow.** A planetary nebula takes thousands of orbits, so a white dwarf's planets still widen as a·M stays constant (Jeans 1924). Nothing changes for the Sun.
+- **Events.** A `supernova` event (mass before, remnant, kick) replaces the generic phase line. Each planet set loose gets an `unbound` event with its speed away. Snapshots mark it `unbound: true`, and the stepper stops evolving it.
+- **The seed.** `SystemSpec` gains an optional `seed`: a generated system carries its manifest's, others use "sse4". Draws come from stream `time.lone.kick.v1`, keyed by each body's address.
+- Shared helpers in `pair.rs` (`place`, `kick_on`, `draws_on`, `collapses`, `msun_kg`) are now crate-visible.
+
+What it does: any lone star of 9 to 60 solar masses loses more than half its mass at once, so every planet is set loose even without a kick (Jupiter moved to 104 au round a 12 solar mass star leaves at 8.9 km/s). With the kick, it leaves faster.
+
+Checks (`cargo test -p sse-time lone_death`):
+
+- `a_lone_collapse_without_a_kick_sets_its_planets_loose_as_blaauw_said`: the speed away against v² = G(M_before − 2 M_rem)/a to a thousandth (absolute); seen red with the jump replaced by the a·M rule.
+- `a_kicked_black_hole_draws_its_kick_from_the_seed`: the same seed gives the same death; another seed gives another kick.
+- `a_white_dwarf_still_widens_its_orbits_slowly`: a·M is kept exactly, and nothing is kicked.
+
+Goldens. The core golden `tests/golden/contract.jsonl` moved only by the new `seed` field in one resolved system's echoed spec (`u:kestrel/sys:40`, "seed": "kernel-form-6"). No event or orbit in any golden case moved: none of them holds a star that collapses. `tests/golden/time.json` and `time-generated.json` moved only in their manifest digests, because the time pack gained the two kick settings; their events are unchanged.
+
+Fudge row: `docs/fudges/0300-.../sse-time-epoch-rs-lone-deaths-bx2-kicks.md`. A lone massive star still keeps its birth mass to the collapse (its winds are not yet taken off), so more is lost at once than a real star loses.
+
 ## Not done
 
-- Lone stars (part 2: `epoch.rs` deaths and their planets; core golden).
 - A death inside a pair acting as one body one level up is still slow loss to the outer orbit.
 - Kick spreads by channel (electron-capture and ultra-stripped supernovae kick less); the blast's push on the companion; planets out of the pair's plane.
 - Helium star winds and evolution beyond the zero-age helium main sequence; a lone star's core is still the sketch.

@@ -50,3 +50,20 @@ The BX1 tests are unchanged and pass. Area `pairs` re-blessed; no core line move
 - The brown dwarf's radius is a fixed 0.1 R☉, which puts the minimum at 63 min, not the observed 80.
 - Eccentric-orbit enhancement of the wave loss.
 - Novae and what the white dwarf does with the gas (BX4).
+
+## The driven dwarf's radius (29 Nov, after BX4)
+
+**The fault.** Below the period gap, the dwarf came away from its lobe for about 47 Myr in every 58. Each step solved for the gas that leaves the dwarf at its lobe using a power law, R ∝ M^0.8. But the dwarf was rebuilt at its new mass each time that mass had fallen by 1 percent, and the rebuilt star came out about 0.4 percent smaller. That pulled it out of its lobe until the gravitational waves closed the gap again. The average flow was right (about 4e-11 solar masses a year), but the rows caught the restarts: the middle value read 8.9e-12, and PR 784 had loosened the test to 5e-12.
+
+**The fix** (`pair.rs`):
+- A driven dwarf is rebuilt at every step (`rebuild_past` with share 0).
+- The step's solve reads the radius from the star model itself: the rebuilt radius at its mass, and its slope from a second rebuild 1 percent lower (`radius_rebuilt`, `DRIVEN_PROBE`).
+- The solve counts the share of the gas the fed star keeps (BX4's `compact_takes`).
+
+**The result.**
+- The flow below the gap runs without a break, at 2.7e-11 to 4.6e-11 solar masses a year, and the dwarf's fill stays at 1.000.
+- The old bound of 1e-11 is back.
+- New test `a_driven_dwarf_never_comes_away_from_its_lobe`: no stopped flow and fill within 0.1 percent of 1, from 0.3 down to 0.09 solar masses. Both it and the restored bound go red with the old `pair.rs`.
+
+**Still there** (already in the fudge row): at 0.08 solar masses the dwarf turns into a brown dwarf of fixed radius 0.1 R☉, which is about 30 percent smaller than the main-sequence model's. It comes away for about 600 Myr before the orbit catches it up. A brown dwarf radius that follows its mass and age would close that.
+

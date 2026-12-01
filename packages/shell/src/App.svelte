@@ -15,6 +15,7 @@
   import YourData from "./YourData.svelte";
   import { clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
+  import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, checkPackDoc, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -23,13 +24,16 @@
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
+  import Walk from "./guide/Walk.svelte";
+  import { WALKS, walkById } from "./guide/walks.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
-  import { listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
+  import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import lightDoc from "./documents/light.recipes.json";
   import { SYMBOLS, checkLightRecipe, describeLight, lightForBand, litFromSystem, paint, readLight, recipeBand, baseBand, type ViewBand, type BandRecipe, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
@@ -63,7 +67,7 @@
   import { watchObjectMenu } from "./object-menu.ts";
   import { themeCss, THEMES } from "../../skins/chart-room/src/index.ts";
   import { ALL_THEMES } from "../../skins/player/src/index.ts";
-  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, formatYears, fromPackCalendar } from "../../chart-grammar/src/index.ts";
+  import { CampaignClock, Segmented, ToolButton, ViewControls, defaultCalendar, defaultCalendarAt, formatYears, fromPackCalendar } from "../../chart-grammar/src/index.ts";
   import PlaceLine from "./nav/PlaceLine.svelte";
   import Rail from "./nav/Rail.svelte";
   import RailMenu from "./nav/RailMenu.svelte";
@@ -107,7 +111,8 @@
   import { RUN_SCREENS } from "./run/screens.run.ts";
   import { ATLAS_SCREENS } from "./atlas/screens.atlas.ts";
   import { ROLLCALL_SCREENS } from "./rollcall/screens.rollcall.svelte.ts";
-  import { packFolder } from "./rollcall/feed.ts";
+  import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
+  import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
   import { tablePort } from "./run/table-port.ts";
@@ -266,7 +271,7 @@
     ws.select(b.selected);
     if (b.scale) railScale = b.scale as RailScale;
     ws.screen = b.instrument;
-    if (b.at_yr !== null) ws.now_yr = b.at_yr;
+    if (b.at_yr !== null) ws.setTime(b.at_yr);
     if (b.view) setView({ ...b.view, framed: (ws.view?.framed ?? 0) + 1 });
     ws.aim = b.pose ?? null;
   }
@@ -412,8 +417,6 @@
         history.replaceState(history.state, "", u.pathname + u.search + u.hash);
         void openFromExplorers(fromExplorers);
       }
-      // A fresh campaign also takes the packs the stack document fetches from Explorers; a reopened one keeps its own stack.
-      if (!reopened) void loadFromExplorers(s);
     })
     .catch((e) => (failure = String(e)));
 
@@ -464,9 +467,9 @@
     ws.applied = save.workspace.applied;
     ws.undo = save.workspace.undo;
     ws.redo = save.workspace.redo;
-    ws.now_yr = save.workspace.now_yr;
-    ws.campaign_now_yr = save.workspace.campaign_now_yr ?? save.workspace.now_yr;
-    ws.campaign_epoch_yr = save.workspace.campaign_epoch_yr ?? base.now_yr;
+    // The clock as kept (sse.clock/1), or a save from before it read from its years once (TP3).
+    const w = save.workspace;
+    reanchor(clockFromSave(w.clock, { view: w.now_yr, now: w.campaign_now_yr ?? w.now_yr, epoch: w.campaign_epoch_yr ?? base.now_yr }));
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
@@ -493,7 +496,7 @@
       root: ROOT,
       state_hash: await s.stateHash(),
       export: ex.export,
-      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, campaign_now_yr: ws.campaign_now_yr, campaign_epoch_yr: ws.campaign_epoch_yr, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
+      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
     });
@@ -614,44 +617,11 @@
   // ?explorers=<an Explorers /api/v4/<slug> URL>: the item page's Open in SSE4 button. The bytes are checked against
   // the listing before anything is offered, and the link leaves the address bar once read.
   let explorersNote = $state<string | null>(null);
-  // Packs fetched from Explorers into every fresh campaign (stack.json `from_explorers`). Alex, 27 Nov 2026: Sol today
-  // lives on Explorers "BUT also - for now - autoload in SSE - to keep the local executable smaller and still have the
-  // decent data set for testing". Each is checked against its listing's sha256 and goes through the same pack check and
-  // stack as a file opened by hand. It runs after the chart is up, so the campaign never waits for it: one that is slow
-  // (a time limit on each request), down or not published is skipped, and a line under the chart says so. An automated
-  // browser (navigator.webdriver: the browser tests) fetches nothing, so tests stay offline.
-  let fetchNote = $state<string | null>(null);
+  // Explorers can be slow or down: each request has a time limit, so the Open door says why instead of waiting forever.
   const EXPLORERS_WAIT_MS = { listing: 15_000, file: 90_000 };
   const timedFetch: typeof fetch = (u, init) => fetch(u, { ...init, signal: AbortSignal.timeout(String(u).endsWith("/file") ? EXPLORERS_WAIT_MS.file : EXPLORERS_WAIT_MS.listing) });
-  async function loadFromExplorers(s: ViewSession) {
-    const links = (stackDoc as { from_explorers?: string[] }).from_explorers ?? [];
-    if (!links.length || (typeof navigator !== "undefined" && navigator.webdriver)) return;
-    for (const raw of links) {
-      const r = await fetchExplorers(raw, timedFetch);
-      if (!r.ok) {
-        const name = raw.replace(/\/$/, "").split("/").pop();
-        fetchNote = `${name} was not fetched from Explorers, so this campaign opened without it (the built-in Solar System is all here): ${r.why.replace(/\.$/, "")}. A fresh campaign tries again.`;
-        console.warn(`Not loaded from Explorers (${raw}): ${r.why}`);
-        continue;
-      }
-      let doc: unknown;
-      try {
-        doc = JSON.parse(r.text);
-      } catch {
-        continue;
-      }
-      const info = s.stack();
-      const bad = checkPackDoc(doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
-      if (bad) {
-        console.warn(`Not loaded from Explorers (${raw}): ${bad}`);
-        continue;
-      }
-      const added = await addPacks(s, ws, $state.snapshot([...(info.added as PackDoc[]), doc as PackDoc]) as PackDoc[]);
-      if (added.status !== "applied") console.warn(`Not loaded from Explorers (${raw}): ${added.status === "refused" ? added.reason : added.status}`);
-    }
-  }
   async function openFromExplorers(raw: string) {
-    const r = await fetchExplorers(raw);
+    const r = await fetchExplorers(raw, timedFetch);
     if (!r.ok) return void (explorersNote = r.why);
     const name = r.listing.pack ? `${r.listing.pack.id}-${r.listing.pack.version}.json` : `${r.listing.source.title || "campaign"}.json`;
     await offerFile(name, r.bytes, r.listing);
@@ -892,6 +862,20 @@
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
+  // The Look ahead panel, opened by "Age the Sun" (start sheet) and by the ruler's note when it is moved into deep time.
+  let aheadOpen = $state(false);
+  let aheadTarget = $state(0);
+  let lookAhead = $state<{ run: (showEnd?: boolean) => Promise<void> } | null>(null);
+  // "Age the Sun": once the Solar System is on the chart with its own spec, age it ten billion years in one run, so the
+  // look-ahead's scrubber is the one slider the start sheet promises.
+  let ageSunPending = $state(false);
+  $effect(() => {
+    if (!ageSunPending || viewing?.system !== SOL || !viewingSpec || !lookAhead) return;
+    ageSunPending = false;
+    aheadTarget = Math.round((campaignYr / 1e9 + 10) * 100) / 100;
+    aheadOpen = true;
+    void lookAhead.run();
+  });
   // The device's tier on the page, so basic devices drop motion (U12).
   $effect(() => {
     if (status.tier) document.documentElement.dataset.tier = status.tier;
@@ -936,6 +920,24 @@
     if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
     orbitsWant = { s, sc, at, at_s: Number(at - epoch), epoch, key };
     pumpOrbits();
+    shownSecond = at;
+  });
+  // Ships on the chart (TV5): every ship in the system shown at the date shown, from the kernel's ships_at, and each
+  // wanted ship's track. With the spaceflight history pack in the stack (or named by ?spaceflight=), its flights are
+  // drawn in the Solar System too, held beside the record (ships-feed.svelte.ts).
+  const shipsFeed = new ShipsFeed();
+  // The second the bodies are placed for (set beside the orbits' request above), so ships are read for the same one.
+  let shownSecond = $state<bigint | null>(null);
+  $effect(() => {
+    const s = session;
+    const sc = scene;
+    void status.stack;
+    const at = shownSecond;
+    const followed = ws.selection;
+    if (!s || at === null) return;
+    const folder = packFolder();
+    const held = sc.system === SOL ? (folder ? { key: folder, read: folderRead(folder) } : (() => { const h = heldRoll(s.stack().base); return h ? { key: `stack:${s.stack().hash}`, read: h.read } : null; })()) : null;
+    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held));
   });
   // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
   $effect(() => {
@@ -1000,6 +1002,11 @@
   // The campaign's now, read in one place: the clock, the share and the players' screens all take it from here, so the
   // move to whole seconds (time scales design, TP3) is one edit in this file.
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
+  // A system the universe holds (the Solar System, an adopted world) is read at the kernel's present: moving the ruler
+  // moves its worlds round their orbits but does not age them yet (the time track's "a catalogued system read at any
+  // date", after TP3b). Until then the ruler says so plainly once it is a million years or more from now, and offers
+  // Look ahead, which does age the star. Remove this note when that package lands.
+  const RULER_AGES_NOT = "The ruler moves the worlds round their orbits; it does not age them yet.";
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
     if (share?.state.link) share.setClock(campaignYr);
@@ -1012,17 +1019,66 @@
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
   // The Run desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
-  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendar(ws.campaign_epoch_yr ?? campaignYr));
-  function stepCampaign(yr: number) {
-    ws.setTime(yr);
-    ws.setCampaignNow?.(yr);
+  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
+  /** The Run desk's clock moved the campaign to this second (whole seconds, TP3b). */
+  function stepCampaign(s: bigint) {
+    ws.stepCampaign?.(s - ws.time!.now_s);
   }
+
+  // The kernel is told the campaign's now (TP3b; time scales audit finding 2), so weather, clouds, records, sectors and
+  // world codes read the same date as the chart, and every system the campaign holds ages with it. The kernel keeps its
+  // own now on the universe axis; it is moved by the campaign's span since it was last told (`campaignWrites`), never
+  // sent the screens' axis. A clock re-anchored without moving the story (a save reopened, a kept look-ahead) is the new
+  // baseline. Written once the clock has been still for a moment: Run ▸ would otherwise record four times a second.
+  let kernelTold = 0n;
+  let kernelBusy = false;
+  let kernelTimer: ReturnType<typeof setTimeout> | undefined;
+  function reanchor(c: SessionClock) {
+    ws.setClock?.(c);
+    kernelTold = clockElapsed(c);
+  }
+  // The universe's present (base-cosmology's present_s, served beside the shell by scripts/build-shell.sh; the kernel
+  // compiles the same pack in): where a kernel clock nobody has set starts. Read, never typed.
+  let present: Promise<bigint | null> | null = null;
+  const presentS = () =>
+    (present ??= fetch(document.baseURI.replace(/[^/]*$/, "") + "packs/base-cosmology.json")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (d ? presentSecond([d]) : null))
+      .catch(() => null));
+  async function tellKernel() {
+    const s = session;
+    if (!s || kernelBusy || s.seat.authority !== "gm") return;
+    const want = clockElapsed(ws.time!);
+    if (want === kernelTold) return;
+    kernelBusy = true;
+    const present = await presentS();
+    kernelBusy = false;
+    if (present === null) return void (whatNote = "The campaign's date could not be given to the universe: the cosmology pack did not load.");
+    kernelBusy = true;
+    try {
+      const now = await s.campaignNow();
+      if (!now.ok) return;
+      for (const at of campaignWrites(now.at_s, present, want - kernelTold)) {
+        const r = await s.setCampaignNow(at);
+        if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
+      }
+      kernelTold = want;
+      ws.revision++;
+    } finally {
+      kernelBusy = false;
+    }
+    if (clockElapsed(ws.time!) !== kernelTold) void tellKernel();
+  }
+  $effect(() => {
+    void ws.time!.now_s;
+    void ws.time!.epoch_s;
+    clearTimeout(kernelTimer);
+    kernelTimer = setTimeout(() => void tellKernel(), 750);
+    return () => clearTimeout(kernelTimer);
+  });
   /** Move the campaign's clock to another system's present, keeping the time elapsed in the campaign. */
   function shiftCampaign(present: number) {
-    const elapsed = campaignYr - (ws.campaign_epoch_yr ?? ws.now_yr);
-    ws.campaign_epoch_yr = present;
-    ws.campaign_now_yr = present + elapsed;
-    ws.now_yr = ws.campaign_now_yr;
+    ws.setClock?.(shiftTo(ws.time!, fromYears(present)));
   }
 
   // Scenes come from the kernel's derivations over the authored values; any
@@ -1098,6 +1154,7 @@
   // V13 part 2: systems adopted into the campaign this session, and the one on the chart (null: the campaign's own).
   let adoptedSystems = $state<{ system: string; title: string }[]>([]);
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
+  const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
   // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
   let viewAnchor = $state<bigint | null>(null);
   let skyPresent: number | null = null;
@@ -1423,7 +1480,9 @@
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
-  let startOpen = $state(!spaceflightDoor && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
+  // A walk asked for by address (?walk=<id>, GW1): it opens where the walk begins, with no start sheet.
+  const walkAsked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("walk");
+  let startOpen = $state(!spaceflightDoor && !walkAsked && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
   $effect(() => {
     ws.held = startOpen || entering;
   });
@@ -1466,17 +1525,27 @@
   }
   function fromStart(a: StartAction) {
     startOpen = false;
+    // A guided walk (GW3): it opens where it begins, then plays.
+    if ("walk" in a) {
+      const g = walkById(a.walk);
+      if (g) startWalk(g);
+      return;
+    }
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
     chooseDesk(deskFor(desk, (d) => startShows(a, d)));
+    // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
+    // that opens a place's screen enters the Solar System first.
+    const placed = "screen" in a || "world" in a || "desk" in a || "control" in a;
+    const first = placed && !carryOn && built("sol") && viewing?.system !== SOL ? openSol() : Promise.resolve();
     // After the desk's parts are drawn, so a control such as Light is there to press.
-    void tick().then(() => {
+    void first.then(tick).then(() => {
       if ("door" in a) {
-        if (a.door === "sol") void openSol();
+        if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
       } else if ("desk" in a) chooseDesk(a.desk);
-      else if ("screen" in a) (toSystem(), go(a.screen));
+      else if ("screen" in a) (scalesOf(SCREENS[a.screen] ?? {}).includes("workshop") ? toWorkshop() : toSystem(), go(a.screen));
       else if ("world" in a) (toWorld(someWorld()), (ws.screen = a.world));
       else if ("dialog" in a) {
         if (a.dialog === "ask" && a.orac) askOrac(a.orac);
@@ -1488,6 +1557,38 @@
       else if ("link" in a) window.open(a.link, "_blank", "noopener");
     });
   }
+  // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
+  // its steps on the real app. Finishing or leaving it marks it walked on this device.
+  let walking = $state<GuideDoc | null>(null);
+  const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
+  const built = (f: string) => STARTED.has(f);
+  const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
+  function startWalk(g: GuideDoc) {
+    if (!guideShown(g, STARTED)) return;
+    walking = null;
+    if (g.opens) fromStart(g.opens);
+    else startOpen = false;
+    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    else void tick().then(() => (walking = g));
+  }
+  let walkWaiting = $state<GuideDoc | null>(null);
+  $effect(() => {
+    const g = walkWaiting;
+    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+  });
+  function endWalk() {
+    if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
+    walking = null;
+  }
+  let walkOpened = false;
+  $effect(() => {
+    if (!walkAsked || walkOpened || !session) return;
+    walkOpened = true;
+    const g = walkById(walkAsked);
+    if (g) untrack(() => startWalk(g));
+    else whatNote = `There is no walk called "${walkAsked}".`;
+  });
   const agentContext = $derived.by(() => {
     const sub = scene.subjects.find((x) => x.address === ws.selection);
     const head = `${scene.title}: ${scene.subtitle}.`;
@@ -1874,7 +1975,7 @@
   }
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -1959,8 +2060,9 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}<Journey {session} onclose={() => (journeyOpen = false)} />{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} onopen={fromStart} onfresh={openFresh} />{/if}
+{#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
+{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -2112,7 +2214,7 @@
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
         <!-- The Run desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
-        <div class="ruler-view"><CampaignClock campaignNow={campaignYr} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
+        <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
       {/if}
       <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Run only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
@@ -2126,9 +2228,10 @@
             <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && (ws.now_yr = ws.campaign_now_yr = ws.campaign_epoch_yr = now_myr * 1e6), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
+          {#if rulerAgesNot}<span class="note ages-not" role="status" data-ruler-ages-not>{RULER_AGES_NOT}{#if deriveNow > campaignYr + 1e6} <button type="button" class="linkbtn" data-ruler-look-ahead onclick={() => ((aheadTarget = Math.round((deriveNow / 1e9) * 100) / 100), (aheadOpen = true), void lookAhead?.run(true))}>Look ahead to {fmtAge(deriveNow / 1e6)}</button>{/if}</span>{/if}
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
@@ -2137,7 +2240,6 @@
         </span>
       </div>
     </footer>
-    {#if fetchNote}<p class="kept-note" role="status" data-explorers-fetch-note>{fetchNote} <button type="button" class="linkbtn" onclick={() => (fetchNote = null)}>OK</button></p>{/if}
     {#if explorersNote}<p class="kept-note" role="alert" data-explorers-note>{explorersNote} <button type="button" class="linkbtn" onclick={() => (explorersNote = null)}>OK</button></p>{/if}
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
     {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
@@ -2672,6 +2774,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--sse-ink);
+  }
+  .ruler-side .note.ages-not {
+    white-space: normal;
   }
   .ruler-side .motion-say {
     font-size: 11px;
