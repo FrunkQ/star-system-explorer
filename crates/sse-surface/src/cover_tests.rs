@@ -109,6 +109,7 @@ fn moon(s: &SurfaceSettings) -> (Body, SurfaceEnvelope, Atlas) {
         water: &water,
         pressure_bar: 0.0,
         plates: None,
+        ground: None,
     };
     let (feat, field) = impacts(s, &e, &seed(), &inp, b.age_gyr).unwrap();
     let a = Atlas::new(s, &e, &seed(), b.age_gyr, vec![]).with_impacts(feat, field);

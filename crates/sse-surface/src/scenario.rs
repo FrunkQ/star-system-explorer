@@ -195,14 +195,17 @@ pub fn impacts_golden() -> serde_json::Value {
             let h = crate::plates::history(&s, &e, &seed, f.body.age_gyr);
             let water = WaterHistory::steady(f.body.oceans, f.body.pressure_bar, f.body.age_gyr);
             let hist = ImpactHistory::lunar();
+            let a = Atlas::new(&s, &e, &seed, f.body.age_gyr, vec![]);
+            let flood = |d: [f64; 3], km: f64| a.flood_ground(d, km);
             let inp = ImpactInputs {
                 history: &hist,
                 water: &water,
                 pressure_bar: f.body.pressure_bar,
                 plates: Some(&h),
+                ground: Some(crate::impacts::FloodGround(&flood)),
             };
             let (feat, field) = impacts(&s, &e, &seed, &inp, f.body.age_gyr).expect("known mechanisms");
-            let a = Atlas::new(&s, &e, &seed, f.body.age_gyr, vec![]).with_impacts(feat.clone(), field);
+            let a = a.with_impacts(feat.clone(), field);
             let tiles: Vec<_> = [(0, 0, 0, 0), (3, 5, 9, 20)]
                 .iter()
                 .map(|&(face, level, x, y)| a.build(TileKey::new(face, level, x, y).expect("key")).hash)
@@ -328,14 +331,17 @@ pub fn cover_golden() -> serde_json::Value {
         let e = envelope(&s, &b);
         let water = WaterHistory::steady(0.0, 0.0, b.age_gyr);
         let hist = ImpactHistory::lunar();
+        let a = Atlas::new(&s, &e, &seed, b.age_gyr, vec![]);
+        let flood = |d: [f64; 3], km: f64| a.flood_ground(d, km);
         let ii = ImpactInputs {
             history: &hist,
             water: &water,
             pressure_bar: 0.0,
             plates: None,
+            ground: Some(crate::impacts::FloodGround(&flood)),
         };
         let (feat, field) = impacts(&s, &e, &seed, &ii, b.age_gyr).expect("known mechanisms");
-        let a = Atlas::new(&s, &e, &seed, b.age_gyr, vec![]).with_impacts(feat, field);
+        let a = a.with_impacts(feat, field);
         let x = sse_climate::Extra {
             rotation_hours: Some(655.7),
             obliquity_deg: Some(1.54),
