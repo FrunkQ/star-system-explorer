@@ -105,6 +105,29 @@ Four corrections from Alex after the wizard mock-up, all taken into the mock-up 
 
 **No assumption of liquid water** ("do not assume liquid water - do we have other liquid worlds?"). We do. The atlas's surface liquid axis already has water, methane and none, with the class `surface/hydrocarbon-lakes` and hycean worlds; the life pack's habitat rules name solvents, water and methane-ethane; Titan's two methane-ethane seas are in the catalogue data (L0); and the editing design's Liquids box (11A) allows any substance with a phase bar. What is missing is in the kernel: by the editing design's own account the surface liquid is water only until kernel ask K8 (a surface inventory by substance) lands. So in this design the reading is "Open liquid", never "water": it names which liquid is stable at the surface, a profile asks for a liquid by substance (humans ask for water; a class such as hydrocarbon lakes asks for methane and ethane), and tricks that deliver a liquid name the substance ("A rain of comets" brings water, "Bring in methane" and "Methane wells up from the interior" bring methane). Tricks that need water (seeding oxygen-makers, burying carbon in rock) say so as their condition. WH3 therefore needs K8 for any liquid but water. Ammonia-water and other liquids arrive as pack rows once K8 holds the inventory, with no change here.
 
+## 2E. The system strip, and the star on its own page (Alex, 1 Dec 2026 22:47 to 22:48 UTC)
+
+Alex, on the version 5 mock-up: "the new world creation does not go anywhere - perhaps a vertical diagrammatic view of the solar system as they build it to the left or right... that fills out as you add planets - select them to edit planets (not at the top) - once selected you can have access to the other 3 options", and "would 'pick a star' be there in the real version? - that is only needed when editing or adding a star (different UI) - binary paired or single, hierarchy of binary pairs short/close as stable. and choose/edit star on an HR diagram", "age takes care of the rest", "but we let them select them too and tune the age for them... so if they want a red giant in the end of its days they can get one easily". This replaces the four tabs across the top of section 2B; the four ways in are unchanged, only where they sit. Mock-up version 6.
+
+**The system strip.** A vertical diagram down one side: the star (or stars) at the top, then each world outward in order of distance, each as its own picture with its name and distance. It is the same diagrammatic system view the app already has, stood on end, never a second drawing. It is the only navigation of the wizard:
+
+- "Add a world" at the foot opens New world. While the distance slider moves, a dashed "New" marker rides the strip at that distance, so the user sees where the world will sit among its neighbours.
+- Adding a world puts it on the strip and selects it. Creation therefore always lands somewhere: on the new world, with its history filled in.
+- Selecting a world shows it, with the other three ways in as its tabs: Change its history, Terraform it, Fine-tune. A giant offers Fine-tune only (its gallery and colour sliders, section 2B).
+- A kind that needs help at that distance is added as the nearest kind that forms there, and the wizard opens on it with the goal already set to the kind asked for, by back-writing or by terraforming as chosen.
+- Selecting the star opens the star editor.
+
+New world no longer asks for a star. The star is whichever system the user is in; it is chosen or changed only in the star editor.
+
+**The star editor** (a different page from the worlds; rules of section 2C still hold). Two steps.
+
+1. Pick the star on an HR diagram: hotter to the left, brighter to the top, the band of steady stars drawn across it. Pressing anywhere picks the nearest star that can really be there, which means a mass and an age: pressing among the giants gives a star of the right mass at the right late age, so a red giant at the end of its days is one press. Ready-made picks sit above the diagram (Sun-like in its steady years, ancient red dwarf, red giant at the end of its days, blue and short-lived, newborn, white dwarf ember). Two sliders refine: mass, and age. The diagram shows the chosen star's own path as a dashed line, and the age slider moves the star along it; everything else (light, colour, size, stage, how long it has left) is worked out, never typed. "Age takes care of the rest."
+2. One star, or more: single, close pair, wide pair, pair of pairs. Only arrangements that last are offered, following the rule that pairs sit close and anything else sits far away (a hierarchy of binary pairs); each carries a "Stable" tag, and each star is picked on its own diagram. Where worlds can circle follows from the arrangement (both stars of a close pair from farther out; one star of a wide pair, well inside the gap). An arrangement asked for by other means that would fly apart gets the usual answer: said plainly, with the nearest that holds offered.
+
+Changing the star regrows every world round it from its birth (2C rule 3), shown as a "Regrown" tag, once.
+
+This needs the system generator able to grow multiple stars, which Alex has said is not there yet ("until we have new system generation working we will never see any and we can't hand author, yet"); the star editor's second step waits on that work, the first step does not.
+
 ## 3. What exists today, and what this adds
 
 | Thing | Where | State | What this design does with it |

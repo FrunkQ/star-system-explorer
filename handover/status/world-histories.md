@@ -14,6 +14,8 @@ One wizard, four ways in (Alex, 1 Dec 22:14 to 22:20 UTC; design section 2B): Ne
 
 Guide first, pictures, two catalogues, any liquid (Alex, 1 Dec 22:26 to 22:29 UTC; design section 2D): each page opens with numbered steps and one choice, explanations are closed folds below; every kind shows its own render and a time slider shows a route happen; the catalogue is two lists, natural and built; the liquid reading is "Open liquid" by substance, which needs kernel ask K8 for anything but water. Mock-up version 5 shows all four.
 
+The system strip and the star editor (Alex, 1 Dec 22:47 to 22:48 UTC; design section 2E, mock-up version 6): the tabs across the top are gone. A vertical strip of the system (star at the top, worlds outward) fills as worlds are added and is the only navigation; a selected world has the other three ways in as its tabs; New world no longer asks for a star. The star has its own page: pick it on an HR diagram (a press gives a mass and an age, so a dying red giant is one press), age slider along its own path, then single, close pair, wide pair or pair of pairs, stable ones only.
+
 Rules from Alex recorded in the design (section 8): a hand-made eruption draws from the lava budget where it can and is marked "extra, by hand" where it cannot (13:37 UTC); a postcard of a hand-tuned world cannot be sent as a link and travels with the save file and its events (13:43 UTC).
 
 All of it is beyond SSE3 parity, so it waits behind the parity packages, except WH1 and WH5 which could go early (question 7).
@@ -29,6 +31,7 @@ All of it is beyond SSE3 parity, so it waits behind the parity packages, except 
 | WH6 never, and the ways out; change-the-birth what-if; capture | proposed (needs a capture block) | |
 | WH7 civilisations as "who": capability at a date, immature tricks slower | proposed (needs future tech) | |
 | WH8 the wizard's New world way in: catalogue, distance slider, bands, groups, search | proposed | |
+| WH10 the system strip as the wizard's navigation; the star editor on an HR diagram with mass and age, and the stable arrangements of stars | proposed (arrangements need multi-star generation) | |
 | WH9 Fine-tune's pin rule and three ways on; the giant gallery and one-cause colour sliders as fine-tune steps | proposed (needs parity P2 to P4) | |
 
 Asks of other tracks (design section 13), none of them new work: K11 and K14 (editing, kernel), AG1 to AG3 and the dated-source hook (air that ages), LE7 (life), world-changing components reading the same stores (megastructures), a capture block (dynamics), an order of causes on the atlas's axes (atlas).
