@@ -8625,6 +8625,20 @@
         "range": null
       },
       {
+        "description": "gas a neutron star has swallowed from a companion",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.accreted_mass",
+        "range": null
+      },
+      {
         "description": "time since a remnant was born",
         "dim": [
           0,
@@ -8720,6 +8734,20 @@
           0
         ],
         "id": "remnant.death_margin",
+        "range": null
+      },
+      {
+        "description": "the spin period gas falling onto a neutron star pushes it towards",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.equilibrium_period",
         "range": null
       },
       {
@@ -8846,6 +8874,20 @@
           0
         ],
         "id": "remnant.light_cylinder",
+        "range": null
+      },
+      {
+        "description": "where a neutron star's field stops the gas falling onto it",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.magnetospheric_radius",
         "range": null
       },
       {
