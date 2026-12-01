@@ -1888,6 +1888,20 @@
         "range": null
       },
       {
+        "description": "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.giant_enrichment",
+        "range": null
+      },
+      {
         "description": "molecules per square metre along a ray grazing a world's limb",
         "dim": [
           -2,
@@ -5556,6 +5570,20 @@
           0
         ],
         "id": "interior.dynamo_shell_thickness",
+        "range": null
+      },
+      {
+        "description": "how much richer in heavy elements a giant formed than a typical giant of its mass round its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.formed_heavy_ratio",
         "range": null
       },
       {

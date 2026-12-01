@@ -291,6 +291,17 @@ mod gallery {
         let h2 = c.gases.get("h2").copied().unwrap_or(0.0);
         c.gases.insert("ch4".into(), ch4);
         c.gases.insert("h2".into(), h2 - ch4 + 0.003);
+        // Methane also makes colourants (TC1: the chromophore and the hydrocarbon haze need it), which would
+        // redden the step from none to some; held at none here so the row isolates the gas's own absorption.
+        c.colourants = [
+            "chromophore",
+            "hydrocarbon_haze",
+            "sulphur_haze",
+            "phosphorus_haze",
+        ]
+        .into_iter()
+        .map(|k| (k.to_string(), 0.0))
+        .collect();
         c
     }
 

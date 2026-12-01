@@ -5,10 +5,10 @@
       "burger": 0.00021533280476185743,
       "eddies_day_1000_span_5": 4203,
       "eddy_power_w_kg": 0.000023018852172599998,
-      "field": "6a1bf329024873a45519816b74eab6f0b4ad42398efad1e448a62a1e53806f54",
+      "field": "68601806d319e8157a7dfb9bbd05a706386705673fab856e2c9a93f558d21700",
       "flow": "543447ad370b3277433de167001a8e2dca2480ab635ee9c641e817a48cd15eb6",
       "jets": 13,
-      "layout": "c8afd82a48461b023ee5caa2ff922811e0dfbbf07feadf3687bb316e05590b2a",
+      "layout": "c8e621e055b525ab60c71695c78467fee4f0f6b3b2bff4177802b6c83dcc15b1",
       "polar_jet_lat_deg": 79.5308296932358,
       "poles": [
         {
@@ -35,10 +35,10 @@
       "burger": 0.0015999632001138205,
       "eddies_day_1000_span_5": 496,
       "eddy_power_w_kg": 3.1505468687999992e-6,
-      "field": "ed5d432fe487400eae0d7551af9bdabcaf9835af6f86ed520416d1b5add47394",
+      "field": "fe795b85487ca6a310f9ad88ea47e816383a96f2a27e0d327659fbb8be5c88e9",
       "flow": "0e0377f3c71241dbd188c85756b16103e3c4ea6fc3a83d4a409e742310516fa7",
       "jets": 12,
-      "layout": "40345b3de29b6c375e52ed9649bf2f6b40d2a6e71b3763a291bfac8f1adf0bac",
+      "layout": "891c018c237311428408349558616c18352f391fce84ce9db8d85f5c3a008826",
       "polar_jet_lat_deg": 78.60638781653509,
       "poles": [
         {

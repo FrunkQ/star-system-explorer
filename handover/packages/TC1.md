@@ -10,7 +10,7 @@ amount = ref τ × fill(x)/fill(x_ref) × min(cap, (F/F_ref)^light_power) × (g_
 
 with x the parent's share at the making level from the deck chemistry (held to its vapour curve above its own deck, less what a pair deck took). Four rows:
 
-- `chromophore` (Jupiter's red): NH3 and CH4, 0.5 bar, Jupiter 0.81 at 1 µm (Sromovsky et al. 2017's 0.6 times PR 895's 1.35).
+- `chromophore` (Jupiter's red): NH3 and CH4, 0.5 bar, Jupiter 0.6 at 1 µm (Sromovsky et al. 2017; PR 895's amount factor fell back to 1.0 once the main cloud was corrected).
 - `hydrocarbon_haze` (tholin index): CH4, 1 µbar, below T_eq 950 K (Gao et al. 2020).
 - `sulphur_haze` (S8, new sheet row): H2S, 10 mbar, colder than 325 K there, light-independent (Gao et al. 2017); 48 at 550 nm is Gao's nominal column through the Mie block.
 - `phosphorus_haze` (diphosphine, new sheet rows `ph3`, `p2h4`): PH3, 0.3 bar, Saturn 10 at 814 nm, gravity power 2. Saturn's colour comes from this row (asked by the coordinator after PR 895 found Saturn too blue), not from a Saturn-only correction. Saturn's record gains PH3 5 ppm (Sromovsky et al. 2021).
@@ -35,14 +35,14 @@ A colourant that cannot form says why in plain words (`GiantLayout.colour_why_no
 
 ## Goldens
 
-`tests/golden/weather-giants.json` and `weather.json` re-blessed: the layout carries `colourants` and `colour_why_not`, and cells carry colourants as aerosols (the chromophore amount now 0.81 at 1 µm, Jupiter's draw).
+`tests/golden/weather-giants.json` and `weather.json` re-blessed: the layout carries `colourants` and `colour_why_not`, and cells carry colourants as aerosols.
 
 ## Fudges
 
-`docs/fudges/0400-.../tc1-*.md` (the scaling, the S8 and P2H4 indices, a grown giant's own air) and `pq13-chromophore-amount.md` (split from the P2 file, now applied in the row).
+`docs/fudges/0400-.../tc1-*.md` (the scaling, the S8 and P2H4 indices, a grown giant's own air) and `pq13-chromophore-amount.md` (split from the P2 file so each file holds one row).
 
 ## Next
 
-- Catalogued Jupiter carries no PH3 yet (a value read from Fletcher et al. 2009 would add Jupiter's own thin upper haze; PR 895's 1.35 would then need a refit).
+- Catalogued Jupiter carries no PH3 yet (a value read from Fletcher et al. 2009 would add Jupiter's own thin upper haze; PR 895's Jupiter fit would then need a check).
 - Measured k for P2H4 and Fuller et al. 1998's S8 table.
 - Hot giants' colourants (silicate and metal clouds) wait on sheet rows.

@@ -411,8 +411,7 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     assert!(b.optical_depth > z.optical_depth);
     for a in [&z, &b] {
         assert!(
-            // Sromovsky et al. 2017's fits times the 1.35 amount fudge (PQ13).
-            (0.05 * 1.35..=0.76 * 1.35).contains(&(a.optical_depth / drawn)),
+            (0.05..=0.76).contains(&(a.optical_depth / drawn)),
             "{} drawn {drawn}",
             a.optical_depth
         );
