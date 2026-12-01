@@ -1829,3 +1829,45 @@ fn snow_and_frost_follow_the_date() {
     assert!(low < 60.0, "Mars's northern cap never grows: {mars:?}");
     assert!(high > 75.0, "Mars's northern cap never shrinks: {mars:?}");
 }
+
+/// P2: each giant's colour seen from above, worked out layer by layer from
+/// its own gas mix, decks and hazes. The ice giants come out bluer than
+/// the gas giants, whose chromophore warms them.
+#[test]
+fn giants_colours_come_from_their_gas_mix() {
+    let mut k = open_sol(&[]);
+    let mut mean = |name: &str| -> [f64; 3] {
+        let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+        let w = send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8}),
+        );
+        let cells = w["data"]["cells"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{w:.600}"));
+        let mut s = [0.0; 3];
+        for c in cells {
+            let v = c["seen_rgb"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{c:.400}"));
+            for k in 0..3 {
+                s[k] += v[k].as_f64().unwrap() / cells.len() as f64;
+            }
+        }
+        eprintln!("{name} {s:?} said {}", w["data"]["colour_said"]);
+        s
+    };
+    let jupiter = mean("Jupiter");
+    let saturn = mean("Saturn");
+    let uranus = mean("Uranus");
+    let neptune = mean("Neptune");
+    let blue = |c: [f64; 3]| c[2] / c[0].max(1e-9);
+    assert!(
+        blue(uranus) > 1.0 && blue(neptune) > 1.0,
+        "ice giants are blue: {uranus:?} {neptune:?}"
+    );
+    assert!(
+        blue(jupiter) < 1.0 && blue(saturn) < 1.0,
+        "gas giants are warm: {jupiter:?} {saturn:?}"
+    );
+}

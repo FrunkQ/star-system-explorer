@@ -55,6 +55,7 @@
     reframe = 0,
     sky,
     long = false,
+    ev = 0,
     onground,
     oncamera,
     aim = null,
@@ -87,7 +88,7 @@
     /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
     aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
-    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; sea?: { slope_variance: number; normal_reflectance: number } }>;
+    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: { slope_variance: number; normal_reflectance: number } }>;
     /** True look: the light each body's air bends into its shadow on another (renderer eclipse-read.ts `readUmbras`), by `umbraKey(caster, receiver)`; none, a black umbra. */
     umbras?: ReadonlyMap<string, [number, number, number]>;
     /** True look: the star's colour (its surface temperature's, as a CSS colour). */
@@ -118,6 +119,8 @@
     sky?: { key: string; dirs: Float32Array; share: Float32Array };
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
+    /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
+    ev?: number;
     /** Close-up: the ground under the camera while it is near the world at the centre in True (null when it leaves). */
     onground?: (g: GroundView | null) => void;
     /** PC2: the camera about the world at the centre (eye direction, radii out, field of view), for a bookmark or a
@@ -542,6 +545,11 @@
   function spinFrame([x, z]: [[number, number, number], [number, number, number]]): [Vec3, Vec3, Vec3] {
     return [x, [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z];
   }
+  // A locked moon's long axis points at its host (P10b): the way to it from the moon, in the drawing's space.
+  const towardHost = (id: string, host: string): Vec3 => {
+    const [m, h] = [lay!.nodes.find((x) => x.id === id), lay!.nodes.find((x) => x.id === host)];
+    return m && h ? [h.local[0] - m.local[0], h.local[1] - m.local[1], h.local[2] - m.local[2]] : [1, 0, 0];
+  };
   const relOf = (id: string): Vec3 => {
     const n = lay!.nodes.find((x) => x.id === id)!;
     return [Math.fround(n.local[0] - cam.eye[0]), Math.fround(n.local[1] - cam.eye[1]), Math.fround(n.local[2] - cam.eye[2])];
@@ -944,7 +952,7 @@
             const pf = visible ? plumes.get(b.id) : undefined;
             const toLight = lightOf(b);
             const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
+            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
             const shade = emit === undefined && !isStar ? shadeOf(b) : null;
             return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           });
@@ -981,6 +989,7 @@
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
             glare: halo === null,
+            ...(ev ? { exposure: 2 ** ev } : {}),
             ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
             ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
             ...(q ? { render_scale: q.render_scale } : {}),

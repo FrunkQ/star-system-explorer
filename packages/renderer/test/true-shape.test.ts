@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
-import { flattenScale, readTrueShape, SHAPE_FLOW, type ShapeReader } from "../src/true-shape.ts";
+import { flattenScale, readTrueShape, SHAPE_FLOW, towardBasis, type ShapeReader } from "../src/true-shape.ts";
+import { readSol, solBatches, solSourceText } from "../../ui-contract/src/sol.ts";
 
 test("the drawn ellipsoid keeps the sphere's volume and its pole is (1 - f) of its equator", () => {
   const s = flattenScale(0.0649);
@@ -39,4 +40,47 @@ test("the kernel's flow flattens Jupiter and Saturn by about their measured amou
   } finally {
     k.close?.();
   }
+});
+
+// P10b: a moon locked to its world is stretched toward it. Galileo and Cassini measured Io 1829.4 by 1819.4 by 1815.7 km
+// (Thomas et al. 1998), Enceladus 256.6 by 251.4 by 248.3 (Thomas et al. 2016): the kernel's flow on the catalogued
+// Solar System's own facts, its locking from the surface chain. Jupiter, which turns freely, keeps its flattening.
+test("a locked moon is stretched toward its world by the kernel's tidal flow; a free spinner stays flattened", async () => {
+  const k = nodeKernel();
+  try {
+    const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
+    const packs = [JSON.parse(text("packs/base-physics/pack.json")), JSON.parse(text("packs/base-time/pack.json"))];
+    const sheet = readSol(JSON.parse(text("packs/base-sol/pack.json")))!;
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    const sys = "u:kestrel/sys:sol";
+    for (const b of solBatches(sheet, sys).batches) await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+    const r = await s.resolvedSystem(sys);
+    assert.ok(r.ok);
+    const by = (name: string) => Object.entries(r.result.facts).find(([, f]) => f["name"] === name)![0];
+    const reader = s as unknown as ShapeReader;
+    const io = await readTrueShape(reader, sys, by("Io"));
+    assert.ok(typeof io !== "string" && io.stretch, String(io));
+    // Absolute, in km: the long axis within 3 km of Galileo's, the pole within 3.
+    assert.ok(Math.abs(io.equatorial_radius_m / 1000 - 1829.4) < 3, `Io long ${io.equatorial_radius_m}`);
+    assert.ok(Math.abs(io.polar_radius_m / 1000 - 1815.7) < 3, `Io pole ${io.polar_radius_m}`);
+    const [a, b, c] = io.stretch;
+    assert.ok(Math.abs(a * b * c - 1) < 1e-9 && a > b && b > c, "volume kept, longest toward Jupiter");
+    assert.ok(Math.abs((b - c) / (a - c) - 0.25) < 0.01, "a hydrostatic synchronous figure: (b - c)/(a - c) = 1/4");
+    const en = await readTrueShape(reader, sys, by("Enceladus"));
+    assert.ok(typeof en !== "string" && en.stretch && Math.abs(en.equatorial_radius_m / 1000 - 256.6) < 3, JSON.stringify(en));
+    const ju = await readTrueShape(reader, sys, by("Jupiter"));
+    assert.ok(typeof ju !== "string" && !ju.stretch && Math.abs(ju.f - 0.0649) < 0.005, JSON.stringify(ju));
+  } finally {
+    await k.close();
+  }
+});
+
+test("a locked moon drawn with no spin frame lies along its pole and the way to its world", () => {
+  const [x, y, z] = towardBasis([0, 0, 2], [3, 4, 5]);
+  assert.deepEqual(z, [0, 0, 1]);
+  assert.ok(Math.abs(x[0] - 0.6) < 1e-12 && Math.abs(x[1] - 0.8) < 1e-12 && x[2] === 0, `${x}`);
+  assert.ok(Math.abs(y[0] + 0.8) < 1e-12 && Math.abs(y[1] - 0.6) < 1e-12, `${y}`);
+  // Seen down the pole the host gives no direction: still a square frame.
+  const [x2] = towardBasis([0, 0, 1], [0, 0, 1]);
+  assert.ok(Math.abs(Math.hypot(...x2) - 1) < 1e-12 && Math.abs(x2[2]) < 1e-12);
 });

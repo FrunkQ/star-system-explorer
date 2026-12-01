@@ -65,6 +65,12 @@ pub struct At {
     /// equator and z its north pole. A screen turns the drawn world by them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub axes: Option<[[f64; 3]; 2]>,
+    /// Where `axes` came from: `measured` (a dated spin model, `spin.model`),
+    /// `locked` (the tides hold one face to its host: `sse.tides.locking_time`
+    /// is shorter than the system's age and it has no day of its own), or
+    /// `day` (its own `body.rotation_period` and `body.obliquity`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spin: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -125,8 +131,26 @@ struct Orbit {
     mass: f64,
     source: &'static str,
     measured: Option<Measured>,
-    /// Its spin model and the anchor it reads dates by (`spin.model`).
-    spin: Option<(String, i64)>,
+    /// How it turns (`spin_of`).
+    spin: Spin,
+}
+
+/// How a body turns, read from its facts: which way it faces at any date.
+#[derive(Default)]
+struct Spin {
+    /// A spin model the kernel holds and the anchor it reads dates by
+    /// (`spin.model`).
+    model: Option<(String, i64)>,
+    /// The tides hold one face to its host.
+    locked: bool,
+    /// Its own sidereal day, seconds (`body.rotation_period`).
+    day_s: Option<f64>,
+    /// Its spin axis from its orbit's pole, radians (`body.obliquity`),
+    /// tipped toward the orbit's ascending node.
+    tilt: f64,
+    /// Its prime meridian at the orbit's epoch, radians
+    /// (`body.prime_meridian`), from its equator's node on its orbit.
+    w0: f64,
 }
 
 /// A plain orbit: elements and its own mean motion (the hand-over outside a
@@ -232,7 +256,139 @@ fn perifocal(a_m: f64, e: f64, mean: f64, r: &[[f64; 2]; 3]) -> [f64; 3] {
     ]
 }
 
+/// A body's spin, read from its facts. Every orbiting body gets one rule,
+/// from what its record holds: a held spin model; else, with no day of its
+/// own, the tides' lock where the locking time is shorter than its system's
+/// age; else its own day and tilt.
+fn spin_of(
+    facts: &Facts,
+    system: &Address,
+    a: &Address,
+    row: &BTreeMap<String, Value>,
+    a_m: f64,
+    host_mass: f64,
+) -> Spin {
+    let model = match row.get(crate::motion::SPIN_FIELD) {
+        Some(Value::Text(id)) if crate::motion::holds_spin(id) => {
+            anchor_of(facts, a).map(|s| (id.clone(), s))
+        }
+        _ => None,
+    };
+    let day_s = row
+        .get("body.rotation_period")
+        .and_then(num)
+        .filter(|p| p.is_finite() && *p > 0.0);
+    let locked = day_s.is_none() && locked_by_tides(facts, system, row, a_m, host_mass);
+    let tilt = row
+        .get("body.obliquity")
+        .or_else(|| row.get("body.axial_tilt"))
+        .and_then(num)
+        .filter(|x| x.is_finite())
+        .unwrap_or(0.0);
+    let w0 = row
+        .get("body.prime_meridian")
+        .and_then(num)
+        .filter(|x| x.is_finite())
+        .unwrap_or(0.0);
+    Spin {
+        model,
+        locked,
+        day_s,
+        tilt,
+        w0,
+    }
+}
+
+/// Whether the tides have turned one face of the body to its host: the
+/// locking-time block (`sse.tides.locking_time`, with its settings in force)
+/// against the age of its system (`system.age`). Its first spin is its own
+/// `body.initial_spin_rate`, else its break-up spin (an upper bound, so the
+/// lock is never claimed early). False where the record lacks what it needs.
+fn locked_by_tides(
+    facts: &Facts,
+    system: &Address,
+    row: &BTreeMap<String, Value>,
+    a_m: f64,
+    host_mass: f64,
+) -> bool {
+    let (Some(mass), Some(radius), Some(age)) = (
+        row.get("body.mass").and_then(num).filter(|x| *x > 0.0),
+        row.get("body.radius").and_then(num).filter(|x| *x > 0.0),
+        facts
+            .get(system)
+            .and_then(|r| r.get("system.age"))
+            .and_then(num)
+            .filter(|x| *x > 0.0),
+    ) else {
+        return false;
+    };
+    // Its first spin: its own, else the fastest it could have turned without
+    // flying apart (sqrt(G m / R^3)), which gives the longest locking time,
+    // so a world called locked is locked from any start.
+    let w = row
+        .get("body.initial_spin_rate")
+        .and_then(num)
+        .filter(|x| *x > 0.0)
+        .unwrap_or_else(|| m::sqrt(G * mass / (radius * radius * radius)));
+    sse_physics::run("sse.tides.locking_time", &[w, a_m, mass, radius, host_mass])
+        .ok()
+        .and_then(|t| t.first().copied())
+        .is_some_and(|t| t.is_finite() && t < age)
+}
+
+fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
+    let r = m::sqrt(dot(v, v));
+    (r > 0.0 && r.is_finite()).then(|| scale(v, 1.0 / r))
+}
+
 impl Orbit {
+    /// The body's own axes at `t` (x toward longitude 0 on its equator, z its
+    /// north pole) and the rule that gave them; `n` is its mean motion.
+    /// A held model wins, except for a locked body whose place is not
+    /// measured at `t`: a dated model would turn its face away from where
+    /// the host is drawn, so the lock turns it to its host instead.
+    fn axes_at(&self, n: f64, t: i64) -> Option<([[f64; 3]; 2], &'static str)> {
+        let s = &self.spin;
+        let measured = self
+            .measured
+            .as_ref()
+            .is_some_and(|ms| ms.label(t) == "measured");
+        if let Some((id, anchor)) = &s.model {
+            if !s.locked || measured {
+                if let Some(x) = crate::motion::axes(id, t, *anchor) {
+                    return Some((x, "measured"));
+                }
+            }
+        }
+        let px = [self.rot[0][0], self.rot[1][0], self.rot[2][0]];
+        let py = [self.rot[0][1], self.rot[1][1], self.rot[2][1]];
+        let normal = unit(cross(px, py))?;
+        // The orbit's ascending node on the frame's plane (the frame's x for
+        // an orbit in that plane); the spin axis tips toward it.
+        let node = unit(cross([0.0, 0.0, 1.0], normal)).unwrap_or([1.0, 0.0, 0.0]);
+        let pole = unit(add(
+            scale(normal, m::cos(s.tilt)),
+            scale(node, m::sin(s.tilt)),
+        ))?;
+        if s.locked {
+            // One face to the host's mean direction (the mean anomaly, so
+            // an eccentric orbit shows its libration in longitude).
+            let mean = self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n);
+            let to_host = scale(add(scale(px, m::cos(mean)), scale(py, m::sin(mean))), -1.0);
+            let x = unit(sub(to_host, scale(pole, dot(to_host, pole))))?;
+            return Some(([x, pole], "locked"));
+        }
+        let day = s.day_s?;
+        // Longitude 0 from the equator's node on the orbit, turned by the day.
+        let b = unit(cross(pole, node))
+            .map(|q| cross(q, pole))
+            .and_then(unit)?;
+        let w = s.w0 + UniverseTime::seconds(t).angle_since(self.epoch, m::TAU / day);
+        let on = cross(pole, b);
+        let x = add(scale(b, m::cos(w)), scale(on, m::sin(w)));
+        Some(([x, pole], "day"))
+    }
+
     /// The relative vector at `t` for mean motion `n`.
     fn rel(&self, n: f64, t: i64) -> [f64; 3] {
         let mean = self.m0 + UniverseTime::seconds(t).angle_since(self.epoch, n);
@@ -488,6 +644,7 @@ pub fn orbits_at(
                 let me = pos[a];
                 let hp = pos[&o.host];
                 let [x, y, z] = sub(me, hp);
+                let turned = o.axes_at(*n, t);
                 let mut ph = m::atan2(y, x) * (180.0 / m::PI);
                 if ph < 0.0 {
                     ph += 360.0;
@@ -502,10 +659,8 @@ pub fn orbits_at(
                     sys_m: me,
                     centre_m: sub(cen[a], hp),
                     motion: o.measured.as_ref().map(|ms| ms.label(t).to_string()),
-                    axes: o
-                        .spin
-                        .as_ref()
-                        .and_then(|(id, anchor)| crate::motion::axes(id, t, *anchor)),
+                    axes: turned.map(|(x, _)| x),
+                    spin: turned.map(|(_, w)| w.to_string()),
                 }
             })
             .collect();
@@ -759,10 +914,7 @@ fn read_orbits(facts: &Facts, system: &Address, seed: Option<&Seed>) -> Read {
                 mass,
                 source,
                 measured,
-                spin: match row.get(crate::motion::SPIN_FIELD) {
-                    Some(Value::Text(id)) => anchor_of(facts, a).map(|s| (id.clone(), s)),
-                    _ => None,
-                },
+                spin: spin_of(facts, system, a, row, a_m, mh),
             },
         );
     }

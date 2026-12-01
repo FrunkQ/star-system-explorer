@@ -12,7 +12,7 @@ test("every option is listed in the same order; what a view cannot do says why",
   assert.deepEqual(o.seen.map((x) => x.label), ["Above", "Tilted", "Edge-on", "Free"]);
   assert.equal(o.styles[2]!.unavailable, WHY_TRUE_HELD);
   assert.match(o.styles[3]!.unavailable!, /not drawn here yet/);
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, band: "visible", framed: 0, exposure: "eye" }, "a flat chart is seen from above");
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1 }, "a flat chart is seen from above");
   assert.ok(o.seen.every((x) => !x.unavailable), "turning a flat chart is offered when it has 3D");
 });
 
@@ -36,10 +36,10 @@ test("picking a fixed Seen from reframes, even the one shown; Free keeps the han
 test("a style a view cannot draw falls back to Chart, and the choice is kept for the next view", () => {
   const galaxy = flatChart();
   const o = viewOptions(galaxy, { style: "3d", seen: "free" });
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, band: "visible", framed: 0, exposure: "eye" });
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1 });
   assert.ok(o.seen.slice(1).every((x) => x.unavailable), "a flat-only view cannot be turned");
   assert.equal(o.turnable, false);
-  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, band: "visible", framed: 0, exposure: "eye" });
+  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1 });
 });
 
 test("a kept choice is read back safely", () => {
@@ -137,4 +137,20 @@ test("True opens at a long exposure where the view draws one (Alex, 24 Nov), Eye
   assert.equal(viewOptions(spec, { style: "chart", seen: "above", exposure: "long" }).shown.exposure, "eye");
   assert.ok(viewOptions({ styles: { true: true } }, { style: "true", seen: "free", exposure: "long" }).exposures.find((e) => e.value === "long")!.unavailable);
   assert.equal(readViewChoice(JSON.stringify({ style: "true", seen: "free", exposure: "long" })).exposure, "long");
+});
+
+test("Stops and Relief are True's, with the Lens: read back safely, said on the lens line, relief only where a view shades by it", () => {
+  const spec: ViewControlsSpec = { styles: { chart: true, true: true }, bands: { visible: true, infrared: true }, long: true };
+  const t = viewOptions(spec, { style: "true", seen: "above", lens: "mid-ir", ev: 1, relief: 5 });
+  assert.equal(t.shown.ev, 1);
+  assert.equal(t.reliefOn, false, "no Relief control where the view draws true slopes only");
+  assert.equal(t.shown.relief, 1);
+  assert.match(t.line, /\+1 stop$/);
+  const r = viewOptions({ ...spec, relief: true }, { style: "true", seen: "above", lens: "mid-ir", relief: 5 });
+  assert.equal(r.shown.relief, 5);
+  assert.match(r.line, /Raised ×5, shading only/);
+  const c = viewOptions({ ...spec, relief: true }, { style: "chart", seen: "above", ev: 2, relief: 5 });
+  assert.deepEqual([c.shown.ev, c.shown.relief, c.line], [0, 1, ""], "a chart keeps its own look");
+  assert.equal(readViewChoice('{"style":"true","seen":"above","ev":7,"relief":3}').ev, undefined, "only the offered stops");
+  assert.equal(readViewChoice('{"style":"true","seen":"above","ev":-2,"relief":10}').relief, 10);
 });

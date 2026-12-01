@@ -21,6 +21,7 @@
 #![forbid(unsafe_code)]
 
 pub mod comet;
+pub mod dust;
 pub mod figure;
 mod member;
 pub mod ring;
@@ -30,9 +31,9 @@ pub mod takes;
 pub use comet::{activity, ice_shares, keeps_surface_ice, onset_au, Activity, Volatile};
 pub use figure::{jacobi_axes, maclaurin_c_over_a, Q_BIFURCATION, Q_JACOBI_END, Q_MACLAURIN_MAX};
 pub use member::{
-    designed_field, made_field, makeup_for_density, mass_for_diameter, mass_for_makeup,
-    nearest_cloud, notables, rank_of, relaxed_strength_of, resolve, resolve_pinned, round_km,
-    Notable, Pins,
+    designed_field, made_field, makeup_for_density, makeup_for_density_and_size, mass_for_diameter,
+    mass_for_makeup, nearest_cloud, notables, rank_of, relaxed_strength_of, resolve,
+    resolve_pinned, round_km, Notable, Pins,
 };
 pub use settings::Settings;
 pub use takes::{takes, Take};
@@ -44,6 +45,8 @@ use std::collections::BTreeMap;
 mod comet_tests;
 #[cfg(test)]
 mod design_tests;
+#[cfg(test)]
+mod dust_tests;
 #[cfg(test)]
 mod ring_tests;
 #[cfg(test)]

@@ -35,6 +35,14 @@ leave the browser.
   folders for this.
 - **PRs into `main` merge when their checks pass** ("main is entirely yours"): an agent merges its own PR once every
   check is green on the head it checked, never red, and there is no merge queue (26 Nov). Every merge deploys the live site.
+- **The macOS Rust check runs after merge, not on pull requests** (Alex, 1 Dec 19:56 UTC, "Run the Mac check after
+  merge"): a PR merges on Linux and Windows green; `rust (macos-latest)` runs on `main` after each merge and nightly.
+  **A red macOS run on `main` is fixed at once by whoever merged last**: after merging, check the `ci` run on `main`
+  (Actions tab, or `gh api "repos/FrunkQ/star-system-explorer/actions/runs?branch=main&per_page=5"`), and any thread that
+  sees `main` red on macOS says so to the coordinator.
+- **Fewer, larger PRs** (Alex, 1 Dec 21:16 UTC: "less PRs and they are slow"): each CI run takes one to two hours, so
+  batch related work into one PR rather than many small ones, and let documents-only changes ride with the work they
+  describe where possible.
 - **CI workflow or merge-check edits need Alex's own yes**, except a thread adding its own test line to `ci.yml`.
   Agents may add tests, and update a test to follow a design Alex accepted; loosening a limit, a press budget or a
   check still goes to Alex first (26 Nov). On the Explorers site (repo `FrunkQ/starsystemx-creator-hub`) storage
@@ -187,6 +195,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/picture-quality.md` | "Investigate why worlds look blobby" (Fable, the guide, 30 Nov 2026) | PQ: why in-system worlds do not match their photographs, each gap traced to physics, hand-off or renderer; the ordered plan PQ1 to PQ11 with the photo each is judged against; the guide reviews builders' results there |
 | `status/flourish.md` | none yet for the build (design: "Design reusable visual flourishes") | FL: a stand-in picture while the clock, the camera or the place moves faster than the device can rebuild the proper one, settling onto the proper picture at rest; one schedule, one shader kit, one note clause, one register form. ACCEPTED by Alex 28 Nov 2026 13:23 UTC (section 10A); a warm-up for work known to be coming added as section 6A, all ten questions answered; build order in its section 8A; FL is a code only |
 | `status/transients.md` | Flash supernovae on large maps (opened 29 Nov 2026) | TF: transient flashes on the large maps from real deterministic events (G6): bursts with jet axes and the cone rule against charted worlds, one nested supernova draw for maps and site histories, the region read, a stream per other galaxy, then the shared flash layer (after the variable star and mass transfer work), classical novae, Cepheids, recurrent novae. Rulings: decisions row 2026-11-29-transient-flashes |
+| `status/giant-lab.md` | "Build the giant gallery sweep rows" (1 Dec 2026) | GL: the giant lab (SSE3 parity P4, row A7): giants made from a gas mix and one dial by the kernel (`lab_giants`), six sweep rows on Sizes beside Portraits, each drawn through the one True door and copyable with Copy air |
 | `status/across-tracks.md` | each row names its owners | umbrella rows for MF, Y, GH, ND, TG, the converter module |
 
 Added after 18:15 UTC: "Verify every cited paper" (`status/citations.md`, PR 471; master citation list, daily Consensus batches), "Build quality tiers and speed probe" (`status/quality-tiers.md`, PR 470), "Build detail ladder and world textures" (`status/detail-ladder.md`, PR 467), "Build aurorae and night lights" (`status/aurora.md`, PR 469). Designs: "Design visual polish and flourishes" (accepted, note in `handover/design/`); the exotic objects note's section 15 adds pulsating stars (XO19) and clocks (XO20); outside models and the kernel as a module (track OM, PR 484) is banked, not accepted.

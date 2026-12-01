@@ -23,4 +23,7 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV15 the course offer and three dials; TV16 slingshots; TV19 drive kinds | proposed | travel, pack thread |
 | TV17 crew g limits from species and fittings | proposed | manifest thread with travel |
 | TV18 spin gravity for parts, constructs and boom-held pairs | proposed | kernel with the builder thread |
+| TV20 the place picker (note section 8D: op `places_for`, the standard system map in pick mode, the list beside it); TV21 another star as a destination | proposed 1 Dec (section 8D, questions 24 to 28 open); no mock-up needed (Alex, 1 Dec 19:18: "it really is just the standard system maps") | travel with the shell |
 | RS3b the Sol today pack's 79 placeholder stretches given elements or drawn as a stated join (note section 10B) | proposed | spaceflight pack thread |
+
+1 Dec 2026: Alex on the flight film and HUD mock-up, 19:17: "Looks good... It's coming together", and 19:19: "Push to be created. Once done", read by the coordinator as build once the end-to-end design (section 8D) is on main, which it is (PR 887). Build order for one flight end to end: TV2, TV10; TV14; TV15 (then TV19, TV16); TV20; TV7 then TV6; TV11 or TV12, then TV13. Builder threads are named by the coordinator.

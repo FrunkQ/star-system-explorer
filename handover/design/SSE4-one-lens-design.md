@@ -141,6 +141,11 @@ Where this section and the rest of the design differ, this section wins.
   Raised is said on the lens line with its amount, is presentation only (one fudge row), and travels with the view
   choice, a postcard and a seat's filter. Every True picture of a world reads it when shading (world pictures design,
   package WP4). Built with Exposure in LN3.
+- **Mag** (Alex, 1 Dec 2026 13:20, "A"): the magnetic field is a diagram, not a light, so it is a standalone Field
+  switch (Off, On) on every view, True included, and not a lens. A Mag lens kept from before reads as the field on.
+- **Stops** (the amount of section 3.7) sits beside Exposure in True: two stops either way, said on the lens line.
+  **Relief** shows only in a True view that shades worlds by it (`ViewControlsSpec.relief`), so the control never
+  promises what the picture does not do; the views turn it on as world pictures package WP4 reaches them.
 - **Postcards.** A postcard taken in True carries the lens, exposure and relief with its framing, place and date; one
   taken outside True carries no lens and shows the illustrative view as it stands. Postcards, and so bookmarks, are
   saved inside their universe file.

@@ -156,6 +156,9 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `chromophore.held_tau_1um`, `held_fill_years` | Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008 | GRS chromophore column about 25 ug/cm2, optical depth 2.15 at 900 nm (their benchmark from Anguiano-Arteaga et al. 2021); build-up no faster than about 7 years, reference run settling after about 11 | verified | full text read through Consensus (sections 2.3 and 3, Table 2) |
 | `chromophore.held_tau_1um` | Anguiano-Arteaga et al. 2021, JGR Planets, doi 10.1029/2021je006996 | the 900 nm optical depth, as quoted by the 2026 paper | unverified | not read directly |
 | `h2s`, `nh4sh` condensed colour | West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026; Loeffler et al. 2016 | the giants' predicted condensates are white in visible light; NH4SH colours only after irradiation | unverified | read only as quoted in Anguiano-Arteaga et al. 2026 |
+| `sse.light.add_layer` (P2) | Liu and Weng 2006, J. Atmos. Sci. 63, 3459, doi 10.1175/jas3808.1 | the adding method for diffuse layers, R = R1 + T1^2 R2 / (1 - R1 R2) | verified | abstract read through Consensus |
+| `sse.light.gas_column_between` (P2) | Catling and Kasting 2017, CUP, doi 10.1017/9781139020558 | hydrostatic isothermal air: the column between two heights is the pressure difference over m g | unverified | standard result; the book's chapter not read (only the publisher's blurb is in Consensus) |
+| `sse_light::column` asymmetry 0.85 and 0.7 (P2) | Hansen and Travis 1974, Space Sci. Rev. 16, 527, doi 10.1007/BF00168069 | asymmetry of cloud droplets about 0.85, haze about 0.7 | unverified | as the renderer's weather layer cites it; not re-read |
 
 ## Counts
 
