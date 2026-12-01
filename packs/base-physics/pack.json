@@ -10325,6 +10325,34 @@
         "range": null
       },
       {
+        "description": "FeO's share of a world's rock by mass: the iron its core did not take",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.rock_feo_share",
+        "range": null
+      },
+      {
+        "description": "how strongly fully rusted ground takes the measured rust's colour, 0 to 1, from the iron its rock holds",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.rust_strength",
+        "range": null
+      },
+      {
         "description": "weathered over fresh reflectance of the same soil at 450 nm (blue)",
         "dim": [
           0,
