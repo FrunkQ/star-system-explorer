@@ -1,0 +1,1 @@
+{"key": "head1976", "citation": "Head 1976", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/impacts_tests.rs"], "claims": ["// The Moon's maria cover about 17% of it (Head 1976); held to within"], "tier": 3}
