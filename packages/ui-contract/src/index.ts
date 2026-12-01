@@ -48,6 +48,7 @@ export * from "./place.ts";
 export * from "./view-controls.ts";
 export * from "./composite.ts";
 export * from "./view-lens.ts";
+export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./clock.ts";
 export * from "./settle.ts";
