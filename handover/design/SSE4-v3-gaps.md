@@ -1,5 +1,7 @@
 # What SSE3 does that SSE4 does not (yet)
 
+**Brought up to date on 1 Dec 2026** as one parity list, with the physics and colour mechanisms added: `handover/status/sse3-parity-2026-12-01.md`.
+
 Date 23 Nov 2026, second audit 24 Nov (at the end). Status: **obvious items going ahead** (Alex, 23 Nov: "the obvious ones you can push on and develop"); Alex answered the six open questions on 23 Nov 02:51 (recorded on each item) and added items 35 and 36. **Nothing is waiting on him.**
 
 - Going ahead, each through the thread that owns its area and in its stage: 1 to 9, 11 to 14, 16, 18 to 23, 25 to 29, 31.
