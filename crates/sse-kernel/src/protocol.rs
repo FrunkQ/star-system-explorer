@@ -1246,6 +1246,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         branch: Option<String>,
+        /// PQ0: answer with the tiles (and refusals) alone: no facts,
+        /// evidence or surface records, and only the asked worlds' envelopes
+        /// built. The tiles are the same as in the full answer.
+        #[serde(default)]
+        #[ts(optional)]
+        tiles_only: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
@@ -5141,7 +5147,12 @@ pub enum Response {
     /// `sphere` for isotropic tilts with `i_sigma_deg` null); `around`
     /// is null for a cloud that orbits the star (belts, scattered disc,
     /// Oort), otherwise the world it orbits, with axes in AU around it.
-    /// Absent when there are none.
+    /// Absent when there are none. `dust` (TX3): the system's meteoroid dust
+    /// `{grain_radius_m, beta, sources, profile, why, refs}`, `sources` each
+    /// `{name, kind, from_au, to_au, kg_s, why}` and `profile` each `{r_au,
+    /// kg_m2_s, speed_m_s, density_kg_m3, optical_depth, shares}` (mass
+    /// flux on a dead world's ground, encounter speed, then each source's
+    /// share); absent when nothing makes dust.
     SystemResolved {
         system: String,
         source: String,
@@ -5172,6 +5183,9 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(optional, type = "unknown[]")]
         clouds: Vec<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        dust: Option<serde_json::Value>,
         /// The system's frame in the galaxy: `{pole_l_deg, pole_b_deg,
         /// zero_l_deg, zero_b_deg, node_l_deg, to_galactic (3x3 rows),
         /// evidence ("drawn"), source, model}`.

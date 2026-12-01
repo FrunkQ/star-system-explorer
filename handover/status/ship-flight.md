@@ -15,7 +15,7 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV2 real ends | proposed | travel |
 | TV5 ships and their tracks on Chart 2D and Chart 3D (all three draw paths) | done 29 Nov, same log | "Show ships flying on the chart" |
 | TV6 the Flight HUD layer | proposed | chart room |
-| TV10 the itinerary, flying on the clock | proposed | travel |
+| TV10 the itinerary, flying on the clock | screen side in review 1 Dec, `packages/TV10.md` (Fly commits, the clock carries the ship, Skip to arrival, Delay, Change course parked, Cancel by stage with risk, GM Put back, stops list); kernel ops `commit_flight`, `flight_now`, `change_flight` with the kernel thread | "Build the flight computer screens" (shell), "Build flight planning in the kernel" (kernel) |
 | TV7 flight formulas as named Equations (RK3's travel share) | proposed; core lane if outputs move | kernel |
 | TV4 flight marks into `happenings` (needs TP6); TV8 programs that travel (J6 part 2); TV9 ship-roles pack | proposed; wait on TP6, CM3, CM5, CM6 | kernel, pack thread |
 | TV11 Wireframe; TV12 ships in True; TV13 the flight film | proposed; TV13 needs a mock-up accepted first | renderer, landing, Run desk |
@@ -27,3 +27,5 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | RS3b the Sol today pack's 79 placeholder stretches given elements or drawn as a stated join (note section 10B) | proposed | spaceflight pack thread |
 
 1 Dec 2026: Alex on the flight film and HUD mock-up, 19:17: "Looks good... It's coming together", and 19:19: "Push to be created. Once done", read by the coordinator as build once the end-to-end design (section 8D) is on main, which it is (PR 887). Build order for one flight end to end: TV2, TV10; TV14; TV15 (then TV19, TV16); TV20; TV7 then TV6; TV11 or TV12, then TV13. Builder threads are named by the coordinator.
+
+1 Dec 22:38, Alex: question 24 yes, as one shared place-picker component, also used for the GM's move of a construct anywhere. The picture inside a giant on a dive waits on track FH (From here: FH1 to FH3, FH8, FH9), which has no builder; the dive's course and figures do not wait.

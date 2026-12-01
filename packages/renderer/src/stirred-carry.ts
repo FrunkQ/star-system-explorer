@@ -68,6 +68,15 @@ export interface CarryTable {
   cores: CarryCore[];
   /** Per eddy, in `eddies`' order, the cores that hold it back and how fully (kernel `EddyHold`). */
   eddy_holds: { core: number; hold: number }[][];
+  /**
+   * JB3: how far back the picture follows cloud, days (kernel `stir_horizon_days`), the ages it reads along that one
+   * path with each one's share of the cloud on show, and the share older than the horizon, read from the mixed face.
+   * Absent on tables from before JB3: the picture then reads its two generations.
+   */
+  stir_horizon_days?: number;
+  read_ages_days?: number[];
+  read_weights?: number[];
+  old_weight?: number;
 }
 
 /** One jet core (kernel `JetCore`): where the eastward wind turns with latitude, and its taper's width. */
@@ -631,18 +640,35 @@ export function patchPlace(a: number, lat: number, lon: number, half_km: number,
 }
 
 /**
- * Where the picture reads today's face for a place's two generations, the GPU's way: fixed steps, back to the younger
- * generation and on from there to the older (as the kernel's patch does), each then moved to where it is read.
- * Returns [lat, lon] of each, degrees, and the generations' weights.
+ * The ages the picture reads a place's cloud at, youngest first, each with its share of the cloud on show, and the
+ * share older than them all (read from the mixed face): the kernel's K read ages along one path to the stir horizon
+ * (JB3), or, on a table from before it, the two generations with no old share.
  */
-export function sourcePlaces(c: Carrier, lat: number, lon: number): { places: [[number, number], [number, number]]; weights: [number, number]; ages: [number, number] } {
-  const t = c.t;
+export function readsOf(t: CarryTable, lat: number): { ages: number[]; weights: number[]; old: number } {
+  if (t.stir_horizon_days !== undefined && t.read_ages_days?.length && t.read_weights?.length === t.read_ages_days.length)
+    return { ages: t.read_ages_days, weights: t.read_weights, old: t.old_weight ?? 0 };
   const g = generations(t, lat);
-  const p1 = c.back(unit(lat, lon), t.day, g[0][0]);
-  const p2 = c.back(p1, t.day - g[0][0], g[1][0] - g[0][0]);
-  return {
-    places: [latLon(c.readPlace(p1, t.day, g[0][0])), latLon(c.readPlace(p2, t.day, g[1][0]))],
-    weights: [g[0][1], g[1][1]],
-    ages: [g[0][0], g[1][0]],
-  };
+  return { ages: [g[0][0], g[1][0]], weights: [g[0][1], g[1][1]], old: 0 };
+}
+
+/**
+ * Where the picture reads today's face for a place's cloud at each of its read ages, the GPU's way: fixed steps (the
+ * step of the place it sets out from) along one path back through every age in turn, each place then moved to where
+ * it is read.
+ * Returns [lat, lon] of each, degrees, with the ages and their weights.
+ */
+export function sourcePlaces(c: Carrier, lat: number, lon: number): { places: [number, number][]; weights: number[]; ages: number[]; old: number } {
+  const t = c.t;
+  const r = readsOf(t, lat);
+  const places: [number, number][] = [];
+  let p = unit(lat, lon);
+  // Every leg in the step of the place the path set out from.
+  const dt = c.dtAt(p);
+  let was = 0;
+  for (const age of r.ages) {
+    p = c.back(p, t.day - was, age - was, dt);
+    places.push(latLon(c.readPlace(p, t.day, age)));
+    was = age;
+  }
+  return { places, weights: r.weights, ages: r.ages, old: r.old };
 }

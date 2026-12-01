@@ -266,6 +266,9 @@ pub struct Settings {
     pub comet: CometSettings,
     pub rings: RingSettings,
     pub recipes: Vec<Recipe>,
+    /// TX3: the system's dust (dust.rs). A stack without it makes no dust fact.
+    #[serde(default)]
+    pub dust: Option<crate::dust::DustSettings>,
 }
 
 impl Settings {
@@ -306,6 +309,14 @@ impl Settings {
                 .and_then(|d| d.get("v"))
                 .and_then(|v| v.as_f64())
                 .ok_or_else(|| format!("the sheet has no density for {id}"))?;
+        }
+        if let Some(d) = out.dust.as_mut() {
+            d.grain_density_kg_m3 = sheet
+                .row("mixtures", "interplanetary-dust")
+                .and_then(|r| r.get("density"))
+                .and_then(|d| d.get("v"))
+                .and_then(|v| v.as_f64())
+                .ok_or("the sheet has no density for interplanetary-dust")?;
         }
         let held = |id: &str, key: &str| {
             sheet

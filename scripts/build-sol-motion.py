@@ -250,7 +250,8 @@ def check():
         return 1
     for n in names:
         t = json.load(open(os.path.join(OUT, n)))
-        if t.get("format") == "sse.earth-orientation/1":
+        # Which way worlds face (earth-orientation, the rotation elements): read and checked by sse-time's tests.
+        if t.get("format") in ("sse.earth-orientation/1", "sse.spin-elements/1"):
             continue
         width = 3 if t["form"] == "xyz" else 6
         ok = t["format"] == "sse.series/1" and len(t["vars"]) == 3 and t["id"] + ".json" == n
