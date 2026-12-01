@@ -219,7 +219,11 @@ impl Model {
         c: &Causes,
     ) -> Result<BTreeMap<String, Value>, String> {
         let s = &self.settings;
-        let flux_e = lum_w / (4.0 * m::PI * (c.a_au * AU) * (c.a_au * AU)) / I_EARTH;
+        // The star's light at the orbit, through the light door (LD1), in Earth's.
+        let flux_e = sse_light_door::Door::open().whole_w_m2(
+            &[sse_light_door::Source::new(lum_w, c.a_au * AU)],
+            &sse_light_door::inverse_square,
+        ) / I_EARTH;
         let r_re = self.radius_re(c, flux_e, sys.age_gyr);
         let mass = c.mass_me * M_EARTH;
         let radius = r_re * R_EARTH;

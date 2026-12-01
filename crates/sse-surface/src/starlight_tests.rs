@@ -214,3 +214,24 @@ fn a_world_reads_its_own_measured_albedo() {
         "{assumed:?}"
     );
 }
+
+/// LD1: the light door's written-out law and the shipped block in force
+/// agree to the last bit, so readers with no physics in force (ships) and
+/// readers with it (the climate) see the same light.
+#[test]
+fn the_door_law_is_the_shipped_block_to_the_last_bit() {
+    sse_physics::with(&physics(), sse_core::constants::Constants::REAL, || {
+        let l_sun = sse_physics::constant("L_sun").unwrap();
+        for (l, d) in [
+            (l_sun, sse_core::sheet::AU),
+            (l_sun * 0.0015, 23.0 * sse_core::sheet::AU),
+            (l_sun * 1.519, 0.0123 * sse_core::sheet::AU),
+            (3.3e33, 7.7e17),
+            (1e20, 1e3),
+        ] {
+            let block = crate::starlight::law_in_force(l, d).unwrap();
+            let inline = sse_light_door::inverse_square(l, d).unwrap();
+            assert_eq!(block.to_bits(), inline.to_bits(), "{l} {d}");
+        }
+    });
+}

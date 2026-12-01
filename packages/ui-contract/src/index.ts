@@ -36,6 +36,10 @@ export { describeFact, wordsFor, fact, subjectName, parentOf, sentence, checkPla
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
 export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
+export { layeringOf } from "./pack-layering.ts";
+export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
+export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from "./pack-needs.ts";
+export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";
 export { observeOf, checkSetup, playerDataPack, setupChanges, applySetup, enterFacts, ladderOf, PLAYER_DATA_PACK, DEFAULT_LADDER } from "./data-views.ts";
 export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredFacts } from "./data-views.ts";
 export { showReference } from "./reference.ts";
@@ -43,6 +47,7 @@ export * from "./matter.ts";
 export * from "./place.ts";
 export * from "./view-controls.ts";
 export * from "./composite.ts";
+export * from "./view-lens.ts";
 export * from "./picture-clock.ts";
 export * from "./clock.ts";
 export * from "./settle.ts";
@@ -70,6 +75,9 @@ export type { Hub, Wire, Manifest, Shown, LogEntry, HostState, ReplicaStatus, Pl
 export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, back, rejoin, hold, release, holdAll, releaseAll, screenHello, moveScreen, swapScreens, redirect, setSignal, resolve, signalOf, cardWords, boardWire, HOLD_KINDS, holdKind, holdText, holdGround, withGround, withWords, holdGroundFrom, holdCardFrom, steerOf, setSteer, drive, driveTo } from "./board.ts";
 export { BOOKMARK_SCHEMA, addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark } from "./bookmark.ts";
 export type { Bookmark, Whereabouts } from "./bookmark.ts";
+// Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
+export { GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
+export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, checkPose, fovToFit, globeOfPose, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, Vec3 } from "./pose.ts";
 export { GROUND_TURN_MS, campaignGrounds, outsideGround, groundCandidates, pickGround, groundTurns } from "./grounds.ts";
@@ -90,7 +98,7 @@ export { LENS_SCHEMA, LAYERS, TOOLS, SHIPPED_LENSES, HONESTY_MARKS, playerLenses
 export type { Lens, LensCard, LayerId, ToolId, Density, LensPackMeta } from "./lens.ts";
 export { SOUND_SCENE_SCHEMA, SOUND_RECIPE_SCHEMA, SOUND_LABELS, SOUND_LAYERS, NODE_TYPES, hash32, draw, intoOctave, settle, dialled, bandFor, orbitScene, voicesFromSystem, voicesFromPlayers, score, scoreHash, checkRecipe, defaultSound, readSound, voiceLimit } from "./sound.ts";
 export type { SoundLabel, SoundLayer, SoundTier, SoundSource, ScoreNote, SoundScene, Voice, NodeType, RecipeNode, SoundRecipe, SoundSettings } from "./sound.ts";
-export { LIGHT_SCHEMA, BANDS, LINES, HONESTY_WORDS, SYMBOLS, DRAPER_K, planck, thermalColour, checkLightRecipe, paint, describeLight, litFromSystem, litFromPlayers, teffFromSpectral, readLight, recipeBand, bandChoices, paintedBands, lightForBand, linearSrgb, xyz, cmf, bandRadiance } from "./light.ts";
+export { LIGHT_SCHEMA, BANDS, LINES, HONESTY_WORDS, SYMBOLS, DRAPER_K, planck, thermalColour, checkLightRecipe, paint, describeLight, litFromSystem, litFromPlayers, teffFromSpectral, linearSrgb, xyz, cmf, bandRadiance } from "./light.ts";
 export type { BandRecipe, Honesty, LightDescription, LitBody } from "./light.ts";
 export { indexOf, nodeAt, channelOf, sampleTable, texelOf, rgbaOf } from "./table.ts";
 export type { Table, TableAxis, TableChannel, TableSampling, Spacing } from "./table.ts";
@@ -253,3 +261,5 @@ export type { GrammarPart } from "./grammar.ts";
 export { CONTENTS, bundlePack, heldFiles, namedFiles, safePackPath, type Bundled } from "./pack-bundle.ts";
 export { clips, eraOf, flownBy, PART_USES, paletteByEra, paletteByUse, partWarnings, shapeArea, shapeVolume, stretchPart } from "./parts.ts";
 export type { ConnectionPoint, Era, FigureMark, BrokerRules, Fitting, KindMass, StructureRule, Line as PartLine, PartsPalette, Part, PartFigure, PartKind, PartScale, PartShape, PointPlace, PortSize, ShapeRule } from "./parts.ts";
+export { headingDeg, logsAlive, shipsFrom, splitAtNow, trackCovers, tracksWanted } from "./ships.ts";
+export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, TrackPoint, TrackRun, V3 as ShipV3 } from "./ships.ts";

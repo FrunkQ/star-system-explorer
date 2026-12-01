@@ -37,6 +37,7 @@
   import { KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
+  import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import type { KernelRing } from "../../../renderer/src/index.ts";
@@ -192,6 +193,14 @@
     }),
   );
   const pos = (s: SceneSubject): [number, number] => polar(cx, cy, rr(aOf(s)), s.orbit!.phase_deg);
+  // Ships (TV5), as the shell reads them for this system at the date shown; placed by the same log-radial scale as the
+  // worlds: the distance from the star on the chart's scale, at the angle round it the kernel gives.
+  const shipsHere = $derived(frame ? null : (ctx.ships?.() ?? null));
+  const shipProject = (p: [number, number, number]): [number, number] | null => {
+    const au = Math.hypot(p[0], p[1]) / KM_PER_AU / 1000;
+    if (!Number.isFinite(au)) return null;
+    return polar(cx, cy, rr(au), (Math.atan2(p[1], p[0]) * 180) / Math.PI);
+  };
   let svgEl: SVGSVGElement | undefined = $state();
 
   // Rounded to three figures in the frame's own unit (AU for planets, km for moons), held in AU.
@@ -821,7 +830,7 @@
 <div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined}>
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} {starColour} {trueNote} star={liveStar} {band} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} {starColour} {trueNote} star={liveStar} {band} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
@@ -958,6 +967,10 @@
         <!-- Range rings (RK12), under the HUD like the grid: round each weapon's holder, bent by the chart's scale. -->
         {#if hudShows(shownView.hud, "range") && rangeSets.length}
           {#each rangeSets as r (r.holder + r.label)}<RangeRings rings={r.rings} centre_m={r.centre_m} project={rangeProject} label={r.label} />{/each}
+        {/if}
+        <!-- Ships and their tracks (TV5): in the star's frame only; a planet's frame is too small a place to show them. -->
+        {#if shipsHere}
+          <ShipsLayer now={shipsHere.now} tracks={shipsHere.tracks} at_s={shipsHere.at_s} project={shipProject} selection={ctx.workspace.selection} onselect={(c) => ctx.workspace.select(c)} showTracks={on("orbits")} names={on("labels")} />
         {/if}
         <g class="names">
           {#each all as s (s.address)}

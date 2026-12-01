@@ -59,6 +59,19 @@ pub struct TimeSettings {
     /// BX2: a black hole's kick is the spread times this mass (solar) over its own.
     #[serde(default = "kick_reference")]
     pub kick_reference_msun: f64,
+    /// B3a: white dwarf surfaces (`white_dwarf.rs`); the shipped values are
+    /// the default, so a stack without them reads the same.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::white_dwarf::WhiteDwarfSettings::is_default"
+    )]
+    pub white_dwarf: crate::white_dwarf::WhiteDwarfSettings,
+    /// B3c: neutron stars (`neutron_star.rs`), the same way.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::neutron_star::NeutronStarSettings::is_default"
+    )]
+    pub neutron_star: crate::neutron_star::NeutronStarSettings,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
 }

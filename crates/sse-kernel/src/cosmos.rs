@@ -990,6 +990,183 @@ pub(crate) fn halo_cell(a: CellAsk) -> Result<serde_json::Value, Response> {
     }))
 }
 
+/// TF3's ask: one halo cell's galaxies and a window (universe time, Myr).
+pub(crate) struct CellEventsAsk<'a> {
+    pub seed: &'a Seed,
+    pub root: &'a Address,
+    pub home: Option<&'a str>,
+    pub cell: [i64; 3],
+    pub from_myr: f64,
+    pub to_myr: f64,
+    pub min_mass: f64,
+    pub galaxies: usize,
+    pub limit: u64,
+    pub kinds: Vec<sse_cosmos::events::Kind>,
+}
+
+/// TF3: the supernovae, kilonovae and gamma-ray bursts of one halo cell's
+/// galaxies over a window, each galaxy from its own one-zone history
+/// (`sse_cosmos::galaxy_events`). The home galaxy is named but left to
+/// `read_galaxy_events`, which draws its events in place. A burst is a burst
+/// toward home only when home lies inside one of its jets.
+pub(crate) fn cell_events(a: CellEventsAsk) -> Result<serde_json::Value, Response> {
+    use sse_cosmos::events::Kind;
+    use sse_cosmos::galaxy_events as ge;
+    if !(a.from_myr.is_finite()
+        && a.to_myr.is_finite()
+        && a.from_myr < a.to_myr
+        && a.from_myr >= 0.0)
+    {
+        return Err(err(
+            "bad_request",
+            "the window must run forwards from the origin",
+        ));
+    }
+    if !(a.min_mass >= 1.0e8 && a.min_mass < 1.0e16) {
+        return Err(err("bad_request", "min_mass_msun must be 1e8 to 1e16"));
+    }
+    if a.galaxies == 0 || a.galaxies > 1000 {
+        return Err(err("bad_request", "galaxies must be 1 to 1000"));
+    }
+    let cp = settings()?;
+    let c = cosmology(&cp.params);
+    let w = web(&c, &cp, a.seed, a.root)?;
+    let hs = Haloes {
+        cosmo: &c,
+        web: &w,
+        params: cp.haloes.clone(),
+        seed: *a.seed,
+        universe: a.root.clone(),
+    };
+    let home = home_of(&hs, &cp, a.home)?;
+    let mut cache = sse_cosmos::web::Cache::default();
+    let home_at = hs.place(&mut cache, &home.halo, 1.0).position;
+    let cell = halo_cell_kept(&hs, &cp.galaxy, a.cell);
+    let mut list: Vec<&sse_cosmos::haloes::Halo> = cell
+        .haloes
+        .iter()
+        .filter(|h| h.mass >= a.min_mass)
+        .collect();
+    list.sort_by(|x, y| {
+        y.mass
+            .total_cmp(&x.mass)
+            .then_with(|| x.address.cmp(&y.address))
+    });
+    list.truncate(a.galaxies);
+    let blocks = ge::Blocks {
+        rings: &cp.rings,
+        envelope: &cp.envelope,
+        events: &cp.events,
+    };
+    let name = |k: Kind| match k {
+        Kind::NeutronStarMerger => "kilonova".to_string(),
+        k => crate::adopt::json_name(&k),
+    };
+    let span = a.to_myr - a.from_myr;
+    let mut rows = vec![];
+    let mut grown = vec![];
+    let mut total = 0.0;
+    for h in &list {
+        let g = galaxy_kept(&hs, &cp.galaxy, h);
+        let at = hs.place(&mut cache, h, 1.0).position;
+        let is_home = h.address == home.halo.address;
+        let e = ge::expected(&g, &blocks, a.from_myr, a.to_myr);
+        let mut ex = serde_json::Map::new();
+        let mut rate = serde_json::Map::new();
+        for k in &a.kinds {
+            ex.insert(name(*k), serde_json::json!(e.of(*k)));
+            rate.insert(name(*k), serde_json::json!(e.of(*k) / span));
+            if !is_home {
+                total += e.of(*k);
+            }
+        }
+        rows.push(serde_json::json!({
+            "address": h.address,
+            "key": h.address.rsplit_once("/halo:").map_or(h.address.as_str(), |x| x.1).to_string(),
+            "position_mpc": at,
+            "home": is_home,
+            "morphology": g.morphology,
+            "disc_kpc": g.now.disc_kpc,
+            "expected": ex,
+            "rate_per_myr": rate,
+        }));
+        grown.push((h, g, at, is_home));
+    }
+    let mut out = serde_json::json!({
+        "cell": a.cell,
+        "from_myr": a.from_myr,
+        "to_myr": a.to_myr,
+        "now_myr": c.age_gyr() * 1000.0,
+        "home_position_mpc": home_at,
+        "galaxies": rows,
+        "expected_total": total,
+        "kinds": a.kinds.iter().map(|k| name(*k)).collect::<Vec<_>>(),
+        "model": [
+            "each galaxy's rates from its own history curves with the home galaxy's blocks: core collapse cc_per_mass times the star formation rate; type Ia ia_per_mass through the rings' 1/t delay-time weights; kilonovae nsm_per_ia per type Ia; long bursts grb_per_msun per solar mass formed, cut at high metallicity, divided by the beaming fraction (TF1)",
+            "events drawn per galaxy, kind and 100 Myr root by one keyed count split in halves of time, so any window gives the same events; each root holds its middle's rate (fudge register TF-outer-root-rate)",
+            "a place in the galaxy's frame (kpc): an exponential disc of its scale length, the gas layer for core collapse and bursts, the thin disc for type Ia and kilonovae; a sphere for an elliptical or a dwarf",
+            "a burst shows as a burst only when home lies inside one of its two jets (jet axes point every way, in the web's frame); otherwise it shows as its core-collapse supernova; it reaches home after the light time over the comoving distance today",
+            "the home galaxy is named and its events left to read_galaxy_events",
+        ],
+    });
+    if total > a.limit as f64 {
+        out["too_many"] = serde_json::json!(true);
+        out["events"] = serde_json::json!([]);
+        return Ok(out);
+    }
+    out["too_many"] = serde_json::json!(false);
+    let stream = sse_core::draw::Stream::new("cosmos.events.outer.v1").expect("fixed stream name");
+    // Light's Myr per Mpc, from the event layer's own light speed.
+    let mpc_myr = 1.0e6 / sse_cosmos::events::C_PC_MYR;
+    let mut events = vec![];
+    for (h, g, at, is_home) in &grown {
+        if *is_home {
+            continue;
+        }
+        let addr: Address = h
+            .address
+            .parse()
+            .map_err(|e| err("bad_address", format!("{e:?}")))?;
+        let d = sse_core::Draws::new(*a.seed, addr, stream.clone());
+        let toward = [home_at[0] - at[0], home_at[1] - at[1], home_at[2] - at[2]];
+        let dist = sse_core::math::sqrt(
+            toward[0] * toward[0] + toward[1] * toward[1] + toward[2] * toward[2],
+        );
+        for ev in ge::events(g, &blocks, &d, &a.kinds, a.from_myr, a.to_myr) {
+            let aimed = ev
+                .jet_axis
+                .is_some_and(|x| ge::aimed_along(&cp.events, x, toward));
+            let shows = if ev.kind == Kind::GammaRayBurst && !aimed {
+                name(Kind::CoreCollapse)
+            } else {
+                name(ev.kind)
+            };
+            let mut row = serde_json::json!({
+                "galaxy": h.address,
+                "kind": name(ev.kind),
+                "id": ev.id,
+                "t_myr": ev.t_myr,
+                "offset_kpc": ev.offset_kpc,
+                "shows_as": shows,
+            });
+            if let Some(x) = ev.jet_axis {
+                row["jet_axis"] = serde_json::json!(x);
+            }
+            if aimed {
+                row["toward"] = serde_json::json!([{
+                    "system": "home",
+                    "distance_mpc": dist,
+                    "arrives_myr": ev.t_myr + dist * mpc_myr,
+                    "harmful": false,
+                }]);
+            }
+            events.push(row);
+        }
+    }
+    out["events"] = serde_json::json!(events);
+    Ok(out)
+}
+
 /// What `set_system_age` pins for a reconstructed origin (17.1).
 pub(crate) struct OriginAt {
     pub age_gyr: f64,

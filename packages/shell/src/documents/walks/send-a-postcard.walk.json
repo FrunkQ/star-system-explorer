@@ -1,0 +1,128 @@
+{
+  "schema": "sse.guide/1",
+  "id": "send-a-postcard",
+  "title": "Send a postcard",
+  "summary": "A world's portrait, sent as a link or a file that opens it live",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "pick",
+      "caption": "Pick a world on the chart. Earth will do.",
+      "target": {
+        "css": "[data-address$=\"sys:sol/body:2\"]"
+      },
+      "turn": "Your turn: press Earth.",
+      "done": {
+        "selected": true
+      }
+    },
+    {
+      "id": "open",
+      "caption": "Open it to look at it closely.",
+      "target": {
+        "css": ".rail [data-go=\"world\"]"
+      },
+      "turn": "Your turn: press Open Earth.",
+      "done": {
+        "scale": "world"
+      }
+    },
+    {
+      "id": "globe",
+      "caption": "The globe draws the world from its own air and ground.",
+      "target": {
+        "css": ".rail [data-go=\"body\"]"
+      },
+      "turn": "Your turn: press Globe.",
+      "done": {
+        "screen": "body"
+      }
+    },
+    {
+      "id": "light",
+      "caption": "Switch the Lens to infrared and the same world looks different.",
+      "target": {
+        "css": "[data-view-controls] [data-view-more]"
+      },
+      "needs": [
+        "globe-bands"
+      ],
+      "turn": "Your turn: open Show, where the Lens is.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "photo",
+      "caption": "Take its photograph. It is kept on this device.",
+      "target": {
+        "css": "[data-take-photo]"
+      },
+      "turn": "Your turn: press Take photograph.",
+      "done": {
+        "shows": "[data-keep-postcard], [data-kept-postcard], [data-photo-note]"
+      }
+    },
+    {
+      "id": "keep",
+      "caption": "Keep it as a postcard: the place, the camera and the date, fixed.",
+      "target": {
+        "css": "[data-keep-postcard]"
+      },
+      "turn": "Your turn: press Keep as postcard.",
+      "done": {
+        "shows": "[data-kept-postcard]"
+      }
+    },
+    {
+      "id": "wall",
+      "caption": "Postcards keeps them all, like a wall of cards.",
+      "target": {
+        "css": ".rail [data-go=\"postcards\"]"
+      },
+      "turn": "Your turn: open Postcards.",
+      "done": {
+        "screen": "postcards"
+      }
+    },
+    {
+      "id": "card",
+      "caption": "Your postcard is first on the wall. Open it to see its front and back.",
+      "target": {
+        "css": "[data-postcard-tile]"
+      },
+      "turn": "Your turn: press your postcard.",
+      "done": {
+        "shows": "[data-postcard-send]"
+      }
+    },
+    {
+      "id": "send",
+      "caption": "Send it: write on the back, then copy a link or save a file.",
+      "target": {
+        "css": "[data-postcard-send]"
+      },
+      "turn": "Your turn: press Send.",
+      "done": {
+        "shows": "[data-postcard-message-input]"
+      }
+    },
+    {
+      "id": "link",
+      "caption": "Whoever opens it sees the world drawn live, read only. A postcard that carries a whole world, as this one does, goes as a file.",
+      "target": {
+        "css": "[data-postcard-link]:not([disabled]), [data-postcard-file]"
+      },
+      "turn": "Your turn: copy the link, or save the file.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "Send the link however you like. Postcards of other views come later."
+}

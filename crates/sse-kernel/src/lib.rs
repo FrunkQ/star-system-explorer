@@ -42,6 +42,8 @@ mod fields;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod flying_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
@@ -132,6 +134,8 @@ mod tech_tests;
 mod territory;
 #[cfg(test)]
 mod territory_tests;
+#[cfg(test)]
+mod tf3_tests;
 mod tree;
 mod trust;
 #[cfg(test)]
@@ -179,6 +183,10 @@ struct Universe {
     /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
     /// reuse before computing. A cache only; dropped with the universe.
     orbits: adopt::OrbitCache,
+    /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
+    /// pack's recorded flights), and every log solved once per system. A
+    /// cache only; dropped with the universe; never hashed.
+    flights: flights::Drawn,
 }
 
 /// Event kind for a pack stack change in an open universe.
@@ -4187,6 +4195,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
                     orbits: vec![],
+                    flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
                 self.universe = Some(u);
@@ -4807,6 +4816,36 @@ impl Kernel {
                 seed,
                 limit,
             } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
+            Request::ReadNeutronStar {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                seed,
+            } => systems::read_neutron_star(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                seed,
+                self.time.as_ref(),
+            )?,
+            Request::ReadWhiteDwarf {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+            } => systems::read_white_dwarf(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+                self.time.as_ref(),
+            )?,
             Request::PairFlow {
                 node,
                 age_myr,
@@ -5825,6 +5864,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record,
                     orbits: vec![],
+                    flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {
                     root: root.to_string(),
@@ -7858,8 +7898,15 @@ impl Kernel {
                 reason,
                 at_s,
             } => {
+                let reg = self.observe.record.clone();
                 let u = self.universe()?;
                 let root = u.root.clone();
+                let writer = writer.unwrap_or_else(|| "gm".into());
+                // CM5: a burn that names its tanks is checked before anything is written.
+                let draws = match in_universe(&root, &construct) {
+                    Ok(c) => budgets::check_burn(u, &reg, &c, event.as_ref(), &writer)?,
+                    Err(_) => None,
+                };
                 let (event_id, seeded, notes) = flights::write(
                     &mut u.record,
                     flights::Write {
@@ -7870,15 +7917,21 @@ impl Kernel {
                         name,
                         about,
                         withdraw,
-                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        writer: writer.clone(),
                         reason,
                         at_s,
                     },
                 )?;
+                let (drawn, burn_event) = match &draws {
+                    Some(d) => budgets::take_burn(u, &reg, d, &writer)?,
+                    None => (vec![], None),
+                };
                 Response::FlightLogged {
                     event_id,
                     seeded,
                     notes,
+                    drawn,
+                    burn_event,
                     record_hash: record_hash(u),
                 }
             }
@@ -7943,6 +7996,113 @@ impl Kernel {
                     log: serde_json::to_value(&log).expect("plain"),
                     entries: es.iter().map(flights::entry_json).collect(),
                     at,
+                }
+            }
+            Request::SolveFlight {
+                piece,
+                accel_g,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved { pieces, notes }
+            }
+            Request::FlightTrack {
+                construct,
+                at_s,
+                from_s,
+                to_s,
+                all,
+                points,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let track = flights::track(
+                    u,
+                    &construct,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    flights::TrackAsk {
+                        at_s,
+                        from_s,
+                        to_s,
+                        all: all.unwrap_or(false),
+                        points: points.unwrap_or(48),
+                    },
+                )?;
+                Response::FlightTrackIs { track }
+            }
+            Request::ShipsAt {
+                at_s,
+                audience,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                // What the audience's scene of the system shows (players see only constructs they have been shown).
+                let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
+                    (None | Some("gm"), _) => None,
+                    (Some(a), Some(sys)) => {
+                        match self.scene_op(a.into(), sys.into(), None, at_s, None)? {
+                            Response::Scene { scene, .. } => Some(
+                                scene["subjects"]
+                                    .as_array()
+                                    .map(|v| {
+                                        v.iter()
+                                            .filter_map(|x| {
+                                                x["address"].as_str().map(str::to_string)
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
+                            ),
+                            other => return Err(other),
+                        }
+                    }
+                    (Some(_), None) => Some(vec![]),
+                };
+                let u = self.universe()?;
+                let (ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    at_s,
+                    shown.as_deref(),
+                );
+                Response::ShipsAre {
+                    at_s,
+                    ships,
+                    elsewhere,
+                    gathered,
+                    held_elsewhere,
+                    notes,
+                }
+            }
+            Request::HoldFlights {
+                source,
+                system,
+                logs,
+                public,
+            } => {
+                let u = self.universe()?;
+                let (held, skipped) =
+                    u.flights
+                        .hold(&source, system.as_deref(), &logs, public.unwrap_or(true));
+                Response::FlightsHeld {
+                    source,
+                    held,
+                    skipped,
                 }
             }
             Request::OrbitStability {
@@ -8559,6 +8719,59 @@ impl Kernel {
                     limit: limit.unwrap_or(300) as usize,
                 })?;
                 Response::HaloCelled { cell }
+            }
+            Request::ReadCellEvents {
+                cell,
+                from_myr,
+                to_myr,
+                min_mass_msun,
+                galaxies,
+                limit,
+                kinds,
+            } => {
+                use sse_cosmos::events::Kind;
+                const KINDS: [(&str, Kind); 4] = [
+                    ("core_collapse", Kind::CoreCollapse),
+                    ("type_ia", Kind::TypeIa),
+                    ("kilonova", Kind::NeutronStarMerger),
+                    ("gamma_ray_burst", Kind::GammaRayBurst),
+                ];
+                let kinds = match kinds {
+                    None => KINDS.iter().map(|k| k.1).collect(),
+                    Some(ks) => {
+                        let mut out = vec![];
+                        for k in ks {
+                            match KINDS.iter().find(|x| x.0 == k) {
+                                Some(x) if !out.contains(&x.1) => out.push(x.1),
+                                Some(_) => {}
+                                None => {
+                                    return Err(err(
+                                        "bad_request",
+                                        format!(
+                                            "unknown event kind {k}; kinds are core_collapse, type_ia, kilonova, gamma_ray_burst"
+                                        ),
+                                    ))
+                                }
+                            }
+                        }
+                        out
+                    }
+                };
+                let u = self.universe()?;
+                let home = u.home();
+                let events = cosmos::cell_events(cosmos::CellEventsAsk {
+                    seed: &u.seed,
+                    root: &u.root,
+                    home: home.as_deref(),
+                    cell: cell.unwrap_or([0, 0, 0]),
+                    from_myr,
+                    to_myr,
+                    min_mass: min_mass_msun.unwrap_or(1.0e10),
+                    galaxies: galaxies.unwrap_or(300) as usize,
+                    limit: limit.unwrap_or(20_000).min(200_000),
+                    kinds,
+                })?;
+                Response::CellEventsRead { events }
             }
             Request::MatterBudget { cell } => {
                 let u = self.universe()?;

@@ -3,7 +3,7 @@
   // of a postcard (left the caption and why it looks like this; right where, when, how, who, the message and what it
   // travels with; foot Go there, Send, Save picture). Presentation only.
   import { untrack } from "svelte";
-  import { COMPOSITE, COMPOSITE_WORD, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, stampOf, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
   import Send from "./Send.svelte";
@@ -96,8 +96,13 @@
   // In this system, a date on its calendar; from elsewhere, the universe's own clock (its calendar is not ours).
   const when = $derived(b.scope === scene.system ? dateWords(b.at_yr, calendar, true) : `${formatYears(b.at_yr)} on its system's clock`);
   const view = $derived(b.view);
+  // The lens by name where its band has several (LN1): "Infrared band (Thermal infrared)".
+  const lensNamed = (v: ViewChoice | undefined) => {
+    const l = chosenLens(v);
+    return l.id === "symbols" || l.id === "eye" || choiceBand(v) === COMPOSITE || l.name === VIEW_BAND_WORDS[choiceBand(v) as ViewBand] ? "" : ` (${l.name})`;
+  };
   const how = $derived.by(() => {
-    const parts = [view ? VIEW_STYLE_WORDS[view.style] : null, `${view?.band === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[view?.band ?? "visible"]} band`, `${SCALE_WORDS[view?.scale ?? "readable"]} scale`, b.pose ? `${sayNumber(b.pose.fov_deg, 2)}° across` : null].filter(Boolean);
+    const parts = [view ? VIEW_STYLE_WORDS[view.style] : null, `${choiceBand(view) === COMPOSITE ? COMPOSITE_WORD : VIEW_BAND_WORDS[choiceBand(view) as ViewBand]} band${lensNamed(view)}`, `${SCALE_WORDS[view?.scale ?? "readable"]} scale`, b.pose ? `${sayNumber(b.pose.fov_deg, 2)}° across` : null].filter(Boolean);
     return parts.join(", ");
   });
   const exposure = $derived(b.pose?.exposure.mode === "eye" ? "As an eye would see it." : b.pose ? "A long exposure: to the eye the night side would be darker." : null);

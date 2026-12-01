@@ -11,6 +11,8 @@ pub mod belts;
 pub mod binary;
 pub mod chem;
 pub mod common;
+#[cfg(test)]
+mod compiled_tests;
 pub mod convection;
 pub mod extinction;
 pub mod field;
@@ -29,6 +31,7 @@ pub mod orbit;
 pub mod planet;
 pub mod reach;
 pub mod redox;
+pub mod remnant;
 pub mod shield;
 pub mod star;
 #[cfg(test)]
@@ -533,6 +536,30 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("nova.peak_luminosity", "light a nova gives off at its peak"),
     ("nova.kept_share", "share of the gas a white dwarf is given that it keeps"),
     ("nova.regime", "how a white dwarf burns the gas it is given: 0 novae, 1 steady, 2 with a wind"),
+    ("remnant.hydrogen_layer_mass", "mass of the hydrogen a white dwarf keeps on top of its helium"),
+    ("remnant.settling_time", "time an element takes to sink out of a white dwarf's outer mixed layer"),
+    ("remnant.mixed_mass", "mass of a white dwarf's outer mixed layer (its convection zone, or the layer above where the light leaves)"),
+    ("atmosphere.mean_opacity", "mean opacity of the gas where a star's light leaves"),
+    ("atmosphere.particle_mass", "mean mass of one particle of a gas"),
+    ("atmosphere.photosphere_pressure", "pressure where a star's light leaves (optical depth two thirds)"),
+    ("atmosphere.photosphere_density", "density where a star's light leaves (optical depth two thirds)"),
+    ("atmosphere.trace_mass_fraction", "share by mass of one element in the surface layer"),
+    ("atmosphere.carbon_to_helium", "carbon atoms per helium atom at the surface"),
+    ("debris.belt_mass", "mass of an asteroid belt that feeds a white dwarf"),
+    ("debris.time_since_onset", "time since a belt began to be scattered onto its star"),
+    ("debris.accretion_rate", "mass of rubble reaching a white dwarf each second"),
+    ("debris.element_accretion_rate", "mass of one element reaching a white dwarf each second"),
+    ("body.moment_of_inertia", "a body's resistance to changes in its spin"),
+    ("remnant.compactness", "GM/(Rc²): how close a body is to being a black hole"),
+    ("remnant.birth_period", "a neutron star's spin period at birth"),
+    ("remnant.surface_field", "a neutron star's magnetic field at its magnetic equator"),
+    ("remnant.age", "time since a remnant was born"),
+    ("remnant.spin_period", "a neutron star's spin period"),
+    ("remnant.period_derivative", "how fast a pulsar's period grows, seconds per second"),
+    ("remnant.spin_down_power", "spin energy a pulsar loses each second"),
+    ("remnant.characteristic_age", "a pulsar's age read off its period and its slowing, P over 2 Pdot"),
+    ("remnant.light_cylinder", "distance from a spinning star at which co-rotation would need the speed of light"),
+    ("remnant.death_margin", "how far a neutron star is above the radio pulsar death line (1 on it)"),
     ("binary.total_mass", "both bodies' mass together"),
     ("binary.kick_velocity", "one component of a newborn remnant's kick speed"),
     ("orbit.distance", "distance between two orbiting bodies at one moment"),

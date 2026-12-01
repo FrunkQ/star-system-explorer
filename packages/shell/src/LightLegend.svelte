@@ -1,41 +1,16 @@
 <!--
-  The Light control (nebulae-and-light design 2.2, O1 UI side): which band
-  recipe paints the marks. The band itself is chosen once, in the view
-  controls' Band (one set of controls, Alex 23 Nov); this panel lists the ways
-  of painting that band (in Visible: the chart's own colours, the eye, a
-  camera, the narrowband palettes). Without a Band beside it, every band. "Chart colours" leaves the symbology alone; every
-  other recipe colours each body by its light and always shows a legend chip
-  that says what the colours mean and how honest they are. The choice stays
-  on this device and never reaches the session, so the state hash cannot
-  change. Until the kernel publishes light facts, the light is stubbed from
-  scene facts, and the panel says so body by body.
+  What a lens's colours mean (one lens design, LN1). The lens itself is chosen in one place, the Lens control in the view
+  controls (it replaced the Band switch and the Light control, 30 Nov 2026); this chip only explains it where a lens
+  paints the chart's marks: how honest the colours are, what each colour stands for, and, body by body, where each
+  body's light comes from. Until the kernel publishes light facts, the light is stubbed from scene facts, and the panel
+  says so. Nothing here is a choice, so nothing here is kept.
 -->
 <script lang="ts">
-  import { untrack } from "svelte";
-  import { VIEW_BAND_WORDS, HONESTY_WORDS, SYMBOLS, bandChoices, readLight, type ViewBand, type BandRecipe, type LightDescription } from "../../ui-contract/src/index.ts";
+  import { HONESTY_WORDS, lensRecipe, type ViewLens, type LightDescription } from "../../ui-contract/src/index.ts";
 
-  let { recipes, lights, missing, names, band, value = $bindable(SYMBOLS), key = "light" }: { recipes: readonly BandRecipe[]; lights: readonly LightDescription[]; missing: readonly string[]; names: ReadonlyMap<string, string>; band?: ViewBand; value?: string; key?: string } = $props();
+  let { lens, lights, missing, names }: { lens: ViewLens; lights: readonly LightDescription[]; missing: readonly string[]; names: ReadonlyMap<string, string> } = $props();
 
-  const store = $derived(`sse4.${key}`);
-  untrack(() => {
-    try {
-      value = readLight(localStorage.getItem(`sse4.${key}`), recipes.map((r) => r.id));
-    } catch {
-      /* private window: the default stands */
-    }
-  });
-  $effect(() => {
-    const v = JSON.stringify({ recipe: value });
-    try {
-      localStorage.setItem(store, v);
-    } catch {
-      /* settings last for this page only */
-    }
-  });
-
-  const recipe = $derived(recipes.find((r) => r.id === value) ?? null);
-  // With no Band beside it (the players' screen has no view controls yet) the panel offers every band.
-  const here = $derived(band ? bandChoices(recipes, band) : [SYMBOLS, ...recipes.map((r) => r.id)]);
+  const recipe = $derived(lensRecipe(lens));
   const stubbed = $derived(lights.filter((l) => l.stubbed));
   let open = $state(false);
   let why = $state<string | null>(null);
@@ -52,11 +27,6 @@
     open = false;
     toggle?.focus();
   }
-  const groups: [string, (r: BandRecipe) => boolean][] = [
-    ["Seen as light", (r) => r.mode === "eye" || r.mode === "camera"],
-    ["Astro palettes", (r) => r.mode === "composite"],
-    ["One band", (r) => r.mode === "single"],
-  ];
 </script>
 
 <svelte:window
@@ -64,30 +34,18 @@
   onpointerdown={(e) => open && !root?.contains(e.target as Node) && (open = false)}
   onresize={() => open && place()} />
 
-<span class="light" bind:this={root} data-light={value} data-honesty={recipe?.honesty ?? "symbols"} data-stubbed={recipe ? stubbed.length : 0}>
-  <button type="button" class="toggle" bind:this={toggle} aria-expanded={open} aria-controls="{id}-panel" onclick={() => (place(), (open = !open))} title="How the marks are painted in this band (choose the band in the view controls)">
+{#if recipe}
+<span class="light" bind:this={root} data-light={lens.id} data-honesty={recipe.honesty} data-stubbed={stubbed.length}>
+  <button type="button" class="toggle" bind:this={toggle} aria-expanded={open} aria-controls="{id}-panel" onclick={() => (place(), (open = !open))} title="What the colours mean (choose the lens in the view controls)">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></svg>
-    Light: {recipe?.name ?? "chart colours"}
+    Colours: {lens.name}
   </button>
-  {#if recipe}
-    <span class="chip" data-legend-chip title={recipe.legend}>
-      {HONESTY_WORDS[recipe.honesty]}{#if stubbed.length}<span class="stub">&nbsp;· stubbed spectra</span>{/if}
-    </span>
-  {/if}
+  <span class="chip" data-legend-chip title={recipe.legend}>
+    {HONESTY_WORDS[recipe.honesty]}{#if stubbed.length}<span class="stub">&nbsp;· stubbed spectra</span>{/if}
+  </span>
   {#if open}
-    <div class="panel" id="{id}-panel" role="group" aria-label="Light" style:bottom="{bottom}px">
-      <div class="phead"><span class="k">Light</span><button type="button" class="pclose" aria-label="Close light" data-panel-close onclick={close}>×</button></div>
-      <fieldset>
-        <legend>{band ? `${VIEW_BAND_WORDS[band]} marks show` : "Marks show"}</legend>
-        {#if here.includes(SYMBOLS)}<label class="check"><input type="radio" name="{id}-r" value={SYMBOLS} bind:group={value} /> Chart colours (the symbology)</label>{/if}
-        {#each groups.filter(([, f]) => recipes.some((r) => f(r) && here.includes(r.id))) as [g, f] (g)}
-          <div class="k">{g}</div>
-          {#each recipes.filter((r) => f(r) && here.includes(r.id)) as r (r.id)}
-            <label class="check"><input type="radio" name="{id}-r" value={r.id} bind:group={value} /> {r.name} <span class="tag">{HONESTY_WORDS[r.honesty]}</span></label>
-          {/each}
-        {/each}
-      </fieldset>
-      {#if recipe}
+    <div class="panel" id="{id}-panel" role="group" aria-label="What the colours mean" style:bottom="{bottom}px">
+      <div class="phead"><span class="k">{lens.name}</span><button type="button" class="pclose" aria-label="Close" data-panel-close onclick={close}>×</button></div>
         <div class="legend" aria-label="What the colours mean">
           <div class="k">What the colours mean</div>
           <p>{recipe.legend}</p>
@@ -113,10 +71,10 @@
           </ul>
         {/if}
         {#if missing.length}<p class="note">No light known for {missing.join(", ")}: drawn in ink.</p>{/if}
-      {/if}
     </div>
   {/if}
 </span>
+{/if}
 
 <style>
   .light {
@@ -144,8 +102,7 @@
     color: var(--sse-accent, currentColor);
     text-decoration: underline;
   }
-  .chip,
-  .tag {
+  .chip {
     font-size: 10px;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -191,23 +148,6 @@
     text-align: left;
     white-space: normal;
   }
-  fieldset {
-    border: var(--sse-line, 1px) solid var(--sse-rule, currentColor);
-    display: grid;
-    gap: 4px;
-    padding: 4px 8px 8px;
-    margin: 0;
-  }
-  .check {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-  input {
-    accent-color: var(--sse-accent, auto);
-  }
-  legend,
   .k {
     font-size: 11px;
     color: var(--sse-ink-muted, currentColor);

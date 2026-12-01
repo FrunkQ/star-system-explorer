@@ -11,13 +11,16 @@
 
 use crate::{err, record_err, Response};
 use sse_chronicle::{Chronicle, Publisher, UniverseTime};
+use sse_core::time::Instant;
 use sse_core::Address;
 use sse_nav::flightlog::{
-    elements_from_state, push_direction, Ephemeris, FlightLog, LogEvent, Mark, MountSettings,
-    Piece, State, What,
+    elements_from_state, push_direction, Course, Ephemeris, FlightLog, LogEvent, Mark,
+    MountSettings, Piece, State, What,
 };
+use sse_nav::flightplan::{solve_leg, Lenient};
 use sse_nav::kepler::{add, lambert, norm, sub, V3};
 use sse_record::flights::{self, Entry, FlightDraft, FlightEntry};
+use std::collections::BTreeMap;
 
 fn bad(m: impl Into<String>) -> Response {
     err("bad_flight", m)
@@ -25,7 +28,7 @@ fn bad(m: impl Into<String>) -> Response {
 
 /// A construct a split or join names: an address, or a bare key for a
 /// sibling of the log's own construct (`centaur` beside `u:sol/construct:voyager-2`).
-fn other(root: &Address, construct: &Address, c: &str) -> Result<Address, Response> {
+pub(crate) fn other(root: &Address, construct: &Address, c: &str) -> Result<Address, Response> {
     if c.contains(':') {
         return crate::in_universe(root, c);
     }
@@ -310,6 +313,8 @@ pub(crate) fn where_followed(
     t_s: i64,
     eph: &dyn Ephemeris,
 ) -> sse_nav::flightlog::At {
+    // Every course that can be is read from its kept numbers (TV1); a planned leg written before they were kept is solved here.
+    let (log, _) = log.solved(eph, parking_radii(), None);
     let mut at = log.at(t_s, eph);
     if at.r_m.is_none() {
         let own: Option<Address> = log.construct.parse().ok();
@@ -317,6 +322,7 @@ pub(crate) fn where_followed(
             .zip(log.piece_at(t_s))
             .and_then(|(own, (_, p))| carrier_of(root, &own, &p.state));
         if let Some((_, l, _)) = up.and_then(|up| root_piece(record, root, &up, t_s)) {
+            let (l, _) = l.solved(eph, parking_radii(), None);
             let there = l.at(t_s, eph);
             at.r_m = there.r_m;
             at.v_m_s = there.v_m_s;
@@ -674,4 +680,443 @@ pub(crate) fn on_capture(
     )
     .map_err(record_err)?;
     Ok(vec![a.hex(), b.hex()])
+}
+
+// ------------------------------------------------- TV1, TV3: flying, drawn
+
+/// The parking orbit's size in body radii from the nav settings in force
+/// (base-nav `parking_radii`), the rule the planner prices escape and capture by.
+pub(crate) fn parking_radii() -> Option<f64> {
+    sse_physics::settings("nav")
+        .and_then(|n| serde_json::to_value(n).ok())
+        .and_then(|n| n["parking_radii"].as_f64())
+        .filter(|x| x.is_finite() && *x > 0.0)
+}
+
+/// Logs held beside the record for one source (a pack's recorded flights).
+#[derive(Clone, Default)]
+pub(crate) struct Held {
+    logs: Vec<FlightLog>,
+    /// By construct key and by catalogue id (`gcat:...`): what a docking names.
+    by_id: BTreeMap<String, usize>,
+    public: bool,
+    /// The one system they are read in, if any.
+    system: Option<String>,
+    /// The logs solved, by system.
+    solved: BTreeMap<String, Vec<FlightLog>>,
+}
+
+/// What the drawing reads keep beside the record (a cache, never hashed).
+#[derive(Clone, Default)]
+pub(crate) struct Drawn {
+    held: BTreeMap<String, Held>,
+    /// Record logs solved, by construct and system, with the entries they were solved from.
+    solved: BTreeMap<(String, String), (usize, String, FlightLog)>,
+}
+
+impl Drawn {
+    /// Hold a source's logs (replacing what it held); an empty list lets it go.
+    pub(crate) fn hold(
+        &mut self,
+        source: &str,
+        system: Option<&str>,
+        logs: &[serde_json::Value],
+        public: bool,
+    ) -> (usize, Vec<String>) {
+        if logs.is_empty() {
+            self.held.remove(source);
+            return (0, vec![]);
+        }
+        let mut h = Held {
+            public,
+            system: system.map(str::to_string),
+            ..Held::default()
+        };
+        let mut skipped = vec![];
+        for v in logs {
+            match serde_json::from_value::<FlightLog>(v.clone()) {
+                Ok(l) => {
+                    let i = h.logs.len();
+                    h.by_id.insert(l.construct.clone(), i);
+                    if let Some(g) = v["gcat"].as_str() {
+                        let g = if g.starts_with("gcat:") {
+                            g.to_string()
+                        } else {
+                            format!("gcat:{g}")
+                        };
+                        h.by_id.insert(g, i);
+                    }
+                    h.logs.push(l);
+                }
+                Err(e) => skipped.push(format!(
+                    "{}: {e}",
+                    v["construct"].as_str().unwrap_or("a log")
+                )),
+            }
+        }
+        let n = h.logs.len();
+        self.held.insert(source.to_string(), h);
+        (n, skipped)
+    }
+}
+
+fn held_solved<'a>(
+    h: &'a mut Held,
+    key: Option<&str>,
+    eph: &dyn Ephemeris,
+) -> std::borrow::Cow<'a, [FlightLog]> {
+    let solve = |logs: &[FlightLog]| -> Vec<FlightLog> {
+        logs.iter()
+            .map(|l| l.solved(eph, parking_radii(), None).0)
+            .collect()
+    };
+    match key {
+        Some(k) => {
+            if !h.solved.contains_key(k) {
+                let s = solve(&h.logs);
+                h.solved.insert(k.to_string(), s);
+            }
+            std::borrow::Cow::Borrowed(h.solved[k].as_slice())
+        }
+        None => std::borrow::Cow::Owned(solve(&h.logs)),
+    }
+}
+
+/// Whether held logs are read in the system asked about (logs held for one system are read nowhere else).
+fn reads_here(h: &Held, system: Option<&str>) -> bool {
+    h.system.as_deref().is_none_or(|s| Some(s) == system)
+}
+
+/// A record log solved, from the cache while its entries are unchanged.
+fn record_solved(
+    u: &mut crate::Universe,
+    c: &Address,
+    key: Option<&str>,
+    eph: &dyn Ephemeris,
+) -> FlightLog {
+    let (log, es) = assemble(&u.record, c, UniverseTime::seconds(i64::MAX));
+    let stamp = (
+        es.len(),
+        es.last().map(|e| e.event.clone()).unwrap_or_default(),
+    );
+    let Some(k) = key else {
+        return log.solved(eph, parking_radii(), None).0;
+    };
+    let slot = (c.to_string(), k.to_string());
+    if let Some((n, last, l)) = u.flights.solved.get(&slot) {
+        if (*n, last.clone()) == stamp {
+            return l.clone();
+        }
+    }
+    let s = log.solved(eph, parking_radii(), None).0;
+    u.flights.solved.insert(slot, (stamp.0, stamp.1, s.clone()));
+    s
+}
+
+/// `solve_flight`: one planned piece solved into the pieces to write.
+pub(crate) fn solve_one(
+    piece: &serde_json::Value,
+    nav: &sse_nav::NavSystem,
+    accel_g: Option<f64>,
+) -> Result<(Vec<serde_json::Value>, Vec<String>), Response> {
+    let p: Piece = serde_json::from_value(piece.clone()).map_err(|e| bad(format!("piece: {e}")))?;
+    let State::Course {
+        course: Course::Planned { course },
+    } = &p.state
+    else {
+        return Err(bad(
+            "solve_flight takes a planned course (state kind course, course kind planned)",
+        ));
+    };
+    if !course.is_object() {
+        return Err(bad(
+            "the planned course names no leg (from, to, course) to solve",
+        ));
+    }
+    let eph = Lenient { inner: nav };
+    let accel = accel_g
+        .filter(|g| g.is_finite() && *g > 0.0)
+        .map(|g| g * sse_nav::G0);
+    Ok(match solve_leg(course, &p, &eph, parking_radii(), accel) {
+        Ok(ps) => (
+            ps.iter()
+                .map(|x| serde_json::to_value(x).expect("plain"))
+                .collect(),
+            vec![],
+        ),
+        Err(e) => (vec![piece.clone()], vec![e]),
+    })
+}
+
+pub(crate) struct TrackAsk {
+    pub at_s: i64,
+    pub from_s: Option<i64>,
+    pub to_s: Option<i64>,
+    pub all: bool,
+    pub points: u32,
+}
+
+/// `flight_track`: a construct's log (the record's, else a held one) solved and drawn.
+pub(crate) fn track(
+    u: &mut crate::Universe,
+    construct: &str,
+    nav: &sse_nav::NavSystem,
+    key: Option<&str>,
+    system: Option<&str>,
+    ask: TrackAsk,
+) -> Result<serde_json::Value, Response> {
+    let eph = Lenient { inner: nav };
+    let on_record = crate::in_universe(&u.root, construct).ok().filter(|c| {
+        !flights::entries(u.record.events(), c, UniverseTime::seconds(i64::MAX)).is_empty()
+    });
+    let log = match on_record {
+        Some(c) => record_solved(u, &c, key, &eph),
+        None => {
+            let mut found = None;
+            for h in u.flights.held.values_mut() {
+                if !reads_here(h, system) {
+                    continue;
+                }
+                if let Some(&i) = h.by_id.get(construct) {
+                    found = Some(held_solved(h, key, &eph)[i].clone());
+                    break;
+                }
+            }
+            found.ok_or_else(|| {
+                bad(format!(
+                    "{construct} has no flight log on the record or held"
+                ))
+            })?
+        }
+    };
+    let span = if ask.all {
+        log.pieces.first().map(|p| {
+            let end = log
+                .pieces
+                .last()
+                .map(|l| l.to_s.unwrap_or(l.from_s))
+                .unwrap_or(p.from_s);
+            (p.from_s, end.max(ask.at_s))
+        })
+    } else {
+        log.track_span(ask.at_s)
+    };
+    let (from, to) = match (ask.from_s, ask.to_s, span) {
+        (Some(a), Some(b), _) => (a, b),
+        (a, b, Some((x, y))) => (a.unwrap_or(x), b.unwrap_or(y)),
+        (a, b, None) => (a.unwrap_or(ask.at_s), b.unwrap_or(ask.at_s)),
+    };
+    let tr = log.track(&eph, from, to, ask.at_s, ask.points as usize);
+    Ok(serde_json::to_value(tr).expect("plain"))
+}
+
+fn ship_json(
+    construct: &str,
+    name: &str,
+    source: &str,
+    at: &sse_nav::flightlog::At,
+    stood_in: bool,
+) -> serde_json::Value {
+    let mut v = serde_json::to_value(at).expect("plain");
+    v["construct"] = construct.into();
+    v["name"] = name.into();
+    v["source"] = source.into();
+    if stood_in {
+        v["stood_in"] = true.into();
+    }
+    v
+}
+
+/// Whether a read says the craft is somewhere in its log's span (not before it, gone or unlogged).
+fn flying(kind: &str) -> bool {
+    !matches!(kind, "before" | "gone" | "unlogged")
+}
+
+/// `ships_at`: every ship placed in this system at `at_s`.
+#[allow(clippy::type_complexity)]
+pub(crate) fn ships_at(
+    u: &mut crate::Universe,
+    nav: &sse_nav::NavSystem,
+    key: Option<&str>,
+    system: Option<&str>,
+    at_s: i64,
+    shown: Option<&[String]>,
+) -> (
+    Vec<serde_json::Value>,
+    Vec<serde_json::Value>,
+    Vec<serde_json::Value>,
+    usize,
+    Vec<String>,
+) {
+    let eph = Lenient { inner: nav };
+    let mut ships = vec![];
+    let mut elsewhere = vec![];
+    let mut notes = vec![];
+    // The record's ships, each listed.
+    let root = u.root.clone();
+    for c in flights::logged(u.record.events(), &root) {
+        let cs = c.to_string();
+        if shown.is_some_and(|s| !s.contains(&cs)) {
+            continue;
+        }
+        let log = record_solved(u, &c, key, &eph);
+        let mut at = log.at(at_s, &eph);
+        if at.r_m.is_none() {
+            // Docked or mounted: where its carrier is (CM2).
+            let up = log
+                .piece_at(at_s)
+                .and_then(|(_, p)| carrier_of(&root, &c, &p.state));
+            if let Some((_, l, _)) = up.and_then(|up| root_piece(&u.record, &root, &up, at_s)) {
+                let (l, _) = l.solved(&eph, parking_radii(), None);
+                let there = l.at(at_s, &eph);
+                at.r_m = there.r_m;
+                at.v_m_s = there.v_m_s;
+            }
+        }
+        if !flying(&at.kind) {
+            continue;
+        }
+        let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
+        if at.r_m.is_some() {
+            ships.push(ship_json(&cs, &log.name, "record", &at, stood));
+        } else {
+            elsewhere.push(ship_json(&cs, &log.name, "record", &at, false));
+        }
+    }
+    // Held logs: those travelling are listed; those at a world are gathered there as counts.
+    let mut gathered: BTreeMap<String, (usize, BTreeMap<String, usize>, Vec<String>)> =
+        BTreeMap::new();
+    let mut held_elsewhere = 0;
+    let players = shown.is_some();
+    let sources: Vec<String> = u.flights.held.keys().cloned().collect();
+    for src in sources {
+        let h = u.flights.held.get_mut(&src).expect("listed");
+        if (players && !h.public) || !reads_here(h, system) {
+            continue;
+        }
+        let by_id = h.by_id.clone();
+        let logs = held_solved(h, key, &eph).into_owned();
+        for l in &logs {
+            let mut at = l.at(at_s, &eph);
+            if !flying(&at.kind) {
+                continue;
+            }
+            // Docked or mounted: at what it is docked to, up a few carriers.
+            let mut hops = 0;
+            let mut cur = at.clone();
+            while cur.r_m.is_none() && hops < 4 {
+                let Some(to) = cur
+                    .with
+                    .clone()
+                    .filter(|_| matches!(cur.kind.as_str(), "docked" | "mounted"))
+                else {
+                    break;
+                };
+                let Some(&i) = by_id.get(&to) else { break };
+                cur = logs[i].at(at_s, &eph);
+                hops += 1;
+            }
+            if at.r_m.is_none() {
+                at.r_m = cur.r_m;
+                at.v_m_s = cur.v_m_s;
+            }
+            let Some(_) = at.r_m else {
+                held_elsewhere += 1;
+                continue;
+            };
+            // At a world (not the star): gathered by the body it is with.
+            let world = match at.kind.as_str() {
+                "orbit" | "landed" => at.with.clone(),
+                "docked" | "mounted" => cur
+                    .with
+                    .clone()
+                    .filter(|_| matches!(cur.kind.as_str(), "orbit" | "landed")),
+                _ => None,
+            }
+            .filter(|w| eph.resolve(w).is_some_and(|(n, _)| n != "star"));
+            match world {
+                Some(w) => {
+                    let g = gathered.entry(w).or_default();
+                    g.0 += 1;
+                    *g.1.entry(at.kind.clone()).or_default() += 1;
+                    if g.2.len() < 12 {
+                        g.2.push(if l.name.is_empty() {
+                            l.construct.clone()
+                        } else {
+                            l.name.clone()
+                        });
+                    }
+                }
+                None => {
+                    let stood = at.with.as_deref().is_some_and(|w| eph.stood_in(w));
+                    ships.push(ship_json(&l.construct, &l.name, &src, &at, stood));
+                }
+            }
+        }
+    }
+    let gathered: Vec<serde_json::Value> = gathered
+        .into_iter()
+        .map(|(w, (n, kinds, names))| {
+            let (with, stood) = match eph.resolve(&w) {
+                Some((n, s)) => (n, s),
+                None => (w.clone(), false),
+            };
+            let place = eph.body(&with, Instant::seconds(at_s)).map(|b| b.0);
+            serde_json::json!({ "with": w, "count": n, "kinds": kinds, "names": names, "r_m": place, "stood_in": stood })
+        })
+        .collect();
+    if ships.iter().any(|s| s["stood_in"] == true) {
+        notes.push(
+            "a craft round a moon this system's flight figures do not hold is drawn at its planet"
+                .into(),
+        );
+    }
+    (ships, elsewhere, gathered, held_elsewhere, notes)
+}
+
+impl crate::Kernel {
+    /// The system a flight read is placed in, with a key for the caches:
+    /// a NAV fixture, an inline nav system (never cached) or a universe system.
+    pub(crate) fn flight_nav(
+        &mut self,
+        fixture: Option<&str>,
+        nav: Option<&serde_json::Value>,
+        system: Option<&str>,
+    ) -> Result<(sse_nav::NavSystem, Option<String>), Response> {
+        let u = self.universe()?;
+        match (fixture, nav, system) {
+            (Some(f), None, None) => {
+                let (s, _) = crate::nav::nav_system(crate::nav::Source::Fixture(f))?;
+                Ok((s, Some(format!("fixture:{f}"))))
+            }
+            (None, Some(n), None) => {
+                let (s, _) = crate::nav::nav_system(crate::nav::Source::Inline(n))?;
+                Ok((s, None))
+            }
+            (None, None, Some(sys)) => {
+                let a = crate::in_universe(&u.root, sys)?;
+                if !u.runs.contains_key(sys) {
+                    if let Some(req) = crate::adopt::formation_request(&u.chronicle, &a) {
+                        let (_, run, _) = crate::systems::form(req.into())?;
+                        u.runs.insert(sys.to_string(), run);
+                    }
+                }
+                let (s, _) = crate::nav::nav_system(crate::nav::Source::System {
+                    ch: &u.chronicle,
+                    system: &a,
+                    at_s: None,
+                    run: u.runs.get(sys),
+                    ports: &[],
+                    air: false,
+                })?;
+                // The system's facts can change with an edit, so its key carries the chronicle's head.
+                let head = u.chronicle.events().len();
+                Ok((s, Some(format!("system:{sys}@{head}"))))
+            }
+            _ => Err(crate::err(
+                "bad_request",
+                "give one of a fixture, a nav system or a universe system",
+            )),
+        }
+    }
 }

@@ -1,6 +1,6 @@
 {
   "chronicle_events": 157,
-  "chronicle_head": "519739be4faa54e798ad9ef7fe0f6b6e237d3fd532b93c0722e2bfc8024aa29d",
+  "chronicle_head": "8bb74b0179a80da7d722d0afc018443327ea1c34877acca867f6b7008adc87be",
   "events": [
     [
       484308792536407200,
@@ -106,7 +106,7 @@
       148
     ]
   ],
-  "manifest": "d54f01a8f09562e3dca2b05eef1655fe18c045a3e9129c365f085e10b54fa30f",
+  "manifest": "d3a6a047b12cd8fc43f5c277320dd017aaa34aea8a23e3fd324204d6c8d03379",
   "run_digest": "dba5664997a6713f27ee4edd1781888c508fcebd0f76d4e4d46821dca2796f72",
   "windows": [
     [

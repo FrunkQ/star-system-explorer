@@ -13,17 +13,20 @@
   import { createShare, type Share } from "./share.svelte.ts";
   import { clearStored, download, fullSave, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
-  import { clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
+  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, checkPackDoc, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
-  import LightControl from "./LightControl.svelte";
+  import LightLegend from "./LightLegend.svelte";
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
+  import Walk from "./guide/Walk.svelte";
+  import { WALKS, walkById } from "./guide/walks.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -31,8 +34,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import lightDoc from "./documents/light.recipes.json";
-  import { SYMBOLS, checkLightRecipe, describeLight, lightForBand, litFromSystem, paint, readLight, recipeBand, baseBand, type ViewBand, type BandRecipe, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -108,7 +110,8 @@
   import { RUN_SCREENS } from "./run/screens.run.ts";
   import { ATLAS_SCREENS } from "./atlas/screens.atlas.ts";
   import { ROLLCALL_SCREENS } from "./rollcall/screens.rollcall.svelte.ts";
-  import { packFolder } from "./rollcall/feed.ts";
+  import { folderRead, heldRoll, packFolder } from "./rollcall/feed.ts";
+  import { ShipsFeed } from "./chart/ships-feed.svelte.ts";
   import Bookmarks from "./run/Bookmarks.svelte";
   import OnAir from "./run/OnAir.svelte";
   import { tablePort } from "./run/table-port.ts";
@@ -127,11 +130,16 @@
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
   // diagram; a view turned by hand becomes Free.
   // Nothing chosen yet: the first view (True during the alpha, firstView in view-controls.ts).
-  ws.view = readViewChoice(loadPref("view"), firstView());
+  // The lens (LN1, Alex 30 Nov 2026: one per device) follows the viewer across levels and desks until it is changed,
+  // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
+  // recipe and a band before LN1 starts on the lens they meant.
+  const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
+  ws.view = withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens());
   function setView(c: ViewChoice) {
     ws.view = c;
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", deskLevelOf(railScale))) savePref(k, JSON.stringify(c));
+    savePref("lens", JSON.stringify(deviceLens(c)));
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -549,6 +557,27 @@
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
+  // The "this needs" sheet (SP4): what the pack needs that the stack lacks, Explorers' plan for it, and, once fetched
+  // and checked, the packs that go below it.
+  let needSheet = $state<{ plan: NeedsPlan | null; why: string | null; suggests: string[]; busy: boolean; docs: PackDoc[] | null } | null>(null);
+  function stackDocs(): PackDoc[] {
+    const info = session!.stack();
+    return [...info.base, ...(info.campaign ? [info.campaign] : []), ...(info.added as PackDoc[])] as PackDoc[];
+  }
+  async function fetchNeeds() {
+    const o = given;
+    if (!needSheet?.plan || !session || o?.sniffed.kind !== "pack") return;
+    needSheet.busy = true;
+    const r = await fetchPlanned($state.snapshot(needSheet.plan) as NeedsPlan, stackDocs(), timedFetch);
+    if (!r.ok) {
+      needSheet = { ...needSheet, busy: false, why: r.why };
+      return;
+    }
+    const docs = r.packs.map((x) => x.doc);
+    needSheet = { ...needSheet, busy: false, docs, why: null };
+    packCheck = null;
+    packCheck = await previewStack(session, scene, [...(session.stack().added as PackDoc[]), ...docs, o.sniffed.doc as PackDoc], { report: (o.sniffed.doc as PackDoc).id });
+  }
   async function offerFile(name: string, bytes: Uint8Array, from?: ExplorersListing) {
     const text = new TextDecoder().decode(bytes);
     const sniffed = sniffFile(name, text, bytes);
@@ -556,6 +585,7 @@
     offered = null;
     packCheck = null;
     packNote = null;
+    needSheet = null;
     if (sniffed.kind === "v4-campaign") {
       const problems = checkCampaignSave(sniffed.doc, ROOT);
       offered = { save: problems.length ? null : (sniffed.doc as CampaignSave), problems, name };
@@ -563,6 +593,14 @@
     if (sniffed.kind === "pack" && session) {
       const info = session.stack();
       const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
+      if (!bad) {
+        const unmet = unmetNeeds(sniffed.doc as PackDoc, stackDocs());
+        if (unmet.needs.length) {
+          needSheet = { plan: null, why: null, suggests: unmet.suggests.map((n) => n.id), busy: true, docs: null };
+          const r = await askPlan(unmet.needs, timedFetch);
+          needSheet = { ...needSheet, busy: false, ...(r.ok ? { plan: r.plan } : { why: r.why }) };
+        }
+      }
       packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
     }
   }
@@ -598,7 +636,7 @@
       return openMake("import");
     }
     if (k === "pack" && session && packCheck?.ok) {
-      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), o.sniffed.doc as PackDoc]) as PackDoc[]);
+      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), ...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
       packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
     }
   }
@@ -731,7 +769,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView());
+      const v = withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens());
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
@@ -839,22 +877,9 @@
     return out;
   });
   // N1: the sound bed for the frame in view (off until the GM turns it on; never touches the session).
-  // Light (O1): which band recipe paints the marks. Presentation only, on this device.
-  const LIGHT_RECIPES = (lightDoc.recipes as unknown as BandRecipe[]).filter((r) => !checkLightRecipe(r).length);
-  let lightId = $state(readLight(loadPref("light.gm"), LIGHT_RECIPES.map((r) => r.id)));
-  // Band (one set of controls, Alex 23 Nov): chosen in the view controls; the Light panel paints within it. A choice
-  // kept before the Band switch takes its band from the light it kept.
-  if (ws.view && !ws.view.band) ws.view = { ...ws.view, band: recipeBand(LIGHT_RECIPES.find((r) => r.id === lightId)) };
-  const band = $derived<ViewBand>(baseBand(ws.view));
-  const lastLight: Partial<Record<ViewBand, string>> = {};
-  $effect(() => {
-    const b = band;
-    const now = untrack(() => lightId);
-    const from = recipeBand(LIGHT_RECIPES.find((r) => r.id === now));
-    if (from === b) return;
-    lastLight[from] = now;
-    lightId = lightForBand(LIGHT_RECIPES, b, now, lastLight);
-  });
+  // The lens (LN1) paints the marks: the one chosen, whatever this style shows (a mark is a chart's, and a composite or
+  // a field paints none). Presentation only, on this device.
+  const markLens = $derived(chosenLens(ws.view));
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
@@ -916,6 +941,24 @@
     if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
     orbitsWant = { s, sc, at, at_s: Number(at - epoch), epoch, key };
     pumpOrbits();
+    shownSecond = at;
+  });
+  // Ships on the chart (TV5): every ship in the system shown at the date shown, from the kernel's ships_at, and each
+  // wanted ship's track. With the spaceflight history pack in the stack (or named by ?spaceflight=), its flights are
+  // drawn in the Solar System too, held beside the record (ships-feed.svelte.ts).
+  const shipsFeed = new ShipsFeed();
+  // The second the bodies are placed for (set beside the orbits' request above), so ships are read for the same one.
+  let shownSecond = $state<bigint | null>(null);
+  $effect(() => {
+    const s = session;
+    const sc = scene;
+    void status.stack;
+    const at = shownSecond;
+    const followed = ws.selection;
+    if (!s || at === null) return;
+    const folder = packFolder();
+    const held = sc.system === SOL ? (folder ? { key: folder, read: folderRead(folder) } : (() => { const h = heldRoll(s.stack().base); return h ? { key: `stack:${s.stack().hash}`, read: h.read } : null; })()) : null;
+    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held));
   });
   // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
   $effect(() => {
@@ -943,8 +986,9 @@
   const lit = $derived(describeLight(litFromSystem(shown)));
   const lightNames = $derived(new Map(shown.subjects.map((x) => [x.address, x.label])));
   const lightColours = $derived.by(() => {
-    const r = LIGHT_RECIPES.find((x) => x.id === lightId);
-    return r ? paint(r, lit.lights) : null;
+    const r = lensRecipe(markLens);
+    // A composite of whole view bands is a picture's, not a mark's: the marks keep the chart's own colours under it.
+    return r && !markLens.layers.some((l) => "view" in l.source) ? paint(r, lit.lights) : null;
   });
   // Stars that show what they do (V3 gap 19): each star's power and activity, read once per system, for its mark.
   let starFacts = $state<Map<string, StarFacts>>(new Map());
@@ -1458,7 +1502,9 @@
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
-  let startOpen = $state(!spaceflightDoor && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
+  // A walk asked for by address (?walk=<id>, GW1): it opens where the walk begins, with no start sheet.
+  const walkAsked = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("walk");
+  let startOpen = $state(!spaceflightDoor && !walkAsked && typeof location !== "undefined" && !parsePlaceHash(location.hash) && !/[#&]postcard=/.test(location.hash) && loadPref("start") !== "skip");
   $effect(() => {
     ws.held = startOpen || entering;
   });
@@ -1501,17 +1547,27 @@
   }
   function fromStart(a: StartAction) {
     startOpen = false;
+    // A guided walk (GW3): it opens where it begins, then plays.
+    if ("walk" in a) {
+      const g = walkById(a.walk);
+      if (g) startWalk(g);
+      return;
+    }
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
     chooseDesk(deskFor(desk, (d) => startShows(a, d)));
+    // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
+    // that opens a place's screen enters the Solar System first.
+    const placed = "screen" in a || "world" in a || "desk" in a || "control" in a;
+    const first = placed && !carryOn && built("sol") && viewing?.system !== SOL ? openSol() : Promise.resolve();
     // After the desk's parts are drawn, so a control such as Light is there to press.
-    void tick().then(() => {
+    void first.then(tick).then(() => {
       if ("door" in a) {
         if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
       } else if ("desk" in a) chooseDesk(a.desk);
-      else if ("screen" in a) (toSystem(), go(a.screen));
+      else if ("screen" in a) (scalesOf(SCREENS[a.screen] ?? {}).includes("workshop") ? toWorkshop() : toSystem(), go(a.screen));
       else if ("world" in a) (toWorld(someWorld()), (ws.screen = a.world));
       else if ("dialog" in a) {
         if (a.dialog === "ask" && a.orac) askOrac(a.orac);
@@ -1519,10 +1575,42 @@
         else if (a.dialog === "grow") openMake("generate");
         else if (a.dialog === "bring") openCampaign();
         else if (a.dialog === "share" && share) window.open(share.start(here()), "_blank", "noopener");
-      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? ".light .toggle" : ".sound .toggle")?.click();
+      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? "[data-view-controls] [data-view-more]" : ".sound .toggle")?.click();
       else if ("link" in a) window.open(a.link, "_blank", "noopener");
     });
   }
+  // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
+  // its steps on the real app. Finishing or leaving it marks it walked on this device.
+  let walking = $state<GuideDoc | null>(null);
+  const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
+  const built = (f: string) => STARTED.has(f);
+  const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
+  function startWalk(g: GuideDoc) {
+    if (!guideShown(g, STARTED)) return;
+    walking = null;
+    if (g.opens) fromStart(g.opens);
+    else startOpen = false;
+    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    else void tick().then(() => (walking = g));
+  }
+  let walkWaiting = $state<GuideDoc | null>(null);
+  $effect(() => {
+    const g = walkWaiting;
+    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+  });
+  function endWalk() {
+    if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
+    walking = null;
+  }
+  let walkOpened = false;
+  $effect(() => {
+    if (!walkAsked || walkOpened || !session) return;
+    walkOpened = true;
+    const g = walkById(walkAsked);
+    if (g) untrack(() => startWalk(g));
+    else whatNote = `There is no walk called "${walkAsked}".`;
+  });
   const agentContext = $derived.by(() => {
     const sub = scene.subjects.find((x) => x.address === ws.selection);
     const head = `${scene.title}: ${scene.subtitle}.`;
@@ -1909,7 +1997,7 @@
   }
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -1995,7 +2083,8 @@
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
 {#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} onopen={fromStart} onfresh={openFresh} />{/if}
+{#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -2168,7 +2257,7 @@
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
-          {#if partShows("light", desk)}<LightControl recipes={LIGHT_RECIPES} lights={lit.lights} missing={lit.missing} names={lightNames} {band} bind:value={lightId} key="light.gm" />{/if}
+          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
         </span>
       </div>
@@ -2298,11 +2387,27 @@
       {:else if given.sniffed.kind === "v3-save"}
         <p class="row"><button type="button" data-bring-v3 onclick={openOpened}>Bring it in</button></p>
       {:else if given.sniffed.kind === "pack"}
+        {#if needSheet}
+          <div class="needs" data-needs>
+            {#if needSheet.busy && !needSheet.plan}<p class="hint">It needs other packs. Asking Explorers where they are…</p>
+            {:else if needSheet.plan}
+              <p data-needs-words><b>{sheetWords((given.sniffed.doc as PackDoc).id, needSheet.plan, session ? stackDocs() : [], bytesWords)}</b>{needSheet.docs ? ". Fetched, and every file matches its listing." : "."}</p>
+              {#if needSheet.plan.packs.length}<ul class="hint">
+                {#each needSheet.plan.packs as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}
+              </ul>{/if}
+              {#each needSheet.plan.missing as m (m.id + m.range)}<p role="alert" data-needs-missing={m.id}>{m.id} {m.range}, needed by {m.neededBy}: {m.why}</p>{/each}
+              {#if needSheet.plan.cut}<p class="hint">The plan stopped at Explorers' limit of 32 packs or 8 levels, so it may not be complete.</p>{/if}
+              {#if !needSheet.docs && needSheet.plan.packs.length}<p class="row"><button type="button" data-needs-fetch disabled={needSheet.busy} onclick={fetchNeeds}>{needSheet.busy ? "Fetching…" : "Fetch them and check"}</button></p>{/if}
+            {/if}
+            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}</p>{/if}
+            {#if needSheet.suggests.length}<p class="hint">It also suggests {needSheet.suggests.join(", ")}; those are not fetched.</p>{/if}
+          </div>
+        {/if}
         {#if !packCheck}<p class="hint">Checking it with the kernel…</p>
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
-          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>Add it to this campaign</button></p>{/if}
+          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
         {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.</p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>

@@ -1,0 +1,86 @@
+{
+  "schema": "sse.guide/1",
+  "id": "age-the-sun",
+  "title": "Age the Sun",
+  "summary": "Ten billion years on one slider, on a branch you can throw away",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "caption": "Look ahead ages this system forward on a branch. Nothing changes until you keep it.",
+      "target": {
+        "css": ".ahead > button"
+      },
+      "turn": "Your turn: press Look ahead.",
+      "done": {
+        "shows": "[role=\"group\"][aria-label=\"Look ahead\"]"
+      }
+    },
+    {
+      "id": "far",
+      "caption": "Choose how far. Twenty billion years more takes the Sun to its end.",
+      "target": {
+        "name": "+20 Gyr"
+      },
+      "turn": "Your turn: press +20 Gyr.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "run",
+      "caption": "Run the ageing model. It takes about a second.",
+      "target": {
+        "css": ".ahead .panel .go"
+      },
+      "turn": "Your turn: press Look ahead.",
+      "done": {
+        "shows": "[data-ahead=\"open\"]"
+      }
+    },
+    {
+      "id": "scrub",
+      "caption": "Drag the slider through the Sun's life. The star and the orbits follow; the worlds' temperatures do not follow in a look-ahead yet.",
+      "target": {
+        "css": ".ahead input[type=\"range\"]"
+      },
+      "gesture": "drag",
+      "drag": [
+        140,
+        0
+      ],
+      "turn": "Your turn: drag the slider.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "events",
+      "caption": "The list says what happens and when, and each why? gives the reason.",
+      "target": {
+        "css": ".ahead .events button[aria-label^=\"Why\"]"
+      },
+      "turn": "Your turn: press a why?",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "drop",
+      "caption": "It was a branch, so nothing has changed. Throw it away, or keep it on the Build desk.",
+      "target": {
+        "name": "Throw away"
+      },
+      "turn": "Your turn: press Throw away.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "Moving the campaign's own date ages the Sun for real and warms its worlds; Look ahead is the quick way to see the whole life."
+}

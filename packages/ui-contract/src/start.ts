@@ -7,7 +7,7 @@
 // here so it can be tested without a browser.
 
 /** What Show me does: a screen at system scale, a world screen, a desk, a dialog (`orac` writes a request into Orac, for "ask Orac to create it"), a door of the sheet, a control, or a link. */
-export type StartOpens = { screen: string } | { world: string } | { desk: "explore" | "build" | "run" } | { dialog: string; orac?: string } | { door: string; then?: "ahead" } | { control: string } | { link: string };
+export type StartOpens = { screen: string } | { world: string } | { desk: "explore" | "build" | "run" } | { dialog: string; orac?: string } | { door: string; then?: "ahead" } | { control: string } | { link: string } | { walk: string };
 
 export interface StartLine {
   id: string;
