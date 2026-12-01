@@ -14,7 +14,7 @@ export const APPROACH_SCHEMA = "sse.approach/1";
 /**
  * The rungs of the ladder, largest first: the place line's five scales and the two the grand zoom adds, "stars"
  * (Local stars, between Galaxy and System) and "site" (below World). The place line itself (`PLACE_SCALES`) is not
- * changed by this file: the Run desk's stepper (TM7) and the short form (GZ4) draw the seven from here.
+ * changed by this file: the Play desk's stepper (TM7) and the short form (GZ4) draw the seven from here.
  */
 export const RUNGS = ["web", "cluster", "galaxy", "stars", "system", "world", "site"] as const;
 export type LadderRung = (typeof RUNGS)[number];

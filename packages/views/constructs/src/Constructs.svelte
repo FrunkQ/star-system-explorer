@@ -162,7 +162,7 @@
     ws.revision++;
   }
   // Known to (SV2): each construct's eye in a narrow column on the left, sortable so "what the table does not know"
-  // is one press; the eye shows on Build and Run once secrecy matters here. A GM-made base is where it most often does.
+  // is one press; the eye shows on Edit and Play once secrecy matters here. A GM-made base is where it most often does.
   let known = $state.raw<Record<string, KnownRead>>({});
   // Who knows what is read and changed at one exact second of the campaign's now (the story's date), never the sky's
   // time, as on the body card: a change made where the read does not reach would leave the eye where it was.

@@ -52,8 +52,8 @@ export interface DeskDoc {
  */
 export const SHIPPED_DESKS: readonly DeskDoc[] = [
   { schema: DESK_SCHEMA, id: "explore", label: "Explore", key: "V", hint: "Look around and try anything: nothing is kept by accident (V)", line: "Try anything, nothing is kept.", writes: "try", time: "look" },
-  { schema: DESK_SCHEMA, id: "build", label: "Build", key: "E", hint: "Change things: values edit, bodies drag, undo and redo (E)", line: "What you change is the campaign.", writes: "campaign", time: "set", lens: "building" },
-  { schema: DESK_SCHEMA, id: "run", label: "Run", key: "R", hint: "At the table: what players know, their screens and requests (R)", line: "The picture, the place and the clock.", writes: "play", time: "clock", lens: "running" },
+  { schema: DESK_SCHEMA, id: "build", label: "Edit", key: "E", hint: "Change things: values edit, bodies drag, undo and redo (E)", line: "What you change is the campaign.", writes: "campaign", time: "set", lens: "building" },
+  { schema: DESK_SCHEMA, id: "run", label: "Play", key: "R", hint: "At the table: what players know, their screens and requests (R)", line: "The picture, the place and the clock.", writes: "play", time: "clock", lens: "running" },
 ];
 
 export function isDesk(v: unknown): v is Desk {
@@ -120,7 +120,7 @@ export function checkDesks(desks: unknown, where: string): string[] {
   return errors;
 }
 
-/** The desks a thing is on, in words, when it is not on all three ("Build and Run"); empty when it is on all three. */
+/** The desks a thing is on, in words, when it is not on all three ("Edit and Play"); empty when it is on all three. */
 export function deskWords(thing: OnDesks | undefined): string {
   const on = DESKS.filter((d) => shows(thing, d)).map((d) => deskDoc(d).label);
   if (on.length === DESKS.length) return "";
@@ -138,7 +138,7 @@ export interface ShellPart extends OnDesks {
 
 /**
  * The shell's parts and the desks each shows on, as the shell draws them now. TM2a gave the rail entries their desks;
- * TM2b took the depth dial, the Workshop door, Select, Keyboard shortcuts, the seat and the engine line off Run; TM2c folded the rail on Run; TM3a put the clock in the ruler's place on Run and took Light with it; TM7 made the place line the stepper on Run. The rest
+ * TM2b took the depth dial, the Workshop door, Select, Keyboard shortcuts, the seat and the engine line off Play; TM2c folded the rail on Play; TM3a put the clock in the ruler's place on Play and took Light with it; TM7 made the place line the stepper on Play. The rest
  * are on every desk until their package says otherwise. A form that changes on one desk is a part of its own (the rail
  * open, the stepper), so the shell asks `partShows` and never tests the desk.
  */
@@ -147,27 +147,27 @@ export const SHELL_PARTS: readonly ShellPart[] = [
   // On Run the place line is the main way to move (design 3.2, TM7): every level drawn, Out and In at its end.
   { id: "stepper", words: "The stepper: the place line with every level drawn, and Out and In (Page Up, Page Down)", desks: ["run"] },
   { id: "subtitle", words: "The line under the name: the place's subtitle and the date" },
-  { id: "desk-switch", words: "The desk switch: Explore, Build, Run" },
-  // On Run, three kinds only: Game master, The table, each role (design section 3.1); the rest and Make your own are
+  { id: "desk-switch", words: "The desk switch: Explore, Edit, Play" },
+  // On Play, three kinds only: Game master, The table, each role (design section 3.1); the rest and Make your own are
   // Explore's and Build's.
   {
     id: "see-as",
     words: "See as: the lens the chart is seen through",
     controls: [
-      { id: "every-lens", words: "Every lens (on Run: Game master, The table and each role only)", kind: "choice", default: true, desks: ["explore", "build"] },
+      { id: "every-lens", words: "Every lens (on Play: Game master, The table and each role only)", kind: "choice", default: true, desks: ["explore", "build"] },
       { id: "make", words: "Make your own lens…", kind: "button", default: true, desks: ["explore", "build"] },
     ],
   },
-  // On Run the dial leaves the bar and is in More (design 3.1); More always carries it on Run.
-  { id: "depth", words: "Depth: how much every card, number and Why? says (on Run, in More)", desks: ["explore", "build"] },
+  // On Run the dial leaves the bar and is in More (design 3.1); More always carries it on Play.
+  { id: "depth", words: "Depth: how much every card, number and Why? says (on Play, in More)", desks: ["explore", "build"] },
   { id: "ask", words: "Ask: Orac and Minerva" },
   { id: "more", words: "More: campaign, Workshop, help and the rest" },
   { id: "rail", words: "The instrument rail" },
   // On Run the rail folds to one button at the head of the view controls that names the instrument in view, and opens
   // the rail as a list in words (design 3.1, question 6); the picture gets the width. A phone folds it too (TM9b).
-  { id: "rail-open", words: "The rail open beside the picture (on Run, folded to one button at the head of the view controls)", desks: ["explore", "build"] },
-  // The Workshop changes the tool, not the universe: on Run its door is in More only (design section 5).
-  { id: "workshop-door", words: "The Workshop door at the foot of the rail (on Run, in More)", desks: ["explore", "build"] },
+  { id: "rail-open", words: "The rail open beside the picture (on Play, folded to one button at the head of the view controls)", desks: ["explore", "build"] },
+  // The Workshop changes the tool, not the universe: on Play its door is in More only (design section 5).
+  { id: "workshop-door", words: "The Workshop door at the foot of the rail (on Play, in More)", desks: ["explore", "build"] },
   { id: "view-controls", words: "View style, Seen from, Scale, HUD and Band" },
   {
     id: "tools",
@@ -179,7 +179,7 @@ export const SHELL_PARTS: readonly ShellPart[] = [
       { id: "copy", words: "Copy", kind: "button", default: true, desks: ["build"] },
       { id: "add", words: "Add here", kind: "button", default: true, desks: ["build"] },
       { id: "cut", words: "Cut", kind: "button", default: true, desks: ["build"] },
-      { id: "keys", words: "Keyboard shortcuts (the ? key still opens them on Run)", kind: "button", default: true, desks: ["explore", "build"] },
+      { id: "keys", words: "Keyboard shortcuts (the ? key still opens them on Play)", kind: "button", default: true, desks: ["explore", "build"] },
     ],
   },
   { id: "card", words: "The card for the thing selected" },
@@ -187,11 +187,11 @@ export const SHELL_PARTS: readonly ShellPart[] = [
   { id: "what-if-stamp", words: "The what-if stamp and dashed frame" },
   // On Run the clock takes the ruler's place (design 7.3, TM3a): the date, step chips and Run ▸; no deep time, What if
   // or Look ahead. Light goes with the ruler (on Run it is the Band control); Sound stays beside the clock.
-  { id: "ruler", words: "The time ruler, with What if and Look ahead (on Run, the clock)", desks: ["explore", "build"] },
+  { id: "ruler", words: "The time ruler, with What if and Look ahead (on Play, the clock)", desks: ["explore", "build"] },
   { id: "clock", words: "The campaign clock: the date, step chips and Run ▸", desks: ["run"] },
   { id: "light", words: "What the colours mean (the lens's legend; the Lens itself is in the view controls)", desks: ["explore", "build"] },
   { id: "sound", words: "Sound" },
-  // F on the Run desk (design question 11, TM9a): the picture alone; the bar comes back at the top edge.
+  // F on the Play desk (design question 11, TM9a): the picture alone; the bar comes back at the top edge.
   { id: "fill-screen", words: "Fill the screen (F): the picture alone, the bar back at the top edge", desks: ["run"] },
   { id: "card-sheet", words: "On a phone, the card as a sheet that comes up only on a press, with Close", desks: ["run"] },
   {
@@ -289,7 +289,7 @@ export function keepRulerSpan(span: number | null): string {
 /**
  * The desk to open something on from outside the desks (the start sheet, TM9c): the desk in front if it shows the
  * thing, else the first desk in the switch's order that does (Explore before Build before Run), else the desk in front.
- * So a verb such as "Follow life" pressed while Run was last used lands where Life is, while "Carry on" keeps the desk.
+ * So a verb such as "Follow life" pressed while Play was last used lands where Life is, while "Carry on" keeps the desk.
  */
 export function deskFor(desk: Desk, onDesk: (d: Desk) => boolean): Desk {
   if (onDesk(desk)) return desk;

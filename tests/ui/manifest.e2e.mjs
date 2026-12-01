@@ -104,9 +104,9 @@ try {
   assert.equal(await desk.locator("[data-remix], [data-picture=ship] [data-palette]").count(), 0, "no remix and no parts to clip outside Build");
   assert.equal(await desk.locator("[data-picture-file]").count(), 0, "no own picture outside Build");
 
-  // Known to (MC2): on the Build desk each person aboard has an eye, not yet known to the table (as known as their
+  // Known to (MC2): on the Edit desk each person aboard has an eye, not yet known to the table (as known as their
   // place, which under Kestrel's ladder is heard of); one press shows the whole crew, and Undo puts them back.
-  await chooseDesk(page, "Build");
+  await chooseDesk(page, "Edit");
   await desk.locator("[data-part=crew]").click();
   await crew.locator("[data-person] [data-eye]").first().waitFor();
   const eyesOf = () => crew.locator("[data-person] [data-eye]").evaluateAll((els) => els.map((e) => e.getAttribute("data-eye")));
@@ -119,7 +119,7 @@ try {
   await crew.locator("[data-show-all-undo]").click();
   await page.waitForFunction((was) => JSON.stringify([...document.querySelectorAll("[data-aboard=crew] [data-person] [data-eye]")].map((e) => e.getAttribute("data-eye"))) === JSON.stringify(was), start);
 
-  // The ship's pictures (edit mode, here the Build desk) are the ship builder (CM14b): the ship opens as palette parts
+  // The ship's pictures (edit mode, here the Edit desk) are the ship builder (CM14b): the ship opens as palette parts
   // in the builder, with the GM's own pictures and a selector; the old style and remix are gone. A tank made longer
   // and kept keeps the build with the ship, and the one last chosen is kept too.
   const builder = desk.locator("[data-picture=ship] [data-builder]");
@@ -155,13 +155,13 @@ try {
   assert.deepEqual(natural, [960, 533], `own picture scaled to fit 960 (${natural})`);
   assert.equal(await desk.locator("[data-show]").count(), 2, "the ship and one picture to choose from");
   await shot(page, "picture-own-desk");
-  // Play: any view can be chosen, nothing is kept; it opens on the picture chosen last on Build.
+  // Play: any view can be chosen, nothing is kept; it opens on the picture chosen last on Edit.
   await chooseDesk(page, "Explore");
   await desk.locator("[data-picture='picture:0'] img[data-own-picture]").waitFor();
   await desk.locator("[data-show=ship]").click();
   await desk.locator("[data-picture=ship] [data-builder-stage]").first().waitFor();
   assert.equal(await desk.locator("[data-picture-file], [data-picture-clear], [data-remix]").count(), 0, "nothing to change in play");
-  await chooseDesk(page, "Build");
+  await chooseDesk(page, "Edit");
   await desk.locator("[data-show='picture:0']").click();
   await desk.locator("[data-picture-clear]").click();
   await desk.locator("[data-picture=ship] [data-builder]").first().waitFor();

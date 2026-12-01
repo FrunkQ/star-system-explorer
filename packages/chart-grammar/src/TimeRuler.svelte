@@ -41,7 +41,7 @@
     campaignNow?: number;
     /**
      * The same two times in whole seconds on the session clock's axis (TP3), when the caller has them: the readouts
-     * then say the date from the seconds exactly, as the Run desk's clock does, so the two never differ by a minute.
+     * then say the date from the seconds exactly, as the Play desk's clock does, so the two never differ by a minute.
      */
     nowS?: bigint;
     campaignNowS?: bigint;

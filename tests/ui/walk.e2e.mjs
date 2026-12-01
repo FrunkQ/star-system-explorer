@@ -1,7 +1,7 @@
 // The stage 1 test drive (handover/design/SSE4-coming-together.md, section 3), in a real browser against the built
 // shell (scripts/build-shell.sh first), on a desktop and on a phone. Usage: node tests/ui/walk.e2e.mjs [--screens <dir>]
 //
-// One walk a tester can do: open the Solar System, pick Earth and ask why, change a world on the Build desk and see a
+// One walk a tester can do: open the Solar System, pick Earth and ask why, change a world on the Edit desk and see a
 // derived value follow, open it as a globe, its magnetic field and a cutaway, run time, go out to the cosmic web and
 // come straight back down, and look up an element. Each step counts the presses it took (clicks, taps and choices
 // from a list; typing a value is not counted) against the most it may take, so a later change that buries a common
@@ -28,7 +28,7 @@ const BUDGET = {
   "open the Solar System": 1,
   "pick a world": 1,
   "ask why": 1,
-  "change a world": 2, // the Build desk, then the value (typed)
+  "change a world": 2, // the Edit desk, then the value (typed)
   "see what followed": 1,
   "add a world": { desktop: 4, phone: 5 }, // pick the star, Add here (in More on a phone), press where on the chart (the ghost, ED4), then one of what forms there
   "open the globe": 1,
@@ -104,7 +104,7 @@ async function walk(browser, vp) {
     await page.getByText(/real catalogue/).first().waitFor();
   });
 
-  // Change Mars: the Build desk, then type a nearer orbit. Its surface, worked out by the physics, warms.
+  // Change Mars: the Edit desk, then type a nearer orbit. Its surface, worked out by the physics, warms.
   await tap(page.locator(".area-chart [role=button][aria-label^='Mars']").first());
   await card("Mars").waitFor();
   const surfaceK = async () => {
@@ -112,7 +112,7 @@ async function walk(browser, vp) {
     return (await card("Mars").innerText()).match(/(-?\d+(?:\.\d+)?)\s*(K|°C)/g);
   };
   await step("change a world", async () => {
-    const b = page.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Build", exact: true });
+    const b = page.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Edit", exact: true });
     await tap(b);
     const orbit = field("Mars", "orbit").locator("input");
     await tap(orbit);
