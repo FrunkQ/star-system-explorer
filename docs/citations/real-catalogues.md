@@ -125,3 +125,11 @@ year while the LSST runs.
 - The 10 pc sample's size (design 5.3's "about 340 systems") was not read at source: CNS5's ReadMe has it, and CDS was
   unreachable. It stays marked unverified.
 - ESA's reading of "financial gain" for a free app whose store takes a share of other, priced packs (section 1.1).
+
+## 7. Rotation elements (which way each world faces by date, 1 Dec 2026)
+
+| Source | Used for | Status |
+|---|---|---|
+| Archinal, B. A. et al. 2018, Celest. Mech. Dyn. Astr. 130, 22 (WGCCRE 2015), doi:10.1007/s10569-017-9805-5 | Pole and prime meridian of every catalogued world but Mars and its moons, `packs/base-sol/motion/iau-wgccre.json` | **unverified**: typed from memory. Cross-checked in `faces_tests.rs` against separate sources: each planet's pole sits its NSSDCA obliquity from its VSOP87 orbit within 0.5 degree and turns at its NSSDCA day within 0.2% (Neptune 1%: the elements take Karkoschka's 15.966 h, NSSDCA Voyager's 16.11 h); the Earth entry agrees with the IERS 2010 Earth model within 0.5 degree; the Moon keeps Earth within its librations. The prime meridians' zero points (W0) of the other worlds are not cross-checked. |
+| Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101 (WGCCRE 2009), doi:10.1007/s10569-010-9320-4 | Mars, Phobos and Deimos | **unverified**: typed from memory; Mars's pole and day pass the same cross-check |
+| IERS Bulletin C, TAI - UTC from 1972 | `packages/ui-contract/src/leap-seconds.json`, dates before J2000 | **unverified**: from memory |

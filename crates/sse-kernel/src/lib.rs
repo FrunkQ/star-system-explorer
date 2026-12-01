@@ -38,6 +38,8 @@ mod dressing;
 mod dressing_tests;
 #[cfg(test)]
 mod eclipse_tests;
+#[cfg(test)]
+mod faces_tests;
 mod fields;
 mod flights;
 #[cfg(test)]

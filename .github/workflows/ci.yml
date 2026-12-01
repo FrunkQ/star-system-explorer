@@ -176,6 +176,7 @@ jobs:
       - run: node tests/ui/make.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/lookahead.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/cutaway.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/earth-spin.e2e.mjs --screens ui-screens
       - run: node tests/ui/adopt.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/globe.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/compare.e2e.mjs chromium firefox --screens ui-screens
