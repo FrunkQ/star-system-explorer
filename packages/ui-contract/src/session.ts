@@ -257,7 +257,7 @@ export interface ViewSession {
   /** TV15: whether a ship can make some stops from where it is (kernel `can_fly`), with the way out where it cannot. Writes nothing. */
   canFly?(ask: { ship: unknown; from: string; stops: { to: string; aim?: "hold" | "dock" | "land" | "fly_past" }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; verdict: Json } | { ok: false; code: string; message: string }>;
   /** TV20: the places of one world for a ship from where it is (kernel `places_for`), each with its verdict. Writes nothing. */
-  placesFor?(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }>;
+  placesFor?(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number; dials?: import("./route.ts").FlightDials; window_days?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }>;
   /** TV10: planned legs solved and written to a construct's log as one flight (kernel `commit_flight`, GM only). */
   commitFlight?(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }>;
   /** TV10: cancel, put back or move a flight (kernel `change_flight`, GM only); `dry_run` writes nothing. */
@@ -1011,7 +1011,7 @@ export class Session implements ViewSession {
 
   /** TV20: the places of one world a ship might go to (orbits, L-points, known constructs and sites, ground, a dive, a point), each with its default aim and the verdict for this ship. Read only. */
   async placesFor(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number; dials?: import("./route.ts").FlightDials; window_days?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "places_for", ...ask } as Json);
+    const r = await this.#call({ op: "places_for", ...ask } as unknown as Json);
     return r.type === "places_found" ? { ok: true, places: r.places as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 

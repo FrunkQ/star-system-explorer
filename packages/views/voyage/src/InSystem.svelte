@@ -11,7 +11,7 @@
   import { untrack } from "svelte";
   import { constant, tonnesWords, cancelWords, cancelWrites, flightNow, nextStopLeg, flightOf, legsOf, pieceAt, spanFromNow, stageWords, writtenOf, type Flight, type FlightWritten, type PartyShip } from "../../../ui-contract/src/index.ts";
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, voyageLogEntries, withPartyChoice, partyShipNow, FUEL_FIELDS, fuelGauges, type FuelShip, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, voyageSpan, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { legOfCourse, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
+  import { legOfCourse, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
   import FlightComputer from "./FlightComputer.svelte";
   import PlaceChooser from "./PlaceChooser.svelte";
@@ -423,7 +423,9 @@
       .filter((x) => x.parent === to && (x.kind === "station" || x.kind === "construct" || x.kind === "ship"))
       .map((x) => ({ kind: "construct" as const, id: x.address, name: x.label, ...(x.orbit?.r_m ? { r_m: Math.hypot(...x.orbit.r_m) } : {}) })),
   );
-  const placesAsk = $derived(computerOn && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known, ...departAsk } : null);
+  // The place list words each place from the course the computer recommends for the same wishes (the dials below it).
+  let dials = $state.raw<FlightDials>({ fuel_share: 0.5, risk: "some" });
+  const placesAsk = $derived(computerOn && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known, dials, ...departAsk } : null);
   function pickPlace(p: PlaceRow) {
     place = p;
     aim = p.default_aim;
@@ -699,7 +701,7 @@
     {#if !live && computerOn}
       <!-- The place picker and the flight computer (TV20, TV15): a place at the world, then a course to it. -->
       {#if flyNote}<p class="warn" data-fly-note>{flyNote}</p>{/if}
-      <FlightComputer {ctx} ask={computerAsk} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} />
+      <FlightComputer {ctx} ask={computerAsk} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} />
       <h4 class="finder-head">Or plan an itinerary with stops and refuelling</h4>
     {/if}
     {#if !live}

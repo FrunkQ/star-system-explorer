@@ -21,6 +21,7 @@
     controls = false,
     oncontrols,
     onfly,
+    ondials,
   }: {
     ctx: ViewContext;
     /** The ask without aim and dials: where from, where to, which ship, from when; null when nothing is picked. */
@@ -35,6 +36,8 @@
     controls?: boolean;
     oncontrols?: (on: boolean) => void;
     onfly: (row: CourseRow, cand: Course | undefined, plan: RoutePlan) => void;
+    /** The dials as set, so the place list above words its places from the same wishes. */
+    ondials?: (d: FlightDials) => void;
   } = $props();
 
   const AIMS: { id: FlightAim; words: string; does: string }[] = [
@@ -48,6 +51,7 @@
   let fuel = $state(0.5);
   let risk = $state<"safe" | "some" | "any">("some");
   const dials = $derived<FlightDials>({ ...(push !== null ? { push_g: push } : {}), fuel_share: fuel, risk });
+  $effect(() => ondials?.(dials));
 
   let plan = $state.raw<RoutePlan | null>(null);
   let failed = $state<string | null>(null);

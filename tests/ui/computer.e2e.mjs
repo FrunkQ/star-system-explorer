@@ -97,6 +97,10 @@ try {
   assert.ok(box && box.width >= 100, `the path picture is never a thumbnail: ${box?.width}`);
   assert.match(await fc.locator("[data-recommended]").innerText(), /\w/);
   await fc.locator("[data-push]").waitFor();
+  // The place list words its places from the course the computer recommends for the same dials.
+  const rec = await fc.locator("[data-recommended]").getAttribute("data-recommended");
+  const recReal = rec ? await fc.locator(`[data-course='${rec}'] [data-real-name]`).innerText() : "";
+  if (recReal) await gm.waitForFunction((r) => (document.querySelector(".insys [data-places] [data-place-kind='low_orbit'] .words")?.textContent ?? "").includes(r), recReal, { timeout: 60000 });
   await shot(gm, "tv15-courses");
 
   // The aim: Land changes what is charted.
