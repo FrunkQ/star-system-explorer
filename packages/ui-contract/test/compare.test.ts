@@ -152,3 +152,31 @@ test("a whole system's lineup fits the view in both scales: crowded rows narrow 
   // Room to spare keeps the asked slot.
   assert.equal(layoutLineup([ref("earth"), ref("mars")], 220, 728, "true", 5, 76).slot, 76);
 });
+
+test("portraits (PQ1): every world one disc size in a grid that fits the width, rings in their own wider cell", async () => {
+  const { layoutPortraits } = await import("../src/compare.ts");
+  const sol = JSON.parse(readFileSync(new URL("../../../packs/base-sol/pack.json", import.meta.url), "utf8")).provides.other.sol;
+  const items = ["sun", "mercury", "earth", "moon", "mars", "ceres", "jupiter", "saturn", "neptune", "titan", "europa"].map((id) => itemFromReference(refs.objects.find((o) => o.id === id)!, sol));
+  const desk = layoutPortraits(items, 1400, false);
+  assert.equal(desk.placed.length, items.length);
+  assert.ok(desk.disc >= 180, `${desk.disc}`);
+  const saturn = desk.placed.find((p) => p.item.key.endsWith("saturn"))!;
+  for (const p of desk.placed) {
+    // One disc size for all, whatever the radius (absolute: a Sun and a Ceres both 180 px across).
+    assert.equal(2 * p.r, desk.disc, `${p.item.label} ${p.r}`);
+    assert.ok(p.cy! > 0 && p.cy! < desk.height, "inside the grid");
+    assert.ok(p.x - p.r >= 0 && p.x + p.r <= 1400, `${p.item.label} inside the width`);
+  }
+  // Neighbours in a row never overlap: the ringed one takes its rings' room.
+  const rows = new Map<number, typeof desk.placed>();
+  for (const p of desk.placed) rows.set(p.cy!, [...(rows.get(p.cy!) ?? []), p]);
+  assert.ok(rows.size >= 2, "wraps into rows");
+  const halfW = (p: (typeof desk.placed)[number]) => Math.max(p.r, (p.r * (p.item.rings ? Math.max(...p.item.rings.map((r) => r.outer_km)) : p.item.radius_km)) / p.item.radius_km);
+  for (const row of rows.values()) for (let n = 1; n < row.length; n++) assert.ok(row[n]!.x - halfW(row[n]!) >= row[n - 1]!.x + halfW(row[n - 1]!), `${row[n]!.item.label} clears ${row[n - 1]!.item.label}`);
+  assert.ok(saturn.item.rings?.length, "the reference Saturn has rings");
+  // A phone: two discs across.
+  const phone = layoutPortraits(items.filter((i) => !i.rings), 390, true);
+  assert.equal(phone.placed[0]!.cy, phone.placed[1]!.cy, "two to a row");
+  assert.notEqual(phone.placed[1]!.cy, phone.placed[2]!.cy);
+  assert.ok(phone.placed[1]!.x + phone.placed[1]!.r <= 390);
+});
