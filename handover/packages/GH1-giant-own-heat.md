@@ -48,6 +48,8 @@ builder-sized, no clash with the heat flow thread (rocky interiors) or PR 864.
 - Core `tests/golden/contract.jsonl` lines 352 and 366, and `areas/small-bodies.jsonl` one line: adopted systems'
   state hashes. They move with the new block in the shipped physics alone (checked with the adoption warming switched
   off: same hashes). Core lane: after PR 851 and the heat flow PR.
+- `areas/giants.jsonl`, the `lab_giants` case: the 10 Myr cell's own heat moves in the last digit (15498.327002087344
+  to ...346), the cooling ratio now coming from the block.
 
 ## Honest state
 
