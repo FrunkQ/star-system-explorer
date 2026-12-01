@@ -1368,16 +1368,29 @@ pub fn core_history(
             let g = at(t1);
             c_m * (t1 - t_u) + (g.e_phi - e_phi) - gain(&g) * h_s
         };
-        let mut lo = t_s + 1.0;
-        let mut hi = t_u.max(lo) + ((f.heat_m + qc).max(0.0) * h_s + e_phi) / c_m + 1.0;
-        let t_new = if miss(lo) >= 0.0 {
-            lo
+        // Bracket the answer near the present temperature, as wide as an
+        // explicit step would move it, widening until it holds the root; a
+        // thousandth of a kelvin is close enough, as the flows below close
+        // the sum exactly whatever the halving leaves.
+        let floor = t_s + 1.0;
+        let reach = ((f.heat_m + qc - f.q_m * a_s - f.hm).abs() * h_s + e_phi.abs()) / c_m;
+        let mut wide = 2.0 * reach + 1.0;
+        let (mut lo, mut hi) = ((t_u - wide).max(floor), t_u.max(floor) + wide);
+        let t_new = if miss(floor) >= 0.0 {
+            floor
         } else {
-            for _ in 0..8 {
-                if miss(hi) > 0.0 {
+            for _ in 0..40 {
+                let (m_lo, m_hi) = (miss(lo), miss(hi));
+                if m_lo <= 0.0 && m_hi > 0.0 {
                     break;
                 }
-                hi += hi - lo;
+                wide *= 2.0;
+                if m_lo > 0.0 {
+                    lo = (lo - wide).max(floor);
+                }
+                if m_hi <= 0.0 {
+                    hi += wide;
+                }
             }
             for _ in 0..60 {
                 let mid = 0.5 * (lo + hi);
@@ -1386,7 +1399,7 @@ pub fn core_history(
                 } else {
                     lo = mid;
                 }
-                if hi - lo <= 1e-9 * hi {
+                if hi - lo <= 1e-3 {
                     break;
                 }
             }
