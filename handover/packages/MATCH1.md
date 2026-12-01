@@ -98,55 +98,18 @@ put beside their photographs. The side-by-side sheets and the per-world findings
 
 The next round re-shoots the same eleven once those fixes land; the sheets make the before and after.
 
-## Second round (29 to 30 Nov)
+## Second round (29 Nov to 1 Dec)
 
-Picked up again by the thread "Match Solar System renders to real photos" (Alex, 29 Nov: "Best way to find gaps").
-The reference folders and the first round's sheets had dropped out of project files when the account changed; they
-were restored from the zips on Alex's PC to `sse4/match/` and `sse4/handover-screens/MATCH1-screens/`. The Pillars
-of Creation picture (27 MB) was not in the zips and needs downloading again.
+Picked up again by the thread "Match Solar System renders to real photos". The reference folders and the first
+round's sheets were restored to project files (`sse4/match/`, `sse4/handover-screens/MATCH1-screens/`); the Pillars
+picture needs downloading again.
 
-The shooter is now in the repo: `scripts/trailer/match-shots.mjs`. It opens the Solar System on each photograph's
-date, picks the world in System True with the HUD off at the picture's exposure, waits for every surface read and
-the finish's sharp frame, hides every overlay, brings the world's disc to a set share of the frame, and saves only
-the canvas with a json of what was drawn. On AC-ProArt: `--channel chrome --gpu --headed` (the flag
-`--force_high_performance_gpu` picks the RTX 4070), against a local build of main; on Windows `scripts/serve.mjs`
-needs `--base http://localhost:PORT/index.html` (it 404s on "/").
+The shooter is `scripts/trailer/match-shots.mjs`: it opens the Solar System on each photograph's date, picks the world
+in System True with the HUD off, waits for every surface read and a sharp frame, brings the disc to about 80% of the
+frame and saves the canvas alone with a json of what was drawn. On AC-ProArt: `--channel chrome --gpu --headed`
+against a local build (`--base http://localhost:PORT/index.html` on Windows).
 
-First shots of main (dd1ac104), on the 4070 at gpu-high: 21 of 23 drawn. Sheets (photograph, 25 Nov, today) are in
-project files `sse4/handover-screens/MATCH2-screens/sheets/`, with contact sheets beside them.
-
-- Better since 25 Nov: Earth blue with weather-op cloud; Uranus cyan and Neptune blue (TA4); Jupiter's warm belts;
-  Saturn's rings, gaps and ring shadow.
-- Still missing: Mars, Mercury and Pluto grey or tan with dark blobs (the stains do not show); Io plain grey (its
-  card says stagnant lid, "made of like Earth"); Europa plain white; Venus grey-white, not cream; Titan's haze
-  blue-grey, not orange; Callisto bright white; Phobos a smooth sphere (SB3's figure not reached in system True).
-  Causes are being traced by the thread "Investigate why worlds look blobby"; owners go to the audit's section 7.
-- App faults found: the Solar System never opens with the device clock in 1968 (Earthrise); Vesta has no pin on the
-  chart; v4.starsystemx.com served an older build than main on 30 Nov.
-- Framing of the first shots was rough (planets small, moons too close, the card over the frame); the shooter was
-  fixed the same night (overlays hidden to measure and snap, zoom by the chart's buttons until the disc spans about
-  80% of the frame).
-
-Round 2 proper (main dd1ac104, 30 Nov, RTX 4070, gpu-high, every frame sharp): 22 of 24 drawn, raw frames in
-`MATCH2-screens/today2/`, three-way sheets in `MATCH2-screens/sheets2/`, contact sheets `MATCH2-round2-planets.jpg`
-and `MATCH2-round2-moons.jpg`. Verdicts, by eye:
-
-| World | Verdict | What differs |
-|---|---|---|
-| Earth | good | blue sea and weather cloud; land detail coarse |
-| Uranus | good | pale cyan, plain, as Voyager saw it |
-| Saturn | good | bands, ring gaps, ring shadow and tilt right; bands a little pink |
-| Jupiter | partly | warm belts; small in frame (its moons widen the measured span); storms not readable at this size |
-| Moon | partly | reads as the Moon; maria are round blobs (PQ7) |
-| Mercury, Mars, Pluto | miss | grey or tan with blob maria; no rust on Mars (PQ6), no tholin or heart on Pluto (PQ10) |
-| Io | miss | beige cratered; no sulphur, no volcanic spots |
-| Europa | miss | plain white; no lineae or dirty ice (PQ10) |
-| Venus | miss | grey-white, no cream (PQ4) |
-| Titan | miss | blue-grey, not orange haze (PQ4, PQ5) |
-| Callisto, Ganymede | miss | far too bright (PQ3, PR 828) |
-| Enceladus, Rhea, Miranda | fair | white and cratered; Enceladus's tiger stripes and Miranda's coronae absent |
-| Phobos, Ceres | miss | smooth spheres, not lumpy (PQ8) |
-| Neptune, Pluto, Triton | not judged | framing failed (span 0; Triton's frame stayed Neptune's) |
-
-Causes and owners are the picture-quality track's (`handover/status/picture-quality.md`, audit section 7 item 13).
-Next: re-shoot after PQ3 and the stain fixes land, fix the three framing failures, then Earthrise once 1968 opens.
+The pictures are work in progress and stay in project files (`sse4/handover-screens/MATCH2-screens/`); Alex, 1 Dec:
+new shots will eventually become postcards. What the shots found is tracked by the picture-quality track
+(`handover/status/picture-quality.md`, audit section 7 item 13). Open shooter faults: Triton is not entered from
+Neptune's frame; the 1968 date never opens (Earthrise); Vesta has no pin.
