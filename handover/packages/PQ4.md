@@ -31,8 +31,10 @@ catalogued Solar System, Titan's rim at two scale heights, read from its own tab
 ## Not done, and why
 
 - Venus still has a blue rim: its shell starts at the ground under 92 bar, but what we see is the air above the cloud
-  tops. Fixing it needs the decks in the shell at their heights (weather op deck heights, VP-A4 part 2). Its haze
-  (depth 0.3) is too thin to hide it. Its cloud pattern needs the Ultraviolet band (LN2).
+  tops. The general rule (the shell starts at the top of a deck that is complete and opaque, from the weather
+  layers' `top_m`) would not cure it yet: the kernel puts Venus's deck top near 13 km, where real cloud tops are at
+  65 to 70 km, so tens of bar of air would still lie above it. The remaining blue is the weather's deck height (the
+  guide puts that cause on PQ5), and the shell floor rule waits for it. Its haze (depth 0.3) is too thin to hide it. Its cloud pattern needs the Ultraviolet band (LN2).
 - Titan's white methane deck under the haze is PQ5.
 - No screenshot: cloud sessions draw True blank. Eyeball list for a GPU machine: Titan in system True orange with a
   soft orange limb; its ground under the haze warm, not grey; Venus cream disc (rim still bluish, above); Earth's rim
