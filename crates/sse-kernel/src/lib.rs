@@ -4840,6 +4840,7 @@ impl Kernel {
                 ages_myr,
                 address,
                 glitches,
+                bursts,
                 seed,
             } => systems::read_neutron_star(
                 mass_msun,
@@ -4847,6 +4848,7 @@ impl Kernel {
                 ages_myr,
                 address,
                 glitches,
+                bursts,
                 seed,
                 self.time.as_ref(),
             )?,
