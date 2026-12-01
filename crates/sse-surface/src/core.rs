@@ -1079,12 +1079,29 @@ pub fn core_history(
                 // The undercooled centre freezes at once to the size the
                 // melting curve allows; its latent heat warms the core back.
                 nucleated = true;
+                // The warmed core and the frozen mass agree where
+                // T = T0 + L m_ic(T) / C; the frozen mass falls as T rises,
+                // so the balance has one root, found by halving (a plain
+                // repeat can swing between "none frozen" and "all frozen").
                 let t0 = t_c;
-                for _ in 0..12 {
-                    let ri = inner(t_c);
-                    let m_ic = rho_c * 4.0 / 3.0 * m::PI * ri * ri * ri;
-                    t_c = t0
-                        + (s.latent_j_kg + s.gravitational_j_kg) * m_ic / (mc * s.cp_core * eps_c);
+                let lat = (s.latent_j_kg + s.gravitational_j_kg) / (mc * s.cp_core * eps_c);
+                let gap = |t: f64| {
+                    let ri = inner(t);
+                    t - t0 - lat * rho_c * 4.0 / 3.0 * m::PI * ri * ri * ri
+                };
+                let (mut lo, mut hi) = (t0, t0 + lat * mc + 1.0);
+                if gap(lo) < 0.0 {
+                    for _ in 0..60 {
+                        let mid = 0.5 * (lo + hi);
+                        if gap(mid) < 0.0 {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    t_c = hi;
+                } else {
+                    t_c = lo;
                 }
             }
         }
