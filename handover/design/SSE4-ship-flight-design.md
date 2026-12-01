@@ -183,6 +183,8 @@ A release on a fly past is CM2's release from a course: the dropped construct (a
 - **The path**: the course from above, with the worlds' orbits, where each world is at departure and at arrival, any world passed, and the arrival drawn by its aim (a ring for Hold, a square for Dock, a foot for Land, a line straight through for Fly past).
 - **The strip**: the course along time, left to right. A wait is hatched, burns are solid blocks as wide as they last and as tall as their push, coasts are a line, hazards are marks where they fall, and the fuel left runs along the bottom.
 
+**The picture is given room** (Alex, 1 Dec 18:35: "put the path and burns a bit more space. Mobile, stack on top of each other. It's important info and very small"). It is the part of a row a crew reads first, so it is never a thumbnail: on a wide screen the path and the strip sit side by side at a size where the burns and their days can be read without leaning in, and on a phone each course becomes a card with the path above the strip, both the full width of the card, and the figures under them.
+
 Pointing at a row lays that course over the main view in pencil beside the one being flown, so two courses can be compared in place. The pictures are chart grammar marks drawn from the course's own pieces (section 6), so they need no second code path and follow the view style.
 
 **A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
