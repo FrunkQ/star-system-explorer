@@ -152,13 +152,15 @@ pub fn deuterium_myr(mass_msun: f64) -> f64 {
 /// the flux it also returns, not the luminosity.
 pub fn cooling_luminosity(mass_msun: f64, age_myr: f64) -> f64 {
     use sse_core::sheet::{L_SUN, M_SUN, R_JUP_EQUATORIAL, YR_JULIAN};
+    // Massless, or cooled for ever (a life line read at an age past what a
+    // number holds): no light left, as the law gives in its limits.
+    let age_s = age_myr.max(0.0) * 1.0e6 * YR_JULIAN;
+    if mass_msun.is_nan() || mass_msun <= 0.0 || !age_s.is_finite() {
+        return 0.0;
+    }
     let out = sse_physics::run(
         "sse.light.giant_cooling",
-        &[
-            mass_msun * M_SUN,
-            age_myr.max(0.0) * 1.0e6 * YR_JULIAN,
-            R_JUP_EQUATORIAL,
-        ],
+        &[mass_msun * M_SUN, age_s, R_JUP_EQUATORIAL],
     )
     .unwrap_or_else(|e| panic!("sse.light.giant_cooling: {e}"));
     out[0] / L_SUN
