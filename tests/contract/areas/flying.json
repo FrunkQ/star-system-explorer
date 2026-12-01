@@ -417,5 +417,37 @@
   ],
   "cargo_t": 50,
   "fixture": "sol"
+ },
+ {
+  "op": "plan_route",
+  "fixture": "sol",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "to": "Mars",
+  "window_days": 800,
+  "aim": "hold"
+ },
+ {
+  "op": "plan_route",
+  "fixture": "sol",
+  "ship": "chemical-transfer",
+  "from": "Earth",
+  "to": "Mars",
+  "window_days": 800,
+  "aim": "fly_past",
+  "dials": {
+   "fuel_share": 0.9,
+   "risk": "some"
+  }
+ },
+ {
+  "op": "plan_route",
+  "fixture": "sol",
+  "ship": "fusion-torch",
+  "from": "Earth",
+  "to": "Mars",
+  "dials": {
+   "risk": "sometimes"
+  }
  }
 ]

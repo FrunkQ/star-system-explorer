@@ -1396,6 +1396,21 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         rescue: Option<serde_json::Value>,
+        /// The flight computer (TV15): what to do on arrival (`hold`,
+        /// `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share`
+        /// of the tank, `risk` safe|some|any, `by_s`). Either one adds
+        /// `computer` to the reply: the named course families, each with
+        /// its real name, four facts, ends, strip and what it breaks, the
+        /// recommendation and which wish decided it, and the push slider's marks.
+        #[serde(default)]
+        #[ts(optional, type = "\"hold\" | \"dock\" | \"land\" | \"fly_past\"")]
+        aim: Option<String>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
+        )]
+        dials: Option<serde_json::Value>,
     },
     /// A ship at each of some worlds (aerobraking and landing on the
     /// physics): aerocapture, entry and landing, runway landing, powered

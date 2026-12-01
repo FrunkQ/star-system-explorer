@@ -144,6 +144,58 @@ export interface RouteAsk {
   depart_s?: number;
   window_days?: number;
   prefer?: Prefer;
+  /** The flight computer (TV15): what to do on arrival; with `dials`, the reply gains `computer`. */
+  aim?: FlightAim;
+  dials?: FlightDials;
+}
+
+/** What to do on arrival (ship flight design 8A). */
+export type FlightAim = "hold" | "dock" | "land" | "fly_past";
+/** What matters to the person: the most g, the share of the tank, the risk accepted, the date to be there by. */
+export interface FlightDials { push_g?: number; fuel_share?: number; risk?: "safe" | "some" | "any"; by_s?: number }
+
+/** One named course on the flight computer's list (sse-nav `computer::Row`). Times are universe seconds. */
+export interface CourseRow {
+  family: "cheapest" | "delay" | "cheapest_now" | "faster_arc" | "air_brake" | "steady_push" | "hard_burn" | "crew_limit" | "spiral" | string;
+  plain: string;
+  real_name: string;
+  facts: { burns: string; time: string; best_for: string; why: string };
+  offered: boolean;
+  needs?: string;
+  /** Index into the plan's `candidates`: the track, and what `solve_flight` flies. */
+  candidate?: number;
+  leaves_s: number;
+  time_s: number;
+  /** Share of a full tank the trip uses. */
+  fuel_share: number;
+  dv_m_s: number;
+  hardest: { g: number; for_s: number; what: string };
+  risk: { level: "safe" | "some" | "high" | "deadly"; worst: string };
+  breaks: string[];
+  pass?: { closest_m: number; speed_m_s: number };
+  weightless_s: number;
+  thrust_s: number;
+  ends?: { from_at_leave_m: [number, number, number]; to_at_leave_m: [number, number, number]; to_at_arrive_m: [number, number, number] };
+  strip: {
+    spans: { kind: "wait" | "burn" | "coast" | "air"; from_s: number; to_s: number; g?: number }[];
+    hazards: { at_s: number; kind: string; text: string }[];
+    /** [universe seconds, share of a full tank]. */
+    fuel_left: [number, number][];
+  };
+  notes?: string[];
+}
+
+/** The flight computer's offer beside the plan (TV15). */
+export interface FlightComputer {
+  aim: FlightAim;
+  dials: FlightDials;
+  courses: CourseRow[];
+  recommended?: number;
+  decided_by: string;
+  push_marks: { g: number; words: string; red: boolean }[];
+  push_max_g: number;
+  off_slider: string[];
+  why_no_delay?: string;
 }
 
 /** Burns and hazards are timed from the course's departure (seconds after `depart_s`), as sse-nav gives them. */
@@ -193,6 +245,8 @@ export interface RoutePlan {
   refused: { kind: string; why: string }[];
   drift?: { fate: string; fate_s?: number; r_au: number; speed_km_s: number; ways_out: WayOut[] } | null;
   model: string[];
+  /** Present when the ask gave an `aim` or `dials`. */
+  computer?: FlightComputer;
 }
 
 const AU_M = constant("au");

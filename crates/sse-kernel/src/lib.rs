@@ -5286,8 +5286,11 @@ impl Kernel {
                 window_days,
                 prefer,
                 rescue,
+                aim,
+                dials,
             } => {
                 let ports = ports.unwrap_or_default();
+                let computer = aim.is_some() || dials.is_some();
                 let ask = |source| nav::Ask {
                     source,
                     ship: &ship,
@@ -5297,6 +5300,8 @@ impl Kernel {
                     window_days,
                     prefer: prefer.as_deref(),
                     rescue: rescue.as_ref(),
+                    aim: aim.as_deref(),
+                    dials: dials.as_ref(),
                     sheet: &self.observe.reference,
                     engines: &self.observe.engines,
                 };
@@ -5329,7 +5334,7 @@ impl Kernel {
                             at_s,
                             run: u.runs.get(&system),
                             ports: &ports,
-                            air: false,
+                            air: computer,
                         }))?
                     }
                     _ => {

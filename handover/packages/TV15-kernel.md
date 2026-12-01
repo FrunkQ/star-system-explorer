@@ -1,0 +1,25 @@
+# TV15 (kernel side): the flight computer's offer on `plan_route`
+
+Thread "Build flight planning in the kernel", 1 Dec 2026. Scope: the kernel half of TV15 in `design/SSE4-ship-flight-design.md` (section 8A, package table section 11). The screens half is "Build the flight computer screens". Track status: `status/ship-flight.md`.
+
+## What changed
+- **`sse_nav::computer`** (`crates/sse-nav/src/computer.rs`), `chart(settings, system, request, aim, dials)`. It reads NAV's own candidates through the aim and the dials and lists one row per named family: Cheapest (the Hohmann transfer), Delay launch, Cheapest leaving now and a faster arc (the solved arcs), Brake in the air (Aerocapture), Steady push, Hard burn (Brachistochrone), As hard as the crew can take, and Slow spiral. Each row carries its plain words, its real name and four facts (how it burns, travel time, best used for, why), when it leaves, time, share of the tank, the hardest push (g and for how long), the risk (safe, some, high, deadly, and the worst reason), what it breaks, the pass on a fly-past, time weightless and under thrust, the two worlds' positions for the path picture, and the strip (wait, burn, coast and air spans, hazards where they fall, the tank's share left). Each offered row names its candidate, so `solve_flight` flies it.
+- **Steer, never stop.** A row over a dial or a limit stays, with what it breaks: the crew's g limit, the frame's (`structure_g`, which also makes the risk deadly), the share of the tank allowed, the date to be there by, the risk accepted, and on a landing aim a world that cannot be landed on (`entry::at_world`, as `can_fly`). A family the ship cannot fly stays with what it would need ("a drive that can push for days (a torch)", "an electric drive or a sail", "a heat shield: this ship has none").
+- **The dials.** Push throttles the drive for the whole plan (at most the engine). Fuel to spend becomes the steady push's share of the usable Δv, through the rocket equation. Risk is a cap on the level. A date is a cap on arrival. With no wish given, a direct burn is recommended where the engine and fuel allow it, else the cheapest course; with wishes, the cheapest row that meets them all, and `decided_by` names the wish that ruled out a cheaper one. When nothing meets every wish, the row that breaks the fewest is recommended, and it says so.
+- **Delay launch only when it is better**: the best later arc against leaving now (or against the Hohmann window where nothing leaves now), by more than `delay_margin`; merged into Cheapest when it is the same departure; `why_no_delay` otherwise.
+- **The aim.** Fly past drops the arrival burn and states the closest distance and passing speed; a torch passes without its turnover (F-TV15-torch-flypast). Land runs the landing checks on the tanks left. Dock is priced as a hold, said in the row's notes. The air brake row is flown by `solve_flight` as a capture burn until passes through the air are pieces, said in its notes.
+- **Push slider marks** from the ship: home gravity and the crew's limit (crewed ships), the frame's limit (red from there up), the engine at full tanks and now; limits past the engine are said in `off_slider`.
+- **Data, not code**: the families' words, real names and facts, the order, the risk word for each difficulty band, `delay_margin` and `same_departure_days` are in `packs/base-nav` (`computer`).
+- **Kernel**: `plan_route` takes `aim` and `dials`; either one adds `computer` to the reply (and reads an adopted system's air, as `ship_at_world` does). `RouteAsk`, `FlightAim`, `FlightDials`, `CourseRow` and `FlightComputer` in `packages/ui-contract/src/route.ts`.
+
+## Evidence
+`computer_tests.rs`: a chemical ship gets the window with a wait, burn, coast, burn strip, a falling tank, the target moving on, and the torch families refused with what they need; a torch is recommended its direct burn, and a small fuel share marks the hard burn and recommends a cheaper row with the list the same length; a date to be there by decides and says so; a fly-past drops the arrival burn and states the pass (a torch's about half the Δv); the push slider runs to the engine with the crew and frame marked, the hard burn over both breaks them, the crew's row does not and is recommended, a 1 g push flies every torch row at 1 g, and a crew limit past a weak engine is said beside the slider; a shielded ship is offered or told about the air brake, and a point in space has no air row; Jupiter cannot be landed on. Red check: with the fuel-share break and the fly-past saving removed, two of the seven fail.
+
+## Goldens
+Area `flying` gains three `plan_route` cases (a torch holding, a chemical fly-past with dials, a bad risk word); nothing else moves. `contract.jsonl` unchanged: `computer` is present only when asked for.
+
+## Fudge rows
+F-TV15-torch-flypast (`docs/fudges/0780-ship-flight-track-tv/`).
+
+## Left for later
+Dials on `plan_voyage` (several stops); passes through the air and the dock approach as log pieces; the crew's limit from seats and couches (8B); the bi-elliptic transfer stays proposed and unbuilt; slingshots are TV16.

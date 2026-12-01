@@ -14,6 +14,7 @@
 //! not small. Moons and planets' pulls along the way come later.
 
 pub mod canfly;
+pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod drift;
@@ -83,6 +84,9 @@ pub struct NavSettings {
     /// Voyages between stars (V8 part 3).
     #[serde(default)]
     pub voyage: voyage::VoyageSettings,
+    /// The flight computer's course families and its rules (TV15).
+    #[serde(default)]
+    pub computer: computer::ComputerSettings,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

@@ -431,6 +431,9 @@ pub(crate) struct Ask<'a> {
     pub window_days: Option<f64>,
     pub prefer: Option<&'a str>,
     pub rescue: Option<&'a serde_json::Value>,
+    /// The flight computer (TV15): the aim on arrival and the dials.
+    pub aim: Option<&'a str>,
+    pub dials: Option<&'a serde_json::Value>,
     pub sheet: &'a sse_reference::Reference,
     pub engines: &'a BTreeMap<String, sse_nav::power::EngineDef>,
 }
@@ -487,10 +490,35 @@ pub(crate) fn plan_route(a: Ask) -> Result<serde_json::Value, Response> {
         req["rescue"] = serde_json::to_value(ship(&s, r)?).expect("plain data");
     }
     let req: RouteRequest = serde_json::from_value(req).map_err(|e| bad(format!("route: {e}")))?;
-    let plan = sse_nav::plan(&s, &sys, &req).map_err(|e| err("route_refused", e))?;
+    let mut offer = None;
+    let plan = if a.aim.is_some() || a.dials.is_some() {
+        let aim: sse_nav::canfly::Aim = serde_json::from_value(a.aim.unwrap_or("hold").into())
+            .map_err(|_| bad("aim is one of hold, dock, land, fly_past"))?;
+        let dials: sse_nav::computer::Dials = match a.dials {
+            Some(d) => serde_json::from_value(d.clone()).map_err(|e| bad(format!("dials: {e}")))?,
+            None => Default::default(),
+        };
+        if let Some(r) = dials.risk.as_deref() {
+            if !matches!(r, "safe" | "some" | "any") {
+                return Err(bad("dials.risk is one of safe, some, any"));
+            }
+        }
+        let (plan, o) = sse_nav::computer::chart(&s, &sys, &req, aim, &dials)
+            .map_err(|e| err("route_refused", e))?;
+        offer = Some(o);
+        plan
+    } else {
+        sse_nav::plan(&s, &sys, &req).map_err(|e| err("route_refused", e))?
+    };
     let mut v = serde_json::to_value(plan).expect("plain data");
     if let (Some(p), Some(o)) = (power, v.as_object_mut()) {
         o.insert("power".into(), p);
+    }
+    if let (Some(c), Some(o)) = (offer, v.as_object_mut()) {
+        o.insert(
+            "computer".into(),
+            serde_json::to_value(c).expect("plain data"),
+        );
     }
     Ok(v)
 }
