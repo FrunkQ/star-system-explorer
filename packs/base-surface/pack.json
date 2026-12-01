@@ -847,6 +847,20 @@
       "source": "prograde jets from the Rhines scale, round(1/2 sqrt(a Omega / U_eddy)): one jet is pi sqrt(2U/beta) wide and eastward jets sit twice that apart, with U the local eddy speed, not the jet speed (Rhines 1975, J. Fluid Mech. 69, 417. doi:10.1017/S0022112075001504; Gastine et al. 2014, PEPI 232, 36. doi:10.1016/j.pepi.2014.03.011): eddy speed 17 m/s on gas giants, 100 m/s on ice giants (held to keep their 3 jets); jet speed scales gas giants about 150 m/s, ice giants about 400 m/s; cloud chemistry by 1-bar temperature, adapted from the effective-temperature classes of Sudarsky et al. 2000 (ApJ 538, 885. doi:10.1086/309160: ammonia below about 150 K Teff, water, clear, alkali 900 to 1500 K, silicate above); the thresholds here are on the 1-bar temperature, the clear class is not modelled and the methane-ice row is an ice-giant addition (docs/fudges.md)"
      }
     },
+    "ground": {
+     "note": "Which data sheet rows (packs/base-reference mixtures) each bare ground material reads, by whether the world has air (PQ6b). An airless world's bare ground is soil gardened by micrometeorites and matured by space weathering (SW1), so it reads Apollo soils, fresh and mature. Under air (at least the weathering's AIR_STOPS_BAR) small impactors burn up and nothing weathers it by space, so bare ground is rock: a stagnant or episodic lid and its lava plains are mantle melts, basalt, and its regolith is broken basalt. The kernel takes a sample's brightness from the row at 550 nm, the renderer its hue at three bands; a material with no row keeps the regime's number and the palette's hue (fudge register 'pq6b-ground-without-a-row').",
+     "airless": {
+      "regolith": {"mature": "lunar-soil-mature-highland"},
+      "sediment": {"mature": "lunar-soil-mature-highland"},
+      "basalt": {"fresh": "lunar-soil-immature-mare", "mature": "lunar-soil-mature-mare"},
+      "ice": {"fresh": "h2o"}
+     },
+     "under_air": {
+      "regolith": {"fresh": "basalt-fresh"},
+      "basalt": {"fresh": "basalt-fresh"},
+      "ice": {"fresh": "h2o"}
+     }
+    },
     "cover": {
      "lapse_min_bar": 0.01,
      "moist_lapse_fraction": 0.66,

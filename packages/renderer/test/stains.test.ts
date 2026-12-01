@@ -113,3 +113,24 @@ test("PQ6: rust from the MMS-2 row at its measured grain size is red; the same k
   stainTexel(tan, 0, [{ ...h, share: 0.45 }]);
   assert.ok(tan[0]! - tan[2]! > 38 && tan[0]! - tan[2]! < grey[0]! - grey[2]!, `${[...tan]}`);
 });
+
+test("PQ6b: a powder row's stain is laid on brightness and all, so fully rusted ground is the rusty soil whatever lies under it", () => {
+  const mms2 = sheet.provides.reference.mixtures.find((m: { id: string }) => m.id === "mms-2");
+  const h = stainHue({ kind: "ferric-oxide", material_id: "mms-2", share: 1, why: "…" }, mms2)!;
+  assert.equal(h.from, "powder");
+  // Absolute: the powder's own reflectance at 650, 550 and 450 nm. Mars's bright regions are near 0.3 in the red and
+  // 0.15 in the green (the guide judges against mars-viking-global); MMS-2 at its grain gives 0.335, 0.155, 0.108.
+  const r = h.reflectance!;
+  assert.ok(Math.abs(r[0] - 0.335) < 0.01 && Math.abs(r[1] - 0.155) < 0.01 && Math.abs(r[2] - 0.108) < 0.01, `${r}`);
+  // Fully rusted, a dark rock and a bright one come out the same: the coat, not the rock, is what is seen.
+  const dark = new Uint8ClampedArray([80, 80, 80]);
+  const bright = new Uint8ClampedArray([200, 200, 200]);
+  stainTexel(dark, 0, [h]);
+  stainTexel(bright, 0, [h]);
+  assert.deepEqual([...dark], [...bright]);
+  // A film's intrinsic index (tholin) stays a hue on the ground's brightness.
+  const t = stainHue({ kind: "tholin", material_id: "titan-tholin", share: 1, why: "…" }, tholinRow)!;
+  assert.equal(t.from, "refractive index");
+  assert.equal(t.reflectance, undefined);
+  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, why: "" }], [h]), /measured powder's reflectance/);
+});

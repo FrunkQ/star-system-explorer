@@ -201,6 +201,12 @@ pub struct Atlas {
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
+    /// PQ6b: the world is known to have air (set with the ice ground), so
+    /// bare ground is rock and reads `rock_optics`.
+    under_air: bool,
+    /// PQ6b: bare rock's 550 nm reflectance under air, by material
+    /// (`ice_ground::under_air_optics`, from base-surface `ground`).
+    rock_optics: Vec<(u8, f64)>,
 }
 
 /// S4's craters, plains and shields on an atlas.
@@ -409,6 +415,8 @@ impl Atlas {
             airless: false,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
+            under_air: false,
+            rock_optics: crate::ice_ground::under_air_optics(&s.ground),
         }
     }
 
@@ -545,6 +553,7 @@ impl Atlas {
     ) -> Self {
         self.ice_ground = ice.is_some_and(|x| x.ice);
         self.airless = airless;
+        self.under_air = !airless;
         // Ice ground is the crust: a regime's own deposits laid over it (a
         // hydrocarbon world's organic dunes and plains) stay as they are.
         // An ice regime whose open ice did not last (it sublimed away) is
@@ -1343,6 +1352,16 @@ impl Atlas {
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
                         _ => {}
+                    }
+                }
+                // PQ6b: under air bare ground is rock, never weathered by
+                // space, so it reflects as its fresh measured row does, not
+                // as the regime's one number. A material with no row keeps
+                // the regime's (fudge register 'pq6b-ground-without-a-row').
+                if COVERS[*cover.last().expect("pushed") as usize] == "none" && self.under_air {
+                    let mi = *material.last().expect("pushed");
+                    if let Some((_, a)) = self.rock_optics.iter().find(|(m, _)| *m == mi) {
+                        al = *a;
                     }
                 }
                 if let (Some(ly), Some(t)) = (&self.layers, &tl) {

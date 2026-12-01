@@ -135,6 +135,10 @@ pub struct SurfaceSettings {
     pub caves: caves::CaveSettings,
     #[serde(default)]
     pub core: core::CoreSettings,
+    /// PQ6b: the data sheet rows each bare ground material reads, airless
+    /// and under air (`ice_ground::GroundRows`).
+    #[serde(default)]
+    pub ground: ice_ground::GroundRows,
     pub rules: Vec<Rule>,
     pub regimes: BTreeMap<String, RegimeDef>,
     /// The one climate wear and cover read (W7a): the climate pack in the

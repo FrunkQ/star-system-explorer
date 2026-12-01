@@ -19733,6 +19733,68 @@
        "note": "laboratory spectrum of pure water ice grains at 100 K in vacuum (SSHADE SPECTRUM_OP_20201223_304), relative to a Lambertian surface; the file starts at 450 nm, and its 450 nm point is noisy; values above 1 are real for bright grains seen at this geometry; interpolate linearly, hold the ends"
       }
      }
+    },
+    {
+     "id": "basalt-fresh",
+     "names": {
+      "physics": "fresh basalt (USGS BR93-46B)",
+      "plain": "fresh dark lava rock",
+      "story": "basalt"
+     },
+     "recipe": {},
+     "by": "mass",
+     "note": "bare basaltic rock not yet weathered: dark grey, about a tenth reflective, a little redder than flat",
+     "optical": {
+      "reflectance": {
+       "kind": "table",
+       "lambda_nm": [
+        399.1,
+        424.8,
+        448.8,
+        475.3,
+        499.3,
+        525.3,
+        549.3,
+        575.3,
+        599.3,
+        625.1,
+        649.7,
+        676.2,
+        700.2,
+        750.5,
+        801.5,
+        851.0,
+        904.0,
+        949.0,
+        1000.0
+       ],
+       "r": [
+        0.0685,
+        0.0735,
+        0.0766,
+        0.0797,
+        0.0834,
+        0.0875,
+        0.0917,
+        0.0969,
+        0.1017,
+        0.1045,
+        0.107,
+        0.11,
+        0.1116,
+        0.1139,
+        0.1155,
+        0.1128,
+        0.1087,
+        0.1035,
+        0.1013
+       ],
+       "quantity": "absolute reflectance",
+       "src": "usgs-splib05a-basalt",
+       "check": "unverified",
+       "note": "laboratory spectrum of a fresh interior surface of a vesicular basalt flow (USGS sample BR93-46B); grain size and viewing geometry not printed; no chemical analysis, so its iron is not known; interpolate linearly, hold the ends"
+      }
+     }
     }
    ],
    "reactions": [
@@ -21433,6 +21495,13 @@
      "text": "US Coast Guard CHRIS hazardous chemical data, nitrogen tetroxide (NOX), June 1999: boiling point 294 K, freezing point 262 K, specific gravity 1.45 at 20 C",
      "status": "unverified",
      "url": "https://cameochemicals.noaa.gov/chris/NOX.pdf"
+    },
+    {
+     "id": "usgs-splib05a-basalt",
+     "text": "Clark, R. N., Swayze, G. A., Wise, R., Livo, K. E., Hoefen, T. M., Kokaly, R. F. and Sutley, S. J. 2003, USGS Digital Spectral Library splib05a, U.S. Geological Survey Open File Report 03-395: Basalt_fresh BR93-46B, a grey vesicular flow rock from the Newberry Mountains south-east of Barstow, California, measured on a fresh interior surface; XRD major anorthite, minor augite, quartz, tridymite and cristobalite; no chemical analysis; Beckman spectrometer, absolute reflectance (AREF), copy of splib01a record 87; read from ASCII/S/basalt_fresh_br93-46b.7481.asc and DESCRIPT/S/basalt_fresh_br93-46b.html on 1 Dec 2026",
+     "status": "unverified",
+     "doi": "10.3133/ofr03395",
+     "url": "https://pubs.usgs.gov/of/2003/ofr-03-395/DESCRIPT/S/basalt_fresh_br93-46b.html"
     },
     {
      "id": "usgs-splib05a-sulfur",

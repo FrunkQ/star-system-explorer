@@ -964,6 +964,9 @@ emission_rows.apply(SUBSTANCES)
 # MP37: water ice ground, fine and coarse grains (scripts/optical_rows.py, ice_rows).
 for _m in optical_rows.ice_rows(MIXTURES):
     MIXTURES.append(_m)
+# PQ6b: fresh basalt rock, the bare ground of a basaltic world under air (scripts/optical_rows.py, rock_rows).
+for _m in optical_rows.rock_rows(MIXTURES):
+    MIXTURES.append(_m)
 # Downslope creep as topographic diffusion, one rate per process (sse.surface.creep_diffusivity): crater fading
 # and slope wear read the same three. Rates are SI (m2 s-1); the notes give them per Myr as the papers do.
 _MYR_S = 1e6 * 365.25 * 86400.0

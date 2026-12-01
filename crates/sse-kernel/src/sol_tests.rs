@@ -1203,6 +1203,84 @@ fn airless_ground_weathers_with_exposure_age() {
     assert!(w["tau_myr"].as_f64().unwrap() < moon_tau, "{w}");
 }
 
+/// PQ6b: under air bare ground is unweathered rock, so Mars's and Venus's
+/// bare regolith and basalt reflect as the data sheet's fresh basalt does at
+/// 550 nm (USGS BR93-46B, 0.092), not as their regime's one number (Mars's
+/// stagnant lid said 0.3, Venus's episodic lid 0.8). The airless Moon still
+/// reads its Apollo soils. Each world's record names the rows its picture reads.
+#[test]
+fn bare_ground_under_air_is_measured_rock() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let addr = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let tiles: Vec<serde_json::Value> = (0..6)
+        .map(|f| serde_json::json!({"face":f,"level":0,"x":0,"y":0}))
+        .collect();
+    // Mean albedo of bare regolith and basalt samples.
+    let mut rock = |name: &str| {
+        let s = send(
+            &mut k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":addr(name),"limit":0,"tiles":tiles}),
+        );
+        assert_eq!(s["type"], "surface_surveyed", "{s}");
+        let (mut al, mut n) = (0.0, 0.0);
+        for t in s["survey"]["tiles"].as_array().unwrap() {
+            for (i, x) in t["albedo"].as_array().unwrap().iter().enumerate() {
+                let m = t["material"][i].as_u64().unwrap();
+                if t["cover"][i] == 0 && (m == 0 || m == 2) {
+                    al += x.as_f64().unwrap() / 1000.0;
+                    n += 1.0;
+                }
+            }
+        }
+        assert!(n > 0.0, "{name} has bare rock");
+        al / n
+    };
+    for name in ["Mars", "Venus"] {
+        let a = rock(name);
+        assert!((a - 0.092).abs() < 0.002, "{name}: bare rock {a}");
+    }
+    let moon = rock("Moon");
+    assert!(
+        moon > 0.1 && moon < 0.16,
+        "the Moon keeps its soils: {moon}"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let record = |name: &str| {
+        let a = addr(name);
+        r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == a.as_str())
+            .unwrap()["ground"]
+            .clone()
+    };
+    let mars = record("Mars");
+    assert_eq!(mars["airless"], false, "{mars}");
+    assert_eq!(mars["rows"]["regolith"]["fresh"], "basalt-fresh", "{mars}");
+    let moon = record("Moon");
+    assert_eq!(moon["airless"], true, "{moon}");
+    assert_eq!(
+        moon["rows"]["basalt"]["mature"], "lunar-soil-mature-mare",
+        "{moon}"
+    );
+}
+
 /// The giants carry their measured 1 bar temperatures, so Saturn's top deck
 /// is ammonia ice (and takes the chromophore), not the ice giants' methane.
 #[test]

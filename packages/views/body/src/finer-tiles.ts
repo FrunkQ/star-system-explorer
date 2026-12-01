@@ -7,7 +7,7 @@
 import type { SurfaceTile } from "../../../ui-contract/src/index.ts";
 import { composePatch, patchFor, type GroundAsk, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
-import { readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
+import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
 
 /** Tiles per request: about 0.8 s of kernel time on the sample Sol. */
 export const FINER_BATCH = 4;
@@ -37,7 +37,7 @@ export interface FinerReader extends Partial<MatterReader> {
 /** Tiles as read, with bare ground's measured colour laid on when the session can read the sheet (ground-optics.ts). */
 async function grounded(session: FinerReader, tiles: SurfaceTile[]): Promise<SurfaceTile[]> {
   if (!session.readMatter) return tiles;
-  return withGround(tiles, await readGroundOptics(session as MatterReader));
+  return withGround(tiles, await readGroundOptics(session as MatterReader, groundRowsOf(undefined, tiles[0]?.address)));
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

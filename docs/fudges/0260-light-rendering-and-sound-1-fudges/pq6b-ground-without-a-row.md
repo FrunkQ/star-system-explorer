@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `base-surface` `ground.under_air`, `sse-surface` atlas.rs (PQ6b) bare ground under air with no measured row | Under air only basalt and regolith read a measured rock (fresh basalt). Granite, sediment and the rest keep their regime's one albedo (Earth's land 0.28) and the palette's hue. | No measured spectrum of granite or of a sand or soil was reached: the USGS splib05a list holds one fresh and one weathered basalt and no granite, and RELAB and splib07a could not be reached. | Measured rows for granite and for sediments (quartz sand, clay soil, carbonate), each named in `ground.under_air`; then every material reads its rock. | stand-in until the rows are on the sheet |
