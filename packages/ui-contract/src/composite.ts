@@ -8,8 +8,9 @@
 //   bright disc (the drawing side: packages/renderer/src/composite.ts).
 // - The legend lists every layer and its colour and says "mapped" as soon as any band but Visible is in.
 // - A seat ticks only the bands its sensors carry; a phone stops at two layers and says why on the third.
-import doc from "./composite-presets.json" with { type: "json" };
+import doc from "./view-lenses.json" with { type: "json" };
 import type { ViewBand } from "./view-controls.ts";
+import { viewLenses, withViewLenses, type ViewLens } from "./view-lens.ts";
 
 /** The colour a layer is laid in: a CSS hex colour, or "natural" (Visible's own colours). */
 export type LayerColour = string;
@@ -32,21 +33,32 @@ export interface CompositePreset {
 /** The starting colour of each band (observatory habit). Visible is natural. */
 export const LAYER_COLOURS: Record<ViewBand, LayerColour> = { visible: "natural", ...(doc.colours as Record<Exclude<ViewBand, "visible">, string>) };
 
-let PRESETS: CompositePreset[] = (doc.presets as CompositePreset[]).map((p) => ({ ...p, layers: [...p.layers] }));
+// The presets are the composite lenses of the one list (view-lenses.json, LN1) whose layers are whole view bands.
+const isPreset = (l: ViewLens) => l.mode === "composite" && l.layers.length > 1 && l.layers.every((x) => "view" in x.source);
 /** The presets on offer: the base ones, then any a pack or Orac added. */
 export function compositePresets(): readonly CompositePreset[] {
-  return PRESETS;
+  return viewLenses()
+    .filter(isPreset)
+    .map((l) => ({ id: l.id, name: l.name, layers: l.layers.map((x) => (x.source as { view: ViewBand }).view), why: l.why }));
 }
-/** Add presets (a pack's or Orac's); one with a known id replaces it. */
+/** Add presets (a pack's or Orac's); one with a known id replaces it. They join the one list of lenses. */
 export function withCompositePresets(more: CompositePreset[]): void {
-  const byId = new Map(PRESETS.map((p) => [p.id, p]));
-  for (const p of more) byId.set(p.id, { ...p, layers: [...p.layers] });
-  PRESETS = [...byId.values()];
+  withViewLenses(
+    more.map((p) => ({
+      id: p.id,
+      name: p.name,
+      mode: "composite" as const,
+      layers: p.layers.map((band) => ({ source: { view: band }, colour: LAYER_COLOURS[band], label: band })),
+      legend: `${p.why}. Each band scaled to its own brightest.`,
+      why: p.why,
+      origin: "pack" as const,
+    })),
+  );
 }
 
 /** A preset as a mix, in the starting colours. */
 export function presetMix(id: string): CompositeMix | undefined {
-  const p = PRESETS.find((x) => x.id === id);
+  const p = compositePresets().find((x) => x.id === id);
   return p ? { preset: p.id, layers: p.layers.map((band) => ({ band, colour: LAYER_COLOURS[band] })) } : undefined;
 }
 /** What Composite shows the first time it is pressed: the Observatory preset. */

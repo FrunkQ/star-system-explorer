@@ -364,6 +364,20 @@ content leans on.
      band privately (LN6, LN7).
    - Wireframe looks (WF1) are unbuilt and should land on the same pattern, not as an eighth chooser.
    LN1 to LN4 before more picture content; LN2 needs the light door (LD1, PR 796).
+13. **Worlds that look like their photographs** (`handover/status/picture-quality.md`, track PQ, 30 Nov; Alex
+   raised it to priority). From running the kernel on the Solar System and reading today's pictures:
+   - The kernel's per-sample albedo never sets a picture's brightness; icy moons draw white at albedo 0.24 (PQ3).
+   - Hazes are in the weather and not in the picture: Titan's orange and Venus's cream are lost, and thick air
+     draws a blue rim (PQ4, the unbuilt VP-A5).
+   - Titan's weather is a thunderstorm deck over every cell (PQ5).
+   - Mars's rust is worked out from a sheet row with no colour in it, over lunar soil (PQ6, after 1 Dec).
+   - Lava plains are round one-tone discs; the edge roughening works only at one cell's scale (PQ7).
+   - Small bodies draw as balls in the system view; four have no surface (PQ8). Soil maturity is saturated, so
+     no fresh craters (PQ9).
+   - No stain for dirty or irradiated ice, no nitrogen or methane frost, no Pluto haze (PQ10, design first).
+   - Aurorae in the system view are still PR 659, unmerged and in conflict (PQ2).
+   - Mimas is given 0.33 W/m² of heat flow and a sulphur coat (heat flow thread).
+   PQ1 (every world as a portrait on Sizes) comes first: it is how the rest are judged.
 
 Also from the controls walk, with no owner yet: row 13, everything on the Solar System waits a minute or more
 behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or

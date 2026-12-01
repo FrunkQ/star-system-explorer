@@ -45,14 +45,14 @@
     },
     {
       "id": "light",
-      "caption": "Switch the Light to infrared and the same world looks different.",
+      "caption": "Switch the Lens to infrared and the same world looks different.",
       "target": {
-        "css": ".light .toggle"
+        "css": "[data-view-controls] [data-view-more]"
       },
       "needs": [
         "globe-bands"
       ],
-      "turn": "Your turn: open Light.",
+      "turn": "Your turn: open Show, where the Lens is.",
       "done": {
         "pressed": true
       }
