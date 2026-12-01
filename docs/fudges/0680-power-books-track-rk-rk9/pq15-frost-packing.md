@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `WaterSettings.snow_packing` (PQ15) | Lying snow or frost of any condensate is 0.25 of its condensed density deep (settled water snow, 250 over 1000 kg/m³), and hides half the ground at 0.034 m (Niu and Yang 2007, fitted to Earth's snow) | One rule for Earth's snow, Mars's carbon dioxide frost and Pluto's nitrogen frost; frost of other ices packs and covers differently | Each condensate's own frost density and grain size, and a cover fraction from depth over the ground's roughness | Open (PQ15) |

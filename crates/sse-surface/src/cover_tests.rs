@@ -871,3 +871,32 @@ fn golden_cover() {
         "golden surface-cover changed"
     );
 }
+
+/// PQ15: air that has crossed a continent keeps its land temperature out
+/// over the sea downwind, and sea air keeps the sea's over the coast: the
+/// share of land-borne air is high just downwind of land and low just
+/// upwind, so a sea-ice edge bends with the coasts instead of following a
+/// circle of latitude.
+#[test]
+fn air_off_a_continent_carries_its_land_downwind() {
+    // 72 cells of 100 km round a band; land in cells 20 to 39.
+    let liquid: Vec<bool> = (0..72).map(|j| !(20..40).contains(&j)).collect();
+    let west = air_land_row(&liquid, 100.0e3, 1000.0e3, false);
+    // Westerlies: the sea just east of the land (cell 40) is land-borne air,
+    // the sea just west of it (cell 19) is not.
+    assert!(west[40] > 0.7, "{}", west[40]);
+    assert!(west[19] < 0.05, "{}", west[19]);
+    // Inland the share climbs downwind; far downwind it decays.
+    assert!(west[39] > west[21]);
+    assert!(west[60] < 0.2 * west[40]);
+    // Easterlies mirror it.
+    let east = air_land_row(&liquid, 100.0e3, 1000.0e3, true);
+    assert!(east[19] > 0.7 && east[40] < 0.05);
+    // A band of all land is all land-borne air; without a reach, each cell
+    // is its own ground.
+    assert!(air_land_row(&[false; 10], 1.0e5, 1.0e6, false)
+        .iter()
+        .all(|c| (c - 1.0).abs() < 1e-9));
+    let local = air_land_row(&liquid, 100.0e3, 0.0, false);
+    assert!(local[25] == 1.0 && local[45] == 0.0);
+}

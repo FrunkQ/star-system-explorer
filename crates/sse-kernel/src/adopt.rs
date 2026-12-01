@@ -1496,6 +1496,18 @@ pub(crate) fn worlds_at(
     })
 }
 
+/// PQ15: the date a picture's season is read at: the asked date, else the
+/// system's own present (its birth year plus its age), so ground is drawn
+/// in a season even when no date is asked.
+pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
+    if at_s != i64::MAX {
+        return Some(at_s);
+    }
+    spec.map(|sp| {
+        m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN) as i64
+    })
+}
+
 /// TP11 (time scales design section 6, march rule point 1): a system whose
 /// facts were measured (or resolved) at one date, read `shift_gyr` later or
 /// earlier. Its primary is a line anchored at the measured date: its light,
@@ -1645,7 +1657,7 @@ fn orbit_atlas<'c>(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
-) -> Result<&'c sse_surface::atlas::Atlas, String> {
+) -> Result<&'c mut sse_surface::atlas::Atlas, String> {
     let key = orbit_cache_key(env, seed, epoch_gyr, opts);
     match cache.iter().position(|(k, _)| *k == key) {
         Some(i) => {
@@ -1660,7 +1672,8 @@ fn orbit_atlas<'c>(
             cache.push((key, a));
         }
     }
-    Ok(&cache[cache.len() - 1].1)
+    let last = cache.len() - 1;
+    Ok(&mut cache[last].1)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1723,6 +1736,7 @@ pub(crate) fn resolved_system(
         shift_gyr,
         measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
+    let season_spec = spec.clone();
     let envelopes: Vec<sse_surface::SurfaceEnvelope> = bodies
         .iter()
         .map(|b| sse_surface::envelope(&s, b))
@@ -1791,6 +1805,14 @@ pub(crate) fn resolved_system(
     }
     let mut out_tiles = vec![];
     let mut refused = vec![];
+    // PQ15: each world's phase of the year on the asked date, so snow, frost
+    // and sea ice are drawn for that season.
+    let year_ma = match season_date(at_s, season_spec.as_ref()) {
+        Some(t) if !tiles.is_empty() => {
+            crate::orbits::year_mean_anomalies(&facts, system, t, Some(seed))
+        }
+        _ => BTreeMap::new(),
+    };
     for tr in tiles {
         let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y);
         let found = bodies
@@ -1813,7 +1835,11 @@ pub(crate) fn resolved_system(
                     (b.age_gyr + shift_gyr).max(0.0),
                     &opts,
                 );
-                match atlas.map(|a| a.tile(key, sse_surface::SurveyState::Surveyed)) {
+                let ma = year_ma.get(&b.address).copied();
+                match atlas.map(|a| {
+                    a.set_year_mean_anomaly(ma);
+                    a.tile(key, sse_surface::SurveyState::Surveyed)
+                }) {
                     Ok(Ok(tile)) => {
                         out_tiles.push(serde_json::to_value(&tile).expect("plain data"));
                         None

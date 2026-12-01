@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse_climate::Conditions.perihelion_lon_deg` (PQ15) | Nothing feeds a world's perihelion longitude from its equinox into the climate, so every climate puts northern spring at perihelion; a date's season (PQ15) follows that, which puts Earth's seasons up to about 2.5 months off the calendar (1 January draws early northern spring, still snowy from the lag) | The angle needs the spin pole's direction in the orbit's frame, which only some catalogued worlds publish | The angle from the published pole (or the spin model) and the orbit's elements, fed into the climate's conditions | Gap (PQ15) |

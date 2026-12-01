@@ -610,6 +610,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ring.reach", "a ring's density at an orbit against its peak where it is fed"),
     ("ring.swept_area", "the moons' cross-sections a ring meets, each times the ring's density at its orbit"),
     ("surface.ring_deposit_flux", "ring grains landing on a moon, per square metre each second"),
+    ("surface.air_mass_reach", "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath"),
     ("surface.wet_share", "share of the time ground had liquid water on it, 0 to 1"),
     ("surface.creep_diffusivity", "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)"),
     ("material.creep_diffusivity", "a ground's downslope creep under one process, as a topographic diffusivity (m² s⁻¹)"),

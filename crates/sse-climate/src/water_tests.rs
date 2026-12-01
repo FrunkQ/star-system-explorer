@@ -196,3 +196,51 @@ fn every_area_rule_is_reachable_and_settings_check() {
     let _ = pack;
     assert!(bad.areas.rules.last().is_some_and(|r| !r.when.is_empty()));
 }
+
+/// PQ15: lying snow follows the seasons. A place with a freezing winter and
+/// a warm summer has snow in late winter and none at the end of summer; a
+/// place that never freezes has none; one that never thaws keeps it all year.
+#[test]
+fn lying_snow_comes_and_goes_with_the_seasons() {
+    let cs = base_settings();
+    let cl = orbit(&cs, &world("Earth"), 4500.0);
+    let r = water::snow_rules(&cs, &cl).expect("Earth's water snows");
+    let ns = cl.seasons.len();
+    // A continental year: 255 K in deep winter (phase 0.875) to 295 K in
+    // high summer (0.375), 0.05 m of rain or snow each season.
+    let temps: Vec<f64> = (0..ns)
+        .map(|k| {
+            let p = (k as f64 + 0.5) / ns as f64;
+            275.0 + 20.0 * sse_core::math::cos(2.0 * std::f64::consts::PI * (p - 0.375))
+        })
+        .collect();
+    let precip = vec![0.05; ns];
+    let y = water::snow_year(&r, &temps, &precip);
+    let late_winter = water::snow_on_ground(&y, 0.99);
+    let late_summer = water::snow_on_ground(&y, 0.6);
+    assert!(late_winter > 0.05, "late winter: {late_winter} m");
+    assert!(late_summer < 1.0e-6, "late summer: {late_summer} m");
+    // Snow that hides the ground: Niu and Yang's half-cover depth.
+    let depth = water::lying_depth_m(r.snow_packing, late_winter * r.liquid_kg_m3, r.liquid_kg_m3);
+    assert!(depth > r.cover_depth_m, "{depth} m deep");
+    let warm = water::snow_year(&r, &vec![290.0; ns], &precip);
+    assert!(water::snow_on_ground(&warm, 0.99) < 1.0e-9);
+    let cold = water::snow_year(&r, &vec![240.0; ns], &precip);
+    for p in [0.1, 0.4, 0.7, 0.95] {
+        assert!(water::snow_on_ground(&cold, p) > 0.5, "never thaws, at {p}");
+    }
+}
+
+/// PQ15: a date's phase of the year inverts the climate's own reading of a
+/// phase into a place on the orbit.
+#[test]
+fn a_phase_of_the_year_round_trips_through_the_orbit() {
+    let mut c = world("Earth");
+    c.eccentricity = 0.2;
+    c.perihelion_lon_deg = 283.0;
+    let e0 = ebm::equinox_mean_anomaly(&c);
+    for p in [0.0, 0.1, 0.37, 0.5, 0.81] {
+        let ma = e0 + 2.0 * std::f64::consts::PI * p;
+        assert!((ebm::year_phase_at(&c, ma) - p).abs() < 1.0e-12, "{p}");
+    }
+}

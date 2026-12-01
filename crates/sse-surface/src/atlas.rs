@@ -640,6 +640,17 @@ impl Atlas {
         self
     }
 
+    /// PQ15: draw the ground at the date where the orbit that makes the
+    /// world's year has this mean anomaly (radians): snow, frost and sea ice
+    /// at that phase of the year. None draws the annual mean.
+    pub fn set_year_mean_anomaly(&mut self, mean_anomaly: Option<f64>) {
+        if let Some(ly) = self.layers.as_mut() {
+            ly.year_phase = mean_anomaly.map(|ma| {
+                sse_climate::ebm::year_phase_at(&ly.climate.world.climate.conditions, ma)
+            });
+        }
+    }
+
     pub fn layers(&self) -> Option<&crate::cover::Layers> {
         self.layers.as_deref()
     }
