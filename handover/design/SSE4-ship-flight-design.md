@@ -311,12 +311,25 @@ Rules:
 - **Every number on screen is the kernel's**, read at the clock's second from the same telemetry the picture is drawn from: height, speed, g, heating, shield temperature, Δv left, braking distance, range to the site.
 - **The glow is physics.** Shield temperature from the heating at that second (radiative balance, as `passGlow` does for the peak), the shock stand-off already cited, colour from the temperature and from the air's own gases through the light blocks. The shock layer's brightness stays a registered display choice until a cited block replaces it.
 - **Shots are data**: a camera rule (chase, ride along, from outside, from inside the ship looking out, from the ground, from orbit, the wireframe screen), a view style, which HUD layers, and the mark that ends the shot. A default film ships; a GM can reorder shots; the Run desk sends it to the table as a Show step.
-- **The inside view's flight HUD** (Alex, 1 Dec 17:40: "inside view on wireframe would look cool with a HUD showing diamonds flying through like 'this way'... artificial horizon too... flight HUD should probably show them"). With the Flight layer on, the view from inside shows a row of diamond gates set on the plan ahead at even steps of the clock, so they fly past as the ship follows its course and their spacing shows its speed, and an artificial horizon: the level line of the world below, or of the orbit plane away from any world, with a short ladder above and below. Both are drawn from the plan's own pieces and the ship's attitude, so they are true, not decoration. They show in every style and look most at home in Wireframe. With Wireframe chosen the inset map is drawn in the wireframe look too, with worlds shaded by lines, not fills, since this screen will often be played through a filter (Alex, 17:41). Wireframe itself has several looks, stepped through by pressing the Wireframe button again; the flight HUD follows whichever is chosen and adds none of its own.
+- **The inside view's flight HUD** (Alex, 1 Dec 17:40: "inside view on wireframe would look cool with a HUD showing diamonds flying through like 'this way'... artificial horizon too... flight HUD should probably show them"). With the Flight layer on, the view from inside shows a row of diamond gates set on the plan ahead at even steps of the clock, so they fly past as the ship follows its course and their spacing shows its speed, and an artificial horizon: the level line of the world below, or of the orbit plane away from any world, with a short ladder above and below. Both are drawn from the plan's own pieces and the ship's attitude, so they are true, not decoration. They show in every style and look most at home in Wireframe. With Wireframe chosen the inset map is drawn in the wireframe look too, with worlds shaded by lines, not fills, since this screen will often be played through a filter (Alex, 17:41). **Every Wireframe look must work here** (Alex, 17:41 and 17:42: "the normal render will have multiple wireframe options... the multiple presses on the wireframe button"; "just a reminder in the design to have all wireframe options"): Wireframe has several looks, stepped through by pressing the Wireframe button again, and the flight screens (ship, worlds, track, gates, horizon, inset, figures) are drawn through whichever is chosen. The flight HUD adds no look of its own and is tested against each one.
 - **From inside** is a camera choice on any shot (Alex, 1 Dec 13:56: "camera INSIDE? option"). The eye sits in the ship and looks the way it is going, or out of a side window on the way down; the ship itself is not drawn, entry heat shows as a glow round the view, and the HUD marks the way the ship is heading. It is the same thing as the free camera's "Enter" or "Look from" on a ship (`SSE4-free-camera-design.md`, proposed), so it is built once there and the film only names it. What is seen through a real window or from a real bridge waits on ships having interiors; until then it is a plain view out from the ship's place.
 - **Stand-ins** follow the flourish design: while the clock runs too fast for the proper picture the cheap one shows, and it settles on stop. The followed ship's place is always true.
 - **Players watch.** The GM can stop the clock on any second and the picture holds.
 
 This is the part to mock up before building. The physics under it needs no more design.
+
+### 9.4 What the players' screen shows (PROPOSED, questions 20 to 23)
+
+Alex, 1 Dec 17:42: "We need to work out how a player view will show this." Proposed, using what the app already has (one shared players' screen by default, optional seats, the screen composer, themes, player data views) and adding no new machinery:
+
+- **A flight is a player view like any other.** A default "Flight" player view ships, built from the same stack of combinable pieces: the picture, the flight figures, next on the track, the selected construct's line with light delay. A GM edits it in the composer or lets Orac assemble one, as for any player view.
+- **Its default look** is the screen-in-a-film: Wireframe, from inside, with the gates and the artificial horizon, figures beside it. The campaign's theme picks which Wireframe look and any filter over it.
+- **The GM puts it up from the Run desk.** "Show flight" sends the followed ship's flight to the players' screen; the flight film plays there shot by shot; "Picture only" sends a clean view out of the window. The GM's own screen is unchanged and keeps the truth.
+- **It shows only what the crew knows.** Their own ship and track always; other ships only as sensed; hazards only as known; figures from the crew's own knowledge of fuel and place; light delay targets only from what they know. GM-only changes (put back, move) never appear. "Why?" stays, because the screen should teach.
+- **The clock is the GM's.** The players' screen follows the campaign clock and holds when it stops. Players cannot scrub or skip.
+- **What players may change on their own screen**: camera (ride along, outside, inside), view style, and which HUD layers show. These are how they look, not what is true.
+- **Flight controls.** On the shared screen the course list appears when the GM opens it to the table ("ask the table"), and a pick is a request. On a seat granted flight controls it is always there. Changing a flight (delay, change course, cancel) follows the same rule.
+- **Seats, later.** Extra seats can each hold a different arrangement of the same pieces (a pilot's view from inside, a navigator's chart with the course list, an engineer's figures), which is the crew-roles use seats were designed for. Not needed for the first build.
 
 ## 10. A to B to C (TV10), and the ship spec's verdict (TV14)
 
@@ -446,6 +459,13 @@ Later, not in these packages: ships sensing each other between ticks and chance 
 18. **Species tolerance and couch figures** start from a published human table and your 10 g for liquid couches, marked unverified, and are checked when the paper search returns on 1 Dec. Recommended: yes.
 
 19. **Historic missions draw from their logs as they are** (solved arcs, honest to a few percent), with exact recorded paths for the showcase craft a later pack choice. Recommended: yes.
+
+Added 1 Dec for section 9.4 (the players' screen), not yet answered:
+
+20. **The players' flight screen opens as Wireframe from inside**, with gates, horizon and figures, and the GM can send any other camera or style. Recommended: yes.
+21. **Players can change camera, style and HUD layers on their own screen, never the clock.** Recommended: yes.
+22. **On the shared screen the course list shows only when the GM opens it to the table**; a seat with flight controls always has it. Recommended: yes.
+23. **Crew-role seat layouts (pilot, navigator, engineer) wait** until the single shared screen works. Recommended: yes.
 
 ## 13. Not in this design
 
