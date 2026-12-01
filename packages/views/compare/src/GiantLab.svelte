@@ -5,7 +5,7 @@
   giant to see what formed and why; Copy air keeps its mix to paste onto any world's Air.
 -->
 <script lang="ts">
-  import { formulaOf, keepAirClip, LAB_ROWS, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { formulaOf, keepAirClip, LAB_ROWS, say, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { lab, openLab, LAB_PX, type LabCell } from "./lab.svelte.ts";
 
   let { session }: { session: ViewSession } = $props();
@@ -18,8 +18,8 @@
   const opened = $derived(lab.cells.find((c) => c.key === open) ?? null);
   const drawn = $derived(Object.values(lab.pictures).filter((p) => p.state !== "drawing").length);
 
-  const k = (t: number) => `${Math.round(t)} K`;
-  const bar = (p: number) => (p >= 10 ? `${Math.round(p)} bar` : p >= 0.1 ? `${+p.toFixed(2)} bar` : `${+p.toPrecision(2)} bar`);
+  const k = (t: number) => say(t, "temperature").text;
+  const bar = (p_bar: number) => say(p_bar * 1e5, "pressure").text;
   function decksWords(c: LabCell): string {
     const d = c.giant?.decks ?? [];
     if (!d.length) return "No cloud deck: nothing in its air condenses.";
@@ -30,7 +30,7 @@
     const g = (c.giant?.conditions as { gases?: Record<string, number> } | null)?.gases ?? {};
     return Object.entries(g)
       .filter(([id]) => id !== "h2" && id !== "he")
-      .map(([id, x]) => `${formulaOf(id)} ${x >= 0.01 ? `${+(x * 100).toFixed(2)}%` : `${Math.round(x * 1e6)} ppm`}`)
+      .map(([id, x]) => `${formulaOf(id)} ${say(x, "share").text}`)
       .join(", ");
   }
   function copy(c: LabCell) {
@@ -111,8 +111,9 @@
     gap: 4px;
     padding: 4px;
     border: var(--sse-line, 1px) solid transparent;
-    background: #000;
-    color: #ddd;
+    /* Each globe on black space, as True draws it; its label light on it. */
+    background: black;
+    color: white;
     font: inherit;
     font-size: 12px;
     cursor: pointer;
@@ -123,7 +124,7 @@
   .blank {
     display: grid;
     place-items: center;
-    color: #777;
+    opacity: 0.6;
   }
   .label {
     max-width: 128px;

@@ -9,6 +9,7 @@
 // input, so the model is allowed to disagree with the label, and these are too. The rows are data: add a row or a cell
 // here and the sheet draws it.
 import type { AirClip, MixGas } from "./air.ts";
+import { sayNumber } from "./figures.ts";
 import type { LabCellAsk, LabGiant } from "./session.ts";
 
 /** A row: one dial swept, everything else held. */
@@ -43,7 +44,7 @@ export const LAB_OWN_HEAT_W_M2 = 0.433;
 /** A temperature-set cell: its own heat is the lab's small one. */
 const at = (c: Omit<LabCellAsk, "own_heat_w_m2">): LabCellAsk => ({ ...c, own_heat_w_m2: LAB_OWN_HEAT_W_M2 });
 
-const pc = (x: number) => `${+(x * 100).toFixed(1)}%`;
+const pc = (x: number) => `${sayNumber(x * 100, 3, { upTo: 1 })}%`;
 
 export const LAB_ROWS: LabRow[] = [
   {

@@ -25,7 +25,11 @@ SSE3's giant gallery (`src/lib/catalogue/galleryExamples.ts`, `buildGiantLab`) w
     the air held (fudge LAB-1).
   - Each cell comes back with its 1 bar and emission temperatures, its decks (from `giants::layout`) and what was worked
     out in words. A bad cell is refused with a reason; the rest are made. Nothing in the universe moves.
-  - New op only: no formula block, no core golden line, no area golden. Perf chunk "climate".
+  - New op: no formula block, no core golden line. It reads the giants' settings in force (the stack's
+    `weather_giants`, else the shipped ones the weather op reads), so it follows a nudged stack (reach gate).
+  - Goldens, on purpose: the `giants` area gains one `lab_giants` case (`tests/golden/areas/giants.jsonl`); the live
+    base-time pack's "a star's life" process now names `lab_giants` among its ops (its age dial reads the same cooling
+    life line `describe_star` does), which moves only the manifest line of `tests/golden/time.json`. Perf chunk "climate".
 - **Rows as data** (`packages/ui-contract/src/giant-lab.ts`, `LAB_ROWS`): one Jovian air cooled (220 to 80 K); where
   methane switches on (2.3% CH₄, 140 to 60 K); ice giants by methane (0.5 to 8% at 76 K); the same air at depth (150 K
   quoted at 0.1 to 20 bar); other chemistries (sulphur, steam, ammonia, acid, nitrogen and methane, sodium and

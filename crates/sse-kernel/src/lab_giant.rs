@@ -226,7 +226,13 @@ pub(crate) fn lab_giants(
             ),
         ));
     }
-    let giants = crate::weather::rule_block().giants;
+    // The giants' settings in force (the stack's `weather_giants`), else the shipped ones the weather op reads.
+    let giants: sse_weather::giants::GiantSettings = match sse_physics::settings("weather_giants") {
+        Some(v) => serde_json::to_value(v)
+            .and_then(serde_json::from_value)
+            .map_err(|e| err("bad_settings", format!("weather_giants settings: {e}")))?,
+        None => crate::weather::rule_block().giants,
+    };
     let mut out = vec![];
     let mut refused = vec![];
     for (n, v) in cells.into_iter().enumerate() {
