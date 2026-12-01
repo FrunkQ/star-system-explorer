@@ -911,6 +911,18 @@ impl Atlas {
             + self.regime_tolerance_m(child_level)
     }
 
+    /// PQ7: the ground lava floods over, metres: this atlas's own heights
+    /// keeping only the detail octaves at least `min_wavelength_km` long, so a
+    /// flood's edge depends on the flood's size and never on a tile's level.
+    pub fn flood_ground(&self, d: [f64; 3], min_wavelength_km: f64) -> f64 {
+        let rk = self.radius_m / 1000.0;
+        let mut k = 0u32;
+        while k < 40 && self.octave(k).0 * rk >= min_wavelength_km {
+            k += 1;
+        }
+        self.height(d, k).0
+    }
+
     /// Height at a direction carrying `octaves` detail octaves, metres.
     pub fn height(&self, d: [f64; 3], octaves: u32) -> (f64, crate::sketch::Point) {
         let mut p = self.model.at(d);
@@ -1111,9 +1123,11 @@ impl Atlas {
             }
         }
         for p in &f.plains {
-            if near(p.dir, p.radius_km) {
+            if near(p.dir, p.max_reach_km()) {
                 tf.tags.push(p.id.clone());
-                tf.plains.push((p.dir, p.radius_km, p.formed_myr));
+                let mut p = p.clone();
+                p.cause.clear();
+                tf.plains.push(p);
             }
         }
         // Small craters: every band this level carries, from the cells that
@@ -1472,8 +1486,7 @@ struct TileFeatures {
     /// Per crater, the cosine beyond which it adds nothing.
     reach: Vec<f64>,
     shields: Vec<crate::impacts::Shield>,
-    /// (centre, radius km, formed Myr).
-    plains: Vec<([f64; 3], f64, f64)>,
+    plains: Vec<crate::impacts::Plains>,
     tags: Vec<String>,
 }
 
@@ -1508,8 +1521,8 @@ impl TileFeatures {
     fn plains_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
         self.plains
             .iter()
-            .filter(|p| m::acos(crate::sketch::dot(p.0, d).clamp(-1.0, 1.0)) * radius_km < p.1)
-            .map(|p| p.2)
+            .filter(|p| p.covers(d, radius_km))
+            .map(|p| p.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
     }
 }

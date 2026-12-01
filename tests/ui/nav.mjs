@@ -78,8 +78,8 @@ export async function depth(page, name) {
 }
 
 /**
- * Press one option of the view controls by its switch and name: `view(page, "Lens", "Mag")`, `view(page, "HUD", "Off")`.
- * HUD and Lens are folded into the "Show" chip; it is opened when needed, and a choice closes it.
+ * Press one option of the view controls by its switch and name: `view(page, "Field", "On")`, `view(page, "HUD", "Off")`.
+ * HUD, Field and (in True) Lens are folded into the "Show" chip; it is opened when needed, and a choice closes it.
  */
 export async function view(page, group, option, scope = page.locator(".viewbar [data-view-controls], [data-view-controls]").first()) {
   let g = scope.getByRole("group", { name: group, exact: true });

@@ -82,16 +82,33 @@ test("HUD: off in True (a photograph), on in the diagrams, one choice through ev
   assert.equal(readViewChoice('{"style":"true","seen":"free"}').hud, undefined);
 });
 
-test("Band: Visible by default; the others listed quiet until a view declares them; a kept band reads back", () => {
+test("Lens: Visible by default; the others listed quiet until a view declares them; a kept band reads back", () => {
   const o = viewOptions(system, { style: "chart", seen: "above", band: "xray" });
-  assert.deepEqual(o.bands.map((b) => b.label), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio", "Mag", "Composite"]);
-  assert.match(o.bands[6]!.unavailable!, /needs two bands/, "Composite is listed on every view, quiet where only one band is drawn");
+  assert.deepEqual(o.bands.map((b) => b.label), ["Visible", "Infrared", "Ultraviolet", "X-ray", "Radio", "Composite"], "Mag is the Field switch, not a lens");
+  assert.match(o.bands[5]!.unavailable!, /needs two bands/, "Composite is listed on every view, quiet where only one band is drawn");
   assert.equal(o.shown.band, "visible");
   assert.match(o.bands[3]!.unavailable!, /X-ray is not drawn here yet/);
-  const lit: ViewControlsSpec = { ...system, bands: { visible: true, xray: true, mag: true } };
-  assert.equal(viewOptions(lit, { style: "chart", seen: "above", band: "xray" }).shown.band, "xray");
+  const lit: ViewControlsSpec = { styles: { chart: true, true: true }, bands: { visible: true, xray: true, mag: true } };
+  assert.equal(viewOptions(lit, { style: "true", seen: "above", band: "xray" }).shown.band, "xray");
   assert.equal(readViewChoice('{"style":"chart","seen":"above","band":"mag"}').band, "mag");
   assert.equal(readViewChoice('{"style":"chart","seen":"above","band":"gamma"}').band, undefined);
+});
+
+test("the Lens is True's alone; Chart, 3D and Wireframe keep their own look; the field is drawn in any style", () => {
+  const lit: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true, wireframe: true }, bands: { visible: true, xray: true, mag: true } };
+  const xray = { seen: "above" as const, lens: "xray" };
+  assert.equal(viewOptions(lit, { style: "true", ...xray }).lensOn, true);
+  for (const style of ["chart", "3d", "wireframe"] as const) {
+    const o = viewOptions(lit, { style, ...xray });
+    assert.equal(o.lensOn, false, style);
+    assert.equal(o.shown.band, "visible", `${style} keeps its own look`);
+    assert.equal(o.line, "", `${style} has no lens line`);
+  }
+  assert.equal(viewOptions(lit, { style: "true", ...xray }).shown.band, "xray", "the lens comes back in True");
+  for (const style of ["chart", "3d", "true"] as const) assert.equal(viewOptions(lit, { style, seen: "above", field: true }).shown.band, "mag", `${style} draws the field`);
+  assert.equal(viewOptions(lit, { style: "chart", seen: "above", lens: "mag" }).fieldOn, true, "a Mag kept from before reads as the field on");
+  assert.equal(viewOptions(lit, { style: "chart", seen: "above", lens: "mag", field: false }).shown.band, "visible");
+  assert.equal(viewOptions({ ...lit, bands: { visible: true } }, { style: "chart", seen: "above", field: true }).fieldOn, false, "no field where the view draws none");
 });
 
 test("Scale on a flat slice: Real is drawn flat when the view says it can; a flat chart that turns shows Real in 3D", () => {
