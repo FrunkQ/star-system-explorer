@@ -25,10 +25,10 @@ Thread "Build the plasma ledger for moons", 1 Dec 2026. Design: `design/SSE4-mag
 | Jupiter plasma rate | 525 kg/s | about 1000 (Bagenal and Dols 2020) | 1.9 low |
 | Jupiter disc | 1.8 Mt | 1.5 Mt | 1.2 high |
 | Jupiter rotation energy | 5.0e18 J | 7.5e18 J | 1.5 low |
-| Jupiter neutral gas | 1.1e8 kg | 7e7 kg | 1.6 high |
+| Jupiter neutral gas | 7.0e7 kg | 7e7 kg | 1.0 (the row is anchored on it) |
 | Saturn disc | 1.9e8 kg | 8.3e7 kg | 2.2 high |
 | Saturn rotation energy | 1.4e17 J | 8e16 J | 1.8 high |
-| Saturn neutral gas | 7e8 kg | 1e9 kg | 1.4 low |
+| Saturn neutral gas | 1.0e9 kg | 1e9 kg | 1.0 (the row is anchored on it) |
 
 All inside Alex's factor of three. The shares and lifetimes are anchored on these same two systems, so this checks the chain (pickup from spin and orbit, transport, rotation), not the rows themselves.
 

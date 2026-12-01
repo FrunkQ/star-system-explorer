@@ -29,15 +29,16 @@ const DB13: &str = "Delamere, P. A. and Bagenal, F. 2013, Magnetotail structure 
 /// gas (mean ion 22 u at 57 km/s, about 370 eV) and Enceladus's (water group
 /// 17 u at 26 km/s, about 60 eV). Shares are the middles of the measured
 /// ranges (a third to a half; 17 to 38 per cent). Lifetimes are the neutral
-/// mass over the supply (70 kt over about 1 t/s; 1 Mt over about 300 kg/s).
+/// mass over the supply: 1 Mt over 200 kg/s at Saturn (5.0e6 s, 58 days),
+/// 70 kt over 1250 kg/s at Jupiter (5.6e4 s, 0.65 days).
 pub const ANCHOR_LOW_EV: f64 = 60.0;
 pub const ANCHOR_HIGH_EV: f64 = 370.0;
 pub const SHARE_LOW: f64 = 0.27;
 pub const SHARE_HIGH: f64 = 0.42;
-pub const LIFETIME_LOW_S: f64 = 40.0 * 86400.0;
-pub const LIFETIME_HIGH_S: f64 = 1.0 * 86400.0;
+pub const LIFETIME_LOW_S: f64 = 5.0e6;
+pub const LIFETIME_HIGH_S: f64 = 5.6e4;
 /// Time plasma takes to work its way outward, s (20 to 60 days typical).
-pub const TRANSPORT_S: f64 = 40.0 * 86400.0;
+pub const TRANSPORT_S: f64 = 40.0 * sse_core::quantity::consts::DAY;
 
 /// Speed of new ions against the gas they came from, m/s: the field's spin
 /// speed at the orbit less the orbital speed there.

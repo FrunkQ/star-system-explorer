@@ -2144,8 +2144,8 @@ fn hot_spot_mirror_matches_its_block() {
 }
 
 /// PL1: the plasma ledger's compiled sums are their blocks' sums, and the
-/// cited rows hold their anchors (Io's 370 eV gives 0.42 and one day;
-/// Enceladus's 60 eV gives 0.27 and forty days) and stay flat outside them.
+/// cited rows hold their anchors (Io's 370 eV gives 0.42 and 0.65 days;
+/// Enceladus's 60 eV gives 0.27 and 58 days) and stay flat outside them.
 #[test]
 fn plasma_mirrors_match_their_blocks() {
     use crate::plasma as pl;

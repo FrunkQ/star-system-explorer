@@ -134,13 +134,13 @@ pub(crate) fn disc_of(
             s.pickup_ev,
             s.ionised_share * 100.0,
             s.plasma_kg_s,
-            s.gas_lifetime_s / 86400.0
+            s.gas_lifetime_s / DAY
         ));
     }
     why.push(format!(
         "Plasma: {:.0} kg/s works outward over about {:.0} days, so the spinning disc holds about {:.2} million tonnes with {:.1e} J of rotation; about {:.2} million tonnes of neutral gas share its orbits.",
         rate,
-        ps.transport_s / 86400.0,
+        ps.transport_s / DAY,
         disc_kg / 1e9,
         energy,
         neutral / 1e9
