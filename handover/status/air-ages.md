@@ -22,6 +22,7 @@ What it found on `main` (f0100e0b): a grown rocky world has no pressure in the k
 | AG6 life's oxygen and methane onto the store | proposed; after L2-feed lands |
 | AG7 dated sources and events, `built.gas` (MG8's air side) | proposed; needs ER3 |
 | AG8 screens (Air lines, Air over time, Hold) | proposed |
+| AG9 the acceptance test: a second Earth grown from pinned causes, scored against the known record over many seeds (design 12A; Alex 1 Dec 2026 13:26 UTC: "good acceptance test i feel") | proposed; needs AG4, AG6, AG3b, the heat track's parked work, L2-feed and hand-written events |
 
 ## Asks of other tracks, if accepted (each owner adds the row to its own status file)
 

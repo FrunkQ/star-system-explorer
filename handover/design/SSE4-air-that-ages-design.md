@@ -336,6 +336,34 @@ AG1 moves most surface and climate goldens for grown worlds once, on purpose (th
 
 ---
 
+## 12A. The acceptance test: a second Earth, grown
+
+Asked by Alex on 1 Dec 2026 13:24 UTC (how hard would it be to make a real Earth analogue with the stages at the times we know, and see whether the physics keeps Earth "on spec") and accepted as the test at 13:26 ("good acceptance test i feel"). Package AG9. It adds no physics of its own.
+
+**The rule: pin causes, never outcomes.** A second Earth is grown from birth beside the catalogued one. The catalogued Earth is untouched and stays as measured (6.3). The grown one is given only what happened to it, and what the physics makes of that is the result. Under the naming ruling it is labelled as a model of Earth, never as Earth.
+
+| Pinned (inputs) | Left free (the test) |
+|---|---|
+| mass, orbit, spin and tilt; the Sun's own life line | liquid water at the surface throughout, under the fainter young Sun |
+| bulk makeup | carbon dioxide falling over the world's life |
+| the Moon-forming impact and the early heavy impacts | the first rise of oxygen (about 2.4 Gyr ago) and the second (about 0.7 Gyr ago) |
+| the known great eruptions (Siberian Traps, about 252 Myr ago; Deccan, about 66 Myr ago) | the frozen-over episodes |
+| the Chicxulub impact (about 66 Myr ago) | the high-oxygen stage about 300 Myr ago |
+| | today: about 1 bar, 78% nitrogen, 21% oxygen, 0.9% argon, about 280 parts per million carbon dioxide before industry, a mean of 288 K, one ocean, the measured heat flow, a live magnetic field |
+
+Every date and figure in this table is from memory and unverified. AG0 reads a source for each and fixes the list.
+
+**How it is scored.**
+- A tolerance band for each free item is written into the fixture **before the first run**. A miss is reported as a finding and its cause is fixed. No number is tuned to land a date (the rule that kept L2-feed off the Great Oxidation date).
+- Life is a draw. The honest result is not one history but a share: "of N seeds, this many end like Earth, and these are the stages most often missed". It runs as a test outside the browser; the screen shows one seed's history against the known record, with the scorecard.
+- The pinned causes are hand-written dated events. That feature (a user placing an event in a world's history, replacing nature's draw if they wish) is wider than air and is not designed here; AG9 needs it, or the pack's own dated-source form from 6.4, for the eruptions and impacts.
+
+**What it stands on.** AG1 to AG4 (air, loss, volcanoes, rock), AG6 (life on the store), AG3b (great eruptions), the heat track's parked work for the lava, and L2-feed for the oxygen ledger. One gap not owned by anyone: **land area through time.** Weathering, fire and the frozen-over episodes all need to know how much land there was, and this note did not find anything that grows continents. Whoever takes AG4 checks first.
+
+**What to expect.** It will not land on spec at the first run. Known faults already point the wrong way: the model Sun is 5% dim, oxygen today arrives about 2 Gyr early (fudge F1), and nitrogen starts as a cited share. That is the point of the test: each miss names the term to fix.
+
+---
+
 ## 13. Packages (track AG)
 
 Parity first. Nothing starts before its "needs".
@@ -354,6 +382,7 @@ Parity first. Nothing starts before its "needs".
 | AG6 | Life's oxygen and methane become stores here and its fluxes terms | AG4; L2-feed landed | life thread | core |
 | AG7 | Dated sources and events: checkpoints, impacts both ways, the `built.gas` term (MG8's air side) | AG2; ER3 for the hook | kernel | area |
 | AG8 | Screens: the Air lines on the card, Air over time, "Hold", what a pasted air will lose | AG2; P4 for paste | editing thread | none |
+| AG9 | **The acceptance test: a second Earth, grown** (section 12A). A Sol history pack of dated causes; the checks fixture and scorecard over many seeds; a screen showing its history against the known record | AG4, AG6, AG3b; the heat track's parked work; L2-feed; hand-written events for the pinned causes | kernel, with the life thread | area |
 | TX8 | (thin air design) the hot end, on the fast step | AG1, TX4 | climate thread | area |
 
 AG1 and AG2 do not wait on the heat track, so parity is not held up by HF7.
