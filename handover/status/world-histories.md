@@ -1,0 +1,26 @@
+# Status: writing a world's history by hand (track WH)
+
+Owner thread: "Design hand-authored planet histories" (Fable, design only, opened 1 Dec 2026). Design: `handover/design/SSE4-world-histories-design.md` (copy in project files `sse4/designs/`). Mock-up: https://claude.ai/artifact/NCRpzYZhTp3F5Sk4pjuPaM (file and screens in project files `sse4/handover-screens/WH-mockup/`).
+
+Only the owner thread edits this file. Index and standing rules: `handover/START-HERE.md`.
+
+**PROPOSED, not accepted. Nothing is built.** Asked for by Alex on 1 Dec 2026 13:32 UTC. The seven questions for Alex are in the design's section 17.
+
+The one idea: a goal is a region (a requirement profile or an atlas class) by a date, by someone. The gap is the atlas's own fit per reading. A trick is a dated event that some accepted design already describes (a built thing's component, a dated source on the air's store, seeded life, a push), named in a pack catalogue. A fixed-rule planner (Reach it, run over events; no language model) orders and sizes tricks into up to three routes, runs each for real once, and one press writes a route into the history as authored events. Where no event can do it, it says "never, unless it formed differently" and offers ways out. The class map runs the same planner between two classes.
+
+Rules from Alex recorded in the design (section 8): a hand-made eruption draws from the lava budget where it can and is marked "extra, by hand" where it cannot (13:37 UTC); a postcard of a hand-tuned world cannot be sent as a link and travels with the save file and its events (13:43 UTC).
+
+All of it is beyond SSE3 parity, so it waits behind the parity packages, except WH1 and WH5 which could go early (question 7).
+
+| Package | State | Log |
+|---|---|---|
+| WH0 read the sources for the catalogue's rates and costs; sheet rows and fudge rows | proposed | |
+| WH1 `author_event`: add, replace, strike and restore on the history strip; the event card; marks | proposed | |
+| WH2 the catalogue of tricks as pack data; add a trick by hand, drag its size, traces follow | proposed (needs AG1 to AG3) | |
+| WH3 the goal line and gap list over profiles and classes | proposed (needs kernel K14) | |
+| WH4 `plan_route`, route cards, Make it so, what you live with | proposed | |
+| WH5 the class map | proposed | |
+| WH6 never, and the ways out; change-the-birth what-if; capture | proposed (needs a capture block) | |
+| WH7 civilisations as "who": capability at a date, immature tricks slower | proposed (needs future tech) | |
+
+Asks of other tracks (design section 13), none of them new work: K11 and K14 (editing, kernel), AG1 to AG3 and the dated-source hook (air that ages), LE7 (life), world-changing components reading the same stores (megastructures), a capture block (dynamics), an order of causes on the atlas's axes (atlas).
