@@ -492,14 +492,42 @@ fn lava_plains_follow_the_ground() {
                 / n;
             cvs.push(sse_core::math::sqrt(var) / mean.max(1e-9));
         }
+        // Share of the surface under lava plains, from evenly spread points.
+        let rk = envelope(&settings(), &body(name)).reference_radius_m / 1000.0;
+        let pts = 20_000;
+        let under = (0..pts)
+            .filter(|i| {
+                let z = 1.0 - 2.0 * (*i as f64 + 0.5) / pts as f64;
+                let rr = sse_core::math::sqrt(1.0 - z * z);
+                let ph = 2.399_963_229_728_653 * *i as f64;
+                let d = [
+                    rr * sse_core::math::cos(ph),
+                    rr * sse_core::math::sin(ph),
+                    z,
+                ];
+                f.plains.iter().any(|p| p.covers(d, rk))
+            })
+            .count();
+        let share = under as f64 / pts as f64;
         cvs.sort_by(f64::total_cmp);
         let median = cvs[cvs.len() / 2];
         eprintln!(
-            "{name}: {} plains, reach spread median {:.2}, least {:.2}",
+            "{name}: {} plains, reach spread median {:.2}, least {:.2}, {:.1}% of the surface",
             cvs.len(),
             median,
-            cvs[0]
+            cvs[0],
+            100.0 * share
         );
+        // The Moon's maria cover about 17% of it (Head 1976); held to within
+        // a factor of two, absolutely. Mercury's smooth plains are about 27%
+        // (Denevi et al. 2013) and the fixture gives about 8%: the eruption
+        // rate is the pack's rule of thumb (fudge register), not PQ7's.
+        if name == "Moon" {
+            assert!(
+                (0.085..0.34).contains(&share),
+                "Moon plains cover {share:.3}"
+            );
+        }
         // A disc has none; the old discs fail this.
         assert!(
             median > 0.15,

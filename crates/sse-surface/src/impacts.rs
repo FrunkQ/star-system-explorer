@@ -367,10 +367,13 @@ pub fn flood_reach(
     let per = v.flood_steps_per_radius.max(1) as f64;
     let xmax = v.flood_reach_max.max(1.0);
     let steps = m::ceil(xmax * per) as usize;
-    let lambda_km = 2.0 * r_km / per;
+    // The ground keeps only relief the samples resolve: two steps along a
+    // bearing, and two bearings' spacing across them at that distance, so
+    // the front between bearings follows the ground as the bearings see it
+    // and a valley narrower than their spacing cannot send out a lone spoke.
+    let lambda_at = |x: f64| (2.0 * r_km / per).max(2.0 * 2.0 * m::PI * x * r_km / rays as f64);
     let frame = vent_frame(dir);
-    let h = |d: [f64; 3]| ground(d, lambda_km);
-    let g0 = h(dir);
+    let g0 = ground(dir, lambda_at(0.0));
     // Ground along each bearing, at x = k / per (k = 1..=steps).
     let mut prof = vec![0.0; rays * steps];
     let mut top = g0;
@@ -378,28 +381,60 @@ pub fn flood_reach(
         let az = 2.0 * m::PI * i as f64 / rays as f64;
         for k in 0..steps {
             let x = (k + 1) as f64 / per;
-            let g = h(along(dir, frame, x * r_km / world_km, az));
+            let g = ground(along(dir, frame, x * r_km / world_km, az), lambda_at(x));
             prof[i * steps + k] = g;
             top = top.max(g);
         }
     }
     let sag = 2.0 * v.plains_thickness_m.max(1e-3);
+    // The lava spreads from cell to cell of the polar grid (outward along a
+    // bearing and sideways to the next bearing) wherever the ground lies
+    // below its surface, so lava through a gap in a ridge fans out behind
+    // it instead of running on as a lone spoke. A bearing's reach is its
+    // farthest flooded cell, the edge placed where the ground crosses the
+    // surface beyond it.
     let reach = |level: f64| -> Vec<f64> {
+        if g0 >= level {
+            return vec![0.0; rays];
+        }
+        let x_of = |k: usize| (k + 1) as f64 / per;
+        let depth = |i: usize, k: usize| prof[i * steps + k] - (level - sag * x_of(k) * x_of(k));
+        let mut wet = vec![false; rays * steps];
+        let mut todo: Vec<(usize, usize)> = vec![];
+        for i in 0..rays {
+            if depth(i, 0) < 0.0 {
+                wet[i * steps] = true;
+                todo.push((i, 0));
+            }
+        }
+        while let Some((i, k)) = todo.pop() {
+            let mut next = vec![((i + 1) % rays, k), ((i + rays - 1) % rays, k)];
+            if k + 1 < steps {
+                next.push((i, k + 1));
+            }
+            if k > 0 {
+                next.push((i, k - 1));
+            }
+            for (a, b) in next {
+                if !wet[a * steps + b] && depth(a, b) < 0.0 {
+                    wet[a * steps + b] = true;
+                    todo.push((a, b));
+                }
+            }
+        }
         (0..rays)
             .map(|i| {
-                if g0 >= level {
-                    return 0.0;
+                let Some(k) = (0..steps).rev().find(|k| wet[i * steps + k]) else {
+                    // Nothing flooded on this bearing beyond the vent: the
+                    // edge lies between the vent and the first sample.
+                    let (d0, d1) = (g0 - level, depth(i, 0));
+                    return x_of(0) * (-d0) / (d1 - d0).max(1e-12);
+                };
+                if k + 1 == steps {
+                    return xmax;
                 }
-                let (mut x0, mut d0) = (0.0, g0 - level);
-                for k in 0..steps {
-                    let x1 = (k + 1) as f64 / per;
-                    let d1 = prof[i * steps + k] - (level - sag * x1 * x1);
-                    if d1 >= 0.0 {
-                        return x0 + (x1 - x0) * (-d0) / (d1 - d0).max(1e-12);
-                    }
-                    (x0, d0) = (x1, d1);
-                }
-                xmax
+                let (d0, d1) = (depth(i, k), depth(i, k + 1));
+                x_of(k) + (x_of(k + 1) - x_of(k)) * (-d0) / (d1 - d0).max(1e-12)
             })
             .collect()
     };
@@ -417,11 +452,10 @@ pub fn flood_reach(
     // A ray jumps where the lava overtops a ridge: take whichever side of
     // the jump comes nearer the unit's area.
     let (rl, rh) = (reach(lo), reach(hi));
-    let best = if m::PI - area(&rl) <= area(&rh) - m::PI {
-        rl
-    } else {
-        rh
-    };
+    // Nearer by ratio, so a vent that floods nothing below the jump is
+    // never chosen over one that floods too much.
+    let off = |xs: &[f64]| m::ln(area(xs).max(1e-12) / m::PI).abs();
+    let best = if off(&rl) <= off(&rh) { rl } else { rh };
     // The outline keeps only what at least two bearings see: a lone ray down
     // a valley narrower than the bearings' spacing, or a lone ridge between
     // two that ran on, is below what the rays resolve (median of three).
@@ -1229,6 +1263,7 @@ pub fn impacts(
                 inputs.ground.map_or(0.0, |g| (g.0)(d, km))
                     + near
                         .iter()
+                        .filter(|c| c.d_km >= km)
                         .map(|c| crater_height(c, d, radius_km))
                         .sum::<f64>()
             };
