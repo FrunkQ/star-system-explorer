@@ -51,7 +51,7 @@ fn mars_rusts_under_its_thin_carbon_dioxide_and_the_moon_does_not() {
         586.0,
     );
     assert!(share(&mars, "ferric-oxide") > 0.9, "{mars:#?}");
-    assert_eq!(mars[0].material_id, "mgs-1");
+    assert_eq!(mars[0].material_id, RUST_ROW);
     let moon = of("Moon", &[], 0.0, 1361.0);
     assert_eq!(share(&moon, "ferric-oxide"), 0.0, "{moon:#?}");
     assert_eq!(share(&moon, "tholin"), 0.0);
@@ -123,4 +123,30 @@ fn a_guessed_air_stains_nothing() {
         },
     );
     assert_eq!(share(&s, "ferric-oxide"), 0.0, "{s:#?}");
+}
+
+#[test]
+fn rust_shows_by_the_iron_the_core_left_in_the_rock() {
+    // The rock's FeO from the core's share (the redox block's mass balance):
+    // Earth near pyrolite's 8.05 wt% (McDonough and Sun 1995), Mars near 20.
+    let (earth_feo, earth) = rust_iron(0.325);
+    let (mars_feo, mars) = rust_iron(0.24);
+    assert!((earth_feo - 0.0834).abs() < 0.002, "{earth_feo}");
+    assert!((mars_feo - 0.196).abs() < 0.003, "{mars_feo}");
+    // Mars's rock is as iron-rich as the measured rusty soil (18.4 wt%);
+    // Earth's has under half, so its dry ground goes orange-tan, not red.
+    assert_eq!(mars, 1.0);
+    assert!(earth > 0.4 && earth < 0.5, "{earth}");
+    // A core that took all the iron leaves nothing to rust.
+    assert_eq!(rust_iron(0.69).1, 0.0);
+    // Earth under its oxygen: fully coated, at under half the colour.
+    let e = of(
+        "Earth",
+        &[("n2", 0.78), ("o2", 0.21), ("co2", 4.2e-4)],
+        1.0,
+        1361.0,
+    );
+    let s = share(&e, "ferric-oxide");
+    assert!(s > 0.4 && s < 0.5, "{e:#?}");
+    assert!(e[0].why.contains("FeO"), "{}", e[0].why);
 }

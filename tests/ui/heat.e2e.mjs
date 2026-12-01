@@ -47,7 +47,9 @@ async function openHeat(page, world) {
   await page.locator("[data-picker-pop]").waitFor();
   await page.locator("[data-picker-find]").fill(world.toLowerCase());
   await page.locator("[data-picker-pop] .tree li").filter({ has: page.locator(".name", { hasText: new RegExp(`^${world}$`) }) }).first().locator(".name").click();
-  await page.waitForFunction((w) => document.querySelector(".place h1.title")?.textContent?.trim() === w, world, { timeout: 20000 });
+  // The pick selects and frames it (FC1); the trail on the line runs down to it, and the Body screen opens on it.
+  // At a world's own scale the pick goes to it, and its name is the line's title.
+  await page.waitForFunction((w) => [...document.querySelectorAll(".place [data-crumb], .place h1.title")].some((c) => c.textContent?.trim() === w), world, { timeout: 20000 });
   await go(page, "body");
   const toggle = page.locator("[data-heat-toggle]");
   await toggle.waitFor({ timeout: 15000 });

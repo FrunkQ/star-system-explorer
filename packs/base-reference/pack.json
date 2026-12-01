@@ -14442,6 +14442,60 @@
       "plain": "hydrogen sulfide",
       "story": "hydrogen sulfide"
      },
+     "phases": {
+      "triple_point_k": {
+       "v": 187.66,
+       "unit": "K",
+       "src": "nist-webbook",
+       "check": "unverified",
+       "note": "Goodwin 1983 as NIST lists it (Giauque and Blue 1936: 187.61 K)"
+      },
+      "triple_point_pa": {
+       "v": 23200.0,
+       "unit": "Pa",
+       "src": "nist-webbook",
+       "check": "unverified",
+       "note": "0.232 bar, Goodwin 1983 as NIST lists it"
+      },
+      "latent_vaporisation": {
+       "v": 572166.3096740119,
+       "unit": "J kg-1",
+       "src": "nist-webbook",
+       "check": "unverified",
+       "at_k": 200.0,
+       "note": "19.5 kJ/mol, Dykyj et al. 1999 as NIST lists it"
+      },
+      "latent_sublimation": {
+       "v": 745283.2956779436,
+       "unit": "J kg-1",
+       "src": "nist-webbook",
+       "check": "unverified",
+       "at_k": 175.0,
+       "note": "25.4 kJ/mol, Giauque and Blue 1936 as NIST lists it"
+      },
+      "density_solid": {
+       "v": 1120.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "from memory; not read"
+      },
+      "vapour_pressure": {
+       "fit": "clausius-clapeyron",
+       "coeffs": [
+        23200.0,
+        187.66,
+        25400.0
+       ],
+       "valid_k": [
+        164.0,
+        187.66
+       ],
+       "src": "nist-webbook",
+       "check": "unverified",
+       "note": "anchored at the triple point with Giauque and Blue's 25.4 kJ/mol (their data 164 to 187 K); below 164 K an extrapolation"
+      }
+     },
      "optical": {
       "condensed_colour_rgb": {
        "v": [
@@ -14485,6 +14539,33 @@
       "physics": "ammonium hydrosulfide",
       "plain": "ammonium hydrosulfide",
       "story": "ammonium hydrosulfide"
+     },
+     "phases": {
+      "density_solid": {
+       "v": 1170.0,
+       "unit": "kg m-3",
+       "src": "fudge-register",
+       "check": "unverified",
+       "note": "from memory; not read"
+      },
+      "condenses_from": {
+       "gases": [
+        "nh3",
+        "h2s"
+       ],
+       "fit": "log10-kp-atm2",
+       "coeffs": [
+        14.82,
+        4705.0
+       ],
+       "valid_k": [
+        180.0,
+        300.0
+       ],
+       "src": "lewis1969",
+       "check": "unverified",
+       "note": "log10(p_NH3 p_H2S / atm^2) = 14.82 - 4705 / T at equilibrium with the solid; the same as Atreya et al. 1999's ln K = 34.150 - 10834 / T"
+      }
      },
      "optical": {
       "condensed_colour_rgb": {
@@ -18228,7 +18309,8 @@
         "dabrowska2015"
        ],
        "check": "unverified",
-       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda"
+       "grain_um": 35.3,
+       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda"
       }
      }
     },
@@ -18301,7 +18383,8 @@
         "dabrowska2015"
        ],
        "check": "unverified",
-       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda"
+       "grain_um": 36.0,
+       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda"
       }
      }
     },
@@ -18374,7 +18457,8 @@
         "dabrowska2015"
        ],
        "check": "unverified",
-       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda"
+       "grain_um": 41.6,
+       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda"
       }
      }
     },
@@ -20735,6 +20819,12 @@
      "text": "Lemmon, E. W., McLinden, M. O. and Wagner, W. 2009, J. Chem. Eng. Data 54, 3141: thermodynamic properties of propane III, a reference equation of state from the melting line to 650 K and pressures up to 1000 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1021/je900217v"
+    },
+    {
+     "id": "lewis1969",
+     "text": "Lewis, J. S. 1969, Icarus 10, 365: the clouds of Jupiter and the NH3-H2O and NH3-H2S systems (the NH4SH equilibrium constant)",
+     "status": "unverified",
+     "doi": "10.1016/0019-1035(69)90091-8"
     },
     {
      "id": "lewis1980",

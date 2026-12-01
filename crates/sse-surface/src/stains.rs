@@ -10,7 +10,11 @@
 //!    vapour that sunlight splits into oxidants (Mars's dust is coated in
 //!    nanophase ferric oxide this way; Bibring et al. 2006, Science 312, 400;
 //!    Morris et al. 2000, JGR 105, 1757). Reducing gases (methane, hydrogen)
-//!    in the air cancel it. Rock worlds only.
+//!    in the air cancel it. Rock worlds only. How red fully rusted ground
+//!    goes follows the iron its rock holds (`sse.surface.rust_iron_share`):
+//!    the iron the core did not take, against the measured rusty soil whose
+//!    optics colour the stain (PQ6). A big core leaves little iron, so the
+//!    ground goes tan or orange; a small core leaves a lot, so it goes red.
 //! 2. **Tholin.** Methane in the air or on the ground, broken by ultraviolet
 //!    and charged particles, builds red-brown organics that settle out (Khare
 //!    et al. 1984; Grundy et al. 2016, Science 351, aad9189 on Pluto). The
@@ -29,7 +33,7 @@ use crate::{Body, SurfaceEnvelope};
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
-pub const STAINS_VERSION: &str = "surface-stains-v2";
+pub const STAINS_VERSION: &str = "surface-stains-v3";
 
 /// Oxidising partial pressure, bar, that rusts a surface in a billion years
 /// (calibrated: Mars's 6 mbar of CO2 over 4 Gyr leaves its dust fully
@@ -72,6 +76,33 @@ pub const SULPHUR_HALF_W_M2: f64 = 0.5;
 pub const STAIN_FLOOR: f64 = 0.02;
 /// Ice a band must hold all year to count as frosted, kg/m² (a millimetre).
 pub const FROST_KG_M2: f64 = 1.0;
+
+/// The data-sheet row whose measured optics colour rust (PQ6): the MMS-2
+/// simulant, the one of three Mars analogs whose reflectance matches the
+/// Martian regolith seen from orbit (Martikainen et al. 2023, section 5.3;
+/// MGS-1, used before, is grey, their section 2). One measured soil stands
+/// for every rusted world (fudge register).
+pub const RUST_ROW: &str = "mms-2";
+
+/// FeO's share of a world's rock by mass and how strongly its fully rusted
+/// ground takes the rust row's colour (0 to 1), from its core's share of
+/// the rock and metal: the `sse.surface.rust_iron_share` block.
+pub fn rust_iron(core_mass_fraction: f64) -> (f64, f64) {
+    // Atomic weights from the sheet in force, kg/mol (FeO is one iron and one oxygen).
+    let aw = |id: &str| {
+        sse_physics::row("elements", id)
+            .and_then(|r| sse_physics::row_number(&r, &["atomic_weight"]))
+            .expect("the sheet has the element's atomic weight")
+            / 1000.0
+    };
+    let (fe, o) = (aw("fe"), aw("o"));
+    let out = sse_physics::run(
+        "sse.surface.rust_iron_share",
+        &[core_mass_fraction.clamp(0.0, 1.0), fe, fe + o],
+    )
+    .expect("rust iron block");
+    (out[0], out[1])
+}
 
 /// One stain on a world's surface.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -128,17 +159,21 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
         let net_bar = (ox_bar - 4.0 * red_bar).max(0.0);
         let wet_gyr = if b.oceans > 0.0 { age } else { 0.0 };
         let dose = net_bar / OXIDISE_BAR_GYR * age + wet_gyr / OXIDISE_WET_GYR;
-        let share = 1.0 - m::exp(-dose);
+        let coat = 1.0 - m::exp(-dose);
+        let (feo, strength) = rust_iron(b.core_mass_fraction);
+        let share = coat * strength;
         if share >= STAIN_FLOOR {
             out.push(Stain {
                 kind: "ferric-oxide".into(),
-                material_id: "mgs-1".into(),
+                material_id: RUST_ROW.into(),
                 share,
                 why: format!(
-                    "Iron in its rock has rusted: {:.2} mbar of oxidising air{} over {age:.1} Gyr (coating {:.0}%).",
+                    "Iron in its rock has rusted: {:.2} mbar of oxidising air{} over {age:.1} Gyr (coating {:.0}%); its rock holds {:.0}% FeO, so the rust shows at {:.0}% of the measured rusty soil's colour.",
                     net_bar * 1e3,
                     if wet_gyr > 0.0 { " and standing water" } else { "" },
-                    share * 100.0
+                    coat * 100.0,
+                    feo * 100.0,
+                    strength * 100.0
                 ),
             });
         }

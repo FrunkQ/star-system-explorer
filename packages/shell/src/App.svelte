@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
+  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
@@ -244,6 +244,16 @@
     if (first && !scalesOf(SCREENS[ws.screen] ?? {}).includes(scale)) ws.screen = first;
   }
 
+  /** FC1: each ask to frame something is new, so the same step pressed twice is two asks. */
+  let frameAsks = 0;
+  /** FC1: a body pressed on the place line's trail or picked from a level or Find: at a system, select it and frame it
+   * in the view in front (design 4.8: "the picker frames what you pick, in the view you are in"); elsewhere, go to it. */
+  function pickBody(v: string) {
+    if (railScale !== "system") return goTo(v);
+    if (v === "@system") ws.select(null);
+    else ws.select(v);
+    ws.frameAsk = { id: v, ...(v === "@system" ? { step: "system" as const } : {}), n: ++frameAsks };
+  }
   function goTo(v: string) {
     if (v === "@system") return toSystem();
     if (v) toWorld(v);
@@ -1319,6 +1329,11 @@
         if (railScale === p.scale) openings++;
       }
       toScale(p.scale);
+      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
+      if (p.scale === "galaxy" && !p.screen && ws.screen === LOCAL_GALAXY_SCREEN) {
+        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
+        if (first) ws.screen = first;
+      }
     }
     if (p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale)) ws.screen = p.screen;
     // A landing site in the link (Voyages' "Land here"): the Land screen picks it up once it has read the world.
@@ -1326,6 +1341,8 @@
   }
   /** Up one scale, from above the system (Esc); at a world, up to its system. */
   function upAStep() {
+    // From the Local galaxy, up is the whole galaxy.
+    if (isLocalGalaxy(place)) return goPlace({ scale: "galaxy", system: place!.system, ...(place!.id ? { id: place!.id } : {}) });
     const i = placeRank(railScale as PlaceScale);
     if (i > 0 && railScale !== "system") toScale(PLACE_SCALES[i - 1]!);
   }
@@ -1505,6 +1522,38 @@
     ws.screen = "system";
     showSystem(SOL);
   }
+  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri and Kepler-16 as measured, entered
+  // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
+  // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", kepler_16: "Kepler-16" } as const;
+  async function openStarter(id: keyof typeof STARTER_TITLES) {
+    const s = session;
+    if (!s) return;
+    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+    const title = STARTER_TITLES[id];
+    if (!adoptedSystems.some((x) => x.system === address)) {
+      whatNote = `Entering ${title} from its catalogue…`;
+      entering = true;
+      try {
+        const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
+        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+        for (const b of solBatches(sheet, address, title).batches) {
+          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+          if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
+        }
+      } catch (e) {
+        return void (whatNote = `Could not open ${title}: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        entering = false;
+      }
+      adoptedSystems = [...adoptedSystems, { system: address, title }];
+      whatNote = `${title}, as measured.`;
+    }
+    railScale = "system";
+    ws.screen = "system";
+    showSystem(address);
+  }
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
@@ -1569,6 +1618,7 @@
     void first.then(tick).then(() => {
       if ("door" in a) {
         if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
+        else if (a.door === "starter" && "starter" in a) void openStarter(a.starter);
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
@@ -2074,6 +2124,10 @@
       },
       b: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
       f: () => canFill && setFilled(!filled),
+      // FC1: "." frames the selection in the view in front and steps its ladder, as pressing it again would (Blender's
+      // "frame selected" key); "/" opens Find on the place line.
+      ".": () => ws.selection && (ws.frameAsk = { id: ws.selection, n: ++frameAsks }),
+      "/": () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
       "?": () => openHelp("keys"),
       // Esc clears the selection, then goes up a step.
       Escape: () => (filled ? setFilled(false) : ws.selection ? ws.select(null) : railScale === "world" || railScale === "workshop" ? toSystem() : upAStep()),
@@ -2120,6 +2174,11 @@
       {toScale}
       switchSystem={(sys) => (showSystem(sys), toSystem())}
       stepper={partShows("stepper", desk)}
+      framing={ws.framing ?? null}
+      onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
+      {pickBody}
+      postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) goBookmark(b); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}

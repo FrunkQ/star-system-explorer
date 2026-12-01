@@ -15,6 +15,11 @@ export interface IndexTable {
   k: readonly number[];
   src?: string;
   check?: string;
+  /**
+   * The grain diameter, µm, the row's k was retrieved at, when it was retrieved from a powder's reflectance (PQ6): the
+   * row reproduces that reflectance only at this size, so a view draws it at this size.
+   */
+  grain_um?: number;
 }
 
 /** The table read off a sheet row (mixture or substance), or null when it has none. */

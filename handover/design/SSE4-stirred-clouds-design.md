@@ -2,6 +2,8 @@
 
 Status: **ACCEPTED by Alex, 27 Nov 2026 ("agree with all", 10:45 UTC).** His answers and one change are in section 11A and win where they differ from the text. Written as a proposal at the coordinator's word for Alex's ask of 26 Nov ("use physics blocks and be able to say why does this look stormy?", with a Juno picture of Jupiter's pole). Design only; nothing here is built. WS is a code only, never shown in the product.
 
+**1 Dec 2026:** the stirred still washed out Jupiter's and Saturn's bands (`handover/packages/WS5.md`, the sixth round). The proposal for jets that hold the eddies, and for a quicker still, is `SSE4-jet-barriers-design.md` (track JB, not yet accepted); it would change sections 3.3, 3.6 and 6 here.
+
 Read with: `handover/packages/VP-A2.md` (what PR 646 put on main), `SSE4-visual-polish-design.md` sections 5.4, 6 and 8 (the layers, the detail ladder, the tiers), `SSE4-weather-design.md` section 3 (giants), `crates/sse-weather/src/giants.rs`, `packages/renderer/src/giant-detail.ts` and `true-air.ts` (`flowFace`), `SSE4-edits-reach-design.md` (ER11a, baked tables), the picture clock (`packages/ui-contract/src/picture-clock.ts`).
 
 **On sources.** The paper search is out until 1 Dec 2026. Every paper figure here is from memory and **unverified** (section 13). The hand checks in section 5 use the fixtures' own numbers plus figures quoted from memory.
