@@ -8065,6 +8065,48 @@
         ]
       },
       {
+        "description": "ice grains a world's plumes throw off faster than escape each second, feeding a ring",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plume.escaping_ice",
+        "range": null
+      },
+      {
+        "description": "typical speed ice grains leave a plume's vents",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plume.grain_speed",
+        "range": null
+      },
+      {
+        "description": "vapour a world's plumes vent each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plume.vapour_rate",
+        "range": null
+      },
+      {
         "description": "auroral radio power, all frequencies",
         "dim": [
           2,
@@ -8653,6 +8695,34 @@
         "range": null
       },
       {
+        "description": "energy of one magnetar burst or flare",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.burst_energy",
+        "range": null
+      },
+      {
+        "description": "how many bursts at least an energy a magnetar gives out each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.burst_rate",
+        "range": null
+      },
+      {
         "description": "a pulsar's age read off its period and its slowing, P over 2 Pdot",
         "dim": [
           0,
@@ -8692,6 +8762,48 @@
           0
         ],
         "id": "remnant.death_margin",
+        "range": null
+      },
+      {
+        "description": "how much of a neutron star's field wears away each second",
+        "dim": [
+          0,
+          1,
+          -3,
+          -1,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.field_loss_rate",
+        "range": null
+      },
+      {
+        "description": "energy a neutron star's decaying outer field gives up each second",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.field_power",
+        "range": null
+      },
+      {
+        "description": "a neutron star's age weighted by its field squared, so braking by a fading field is braking by the birth field for that time",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.field_weighted_age",
         "range": null
       },
       {
@@ -8874,6 +8986,34 @@
           0
         ],
         "id": "ring.normal_optical_depth",
+        "range": null
+      },
+      {
+        "description": "a ring's density at an orbit against its peak where it is fed",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ring.reach",
+        "range": null
+      },
+      {
+        "description": "the moons' cross-sections a ring meets, each times the ring's density at its orbit",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ring.swept_area",
         "range": null
       },
       {
@@ -10087,6 +10227,34 @@
         "range": null
       },
       {
+        "description": "plume ice falling back on the ground, per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.fallout_flux",
+        "range": null
+      },
+      {
+        "description": "mass of fresh ice settling on the ground per square metre each second: plume fallout, ring grains",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.fresh_ice_flux",
+        "range": null
+      },
+      {
         "description": "share of light the ground sends back",
         "dim": [
           0,
@@ -10140,6 +10308,20 @@
           0
         ],
         "id": "surface.maturity",
+        "range": null
+      },
+      {
+        "description": "ring grains landing on a moon, per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ring_deposit_flux",
         "range": null
       },
       {

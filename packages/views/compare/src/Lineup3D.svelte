@@ -14,12 +14,14 @@
   // A giant's winds, read with its face: the bands slide and the storms turn as the globe turns (VP-A1).
   const flows = new Map<string, AirFlow>();
   const flats = new Map<string, number>();
+  // Worlds whose surface is being read now, shared by every lineup on the page.
+  const reading = new Map<string, Promise<void>>();
 </script>
 
 <script lang="ts">
   import { untrack } from "svelte";
   import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, readTrueFace, readTrueShape, ringEdge, spinAt, startGpu, trueLook, type AirFlow, type FaceReader, type ShapeReader, type Gpu, type GpuItem, type GpuRing, type LineupView, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
-  import { clockAt, cycleAt, reachKm, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { canvasScale, clockAt, cycleAt, reachKm, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -36,6 +38,7 @@
     given = () => ({}),
     lumps = new Map(),
     still: held = false,
+    onsurfaces,
     onfail,
   }: {
     ctx: ViewContext;
@@ -60,6 +63,8 @@
     lumps?: Map<string, SmallShape>;
     /** Portraits (PQ1): the globes stand still at the "same" pace, so the grid is drawn once and kept, not every frame. */
     still?: boolean;
+    /** True: how many worlds' surfaces are read so far, and the ones drawn plain (nothing to read, or the read failed). */
+    onsurfaces?: (n: { read: number; plain: string[]; of: number }) => void;
     onfail: () => void;
   } = $props();
 
@@ -108,31 +113,49 @@
   }
   const token = (name: string, fallback: string) => rgb(`var(${name}, var(${fallback}))`);
 
-  // True: each of this system's worlds' own surface, read in the background on the GM's seat.
+  // True: each of this system's worlds' own surface, read in the background on the GM's seat. One read per world at a
+  // time across every run of this effect (a re-laid grid re-runs it, and two loops once read the same world twice); a
+  // read that fails or has nothing to read is counted as plain, and the loop goes on to the next world.
   let surfaces = $state(new Map<string, TrueTexture>());
+  let plain = $state<string[]>([]);
   $effect(() => {
     if (look !== "true" || ctx.session.seat.authority !== "gm") return;
     const worlds = placed.map((p) => p.item).filter((i) => (i.kind === "planet" || i.kind === "moon") && own(i));
+    let gone = false;
     untrack(() =>
       void (async () => {
         for (const i of worlds) {
+          if (gone) return;
           const key = `${system}|${i.key}`;
           if (!kept.has(key)) {
-            // Ground, then today's clouds and haze; a giant is its cloud decks, with the winds that carry them (true-air.ts).
-            // The lineup carries every giant by its winds each frame (flowFace), so its finer face is kept at 256 across.
-            const f = await readTrueFace(ctx.session as unknown as FaceReader, system, i.key, { storms: true, detail_px: 256 });
-            kept.set(key, typeof f === "string" ? "none" : f.tex);
-            if (typeof f !== "string" && f.flow) flows.set(key, f.flow);
-            // How much its spin flattens it (TA6): Jupiter and Saturn side by side show it plainly.
-            const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, i.key);
-            if (typeof shape !== "string") flats.set(key, shape.f);
+            if (!reading.has(key)) reading.set(key, readOne(key, i.key).finally(() => reading.delete(key)));
+            await reading.get(key);
+            if (gone) return;
           }
           const t = kept.get(key);
-          if (t && typeof t !== "string" && !surfaces.has(i.key)) surfaces = new Map(surfaces).set(i.key, t);
+          if (t && typeof t !== "string") {
+            if (!surfaces.has(i.key)) surfaces = new Map(surfaces).set(i.key, t);
+          } else if (!plain.includes(i.label)) plain = [...plain, i.label];
+          onsurfaces?.({ read: surfaces.size, plain, of: worlds.length });
         }
       })(),
     );
+    return () => (gone = true);
   });
+  async function readOne(key: string, body: string): Promise<void> {
+    try {
+      // Ground, then today's clouds and haze; a giant is its cloud decks, with the winds that carry them (true-air.ts).
+      // The lineup carries every giant by its winds each frame (flowFace), so its finer face is kept at 256 across.
+      const f = await readTrueFace(ctx.session as unknown as FaceReader, system, body, { storms: true, detail_px: 256 });
+      kept.set(key, typeof f === "string" ? "none" : f.tex);
+      if (typeof f !== "string" && f.flow) flows.set(key, f.flow);
+      // How much its spin flattens it (TA6): Jupiter and Saturn side by side show it plainly.
+      const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, body);
+      if (typeof shape !== "string") flats.set(key, shape.f);
+    } catch (e) {
+      kept.set(key, `failed: ${String(e)}`);
+    }
+  }
 
   // True: this system's own stars live, the same star as the system's True (star-now.ts): churning cells, spots
   // drifting by latitude, the kernel's flares. No glare here: the lineup compares sizes side by side.
@@ -196,7 +219,8 @@
 
   $effect(() => {
     if (!ready || !gpu || !canvas) return;
-    const dpr = Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
+    // Never past the GPU's largest picture: past it the grid is drawn a little softer instead of blank.
+    const dpr = canvasScale(width, height, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
     const ink = token("--sse-ink-muted", "--sse-ink");
     const mark = token("--sse-accent", "--sse-ink");
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
@@ -254,7 +278,7 @@
   });
 </script>
 
-<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-live-stars={stars.size} aria-hidden="true"></canvas>
+<canvas bind:this={canvas} class="globes" style:width="{width}px" style:height="{height}px" data-lineup-3d={look} data-gpu={ready ? "ready" : "starting"} data-turning={still ? "still" : "turning"} data-surfaces={surfaces.size} data-surfaces-plain={plain.length} data-live-stars={stars.size} aria-hidden="true"></canvas>
 
 <style>
   .globes {

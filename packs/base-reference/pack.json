@@ -14506,7 +14506,7 @@
        "unit": "1",
        "src": "fudge-register",
        "check": "authored",
-       "note": "white stand-in until the colour rows land (P2)"
+       "note": "H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet"
       }
      },
      "chemical": {
@@ -14565,6 +14565,19 @@
        "src": "lewis1969",
        "check": "unverified",
        "note": "log10(p_NH3 p_H2S / atm^2) = 14.82 - 4705 / T at equilibrium with the solid; the same as Atreya et al. 1999's ln K = 34.150 - 10834 / T"
+      }
+     },
+     "optical": {
+      "condensed_colour_rgb": {
+       "v": [
+        0.97,
+        0.97,
+        0.97
+       ],
+       "unit": "1",
+       "src": "fudge-register",
+       "check": "authored",
+       "note": "NH4SH ice (the giants' middle cloud) is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet"
       }
      }
     },

@@ -41,3 +41,19 @@ that body and opens its card, where the Body globe has the full detail ladder. P
 Cloud sessions draw True blank (software GPU), so the judging shot of all 42 Solar System bodies is taken on Alex's
 PC: open the sample Solar System, Sizes, View style True, Portraits, and take a full-page screenshot into project files
 `sse4/handover-screens/PQ1-screens/`.
+
+## Fixes after the first real-GPU shoot (1 Dec 2026)
+
+The thread "Match Solar System renders to real photos" shot Sol in Portraits on the RTX 4070 at main c45d9a4c.
+
+- **Blank grid on a sharp, narrow window.** At device scale 2 in a 1400 x 1000 window the grid's canvas was 1346 x 8716
+  CSS px, over WebGPU's 8192 limit, so every globe drew blank. `canvasScale` (ui-contract `compare.ts`) now lowers the
+  device scale so neither side passes 8192; the grid is drawn a little softer instead. Unit test seen red without it.
+- **"Stall at 38 of 43".** 43 bodies are the Sun and 42 worlds, and four of them (Styx, Nix, Kerberos, Hydra) have no
+  surface at all (picture quality plan, PQ8), so 38 is very likely every surface there is. Taken from the plan's count, not re-run.
+  Three things were wrong, though: a read that threw stopped the loop for every world after it; a re-laid grid started
+  a second loop that read the same worlds again at the same time (very likely why reads took 25 to 35 s each);
+  and nothing said which worlds were drawn plain. Now each world is read once at a time across loops, a failed read is
+  counted and the loop goes on, an old loop stops when the grid is re-laid, and the note says "Surfaces read: n of m"
+  and names the worlds drawn plain. No new picture cache: the reads go into Lineup3D's existing `kept`, which the world
+  pictures design (WP1) replaces with the shared store.

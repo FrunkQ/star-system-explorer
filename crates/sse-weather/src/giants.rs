@@ -128,6 +128,15 @@ pub struct Family {
     pub life_years: [f64; 2],
     /// Size as a fraction of the zone's width, when nonzero.
     pub size_band: [f64; 2],
+    /// `size_band` is the storm's north–south extent, not its mean width: it can be wider than its zone, pushing
+    /// the jets either side aside (as the Great Red Spot does), and its east–west length then follows from its shape
+    /// in the shear (`sheared_aspect`).
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub size_band_north_south: bool,
+    /// The least Rossby number a long-lived vortex of this family keeps, its core's vorticity over the planet's
+    /// f: a vortex larger than its winds can hold against the spin is not drawn that large (zero: no limit).
+    #[serde(default)]
+    pub min_rossby: f64,
     /// Size in km, when `size_band` is zero.
     #[serde(default)]
     pub size_km: [f64; 2],
@@ -340,6 +349,12 @@ pub struct Chromophore {
     pub radius_belt_um: f64,
     /// Linear sRGB stand-in until the sheet's chromophore row lands.
     pub colour: [f64; 3],
+    /// A long-lived anticyclone holds its air, so the chromophore made over it builds up rather than being mixed
+    /// away: towards this 1 µm optical depth, filling with this e-folding time in years (zero: no build-up).
+    #[serde(default)]
+    pub held_tau_1um: f64,
+    #[serde(default)]
+    pub held_fill_years: f64,
     pub source: String,
 }
 
@@ -1166,6 +1181,34 @@ pub fn sheared_aspect(
     crate::eddies::torn_by_shear(zonal_vorticity(gs, l, a_m, lat), omega).aspect
 }
 
+/// A vortex's size (the weather block's mean width, `storm_r`) from its north–south extent: the ellipse is
+/// size·√λ long and size/√λ across, λ its shape in the shear, which itself depends on the size; three fixed steps
+/// from a round start settle it (λ changes by under 1 % after the second on the pack's ovals). `least_core_s`
+/// (f times the family's least Rossby number, s⁻¹) caps it: the core's vorticity 2 √e v / R of the weather block's
+/// Gaussian vortex must stay at or above it, so R ≤ 2 √e v / least_core_s (Mitchell et al. 1981 measured 0.45 and
+/// 0.33 for the Great Red Spot and white oval BC).
+pub fn north_south_to_size(
+    gs: &GiantSettings,
+    l: &GiantLayout,
+    a_m: f64,
+    lat: f64,
+    north_south_km: f64,
+    strength: f64,
+    least_core_s: f64,
+) -> f64 {
+    let cap_km = if least_core_s > 0.0 {
+        2.0 * (2.0 * m::exp(0.5) * strength / least_core_s) / 1000.0
+    } else {
+        f64::INFINITY
+    };
+    let mut size = north_south_km.min(cap_km);
+    for _ in 0..3 {
+        let lam = sheared_aspect(gs, l, a_m, lat, size, strength, false);
+        size = (north_south_km * if lam > 0.0 { m::sqrt(lam) } else { 1.0 }).min(cap_km);
+    }
+    size
+}
+
 /// The jets by latitude, for drawing the curls and drift (visual polish
 /// K-a): one entry per band, at its centre.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -1352,13 +1395,20 @@ fn family(
                     0.0,
                 )
             };
+            let strength =
+                l.wind_scale_m_s * (f.strength_u[0] + (f.strength_u[1] - f.strength_u[0]) * u(6));
+            let anticyclone = f.kind == "oval" || f.kind == "dark-spot";
             let size = if f.size_band[1] > 0.0 {
-                band_km * (f.size_band[0] + (f.size_band[1] - f.size_band[0]) * u(5))
+                let drawn = band_km * (f.size_band[0] + (f.size_band[1] - f.size_band[0]) * u(5));
+                if f.size_band_north_south && anticyclone {
+                    let f_cor = 2.0 * c.spin_rate() * m::sin(lat.abs().max(1.0) / DEG);
+                    north_south_to_size(gs, l, a, lat, drawn, strength, f_cor * f.min_rossby)
+                } else {
+                    drawn
+                }
             } else {
                 f.size_km[0] + (f.size_km[1] - f.size_km[0]) * u(5)
             };
-            let strength =
-                l.wind_scale_m_s * (f.strength_u[0] + (f.strength_u[1] - f.strength_u[0]) * u(6));
             let members = f.members[0]
                 + (u(7) * (f.members[1] - f.members[0] + 1) as f64) as u32
                     % (f.members[1] - f.members[0] + 1);
@@ -1384,7 +1434,7 @@ fn family(
                     born,
                     ends,
                     // Ovals and dark spots are anticyclones (giant_cell spins them so).
-                    aspect: if f.kind == "oval" || f.kind == "dark-spot" {
+                    aspect: if anticyclone {
                         sheared_aspect(gs, l, a, lat, size, strength, false)
                     } else {
                         0.0
@@ -1881,6 +1931,25 @@ fn add_cover(l: &mut Layer, g: f64, tau: f64) {
     l.optical_depth += tau * g;
 }
 
+/// The chromophore over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
+/// builds up instead of being mixed away. Its 1 µm optical depth goes from the band's towards the pack's held value
+/// as 1 − exp(−age / fill time), weighted by how far inside the vortex this place is (`g`). This is what turns a
+/// great oval red where a young one is white (Oval BA reddened about five years after it formed).
+fn held_chromophore(cl: &GiantClouds, aerosols: &mut [Aerosol], g: f64, age_days: f64) {
+    let Some(ch) = &cl.chromophore else { return };
+    if ch.held_tau_1um <= 0.0 || ch.held_fill_years <= 0.0 || age_days <= 0.0 {
+        return;
+    }
+    let Some(a) = aerosols.iter_mut().find(|a| a.kind == "chromophore") else {
+        return;
+    };
+    let fill = 1.0 - m::exp(-age_days / (ch.held_fill_years * YEAR_D));
+    let held = a.optical_depth + (ch.held_tau_1um - a.optical_depth).max(0.0) * fill;
+    a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
+    a.particle_radius_um +=
+        (ch.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
+}
+
 /// The weather at one place on a giant: belts and zones by latitude, winds
 /// from the jets, and the storms and polar features darkening or brightening
 /// the cloud around them.
@@ -2002,6 +2071,7 @@ pub fn giant_cell(
         match s.kind.as_str() {
             "oval" => {
                 add_cover(&mut ly[top], g, 4.0);
+                held_chromophore(cl, &mut aerosols, g, p.day - s.born);
                 turb += 0.3 * g;
                 spin(-1.0, &mut wind);
             }

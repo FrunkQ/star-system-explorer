@@ -2,7 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
-import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -31,10 +31,10 @@ export interface GpuItem {
   ring?: boolean;
   selected?: boolean;
   /**
-   * True look: the world's own surface (true-look.ts), keyed so it is uploaded once. A new `version` uploads new
-   * pixels of the same size (a giant's face carried by its winds, true-air.ts `flowFace`).
+   * True look: the world's own surface (true-look.ts), keyed so it is uploaded once. A new `version` uploads its
+   * pixels again (a giant's face carried by its winds, true-air.ts `flowFace`; a new picture, true-body.ts).
    */
-  surface?: { key: string; texture: TrueTexture; version?: number };
+  surface?: { key: string; texture: TrueTexture; version?: number | string };
   /** True look: a star, drawn by its own light (not lit). */
   shines?: boolean;
   /**
@@ -256,6 +256,28 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     cloudMats.set(c.key, m);
     return m;
   };
+  // PQ4: what the air lets through to the ground, colour by colour (true-look.ts `filter`): the ground behind is
+  // multiplied by it, unlit, before the clouds layer is laid on, so the ground under an orange haze is lit orange.
+  const filterMats = new Map<string, MeshBasicNodeMaterial>();
+  const filterMat = (c: NonNullable<GpuItem["clouds"]>, filter: Uint8Array) => {
+    const key = `${c.key}|filter`;
+    const hit = filterMats.get(key);
+    if (hit) return hit;
+    const map = new DataTexture(filter.slice(), c.texture.width, c.texture.height, RGBAFormat);
+    map.magFilter = LinearFilter;
+    map.minFilter = LinearFilter;
+    map.needsUpdate = true;
+    textures.set(key, map);
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    m.colorNode = textureNode(map);
+    m.blending = CustomBlending;
+    m.blendSrc = ZeroFactor;
+    m.blendDst = SrcColorFactor;
+    m.blendSrcAlpha = ZeroFactor;
+    m.blendDstAlpha = OneFactor;
+    filterMats.set(key, m);
+    return m;
+  };
   const meshGeoms = new Map<string, BufferGeometry>();
   const meshGeom = (mesh: NonNullable<GpuItem["mesh"]>) => {
     let g = meshGeoms.get(mesh.key);
@@ -269,7 +291,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     return g;
   };
-  const versions = new Map<string, number>();
+  const versions = new Map<string, number | string>();
   // Each world's shadow uniforms (gpu-shade.ts), shared by its surface, cloud and ring materials; set every frame.
   const shades = new Map<string, ShadeState>();
   const shadeOf = (id: string) => shades.get(id) ?? (shades.set(id, makeShade()), shades.get(id)!);
@@ -301,6 +323,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     return b.material;
   };
+  const surfaceTexture = (t: TrueTexture): DataTexture => {
+    const map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
+    map.colorSpace = SRGBColorSpace;
+    map.magFilter = LinearFilter;
+    map.minFilter = LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  };
   const litMat = (it: GpuItem) => {
     // One material per world: its shadows are its own.
     const key = it.surface?.key ?? `plain:${it.colour}:${it.id}`;
@@ -308,21 +338,26 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (hit) {
       const map = textures.get(key);
       const v = it.surface?.version ?? 0;
-      if (map && it.surface && versions.get(key) !== v && map.image.width === it.surface.texture.width && map.image.height === it.surface.texture.height) {
-        (map.image.data as Uint8Array).set(it.surface.texture.data);
-        map.needsUpdate = true;
+      if (map && it.surface && versions.get(key) !== v) {
+        const t = it.surface.texture;
+        if (map.image.width === t.width && map.image.height === t.height) {
+          (map.image.data as Uint8Array).set(t.data);
+          map.needsUpdate = true;
+        } else {
+          // A picture of another size: a texture of its own, the old one let go.
+          const next = surfaceTexture(t);
+          map.dispose();
+          textures.set(key, next);
+          hit.map = next;
+          hit.needsUpdate = true;
+        }
         versions.set(key, v);
       }
       return hit;
     }
     let map: DataTexture | null = null;
     if (it.surface) {
-      const t = it.surface.texture;
-      map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
-      map.colorSpace = SRGBColorSpace;
-      map.magFilter = LinearFilter;
-      map.minFilter = LinearFilter;
-      map.needsUpdate = true;
+      map = surfaceTexture(it.surface.texture);
       textures.set(key, map);
       versions.set(key, it.surface.version ?? 0);
     }
@@ -580,6 +615,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           pp.scale.setScalar(it.radius);
           scene.add(pp);
         }
+        if (lit && it.clouds?.texture.filter) {
+          const fm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, filterMat(it.clouds, it.clouds.texture.filter));
+          fm.position.copy(m.position);
+          fm.quaternion.copy(m.quaternion);
+          fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
+          fm.renderOrder = 0.5;
+          scene.add(fm);
+        }
         if (lit && it.clouds) {
           const cm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, cloudMat(it.clouds, it.id));
           cm.position.copy(m.position);
@@ -726,6 +769,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       shells.forEach((x) => x.dispose());
       auroras.forEach((x) => x.dispose());
       cloudMats.forEach((m) => m.dispose());
+      filterMats.forEach((m) => m.dispose());
       meshGeoms.forEach((g) => g.dispose());
       faces.forEach((e) => (e.tex.dispose(), e.mat.dispose()));
       litMats.forEach((m) => m.dispose());

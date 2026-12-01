@@ -712,7 +712,7 @@ SUBSTANCES = [
                   "vapour_pressure": {"fit": "clausius-clapeyron", "coeffs": [23200.0, 187.66, 25400.0], "valid_k": [164.0, 187.66], "src": NIST, "check": "unverified",
                                       "note": "anchored at the triple point with Giauque and Blue's 25.4 kJ/mol (their data 164 to 187 K); below 164 K an extrapolation"},
               },
-              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="white stand-in until the colour rows land (P2)")},
+              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")},
               chemical={"states": {"dissolved": gibbs(-27.87, -39.7, T)}}),
     # P1: a cloud that is not one gas freezing but two reacting into a solid, NH3 + H2S -> NH4SH(s). It forms
     # where the two partial pressures' product passes the equilibrium constant, log10 K[atm^2] = A - B / T
@@ -722,7 +722,8 @@ SUBSTANCES = [
                   "density_solid": val(1170.0, "kg m-3", "fudge-register", "unverified", note="from memory; not read"),
                   "condenses_from": {"gases": ["nh3", "h2s"], "fit": "log10-kp-atm2", "coeffs": [14.82, 4705.0], "valid_k": [180.0, 300.0], "src": "lewis1969", "check": "unverified",
                                      "note": "log10(p_NH3 p_H2S / atm^2) = 14.82 - 4705 / T at equilibrium with the solid; the same as Atreya et al. 1999's ln K = 34.150 - 10834 / T"},
-              }),
+              },
+              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="NH4SH ice (the giants' middle cloud) is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")}),
     substance("h+", {"h": 1}, "hydrogen ion", charge=1, chemical={"states": {"dissolved": gibbs(0.0, 0.0, "convention")}}),
     substance("hco3-", {"h": 1, "c": 1, "o": 3}, "bicarbonate", charge=-1, chemical={"states": {"dissolved": gibbs(-586.85, -691.99, T)}}),
     substance("hs-", {"h": 1, "s": 1}, "bisulfide", charge=-1, chemical={"states": {"dissolved": gibbs(12.05, -17.6, T)}}),
