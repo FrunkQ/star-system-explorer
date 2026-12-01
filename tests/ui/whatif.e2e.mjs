@@ -34,7 +34,7 @@ try {
     gm.on("pageerror", (e) => errors.push(e.message));
     await gm.goto(base + "#chart");
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-    await desk(gm, "Build");
+    await desk(gm, "Edit");
     const hash = () => gm.locator("[data-state-hash]").getAttribute("data-state-hash");
     const field = (label) => gm.locator(".area-card .field", { has: gm.locator(`label:text-is("${label}")`) });
     const value = async (label) => {

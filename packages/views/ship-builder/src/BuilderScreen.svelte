@@ -2,7 +2,7 @@
   The ship builder on the Workshop (CM14b): it opens on the first catalogue ship (the default, Alex 27 Nov 11:47:
   "generally they will be working from a catalogue of premade ships"), and "Example ships" in the builder opens any
   other, or a blank build. Each catalogue ship opens as palette parts (convert on open). Nothing is kept here: a build
-  is kept with a ship on its card's Build desk pictures.
+  is kept with a ship on its card's Edit desk pictures.
 -->
 <script lang="ts">
   import { readPropellants, type DesignShip } from "../../../renderer/src/index.ts";

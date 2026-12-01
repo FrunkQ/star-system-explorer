@@ -2,7 +2,7 @@
 // Usage: node tests/ui/bookmarks.e2e.mjs [--screens <dir>]
 // The GM selects Tarn, bookmarks it beside Undo and names it, goes elsewhere, and the bookmark takes them back exactly
 // (the world selected, the instrument in front). The bookmark is kept with the campaign: it is still there after a
-// reload. Reordered by dragging; removed. On the Run desk the on-air chip sits in the top bar.
+// reload. Reordered by dragging; removed. On the Play desk the on-air chip sits in the top bar.
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -86,8 +86,8 @@ try {
   await shot(gm, "bookmarks-reordered");
   await gm.keyboard.press("Escape");
 
-  // The Run desk: the on-air chip is in the top bar once shared, and opens the Switchboard.
-  await desk(gm, "Run");
+  // The Play desk: the on-air chip is in the top bar once shared, and opens the Switchboard.
+  await desk(gm, "Play");
   const popup = context.waitForEvent("page", { timeout: 3000 }).catch(() => null);
   await gm.getByRole("button", { name: "Share with players" }).click();
   (await popup)?.close();

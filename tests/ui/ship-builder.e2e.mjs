@@ -1,6 +1,6 @@
 // The ship builder (CM14b, to the mock-up), in a real browser against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/ship-builder.e2e.mjs [--screens <dir>]
-// Open the Solar System on the Build desk; the Workshop lists "Ship builder". A catalogue ship opens as parts in 3D
+// Open the Solar System on the Edit desk; the Workshop lists "Ship builder". A catalogue ship opens as parts in 3D
 // over the blueprint room; a tank made longer grows the delta-v; a part armed from the list shows glowing points, and
 // pressing one clips it on; the shopping list for a plan shows its bars; Chart draws the plans; "What can it do?" asks
 // the kernel; Example ships opens a blank build that a part starts. Phone width fits. Nothing is written.
@@ -47,7 +47,7 @@ try {
     await chart.click();
     await gm.waitForFunction(() => [...document.querySelectorAll("button")].some((x) => x.textContent?.trim() === "Chart" && x.getAttribute("aria-pressed") === "true"), null, { timeout: 20000 });
     await gm.waitForTimeout(500);
-    await chooseDesk(gm, "Build");
+    await chooseDesk(gm, "Edit");
     await go(gm, "ship-builder");
     const b = gm.locator("[data-builder-screen] [data-builder]");
     const model = b.locator("canvas[data-ship-model]");

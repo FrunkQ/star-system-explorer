@@ -141,7 +141,7 @@ export function playerLenses(setup: ObserveSetup | undefined, plan?: SeatPlan): 
 }
 
 /**
- * See as on the Run desk (three desks design section 3.1): three kinds only, because "What do they see?" is the one lens
+ * See as on the Play desk (three desks design section 3.1): three kinds only, because "What do they see?" is the one lens
  * question asked at the table. The game master (the Running lens, named for who it is), the table, and each role that
  * keeps its own knowledge. Data views, the other job lenses, packs' and your own stay on Explore and Build.
  */

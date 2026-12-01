@@ -48,7 +48,7 @@ export function sniffFile(name: string, text: string | null, bytes?: Uint8Array)
   }
   if (doc.sseClip === CLIP_VERSION) {
     const n = Array.isArray(doc.nodes) ? doc.nodes.length : 0;
-    return { kind: "v4-clip", what: `${n === 1 ? "A body" : `${n} bodies`} copied from an SSE4 chart. It pastes into the system on the chart, on the Build desk.`, doc };
+    return { kind: "v4-clip", what: `${n === 1 ? "A body" : `${n} bodies`} copied from an SSE4 chart. It pastes into the system on the chart, on the Edit desk.`, doc };
   }
   if (doc.schema === POSTCARD_SCHEMA) return { kind: "v4-postcard", what: `A postcard${typeof doc.name === "string" ? `: ${doc.name}` : ""}. It opens as a visit, drawn live; nothing in this campaign changes.`, doc };
   if (doc.sseClip === 1) return { kind: "v3-clip", what: "A clip from Star System Explorer 3. V3 clips come in through the V3 importer, with the next part of paste.", doc };
