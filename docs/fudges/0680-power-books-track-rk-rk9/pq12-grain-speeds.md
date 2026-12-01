@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.surface.plume_fallout` (PQ12) | A plume's grains leave with an exponential spread of speeds about the plumes' typical grain speed, so the share faster than escape is e^(−v_esc/v_g); `ice_to_vapour` 0.5 for every plume | Gives about 14% escaping on Enceladus against the 9% Ingersoll and Ewald (2011) infer, and 86% falling back against 90 to 95% (Howett et al. 2025). The ice-to-vapour ratio is the middle of Ingersoll and Ewald's 0.35 to 0.70 | Grain sizes and speeds from the vent's gas flow (Schmidt et al. 2008), with charging | Stand-in (PQ12) |

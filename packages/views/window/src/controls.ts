@@ -7,4 +7,5 @@ export const WINDOW_CONTROLS: ViewControlsSpec = {
   hud: { chart: true },
   // The stars beyond are read in V and Ks (sky_from_here): Visible in the stars' actual colour, Infrared as Ks.
   bands: { visible: true, infrared: true },
+  steps: { visible: "full", infrared: "full" },
 };
