@@ -130,19 +130,26 @@ export interface Composite {
  * COMPOSE_MAX texels); coarser tiles are laid first and finer ones over them, so a part of the face read only at
  * level 0 still shows, at its own coarseness. A face with no tile is null (drawn plain, as today).
  */
-export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = []): Composite {
+export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = [], reuse?: { faces: readonly (FacePicture | null)[]; touched: ReadonlySet<number> }): Composite {
   const ground = groundStains(stains);
   const byFace: SurfaceTile[][] = [[], [], [], [], [], []];
   for (const t of tiles) if (t && t.key.face >= 0 && t.key.face < 6) byFace[t.key.face]!.push(t);
   const sig: string[] = [];
   let radius_m = 0;
   for (const t of tiles) if (t && t.spacing_m > 0 && !radius_m) radius_m = (t.spacing_m * t.samples * (1 << t.key.level)) / (Math.PI / 2);
-  const faces = byFace.map((list) => {
+  const faces = byFace.map((list, fi) => {
     if (!list.length) return null;
     list.sort((a, b) => a.key.level - b.key.level || a.key.y - b.key.y || a.key.x - b.key.x);
     const s = list[0]!.samples;
     let level = 0;
     for (const t of list) if (t.samples * (1 << t.key.level) <= COMPOSE_MAX) level = Math.max(level, t.key.level);
+    // PQ0: a face no new tile touched keeps its picture (laying 1024 by 1024 texels a face again for every batch of
+    // finer tiles held the page for a large part of a second); its tiles still sign the composite.
+    const kept = reuse && !reuse.touched.has(fi) ? reuse.faces[fi] : null;
+    if (kept && kept.level === level) {
+      for (const t of list) if (t.key.level <= level) sig.push(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}:${t.hash}`);
+      return kept;
+    }
     const n = s * (1 << level);
     const rgb = new Uint8Array(n * n * 3).fill(128);
     const height_m = new Float32Array(n * n);
@@ -220,7 +227,8 @@ export function withFiner<T extends { faces?: Composite }>(tex: T, fine: readonl
   const have = new Set(tex.faces.tiles.map(k));
   const more = fine.filter((t) => !have.has(k(t)));
   if (!more.length) return tex;
-  return { ...tex, faces: composeFaces([...tex.faces.tiles, ...more], tex.faces.stains) };
+  const touched = new Set(more.map((t) => t.key.face));
+  return { ...tex, faces: composeFaces([...tex.faces.tiles, ...more], tex.faces.stains, { faces: tex.faces.faces, touched }) };
 }
 
 /** Bilinear inside a face picture at cube coordinates (u, v), clamped to the face (no bleeding across an edge). */

@@ -1,0 +1,74 @@
+# PQ0: crisp relief without waiting
+
+Plan: `handover/status/picture-quality.md` row PQ0 and section 4A (the guide thread "Guide making worlds look real"
+owns that file). Alex's side-by-side of 30 Nov: the left globe soft, the right with sharp craters catching the light
+along the terminator, which is VP3's own level-2 relief (`packages/VP3.md`). Thread "Show sharp craters on every
+large world".
+
+## What was wrong (confirmed in the code, and measured)
+
+- The level-2 relief was still wired, but only the **chosen** world in the system view read finer tiles, and only
+  after the chart had read **every** world's first face (42 on Sol, each a full system resolve), then a 1.2 s settle,
+  level 1, a 1.5 s pause, then level 2. Every other world, however large on screen, stayed at level 0 (about 11 km a
+  sample on the Moon): small craters vanish, the rest are dimples.
+- Each finer request rebuilt the whole system answer before its first tile. Measured natively on the sample Sol
+  (release build, `resolved_system` with the Moon's tiles):
+
+  | request | before | tiles only |
+  |---|---|---|
+  | 1 tile, level 0 (atlas built) | 0.91 s, 9.4 MB | 0.37 s, 2.7 MB |
+  | 4 tiles, level 1 | 1.72 s, 17.7 MB | 1.26 s, 11.0 MB |
+  | 4 tiles, level 2 | 1.75 s, 17.7 MB | 1.15 s, 11.0 MB |
+
+  The 0.4 s was every world's surface envelope (the facts and surface records the tiles never read); 7 MB of reply
+  went across the worker and through `JSON.parse` with every batch. A tile itself costs about 0.25 s natively.
+- Laying each batch of finer tiles recomposed all six faces (up to 1024 by 1024 texels each) on the main thread.
+
+## What it does now
+
+- **Kernel**: `resolved_system` takes `tiles_only: true`. It builds the envelopes of the asked worlds alone and
+  answers with the tiles and refusals only; the tiles are the full answer's, byte for byte (test
+  `tiles_alone_are_the_full_answers_tiles`, which also checks the refusals). The session's `surfaceTilesAt` uses it.
+  No golden moves: the field is optional and the full answer is unchanged.
+- **What each world wants** (`renderer/src/ground-wants.ts`): the GPU drawing notes, for every lit world, its disc
+  size on screen, the tile level that meets those pixels (`levelFor(faceSize(...))`, the same rule as the bake) and
+  the direction it is seen from in its own frame. Any view drawn by `gpu.ts` notes; the system view acts on it now.
+- **One reader for the page** (`views/body/src/finer-tiles.ts` `wantFiner`): the largest world on screen first, the
+  side in view first, level 1 of that side before any level 2, four tiles a request so a click waits at most about
+  one request. No settling pause, and no wait for the other worlds' first faces: the first-face loop also goes
+  largest-drawn first. A disc a third of a 1080-line screen wants level 1; level 2 comes past about 650 px.
+- **Kept for the system**: finer tiles stay for the system in view (a `WarmCache`, 400 MB budget, worlds warmed ahead
+  given up first), and go when another system opens. A world given up goes back to its first face.
+- **Idle warming** (Alex: "behind the scenes renders if idle"): after 4 s with no press, key or wheel, worlds not on
+  screen are read to level 1, whole globe, behind anything on screen. Never under data saver, on Light, or after a
+  slow measured read.
+- **Measured, not guessed** (Alex: time the first, check a second, knock detail back): the time for the side in view
+  at level 1 is kept for the first two worlds (`BuildTimes`); the second counts. On Quality Auto: over 6 s, live views
+  stop at level 1 and stop warming; over 12 s they keep level 0. Light reads level 1; Full and Ultra level 2. The
+  performance readout says which and why, under the Quality choice ("render settings").
+- **Focussing** (Alex's word): while a world drawn large is still being read finer, the system view's note says
+  "Focussing on the Moon: the finer ground is being read." The soft globe is the coarser ground read so far, never an
+  invented one; the stand-in `world.finer-tiles` now says so (`stand-ins.json`).
+- `withFiner` recomposes only the faces the new tiles touch (test: same picture and signature as composing afresh).
+
+## Checks
+
+- `tests/ui/finer-tiles.test.ts`: read at once, near side first, level 1 before level 2, larger world first, a small
+  one no deeper than level 1, idle warming only when idle, a new system drops the old, depth by Quality and measured
+  time, partial recompose equals a full one. The old `readFiner` tests went with it.
+- `cargo test -p sse-kernel`, clippy, fmt; `npm run ui:check`; `npm run ui:test` (the cloud container lacks
+  wasm-bindgen, so the kernel-backed UI tests ran in CI only).
+- Not seen in a browser here: the cloud container's software GPU leaves True blank. Proof needs Alex's PC: the Moon,
+  Mercury and Callisto filling a third of the screen should show sharp craters along the terminator within about 3 s.
+
+## Open
+
+- A tile still costs the kernel about 0.25 s natively (more in wasm), so the near side of a large world at level 2
+  (about 40 tiles) takes several seconds; level 1 (about 10 tiles) is the 3 s target. Faster tiles are kernel work in
+  `sse-surface` atlas `build`, not started.
+- Each tile is held as plain number arrays (about 3 MB); compacting them to typed arrays would let the budget hold
+  many more worlds. Not started.
+- The Sizes line-up and the Body globe note their wants through `gpu.ts` but do not yet act on them (PQ1 builds the
+  gallery on Sizes and can call `wantFiner`). Postcards always reading full detail (Alex's rule) waits for the one
+  lens work's postcard path.
+- A persistent cache across visits is a question for Alex (see the thread's reply).

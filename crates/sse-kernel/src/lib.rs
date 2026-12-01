@@ -3913,6 +3913,18 @@ impl Kernel {
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
     ) -> Result<Response, Response> {
+        self.resolved_system_tiles(system, at_s, tiles, branch, false)
+    }
+
+    /// `resolved_system_op`, or with `tiles_only` the tiles alone (PQ0).
+    fn resolved_system_tiles(
+        &mut self,
+        system: String,
+        at_s: Option<i64>,
+        tiles: Option<Vec<protocol::TileRequest>>,
+        branch: Option<String>,
+        tiles_only: bool,
+    ) -> Result<Response, Response> {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
@@ -3949,6 +3961,7 @@ impl Kernel {
             &a,
             at_s,
             tiles.as_deref().unwrap_or(&[]),
+            tiles_only,
             u.runs.get(&system),
             &mut u.orbits,
         )?;
@@ -5226,7 +5239,14 @@ impl Kernel {
                 at_s,
                 tiles,
                 branch,
-            } => self.resolved_system_op(system, at_s, tiles, branch)?,
+                tiles_only,
+            } => self.resolved_system_tiles(
+                system,
+                at_s,
+                tiles,
+                branch,
+                tiles_only.unwrap_or(false),
+            )?,
             Request::PlanRoute {
                 fixture,
                 nav,

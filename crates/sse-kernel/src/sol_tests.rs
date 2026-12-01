@@ -1639,3 +1639,42 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
         "back at the measured date, the catalogue to the bit"
     );
 }
+
+/// PQ0: a read for tiles alone gives the very tiles of the full answer (and
+/// the same refusals), without the facts and surface records, and faster.
+#[test]
+fn tiles_alone_are_the_full_answers_tiles() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let moon = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Moon")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles = serde_json::json!([
+        {"body":moon,"face":0,"level":1,"x":1,"y":0},
+        {"body":moon,"face":3,"level":0,"x":0,"y":0},
+        {"body":moon,"face":9,"level":0,"x":0,"y":0},
+        {"body":"u:home/sys:sol/body:99","face":0,"level":0,"x":0,"y":0}
+    ]);
+    let full = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+    );
+    let alone = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    assert_eq!(alone["type"], "system_resolved", "{alone}");
+    assert_eq!(full["tiles"].as_array().unwrap().len(), 2);
+    assert_eq!(alone["tiles"], full["tiles"]);
+    assert_eq!(alone["refused"], full["refused"]);
+    assert_eq!(alone["refused"].as_array().unwrap().len(), 2);
+    assert!(alone["surfaces"].as_array().unwrap().is_empty());
+    assert!(alone["facts"].as_object().unwrap().is_empty());
+}

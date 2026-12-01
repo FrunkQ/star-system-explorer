@@ -1679,12 +1679,61 @@ pub(crate) fn star_class(
     ))
 }
 
+/// What a tile read needs besides the world itself (`resolved_system`).
+struct TileAt<'a> {
+    s: &'a sse_surface::SurfaceSettings,
+    seed: &'a Seed,
+    facts: &'a Facts,
+    bodies: &'a [sse_surface::Body],
+    shift_gyr: f64,
+}
+
+impl TileAt<'_> {
+    /// One tile of `found` (the world at the tile's address and its
+    /// envelope), from the orbit-detail atlas (S16: the coarse plate run,
+    /// the same world a survey later refines; reused while it is in the
+    /// cache), or why it cannot be read.
+    fn tile(
+        &self,
+        tr: &TileRequest,
+        found: Option<(&sse_surface::Body, &sse_surface::SurfaceEnvelope)>,
+        orbits: &mut OrbitCache,
+    ) -> Result<serde_json::Value, String> {
+        let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
+            .ok_or_else(|| "bad tile key".to_string())?;
+        let (b, env) = found.ok_or_else(|| "no surface body at that address".to_string())?;
+        let opts = orbit_opts(self.facts, self.bodies, b);
+        let atlas = orbit_atlas(
+            orbits,
+            self.s,
+            b,
+            env,
+            self.seed,
+            (b.age_gyr + self.shift_gyr).max(0.0),
+            &opts,
+        )?;
+        match atlas.tile(key, sse_surface::SurveyState::Surveyed) {
+            Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
+            Err(r) => Err(format!("{r:?}")),
+        }
+    }
+}
+
+fn refusal(tr: &TileRequest, why: String) -> serde_json::Value {
+    serde_json::json!({
+        "body": tr.body, "face": tr.face, "level": tr.level, "x": tr.x, "y": tr.y,
+        "why": why,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn resolved_system(
     ch: &Chronicle,
     seed: &Seed,
     system: &Address,
     at_s: Option<i64>,
     tiles: &[TileRequest],
+    tiles_only: bool,
     run: Option<&SystemRun>,
     orbits: &mut OrbitCache,
 ) -> Result<Resolved, Response> {
@@ -1704,6 +1753,58 @@ pub(crate) fn resolved_system(
         shift_gyr,
         measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
+    // PQ0: a read for tiles alone builds the surface envelope of the worlds
+    // asked about and nothing else. The full answer below builds every
+    // world's envelope, facts and surface record (0.4 s on the sample Sol,
+    // and about 7 MB of reply) before its first tile; the tiles themselves
+    // are the same either way, since a tile reads only the world's own
+    // envelope, its catalogued gases and its distance from the star.
+    if tiles_only {
+        if shift_gyr != 0.0 && source != "formation" {
+            if let (Some(sp), Some(then)) = (&spec, measured_myr) {
+                aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
+            }
+        }
+        let mut envs: Vec<(usize, sse_surface::SurfaceEnvelope)> = vec![];
+        let mut out_tiles = vec![];
+        let mut refused = vec![];
+        for tr in tiles {
+            let i = bodies.iter().position(|b| b.address.to_string() == tr.body);
+            if let Some(i) = i {
+                if !envs.iter().any(|(j, _)| *j == i) {
+                    envs.push((i, sse_surface::envelope(&s, &bodies[i])));
+                }
+            }
+            let found = i.and_then(|i| {
+                envs.iter()
+                    .find(|(j, _)| *j == i)
+                    .map(|(_, e)| (&bodies[i], e))
+            });
+            let at = TileAt {
+                s: &s,
+                seed,
+                facts: &facts,
+                bodies: &bodies,
+                shift_gyr,
+            };
+            match at.tile(tr, found, orbits) {
+                Ok(tile) => out_tiles.push(tile),
+                Err(why) => refused.push(refusal(tr, why)),
+            }
+        }
+        return Ok(Resolved {
+            evidence: serde_json::Value::Null,
+            source: source.into(),
+            at_s: (at_s != i64::MAX).then_some(at_s),
+            facts: serde_json::Value::Object(Default::default()),
+            spec: None,
+            birth_s: None,
+            surfaces: vec![],
+            tiles: out_tiles,
+            refused,
+            clouds: vec![],
+        });
+    }
     let envelopes: Vec<sse_surface::SurfaceEnvelope> = bodies
         .iter()
         .map(|b| sse_surface::envelope(&s, b))
@@ -1773,42 +1874,20 @@ pub(crate) fn resolved_system(
     let mut out_tiles = vec![];
     let mut refused = vec![];
     for tr in tiles {
-        let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y);
         let found = bodies
             .iter()
             .zip(&envelopes)
             .find(|(b, _)| b.address.to_string() == tr.body);
-        let reason = match (key, found) {
-            (None, _) => Some("bad tile key".to_string()),
-            (_, None) => Some("no surface body at that address".to_string()),
-            (Some(key), Some((b, env))) => {
-                // Orbit detail (S16): the coarse plate run, the same world a
-                // survey later refines; reused while it is in the cache.
-                let opts = orbit_opts(&facts, &bodies, b);
-                let atlas = orbit_atlas(
-                    orbits,
-                    &s,
-                    b,
-                    env,
-                    seed,
-                    (b.age_gyr + shift_gyr).max(0.0),
-                    &opts,
-                );
-                match atlas.map(|a| a.tile(key, sse_surface::SurveyState::Surveyed)) {
-                    Ok(Ok(tile)) => {
-                        out_tiles.push(serde_json::to_value(&tile).expect("plain data"));
-                        None
-                    }
-                    Ok(Err(r)) => Some(format!("{r:?}")),
-                    Err(e) => Some(e),
-                }
-            }
+        let at = TileAt {
+            s: &s,
+            seed,
+            facts: &facts,
+            bodies: &bodies,
+            shift_gyr,
         };
-        if let Some(why) = reason {
-            refused.push(serde_json::json!({
-                "body": tr.body, "face": tr.face, "level": tr.level, "x": tr.x, "y": tr.y,
-                "why": why,
-            }));
+        match at.tile(tr, found, orbits) {
+            Ok(tile) => out_tiles.push(tile),
+            Err(why) => refused.push(refusal(tr, why)),
         }
     }
     let evidence = evidence_of(ch, system, at_s);
