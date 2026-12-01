@@ -86,6 +86,45 @@ fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
         .unwrap_or_else(|| panic!("no surface for {name}: {r}"))
 }
 
+/// PQ0: a read for tiles alone gives the very tiles of the full answer (and
+/// the same refusals), without the facts and surface records, and faster.
+#[test]
+fn tiles_alone_are_the_full_answers_tiles() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let moon = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Moon")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles = serde_json::json!([
+        {"body":moon,"face":0,"level":1,"x":1,"y":0},
+        {"body":moon,"face":3,"level":0,"x":0,"y":0},
+        {"body":moon,"face":9,"level":0,"x":0,"y":0},
+        {"body":"u:home/sys:sol/body:99","face":0,"level":0,"x":0,"y":0}
+    ]);
+    let full = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+    );
+    let alone = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    assert_eq!(alone["type"], "system_resolved", "{alone}");
+    assert_eq!(full["tiles"].as_array().unwrap().len(), 2);
+    assert_eq!(alone["tiles"], full["tiles"]);
+    assert_eq!(alone["refused"], full["refused"]);
+    assert_eq!(alone["refused"].as_array().unwrap().len(), 2);
+    assert!(alone["surfaces"].as_array().unwrap().is_empty());
+    assert!(alone["facts"].as_object().unwrap().is_empty());
+}
+
 /// base-sol as it ships: measured air, temperature and water reach the
 /// chain, which then gives the planets we know. Plates and a field on Earth;
 /// a still lid and no field on Venus and Mars.
@@ -1726,41 +1765,44 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
 }
 
-/// PQ0: a read for tiles alone gives the very tiles of the full answer (and
-/// the same refusals), without the facts and surface records, and faster.
+/// P2: each giant's colour seen from above, worked out layer by layer from
+/// its own gas mix, decks and hazes. The ice giants come out bluer than
+/// the gas giants, whose chromophore warms them.
 #[test]
-fn tiles_alone_are_the_full_answers_tiles() {
+fn giants_colours_come_from_their_gas_mix() {
     let mut k = open_sol(&[]);
-    let r = send(
-        &mut k,
-        serde_json::json!({"op":"resolved_system","system":SOL}),
+    let mut mean = |name: &str| -> [f64; 3] {
+        let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+        let w = send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8}),
+        );
+        let cells = w["data"]["cells"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{w:.600}"));
+        let mut s = [0.0; 3];
+        for c in cells {
+            let v = c["seen_rgb"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{c:.400}"));
+            for k in 0..3 {
+                s[k] += v[k].as_f64().unwrap() / cells.len() as f64;
+            }
+        }
+        eprintln!("{name} {s:?} said {}", w["data"]["colour_said"]);
+        s
+    };
+    let jupiter = mean("Jupiter");
+    let saturn = mean("Saturn");
+    let uranus = mean("Uranus");
+    let neptune = mean("Neptune");
+    let blue = |c: [f64; 3]| c[2] / c[0].max(1e-9);
+    assert!(
+        blue(uranus) > 1.0 && blue(neptune) > 1.0,
+        "ice giants are blue: {uranus:?} {neptune:?}"
     );
-    let moon = r["facts"]
-        .as_object()
-        .unwrap()
-        .iter()
-        .find(|(_, f)| f["name"] == "Moon")
-        .map(|(a, _)| a.clone())
-        .unwrap();
-    let tiles = serde_json::json!([
-        {"body":moon,"face":0,"level":1,"x":1,"y":0},
-        {"body":moon,"face":3,"level":0,"x":0,"y":0},
-        {"body":moon,"face":9,"level":0,"x":0,"y":0},
-        {"body":"u:home/sys:sol/body:99","face":0,"level":0,"x":0,"y":0}
-    ]);
-    let full = send(
-        &mut k,
-        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+    assert!(
+        blue(jupiter) < 1.0 && blue(saturn) < 1.0,
+        "gas giants are warm: {jupiter:?} {saturn:?}"
     );
-    let alone = send(
-        &mut k,
-        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
-    );
-    assert_eq!(alone["type"], "system_resolved", "{alone}");
-    assert_eq!(full["tiles"].as_array().unwrap().len(), 2);
-    assert_eq!(alone["tiles"], full["tiles"]);
-    assert_eq!(alone["refused"], full["refused"]);
-    assert_eq!(alone["refused"].as_array().unwrap().len(), 2);
-    assert!(alone["surfaces"].as_array().unwrap().is_empty());
-    assert!(alone["facts"].as_object().unwrap().is_empty());
 }

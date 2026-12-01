@@ -14,6 +14,8 @@
   // A giant's winds, read with its face: the bands slide and the storms turn as the globe turns (VP-A1).
   const flows = new Map<string, AirFlow>();
   const flats = new Map<string, number>();
+  // P10b: a locked moon's three axes over its mean radius, drawn on its globe's own frame (x its long axis).
+  const stretches = new Map<string, [number, number, number]>();
   // Worlds whose surface is being read now, shared by every lineup on the page.
   const reading = new Map<string, Promise<void>>();
 </script>
@@ -151,7 +153,7 @@
       if (typeof f !== "string" && f.flow) flows.set(key, f.flow);
       // How much its spin flattens it (TA6): Jupiter and Saturn side by side show it plainly.
       const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, body);
-      if (typeof shape !== "string") flats.set(key, shape.f);
+      if (typeof shape !== "string") shape.stretch ? stretches.set(key, shape.stretch) : flats.set(key, shape.f);
     } catch (e) {
       kept.set(key, `failed: ${String(e)}`);
     }
@@ -242,7 +244,7 @@
         const starFace = live ? liveFace(`${system}|${i.key}`, live, { t: live.age_s + starT, clock: starRate, span: starRate / 10, calm: still, px: 2 * p.r * dpr }).face : undefined;
         const face =
           look === "true"
-            ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${system}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(surfaces.get(i.key) ? { surface: surfaces.get(i.key)! } : {}), ...(flats.has(`${system}|${i.key}`) ? { flatten: flats.get(`${system}|${i.key}`)! } : {}), ...(flows.has(`${system}|${i.key}`) ? { flow: { flow: flows.get(`${system}|${i.key}`)!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
+            ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${system}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(surfaces.get(i.key) ? { surface: surfaces.get(i.key)! } : {}), ...(flats.has(`${system}|${i.key}`) ? { flatten: flats.get(`${system}|${i.key}`)! } : {}), ...(stretches.has(`${system}|${i.key}`) ? { stretch: stretches.get(`${system}|${i.key}`)! } : {}), ...(flows.has(`${system}|${i.key}`) ? { flow: { flow: flows.get(`${system}|${i.key}`)!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
             : { colour: rgb(colour(i)), ...(i.kind === "star" ? { shines: true } : {}) };
         // A lump seeded by its address alone, as the system's True and the Body globe seed it: the same lump everywhere.
         const lump = lumps.get(i.key);

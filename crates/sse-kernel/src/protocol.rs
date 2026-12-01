@@ -603,6 +603,18 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         block: Option<serde_json::Value>,
+        /// `want: "field"` or `"patch"` on a giant: each cell also carries
+        /// `seen_rgb`, its colour seen from above (linear sRGB as a
+        /// reflectance, 0 to 1), worked out layer by layer from the gas mix,
+        /// the decks and the hazes (picture quality P2).
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<bool>,
+        /// The light's black-body temperature for `colour`, K; default the
+        /// Sun's.
+        #[serde(default)]
+        #[ts(optional)]
+        light_t_k: Option<f64>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)

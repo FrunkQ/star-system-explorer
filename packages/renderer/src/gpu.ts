@@ -10,7 +10,7 @@ import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
-import { flattenScale } from "./true-shape.ts";
+import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
 import { BAKE_BUDGET, faceSize, levelFor } from "./texture-ladder.ts";
 import { noteGroundWant } from "./ground-wants.ts";
@@ -85,6 +85,13 @@ export interface GpuItem {
   flatten?: number;
   /** The world's north pole in camera space, for `flatten` when no `frame` is given. */
   pole?: Vec3;
+  /**
+   * True look, P10b: a locked moon's three semi-axes over its mean radius on its own x (toward its host), y and z (its
+   * pole), from true-shape.ts. With a `frame` they lie on the frame's axes; without one, on `pole` and `toward`.
+   */
+  stretch?: [number, number, number];
+  /** Toward the body's host in camera space, for `stretch` when no `frame` is given. */
+  toward?: Vec3;
   /**
    * True look: the world's aurora shells (aurora.ts `exposeAurora`, drawn by gpu-aurora.ts as on the Body globe), keyed
    * by world; `pole` its spin pole in the drawing's frame (the plan's magnetic axis is in the globe's own frame, z the pole).
@@ -601,7 +608,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const [x, y, z] = it.frame;
           m.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
         } else if (it.flatten && it.pole) m.quaternion.setFromUnitVectors(zAxis, new Vector3(...it.pole).normalize());
-        if (it.flatten) {
+        if (it.stretch) {
+          // A locked moon (P10b): longest toward its host on its own x, shortest along its pole on z, the volume kept.
+          if (!it.frame && it.pole && it.toward) {
+            const [x, y, z] = towardBasis(it.pole, it.toward);
+            m.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+          }
+          m.scale.set(it.radius * it.stretch[0], it.radius * it.stretch[1], it.radius * it.stretch[2]);
+        } else if (it.flatten) {
           // The globe's poles are on its own z: shorter along it, wider round it, the volume kept.
           const s = flattenScale(it.flatten);
           m.scale.set(it.radius * s.equator, it.radius * s.equator, it.radius * s.pole);
