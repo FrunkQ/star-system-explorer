@@ -60,3 +60,17 @@ Found on main at 255d0f7c (design sections 2 and 3):
 - Phones: the trail folds to its last step and its ▾; the Postcards button is off the phone bar for now.
 - Press budgets unchanged (walk passes). Hiding the far steps to make room broke "out to the cosmic web" in one press, so
   the bar keeps them; on a 1440 px screen the steps strip can clip at its end when a long trail shows.
+
+## Local galaxy step (1 Dec 2026, Alex: "local galaxy - whole galaxy is a better approach")
+- The place line's galaxy step now reads "Whole galaxy", and a "Local galaxy" step sits between it and the system
+  (`ui-contract/src/place.ts`: `LOCAL_GALAXY_SCREEN`, `isLocalGalaxy`, `PlaceStep.local`; tested). It is not a new
+  scale: it is the galaxy scale on its "Your systems" screen, which today holds the campaign's systems on one map and
+  the home 10 pc cell's drawn stars ("Stars around home"). Links (`#chart/galaxy~systems`), Recent and the picker's
+  levels above carry it. Up from a system is the Local galaxy; Esc from it is the whole galaxy; on the Play desk's
+  stepper In from the whole galaxy is the Local galaxy.
+- Held: the real Local stars rung (GZ7: the home cell in 3D and True, the dive through the disc, stars moving over
+  time, flybys, nearby supernovae) waits for the settled star field (CC6, `approach.ts` STARS_HELD). When it lands, this
+  step draws it with no change to the line. Adding systems, planets and constructs where the mouse is stays out of
+  scope until the UI is settled (Alex, 1 Dec).
+- Not on the framing strip: the strip frames inside the view in front, and the Local galaxy is another view, so the
+  breadcrumb carries it. Press budgets unchanged.

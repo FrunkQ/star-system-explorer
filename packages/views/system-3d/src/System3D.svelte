@@ -1191,9 +1191,24 @@
     else return;
     e.preventDefault();
   }
+  /**
+   * The arrow keys turn the camera even when nothing has the keyboard (the page just opened, or the last press was on
+   * the bar and focus left with it): before, they did nothing until the picture had been clicked (found on the real-GPU
+   * shoot, 1 Dec). Only with nothing focused, no modifier held, and only the first 3D chart showing, so a text box, a
+   * list or a second chart keeps its own arrows.
+   */
+  function windowKey(e: KeyboardEvent) {
+    if (!e.key.startsWith("Arrow") || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as Element | null;
+    if (t && t !== document.body && t !== document.documentElement) return;
+    if (!host?.getClientRects().length || document.querySelector(".s3d") !== host) return;
+    key(e);
+  }
   const sel = $derived(byId(selection));
   const canEnter = $derived(sel && sel.id !== centreId && sel.parent === centreId && hasChildren(bodies, sel.id) ? sel : undefined);
 </script>
+
+<svelte:window onkeydown={windowKey} />
 
 <!-- The canvas area takes drag, wheel and arrow keys to turn the camera; the body buttons inside are the controls. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->

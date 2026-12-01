@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 1 Dec 2026 | All postcards, photos and bookmarks are saved with their universe file (Alex 10:14 UTC: "all postcards/photos/bookmarks ARE saved with their universe file"). Today the records are (`workspace.bookmarks` in the campaign), but postcard stamps (`postcard-stamps.ts`) and the globe's kept photographs live only in the device's local storage; FC1b moves them into the save so a file carried to another device brings them. Nothing kept only on a device may be the sole copy of a picture the GM made. | Track FC (FC1b); postcards (PC); the lens thread (postcard record); campaign save |
