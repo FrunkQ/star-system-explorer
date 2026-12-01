@@ -3,8 +3,9 @@
 # hash harness (direct wasm) plus the kernel contract run through a Web Worker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build -p sse-wasm --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir tests/harness/pkg target/wasm32-unknown-unknown/release/sse_wasm.wasm
+# Size-optimised profile (Cargo.toml, profile.wasm-release): Cloudflare refuses any file over 25 MiB.
+cargo build -p sse-wasm --profile wasm-release --target wasm32-unknown-unknown
+wasm-bindgen --target web --remove-name-section --out-dir tests/harness/pkg target/wasm32-unknown-unknown/wasm-release/sse_wasm.wasm
 mkdir -p packages/kernel-client/wasm
 cp tests/harness/pkg/sse_wasm* packages/kernel-client/wasm/
 [ -d node_modules/typescript ] || npm install --no-audit --no-fund
