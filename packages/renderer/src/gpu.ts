@@ -104,7 +104,11 @@ export interface GpuItem {
 export interface GpuLight {
   at?: Vec3;
   from?: Vec3;
-  /** Light from everywhere, as a share of the star's (a trace when left out): a shaded chart globe gets more. */
+  /**
+   * A fill lamp, light from everywhere as a share of the star's. None when left out: in True a night side gets only the
+   * light that is really there (PQ14), so it is black until reflected light from a neighbour (planetshine, the light
+   * door's SH3) is added. An illustrative view names its own fill (the 3D chart style's shaded globes).
+   */
   ambient?: number;
   /** Keep the chart's ground behind instead of black space (3D style: shaded, but a chart). */
   ground?: boolean;
@@ -368,7 +372,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
-  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0.04) };
+  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0) };
   const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean }>();
   // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
   // any zoom, however few texels the face has (the GPU check of 28 Nov 2026 found the texture's edge stepped).
@@ -557,7 +561,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       scene.background = new Color((o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
       if (o.light) {
         // The star lights its worlds with no fall-off across the frame (the distances are drawn on a log scale);
-        // a trace of ambient keeps a night side from vanishing against space.
+        // no fill unless the view names one (an illustrative style): True's night sides are as dark as they are.
         // The same light objects every draw: three keys its compiled materials by the lights' ids, so new lights
         // each frame rebuilt every lit material on every frame.
         if (o.light.at) {
@@ -567,8 +571,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           lamps.sun.position.set(o.light.from[0], o.light.from[1], o.light.from[2]);
           scene.add(lamps.sun);
         }
-        lamps.ambient.intensity = o.light.ambient ?? 0.04;
-        scene.add(lamps.ambient);
+        if (o.light.ambient) {
+          lamps.ambient.intensity = o.light.ambient;
+          scene.add(lamps.ambient);
+        }
       }
       for (const it of o.items) {
         if (o.light && it.face) {

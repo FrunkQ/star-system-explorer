@@ -102,6 +102,20 @@ pub struct StarPins {
     pub primary_mass: Option<f64>,
     /// Number of stars, 1 to 3.
     pub count: Option<u32>,
+    /// Companions already known (a drawn star of the galaxy brings its own):
+    /// each one's mass and separation, nearest first. When given they set the
+    /// count and replace the drawn masses and separations; eccentricities are
+    /// still drawn. Left out of the manifest when empty, so its hash is as before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub companions: Vec<CompanionPin>,
+}
+
+/// A companion star held by its mass (solar masses) and its separation (AU)
+/// from what it goes round.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct CompanionPin {
+    pub mass: f64,
+    pub a_au: f64,
 }
 
 /// Orbital period in days from separation (AU) and total mass (solar masses):
@@ -128,11 +142,17 @@ fn companion_orbit(
     inner_mass: f64,
     total: f64,
     min_a: f64,
+    pinned_a: Option<f64>,
 ) -> BinaryOrbit {
     // Raghavan 2010 periods; resampled upward (counters base+10k) until the
-    // orbit clears `min_a` (stability for the outer orbit of a triple).
+    // orbit clears `min_a` (stability for the outer orbit of a triple). A
+    // pinned separation is kept, raised to `min_a` only if it is inside it.
     let mut k = 0;
     let (p, a) = loop {
+        if let Some(a) = pinned_a {
+            let a = a.max(min_a);
+            break (period_days(a, total), a);
+        }
         let z =
             sse_resolve::dist::std_normal_quantile(d.u(base + 10 * k).clamp(1e-12, 1.0 - 1e-12));
         let logp = 5.03 + 2.28 * z;
@@ -176,7 +196,19 @@ pub fn form_stars(
     // A fixed cloud-core mass (G0) is shared by its stars: primary M / (1 + sum q).
     // Companions that would fall below the fits' 0.1 solar masses are dropped
     // (they would be brown dwarfs, which F5 places as substellar objects).
+    let known = &pins.companions[..pins.companions.len().min(2)];
     let (primary, count, masses) = match (pins.primary_mass, system_mass) {
+        // Companions handed down (a drawn star's): the count and masses are
+        // theirs; the primary is the pin, else what is left of the core.
+        (p, total) if !known.is_empty() => {
+            let theirs: Vec<f64> = known.iter().map(|c| c.mass.max(MASS_RANGE.0)).collect();
+            let sum: f64 = theirs.iter().sum();
+            let p = p
+                .or(total.map(|t| t - sum))
+                .filter(|p| *p >= MASS_RANGE.0)
+                .unwrap_or_else(|| kroupa_quantile(d.u(0)));
+            (p, 1 + known.len() as u64, theirs)
+        }
         (None, Some(total)) => {
             if total < MASS_RANGE.0 {
                 return Err(crate::lifeline::OutOfRange(format!(
@@ -218,7 +250,8 @@ pub fn form_stars(
         // Outer orbit of a triple: periastron beyond about 3 inner separations
         // (Mardling and Aarseth 2001, order of magnitude).
         let min_a = if inner_a > 0.0 { 3.5 * inner_a } else { 0.0 };
-        let orbit = companion_orbit(&d, 100 * i + 3, inner_mass, total, min_a);
+        let pinned_a = known.get(i as usize - 1).map(|c| c.a_au);
+        let orbit = companion_orbit(&d, 100 * i + 3, inner_mass, total, min_a, pinned_a);
         inner_a = orbit.semi_major_axis_au * (1.0 + orbit.eccentricity);
         inner_mass = total;
         stars.push(Star {

@@ -378,6 +378,10 @@ content leans on.
    - Aurorae in the system view are still PR 659, unmerged and in conflict (PQ2).
    - Mimas is given 0.33 W/m² of heat flow and a sulphur coat (heat flow thread).
    PQ1 (every world as a portrait on Sizes) comes first: it is how the rest are judged.
+   Faults found by the photo-match shoot (MATCH1, 30 Nov), with no owner yet: the Solar System never opens with
+   the device clock in 1968 (Earthrise; PQ11 needs it); Vesta has no pin on the Solar System chart; on Windows
+   `scripts/serve.mjs` answers "/" with 404 (a backslash path). The re-runnable shooter is
+   `scripts/trailer/match-shots.mjs`; its round 2 sheets are in project files `sse4/handover-screens/MATCH2-screens/sheets2/`.
 
 Also from the controls walk, with no owner yet: row 13, everything on the Solar System waits a minute or more
 behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or

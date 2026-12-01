@@ -367,7 +367,7 @@ pub(crate) fn shape(
         }
         (None, Some(d), Some(m)) => {
             let v = m::PI / 6.0 * m::pow(d * 1000.0, 3.0);
-            sse_small::makeup_for_density(m / v, &s)
+            sse_small::makeup_for_density_and_size(m / v, d, &s)
         }
         _ => Makeup::from_array([0.05, 0.85, 0.1, 0.0]),
     };

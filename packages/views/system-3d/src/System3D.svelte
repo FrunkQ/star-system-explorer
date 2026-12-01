@@ -21,6 +21,7 @@
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
+  import { frameStepWords, frameSteps, nextFrameStep, shotFor, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
@@ -54,6 +55,7 @@
     reframe = 0,
     sky,
     long = false,
+    ev = 0,
     onground,
     oncamera,
     aim = null,
@@ -62,6 +64,10 @@
     clock = null,
     ships = null,
     onship,
+    pressFrames = true,
+    frameAsk = null,
+    onframeask,
+    onframing,
   }: {
     bands?: Band3D[];
     bodies: Body3D[];
@@ -113,13 +119,15 @@
     sky?: { key: string; dirs: Float32Array; share: Float32Array };
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
+    /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
+    ev?: number;
     /** Close-up: the ground under the camera while it is near the world at the centre in True (null when it leaves). */
     onground?: (g: GroundView | null) => void;
     /** PC2: the camera about the world at the centre (eye direction, radii out, field of view), for a bookmark or a
      * postcard made here; null when the camera has slid off it or the centre is the star. */
     oncamera?: (c: { about: string; dir: Vec3; radii: number; fov_deg: number } | null) => void;
     /** A postcard's or bookmark's camera to go to, once the world it is about is at the centre; `onaimed` says it was taken. */
-    aim?: { about: string; dir: Vec3; radii: number } | null;
+    aim?: { about: string; dir: Vec3; radii: number; fov_deg?: number } | null;
     onaimed?: () => void;
     /** Range rings (RK12), drawn with the HUD round each holder (a body id) in this frame. */
     range?: readonly { holder: string; rings: readonly RangeRing[] }[];
@@ -129,6 +137,15 @@
     ships?: { now: ShipsAt; tracks: ReadonlyMap<string, Track>; at_s: number } | null;
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
+    /** FC1: a press on a body frames it and a further press steps the ladder (Explore, Play); false: a press only
+     * selects and a double-click frames (Edit). */
+    pressFrames?: boolean;
+    /** FC1: frame this body, at this step or (no step) as a press would; `n` changes for each ask. Taken once. */
+    frameAsk?: FrameAsk | null;
+    /** The ask was taken. */
+    onframeask?: () => void;
+    /** FC1: the steps the selected body has and the one in view (null after the hand has moved the camera). */
+    onframing?: (f: Framing | null) => void;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
   const overlay = $derived(hud);
@@ -179,13 +196,19 @@
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
 
-  // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's).
+  // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's). Only on a change of selection: a
+  // framing step that shows the body from its parent's frame (FC1) must not be pulled back by it.
+  let selSeen: string | null = null;
   $effect(() => {
     const s = byId(selection);
-    if (!s || s.id === centreId) return;
+    const cid = untrack(() => centreId);
+    if (selection === selSeen) return;
+    selSeen = selection;
+    if (!s || s.id === cid || s.id === ladder?.id) return;
+    const centreId_ = cid;
     const p = s.parent;
-    if (p && p !== root && p !== centreId) frame = p;
-    else if (p === root && centreId !== root && s.id !== centreId) frame = null;
+    if (p && p !== root && p !== centreId_) frame = p;
+    else if (p === root && centreId_ !== root) frame = null;
   });
 
   // Camera: orbiting the centre, in display units of this frame.
@@ -209,12 +232,14 @@
     yaw = -0.6;
     dist = 26;
     pan = [0, 0];
+    fovDeg = LENS_DEG;
+    ladder = null;
   });
   // Changing the scale changes what a distance means: start the camera again from its usual place.
   let lastScale: boolean | null = null;
   $effect(() => {
     const r = realScale;
-    if (lastScale !== null && r !== lastScale) ((dist = 26), (pan = [0, 0]));
+    if (lastScale !== null && r !== lastScale) ((dist = 26), (pan = [0, 0]), (fovDeg = LENS_DEG), (ladder = null));
     lastScale = r;
   });
   // Real scale lets the camera come much closer: the worlds are small. True lets it come down to a grazing orbit over
@@ -228,7 +253,10 @@
   const MAX = 60;
   let w = $state(0);
   let h = $state(0);
-  const FOV = (45 * Math.PI) / 180;
+  // The lens (FC1): 45 degrees across the height unless a framing step chose a longer or wider one (shotFor).
+  const LENS_DEG = 45;
+  let fovDeg = $state(LENS_DEG);
+  const FOV = $derived((fovDeg * Math.PI) / 180);
   const eyeAt = $derived<Vec3>([pan[0] + dist * Math.cos(pitch) * Math.cos(yaw), pan[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
   const cam = $derived<Camera>({
     frame: centreId,
@@ -272,18 +300,20 @@
     if (!a || !centreBody) return;
     // Its world first comes to the centre (the frame it is drawn in), then the camera goes where it was.
     if (a.about !== centreBody.id) {
-      if (byId(a.about)) untrack(() => ((flying += 1), (tweening = false), (frame = a.about)));
+      if (byId(a.about)) untrack(() => ((flying += 1), (framings += 1), (tweening = false), (frame = a.about)));
       return;
     }
     if (!(centreR > 0)) return;
     untrack(() => {
       flying += 1;
+      framings += 1;
       tweening = false;
       const o = orbitOf(a.dir, a.radii, centreR);
       yaw = o.yaw;
       pitch = o.pitch;
       dist = Math.min(MAX, Math.max(MIN, o.dist));
       pan = [0, 0];
+      if (a.fov_deg && a.fov_deg > 0 && a.fov_deg < 170) fovDeg = a.fov_deg;
       aimedAt = a.about;
       onaimed?.();
     });
@@ -291,9 +321,12 @@
 
   function enter(id: string) {
     flying += 1; // a fly-in still under way stops here, or it would drag the camera on in the new frame
+    framings += 1;
     tweening = false;
     frame = id;
     dist = 26;
+    fovDeg = LENS_DEG;
+    ladder = { id, step: "moons" };
     onselect(id);
   }
   // A click on a body flies in to its close-up (Alex, 24 Nov: "do some zoom tricks to fool the user into feeling we are
@@ -307,9 +340,9 @@
   let flights = 0;
   const easeIn = (u: number) => u * u * u;
   const easeOut = (u: number) => 1 - (1 - u) ** 3;
-  function tweenCam(to: { pan: [number, number]; dist: number }, ms: number, ease: (u: number) => number): Promise<boolean> {
+  function tweenCam(to: { pan: [number, number]; dist: number; fov?: number }, ms: number, ease: (u: number) => number): Promise<boolean> {
     const run = ++flying;
-    const from = { pan: [...pan] as [number, number], dist };
+    const from = { pan: [...pan] as [number, number], dist, fov: fovDeg };
     const t0 = performance.now();
     return new Promise((done) => {
       const step = (now: number) => {
@@ -319,14 +352,13 @@
         pan = [from.pan[0] + (to.pan[0] - from.pan[0]) * e, from.pan[1] + (to.pan[1] - from.pan[1]) * e];
         // Distance in proportion, so the rush feels even from far out to close in.
         dist = from.dist * (to.dist / from.dist) ** e;
+        if (to.fov) fovDeg = from.fov * (to.fov / from.fov) ** e;
         if (u < 1) requestAnimationFrame(step);
         else done(true);
       };
       requestAnimationFrame(step);
     });
   }
-  // A world with no moons fills more of the view in True, where its face is the point (about 60% of the height).
-  const closeDist = (id: string) => (hasChildren(bodies, id) ? 26 : isTrue && !realScale ? 2.2 : 9);
   // Arriving at a world in True, the camera turns to three-quarter light: this far round from its star (about 50°),
   // as a globe is lit to be photographed, so its craters and ranges cast shadows near the terminator. Seen from the
   // star's side (full phase) the same relief shows no shadow at all and a world reads flat (Alex, 25 Nov).
@@ -339,40 +371,128 @@
     const l = lightOf(b);
     if (Math.hypot(l[0], l[1]) > 0) yaw = Math.atan2(l[1], l[0]) + LIT_TURN;
   }
-  async function flyTo(id: string) {
-    onselect(id);
-    if (id === centreId) return;
-    const node = lay?.nodes.find((n) => n.id === id);
-    if (!node || reducedMotion() || typeof requestAnimationFrame !== "function") {
-      enter(id);
-      dist = closeDist(id);
-      await litTurn(id);
-      return;
+
+  // FC1, the framing ladder (free camera design 4.4): a press frames a body with its moons, again alone, again with its
+  // parent, then round; the star leads with its close-up, then the whole system. Where each step stands and which lens
+  // it takes is ui-contract framing.ts (`shotFor`), the one shot function, from what this view draws: sizes and orbits
+  // in this view's own display units, so the shot and the picture cannot disagree.
+  let ladder = $state<{ id: string; step: FrameStep } | null>(null);
+  /** The hand has turned or zoomed since the last step: the camera is the person's (V3's rule), the strip marks no step. */
+  let handMoved = $state(false);
+  const layFor = (list: readonly Body3D[], id: string) => (realScale ? layoutReal(list, id) : layout(list, id));
+  /** A body drawn at the centre of its frame: Readable draws every centre 0.55 across; Real, its own size. */
+  const centreSize = (b: Body3D, l: NonNullable<ReturnType<typeof layout>>) => (realScale ? l.dist(b.radius_m ?? 0) : 0.55);
+  function factsOf(list: readonly Body3D[], id: string): { facts: FrameFacts; parent: Body3D | undefined } | null {
+    const b = list.find((x) => x.id === id);
+    const own = b ? layFor(list, id) : null;
+    if (!b || !own) return null;
+    // The furthest moon's ring, and its own drawn size (Readable draws a moon about 0.13 across).
+    const ringMax = own.placed.reduce((m, k) => Math.max(m, own.ring.get(k.id) ?? 0), 0);
+    const satellites = ringMax > 0 ? ringMax + (realScale ? 0 : 0.2) : 0;
+    const up = b.parent ? list.find((x) => x.id === b.parent) : undefined;
+    let parent = 0;
+    if (up) {
+      const pl = layFor(list, up.id);
+      const n = pl?.nodes.find((x) => x.id === id);
+      if (pl && n) parent = Math.hypot(n.local[0], n.local[1], n.local[2]) + centreSize(up, pl);
     }
-    const flight = ++flights;
-    tweening = true;
+    return { facts: { radius: centreSize(b, own), satellites, parent, system: up ? 0 : satellites }, parent: up };
+  }
+  const LENSES = { fov_min_deg: 0.5, fov_max_deg: 90 };
+  let framings = 0;
+  async function frameAt(id: string, step: FrameStep) {
+    const f = factsOf(moving, id);
+    if (!f) return;
+    const target = step === "parent" ? (f.parent?.id ?? root) : step === "system" ? root : id;
+    ladder = { id, step };
+    handMoved = false;
+    const run = ++framings;
+    const still = reducedMotion() || typeof requestAnimationFrame !== "function";
+    tweening = !still;
     try {
-      const near = Math.max(MIN, Math.min(3, dist / 6));
-      if (!(await tweenCam({ pan: [node.local[0], node.local[1]], dist: near }, 380, easeIn))) return;
-      frame = id;
-      pan = [0, 0];
-      dist = 2.5;
-      const at = flying;
-      await litTurn(id);
-      if (at !== flying) return; // stopped (‹ back, a zoom across frames) while it turned to the light
-      await tweenCam({ pan: [0, 0], dist: closeDist(id) }, 620, easeOut);
+      // Into a body drawn in this frame: the camera rushes at it first (Alex, 24 Nov: "do some zoom tricks to fool the
+      // user into feeling we are zooming"), then the frame changes while the eye is close and it eases out to the shot.
+      const node = target !== centreId ? lay?.nodes.find((n) => n.id === target) : undefined;
+      if (node && !still) {
+        const near = Math.max(MIN, Math.min(3, dist / 6));
+        if (!(await tweenCam({ pan: [node.local[0], node.local[1]], dist: near }, 380, easeIn))) return;
+      }
+      // With its parent: the parent's frame, looking at the body where it is drawn there. Worked out before the frame
+      // changes, so the frame, the look and the distance change in one step: a picture drawn between them would put the
+      // body off screen for a moment and take the keyboard's focus with its pin.
+      const at = target !== id ? layFor(moving, target)?.nodes.find((n) => n.id === id)?.local : undefined;
+      const toPan: [number, number] = at ? [at[0], at[1]] : [0, 0];
+      const changed = target !== centreId;
+      if (changed) {
+        flying += 1;
+        frame = target === root ? null : target;
+        pan = toPan;
+        dist = node ? 2.5 : Math.max(0.3, Math.min(MAX, dist * 0.35));
+      }
+      await tick();
+      if (run !== framings) return;
+      const shot = shotFor(step, f.facts, { fov_deg: LENS_DEG, aspect: Math.max(1, w) / Math.max(1, h) }, { min: MIN, max: MAX, ...LENSES });
+      if (target === id) await litTurn(id);
+      if (run !== framings) return;
+      if (still) ((pan = toPan), (dist = shot.distance), (fovDeg = shot.fov_deg));
+      else await tweenCam({ pan: toPan, dist: shot.distance, fov: shot.fov_deg }, 620, easeOut);
     } finally {
-      if (flight === flights) tweening = false;
+      if (run === framings) tweening = false;
     }
   }
+  /** A press on a body: select it and, where presses frame (or `frames`), frame it, or step its ladder if it is framed. */
+  function press(id: string, frames = pressFrames) {
+    onselect(id);
+    if (!frames) return;
+    const f = factsOf(moving, id);
+    if (!f) return;
+    void frameAt(id, nextFrameStep(frameSteps(f.facts), ladder?.id === id ? ladder.step : null));
+  }
+  // Leaving the view takes its strip with it.
+  $effect(() => () => untrack(() => onframing)?.(null));
+  // An ask from outside the view (the steps strip, the picker): taken once.
+  // An ask made before this view opened (on the flat chart, say) is not for it.
+  let askSeen = untrack(() => frameAsk?.n ?? -1);
+  $effect(() => {
+    const a = frameAsk;
+    if (!a || a.n === askSeen) return;
+    askSeen = a.n;
+    untrack(() => {
+      const id = a.id === "@system" ? root : a.id;
+      if (byId(id)) {
+        if (a.step) (a.id !== "@system" && onselect(id), void frameAt(id, a.step));
+        else press(id, true);
+      }
+      onframeask?.();
+    });
+  });
+  // What the strip shows: the selected body's steps (from the bodies as they are, not as the clock moves them) and the
+  // step in view. Said only when it changes.
+  let framingSent = "";
+  $effect(() => {
+    if (!onframing) return;
+    const id = selection && bodies.some((b) => b.id === selection) ? selection : null;
+    const f = id ? factsOf(bodies, id) : null;
+    const steps = f ? frameSteps(f.facts) : [];
+    const step = id && ladder?.id === id && !handMoved ? ladder.step : null;
+    const out: Framing | null = id && f ? { subject: id, steps: steps.map((s) => ({ step: s, label: frameStepWords(s, f.parent?.name) })), step } : null;
+    const k = JSON.stringify(out);
+    if (k === framingSent) return;
+    framingSent = k;
+    onframing(out);
+  });
   function leave() {
     // Coming back out stops a fly-in still under way: left running, it carried on setting the camera after the frame
     // changed, so a quick "‹ back" (or a slow device) left the view part-way into a close-up of the frame just left.
     flying += 1;
+    framings += 1;
     tweening = false;
     const back = centreId;
     frame = byId(centreId)?.parent && byId(centreId)!.parent !== root ? byId(centreId)!.parent : null;
     dist = 26;
+    pan = [0, 0];
+    fovDeg = LENS_DEG;
+    ladder = null;
     onselect(back);
   }
   // At the nearest the camera may come, with nothing chosen to enter, Zoom in has nothing left to do.
@@ -384,6 +504,7 @@
   // Rule 4: zoom past what the frame carries hands over to the chosen body's frame, or back up.
   function zoomBy(f: number) {
     // Near a world in True a step scales the height over its ground, so the last kilometres take as many steps as the first.
+    handMoved = true;
     const next = closeUp ? zoomNear(dist, centreR, f) : dist * f;
     const sel = byId(selection);
     if (next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
@@ -863,6 +984,7 @@
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
             glare: halo === null,
+            ...(ev ? { exposure: 2 ** ev } : {}),
             ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
             ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
             ...(q ? { render_scale: q.render_scale } : {}),
@@ -1006,7 +1128,10 @@
     if (!dragFrom) return;
     const dx = e.clientX - dragFrom.x;
     const dy = e.clientY - dragFrom.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3 && seen !== "free") onturned?.();
+    if (Math.abs(dx) + Math.abs(dy) > 3) {
+      handMoved = true;
+      if (seen !== "free") onturned?.();
+    }
     if (dragFrom.slide || touches.size >= 2) {
       // Slide along the plane, in the direction the screen moved.
       const k = dist / Math.max(1, h);
@@ -1041,7 +1166,7 @@
     dragFrom = null;
     if (!still || e.type !== "pointerup") return;
     const id = nearestAt(e.clientX, e.clientY);
-    if (id) void flyTo(id);
+    if (id) press(id);
   }
   // The menu on any object (V3 gap 38): a right-click near a body on the canvas asks for that body's menu, as a
   // right-click on its pin does (the pin carries data-address, which the shell watches).
@@ -1052,9 +1177,12 @@
     e.preventDefault();
     host?.dispatchEvent(new CustomEvent("sse:object-menu", { bubbles: true, detail: { address: id, x: e.clientX, y: e.clientY } }));
   }
+  // On Edit a press only selects; a double-click frames, and steps the ladder (FC1). Where a press frames, a double
+  // press is two presses already.
   function dbl(e: MouseEvent) {
-    const id = nearestAt(e.clientX, e.clientY);
-    if (id && id !== centreId && hasChildren(bodies, id)) enter(id);
+    if (pressFrames) return;
+    const id = nearestAt(e.clientX, e.clientY) ?? (e.target as HTMLElement).closest<HTMLElement>("[data-body]")?.dataset.body ?? null;
+    if (id) press(id, true);
   }
   function wheel(e: WheelEvent) {
     e.preventDefault();
@@ -1062,6 +1190,7 @@
   }
   function key(e: KeyboardEvent) {
     const k = e.key;
+    if (k.startsWith("Arrow")) handMoved = true;
     if (k.startsWith("Arrow") && seen !== "free") onturned?.();
     if (k === "ArrowLeft") yaw -= 0.12;
     else if (k === "ArrowRight") yaw += 0.12;
@@ -1073,9 +1202,24 @@
     else return;
     e.preventDefault();
   }
+  /**
+   * The arrow keys turn the camera even when nothing has the keyboard (the page just opened, or the last press was on
+   * the bar and focus left with it): before, they did nothing until the picture had been clicked (found on the real-GPU
+   * shoot, 1 Dec). Only with nothing focused, no modifier held, and only the first 3D chart showing, so a text box, a
+   * list or a second chart keeps its own arrows.
+   */
+  function windowKey(e: KeyboardEvent) {
+    if (!e.key.startsWith("Arrow") || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as Element | null;
+    if (t && t !== document.body && t !== document.documentElement) return;
+    if (!host?.getClientRects().length || document.querySelector(".s3d") !== host) return;
+    key(e);
+  }
   const sel = $derived(byId(selection));
   const canEnter = $derived(sel && sel.id !== centreId && sel.parent === centreId && hasChildren(bodies, sel.id) ? sel : undefined);
 </script>
+
+<svelte:window onkeydown={windowKey} />
 
 <!-- The canvas area takes drag, wheel and arrow keys to turn the camera; the body buttons inside are the controls. -->
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -1125,7 +1269,7 @@
         data-address={b.id}
         data-x={p.x.toFixed(2)}
         data-y={p.y.toFixed(2)}
-        onclick={(e) => void flyTo(e.detail ? (nearestAt(e.clientX, e.clientY) ?? b.id) : b.id)}
+        onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY) ?? b.id) : b.id)}
         ondblclick={(e) => (e.stopPropagation(), dbl(e))}
         data-known={pencil ? (pencil(b.id) ? "no" : "yes") : undefined}
       ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>

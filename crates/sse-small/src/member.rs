@@ -950,10 +950,28 @@ pub fn nearest_cloud<'a>(clouds: &'a [Cloud], a_au: f64, kinds: &[&str]) -> Opti
 }
 
 /// The diameter at which a body of this makeup pulls itself round, km (the
-/// pack's rock and ice figures, carbon counted half icy).
+/// pack's rock and ice figures, carbon counted half icy). The mix is weighed
+/// by volume, not mass: how much a two-phase solid yields is set by the share
+/// of space the weak phase fills once it is the matrix (Handy 1994), so a
+/// moon half ice by mass but two thirds ice by volume (Enceladus) yields as
+/// ice.
 pub fn round_km(makeup: &Makeup, s: &Settings) -> f64 {
-    s.figure.round_km_rock
-        + (s.figure.round_km_icy - s.figure.round_km_rock) * (makeup.ice + makeup.carbon * 0.5)
+    let [rm, rr, rc, ri] = s.makeup.grain_density_kg_m3;
+    let v = |x: f64, rho: f64| if rho > 0.0 { x.max(0.0) / rho } else { 0.0 };
+    let (vm, vr, vc, vi) = (
+        v(makeup.metal, rm),
+        v(makeup.rock, rr),
+        v(makeup.carbon, rc),
+        v(makeup.ice, ri),
+    );
+    let total = vm + vr + vc + vi;
+    // No grain densities (a bare Settings in a unit test): fall back to mass shares.
+    let (ice, carbon) = if total > 0.0 {
+        (vi / total, vc / total)
+    } else {
+        (makeup.ice, makeup.carbon)
+    };
+    s.figure.round_km_rock + (s.figure.round_km_icy - s.figure.round_km_rock) * (ice + carbon * 0.5)
 }
 
 /// How strongly (0 to 1) a body of diameter `d_km` has relaxed to a fluid figure.
@@ -1028,8 +1046,28 @@ pub fn mass_for_makeup(makeup: &Makeup, d_km: f64, s: &Settings) -> f64 {
 /// and ice mixed to give the grain density, or rock and metal when it is
 /// denser than rock (fudge SB-density-makeup: two-part mixes only).
 pub fn makeup_for_density(bulk_kg_m3: f64, s: &Settings) -> Makeup {
+    makeup_for_grain(
+        bulk_kg_m3 / (1.0 - s.collisions.porosity_monolith).max(1e-6),
+        s,
+    )
+}
+
+/// The makeup a body of this bulk density and diameter has, kg/m^3 and km.
+/// A body big enough to pull itself round has squeezed its pores shut, so its
+/// bulk density is its grain density; a smaller one keeps a monolith's pores
+/// (`makeup_for_density`). Tried round first: if the pore-free makeup is round
+/// at this size, that is the consistent answer.
+pub fn makeup_for_density_and_size(bulk_kg_m3: f64, d_km: f64, s: &Settings) -> Makeup {
+    let solid = makeup_for_grain(bulk_kg_m3, s);
+    if relaxed_strength_of(d_km, &solid, s) > 0.5 {
+        solid
+    } else {
+        makeup_for_density(bulk_kg_m3, s)
+    }
+}
+
+fn makeup_for_grain(grain: f64, s: &Settings) -> Makeup {
     let [metal, rock, _, ice] = s.makeup.grain_density_kg_m3;
-    let grain = bulk_kg_m3 / (1.0 - s.collisions.porosity_monolith).max(1e-6);
     // 1 / grain = x / rho_a + (1 - x) / rho_b, solved for x.
     let share =
         |ra: f64, rb: f64| ((1.0 / grain - 1.0 / rb) / (1.0 / ra - 1.0 / rb)).clamp(0.0, 1.0);

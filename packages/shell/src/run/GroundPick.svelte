@@ -11,7 +11,7 @@
 
   const g = $derived(holdGround(card));
   const mode = $derived(g === "none" ? "none" : "bookmark" in g || "postcard" in g ? "one" : g.set === "campaign" ? "campaign" : "base");
-  const cards = $derived(bookmarks.filter(isPostcard).map((b) => ({ b, stamp: stampFor(b.scope, b.id) })));
+  const cards = $derived(bookmarks.filter(isPostcard).map((b) => ({ b, stamp: b.stamp ?? stampFor(b.scope, b.id) })));
   const withPicture = $derived(cards.filter((c) => c.stamp));
   let picking = $state(false);
   function choose(v: string) {
