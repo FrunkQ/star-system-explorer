@@ -250,7 +250,7 @@
       {/each}
       {#each tintsNot as n (n.id)}
         <li class="not" data-colourant-not={n.id}>
-          <span class="tint-name">{n.id === "metal_poor" ? "Little heavy material" : `No ${n.name}`}</span>: {n.why}
+          {n.why}
           {#if editable && n.id !== "metal_poor"}<button type="button" class="chip" data-colourant-add={n.id} title={`Give it ${n.name} anyway, as much as the reference world has`} onclick={() => setTint(n.id, n.name, 1, true)}>add by hand</button>{/if}
         </li>
       {/each}

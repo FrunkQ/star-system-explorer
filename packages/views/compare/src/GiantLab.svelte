@@ -71,7 +71,7 @@
             <p>{k(opened.giant.t_k)} at 1 bar, sending out heat like a black body at {k(opened.giant.teff_k)}. Trace gases: {mixWords(opened) || "none"}.</p>
             <p>{decksWords(opened)}</p>
             <p data-lab-colourants>{colourWords(opened)}</p>
-            {#each opened.giant.colour_why_not ?? [] as n (n.id)}<p class="why" data-lab-colour-not={n.id}>{n.id === "metal_poor" ? "" : `No ${n.name.toLowerCase()}: `}{n.why}</p>{/each}
+            {#each opened.giant.colour_why_not ?? [] as n (n.id)}<p class="why" data-lab-colour-not={n.id}>{n.why}</p>{/each}
             {#each opened.giant.said as s}<p class="why">{s}</p>{/each}
             {#if lab.pictures[opened.key]?.state === "none"}<p class="why">Not drawn: {(lab.pictures[opened.key] as { why: string }).why}.</p>{/if}
             <button type="button" class="chip" data-lab-copy disabled={!opened.clip} title="Keep this giant's air, to paste onto any world's Air" onclick={() => copy(opened!)}>Copy air</button>

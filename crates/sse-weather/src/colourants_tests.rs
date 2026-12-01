@@ -226,3 +226,22 @@ fn air_on_record_is_not_drawn() {
     c.air_on_record = true;
     assert_eq!(drawn_factor(&c, &r), 1.0);
 }
+
+/// A scarce second parent limits the amount: a hundredth of Jupiter's methane with Jupiter's ammonia makes about a
+/// hundredth of the chromophore, not all of it.
+#[test]
+fn a_scarce_second_parent_limits_it() {
+    let gs = base_settings();
+    let r = row(&gs, "chromophore");
+    let rich = giant(165.0, &[("ch4", 0.003), ("nh3", 0.00026)], 50.3, 24.79);
+    let poor = giant(165.0, &[("ch4", 0.00003), ("nh3", 0.00026)], 50.3, 24.79);
+    let a = made(&layout(&gs, &rich), "chromophore")
+        .expect("made")
+        .tau_belt
+        / drawn_factor(&rich, &r);
+    let b = made(&layout(&gs, &poor), "chromophore")
+        .expect("made")
+        .tau_belt
+        / drawn_factor(&poor, &r);
+    assert!(b < 0.02 * a && b > 0.0, "{b} against {a}");
+}

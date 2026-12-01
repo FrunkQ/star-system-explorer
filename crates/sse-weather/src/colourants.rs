@@ -82,6 +82,10 @@ pub struct Reference {
     pub at_nm: f64,
     /// The first parent's share at the making level there, by molecules.
     pub parent_share: f64,
+    /// Each further parent's share there: a scarcer one limits the amount in proportion, never raising it past
+    /// the reference (a chromophore needs methane's products as well as ammonia).
+    #[serde(default)]
+    pub other_shares: Vec<f64>,
     pub flux_w_m2: f64,
     pub gravity_m_s2: f64,
 }
@@ -269,6 +273,13 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
             None => {
                 let f_ref = fill(r.reference.parent_share);
                 let along = if f_ref > 0.0 { fill(x) / f_ref } else { 0.0 };
+                let along = r
+                    .reference
+                    .other_shares
+                    .iter()
+                    .zip(shares.iter().skip(1))
+                    .filter(|(x_ref, _)| **x_ref > 0.0)
+                    .fold(along, |a, (x_ref, x)| a * (x / x_ref).min(1.0));
                 r.reference.tau * along * light * grav * drawn_factor(c, r)
             }
         };
@@ -352,7 +363,7 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
     let heavy = heavy_share(c);
     if heavy < gs.clouds.metal_poor_share {
         not.push(NotMade { id: "metal_poor".into(), name: "heavy material".into(), why: format!(
-            "Only {:.1e} of this air by molecules is anything but hydrogen and helium, too little heavy material to make much cloud or colour (under {:.1e}, a tenth of the protosolar mix's): it stays the pale blue of clear hydrogen.",
+            "Only {:.1e} of this air by molecules is anything but hydrogen and helium, too little heavy material to make much cloud, haze or colour of its own (under {:.1e}, a tenth of the protosolar mix's).",
             heavy, gs.clouds.metal_poor_share
         ) });
     }
