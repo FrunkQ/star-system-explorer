@@ -58,47 +58,111 @@ function raw(): MeshBasicNodeMaterial {
   return m;
 }
 
-export function carryMaterial(p: PackedCarry, places: DataTexture) {
-  const t = p.table;
+/** A data texture whose contents are replaced for each table (`load`), so the shaders that read it never change. */
+const placeholder = (per: 1 | 2 | 4) => dataTexture(new Float32Array(W * per), per);
+function refill(tex: DataTexture, data: Float32Array, per: 1 | 2 | 4, w: number) {
+  // A new size needs a new texture on the device: let the old one go, and the next draw makes it afresh.
+  tex.dispose();
+  tex.image = { data, width: w, height: data.length / per / w } as typeof tex.image;
+  tex.needsUpdate = true;
+}
+
+/**
+ * The carrying as a TSL program, for any giant and date: every number of the table is a uniform and every table a
+ * texture refilled by `load`, so the shaders are built once a session, not once a still (on AC-ProArt building them
+ * took 2.4 s of a 7.9 s Jupiter on WebGPU and 14 s on WebGL2, 1 Dec). Reads a place per texel from `places` (lat, lon
+ * in degrees, RG).
+ */
+export function carryProgram() {
   const textures = {
-    u: dataTexture(p.u, 1),
-    psiN: dataTexture(p.psiN, 1),
-    psiS: dataTexture(p.psiS, 1),
-    storms: dataTexture(p.storms, 4),
-    eddies: dataTexture(p.eddies, 4),
-    grid: dataTexture(p.grid, 4),
-    rates: dataTexture(p.rates, 1),
-    list: dataTexture(p.list, 1, p.listW),
-    ages: dataTexture(p.ages, 4),
+    u: placeholder(1),
+    psiN: placeholder(1),
+    psiS: placeholder(1),
+    storms: placeholder(4),
+    eddies: placeholder(4),
+    grid: placeholder(4),
+    rates: placeholder(1),
+    list: placeholder(1),
+    ages: placeholder(4),
   };
+  const places = new DataTexture(new Float32Array(2), 1, 1, RGFormat, FloatType);
+  places.magFilter = NearestFilter;
+  places.minFilter = NearestFilter;
+  places.generateMipmaps = false;
   // Shader functions that read the table's textures are written out where they are called, not as functions of their
   // own: on WebGL, three.js r187 names a texture inside a function of its own after another uniform, and the shader
   // fails to compile. The layouts are kept beside each for the day that is mended.
   const inline = (f: N, _layout: unknown): N => f;
-  const A = float(t.radius_m);
-  const TURN = float(t.turn);
-  const uDay = uniform(t.day - t.day0);
-  // Loop counts held as uniforms, not constants, so no compiler unrolls a loop into copies of its body.
-  const uStorms = uniform(p.stormCount);
+  // The table's numbers (`load` sets them). Loop counts are uniforms too, so no compiler unrolls a loop.
+  const A = uniform(1);
+  const TURN = uniform(1);
+  const uDay = uniform(0);
+  const uStorms = uniform(0);
+  const sidesN = uniform(0);
+  const sidesS = uniform(0);
+  const orientN = uniform(0);
+  const orientS = uniform(0);
+  const rJet = uniform(0);
+  const LN = uniform(1);
+  const aKm = uniform(1);
+  const uCount = uniform(2);
+  const psiCount = uniform(2);
+  const uStep = uniform(1);
+  const psiStep = uniform(1);
+  const psiSouth = uniform(0);
+  const polyLat = uniform(90);
+  const dtS = uniform(1);
+  const dtPoly = uniform(1);
+  const jets = uniform(1);
+  const bins = uniform(1);
+  const listW = uniform(W);
   // The table's textures are data read by index, never pictures, so they are never flipped. On WebGL three.js adds a
   // flip check per texture (a uniform it declares as it builds), and inside a shader function of its own that uniform
   // is given the texture's name (three r187): the check is left out here.
-  const at = (tex: DataTexture, i: N, w = W): N => {
+  const at = (tex: DataTexture, i: N, w: N = W): N => {
     const node = textureLoad(tex, ivec2(int(i).mod(int(w)), int(i).div(int(w))));
     (node as unknown as { setupUV: (b: unknown, uv: N) => N }).setupUV = (_b, uv) => uv;
     return node;
   };
-  const poleN = t.poles.find((q) => q.north);
-  const poleS = t.poles.find((q) => !q.north);
-  const sidesN = float(poleN?.polygon_sides ?? 0);
-  const sidesS = float(poleS?.polygon_sides ?? 0);
-  const orientN = float(poleN?.orient_lon_deg ?? 0);
-  const orientS = float(poleS?.orient_lon_deg ?? 0);
-  const rJet = float((((90 - t.polar_jet_lat_deg) / DEG) * t.radius_m) / 1000);
-  const LN = float(2 * Math.max(t.jet_deformation_km, 1));
-  const aKm = float(t.radius_m / 1000);
-  const uCount = t.u_m_s.length;
-  const psiCount = t.psi_north.length;
+  /** Fill the program with a table and the places to carry. */
+  const load = (p: PackedCarry, placeData: Float32Array, width: number, height: number) => {
+    const t = p.table;
+    refill(textures.u, p.u, 1, W);
+    refill(textures.psiN, p.psiN, 1, W);
+    refill(textures.psiS, p.psiS, 1, W);
+    refill(textures.storms, p.storms, 4, W);
+    refill(textures.eddies, p.eddies, 4, W);
+    refill(textures.grid, p.grid, 4, W);
+    refill(textures.rates, p.rates, 1, W);
+    refill(textures.list, p.list, 1, p.listW);
+    refill(textures.ages, p.ages, 4, W);
+    refill(places, placeData, 2, width);
+    if (places.image.height !== height) throw new Error("the places are not the face's size");
+    const poleN = t.poles.find((q) => q.north);
+    const poleS = t.poles.find((q) => !q.north);
+    A.value = t.radius_m;
+    TURN.value = t.turn;
+    uDay.value = t.day - t.day0;
+    uStorms.value = p.stormCount;
+    sidesN.value = poleN?.polygon_sides ?? 0;
+    sidesS.value = poleS?.polygon_sides ?? 0;
+    orientN.value = poleN?.orient_lon_deg ?? 0;
+    orientS.value = poleS?.orient_lon_deg ?? 0;
+    rJet.value = (((90 - t.polar_jet_lat_deg) / DEG) * t.radius_m) / 1000;
+    LN.value = 2 * Math.max(t.jet_deformation_km, 1);
+    aKm.value = t.radius_m / 1000;
+    uCount.value = t.u_m_s.length;
+    psiCount.value = t.psi_north.length;
+    uStep.value = t.u_step_deg;
+    psiStep.value = t.psi_step_deg;
+    psiSouth.value = t.psi_south;
+    polyLat.value = t.poly_lat_deg;
+    dtS.value = t.dt_s;
+    dtPoly.value = t.dt_poly_s;
+    jets.value = Math.max(t.jets, 1);
+    bins.value = p.bins;
+    listW.value = p.listW;
+  };
 
   const unitOf = (lat: N, lon: N): N => {
     const a = sinCos(lat.div(DEG));
@@ -179,8 +243,8 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
   const smooth5 = (x: N): N => x.mul(x).mul(x).mul(x.mul(x.mul(6).sub(15)).add(10));
 
   const zonal: N = inline(Fn(([lat]: [N]) => {
-    const x = clamp(lat.add(90).div(t.u_step_deg), 0, uCount - 1);
-    const k = min(floor(x), uCount - 2);
+    const x = clamp(lat.add(90).div(uStep), 0, uCount.sub(1));
+    const k = min(floor(x), uCount.sub(2));
     const f = x.sub(k);
     const u0 = at(textures.u, k).x;
     const u1 = at(textures.u, k.add(1)).x;
@@ -250,14 +314,14 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
       const tt = select(r.lessThan(edge), float(1).sub(q.mul(q)), exp(z.mul(z).negate()));
       rho.assign(r.add(rJet.sub(edge).mul(tt)));
     });
-    const x = clamp(rho.div(aKm).mul(DEG).div(t.psi_step_deg), 0, psiCount - 1);
-    const k = min(floor(x), psiCount - 2);
+    const x = clamp(rho.div(aKm).mul(DEG).div(psiStep), 0, psiCount.sub(1));
+    const k = min(floor(x), psiCount.sub(2));
     const f = x.sub(k);
     const north = lat.greaterThanEqual(0);
     const a0 = select(north, at(textures.psiN, k).x, at(textures.psiS, k).x);
     const a1 = select(north, at(textures.psiN, k.add(1)).x, at(textures.psiS, k.add(1)).x);
     const psi = a0.add(a1.sub(a0).mul(f));
-    return select(north, psi, float(t.psi_south).sub(psi));
+    return select(north, psi, psiSouth.sub(psi));
   }), { name: "ssBandPsi", type: "float", inputs: [{ name: "lat", type: "float" }, { name: "lon", type: "float" }] });
 
   /** How firmly a pole's polygon holds cloud at a place (stirred-carry.ts `polygonHold`). */
@@ -310,8 +374,8 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
     const n = northOf(pp, e);
     const out = vec4(0, 0, 0, 0).toVar();
     const raw = floor(day.div(GRID_D));
-    If(raw.greaterThanEqual(0).and(raw.lessThanEqual(p.bins)), () => {
-      const bin = min(raw, p.bins - 1);
+    If(raw.greaterThanEqual(0).and(raw.lessThanEqual(bins)), () => {
+      const bin = min(raw, bins.sub(1));
       const row = clamp(floor(lat.add(90).div(CELL_DEG)), 0, ROWS - 1);
       // The place's longitude in its row's frame, turned back to the bin's start (packCarry files the eddies so).
       const turned = lon.sub(at(textures.rates, row).x.mul(day.sub(bin.mul(GRID_D))));
@@ -321,7 +385,7 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
       const first = int(cell.x).mul(SPLIT).add(int(cell.y));
       const count = int(cell.z);
       Loop({ start: int(0), end: count, type: "int", condition: "<" }, ({ i }: { i: N }) => {
-        const idx = at(textures.list, first.add(i), p.listW).x;
+        const idx = at(textures.list, first.add(i), listW).x;
         const e0 = at(textures.eddies, idx.mul(EDDY_TEXELS));
         const e1 = at(textures.eddies, idx.mul(EDDY_TEXELS).add(1));
         const born = e1.y;
@@ -510,7 +574,7 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
   const ij = () => ivec2(int(screenCoordinate.x), int(screenCoordinate.y));
   /** The ages a place's cloud is read at, by its band (stirred-pack.ts `ages`, up to MOST_READS). */
   const agesAt = (lat: N): N => {
-    const j = float(Math.max(t.jets, 1));
+    const j = jets;
     const k = min(floor(sinCos(abs(lat).div(DEG)).x.mul(j)), j.sub(1));
     return at(textures.ages, select(lat.greaterThanEqual(0), k, j.add(k)));
   };
@@ -535,7 +599,7 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
       const was = ageBefore(ages, uLeg);
       const days = ageOf(ages, uLeg).sub(was);
       const from = uDay.sub(was);
-      const dt = select(abs(here.x).greaterThanEqual(t.poly_lat_deg), float(t.dt_poly_s), float(t.dt_s));
+      const dt = select(abs(here.x).greaterThanEqual(polyLat), dtPoly, dtS);
       const n = select(days.greaterThan(0), max(ceil(days.mul(DAY_S).div(dt)), 1), float(0));
       const h = days.mul(DAY_S).div(max(n, 1));
       // No loop round the step: SwiftShader, the software device the tests run on, takes minutes and gigabytes to
@@ -594,8 +658,10 @@ export function carryMaterial(p: PackedCarry, places: DataTexture) {
     restartMaterial,
     readMaterial,
     probeMaterial,
+    load,
     dispose() {
       for (const x of Object.values(textures)) x.dispose();
+      places.dispose();
     },
   };
 }
@@ -643,6 +709,11 @@ export function doneSignal(renderer: WebGPURenderer): () => Promise<void> {
   };
 }
 
+type Program = ReturnType<typeof carryProgram>;
+/** Each renderer's program and materials, built on its first still and kept for the next (the view's GPU of its own). */
+type Kept = { prog: Program; legs: Map<number, ReturnType<Program["legMaterial"]>>; restart?: ReturnType<Program["restartMaterial"]>; read?: ReturnType<Program["readMaterial"]>; built: Set<MeshBasicNodeMaterial> };
+const programs = new WeakMap<WebGPURenderer, Kept>();
+
 /** How a carrying went, for the package's measurements (JB4). */
 export interface CarryStats {
   draws: number;
@@ -680,8 +751,10 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     x.needsUpdate = true;
     return x;
   };
-  const placeTex = tex(places, RGFormat);
-  const prog = carryMaterial(p, placeTex);
+  const kept: Kept = programs.get(renderer) ?? { prog: carryProgram(), legs: new Map(), built: new Set<MeshBasicNodeMaterial>() };
+  programs.set(renderer, kept);
+  const prog = kept.prog;
+  prog.load(p, places, width, height);
   const target = () => new RenderTarget(width, height, { type: FloatType, format: RGBAFormat, minFilter: NearestFilter, magFilter: NearestFilter, depthBuffer: false });
   // The path starts from the places themselves, with no steps done.
   const init = new Float32Array(width * height * 4);
@@ -703,7 +776,7 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
   const done = doneSignal(renderer);
   const budget = opts.budgetMs ?? 8;
   const stats: CarryStats = { draws: 0, batches: 0, compileMs: 0, gpuMs: 0, totalMs: 0, steps: [] };
-  const built = new Set<MeshBasicNodeMaterial>();
+  const built = kept.built;
   // Batches in flight, each with when it was asked for.
   const flying: { kept: Promise<void>; draws: number }[] = [];
   let batch = 1;
@@ -769,10 +842,11 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     const per = Math.max(1, Math.floor(opts.steps ?? 1));
     // One shader for every step of every leg, one to restart a leg and one to read: their state textures are swapped
     // between draws, so each is built once (it was built three times over, 12.5 s on AC-ProArt, 1 Dec).
-    const leg = prog.legMaterial(initTex, per);
-    const restart = prog.restartMaterial(initTex);
-    const read = prog.readMaterial(initTex);
-    materials.push(leg.material, restart.material, read.material);
+    kept.restart ??= prog.restartMaterial(initTex);
+    kept.read ??= prog.readMaterial(initTex);
+    if (!kept.legs.has(per)) kept.legs.set(per, prog.legMaterial(initTex, per));
+    const leg = kept.legs.get(per)!;
+    const { restart, read } = kept;
     let cur: Texture = initTex;
     const into = () => (cur === pair[0]!.texture ? pair[1]! : pair[0]!);
     for (let r = 0; r < p.reads; r++) {
@@ -815,8 +889,6 @@ export async function carryOnGpu(renderer: WebGPURenderer, p: PackedCarry, place
     renderer.setRenderTarget(was);
     for (const m of materials) m.dispose();
     for (const r of [...pair, ...reads]) r.dispose();
-    placeTex.dispose();
     initTex.dispose();
-    prog.dispose();
   }
 }

@@ -103,10 +103,11 @@ const r1 = (x: number) => Math.round(x * 10) / 10;
 
 /**
  * Today's stirred face for an unstirred `face` (its winding and curls left out, giant-detail.ts `source`) and the
- * kernel's carry table for the date: built on the GPU, kept by `key`. Null where no GPU could be had or the carrying
+ * kernel's carry table for the date, with the cloud older than the stir horizon read from `mixed`, the mixed face
+ * (JB3; until it is given, from the face itself): built on the GPU, kept by `key`. Null where no GPU could be had or the carrying
  * was refused; the view keeps the face it has.
  */
-export function stirFace(key: string, face: TrueTexture, table: CarryTable): Promise<TrueTexture | null> {
+export function stirFace(key: string, face: TrueTexture, table: CarryTable, mixed?: TrueTexture): Promise<TrueTexture | null> {
   const have = kept.get(key);
   if (have) return Promise.resolve(have);
   const run = queue.then(async () => {
@@ -142,7 +143,7 @@ export function stirFace(key: string, face: TrueTexture, table: CarryTable): Pro
       shifts.sort((x, y) => x - y);
       const median = shifts[shifts.length >> 1] ?? 90;
       if (broken > 0 || median > MOST_SHIFT_DEG) throw new Error(`the GPU's carrying looks broken: ${broken} places unreadable, the younger cloud's median shift ${r1(median)}° (at most ${MOST_SHIFT_DEG}°)`);
-      const made = await work({ op: "compose", face, table, read }, [read.buffer]);
+      const made = await work({ op: "compose", face, table, read, mixed }, [read.buffer]);
       if (!made.still) throw new Error(made.error ?? "the still could not be composed");
       kept.set(key, made.still);
       while (kept.size > KEPT) kept.delete(kept.keys().next().value!);

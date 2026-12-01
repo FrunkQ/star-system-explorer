@@ -63,6 +63,12 @@ function withHorizon(t: CarryTable): CarryTable {
       w.__done = { backend: out.backend, cells: [], ms: 0 };
       return;
     }
+    if (location.search.includes("horizon")) {
+      // First another giant's table on the same renderer: the shader is kept between stills and refilled, so anything
+      // left over from Saturn would put Neptune's cells in the wrong places below.
+      const saturn = (fixture as unknown as { saturn: { table: CarryTable } }).saturn.table;
+      await carryOnGpu(r, packCarry(saturn), places, n, n, { budgetMs: 8 });
+    }
     const t0 = performance.now();
     const gpu = await carryOnGpu(r, packed, places, n, n, {
       // In batches paced on the GPU's done signal, as the product runs (stirred-runner.ts).
