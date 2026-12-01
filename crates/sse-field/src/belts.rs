@@ -405,7 +405,7 @@ pub(crate) fn belts_of(
         if f.is_empty() {
             return 1.0;
         }
-        let t = m::ln(e_kev.max(FILL_LO_KEV).min(FILL_HI_KEV) / FILL_LO_KEV)
+        let t = m::ln(e_kev.clamp(FILL_LO_KEV, FILL_HI_KEV) / FILL_LO_KEV)
             / m::ln(FILL_HI_KEV / FILL_LO_KEV)
             * FILL_STEPS as f64;
         let i = (t as usize).min(FILL_STEPS - 1);
