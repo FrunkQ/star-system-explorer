@@ -736,13 +736,13 @@
     );
   });
   // RW16a: every scene body below the round size is drawn as its own lump in True, never a sphere: the kernel's
-  // `small_shape` from its address, read once per system after the worlds' surfaces, on every seat.
+  // `small_shape` from its address, read once per system on every seat. It is a quick sum per body, so it does not
+  // wait for the worlds' surfaces (a surface read that stalled left every lump a ball, P10).
   let lumps = $state<{ key: string; map: Map<string, SmallShape> } | null>(null);
   let lumpsAsking = "";
   $effect(() => {
     const sys = scene.system;
     if (!looksTrue || lumps?.key === sys || lumpsAsking === sys) return;
-    if (!reading || reading.done < reading.of) return;
     lumpsAsking = sys;
     const subjects = scene.subjects;
     untrack(() =>

@@ -88,6 +88,62 @@ function lumps(d: Vec3, seed: number): number {
   return sum / norm;
 }
 
+/**
+ * Craters at the empirical saturation density (Melosh 1989, Impact Cratering, ch. 10: a surface fills to about a
+ * twentieth of geometric saturation, N(>D) ≈ 0.077 D⁻² per unit area), so a body of mean radius R carries about
+ * (R / D)² craters wider than D: one about as wide as the body's radius (Phobos's Stickney, Mimas's Herschel), some
+ * fifteen a quarter of it. Simple bowls, depth 0.2 D and rim 0.036 D (Pike 1977), ejecta falling off as r⁻³ outside.
+ * Placed by the body's address, so every seat sees the same craters. All sizes in the body's mean radius.
+ */
+interface Crater {
+  at: Vec3;
+  /** Angular radius, radians (the crater's radius over the body's mean radius). */
+  r: number;
+}
+export const CRATER_SATURATION = 0.077;
+export const CRATER_DEPTH = 0.2;
+export const CRATER_RIM = 0.036;
+/** The smallest crater drawn, in mean radii (the mesh's own grid resolves nothing finer). */
+const CRATER_SMALLEST = 0.12;
+const craterSets = new Map<number, Crater[]>();
+export function cratersOf(seed: number): Crater[] {
+  const hit = craterSets.get(seed);
+  if (hit) return hit;
+  // N(>D) = k 4π R² / D² with R = 1: the n-th largest has D_n = sqrt(4π k / n). The largest is capped at the radius
+  // (a bigger one would have broken the body up).
+  const k4pi = 4 * Math.PI * CRATER_SATURATION;
+  const out: Crater[] = [];
+  for (let n = 1; ; n++) {
+    const D = Math.min(1, Math.sqrt(k4pi / (n - 0.5)));
+    if (D < CRATER_SMALLEST) break;
+    // A point on the sphere, uniform.
+    const z = 2 * hash3(n, 1, 7, seed) - 1;
+    const ph = 2 * Math.PI * hash3(n, 2, 11, seed);
+    const s = Math.sqrt(Math.max(0, 1 - z * z));
+    out.push({ at: [s * Math.cos(ph), s * Math.sin(ph), z], r: D / 2 });
+  }
+  craterSets.set(seed, out);
+  return out;
+}
+
+/** The craters' height along unit `d`, in mean radii: bowls below zero, rims and ejecta above. */
+export function craterHeight(d: Vec3, craters: readonly Crater[]): number {
+  let h = 0;
+  for (const c of craters) {
+    const dot = d[0] * c.at[0] + d[1] * c.at[1] + d[2] * c.at[2];
+    if (dot < 0.5) continue; // nothing reaches past 60° (ejecta at r = 3 is under 4% of the rim)
+    const ang = Math.acos(Math.min(1, dot));
+    const x = ang / c.r;
+    const D = 2 * c.r;
+    if (x < 1) {
+      // A later (smaller) crater cuts its bowl into what was there: older relief fades out towards its centre.
+      const bowl = CRATER_DEPTH * D * (x * x - 1) + CRATER_RIM * D;
+      h = h * x * x + bowl;
+    } else if (x < 3) h += CRATER_RIM * D * Math.pow(x, -3) * (1 - (x - 1) / 2);
+  }
+  return h;
+}
+
 /** Where a ray from the origin along unit `d` leaves an ellipsoid of semi-axes `ax` centred at `cx` on x (largest root). */
 function exitAlong(d: Vec3, ax: readonly number[], cx: number): number {
   const [a, b, c] = ax as [number, number, number];
@@ -122,19 +178,26 @@ export function meanRadius(f: SmallFigure): number {
   return Math.cbrt(f.axes_m[0] * f.axes_m[1] * f.axes_m[2]);
 }
 
+/** The lump's radius along unit `d` in mean radii: the figure, its lumps, then its craters. */
+function surfaceRadius(f: SmallFigure, d: Vec3, R: number, seed: number, craters: readonly Crater[]): number {
+  return (figureRadius(f, d) / R) * (1 + f.relief * lumps(d, seed)) + craterHeight(d, craters);
+}
+
 const meshes = new Map<string, SmallMesh>();
 
 /**
  * The figure as a mesh in units of its mean radius, the long axis on x and the spin axis on z. `seed` is the body's
- * address. Cached by figure and seed; `segments` sets the grid (64 by 32 when left out).
+ * address. Cached by figure and seed; `segments` sets the grid (160 by 80 when left out: fine enough for a crater a
+ * tenth of the body's radius across).
  */
-export function smallBodyMesh(f: SmallFigure, seed: string, segments = 64): SmallMesh {
+export function smallBodyMesh(f: SmallFigure, seed: string, segments = 160): SmallMesh {
   const key = `sb|${seed}|${JSON.stringify([f.axes_m, f.lobes, f.relief])}|${segments}`;
   const hit = meshes.get(key);
   if (hit) return hit;
   const nu = segments, nv = Math.max(4, segments >> 1);
   const R = meanRadius(f);
   const s = seedOf(seed);
+  const craters = cratersOf(s);
   const pos = new Float32Array((nu + 1) * (nv + 1) * 3);
   const uv = new Float32Array((nu + 1) * (nv + 1) * 2);
   for (let j = 0; j <= nv; j++) {
@@ -143,7 +206,7 @@ export function smallBodyMesh(f: SmallFigure, seed: string, segments = 64): Smal
       const ph = (2 * Math.PI * i) / nu;
       // The globe's own layout (three.js SphereGeometry turned pole-up): u runs with longitude from -x.
       const d: Vec3 = [-Math.sin(th) * Math.cos(ph), -Math.sin(th) * Math.sin(ph), Math.cos(th)];
-      const r = (figureRadius(f, d) / R) * (1 + f.relief * lumps(d, s));
+      const r = surfaceRadius(f, d, R, s, craters);
       const k = 3 * (j * (nu + 1) + i);
       pos[k] = d[0] * r;
       pos[k + 1] = d[1] * r;
@@ -216,7 +279,8 @@ export function smallBodyShape(f: SmallFigure, seed: string): { key: string; at:
   let max = 0;
   for (let k = 0; k < m.positions.length; k += 3) max = Math.max(max, Math.hypot(m.positions[k]!, m.positions[k + 1]!, m.positions[k + 2]!));
   const top = max || 1;
-  const mean = (d: Vec3) => (figureRadius(f, d) / R) * (1 + f.relief * lumps(d, s));
+  const craters = cratersOf(s);
+  const mean = (d: Vec3) => surfaceRadius(f, d, R, s, craters);
   // `at` fits the unit globe; `mean` is the same lump in its mean radius (Land lays the ground on it).
   return { key: m.key, at: (d) => mean(d) / top, mean };
 }
