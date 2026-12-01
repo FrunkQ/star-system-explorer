@@ -122,14 +122,27 @@ try {
           (g.width = img.width), (g.height = img.height);
           const x = g.getContext("2d");
           x.drawImage(img, 0, 0);
-          const row = x.getImageData(0, Math.floor(img.height / 2), img.width, 1).data;
+          // The disc's height: the lit pixels' top and bottom within the middle half of the width. A crescent's lit
+          // limb still runs the full height, where a cut through the centre row would see only its sliver.
+          const w = img.width, h = img.height, x0 = Math.floor(w / 4), x1 = Math.ceil((3 * w) / 4);
+          const px = x.getImageData(x0, 0, x1 - x0, h).data;
           let lo = -1, hi = -1;
-          for (let i = 0; i < img.width; i++) if (row[i * 4] + row[i * 4 + 1] + row[i * 4 + 2] > 30) (lo < 0 && (lo = i), (hi = i));
-          return lo < 0 ? 0 : (hi - lo) / Math.min(img.width, img.height);
+          for (let y = 0; y < h; y++)
+            for (let i = 0; i < x1 - x0; i++) {
+              const k = (y * (x1 - x0) + i) * 4;
+              if (px[k] + px[k + 1] + px[k + 2] > 24) {
+                if (lo < 0) lo = y;
+                hi = y;
+                break;
+              }
+            }
+          return lo < 0 ? 0 : (hi - lo) / h;
         }, png).catch(() => -1);
         rec.span = span;
         const want = s.fill ?? 0.8;
         if (span <= 0 || Math.abs(span - want) < 0.12) break;
+        // Never closer than a disc filling the frame would need (the camera's distance is in the world's radii).
+        if (span < want && Number(await page.locator(chart).getAttribute("data-dist")) < 1.4) break;
         const before = await page.locator(chart).getAttribute("data-dist");
         const btn = page.locator(chart).getByRole("button", { name: span < want ? "Zoom in" : "Zoom out" });
         if (await btn.isDisabled()) break;
