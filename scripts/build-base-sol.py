@@ -409,12 +409,51 @@ def interior_facts(pid):
     return out
 
 
+# P3 (Sol part): the giants' deep air, below the clouds, where the NSSDCA
+# sheets' 1 bar shares miss a gas that has condensed out above. The cloud
+# decks are found searching up from deep air, so a gas's deep share is the one
+# that sets where its deck forms and how much it holds. Each row names its
+# own source and replaces the 1 bar share where both exist.
+#   Jupiter H2S: (8.9 +/- 2.1)e-5 relative to H2 from the Galileo probe mass
+#   spectrometer below 16 bar (Wong et al. 2004), times H2 0.898.
+#   Jupiter water: 2.5 (+2.2/-1.6)e3 ppm in the deep equatorial air from Juno's
+#   microwave radiometer (Li et al. 2020); the 1 bar share is about 4 ppm.
+#   Ammonia: the deep share too, since the NH4SH deck takes ammonia away below
+#   the ammonia ice; Jupiter NH3/H2 (6.64 +/- 2.54)e-4 (Wong et al. 2004),
+#   Saturn 4 to 6e-4 near 25 bar (Briggs and Sackett 1989).
+#   Saturn H2S: about 10 times solar from its microwave spectrum (Briggs and
+#   Sackett 1989), with solar H2S/H2 about 3.1e-5 (Niemann et al. 1998 give
+#   7.7e-5 as 2.5 solar), times H2 0.963: about 3.0e-4. Uncertain by a factor
+#   of two or so; Grossman et al. 1990 give 11 to 14 times solar.
+DEEP_SOURCES = [
+    {"id": "wong2004", "text": "Wong, M. H. et al. 2004, Icarus 171, 153: Updated Galileo probe mass spectrometer measurements of carbon, oxygen, nitrogen, and sulfur on Jupiter (H2S/H2 8.9 +/- 2.1 e-5 below 16 bar, NH3/H2 6.64e-4 below 8 bar)",
+     "status": "verified", "doi": "10.1016/j.icarus.2004.04.010"},
+    {"id": "li2020", "text": "Li, C. et al. 2020, Nature Astronomy 4, 609: The water abundance in Jupiter's equatorial zone (2.5 +2.2/-1.6 e3 ppm)",
+     "status": "verified", "doi": "10.1038/s41550-020-1009-3"},
+    {"id": "briggs-sackett1989", "text": "Briggs, F. H. and Sackett, P. D. 1989, Icarus 80, 77: Radio observations of Saturn as a probe of its atmosphere and cloud structure (deep NH3 4 to 6e-4 near 25 bar; H2S about 10 times solar)",
+     "status": "verified", "doi": "10.1016/0019-1035(89)90162-0"},
+    {"id": "niemann1998", "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
+     "status": "verified", "doi": "10.1029/98JE01050"},
+]
+DEEP = {
+    "jupiter": {"h2s": (8.9e-5 * 0.898, "wong2004", "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)"),
+                "nh3": (6.64e-4 * 0.898, "wong2004", "by volume, the deep air below 8 bar (NH3/H2 6.64e-4 times H2); about 260 ppm at 1 bar"),
+                "h2o": (2.5e-3, "li2020", "by volume, the deep air below the water cloud; about 4 ppm at 1 bar")},
+    "saturn": {"h2s": (10 * 3.1e-5 * 0.963, "briggs-sackett1989",
+                       "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2"),
+               "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar")},
+}
+
+
 def composition_facts(pid, src):
     if pid not in COMPOSITION:
         return {}
     mix, where = COMPOSITION[pid]
-    return {"atmosphere.composition." + g: val(float(f"{x:.6g}"), "1", src, note="by volume, " + where)
-            for g, x in mix.items()}
+    out = {"atmosphere.composition." + g: val(float(f"{x:.6g}"), "1", src, note="by volume, " + where)
+           for g, x in mix.items()}
+    for g, (x, s, note) in DEEP.get(pid, {}).items():
+        out["atmosphere.composition." + g] = val(float(f"{x:.6g}"), "1", s, note=note, check="unverified")
+    return out
 
 
 def build():
@@ -430,7 +469,7 @@ def build():
     sun["values"].update(sun_frame())
     sun["values"]["time.j2000_s"] = val(J2000_S, "s", "sse-sol-clock", note="the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
-    sources = sorted(SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
