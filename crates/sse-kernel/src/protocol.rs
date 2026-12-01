@@ -1324,6 +1324,24 @@ pub enum Request {
         packs: Vec<serde_json::Value>,
         classes: Vec<String>,
     },
+    /// The giant lab (SSE3 parity P4, row A7): giants made from dials alone on
+    /// a base giant from the weather's worlds (`base`, default Jupiter), each
+    /// returned as the conditions `weather` takes, so a view draws it through
+    /// the same door as any giant. A cell is `{label, gases, t_k?, at_bar?,
+    /// age_myr?, own_heat_w_m2?}`: the mix by volume; a temperature at a depth (default 1
+    /// bar), carried to 1 bar along the mix's adiabat, the starlight then
+    /// what gives it; or an age, the base's own heat scaled by the cooling
+    /// law from `base_age_myr`. Nothing in the universe moves.
+    LabGiants {
+        #[serde(default)]
+        #[ts(optional)]
+        base: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        base_age_myr: Option<f64>,
+        #[ts(type = "unknown[]")]
+        cells: Vec<serde_json::Value>,
+    },
     /// NAV (T3): candidate courses between two places, or the ways out
     /// for a drifting ship (no `to`). The system is a NAV `fixture` (`sol`),
     /// an inline `nav` system, or an adopted `system` read at `at_s` (its
@@ -3284,6 +3302,7 @@ impl Request {
             Request::Sift { .. } => "sift",
             Request::ClassifyPreview { .. } => "classify_preview",
             Request::ClassSample { .. } => "class_sample",
+            Request::LabGiants { .. } => "lab_giants",
             Request::Expects { .. } => "expects",
             Request::ElementsIn { .. } => "elements_in",
             Request::PlanDescent { .. } => "plan_descent",
@@ -3705,6 +3724,11 @@ pub fn ops() -> Vec<OpInfo> {
             "expects",
             Cost::Light,
             "GM machine only; per field one branch edit and one system resolve",
+        ),
+        o(
+            "lab_giants",
+            Cost::Light,
+            "per cell one adiabat, one halving on the energy balance block (80 steps) and one deck layout (a row of six: milliseconds)",
         ),
         o(
             "class_sample",
@@ -5195,6 +5219,18 @@ pub enum Response {
     /// `{axis, why}`. `surface` is false when the world has no ground to draw
     /// yet (for now, a body with no radius). `refused` names each class with
     /// no sample and why.
+    /// `lab_giants`: the base giant's label, one entry per cell made, in the
+    /// order asked: `{label, conditions, t_k, teff_k, decks, said}` (`decks`
+    /// deepest first, each `{condensate, gases, base_bar, top_bar,
+    /// optical_depth, from_mix, why}`; `said` what was worked out, in
+    /// words), and `refused`, each `{n, label, why}`.
+    LabGiants {
+        base: String,
+        #[ts(type = "unknown[]")]
+        cells: Vec<serde_json::Value>,
+        #[ts(type = "unknown[]")]
+        refused: Vec<serde_json::Value>,
+    },
     ClassSampled {
         branch: String,
         atlas_hash: String,
