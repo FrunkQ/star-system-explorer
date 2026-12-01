@@ -2183,7 +2183,16 @@ pub fn giant_cell(
         .iter()
         .enumerate()
         .map(|(k, d)| {
-            if d.from_mix || d.observed {
+            if d.observed {
+                // The main cloud is global (Braude et al. 2020: "thick, global", its base the same in zones and
+                // belts); zones hold more of it than belts, so its depth takes the band share and its cover is whole.
+                deck(
+                    1.0,
+                    &d.condensate,
+                    d.optical_depth * band_tau,
+                    d.particle_um,
+                )
+            } else if d.from_mix {
                 deck(
                     band_cover,
                     &d.condensate,

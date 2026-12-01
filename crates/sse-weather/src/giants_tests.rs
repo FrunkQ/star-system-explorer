@@ -1126,8 +1126,9 @@ fn the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch() {
     jup.gases.insert("nh3".into(), 6.0e-4);
     let j = seen(&gs, &jup).expect("Jupiter's main cloud");
     assert!((1.1..1.7).contains(&j.base_bar), "base {}", j.base_bar);
+    // Braude et al.'s solution, 1.7e-6 kg/m³ of 1 µm particles: optically thick, tens.
     assert!(
-        (1.0..20.0).contains(&j.optical_depth),
+        (20.0..200.0).contains(&j.optical_depth),
         "tau {}",
         j.optical_depth
     );
