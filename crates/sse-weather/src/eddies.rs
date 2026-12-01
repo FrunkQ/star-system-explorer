@@ -541,6 +541,9 @@ pub struct FlowTable {
     /// Storms alive on `day0`, as the systems read gives them (with their aspect).
     pub systems: Vec<crate::contract::WeatherSystem>,
     pub eddies: Vec<Eddy>,
+    /// The jet cores (JB1), south to north, and per eddy the cores that hold it back.
+    pub cores: Vec<crate::barriers::JetCore>,
+    pub eddy_holds: Vec<Vec<crate::barriers::EddyHold>>,
     /// Plumes alive in the span (WS3).
     pub plumes: Vec<Plume>,
     /// How long cloud lasts before it falls out and is made anew, days (WS3); 0 where it cannot be worked out.
@@ -571,6 +574,11 @@ pub fn flow_table(
         .collect();
     let eddies = eddies_between(gs, c, &l, day, day + span);
     let plumes = plumes_between(gs, c, &l, day, day + span);
+    let cores = crate::barriers::jet_cores(gs, c, &l);
+    let eddy_holds = eddies
+        .iter()
+        .map(|e| crate::barriers::eddy_holds(&cores, e, a))
+        .collect();
     let renewal_days = renewal_s(gs, cs, c, &l).map(|s| s / DAY_S).unwrap_or(0.0);
     let f = facts(gs, c);
     let why = format!(
@@ -601,6 +609,8 @@ pub fn flow_table(
             .collect(),
         systems,
         eddies,
+        cores,
+        eddy_holds,
         plumes,
         renewal_days,
         facts: f,

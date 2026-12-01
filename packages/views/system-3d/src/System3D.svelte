@@ -55,6 +55,7 @@
     reframe = 0,
     sky,
     long = false,
+    ev = 0,
     onground,
     oncamera,
     aim = null,
@@ -118,6 +119,8 @@
     sky?: { key: string; dirs: Float32Array; share: Float32Array };
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
+    /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
+    ev?: number;
     /** Close-up: the ground under the camera while it is near the world at the centre in True (null when it leaves). */
     onground?: (g: GroundView | null) => void;
     /** PC2: the camera about the world at the centre (eye direction, radii out, field of view), for a bookmark or a
@@ -981,6 +984,7 @@
           // the star is not glared twice; the glow moves onto the finish when the star is drawn at its real brightness.
           finish: {
             glare: halo === null,
+            ...(ev ? { exposure: 2 ** ev } : {}),
             ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}),
             ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}),
             ...(q ? { render_scale: q.render_scale } : {}),

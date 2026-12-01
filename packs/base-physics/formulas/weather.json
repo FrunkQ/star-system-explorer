@@ -1508,6 +1508,267 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.weather.jet_vorticity_step",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "spin_rate",
+     "letter": "Omega"
+    },
+    {
+     "port": "sine_north",
+     "letter": "sn"
+    },
+    {
+     "port": "sine_south",
+     "letter": "ss"
+    },
+    {
+     "port": "vorticity_north",
+     "letter": "zn"
+    },
+    {
+     "port": "vorticity_south",
+     "letter": "zs"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "step",
+     "letter": "dq"
+    }
+   ],
+   "checks": [
+    {
+     "port": "spin_rate",
+     "finite": true,
+     "says": "the spin rate must be a number, got {}"
+    },
+    {
+     "port": "sine_north",
+     "min": -1,
+     "max": 1,
+     "finite": true,
+     "says": "the sine of a latitude must be between -1 and 1, got {}"
+    },
+    {
+     "port": "sine_south",
+     "min": -1,
+     "max": 1,
+     "finite": true,
+     "says": "the sine of a latitude must be between -1 and 1, got {}"
+    },
+    {
+     "port": "vorticity_north",
+     "finite": true,
+     "says": "the wind's vorticity must be a number, got {}"
+    },
+    {
+     "port": "vorticity_south",
+     "finite": true,
+     "says": "the wind's vorticity must be a number, got {}"
+    }
+   ],
+   "references": [
+    "Dritschel, D. G. and McIntyre, M. E. 2008, Multiple jets as PV staircases: the Phillips effect and the resilience of eddy-transport barriers, J. Atmos. Sci. 65, 855: a jet is a step in potential vorticity, and the step is what bars mixing across it. doi:10.1175/2007JAS2227.1"
+   ],
+   "shown": "Δq = |2Ω (sin φₙ − sin φₛ) + ζₙ − ζₛ|",
+   "equation": {
+    "name": "A jet's step in absolute vorticity",
+    "formula": "dq = abs(2 * Omega * (sn - ss) + zn - zs)",
+    "inputs": {
+     "Omega": {
+      "kind": "body.spin_rate",
+      "unit": "s-1",
+      "name": "how fast the world spins"
+     },
+     "sn": {
+      "kind": "weather.sine_latitude",
+      "unit": "1",
+      "name": "sine of the latitude on the jet's poleward side"
+     },
+     "ss": {
+      "kind": "weather.sine_latitude",
+      "unit": "1",
+      "name": "sine of the latitude on the jet's equatorward side"
+     },
+     "zn": {
+      "kind": "weather.band_vorticity",
+      "unit": "s-1",
+      "name": "the zonal wind's own vorticity on the poleward side"
+     },
+     "zs": {
+      "kind": "weather.band_vorticity",
+      "unit": "s-1",
+      "name": "the zonal wind's own vorticity on the equatorward side"
+     }
+    },
+    "outputs": {
+     "dq": {
+      "kind": "weather.vorticity_step",
+      "unit": "s-1",
+      "name": "the change in absolute vorticity across the jet"
+     }
+    },
+    "source": {
+     "text": "Dritschel and McIntyre 2008",
+     "doi": "10.1175/2007JAS2227.1",
+     "where": "jets as steps in potential vorticity"
+    },
+    "explain": {
+     "curious": "A jet is where the spin of the air changes sharply from one side to the other. The sharper the change, the harder it is for an eddy to carry cloud across.",
+     "science": "The absolute vorticity q = f + ζ of the zonal wind, f = 2Ω sin φ the planet's share and ζ the wind's own, read either side of the jet's core: its difference is the jet's step in the potential-vorticity staircase."
+    },
+    "examples": [
+     {
+      "Omega": 0.00017585,
+      "sn": 0.4067366430758002,
+      "ss": 0.3616245700820923,
+      "zn": -2e-05,
+      "zs": 1.5e-05,
+      "dq": 1.9134083928112937e-05
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.barrier_hold",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "step",
+     "letter": "dq"
+    },
+    {
+     "port": "speed",
+     "letter": "u"
+    },
+    {
+     "port": "width",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hold",
+     "letter": "h"
+    }
+   ],
+   "params": [
+    {
+     "param": "threshold_low",
+     "letter": "lo",
+     "default": 0.9,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "step over the eddy's vorticity below which the jet holds nothing: Dritschel and McIntyre's threshold of one, less its fuzziness"
+    },
+    {
+     "param": "threshold_high",
+     "letter": "hi",
+     "default": 1.1,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "step over the eddy's vorticity above which the jet holds the eddy fully: the threshold of one, plus its fuzziness"
+    }
+   ],
+   "checks": [
+    {
+     "port": "step",
+     "min": 0,
+     "finite": true,
+     "says": "a jet's step must not be negative, got {}"
+    },
+    {
+     "port": "speed",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's speed must not be negative, got {}"
+    },
+    {
+     "port": "width",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's width must not be negative, got {}"
+    }
+   ],
+   "references": [
+    "Dritschel, D. G. and McIntyre, M. E. 2008, Multiple jets as PV staircases: the Phillips effect and the resilience of eddy-transport barriers, J. Atmos. Sci. 65, 855: a jet bars an eddy whose own vorticity is less than the jet's step, to within about ten per cent. doi:10.1175/2007JAS2227.1"
+   ],
+   "shown": "ω = 4√e u / W;  h = smoothstep((Δq/ω − lo) / (hi − lo))",
+   "equation": {
+    "name": "How fully a jet holds an eddy",
+    "formula": "omega = if W > 0 then 4 * sqrt(exp(1)) * u / W else 0\nrho = if omega > 0 then dq / omega else hi\nt = if hi > lo then clamp((rho - lo) / (hi - lo), 0, 1) else (if rho >= lo then 1 else 0)\nh = t * t * (3 - 2 * t)",
+    "inputs": {
+     "dq": {
+      "kind": "weather.vorticity_step",
+      "unit": "s-1",
+      "name": "the jet's step in absolute vorticity"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the eddy's peak wind"
+     },
+     "W": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "the eddy's width (twice its radius)"
+     },
+     "lo": {
+      "kind": "model.barrier_threshold",
+      "unit": "1",
+      "name": "step over vorticity where holding begins"
+     },
+     "hi": {
+      "kind": "model.barrier_threshold",
+      "unit": "1",
+      "name": "step over vorticity where holding is full"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "weather.barrier_hold",
+      "unit": "1",
+      "name": "how fully the jet holds the eddy: 0 it crosses, 1 it cannot"
+     }
+    },
+    "source": {
+     "text": "Dritschel and McIntyre 2008",
+     "doi": "10.1175/2007JAS2227.1",
+     "where": "the resilience of eddy-transport barriers"
+    },
+    "explain": {
+     "curious": "A strong jet is a wall for small eddies: they bounce along it instead of crossing. An eddy spinning harder than the jet's step can still break through.",
+     "science": "The Gaussian vortex v(r) = u (r/R) exp((1 − r²/R²)/2) has core vorticity 2√e u / R. A jet holds the eddy when its step in absolute vorticity exceeds that, with the threshold smoothed between lo and hi."
+    },
+    "examples": [
+     {
+      "dq": 6.594885082800514e-05,
+      "u": 20.0,
+      "W": 2000000.0,
+      "lo": 0.9,
+      "hi": 1.1,
+      "h": 0.4999999999999998
+     },
+     {
+      "dq": 6.265140828660488e-05,
+      "u": 20.0,
+      "W": 2000000.0,
+      "lo": 0.9,
+      "hi": 1.1,
+      "h": 0.15624999999999964
+     }
+    ]
+   }
   }
  ]
 }

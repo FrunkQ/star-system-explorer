@@ -2027,6 +2027,34 @@
         "range": null
       },
       {
+        "description": "how much brighter an auroral oval is at midnight than its mean, as the amplitude of a cosine in local time",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.midnight_bias",
+        "range": null
+      },
+      {
+        "description": "how far an auroral oval's centre sits from the magnetic pole toward midnight",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.night_shift",
+        "range": null
+      },
+      {
         "description": "power coming down into the air as aurora, both hemispheres together",
         "dim": [
           2,
@@ -2542,6 +2570,20 @@
           0
         ],
         "id": "body.rotation_period",
+        "range": null
+      },
+      {
+        "description": "how fast a world spins, as an angular rate (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.spin_rate",
         "range": null
       },
       {
@@ -11165,6 +11207,20 @@
         "range": null
       },
       {
+        "description": "how fully a jet holds an eddy back: 0 it crosses, 1 it cannot",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.barrier_hold",
+        "range": null
+      },
+      {
         "description": "mass of cloud held above each square metre (kg/m²)",
         "dim": [
           -2,
@@ -11417,6 +11473,20 @@
         "range": null
       },
       {
+        "description": "the sine of a latitude",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.sine_latitude",
+        "range": null
+      },
+      {
         "description": "how long a torn eddy lasts: one shear time, 0 when it holds (s)",
         "dim": [
           0,
@@ -11456,6 +11526,20 @@
           0
         ],
         "id": "weather.vortex_aspect",
+        "range": null
+      },
+      {
+        "description": "the change in absolute vorticity across a jet (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.vorticity_step",
         "range": null
       },
       {
