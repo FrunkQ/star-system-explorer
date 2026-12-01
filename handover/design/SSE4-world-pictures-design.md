@@ -162,7 +162,7 @@ removes the reason they differ.
 
 **One relief rule.** Every True picture of a world, in the main view, the panel, Sizes and a postcard, draws slopes
 at true size under the light of its date. The crisp look then comes honestly, from level 2 ground (PQ0) and a low
-Sun. The panel's raised relief becomes a lens option, "Raised relief", said on the lens line and entered in the
+Sun. The panel's raised relief becomes a lens setting beside Exposure (True or Raised), said on the lens line and entered in the
 fudge register (section 9A, answer 2).
 
 **Determinism check.** A test drops a world, asks again, and requires the same tile hashes and the same face bytes.
@@ -284,15 +284,18 @@ No golden changes in WP0 to WP4. WP5 adds kernel ops and goes through the kernel
 (cmsg_01GfHXPYo5jriztTyorb19BHHCxLGe5uoJUA9tw6GJzf6k). Read as:
 
 1. Yes. Memory first; local disk later as a desktop-only cache if the measured wait is still several seconds.
-2. Yes to one relief rule, and **raised relief is a lens option**, not a separate control. How it fits the lens
-   record on main (`ui-contract/src/view-lens.ts`): the record already carries one declared enhancement, the camera
-   mode's `saturation` (1 = none). Relief is the same kind of thing: a number `relief` on the lens (1 = true slopes,
-   left out means 1), read by every view that shades ground. One shipped lens, "Raised relief" (Visible, natural
-   colours, relief about 10), sits after Eye in Visible's order, so pressing the lit band again reaches it. Its
-   honesty is worked out, never typed, as for the camera mode: any relief other than 1 is "enhanced" and the lens
-   line says by how much. Eye stays at 1. A pack or Orac may set it on any lens. The fudge row is the lens's own.
-   This is a small addition to LN1's record and list and belongs to the builder of the one lens system; WP4 only
-   reads it. Sent to the coordinator to place with that thread.
+2. Yes to one relief rule, and **raised relief is a lens option, "like long exposure"** (Alex, 10:18:50 UTC,
+   cmsg_01GfHXPYo5jriztTyorb19BHVXMgzwneeBK8rBQxCqdSKV). So it is not another lens in the band list. It is the twin
+   of Exposure: a setting inside the one lens record, shown beside the Lens control, in True only (Alex's ruling of
+   the same morning: only True has the Lens option; Wireframe and charts have none).
+   - Exposure today: `eye | long`, and an amount in stops. Relief the same way: `true | raised`, and an amount (how
+     many times slopes are steepened for the shading; heights never change). Left out means true.
+   - True slopes are the default on every device and every view. Today's panel default (about 10 times) goes.
+   - Whenever Raised is on, the lens line says so and by how much, as Long exposure is said. Honesty is worked out
+     from the setting, never typed: raised is an enhancement, presentation only, never a fact. One fudge row.
+   - It travels wherever the lens travels: with the view choice, on a postcard, and through a seat's filter.
+   - It belongs to the builder of the one lens system (a field on the record, the control beside Exposure, the
+     line); WP4 only reads it when shading. The one lens design gets the same paragraph from that thread.
 3. Yes. A picture kernel on desktop; on phones only if WP0 shows the memory is there.
 4. Yes. 96 MB, 256 MB, 1 GB, and "More picture memory" at 3 GB.
 

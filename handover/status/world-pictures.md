@@ -1,7 +1,7 @@
 # Status: draw each world once and reuse it (track WP)
 
 Owner thread: "Draw each world once and reuse it" (Fable, design only, opened 1 Dec 2026) for the note. No builder yet; a builder adds its own rows here when the coordinator names it.
-Design: `design/SSE4-world-pictures-design.md`, **ACCEPTED by Alex 1 Dec 2026 10:18 UTC** (section 9A): yes to all four, with raised relief as a lens option (a `relief` number on the lens record, one shipped "Raised relief" lens; the one lens builder adds it, WP4 reads it).
+Design: `design/SSE4-world-pictures-design.md`, **ACCEPTED by Alex 1 Dec 2026 10:18 UTC** (section 9A): yes to all four, with raised relief as a lens setting "like long exposure" (relief `true | raised` and an amount in the lens record, beside Exposure, True only; the one lens builder adds it, WP4 reads it).
 WP is a code only, never shown in the product.
 
 What it is: one shared store of world pictures in memory that every screen draws from, in place of the seven
