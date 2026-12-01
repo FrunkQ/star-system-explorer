@@ -528,7 +528,11 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
       const mass = num(a, "body.mass");
       const radius = num(a, "body.radius");
       const sma = num(a, "orbit.semi_major_axis");
-      const parent = str(a, "parent") ?? str(a, "orbit.host");
+      // A grown companion star's record parent is the system itself (formation writes every star under it); the body
+      // it goes round is its orbit host. A parent that is the system names no body, so the host wins: otherwise the
+      // companion belongs to no frame and no view draws it.
+      const recordParent = str(a, "parent");
+      const parent = (recordParent && recordParent !== system ? recordParent : undefined) ?? str(a, "orbit.host");
       const s = surf.get(a);
       const out: SceneFact[] = [f("name", "Name", name)];
       if (kind === "star") {
