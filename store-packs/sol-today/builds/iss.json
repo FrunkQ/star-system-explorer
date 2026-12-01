@@ -1,0 +1,895 @@
+{
+ "format": "sse.assembly/1",
+ "id": "iss",
+ "name": "International Space Station",
+ "log": "logs/iss.json",
+ "about": "The ISS built piece by piece: each element joins on the date it was berthed or docked, at the port it took, and moves when it was moved. An element is shown from its first placement until its 'until'. Dates are UTC days. x points forward (towards Harmony), y to starboard, z up (zenith).",
+ "sources": {
+  "nasa-iss-ref": "NASA, International Space Station reference guide and assembly pages, https://www.nasa.gov/international-space-station/ (unverified until the 1 Dec paper search)",
+  "roscosmos-iss": "Roscosmos and NASA mission pages for the Russian segment (unverified)",
+  "esa-iss": "ESA, https://www.esa.int/Science_Exploration/Human_and_Robotic_Exploration/International_Space_Station (unverified)",
+  "jaxa-iss": "JAXA, https://iss.jaxa.jp/en/kibo/ (unverified)",
+  "nasa-iss-atcs": "NASA ISS active thermal control system description (unverified)",
+  "csa-canadarm2": "Canadian Space Agency, Canadarm2 pages, https://www.asc-csa.gc.ca/eng/iss/canadarm2/ (unverified)",
+  "csa-dextre": "Canadian Space Agency, Dextre pages, https://www.asc-csa.gc.ca/eng/iss/dextre/ (unverified)"
+ },
+ "elements": [
+  {
+   "key": "zarya",
+   "part": "iss-zarya",
+   "placements": [
+    {
+     "from": "1998-11-20"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "launched on a Proton from Baikonur"
+  },
+  {
+   "key": "zarya-wing-l",
+   "part": "iss-zarya-wing",
+   "placements": [
+    {
+     "from": "1998-11-20",
+     "on": "zarya",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 270,
+     "mass_in": "zarya"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  },
+  {
+   "key": "zarya-wing-r",
+   "part": "iss-zarya-wing",
+   "placements": [
+    {
+     "from": "1998-11-20",
+     "on": "zarya",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 90,
+     "mass_in": "zarya"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  },
+  {
+   "key": "pma1",
+   "part": "iss-pma",
+   "placements": [
+    {
+     "from": "1998-12-06",
+     "on": "zarya",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "came up on Unity (STS-88) and joins it to Zarya"
+  },
+  {
+   "key": "unity",
+   "part": "iss-unity",
+   "placements": [
+    {
+     "from": "1998-12-06",
+     "on": "pma1",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-88; mated to Zarya on 6 Dec 1998"
+  },
+  {
+   "key": "pma2",
+   "part": "iss-pma",
+   "placements": [
+    {
+     "from": "1998-12-06",
+     "on": "unity",
+     "place": "front"
+    },
+    {
+     "from": "2001-02-10",
+     "on": "destiny",
+     "place": "front"
+    },
+    {
+     "from": "2007-11-12",
+     "on": "harmony",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "moved to Destiny's front with STS-98, then to Harmony's front during STS-120"
+  },
+  {
+   "key": "zvezda",
+   "part": "iss-zvezda",
+   "placements": [
+    {
+     "from": "2000-07-26",
+     "on": "zarya",
+     "place": "behind"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded",
+   "why": "launched 12 Jul 2000, docked to Zarya's aft port on 26 Jul"
+  },
+  {
+   "key": "zvezda-wing-l",
+   "part": "iss-zvezda-wing",
+   "placements": [
+    {
+     "from": "2000-07-26",
+     "on": "zvezda",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 270,
+     "mass_in": "zvezda"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  },
+  {
+   "key": "zvezda-wing-r",
+   "part": "iss-zvezda-wing",
+   "placements": [
+    {
+     "from": "2000-07-26",
+     "on": "zvezda",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 90,
+     "mass_in": "zvezda"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  },
+  {
+   "key": "z1",
+   "part": "iss-z1",
+   "placements": [
+    {
+     "from": "2000-10-14",
+     "on": "unity",
+     "place": "port",
+     "point": "port1"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-92"
+  },
+  {
+   "key": "pma3",
+   "part": "iss-pma",
+   "placements": [
+    {
+     "from": "2000-10-15",
+     "on": "unity",
+     "place": "port",
+     "point": "port3"
+    },
+    {
+     "from": "2010-02-16",
+     "on": "tranquility",
+     "place": "front"
+    },
+    {
+     "from": "2017-03-26",
+     "on": "harmony",
+     "place": "port",
+     "point": "port1"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "estimated",
+   "why": "STS-92 on Unity's nadir; moved to Tranquility's outboard end after STS-130, then to Harmony's zenith in 2017"
+  },
+  {
+   "key": "p6",
+   "part": "iss-p6",
+   "placements": [
+    {
+     "from": "2000-12-03",
+     "on": "z1",
+     "place": "front"
+    },
+    {
+     "from": "2007-11-03",
+     "on": "p5",
+     "place": "behind"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-97 on top of Z1; moved to the end of P5 during STS-120"
+  },
+  {
+   "key": "p6-wing-a",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2000-12-03",
+     "on": "p6",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 90,
+     "mass_in": "p6"
+    },
+    {
+     "from": "2007-11-03",
+     "on": "p6",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 90,
+     "mass_in": "p6"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "p6-wing-b",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2000-12-03",
+     "on": "p6",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 270,
+     "mass_in": "p6"
+    },
+    {
+     "from": "2007-11-03",
+     "on": "p6",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 270,
+     "mass_in": "p6"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "destiny",
+   "part": "iss-destiny",
+   "placements": [
+    {
+     "from": "2001-02-10",
+     "on": "unity",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-98"
+  },
+  {
+   "key": "quest",
+   "part": "iss-quest",
+   "placements": [
+    {
+     "from": "2001-07-15",
+     "on": "unity",
+     "place": "port",
+     "point": "port2"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-104"
+  },
+  {
+   "key": "pirs",
+   "part": "iss-pirs",
+   "placements": [
+    {
+     "from": "2001-09-16",
+     "on": "zvezda",
+     "place": "port",
+     "point": "port3"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded",
+   "until": "2021-07-26",
+   "why": "undocked and burned up to make room for Nauka"
+  },
+  {
+   "key": "s0",
+   "part": "iss-s0",
+   "placements": [
+    {
+     "from": "2002-04-11",
+     "on": "destiny",
+     "place": "port",
+     "point": "port1",
+     "across": true
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-110"
+  },
+  {
+   "key": "arm-a",
+   "part": "iss-canadarm2-boom",
+   "placements": [
+    {
+     "from": "2001-04-22",
+     "on": "destiny",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 270
+    },
+    {
+     "from": "2002-06-10",
+     "on": "s0",
+     "place": "port",
+     "point": "port1"
+    }
+   ],
+   "src": "csa-canadarm2",
+   "mark": "estimated",
+   "why": "STS-100 left it on Destiny's grapple fixture; from STS-111 it rode the Mobile Base System on the truss. Drawn as one pose, bent over the truss"
+  },
+  {
+   "key": "arm-b",
+   "part": "iss-canadarm2-boom",
+   "placements": [
+    {
+     "from": "2001-04-22",
+     "on": "arm-a",
+     "place": "port",
+     "point": "elbow"
+    }
+   ],
+   "src": "csa-canadarm2",
+   "mark": "estimated"
+  },
+  {
+   "key": "s1",
+   "part": "iss-s1",
+   "placements": [
+    {
+     "from": "2002-10-10",
+     "on": "s0",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-112"
+  },
+  {
+   "key": "s1-rad",
+   "part": "iss-radiator",
+   "placements": [
+    {
+     "from": "2002-10-10",
+     "on": "s1",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180,
+     "mass_in": "s1"
+    }
+   ],
+   "src": "nasa-iss-atcs",
+   "mark": "estimated",
+   "why": "deployed later; drawn deployed, pointing down"
+  },
+  {
+   "key": "p1",
+   "part": "iss-p1",
+   "placements": [
+    {
+     "from": "2002-11-26",
+     "on": "s0",
+     "place": "behind"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-113"
+  },
+  {
+   "key": "p1-rad",
+   "part": "iss-radiator",
+   "placements": [
+    {
+     "from": "2002-11-26",
+     "on": "p1",
+     "place": "hull",
+     "along": 0.5,
+     "clock_deg": 180,
+     "mass_in": "p1"
+    }
+   ],
+   "src": "nasa-iss-atcs",
+   "mark": "estimated",
+   "why": "deployed later; drawn deployed, pointing down"
+  },
+  {
+   "key": "p34",
+   "part": "iss-p34",
+   "placements": [
+    {
+     "from": "2006-09-12",
+     "on": "p1",
+     "place": "behind"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-115"
+  },
+  {
+   "key": "p4-wing-a",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2006-09-12",
+     "on": "p34",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 90,
+     "mass_in": "p34"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "p4-wing-b",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2006-09-12",
+     "on": "p34",
+     "place": "hull",
+     "along": 0.3,
+     "clock_deg": 270,
+     "mass_in": "p34"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "p5",
+   "part": "iss-p5",
+   "placements": [
+    {
+     "from": "2006-12-12",
+     "on": "p34",
+     "place": "behind"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-116"
+  },
+  {
+   "key": "s34",
+   "part": "iss-s34",
+   "placements": [
+    {
+     "from": "2007-06-11",
+     "on": "s1",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-117"
+  },
+  {
+   "key": "s4-wing-a",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2007-06-11",
+     "on": "s34",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 90,
+     "mass_in": "s34"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "s4-wing-b",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2007-06-11",
+     "on": "s34",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 270,
+     "mass_in": "s34"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "s5",
+   "part": "iss-s5",
+   "placements": [
+    {
+     "from": "2007-08-11",
+     "on": "s34",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-118"
+  },
+  {
+   "key": "harmony",
+   "part": "iss-harmony",
+   "placements": [
+    {
+     "from": "2007-10-26",
+     "on": "unity",
+     "place": "port",
+     "point": "port4"
+    },
+    {
+     "from": "2007-11-14",
+     "on": "destiny",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-120 on Unity's port side; moved to Destiny's front on 14 Nov 2007"
+  },
+  {
+   "key": "columbus",
+   "part": "iss-columbus",
+   "placements": [
+    {
+     "from": "2008-02-11",
+     "on": "harmony",
+     "place": "port",
+     "point": "port2"
+    }
+   ],
+   "src": "esa-iss",
+   "mark": "recorded",
+   "why": "STS-122"
+  },
+  {
+   "key": "elm-ps",
+   "part": "iss-elm-ps",
+   "placements": [
+    {
+     "from": "2008-03-14",
+     "on": "harmony",
+     "place": "port",
+     "point": "port1"
+    },
+    {
+     "from": "2008-06-06",
+     "on": "jem-pm",
+     "place": "port",
+     "point": "port1"
+    }
+   ],
+   "src": "jaxa-iss",
+   "mark": "recorded",
+   "why": "STS-123 on Harmony's zenith; moved onto the pressurized module after STS-124"
+  },
+  {
+   "key": "jem-pm",
+   "part": "iss-jem-pm",
+   "placements": [
+    {
+     "from": "2008-06-03",
+     "on": "harmony",
+     "place": "port",
+     "point": "port4"
+    }
+   ],
+   "src": "jaxa-iss",
+   "mark": "recorded",
+   "why": "STS-124"
+  },
+  {
+   "key": "jemrms",
+   "part": "iss-jemrms",
+   "placements": [
+    {
+     "from": "2008-06-03",
+     "on": "jem-pm",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 0
+    }
+   ],
+   "src": "jaxa-iss",
+   "mark": "estimated",
+   "why": "came up with the pressurized module, drawn stowed on top of it"
+  },
+  {
+   "key": "dextre",
+   "part": "iss-dextre",
+   "placements": [
+    {
+     "from": "2008-03-18",
+     "on": "destiny",
+     "place": "hull",
+     "along": 0.6,
+     "clock_deg": 90
+    }
+   ],
+   "src": "csa-dextre",
+   "mark": "estimated",
+   "why": "STS-123; parked on Destiny's grapple fixture between jobs (it moves about)"
+  },
+  {
+   "key": "s6",
+   "part": "iss-s6",
+   "placements": [
+    {
+     "from": "2009-03-19",
+     "on": "s5",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-119"
+  },
+  {
+   "key": "s6-wing-a",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2009-03-19",
+     "on": "s6",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 90,
+     "mass_in": "s6"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "s6-wing-b",
+   "part": "iss-saw",
+   "placements": [
+    {
+     "from": "2009-03-19",
+     "on": "s6",
+     "place": "hull",
+     "along": 0.7,
+     "clock_deg": 270,
+     "mass_in": "s6"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded"
+  },
+  {
+   "key": "jef",
+   "part": "iss-jef",
+   "placements": [
+    {
+     "from": "2009-07-18",
+     "on": "jem-pm",
+     "place": "front"
+    }
+   ],
+   "src": "jaxa-iss",
+   "mark": "recorded",
+   "why": "STS-127"
+  },
+  {
+   "key": "poisk",
+   "part": "iss-poisk",
+   "placements": [
+    {
+     "from": "2009-11-12",
+     "on": "zvezda",
+     "place": "port",
+     "point": "port1"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  },
+  {
+   "key": "tranquility",
+   "part": "iss-tranquility",
+   "placements": [
+    {
+     "from": "2010-02-12",
+     "on": "unity",
+     "place": "port",
+     "point": "port4"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-130"
+  },
+  {
+   "key": "cupola",
+   "part": "iss-cupola",
+   "placements": [
+    {
+     "from": "2010-02-12",
+     "on": "tranquility",
+     "place": "front"
+    },
+    {
+     "from": "2010-02-15",
+     "on": "tranquility",
+     "place": "port",
+     "point": "port3"
+    }
+   ],
+   "src": "esa-iss",
+   "mark": "recorded",
+   "why": "came up on Tranquility's end and moved to its nadir three days later"
+  },
+  {
+   "key": "rassvet",
+   "part": "iss-rassvet",
+   "placements": [
+    {
+     "from": "2010-05-18",
+     "on": "zarya",
+     "place": "port",
+     "point": "port3"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded",
+   "why": "STS-132"
+  },
+  {
+   "key": "leonardo",
+   "part": "iss-leonardo",
+   "placements": [
+    {
+     "from": "2011-03-01",
+     "on": "unity",
+     "place": "port",
+     "point": "port3"
+    },
+    {
+     "from": "2015-05-27",
+     "on": "tranquility",
+     "place": "port",
+     "point": "port2"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "STS-133 on Unity's nadir; moved to Tranquility's forward port in 2015"
+  },
+  {
+   "key": "beam",
+   "part": "iss-beam",
+   "placements": [
+    {
+     "from": "2016-04-16",
+     "on": "tranquility",
+     "place": "port",
+     "point": "port4"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "CRS-8; expanded on 28 May 2016"
+  },
+  {
+   "key": "ida2",
+   "part": "iss-ida",
+   "placements": [
+    {
+     "from": "2016-08-19",
+     "on": "pma2",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "CRS-9, on PMA-2"
+  },
+  {
+   "key": "ida3",
+   "part": "iss-ida",
+   "placements": [
+    {
+     "from": "2019-08-21",
+     "on": "pma3",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "recorded",
+   "why": "CRS-18, on PMA-3"
+  },
+  {
+   "key": "bishop",
+   "part": "iss-bishop",
+   "placements": [
+    {
+     "from": "2020-12-21",
+     "on": "tranquility",
+     "place": "front"
+    }
+   ],
+   "src": "nasa-iss-ref",
+   "mark": "estimated",
+   "why": "CRS-21"
+  },
+  {
+   "key": "nauka",
+   "part": "iss-nauka",
+   "placements": [
+    {
+     "from": "2021-07-29",
+     "on": "zvezda",
+     "place": "port",
+     "point": "port3"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  },
+  {
+   "key": "era",
+   "part": "iss-era",
+   "placements": [
+    {
+     "from": "2021-07-29",
+     "on": "nauka",
+     "place": "hull",
+     "along": 0.55,
+     "clock_deg": 90
+    }
+   ],
+   "src": "esa-iss",
+   "mark": "estimated",
+   "why": "came up on Nauka, stowed along it"
+  },
+  {
+   "key": "prichal",
+   "part": "iss-prichal",
+   "placements": [
+    {
+     "from": "2021-11-26",
+     "on": "nauka",
+     "place": "front"
+    }
+   ],
+   "src": "roscosmos-iss",
+   "mark": "recorded"
+  }
+ ]
+}

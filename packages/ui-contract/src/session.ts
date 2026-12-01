@@ -3,6 +3,7 @@
 // Only this file and host-browser.ts may import the kernel client (checked by
 // tests/ui/boundary.test.ts).
 import type { OrbitPlaced } from "./orbits.ts";
+import { shipsFrom } from "./ships.ts";
 /** One orbital stability check (kernel `orbit_stability`): level 0 lasts, 1 watch, 2 will not last, 3 the orbits cross. */
 export interface StabilityCheck {
   check: string;
@@ -249,6 +250,14 @@ export interface ViewSession {
   /** V8 flight log: a construct's log as written, and with `where_at` and a system, where the craft was then (GM only). */
   flightLog(ask: { construct: string; at_s?: number; where_at?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; log: Json; entries: Json[]; at?: Json } | { ok: false; code: string; message: string }>;
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
+  /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
+  solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** TV3: every ship in a system at a date, each placed from its flight log (record ships, and logs held with `holdFlights`). Writes nothing. */
+  shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
+  /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
+  flightTrack?(ask: { construct: string; at_s: number; from_s?: number; to_s?: number; all?: boolean; points?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; track: import("./ships.ts").Track } | { ok: false; code: string; message: string }>;
+  /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
+  holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
   /** One galaxy grown from the universe's seed (U6, kernel `galaxy_chart`, G1 to G4). Read only; GM only. */
   galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
   /**
@@ -276,6 +285,14 @@ export interface ViewSession {
   homeGalaxy(): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
   /** "Make this home" (GZ12, kernel `set_home`): a catalogued halo's address, or null for the web's own choice. GM only. */
   setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
+  /** A system's star slot (GZ13, kernel `star_slot`). Read only; GM only. */
+  starSlot(system: string): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }>;
+  /** "Move it" (GZ13, kernel `set_star_slot`): another drawn star as the system's slot, or null to look again as at adoption. GM only. */
+  setStarSlot(system: string, star: string | null): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }>;
+  /** What a system's slot has lived through (GZ13, kernel `site_history`). Read only; GM only. */
+  siteHistory(system: string, window?: { from_myr?: number; to_myr?: number }): Promise<{ ok: true; history: import("./galaxy.ts").SiteHistory } | { ok: false; code: string; message: string }>;
+  /** The whole chain of places from the cosmic web down to a system, a body or a site (GZ2, kernel `place_chain`). Read only; GM only. */
+  placeChain(address: string, at?: { at_s?: number; lat_deg?: number; lon_deg?: number }): Promise<{ ok: true; chain: import("./galaxy.ts").PlaceChain } | { ok: false; code: string; message: string }>;
   /** One halo cell's galaxies (V9 cluster map, kernel `halo_cell`, G2). Read only; GM only. */
   haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }>;
   /** One 10 pc star cell of the campaign's galaxy (kernel `star_cell`, Y7a). Read only; GM only. */
@@ -330,7 +347,7 @@ export interface ViewSession {
   surfaceFrames(ask: { fixture?: string; system?: string; body?: string; at_s?: number; detail?: "orbit" | "survey"; frames_max?: number }): Promise<{ ok: true; frames: Json; label: string; source: string } | { ok: false; code: string; message: string }>;
   /** The kernel `weather` op: a fixture `world`, or a `body` of an adopted `system` at `at_s`; `want` picks climate, systems, field (a cube-sphere `tile`), report, column or sound, at `day` (days since the campaign epoch). */
   /** Y2: the stars seen from a place at a time down to a limiting magnitude (kernel `sky_from_here`); read only. */
-  skyFromHere(ask: SkyAsk & { cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
+  skyFromHere(ask: SkyAsk & { cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }>;
   /** Y3: the light of every star the sky draw leaves out, as a HEALPix map per band (kernel `sky_glow`); read only. */
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
@@ -925,6 +942,28 @@ export class Session implements ViewSession {
     return r.type === "flight_log_is" ? { ok: true, log: r.log as Json, entries: (r.entries as Json[]) ?? [], ...(r.at !== undefined ? { at: r.at as Json } : {}) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async solveFlight(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "solve_flight", ...ask } as Json);
+    return r.type === "flight_solved" ? { ok: true, pieces: (r.pieces as Json[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {
+    // A player seat reads as its own audience; only the game master sees every ship.
+    const audience = this.seat.authority === "gm" ? ask.audience : this.seat.audience;
+    const r = await this.#call({ op: "ships_at", ...ask, at_s: Math.round(ask.at_s), ...(audience ? { audience } : {}) } as Json);
+    return r.type === "ships_are" ? { ok: true, ships: shipsFrom(r as unknown as Json) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async flightTrack(ask: { construct: string; at_s: number; from_s?: number; to_s?: number; all?: boolean; points?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; track: import("./ships.ts").Track } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "flight_track", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    return r.type === "flight_track_is" ? { ok: true, track: r.track as unknown as import("./ships.ts").Track } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async holdFlights(ask: { source: string; system?: string; logs: Json[]; public?: boolean }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "hold_flights", ...ask } as Json);
+    return r.type === "flights_held" ? { ok: true, held: Number(r.held ?? 0), skipped: (r.skipped as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }> {
     if (ask.system !== undefined && this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master judges a ship against a system's full record" };
     const r = await this.#call({ op: "ship_at_world", ...ask });
@@ -980,7 +1019,7 @@ export class Session implements ViewSession {
     return { ok: true, frames: f.frames, label: f.label, source: f.source };
   }
 
-  async skyFromHere(ask: SkyAsk & { cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
+  async skyFromHere(ask: SkyAsk & { cone?: { l_deg: number; b_deg: number; half_angle_deg: number }; max_stars?: number; galaxies?: boolean; stars?: boolean; satellite_paths?: boolean; galaxy_light?: boolean; min_halo_msun?: number; galaxy_reach_mpc?: number }): Promise<{ ok: true; sky: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "sky_from_here", ...ask } as Json);
     return r.type === "sky" ? { ok: true, sky: (r as unknown as { sky: Json }).sky } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -1092,6 +1131,30 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master chooses the universe's home" };
     const r = await this.#call(halo ? { op: "set_home", halo } : { op: "set_home" });
     return r.type === "home_set" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async starSlot(system: string): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a system's place in the galaxy is worked out on the game master's machine" };
+    const r = await this.#call({ op: "star_slot", system });
+    return r.type === "star_slot" ? { ok: true, slot: (r as unknown as { slot: import("./galaxy.ts").StarSlot }).slot } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setStarSlot(system: string, star: string | null): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master moves a system" };
+    const r = await this.#call(star ? { op: "set_star_slot", system, star } : { op: "set_star_slot", system });
+    return r.type === "star_slot_set" ? { ok: true, slot: (r as unknown as { slot: import("./galaxy.ts").StarSlot }).slot } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async siteHistory(system: string, window?: { from_myr?: number; to_myr?: number }): Promise<{ ok: true; history: import("./galaxy.ts").SiteHistory } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a system's history is worked out on the game master's machine" };
+    const r = await this.#call({ op: "site_history", system, ...(window ?? {}) });
+    return r.type === "site_history" ? { ok: true, history: (r as unknown as { history: import("./galaxy.ts").SiteHistory }).history } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async placeChain(address: string, at?: { at_s?: number; lat_deg?: number; lon_deg?: number }): Promise<{ ok: true; chain: import("./galaxy.ts").PlaceChain } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the chain of places is worked out on the game master's machine" };
+    const r = await this.#call({ op: "place_chain", address, ...(at ?? {}) });
+    return r.type === "place_chain" ? { ok: true, chain: (r as unknown as { chain: import("./galaxy.ts").PlaceChain }).chain } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async haloCell(ask: import("./galaxy.ts").HaloCellAsk): Promise<{ ok: true; cell: import("./galaxy.ts").HaloCell } | { ok: false; code: string; message: string }> {

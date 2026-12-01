@@ -10,6 +10,7 @@ not reach into App; App does not lay out a section's insides.
 | `nav/` | The place line (`PlaceLine.svelte`: name, steps, the picker and going down), the instrument rail (`Rail.svelte`), the object menu | Build object selector and menus |
 | `chart/` | The stage (`Stage.svelte`: the view in front, view controls, tools, notes, the card), the system chart and body cards | Make the SSE4 test drive work end to end (chart room) |
 | `run/` | The table on the status line (`TableStatus.svelte`: on-air chip off the Run desk, Send this view, players' link); the Switchboard, Playbook, Bookmarks and the role card (`RoleCard.svelte`, PB7, which replaced the Seats dialog); the players' page (`Players.svelte`, `players.ts`, `share.svelte.ts`) is theirs too | Build Run desk and players' side |
+| `guide/` | Guided walks (`Walk.svelte`: the caption beside a control, the inked pointer, Your turn, Next, Back and Leave; `find.ts`: a step's control on the page). Self-contained: it reads the page and a `GuideSeen` from App and changes nothing itself | Build guided walks for the front page |
 | (App and the rest) | Shared shell: bar, desks, lenses, depth, More, the ruler footer, dialogs, the campaign file | Ask in the project before changing; one small PR at a time |
 
 Editing (Build desk tools beyond the stage's) gets its own folder and builder once "Design planet and star editing"

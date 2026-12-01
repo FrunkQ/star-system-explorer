@@ -32,6 +32,12 @@ pub(crate) struct Ask<'a> {
     pub stars: bool,
     /// GZ6: home's satellites' paths since infall (Galaxies nearby's Play).
     pub satellite_paths: bool,
+    /// GZ15b: the galaxies' light (see `GalaxyAsk::light`).
+    pub galaxy_light: bool,
+    /// GZ15b: the lightest halo whose galaxy is listed.
+    pub min_halo_msun: f64,
+    /// GZ15b: how far out to list galaxies (Mpc).
+    pub galaxy_reach_mpc: Option<f64>,
 }
 
 fn unit(v: [f64; 3]) -> [f64; 3] {
@@ -327,6 +333,9 @@ pub(crate) fn sky_from_here(
                 bands: &bands,
                 t_myr: t,
                 paths: ask.satellite_paths,
+                light: ask.galaxy_light,
+                min_halo_msun: ask.min_halo_msun,
+                reach_mpc: ask.galaxy_reach_mpc,
             },
         )?;
         (g.into_iter().map(|g| g.1).collect::<Vec<_>>(), w)

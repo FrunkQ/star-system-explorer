@@ -16,6 +16,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+#[cfg(test)]
+mod budget_tests;
+mod budgets;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -39,6 +42,8 @@ mod fields;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod flying_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
@@ -48,6 +53,12 @@ mod frames;
 mod from_star_tests;
 mod galaxies;
 mod glow;
+#[cfg(test)]
+mod gz15_tests;
+#[cfg(test)]
+mod gz15b_tests;
+#[cfg(test)]
+mod gz15c_tests;
 #[cfg(test)]
 mod home_tests;
 #[cfg(test)]
@@ -76,7 +87,12 @@ mod pace;
 #[cfg(test)]
 mod pace_tests;
 #[cfg(test)]
+mod pair_flow_tests;
+#[cfg(test)]
 mod physics_tests;
+mod place_chain;
+#[cfg(test)]
+mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
 pub mod protocol;
@@ -86,6 +102,9 @@ mod reference;
 mod scenario;
 mod sea;
 mod sky;
+mod slot;
+#[cfg(test)]
+mod slot_tests;
 mod small;
 #[cfg(test)]
 mod small_tests;
@@ -115,6 +134,8 @@ mod tech_tests;
 mod territory;
 #[cfg(test)]
 mod territory_tests;
+#[cfg(test)]
+mod tf3_tests;
 mod tree;
 mod trust;
 #[cfg(test)]
@@ -162,6 +183,10 @@ struct Universe {
     /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
     /// reuse before computing. A cache only; dropped with the universe.
     orbits: adopt::OrbitCache,
+    /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
+    /// pack's recorded flights), and every log solved once per system. A
+    /// cache only; dropped with the universe; never hashed.
+    flights: flights::Drawn,
 }
 
 /// Event kind for a pack stack change in an open universe.
@@ -1707,6 +1732,7 @@ impl Kernel {
                     r_now_kpc: place("system.galactic_r_kpc"),
                     phi_now_deg: place("system.galactic_phi_deg"),
                     keep_feh: keep.then_some(feh_before),
+                    slot: slot::slot_of(&all, a).and_then(|(s, _)| slot::pinned(&all, &s)),
                 },
             )?)
         };
@@ -2254,6 +2280,632 @@ impl Kernel {
                 .state_at(UniverseTime::seconds(i64::MAX))
                 .hash()
                 .hex(),
+        })
+    }
+
+    /// GZ13: give systems their star slots. `chosen` is the GM's star for
+    /// one system ("Move it"); with none, each system with no slot yet is
+    /// given one as at adoption. With `pending` (an adoption event not yet
+    /// appended), the systems are read with its facts and their slots are
+    /// written into it, so an adoption stays one event; otherwise each slot
+    /// is written as its own events. Returns each slot (short form) and the
+    /// events written. A system no slot can be found for is answered with
+    /// `star: null` and why, never refused.
+    fn place_systems(
+        &mut self,
+        systems: &[Address],
+        chosen: Option<&str>,
+        again: bool,
+        mut pending: Option<&mut Vec<Event>>,
+    ) -> Result<(Vec<serde_json::Value>, Vec<String>), Response> {
+        let u = self.universe()?;
+        let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let mut state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        for e in pending.iter().flat_map(|v| v.iter()) {
+            for (a, f) in &e.body.payload.set {
+                state
+                    .facts
+                    .entry(a.clone())
+                    .or_default()
+                    .extend(f.iter().map(|(k, v)| (k.clone(), v.clone())));
+            }
+        }
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        let chosen: Option<Address> = match chosen {
+            Some(c) => Some(in_universe(&root, c)?),
+            None => None,
+        };
+        struct Plan {
+            system: Address,
+            old: Option<Address>,
+            drawn: sse_cosmos::stars::StarSystem,
+            laid: sse_cosmos::stars::StarSystem,
+            over: Vec<String>,
+            by: String,
+            fits: bool,
+            why: Vec<String>,
+            distance_pc: f64,
+        }
+        let mut pins = cosmos::star_pins(&state)?;
+        let mut out = vec![];
+        let plans: Vec<Result<Plan, (Address, String)>> = cosmos::with_world(
+            &seed,
+            &root,
+            home.as_deref(),
+            None,
+            |st, w, now_myr| {
+                let t = now_myr + elapsed_myr;
+                let mut plans = vec![];
+                for sys in systems {
+                    let old = slot::slot_of(&state, sys);
+                    if chosen.is_none() && !again && old.is_some() {
+                        continue;
+                    }
+                    if old.as_ref().is_some_and(|(_, by)| by == "drawn") {
+                        return Err(err(
+                            "grown_from_star",
+                            format!("{sys} was grown from its star: its slot is its own address"),
+                        ));
+                    }
+                    let old = old.map(|(a, _)| a);
+                    if again {
+                        // Looking again: its own star is free to be found.
+                        pins.retain(|p| Some(&p.address) != old.as_ref());
+                    }
+                    let a = slot::authored(&state, sys);
+                    let found = match &chosen {
+                        Some(c) => {
+                            let d = st
+                                .draw_one(c)
+                                .map_err(|e| err("bad_address", e))?
+                                .ok_or_else(|| err("not_found", format!("no star drawn at {c}")))?;
+                            if old.as_ref() != Some(c) && pins.iter().any(|p| p.address == *c) {
+                                return Err(err(
+                                    "taken",
+                                    format!("{c} is already pinned: a looked-at star or another system's slot"),
+                                ));
+                            }
+                            let xyz = st.at(&d, t).xyz_pc;
+                            let sun = sse_cosmos::slot::suns_place(st, t);
+                            let dd = [xyz[0] - sun[0], xyz[1] - sun[1], xyz[2] - sun[2]];
+                            Ok(sse_cosmos::slot::Found {
+                                star: d,
+                                fits: true,
+                                by: "gm".into(),
+                                cells_read: 1,
+                                distance_pc: sse_core::math::sqrt(
+                                    dd[0] * dd[0] + dd[1] * dd[1] + dd[2] * dd[2],
+                                ),
+                                start_cell: st.cell_at(xyz, t),
+                                why: vec!["the GM's choice".into()],
+                            })
+                        }
+                        None => sse_cosmos::slot::find(
+                            st,
+                            t,
+                            slot::map_pc(&state, &root, sys),
+                            &pins,
+                            &a.wanted,
+                            &w.cp.slot,
+                        ),
+                    };
+                    match found {
+                        Ok(f) => {
+                            let (laid, over) = slot::lay_over(&f.star, &a, t / 1000.0);
+                            pins.retain(|p| Some(&p.address) != old.as_ref());
+                            pins.push(laid.clone());
+                            plans.push(Ok(Plan {
+                                system: sys.clone(),
+                                old,
+                                drawn: f.star,
+                                laid,
+                                over,
+                                by: f.by,
+                                fits: f.fits,
+                                why: f.why,
+                                distance_pc: f.distance_pc,
+                            }));
+                        }
+                        Err(e) => plans.push(Err((sys.clone(), e))),
+                    }
+                }
+                Ok(plans)
+            },
+        )?;
+        let mut ids = vec![];
+        let publisher = || Publisher::new("sse.base-cosmology", "slot", "1");
+        for p in plans {
+            let p = match p {
+                Ok(p) => p,
+                Err((sys, why)) => {
+                    out.push(
+                        serde_json::json!({"system": sys.to_string(), "star": null, "why": [why]}),
+                    );
+                    continue;
+                }
+            };
+            let u = self.universe()?;
+            // Each event is stamped when it is made, so each is appended
+            // before the next is made; into a pending adoption, the facts
+            // join its own.
+            let mut put = |a: &Address,
+                           f: BTreeMap<String, Value>,
+                           ev: Evidence,
+                           kind: &str|
+             -> Result<(), Response> {
+                if let Some(e) = pending.as_deref_mut().and_then(|v| v.last_mut()) {
+                    e.body.payload.set.entry(a.clone()).or_default().extend(f);
+                    if !e.body.subject.contains(a) {
+                        e.body.subject.push(a.clone());
+                    }
+                    return Ok(());
+                }
+                let e = clock::timeless_set(&u.chronicle, a, f, ev, vec![], kind, publisher())
+                    .map_err(|e| err("bad_event", e))?;
+                ids.push(
+                    u.chronicle
+                        .append(e)
+                        .map_err(|e| err("chronicle", format!("{e}")))?
+                        .hex(),
+                );
+                Ok(())
+            };
+            if let Some(old) = p.old.as_ref().filter(|o| **o != p.laid.address) {
+                put(
+                    old,
+                    slot::unpin_facts(),
+                    Evidence::Authored,
+                    cosmos::STAR_PIN_KIND,
+                )?;
+            }
+            put(
+                &p.laid.address,
+                slot::pin_facts(&p.laid, &p.drawn, &p.system, &p.over),
+                Evidence::Authored,
+                cosmos::STAR_PIN_KIND,
+            )?;
+            let mut f = BTreeMap::new();
+            f.insert(
+                slot::STAR_SLOT.to_string(),
+                Value::Text(p.laid.address.to_string()),
+            );
+            f.insert(slot::STAR_SLOT_BY.to_string(), Value::Text(p.by.clone()));
+            f.insert(slot::STAR_SLOT_FITS.to_string(), Value::Bool(p.fits));
+            put(
+                &p.system,
+                f,
+                if p.by == "gm" {
+                    Evidence::Authored
+                } else {
+                    Evidence::Resolved
+                },
+                slot::SLOT_KIND,
+            )?;
+            out.push(serde_json::json!({
+                "system": p.system.to_string(),
+                "star": p.laid.address.to_string(),
+                "by": p.by,
+                "fits": p.fits,
+                "distance_pc": p.distance_pc,
+                "authored_over": p.over,
+                "why": p.why,
+            }));
+        }
+        if let Some(e) = pending.and_then(|v| v.last_mut()) {
+            *e = Event::new(e.body.clone()).map_err(|x| err("bad_event", format!("{x:?}")))?;
+        }
+        Ok((out, ids))
+    }
+
+    /// `star_slot` (GZ13): a system's slot, where it is now and what of it
+    /// is authored, with advice where the authored star is unusual there.
+    fn star_slot(&mut self, system: &str) -> Result<serde_json::Value, Response> {
+        let u = self.universe()?;
+        let sys = in_universe(&u.root, system)?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        if !state.facts.contains_key(&sys) {
+            return Err(err(
+                "not_found",
+                format!("{sys} is not a system of this universe"),
+            ));
+        }
+        let Some((star, by)) = slot::slot_of(&state, &sys) else {
+            return Ok(serde_json::json!({
+                "system": sys.to_string(),
+                "star": null,
+                "why": ["no star slot yet: an authored or imported system is given one when it is adopted"],
+            }));
+        };
+        let pin = slot::pinned(&state, &star).ok_or_else(|| {
+            err(
+                "bad_record",
+                format!("{star}: the slot's star is not pinned"),
+            )
+        })?;
+        let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        let (place, now_gyr) =
+            cosmos::with_stars(&seed, &root, home.as_deref(), None, |st, now_myr| {
+                let t = now_myr + elapsed_myr;
+                let xyz = st.at(&pin, t).xyz_pc;
+                let in_home = star.to_string().starts_with(&format!("{}/", st.galaxy));
+                Ok((
+                    serde_json::json!({
+                        "galaxy": st.galaxy.to_string(),
+                        "in_home": in_home,
+                        "cell": st.cell_at(xyz, t),
+                        "xyz_pc": xyz,
+                    }),
+                    t / 1000.0,
+                ))
+            })?;
+        let (r, phi) = slot::polar(
+            serde_json::from_value::<[f64; 3]>(place["xyz_pc"].clone()).expect("three numbers"),
+        );
+        let origin = cosmos::reconstruct_origin(
+            &seed,
+            &root,
+            home.as_deref(),
+            cosmos::OriginAt {
+                age_gyr: now_gyr - pin.birth_gyr,
+                elapsed_gyr: elapsed_myr / 1000.0,
+                r_now_kpc: Some(r),
+                phi_now_deg: Some(phi),
+                keep_feh: Some(pin.feh),
+                slot: None,
+            },
+        )?;
+        let drawn: Option<serde_json::Value> = match state.get(&star, slot::DRAWN) {
+            Some(Value::Text(t)) => serde_json::from_str(t).ok(),
+            _ => None,
+        };
+        let over: Vec<String> = match state.get(&star, slot::AUTHORED_OVER) {
+            Some(Value::Array(a)) => a
+                .iter()
+                .filter_map(|v| match v {
+                    Value::Text(t) => Some(t.clone()),
+                    _ => None,
+                })
+                .collect(),
+            _ => vec![],
+        };
+        let fits = match state.get(&sys, slot::STAR_SLOT_FITS) {
+            Some(Value::Bool(b)) => *b,
+            _ => true,
+        };
+        let advice = origin
+            .unusual
+            .clone()
+            .or_else(|| origin.impossible.clone())
+            .map(|w| format!("unusual for its birthplace: {w}"));
+        Ok(serde_json::json!({
+            "system": sys.to_string(),
+            "star": star.to_string(),
+            "by": by,
+            "fits": fits,
+            "galaxy": place["galaxy"],
+            "in_home": place["in_home"],
+            "cell": place["cell"],
+            "xyz_pc": place["xyz_pc"],
+            "r_kpc": r,
+            "phi_deg": phi,
+            "authored_over": over,
+            "drawn": drawn,
+            "origin": {
+                "feh_gas": origin.feh_gas,
+                "feh": origin.feh,
+                "birth_r_kpc": origin.birth_r_kpc,
+                "unusual": origin.unusual,
+                "impossible": origin.impossible,
+            },
+            "advice": advice,
+            "model": [
+                "slot: a drawn star of the home galaxy, by the system's V3 map position from the Sun's place, else the nearest drawn star to the Sun's place within the pack's tolerances of the system's own star (mass, age, companions); the authored star is laid over it and pinned, so it claims its share of the cell (grand zoom design 6.3 point 2, fudge register F37c)",
+                "advice: the reconstructed-origin check at the slot's place with the star's [Fe/H] kept; advice only, never a refusal",
+            ],
+        }))
+    }
+
+    /// `site_history` (GZ13 with GZ0's finding): the event layer along the
+    /// slot star's own path.
+    fn site_history(
+        &mut self,
+        system: &str,
+        from_myr: Option<f64>,
+        to_myr: Option<f64>,
+    ) -> Result<serde_json::Value, Response> {
+        let u = self.universe()?;
+        let sys = in_universe(&u.root, system)?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let (star, _) = slot::slot_of(&state, &sys).ok_or_else(|| {
+            err(
+                "no_slot",
+                format!("{sys} has no star slot: it is given one when it is adopted"),
+            )
+        })?;
+        let pin = slot::pinned(&state, &star).ok_or_else(|| {
+            err(
+                "bad_record",
+                format!("{star}: the slot's star is not pinned"),
+            )
+        })?;
+        let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        cosmos::with_world(&seed, &root, home.as_deref(), None, |st, w, now_myr| {
+            let now = now_myr + elapsed_myr;
+            let from = from_myr.unwrap_or(pin.birth_gyr * 1000.0).max(0.0);
+            let to = to_myr.unwrap_or(now);
+            if !(from.is_finite() && to.is_finite() && from < to) {
+                return Err(err("bad_request", "the window must run forwards"));
+            }
+            let ev = sse_cosmos::events::Events {
+                env: st.env,
+                halo: w.host,
+                edits: &[],
+                green: w.cp.green.clone(),
+                stars: st.params.clone(),
+                params: w.cp.events.clone(),
+                seed,
+            };
+            let site = sse_cosmos::events::EventSite {
+                address: star.clone(),
+                path: sse_cosmos::events::SitePath::Orbit(pin.orbit.clone()),
+            };
+            let x = ev
+                .exposure(&site, from, to)
+                .map_err(|e| err("bad_request", e))?;
+            let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+            for h in &x.hits {
+                *counts.entry(adopt::json_name(&h.kind)).or_insert(0) += 1;
+            }
+            Ok(serde_json::json!({
+                "system": sys.to_string(),
+                "star": star.to_string(),
+                "from_myr": from,
+                "to_myr": to,
+                "now_myr": now,
+                "counts": counts,
+                "harmful": x.hits.iter().filter(|h| h.harmful).count(),
+                "showers": x.hits.iter().filter(|h| h.shower).count(),
+                "hits": x.hits,
+                "model": [
+                    "G6's event layer on the slot star's own orbit: supernovae, kilonovae and gamma-ray bursts from every cell the path comes within reach of, per time bin, from the galaxy's rates there; nucleus episodes, mergers and starbursts of the galaxy; close passes and spiral-arm crossings (sse-cosmos events.rs)",
+                ],
+            }))
+        })
+    }
+
+    /// `read_galaxy_events` (TF2): the nested event draw over a window and region
+    /// of the home galaxy, each burst checked against the charted worlds.
+    fn read_galaxy_events(
+        &mut self,
+        from_myr: f64,
+        to_myr: f64,
+        centre_pc: Option<[f64; 3]>,
+        radius_pc: Option<f64>,
+        limit: Option<u64>,
+        kinds: Option<Vec<String>>,
+    ) -> Result<serde_json::Value, Response> {
+        use sse_cosmos::event_tree::Span4;
+        use sse_cosmos::events::{Kind, SitePath, C_PC_MYR};
+        if !(from_myr.is_finite() && to_myr.is_finite() && from_myr < to_myr && from_myr >= 0.0) {
+            return Err(err(
+                "bad_request",
+                "the window must run forwards from the origin",
+            ));
+        }
+        let limit = limit.unwrap_or(20_000).min(200_000);
+        const KINDS: [&str; 4] = ["core_collapse", "type_ia", "kilonova", "gamma_ray_burst"];
+        let kinds = kinds.unwrap_or_else(|| KINDS.iter().map(|k| k.to_string()).collect());
+        if let Some(k) = kinds.iter().find(|k| !KINDS.contains(&k.as_str())) {
+            return Err(err(
+                "bad_request",
+                format!("unknown event kind {k}; kinds are {KINDS:?}"),
+            ));
+        }
+        let want = |k: &str| kinds.iter().any(|x| x == k);
+        let supernovae = want("core_collapse") || want("type_ia") || want("kilonova");
+        // A neutron-star merger is named by what is seen: a kilonova.
+        let name = |k: &Kind| match k {
+            Kind::NeutronStarMerger => "kilonova".to_string(),
+            k => adopt::json_name(k),
+        };
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        // Charted worlds: every star the campaign holds whole (slot stars and
+        // promoted stars), named by the system that holds it where there is one.
+        let mut charted = vec![];
+        for (addr, facts) in &state.facts {
+            if !matches!(facts.get(cosmos::STAR_DESCRIPTION), Some(Value::Text(_))) {
+                continue;
+            }
+            if let Some(pin) = slot::pinned(&state, addr) {
+                let system = match facts.get(slot::SLOT_OF) {
+                    Some(Value::Text(s)) => s.clone(),
+                    _ => addr.to_string(),
+                };
+                charted.push((system, addr.to_string(), pin.orbit.clone()));
+            }
+        }
+        let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        cosmos::with_world(&seed, &root, home.as_deref(), None, |st, w, now_myr| {
+            // The space weights depend on the galaxy and the settings alone.
+            let key = serde_json::to_string(&(
+                format!("{seed:?}"),
+                root.to_string(),
+                &home,
+                &w.cp.events,
+                &w.cp.envelope,
+            ))
+            .unwrap_or_default();
+            let ev = sse_cosmos::events::Events {
+                env: st.env,
+                halo: w.host,
+                edits: &[],
+                green: w.cp.green.clone(),
+                stars: st.params.clone(),
+                params: w.cp.events.clone(),
+                seed,
+            };
+            let p = &ev.params;
+            let mid = 0.5 * (from_myr + to_myr);
+            let (blo, bhi) = ev.tree_box();
+            let (lo, hi, sphere) = match (centre_pc, radius_pc) {
+                (Some(c), Some(r)) if r > 0.0 && r.is_finite() => {
+                    let g = ev.to_grid(c, mid);
+                    (
+                        [g[0] - r, g[1] - r, g[2] - r],
+                        [g[0] + r, g[1] + r, g[2] + r],
+                        Some((g, r)),
+                    )
+                }
+                (None, None) => (blo, bhi, None),
+                _ => {
+                    return Err(err(
+                        "bad_request",
+                        "give both centre_pc and radius_pc (a positive radius), or neither",
+                    ))
+                }
+            };
+            let mut expected = ev.tree_expected(lo, hi, from_myr, to_myr);
+            for (i, k) in ["core_collapse", "type_ia", "kilonova"].iter().enumerate() {
+                if !want(k) {
+                    expected[i] = 0.0;
+                }
+            }
+            let total = expected[0] + expected[1] + expected[2];
+            let per_myr = |x: f64| x / (to_myr - from_myr);
+            let region = match sphere {
+                Some((g, r)) => serde_json::json!({ "centre_grid_pc": g, "radius_pc": r }),
+                None => serde_json::json!({ "box_grid_pc": [blo, bhi] }),
+            };
+            let mut out = serde_json::json!({
+                "from_myr": from_myr,
+                "to_myr": to_myr,
+                "now_myr": now_myr + elapsed_myr,
+                "region": region,
+                "expected": {
+                    "core_collapse": expected[0],
+                    "type_ia": expected[1],
+                    "kilonova": expected[2],
+                },
+                "rate_per_myr": {
+                    "core_collapse": per_myr(expected[0]),
+                    "type_ia": per_myr(expected[1]),
+                    "kilonova": per_myr(expected[2]),
+                },
+                "kinds": kinds,
+                "charted": charted.len(),
+                "model": [
+                    "TF2's nested draw (sse-cosmos event_tree.rs): one keyed count per 100 Myr of the disc's expected supernovae and kilonovae, split by time and by space in proportion to the rings' rates, the arm and the texture; the same events a system's site history reads",
+                    "gamma-ray bursts from G6's 1 kpc columns, every burst drawn with a jet axis from its own key; one is a burst to a charted world only inside one of its two jets (TF1), otherwise it shows as the core-collapse supernova it is",
+                ],
+            });
+            if total > limit as f64 {
+                out["too_many"] = serde_json::json!(true);
+                out["events"] = serde_json::json!([]);
+                return Ok(out);
+            }
+            out["too_many"] = serde_json::json!(false);
+            let ask = Span4 {
+                lo: [lo[0], lo[1], lo[2], from_myr],
+                hi: [hi[0], hi[1], hi[2], to_myr],
+            };
+            let inside = |x: [f64; 3]| match sphere {
+                Some((g, r)) => {
+                    let d = [x[0] - g[0], x[1] - g[1], x[2] - g[2]];
+                    d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= r * r
+                }
+                None => true,
+            };
+            let mut found = vec![];
+            if supernovae {
+                cosmos::with_event_memo(&key, |memo| -> Result<(), Response> {
+                    let r0 = sse_core::math::floor(from_myr / p.tree_root_myr) as i64;
+                    let r1 = sse_core::math::ceil(to_myr / p.tree_root_myr) as i64;
+                    for r in r0..r1 {
+                        found.extend(
+                            ev.tree_events_kept(r, &[ask], memo)
+                                .map_err(|e| err("bad_request", e))?,
+                        );
+                    }
+                    Ok(())
+                })?;
+            }
+            // Bursts: every column the region covers, every bin the window touches.
+            let c = p.grb_cell_pc;
+            let g0 = sse_core::math::floor(from_myr / p.grb_bin_myr) as i64;
+            let g1 = sse_core::math::floor(to_myr / p.grb_bin_myr) as i64;
+            let cols = |k: usize| {
+                sse_core::math::floor(lo[k] / c) as i64..=sse_core::math::floor(hi[k] / c) as i64
+            };
+            for bin in (g0..=g1).filter(|_| want("gamma_ray_burst")) {
+                for i in cols(0) {
+                    for j in cols(1) {
+                        for b in ev
+                            .column_events([i, j], bin)
+                            .map_err(|e| err("bad_request", e))?
+                        {
+                            if ask.holds(b.grid_pc, b.t_myr) {
+                                found.push(b);
+                            }
+                        }
+                    }
+                }
+            }
+            found.retain(|x| inside(x.grid_pc) && want(&name(&x.kind)));
+            found.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
+            let reach = ev.env.params.grb_kpc * 1000.0;
+            let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+            let events: Vec<serde_json::Value> = found
+                .iter()
+                .map(|x| {
+                    let mut toward = vec![];
+                    if x.jet_axis.is_some() {
+                        for (system, star, orbit) in &charted {
+                            let s = ev.site_at(&SitePath::Orbit(orbit.clone()), x.t_myr);
+                            if x.aimed_at(p, s) {
+                                let v = [
+                                    s[0] - x.grid_pc[0],
+                                    s[1] - x.grid_pc[1],
+                                    s[2] - x.grid_pc[2],
+                                ];
+                                let d =
+                                    sse_core::math::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                                toward.push(serde_json::json!({
+                                    "system": system,
+                                    "star": star,
+                                    "distance_pc": d,
+                                    "arrives_myr": x.t_myr + d / C_PC_MYR,
+                                    "harmful": d <= reach,
+                                }));
+                            }
+                        }
+                    }
+                    let shows_as = match x.kind {
+                        Kind::GammaRayBurst if toward.is_empty() => "core_collapse".to_string(),
+                        k => name(&k),
+                    };
+                    *counts.entry(shows_as.clone()).or_insert(0) += 1;
+                    let mut e = serde_json::json!({
+                        "kind": name(&x.kind),
+                        "id": x.id,
+                        "t_myr": x.t_myr,
+                        "grid_pc": x.grid_pc,
+                        "galactic_pc": ev.from_grid(x.grid_pc, x.t_myr),
+                        "shows_as": shows_as,
+                    });
+                    if let Some(a) = x.jet_axis {
+                        e["jet_axis"] = serde_json::json!(a);
+                        e["toward"] = serde_json::json!(toward);
+                    }
+                    e
+                })
+                .collect();
+            out["counts"] = serde_json::json!(counts);
+            out["events"] = serde_json::json!(events);
+            Ok(out)
         })
     }
 
@@ -3543,6 +4195,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
                     orbits: vec![],
+                    flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
                 self.universe = Some(u);
@@ -4155,6 +4808,50 @@ impl Kernel {
                 planets,
                 seed,
             } => systems::age_pair(node, to_myr, z, planets, seed, self.time.as_ref())?,
+            Request::ReadNovae {
+                node,
+                from_myr,
+                to_myr,
+                z,
+                seed,
+                limit,
+            } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
+            Request::ReadNeutronStar {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                seed,
+            } => systems::read_neutron_star(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                seed,
+                self.time.as_ref(),
+            )?,
+            Request::ReadWhiteDwarf {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+            } => systems::read_white_dwarf(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+                self.time.as_ref(),
+            )?,
+            Request::PairFlow {
+                node,
+                age_myr,
+                z,
+                seed,
+            } => systems::pair_flow(node, age_myr, z, seed, self.time.as_ref())?,
             Request::ReadScattering { items } => systems::read_scattering(items)?,
             Request::ReadShadowLight { items } => {
                 systems::read_shadow_light(items, &self.observe.reference)?
@@ -4496,8 +5193,24 @@ impl Kernel {
                     occurred_at_s,
                     grown_from.as_deref(),
                 )?;
+                let root = u.root.clone();
+                let mut adoption = a.events;
+                // GZ13: every adopted system not grown from a drawn star is
+                // given a star slot now, in the adoption's own event.
+                let place: Vec<Address> = a
+                    .systems
+                    .iter()
+                    .filter(|s| grown_from.as_deref() != Some(s.as_str()))
+                    .filter_map(|s| in_universe(&root, s).ok())
+                    .collect();
+                let (places, _) = if adoption.is_empty() {
+                    (vec![], vec![])
+                } else {
+                    self.place_systems(&place, None, false, Some(&mut adoption))?
+                };
+                let u = self.universe()?;
                 let mut events = vec![];
-                for e in a.events {
+                for e in adoption {
                     events.push(
                         u.chronicle
                             .append(e)
@@ -4508,10 +5221,12 @@ impl Kernel {
                 if let Some((sys, run)) = a.run {
                     u.runs.insert(sys, run);
                 }
+                let u = self.universe()?;
                 Response::Adopted {
                     events,
                     systems: a.systems,
                     facts: a.facts,
+                    places,
                     state_hash: u
                         .chronicle
                         .state_at(UniverseTime::seconds(i64::MAX))
@@ -5149,6 +5864,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record,
                     orbits: vec![],
+                    flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {
                     root: root.to_string(),
@@ -6888,6 +7604,31 @@ impl Kernel {
                     state_hash: latest_hash(&u.chronicle),
                 }
             }
+            Request::TransferPropellant {
+                from,
+                to,
+                t,
+                tank,
+                writer,
+                reason,
+                at_s,
+            } => {
+                let reg = self.observe.record.clone();
+                let u = self.universe()?;
+                let a = in_universe(&u.root, &from)?;
+                let b = in_universe(&u.root, &to)?;
+                budgets::transfer_propellant(
+                    u,
+                    &reg,
+                    &a,
+                    &b,
+                    t,
+                    tank.as_deref(),
+                    writer,
+                    reason,
+                    at_s,
+                )?
+            }
             Request::Sift {
                 sifters,
                 audience,
@@ -7157,8 +7898,15 @@ impl Kernel {
                 reason,
                 at_s,
             } => {
+                let reg = self.observe.record.clone();
                 let u = self.universe()?;
                 let root = u.root.clone();
+                let writer = writer.unwrap_or_else(|| "gm".into());
+                // CM5: a burn that names its tanks is checked before anything is written.
+                let draws = match in_universe(&root, &construct) {
+                    Ok(c) => budgets::check_burn(u, &reg, &c, event.as_ref(), &writer)?,
+                    Err(_) => None,
+                };
                 let (event_id, seeded, notes) = flights::write(
                     &mut u.record,
                     flights::Write {
@@ -7169,15 +7917,21 @@ impl Kernel {
                         name,
                         about,
                         withdraw,
-                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        writer: writer.clone(),
                         reason,
                         at_s,
                     },
                 )?;
+                let (drawn, burn_event) = match &draws {
+                    Some(d) => budgets::take_burn(u, &reg, d, &writer)?,
+                    None => (vec![], None),
+                };
                 Response::FlightLogged {
                     event_id,
                     seeded,
                     notes,
+                    drawn,
+                    burn_event,
                     record_hash: record_hash(u),
                 }
             }
@@ -7242,6 +7996,113 @@ impl Kernel {
                     log: serde_json::to_value(&log).expect("plain"),
                     entries: es.iter().map(flights::entry_json).collect(),
                     at,
+                }
+            }
+            Request::SolveFlight {
+                piece,
+                accel_g,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved { pieces, notes }
+            }
+            Request::FlightTrack {
+                construct,
+                at_s,
+                from_s,
+                to_s,
+                all,
+                points,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let track = flights::track(
+                    u,
+                    &construct,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    flights::TrackAsk {
+                        at_s,
+                        from_s,
+                        to_s,
+                        all: all.unwrap_or(false),
+                        points: points.unwrap_or(48),
+                    },
+                )?;
+                Response::FlightTrackIs { track }
+            }
+            Request::ShipsAt {
+                at_s,
+                audience,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                // What the audience's scene of the system shows (players see only constructs they have been shown).
+                let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
+                    (None | Some("gm"), _) => None,
+                    (Some(a), Some(sys)) => {
+                        match self.scene_op(a.into(), sys.into(), None, at_s, None)? {
+                            Response::Scene { scene, .. } => Some(
+                                scene["subjects"]
+                                    .as_array()
+                                    .map(|v| {
+                                        v.iter()
+                                            .filter_map(|x| {
+                                                x["address"].as_str().map(str::to_string)
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
+                            ),
+                            other => return Err(other),
+                        }
+                    }
+                    (Some(_), None) => Some(vec![]),
+                };
+                let u = self.universe()?;
+                let (ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    at_s,
+                    shown.as_deref(),
+                );
+                Response::ShipsAre {
+                    at_s,
+                    ships,
+                    elsewhere,
+                    gathered,
+                    held_elsewhere,
+                    notes,
+                }
+            }
+            Request::HoldFlights {
+                source,
+                system,
+                logs,
+                public,
+            } => {
+                let u = self.universe()?;
+                let (held, skipped) =
+                    u.flights
+                        .hold(&source, system.as_deref(), &logs, public.unwrap_or(true));
+                Response::FlightsHeld {
+                    source,
+                    held,
+                    skipped,
                 }
             }
             Request::OrbitStability {
@@ -7799,6 +8660,51 @@ impl Kernel {
                 Response::HomeGalaxy { home }
             }
             Request::SetHome { halo } => self.set_home(halo)?,
+            Request::StarSlot { system } => Response::StarSlot {
+                slot: self.star_slot(&system)?,
+            },
+            Request::SetStarSlot { system, star } => {
+                let a = in_universe(&self.universe()?.root, &system)?;
+                let again = star.is_none();
+                let (_, events) = self.place_systems(&[a], star.as_deref(), again, None)?;
+                let slot = self.star_slot(&system)?;
+                Response::StarSlotSet {
+                    slot,
+                    events,
+                    state_hash: self
+                        .universe()?
+                        .chronicle
+                        .state_at(UniverseTime::seconds(i64::MAX))
+                        .hash()
+                        .hex(),
+                }
+            }
+            Request::PlaceChain {
+                address,
+                at_s,
+                lat_deg,
+                lon_deg,
+            } => Response::PlaceChain {
+                chain: self.place_chain(&address, at_s, lat_deg, lon_deg)?,
+            },
+            Request::SiteHistory {
+                system,
+                from_myr,
+                to_myr,
+            } => Response::SiteHistory {
+                history: self.site_history(&system, from_myr, to_myr)?,
+            },
+            Request::ReadGalaxyEvents {
+                from_myr,
+                to_myr,
+                centre_pc,
+                radius_pc,
+                limit,
+                kinds,
+            } => Response::GalaxyEventsRead {
+                events: self
+                    .read_galaxy_events(from_myr, to_myr, centre_pc, radius_pc, limit, kinds)?,
+            },
             Request::HaloCell {
                 cell,
                 min_mass_msun,
@@ -7813,6 +8719,59 @@ impl Kernel {
                     limit: limit.unwrap_or(300) as usize,
                 })?;
                 Response::HaloCelled { cell }
+            }
+            Request::ReadCellEvents {
+                cell,
+                from_myr,
+                to_myr,
+                min_mass_msun,
+                galaxies,
+                limit,
+                kinds,
+            } => {
+                use sse_cosmos::events::Kind;
+                const KINDS: [(&str, Kind); 4] = [
+                    ("core_collapse", Kind::CoreCollapse),
+                    ("type_ia", Kind::TypeIa),
+                    ("kilonova", Kind::NeutronStarMerger),
+                    ("gamma_ray_burst", Kind::GammaRayBurst),
+                ];
+                let kinds = match kinds {
+                    None => KINDS.iter().map(|k| k.1).collect(),
+                    Some(ks) => {
+                        let mut out = vec![];
+                        for k in ks {
+                            match KINDS.iter().find(|x| x.0 == k) {
+                                Some(x) if !out.contains(&x.1) => out.push(x.1),
+                                Some(_) => {}
+                                None => {
+                                    return Err(err(
+                                        "bad_request",
+                                        format!(
+                                            "unknown event kind {k}; kinds are core_collapse, type_ia, kilonova, gamma_ray_burst"
+                                        ),
+                                    ))
+                                }
+                            }
+                        }
+                        out
+                    }
+                };
+                let u = self.universe()?;
+                let home = u.home();
+                let events = cosmos::cell_events(cosmos::CellEventsAsk {
+                    seed: &u.seed,
+                    root: &u.root,
+                    home: home.as_deref(),
+                    cell: cell.unwrap_or([0, 0, 0]),
+                    from_myr,
+                    to_myr,
+                    min_mass: min_mass_msun.unwrap_or(1.0e10),
+                    galaxies: galaxies.unwrap_or(300) as usize,
+                    limit: limit.unwrap_or(20_000).min(200_000),
+                    kinds,
+                })?;
+                Response::CellEventsRead { events }
             }
             Request::MatterBudget { cell } => {
                 let u = self.universe()?;
@@ -7842,6 +8801,9 @@ impl Kernel {
                 galaxies,
                 stars,
                 satellite_paths,
+                galaxy_light,
+                min_halo_msun,
+                galaxy_reach_mpc,
             } => {
                 let u = self.universe()?;
                 let pins =
@@ -7870,6 +8832,9 @@ impl Kernel {
                                 galaxies: galaxies.unwrap_or(true),
                                 stars: stars.unwrap_or(true),
                                 satellite_paths: satellite_paths.unwrap_or(false),
+                                galaxy_light: galaxy_light.unwrap_or(true),
+                                min_halo_msun: min_halo_msun.unwrap_or(0.0),
+                                galaxy_reach_mpc,
                             },
                         )
                     },

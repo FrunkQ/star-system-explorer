@@ -76,6 +76,9 @@ pub struct Conditions {
     /// `land_by_lat`. Empty: the pack's `coasts_per_band`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub coasts_by_lat: Vec<f64>,
+    /// SH1: bodies and rings that pass between the world and its star.
+    #[serde(default, skip_serializing_if = "crate::shade::Shade::is_empty")]
+    pub shade: crate::shade::Shade,
 }
 
 impl Conditions {
@@ -119,9 +122,10 @@ impl Conditions {
         self.pressure_bar * 1.0e5 / self.gravity_m_s2
     }
 
-    /// Sunlight absorbed, averaged over the sphere, W/m².
+    /// Sunlight absorbed, averaged over the sphere, W/m²: less what the
+    /// bodies and rings in the way take over the year (SH1).
     pub fn absorbed_w_m2(&self) -> f64 {
-        self.flux_w_m2 * (1.0 - self.albedo) / 4.0
+        self.flux_w_m2 * self.shade.kept_share() * (1.0 - self.albedo) / 4.0
     }
 
     /// Effective (emission) temperature from sunlight and internal heat, K.

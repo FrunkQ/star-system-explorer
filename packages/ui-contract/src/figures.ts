@@ -8,6 +8,7 @@
 import doc from "../generated/reference-constants.json" with { type: "json" };
 import table from "./figures-said.json" with { type: "json" };
 import type { Depth } from "./depth.ts";
+import { constant } from "./sheet.ts";
 
 // ---------------------------------------------------------------------------------------------------- the table
 
@@ -38,7 +39,17 @@ export interface Reading {
   id: string;
   family: string;
   rungs: Rung[];
+  /**
+   * A reading said through something else, whose rungs are units of another quantity (design 3C, "seen from"):
+   * "seen" a size as the angle it spans from its host, nearest to farthest ("29.4′ to 33.5′ from Earth");
+   * "host_sky" an orbit as the angle the host spans from it ("Sun 0.52° to 0.55° wide"); "host_radii" an orbit in
+   * the host's radii ("60.3 Earth radii"); "light" a distance as the time light takes over it ("8.3 light minutes").
+   * The first three need `About.host`; without it the reading is not offered.
+   */
+  through?: Through;
 }
+
+export type Through = "seen" | "host_sky" | "host_radii" | "light";
 
 interface KindRow {
   measures: string;
@@ -81,6 +92,27 @@ export const UNIT_FAMILIES: readonly { id: string; name: string }[] = T.families
 export interface About {
   class?: string;
   what?: string;
+  /** What the body orbits, for the readings said from there (`Reading.through`). Not part of the remembered choice. */
+  host?: HostView;
+}
+
+/**
+ * The body's host as the "seen from" readings need it: its name, its radius, and this body's orbit round it (semi-major
+ * axis and eccentricity, so the nearest and farthest distances are a(1 − e) and a(1 + e), centre to centre).
+ */
+export interface HostView {
+  name: string;
+  radius_m?: number;
+  a_m: number;
+  e: number;
+}
+
+/** Whether a reading can be said for this about: a "seen from" reading needs the host, and the host's radius for two. */
+function offered(r: Reading, about: About | undefined): boolean {
+  if (!r.through || r.through === "light") return true;
+  const h = about?.host;
+  if (!h || !(h.a_m > 0)) return false;
+  return r.through === "seen" || (h.radius_m ?? 0) > 0;
 }
 
 function kindRow(kind: FigureKind): KindRow {
@@ -103,6 +135,7 @@ function sayKey(k: KindRow, about: About | undefined): string {
 export function readingsFor(kind: FigureKind, about?: About): Reading[] {
   const k = kindRow(kind);
   return (k.say[sayKey(k, about)] ?? [])
+    .filter((r) => offered(r, about))
     .map((r) => ({ ...r, rungs: r.rungs.filter((g) => has(g.unit)) }))
     .filter((r) => r.rungs.length > 0);
 }
@@ -119,11 +152,24 @@ export function figureTable(): { kind: FigureKind; measures: string; keys: { key
       measures: k.measures,
       keys: Object.entries(k.say).map(([key, rs]) => ({
         key,
-        readings: rs.map((r) => ({ id: r.id, family: r.family, units: r.rungs.filter((g) => has(g.unit)).map((g) => (g.dms ? "° ′ ″" : (look(g.unit).symbol ?? ROWS.get(g.unit)!.symbol) || ROWS.get(g.unit)!.name)) })).filter((r) => r.units.length),
+        readings: rs
+          .map((r) => {
+            const units = r.rungs.filter((g) => has(g.unit)).map((g) => (g.dms ? "° ′ ″" : (look(g.unit).symbol ?? ROWS.get(g.unit)!.symbol) || ROWS.get(g.unit)!.name));
+            return { id: r.id, family: r.family, units: r.through && units.length ? [THROUGH_WORDS[r.through], ...(r.through === "host_radii" ? [] : units)] : units };
+          })
+          .filter((r) => r.units.length),
       })),
     };
   });
 }
+
+/** How Reference names a reading said through something else. */
+const THROUGH_WORDS: Record<Through, string> = {
+  seen: "as seen from its host:",
+  host_sky: "its host's width seen from here:",
+  host_radii: "its host's radii",
+  light: "light travel time:",
+};
 
 /** The reading after `current` in click order, round again at the end. */
 export function nextReading(kind: FigureKind, about: About | undefined, current: string): string {
@@ -224,14 +270,14 @@ const clean = (v: number): string => String(Number(v.toPrecision(12)));
  * a ratio): the caller then shows the scene's own text. `cls` is the body's scale class; `choices` the remembered
  * readings. A value someone set or a catalogue gave keeps its own figures (up to six); a computed one shows three.
  */
-export function sayFact(f: FactLike, cls: string, opts: SayOptions & { choices?: UnitChoices } = {}): (Said & { kind: FigureKind; about: About }) | null {
+export function sayFact(f: FactLike, cls: string, opts: SayOptions & { choices?: UnitChoices; host?: HostView } = {}): (Said & { kind: FigureKind; about: About }) | null {
   if (typeof f.value !== "number" || !Number.isFinite(f.value)) return null;
   const u = factUnit(f.unit);
   if (!u) return null;
-  const about = factAbout(f.field, cls);
+  const about = factAboutFrom(f.field, cls, opts.host);
   const si = f.value * u.factor + u.offset;
   const kept = (f.source === "authored" || f.source === "catalogued") && opts.depth !== "curious";
-  const { choices, ...rest } = opts;
+  const { choices, host: _host, ...rest } = opts;
   const said = say(si, u.kind, about, {
     ...rest,
     reading: opts.reading ?? chosenReading(choices, u.kind, about),
@@ -241,16 +287,31 @@ export function sayFact(f: FactLike, cls: string, opts: SayOptions & { choices?:
 }
 
 /**
+ * What a fact is about, with its host where a "seen from" reading applies: a size (seen from the host) and an orbit
+ * (the host seen from it). Only the semi-major axis swings between a(1 − e) and a(1 + e); a pericentre or apocentre
+ * is one distance, so its host is given no eccentricity.
+ */
+function factAboutFrom(field: string, cls: string, host: HostView | undefined): About {
+  const about = factAbout(field, cls);
+  if (!host || (about.what !== "size" && about.what !== "orbit")) return about;
+  return { ...about, host: about.what === "orbit" && !/^a_au$|semi_major/.test(field) ? { ...host, e: 0 } : host };
+}
+
+/**
  * Typed text for a fact read back in the fact's own unit (what an edit sends): any unit of its kind, words and
  * prefixes included ("412 thousand km" for an orbit held in AU). A bare number is taken in `shownUnit` (the unit on
  * screen), else the fact's.
  */
-export function readFact(f: FactLike, text: string, shownUnit?: string): { ok: true; value: number; sig: number } | { ok: false; why: string } | null {
+export function readFact(f: FactLike, text: string, shownUnit?: string, host?: HostView): { ok: true; value: number; sig: number; through?: boolean } | { ok: false; why: string } | null {
   const u = factUnit(f.unit);
   if (!u) return null;
-  const r = readFigure(text, u.kind, { unit: shownUnit ?? u.unit });
+  const about = factAboutFrom(f.field, "", host);
+  // A bare number is in the unit on screen, unless that is a "seen from" reading's angle, time or radii.
+  const same = !shownUnit || ROWS.get(shownUnit)?.measures === kindRow(u.kind).measures;
+  const plain = readFigure(text, u.kind, { unit: same ? (shownUnit ?? u.unit) : undefined });
+  const r = plain.ok ? plain : (readThrough(text, u.kind, about, same ? undefined : shownUnit) ?? plain);
   if (!r.ok) return { ok: false, why: r.why };
-  return { ok: true, value: (r.si - u.offset) / u.factor, sig: r.sig };
+  return { ok: true, value: (r.si - u.offset) / u.factor, sig: r.sig, ...(plain.ok ? {} : { through: true }) };
 }
 
 // --------------------------------------------------------------------------------------------- numbers as text
@@ -421,10 +482,55 @@ function sayDms(deg: number, sig: number): string {
  * km for a moon's, Earth masses for a planet, Sun masses for a star.
  */
 export function say(si: number, kind: FigureKind, about?: About, opts: SayOptions = {}): Said {
-  const depth = opts.depth ?? "science";
   const rs = readingsFor(kind, about);
   const reading = rs.find((r) => r.id === opts.reading) ?? rs[0];
   if (!reading) throw new Error(`the units engine has no unit on the sheet for ${kind}`);
+  if (reading.through && Number.isFinite(si)) return sayThrough(si, reading, about, opts);
+  return sayOn(si, reading, opts);
+}
+
+/** Half the angle a sphere of radius `r` spans from `d` away, centre to centre (2·atan(r/d) is the whole angle). */
+const halfAngle = (r: number, d: number): number => Math.atan2(r, d);
+
+/**
+ * A figure said through something else (`Reading.through`): the value is turned into the rungs' quantity (an angle,
+ * a time, a count of the host's radii) and said there, with the words that say what it is. Display only.
+ */
+function sayThrough(si: number, reading: Reading, about: About | undefined, opts: SayOptions): Said {
+  const h = about?.host;
+  // `lead` names the host before the figure ("Sun 31.4′ to 32.5′ wide"), so Curious's "about" goes after it.
+  const finish = (number: string, unit: string, tight: boolean, base: Said, lead = ""): Said => {
+    const body = `${number}${tight ? "" : " "}${unit}`;
+    return { ...base, text: `${lead}${base.approx ? "about " : ""}${body}`, number, unit };
+  };
+  if (reading.through === "light") {
+    const base = sayOn(si / constant("c"), reading, opts);
+    const one = base.number === "1";
+    const l = look(base.unitId);
+    const row = ROWS.get(base.unitId)!;
+    const word = one ? (l.word_one ?? row.name) : (l.word ?? `${row.name}s`);
+    return finish(base.number, `light ${word}`, false, base);
+  }
+  if (reading.through === "host_radii") {
+    const base = sayOn(si / h!.radius_m!, reading, opts);
+    return finish(base.number, `${h!.name} ${base.number === "1" ? "radius" : "radii"}`, false, base);
+  }
+  // An angle from the nearest point of the orbit and the farthest, said on one rung so the two ends read alike.
+  const e = Math.min(Math.max(h!.e, 0), 0.999999);
+  const [r, a] = reading.through === "seen" ? [si, h!.a_m] : [h!.radius_m!, si];
+  const angle = (d: number): number => 2 * halfAngle(r, d);
+  const mid = sayOn(angle(a), reading, opts);
+  const far = sayOn(angle(a * (1 + e)), reading, { ...opts, hold: mid.rung });
+  const near = sayOn(angle(a * (1 - e)), reading, { ...opts, hold: mid.rung });
+  const tight = !!look(mid.unitId).tight;
+  const sym = mid.unit;
+  const number = far.number === near.number ? mid.number : `${far.number}${tight ? "" : " "}${sym} to ${near.number}`;
+  return reading.through === "seen" ? finish(number, `${sym} from ${h!.name}`, tight, mid) : finish(number, `${sym} wide`, tight, mid, `${h!.name} `);
+}
+
+/** A value said on one reading's own rungs. */
+function sayOn(si: number, reading: Reading, opts: SayOptions): Said {
+  const depth = opts.depth ?? "science";
   const source = opts.source ?? "computed";
   const keep = source !== "computed";
   const sig = Math.max(1, opts.sig ?? 3);
@@ -544,6 +650,14 @@ function resolveIn(k: KindRow, s: string): Resolved | undefined {
   return undefined;
 }
 
+/** A distance typed as light travel time ("8.3 light minutes", "1.3 light-seconds"): the time times the speed of light. */
+function lightTime(k: KindRow, s: string): Resolved | undefined {
+  const m = /^light[-\s]+(.+)$/i.exec(s);
+  if (!m || k.measures !== "length") return undefined;
+  const t = resolveIn(kindRow("time"), m[1]!);
+  return t && t.offset === 0 ? { factor: t.factor * constant("c"), offset: 0, id: "m" } : undefined;
+}
+
 function readIn(kind: FigureKind, src: string, defaultUnit: string | undefined): FigureRead {
   const k = kindRow(kind);
   let pos = 0;
@@ -570,7 +684,7 @@ function readIn(kind: FigureKind, src: string, defaultUnit: string | undefined):
       n *= 10 ** w.exp;
       unitText = unitText.slice(w.word.length).trim();
     }
-    const u = unitText ? resolveIn(k, unitText) : defaultUnit && ROWS.has(defaultUnit) ? { factor: ROWS.get(defaultUnit)!.factor, offset: ROWS.get(defaultUnit)!.offset ?? 0, id: defaultUnit } : undefined;
+    const u = unitText ? (resolveIn(k, unitText) ?? lightTime(k, unitText)) : defaultUnit && ROWS.has(defaultUnit) ? { factor: ROWS.get(defaultUnit)!.factor, offset: ROWS.get(defaultUnit)!.offset ?? 0, id: defaultUnit } : undefined;
     if (!u) return { ok: false, why: unitText ? `"${unitText}" is not a unit of ${kind}` : `a ${kind} needs a unit` };
     if (u.offset !== 0) offsetUsed = true;
     si += n * u.factor + u.offset;
@@ -598,4 +712,56 @@ export function readFigure(text: string, kind: FigureKind, opts: { unit?: string
     if (r.ok) return { ok: false, why: `that is a ${other}, not a ${kind}`, as: { kind: other, si: r.si } };
   }
   return got;
+}
+
+/**
+ * Text read back through a "seen from" reading (`Reading.through`), for a fact whose `about` has its host: an angle
+ * typed for a size is the radius that spans it from the host, at the mean distance ("30′"; a range "29.4′ to 33.5′"
+ * takes each end at its own distance); for an orbit, the distance at which the host spans it ("Sun 1° wide"), or a
+ * count of the host's radii ("60 Earth radii"); a time is a light travel time. A bare number is in `shownUnit`.
+ * Null when the text is none of these.
+ */
+function readThrough(text: string, kind: FigureKind, about: About, shownUnit: string | undefined): FigureRead | null {
+  if (kindRow(kind).measures !== "length") return null;
+  const h = about.host;
+  const shown = shownUnit ? ROWS.get(shownUnit)?.measures : undefined;
+  let t = normalise(text);
+  if (h) {
+    const name = h.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    t = t.replace(new RegExp(`\\s*from ${name}$`, "i"), "").replace(new RegExp(`^${name}\\s+`, "i"), "").replace(/\s*(wide|across)$/i, "");
+  }
+  if (about.what === "orbit" && h && (h.radius_m ?? 0) > 0) {
+    const radii = /^(\S+)\s+(?:.+\s+)?radi(?:i|us)$/i.exec(t);
+    const bare = /^[+-]?[\d,]*\.?\d+(?:e[+-]?\d+)?$/i.test(t);
+    if (radii || (bare && shown === "dimensionless")) {
+      const n = Number((radii ? radii[1]! : t).replace(/,/g, ""));
+      if (Number.isFinite(n)) return { ok: true, si: n * h.radius_m!, unit: "m", sig: significantFigures(radii ? radii[1]! : t), terms: 1 };
+    }
+  }
+  if (shown === "time") {
+    const r = readFigure(t, "time", { unit: shownUnit });
+    if (r.ok) return { ...r, si: r.si * constant("c"), unit: "m" };
+  }
+  if (!h || (about.what !== "size" && about.what !== "orbit")) return null;
+  const ends = t.split(/\s+to\s+/);
+  if (ends.length > 2) return null;
+  const unit = shown === "angle" ? shownUnit : undefined;
+  const angles: { a: number; sig: number }[] = [];
+  for (const part of ends) {
+    const r = readFigure(part, "angle", { unit });
+    if (!r.ok || !(r.si > 0) || r.si >= Math.PI) return null;
+    angles.push({ a: r.si, sig: r.sig });
+  }
+  const e = Math.min(Math.max(h.e, 0), 0.999999);
+  // One angle is at the mean distance; two are the farthest and the nearest, each read at its own distance.
+  const at = angles.length === 1 ? [h.a_m] : [h.a_m * (1 + e), h.a_m * (1 - e)];
+  const sig = Math.max(...angles.map((x) => x.sig));
+  if (about.what === "size") {
+    const rs = angles.map((x, i) => at[i]! * Math.tan(x.a / 2));
+    return { ok: true, si: rs.reduce((p, q) => p + q, 0) / rs.length, unit: "m", sig, terms: 1 };
+  }
+  if (!((h.radius_m ?? 0) > 0)) return null;
+  const k = angles.length === 1 ? [1] : [1 + e, 1 - e];
+  const as = angles.map((x, i) => h.radius_m! / Math.tan(x.a / 2) / k[i]!);
+  return { ok: true, si: as.reduce((p, q) => p + q, 0) / as.length, unit: "m", sig, terms: 1 };
 }

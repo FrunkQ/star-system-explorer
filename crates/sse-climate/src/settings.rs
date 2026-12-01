@@ -646,6 +646,18 @@ pub struct Circulation {
     pub source: String,
 }
 
+/// SH1: quadrature resolution for [`crate::shade`] (not physics).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ShadeSettings {
+    /// Points across the stretch of a relative orbit where the discs can overlap.
+    pub orbit_steps: u32,
+    /// Positions of a tilted orbit's turning node.
+    pub node_steps: u32,
+    /// Points across the sunlit half of a day under a ring.
+    pub hour_steps: u32,
+    pub source: String,
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct ClimateSettings {
     #[serde(default)]
@@ -658,6 +670,8 @@ pub struct ClimateSettings {
     pub diffusion: Diffusion,
     pub ice: Ice,
     pub heat_capacity: HeatCapacity,
+    /// SH1: how finely the light a body or a ring in the way takes is summed.
+    pub shade: ShadeSettings,
     pub land_sea: LandSeaSettings,
     pub sea: SeaSettings,
     pub wind10: Wind10Settings,

@@ -17,6 +17,8 @@ python3 scripts/test-build-sol-catalogues.py --sse target/debug/sse
 python3 scripts/build-base-starters.py --check
 # The Trojan blocks are written by their builder (CO1).
 python3 scripts/build-coorbital-blocks.py --check
+# The shade blocks are written by their builder (SH1).
+python3 scripts/build-shade-blocks.py --check
 python3 scripts/build-base-names.py --check
 # The class atlas reads the sheet and base-sol (its builder is what the MP22 audit reads).
 python3 scripts/build-base-atlas.py --check
@@ -38,6 +40,31 @@ if git rev-parse -q --verify origin/main >/dev/null; then
   python3 scripts/audit-side-doors.py --check --base origin/main
 else
   python3 scripts/audit-side-doors.py --check
+fi
+# LD1: no new code works out light at a place for itself; it asks the light door
+# (crates/sse-light-door). The ledger of sites still doing so may only shrink: move a
+# site to the door, then run `python3 scripts/audit-light-door.py --shrink`.
+python3 scripts/test-audit-light-door.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-light-door.py --check --base origin/main
+else
+  python3 scripts/audit-light-door.py --check
+fi
+# LN1: one list of lenses. A view reads the lens it draws from the view controls; the ledger of views that
+# still keep a band list of their own may only shrink: move one, then `python3 scripts/audit-band-lists.py --shrink`.
+python3 scripts/test-audit-band-lists.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-band-lists.py --check --base origin/main
+else
+  python3 scripts/audit-band-lists.py --check
+fi
+# Block copies (equation blocks audit, ruling 1, 29 Nov): no new Rust copy of a formula block; the
+# ledger may only shrink. Run the block through sse_physics::run, then `audit-block-copies.py --shrink`.
+python3 scripts/test-audit-block-copies.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-block-copies.py --check --base origin/main
+else
+  python3 scripts/audit-block-copies.py --check
 fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).

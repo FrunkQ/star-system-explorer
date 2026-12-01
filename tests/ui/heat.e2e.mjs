@@ -82,8 +82,8 @@ try {
     assert.match(nowWhy, /loses .* of heat from inside through its surface/);
     const nowW = watts(nowWhy);
     assert.ok(nowW > 1e12 && nowW < 1e14, `Earth loses ${nowW} W`);
-    // Today's kernel publishes only part of the books, and says so.
-    assert.match(await heat.locator("[data-heat-missing]").innerText(), /not publish the rest of the books yet/);
+    // HF4b.1: the kernel publishes the whole heat books (melt design section 7), so no "not yet" note.
+    assert.equal(await heat.locator("[data-heat-missing]").count(), 0, "the kernel's heat books are complete");
     // A fresh browser opens at Curious: names and two sentences, no line. Science adds the figures and the line.
     assert.equal(await heat.locator("[data-heat-line]").count(), 0, "Curious keeps the line a step away");
     await shot(gm, `heat-earth-curious-${name}`, heat);

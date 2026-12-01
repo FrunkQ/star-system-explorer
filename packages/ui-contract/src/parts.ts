@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon";
 
 /** Where a figure comes from: read in a cited source, set for play, predicted from a trend (CM15), worked out here from
  * cited ones, or a stand-in until read. */
@@ -53,6 +53,15 @@ export interface PartShape {
   profile?: [number, number][];
   /** Panel or box: its span across. */
   span_m?: number;
+  /** How the builder draws it where its kind alone does not say (a capsule is a habitat, a docking port a node).
+   * A picture hint only: no figure reads it. */
+  look?: "capsule" | "port";
+  /** A lathe drawn with this many flat sides round (an octagonal or hexagonal bus) in place of a smooth round. */
+  sides?: number;
+  /** Panel: the tip's chord as a share of the root's (a delta or tapered wing; missing is 1), and how far back the
+   * tip's leading edge sits from the root's. */
+  taper?: number;
+  sweep_m?: number;
 }
 
 /** How a part resizes in place (ruling 14A.4: "you got the volume, that's all that matters"). `volume`: figures in
@@ -96,6 +105,9 @@ export interface Part {
   /** Substances it holds or burns, by the sheet's ids. */
   fuels?: string[];
   rules?: ShapeRule[];
+  /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
+   * from `effect_at_range` and never from a typed range. */
+  weapon?: import("./range-rings.ts").RangeWeapon;
   /** A part whose figures are a future tech advance's (base-tech `advances`), read at the setting's level, never copied. */
   advance?: string;
   /** The advance's home level on the ladder. */
@@ -107,6 +119,9 @@ export interface Part {
   /** Figures still wanted from a source. */
   to_read?: string[];
   credit?: string;
+  /** A tank's wall material, by the master data sheet's mixtures id: the thin-wall block sizes the wall from its
+   * density and strength (CM14c part 3). */
+  wall_material?: string;
 }
 
 export interface PortSize {
@@ -137,7 +152,62 @@ export interface PartsPalette {
   eras?: Era[];
   port_sizes: PortSize[];
   parts: Part[];
+  /** What a part of a kind weighs per unit of one of its own figures, when nothing else gives its mass (CM14c part 3c):
+   * one cited, editable row per kind, from a flown example. */
+  mass_by_kind?: KindMass[];
+  /** How a truss weighs (CM14d): a share of its cylinder in the strongest structural alloy flown by the build's year. */
+  structure?: StructureRule;
+  /** The ship broker's own choices (CM16). */
+  broker?: BrokerRules;
+  /** Crew fittings for the fit-out (seats, couches, berths), each fitted by count. */
+  fittings?: Fitting[];
+  /** The ship a weapon's range rings are read against on the Fit out tab: the build's size and push, under this skin. */
+  weapon_target?: { material: string; thickness_m: number; src: string; why: string };
   credits: string[];
+}
+
+/** A crew fitting: holds one person, and what it does for them in words until the crew limits read it (ship flight
+ * design 8B, TV17). No mass until one is cited. */
+export interface Fitting {
+  id: string;
+  name: string;
+  /** What it is for, in a few words. */
+  does: string;
+  /** What it lets a person take, as far as is known, with its source. */
+  g_said?: string;
+}
+
+export interface StructureRule {
+  kinds: PartKind[];
+  /** Share of the part's cylinder that is metal, for the reference alloy. */
+  fill: { v: number; unit: string; src: string; check?: "unverified"; why: string; cross_check?: string };
+  /** The alloy the share is set for, by the data sheet's mixtures id. */
+  ref_alloy: string;
+  /** Structural alloys by the data sheet's ids, with the year each first flew (none: always). */
+  alloys: { id: string; from?: number; why: string; src: string }[];
+}
+
+/** base-parts `palette.broker`: the broker's own choices, authored and said. */
+export interface BrokerRules {
+  /** Push at the start of the first burn, in standard gravities, by pace. */
+  start_g: { fast: number; cheap: number };
+  /** A tank's length over its width before the broker adds another tank behind it. */
+  tank_fineness: number;
+  /** Propellant over dry mass past which the broker calls the sums run away. */
+  runaway_ratio: number;
+  src: string;
+  why: string;
+}
+
+export interface KindMass {
+  kind: PartKind;
+  /** The part's figure it multiplies (area_m2 or volume_m3). */
+  per: string;
+  v: number;
+  unit: string;
+  src: string;
+  check?: "unverified";
+  why: string;
 }
 
 const PAIRS: Record<PointPlace, PointPlace[]> = {
@@ -253,6 +323,31 @@ export function paletteByEra(palette: PartsPalette, year: number): { era?: Era; 
     const ps = offered.filter((p) => eraOf(p, eras)?.id === e.id).sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name));
     if (ps.length) out.push({ era: e, label: e.name, parts: ps });
   }
+  return out;
+}
+
+/** The palette by what parts are for (the mock-up's groups): crew and rooms, tanks, drives, power and heat, structure,
+ * sensors. In each, shapes with no year first, then by first flight. Every part is listed whatever the year; the picker
+ * fades the ones not flown yet. */
+export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[] = [
+  { label: "Crew and rooms", kinds: ["habitat", "node", "pod", "bay"] },
+  { label: "Tanks and stages", kinds: ["tank", "stage"] },
+  { label: "Drives", kinds: ["engine"] },
+  { label: "Power and heat", kinds: ["power", "solar", "radiator"] },
+  { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
+  { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
+  { label: "Weapons", kinds: ["weapon"] },
+];
+export function paletteByUse(palette: PartsPalette): { label: string; parts: Part[] }[] {
+  const eras = palette.eras ?? [];
+  const from = (p: Part) => p.year ?? eraOf(p, eras)?.from ?? -Infinity;
+  const out: { label: string; parts: Part[] }[] = [];
+  for (const u of PART_USES) {
+    const ps = palette.parts.filter((p) => u.kinds.includes(p.kind)).sort((a, b) => from(a) - from(b) || a.name.localeCompare(b.name));
+    if (ps.length) out.push({ label: u.label, parts: ps });
+  }
+  const rest = palette.parts.filter((p) => !PART_USES.some((u) => u.kinds.includes(p.kind)));
+  if (rest.length) out.push({ label: "Other", parts: rest });
   return out;
 }
 

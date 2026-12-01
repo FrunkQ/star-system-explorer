@@ -150,18 +150,23 @@ try {
       await clock.locator("[data-clock-jump]").click();
       await dialog.locator("[data-jump-n]").fill("2");
       await dialog.locator("[data-jump-unit]").selectOption("week");
-      // The day is exact; the minute may round either way while the clock is years in a double (time scales audit,
-      // finding 3; TP3 moves the clock to whole seconds and this can then match the minute too).
-      const [, day] = before.match(/day (\d+), /);
-      const lands = (await dialog.locator("[data-jump-lands]").innerText()).match(/^Lands on (Year 1, day (\d+), \d\d:\d\d), 14 days from now\. Players' screens follow\.$/);
+      // The day and the minute are exact: the clock counts whole seconds (TP3b; before it, years in a double rounded
+      // the minute either way, time scales audit finding 3).
+      const [, day, hhmm] = before.match(/day (\d+), (\d\d:\d\d)/);
+      const lands = (await dialog.locator("[data-jump-lands]").innerText()).match(/^Lands on (Year 1, day (\d+), (\d\d:\d\d)), 14 days from now\. Players' screens follow\.$/);
       assert.ok(lands, "the dialog says where the jump lands");
       assert.equal(Number(lands[2]), Number(day) + 14);
+      assert.equal(lands[3], hhmm, "a jump of 14 days lands on the same minute");
       const after = lands[1];
       assert.equal(await dialog.locator("[data-jump-passes]").innerText(), "Nothing is marked on the way.");
       await shot("6-jump");
+      const hashBefore = await page.locator("[data-state-hash]").getAttribute("data-state-hash");
       await dialog.locator("[data-jump-go]").click();
       await dialog.waitFor({ state: "hidden" });
       assert.equal(await clockDate(), after);
+      // The kernel is told the campaign's new date (TP3b): a record is written once the clock is still, so the
+      // universe's state moves with it and every view that asks the kernel for now reads the same date.
+      await page.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashBefore, { timeout: 15000 });
       const clockOver = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(clockOver <= 1, `the page overflows by ${clockOver}px on Run`);
       await page.context().close();

@@ -33,6 +33,8 @@ pub const DECLARED: &[(&str, Reach)] = &[
         Reach::Follows(&["G"]),
     ),
     ("sse.orbit.apsides", Reach::Follows(&[])),
+    ("sse.shade.disc_overlap", Reach::Follows(&[])),
+    ("sse.shade.ring_slant", Reach::Follows(&[])),
     ("sse.orbit.kepler_position", Reach::Follows(&[])),
     ("sse.orbit.hill_radius", Reach::Follows(&[])),
     ("sse.orbit.roche_limit", Reach::Follows(&[])),

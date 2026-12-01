@@ -49,8 +49,132 @@ SOURCES = {
     "idss": "International Docking System Standard (IDSS) Interface Definition Document, revision E, 2016: an 800 mm passage. https://www.internationaldockingstandard.com/ (from memory, unverified).",
     "cbm": "Common Berthing Mechanism on the International Space Station: a 50 inch (1.27 m) square passage (from memory, unverified).",
     "authored": "authored for play and pictures; in the fudge register",
+    "wiki-engines": "Wikipedia, Comparison of orbital rocket engines, the Mass (kg) column, read 28 Nov 2026 (RS-25 3,526; F-1 8,391; J-2 1,438; Merlin 1D FT 470; AJ10-190 118). https://en.wikipedia.org/wiki/Comparison_of_orbital_rocket_engines (unverified: the page does not say dry or wet; liquid rows carry no 'with fuel' label).",
+    "nasa-std-5001b": "NASA-STD-5001B with Change 3 (2022), Structural design and test factors of safety for spaceflight hardware, section 4.2.1 Table 1: metallic structures, ultimate design factor 1.4, yield design factor 1.25 (protoflight). https://standards.nasa.gov/standard/nasa/nasa-std-5001 (unverified).",
+    "nasa-tnd6876": "Szabo, S. V. and Groesbeck, W. A. 1972, Centaur space vehicle pressurized propellant feed system tests, NASA TN D-6876, page 20: the flight-weight Centaur tank 'was structurally limited to maximum tank pressures of 19.6 N/cm2 (28.5 psia) in the hydrogen tank and 27.6 N/cm2 (40.0 psia) in the liquid oxygen tank'. https://ntrs.nasa.gov/api/citations/19720025206/downloads/19720025206.pdf (unverified).",
+    "nss-iss-elements": "International Space Station reference guide, Elements chapter (NASA; the copy at nss.org, an edition before Node 3 flew): Destiny length 8.5 m, diameter 4.3 m, mass 14,515 kg; Node 1 length 5.5 m, diameter 4.3 m, mass 11,895 kg. https://nss.org/wp-content/uploads/2017/07/ISS-International-Space-Station-03-Elements.pdf (unverified).",
+    "nasa-iss-atcs": "NASA, International Space Station active thermal control system overview: 'Each Radiator ORU measures 76.4 feet (23.3 meters) by 11.2 feet (3.4 meters) and weighs 2,475 pounds (1,122.64 kilograms)'. https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf (unverified).",
+    "jpl-dawn-launch": "NASA/JPL 2007, Dawn launch press kit, Quick Facts: 'Two 8.3-meter-by-2.3-meter (27-foot-by-8-foot) solar panels ... Each wing weighs almost 63 kilograms (139 pounds).' https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf (unverified).",
+    "wiki-mplm": "Wikipedia, Multi-Purpose Logistics Module, specifications: length 6.6 m, width 4.57 m, mass 4,082 kg empty, read 28 Nov 2026 (the body text says about 4,400 kg). https://en.wikipedia.org/wiki/Multi-Purpose_Logistics_Module (unverified).",
+    "wiki-et": "Wikipedia, Space Shuttle external tank, read 29 Nov 2026: 'The Super Lightweight Tank (SLWT) was first flown in 1998 on STS-91'; the original tank 'was fabricated from 2219 aluminum alloy'; 'AL 2195 is an Al-Li alloy ... used for the SLW version of the ET'. https://en.wikipedia.org/wiki/Space_Shuttle_external_tank (unverified).",
+    "eoportal-srtm": "eoPortal, SRTM (Shuttle Radar Topography Mission): 'The mast is a truss structure that consists of 87 cubical sections (referred to as bays) with a total mass of 360 kg', deployed 'to a length of 60 m'; Farr and Kobrick 2000 (NTRS 20000053500): bays 'each about 70x80 cm', carbon-fibre longerons with titanium wire cross-braces. https://www.eoportal.org/satellite-missions/srtm (unverified).",
+    "wiki-rl10": "Wikipedia, RL10, the versions table, read 29 Nov 2026: RL10A-3C dry mass '131 kg (289 lb)', RL10A-3S '134 kg (296 lb)'. https://en.wikipedia.org/wiki/RL10 (unverified).",
+    "wiki-lr87": "Wikipedia, Aerojet LR87, the engine table, read 29 Nov 2026: Mass row 'LR87-11 758 kg' for the two-chamber engine (Aerojet model AJ23-139). https://en.wikipedia.org/wiki/Aerojet_LR87 (unverified).",
+    "purdue-lr91": "Purdue School of Aeronautics and Astronautics propulsion pages, LR91-AJ-11: 'Weight 1314 lb'; 'similar to one chamber of the LR87-AJ-11'. https://engineering.purdue.edu/~propulsi/propulsion/rockets/liquids/lr91aj11.html (unverified).",
+    "nasa-tnd6850": "Rogers, W. F. 1972, Apollo experience report: lunar module landing gear subsystem, NASA TN D-6850, Table III, Apollo 11 landing-gear component weight summary: 'Total 486.5' lb for the four legs (the text says about 456 lb); footpad centres 167.57 in from the vehicle axis. https://www.nasa.gov/wp-content/uploads/static/history/alsj/tnD6850LMLandingGearSubsytem.pdf (unverified).",
+    "jpl-descanso-voyager": "Ludwig, R. and Taylor, J. 2002, Voyager telecommunications, JPL DESCANSO design and performance summary series, article 4: 'a 3.66-m diameter main reflector'; Table 3-3 'SXA structure, including main reflector 50.9' kg. https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf (unverified).",
     "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends",
 }
+
+# Engine dry masses (CM14c part 3): a cited published table, keyed by GCAT's engine name. An engine not listed here
+# keeps "mass_t" in its to_read and its build says "needs part masses"; never a guessed mass.
+ENGINE_KG = {
+    "F-1": (8391.0, "the page's F-1 row"),
+    "J-2": (1438.0, "the page's J-2 row"),
+    "SSME": (3526.0, "the page's RS-25 row (the Space Shuttle Main Engine)"),
+    "Merlin 1D-5": (470.0, "the page's Merlin 1D FT row, whose 845 kN sea-level thrust matches GCAT's figure"),
+    "AJ10-190": (118.0, "the page's AJ10-190 row"),
+    # CM14e: three more, each from the engine's own page (the comparison table has no row for them).
+    "RL10A-3": (131.0, "the version table's RL10A-3C row, the nearest listed to the A-3 GCAT names", "wiki-rl10"),
+    "LR87AJ11": (379.0, "half the 758 kg of the two-chamber LR87-11 assembly: GCAT counts each chamber as an engine (two on the stage)", "wiki-lr87"),
+    "LR91AJ11": (596.0, "1,314 lb, the page's weight, in kilograms", "purdue-lr91"),
+}
+
+# Mass by kind (CM14c part 3c): a generic part with no sizing block of its own weighs what one flown example of its
+# kind weighs per square metre or per cubic metre of the same measure the part's own figure uses (outer area for a
+# panel, length times radius squared for a can). One row per kind, each cited and editable; the kinds with no row
+# (shields and bays; legs carry one flown leg's mass, CM14e) still say "needs part masses". The loop: a sizing block per kind (F-CM14c-kind-mass).
+PI = 3.141592653589793
+
+
+def _can(m_kg, length_m, diameter_m):
+    return m_kg / (PI * (diameter_m / 2) ** 2 * length_m)
+
+
+MASS_BY_KIND = [
+    {"kind": "solar", "per": "area_m2", "v": round(63.0 / (8.3 * 2.3), 4), "unit": "kg m-2", "src": "jpl-dawn-launch", "check": "unverified",
+     "why": "a Dawn solar wing: almost 63 kg over 8.3 m by 2.3 m"},
+    {"kind": "radiator", "per": "area_m2", "v": round(1122.64 / (23.3 * 3.4), 4), "unit": "kg m-2", "src": "nasa-iss-atcs", "check": "unverified",
+     "why": "an ISS heat rejection radiator: 1,122.64 kg over 23.3 m by 3.4 m deployed"},
+    {"kind": "habitat", "per": "volume_m3", "v": round(_can(14515.0, 8.5, 4.3), 4), "unit": "kg m-3", "src": "nss-iss-elements", "check": "unverified",
+     "why": "the ISS Destiny laboratory: 14,515 kg in a can 8.5 m long and 4.3 m across, before racks"},
+    {"kind": "node", "per": "volume_m3", "v": round(_can(11895.0, 5.5, 4.3), 4), "unit": "kg m-3", "src": "nss-iss-elements", "check": "unverified",
+     "why": "ISS Node 1: 11,895 kg in a can 5.5 m long and 4.3 m across"},
+    {"kind": "pod", "per": "volume_m3", "v": round(_can(4082.0, 6.6, 4.57), 4), "unit": "kg m-3", "src": "wiki-mplm", "check": "unverified",
+     "why": "the Multi-Purpose Logistics Module: 4,082 kg empty in a can 6.6 m long and 4.57 m across"},
+    # CM14e: a dish by the disc of its aperture, from the one flown dish whose structure has a published mass.
+    {"kind": "dish", "per": "area_m2", "v": round(50.9 / (PI * (3.66 / 2) ** 2), 4), "unit": "kg m-2", "src": "jpl-descanso-voyager", "check": "unverified",
+     "why": "Voyager's high-gain antenna: 50.9 kg of structure with its main reflector, 3.66 m across"},
+]
+
+
+# Trusses (CM14d; Alex 29 Nov 01:37: "It will be a volume of triangles. A percentage of the total volume in the
+# strongest alloy available at that time ... high tech will have new alloys but nothing magical"). A truss weighs a
+# share of the cylinder it fills, in the strongest structural alloy flown by the build's year (the lowest density
+# over yield strength). The share is set for the reference alloy and scales as its strength over the chosen alloy's:
+# the same load in a stronger alloy needs thinner members. The share is authored (Alex: "Can be estimated"); the
+# flown cross-check is the SRTM mast, a carbon-fibre lattice carrying almost nothing: 360 kg in 60 m of 0.79 m bays,
+# 9.6 kg per cubic metre of its box, a third of what the share gives in 2219. Register: F-CM14d-truss-fill.
+STRUCTURE = {
+    "kinds": ["truss"],
+    "fill": {"v": 0.01, "unit": "", "src": "authored", "check": "unverified",
+             "why": "one hundredth of the truss's cylinder is metal, in the reference alloy (cross-check: the SRTM mast, 9.6 kg/m3 of its box in carbon fibre)",
+             "cross_check": "eoportal-srtm"},
+    "ref_alloy": "al-2219-t87",
+    "alloys": [
+        {"id": "al-2219-t87", "why": "the Saturn and Shuttle tank alloy; the original Shuttle external tank", "src": "wiki-et"},
+        {"id": "al-2195-t8", "from": 1998, "why": "first flown on the Shuttle's super lightweight external tank, STS-91, 1998", "src": "wiki-et"},
+    ],
+}
+
+
+# The ship broker (CM16 part 1, Alex 29 Nov 02:04 to 02:26: "Build it for me", a broker drawing the ship up from a plain
+# sentence). Its own choices, authored and said, read by renderer ship-broker.ts: how hard she pushes at the start of
+# the first burn by pace (engines are added until the push is reached), how long a tank grows before another goes
+# behind it, and when the sums are called runaway. Cross-check for the push: the third stage of a Moon rocket
+# leaving Earth orbit, one J-2 (1.023 MN, GCAT) under about 165 t, starts near 0.6 g. Register: F-CM16-broker-choices.
+BROKER = {
+    "start_g": {"cheap": 0.1, "fast": 0.3},
+    "tank_fineness": 3.0,
+    "runaway_ratio": 50.0,
+    "src": "authored",
+    "why": "the broker's own choices: a tenth of a g at the start for the cheap way and three tenths for the fast way "
+           "(a Moon rocket's third stage left Earth orbit near 0.6 g); tanks up to three times as long as they are wide; "
+           "past fifty times her own mass in propellant the sums are called runaway",
+}
+
+# Crew fittings (fit-out, CM14f; Alex 29 Nov 02:17: "high-g couches ... best done on the ship designer itself"). Each
+# holds one person and is fitted by count; the crew limits (ship flight design 8B, TV17) read which are fitted. The g
+# a person takes in each comes from TV17's cited tolerance table, not from here; only Alex's liquid-couch figure is
+# said, marked as his and unverified (ship flight design question 18, accepted 29 Nov 02:26). No masses typed.
+FITTINGS = [
+    {"id": "seat", "name": "seat", "does": "sits a person upright for a burn"},
+    {"id": "couch", "name": "reclined couch", "does": "lays a person back against the push, so the blood stays in the head"},
+    {"id": "liquid-couch", "name": "liquid couch", "does": "floats a person in fluid, so the push spreads over the whole body",
+     "g_said": "about 10 g (Alex's figure, 29 Nov 2026, unverified until the crew limits read a source)"},
+    {"id": "berth", "name": "sleep berth", "does": "a bunk for the long coast; no help under a hard push"},
+]
+
+# The ship a weapon's rings are drawn against on the Fit out tab (CM14g): one the same size and push as the build, under a
+# skin of aluminium. The skin's thickness is a starting value, the GM's to change; the kernel works out what it
+# takes to burn through from the sheet's heats. Register: F-CM14g-weapon-target.
+WEAPON_TARGET = {"material": "aluminium", "thickness_m": 0.003, "src": "authored",
+                 "why": "a ship the size of this one, pushing as hard, under 3 mm of aluminium (the sheet gives pure aluminium every heat it takes to burn through; the tank wall alloy has only its strength and density)"}
+
+# Tank walls (CM14c part 3): what the thin-wall block sse.ship.tank_wall_mass reads besides the room. The design
+# pressure is a flown upper stage's oxygen tank limit (the higher of its two, so a hydrogen tank errs heavy); the
+# wall stress is the alloy's strength over NASA-STD-5001B's factors; the alloy is the master data sheet's row.
+PSIA_PA = 0.45359237 * 9.80665 / 0.0254 ** 2
+TANK_WALL = "al-2219-t87"
+
+
+def tank_wall_figures():
+    return {
+        "design_pressure_pa": fig(round(40.0 * PSIA_PA, 0), "Pa", "nasa-tnd6876", check="unverified", why="40.0 psia, the Centaur oxygen tank's structural limit (its hydrogen tank's is 28.5 psia)"),
+        "ultimate_factor": fig(1.4, "", "nasa-std-5001b", check="unverified", why="ultimate design factor for metallic structures"),
+        "yield_factor": fig(1.25, "", "nasa-std-5001b", check="unverified", why="yield design factor for metallic structures, protoflight"),
+    }
+
 
 # The base palette's names are physics names (ruling 14A.5) and never a named screen ship (house rule; ruling 14A.3).
 REFUSED = [r"atomic\s*rockets?", r"projectrho", r"\bliberator\b", r"millennium falcon", r"\bserenity\b", r"rocinante", r"nostromo", r"discovery one"]
@@ -172,6 +296,11 @@ def real_parts():
         figures = {"exhaust_km_s": fig(e["exhaust_km_s"], "km s-1", GCAT, "derived", why="GCAT's specific impulse times the master data sheet's standard gravity"), "isp_s": fig(e["isp_s"], "s", GCAT)}
         if e.get("thrust_n") is not None:
             figures["thrust_n"] = fig(e["thrust_n"], "N", GCAT)
+        to_read = list(e.get("to_read", []))
+        if e["id"] in ENGINE_KG:
+            m, why, *src = ENGINE_KG[e["id"]]
+            figures["dry_t"] = fig(m / 1e3, "t", src[0] if src else "wiki-engines", check="unverified", why=why)
+            to_read = [x for x in to_read if x != "mass_t"]
         host = engine_host.get(e["id"])
         # The bell's size is not in the catalogue: drawn to fit its stage's cluster (estimated), or small on a craft.
         if host:
@@ -195,7 +324,7 @@ def real_parts():
             "maker": e["maker"],
             "fuels": e["fuels"],
             "energy_from": e["energy_from"],
-            "to_read": e.get("to_read", []),
+            "to_read": to_read,
             "credit": GCAT,
         }
         if year is not None:
@@ -237,7 +366,7 @@ def real_parts():
         dish = c.get("dimensions", {}).get("high_gain_dish_m")
         if dish:
             p = {"id": f"dish-{slug(c['id'])}", "name": f"high-gain dish, {dish} m (as on {c['name']})", "kind": "dish", "alone": False,
-                 "figures": {"aperture_m": fig(dish, "m", NSSDCA)},
+                 "figures": {"aperture_m": fig(dish, "m", NSSDCA), "area_m2": fig(round(PI * (dish / 2) ** 2, 6), "m2", "geometry", "derived", why="the disc of its aperture")},
                  "points": [{"id": "base", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
                  "shape": {"hint": "dish", "length_m": round(dish / 4, 9), "radius_m": dish / 2},
                  "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "real hardware comes in the size it flew"},
@@ -276,10 +405,11 @@ def generic_parts():
         V = round(3.141592653589793 * r * r * L, 6)
         tag = f"{size:g} m"
         out.append({"id": f"tank-{tag.replace(' ', '')}", "name": f"propellant tank, {tag} across", "kind": "tank", "alone": False,
-                    "figures": {"volume_m3": fig(V, "m3", "geometry", "derived", why="length times radius squared")},
+                    "figures": {"volume_m3": fig(V, "m3", "geometry", "derived", why="length times radius squared"), **tank_wall_figures()},
+                    "wall_material": TANK_WALL,
                     "points": axial(size, ["propellant"], L) + hull_ports(0.8, ["propellant"], L, r, 2),
                     "shape": {"hint": "lathe", "length_m": L, "radius_m": r}, "scale": vol(),
-                    "to_read": ["wall and insulation mass from the thin-wall pressure block (CM13 part 2)"]})
+                    "to_read": ["insulation, ends, welds and fittings (the thin-wall block weighs the wall alone)"]})
         out.append({"id": f"habitat-{tag.replace(' ', '')}", "name": f"habitat can, {tag} across", "kind": "habitat", "alone": True,
                     "figures": {"volume_m3": fig(V, "m3", "geometry", "derived", why="length times radius squared")},
                     "points": axial(min(size, 1.27) if size < 4 else 1.27, ["air", "people", "power"], L) + hull_ports(0.8, ["air", "people", "power"], L, r, 4),
@@ -316,12 +446,170 @@ def generic_parts():
                 "points": [{"id": "mouth", "place": "bay", "size_m": 4.0, "lines": ["power"], "at": [8.0, 0, 0], "facing": [1, 0, 0]}] + axial(4.0, ["power", "propellant"], 8.0),
                 "shape": {"hint": "lathe", "length_m": 8.0, "radius_m": 2.0}, "scale": vol()})
     out.append({"id": "dish", "name": "dish antenna", "kind": "dish", "alone": False,
-                "figures": {"aperture_m": fig(2.0, "m", "geometry", "derived", why="its diameter")},
+                "figures": {"aperture_m": fig(2.0, "m", "geometry", "derived", why="its diameter"), "area_m2": fig(round(PI * 1.0 ** 2, 6), "m2", "geometry", "derived", why="the disc of its aperture")},
                 "points": [{"id": "base", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [0, 0, 0], "facing": [-1, 0, 0]}],
                 "shape": {"hint": "dish", "length_m": 0.5, "radius_m": 1.0},
-                "scale": {"law": "area", "stretch": False, "widen": True, "with_area": [], "src": "geometry"},
+                "scale": {"law": "area", "stretch": False, "widen": True, "with_area": ["area_m2"], "src": "geometry"},
                 "to_read": ["aperture sized from the link it must carry (the link budget block, CM13 part 2)"]})
+    # Weapons (fit-out, CM14g; Alex 29 Nov 02:17). What each sends is the kernel's reach block's own terms, so the range
+    # rings are worked out (effect_at_range), never typed. The figures are starting values for play, the GM's to change:
+    # a megawatt-class laser on a neodymium line and a one-kilogram coilgun slug at 3 km/s. No masses: none is cited.
+    out.append({"id": "laser-turret", "name": "laser turret", "kind": "weapon", "alone": False,
+                "figures": {"beam_power_w": fig(1e6, "W", "authored", "authored", why="a starting value for play"),
+                            "aperture_m": fig(1.0, "m", "authored", "authored", why="its mirror's diameter"),
+                            "wavelength_m": fig(1.064e-6, "m", "authored", "authored", why="the neodymium laser line"),
+                            "efficiency": fig(0.3, "", "authored", "authored", why="light out over electricity in; the rest is heat")},
+                "weapon": {"kind": "beam", "beam_power_w": 1e6, "wavelength_m": 1.064e-6, "aperture_m": 1.0, "efficiency": 0.3},
+                "points": [{"id": "mount", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [1.0, 0, -0.5], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": 2.0, "radius_m": 0.5},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                "to_read": ["its mass, from its optics, laser and the power it draws"]})
+    out.append({"id": "coilgun", "name": "coilgun", "kind": "weapon", "alone": False,
+                "figures": {"slug_kg": fig(1.0, "kg", "authored", "authored", why="a starting value for play"),
+                            "muzzle_m_s": fig(3000.0, "m s-1", "authored", "authored", why="a starting value for play"),
+                            "face_m2": fig(0.01, "m2", "authored", "authored", why="the slug's face, 10 cm square")},
+                "weapon": {"kind": "projectile", "mass_kg": 1.0, "muzzle_m_s": 3000.0, "face_m2": 0.01},
+                "points": [{"id": "mount", "place": "hull", "size_m": 0.8, "lines": ["power"], "at": [3.0, 0, -0.3], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": 6.0, "radius_m": 0.3},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "authored"},
+                "to_read": ["its mass, from its coils, capacitors and the power it draws"]})
+    # Crew capsule, docking port, heat and shadow shields and landing legs (CM14c part 2): the mock-up's example ships
+    # are assembled from these. Geometry only; their masses are read like every other part's (none typed here).
+    cap = [[0, 1], [0.1, 1], [0.9, 0.36], [1, 0.3]]
+    out.append({"id": "crew-capsule", "name": "crew capsule", "kind": "habitat", "alone": True,
+                "figures": {"volume_m3": fig(round(lathe_volume(cap, 3.5, 2.0), 6), "m3", "geometry", "derived", why="its profile turned about its axis")},
+                "points": axial(0.8, ["air", "people", "power"], 3.5) + hull_ports(0.8, ["air", "people", "power"], 3.5, 1.4, 2),
+                "shape": {"hint": "lathe", "length_m": 3.5, "radius_m": 2.0, "profile": cap, "look": "capsule"}, "scale": vol(),
+                "to_read": ["berths from the room per person (base-ships crew rule), worked out by the kernel"]})
+    out.append({"id": "docking-port", "name": "docking port", "kind": "node", "alone": False,
+                "figures": {"volume_m3": fig(round(3.141592653589793 * 0.8 * 0.8 * 1.2, 6), "m3", "geometry", "derived", why="length times radius squared")},
+                "points": axial(0.8, ["air", "people", "power"], 1.2),
+                "shape": {"hint": "lathe", "length_m": 1.2, "radius_m": 0.8, "look": "port"},
+                "scale": {"law": "fixed", "stretch": False, "widen": False, "src": "the docking standard's passage (idss)"}})
+    out.append({"id": "heat-shield", "name": "heat shield", "kind": "shield", "alone": False,
+                "figures": {"area_m2": fig(round(3.141592653589793 * 2.0 * 2.0, 6), "m2", "geometry", "derived", why="the disc it covers")},
+                "points": axial(4.0, ["power"], 0.5),
+                "shape": {"hint": "lathe", "length_m": 0.5, "radius_m": 2.0},
+                "scale": {"law": "area", "stretch": False, "widen": True, "with_area": ["area_m2"], "src": "geometry"},
+                "to_read": ["ablator thickness and mass from the entry heating it must take"]})
+    shadow = [[0, 0.4], [1, 1]]
+    out.append({"id": "shadow-shield", "name": "radiation shadow shield", "kind": "shield", "alone": False,
+                "figures": {"area_m2": fig(round(3.141592653589793 * 3.0 * 3.0, 6), "m2", "geometry", "derived", why="the disc it shades, at its wide end")},
+                "points": axial(4.0, ["power", "propellant"], 1.0),
+                "shape": {"hint": "lathe", "length_m": 1.0, "radius_m": 3.0, "profile": shadow},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": ["area_m2"], "src": "geometry"},
+                "to_read": ["thickness and mass from the dose it must cut (the drive's keep-away rule)"]})
+    out.append({"id": "landing-leg", "name": "landing leg", "kind": "legs", "alone": False,
+                "figures": {"reach_m": fig(4.0, "m", "geometry", "derived", why="its length"),
+                            # CM14e: one flown leg's mass until the strut is sized from the landed weight (F-CM14e-leg-mass).
+                            "mass_kg": fig(round(486.5 * 0.45359237 / 4, 3), "kg", "nasa-tnd6850", check="unverified",
+                                           why="a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs")},
+                "points": [{"id": "root", "place": "hull", "size_m": 0.8, "lines": [], "at": [4.0, 0, 0], "facing": [0, 0, -1]}],
+                "shape": {"hint": "lathe", "length_m": 4.0, "radius_m": 0.12},
+                "scale": {"law": "area", "stretch": True, "widen": True, "with_area": [], "src": "geometry"},
+                "to_read": ["strut size from the landed weight at the world's gravity"]})
     return out
+
+
+def lathe_volume(prof, L, R):
+    import math
+    v = 0.0
+    for (x0, a), (x1, b) in zip(prof, prof[1:]):
+        r0, r1 = a * R, b * R
+        v += math.pi / 3 * (x1 - x0) * L * (r0 * r0 + r0 * r1 + r1 * r1)
+    return v
+
+
+# Example ships (CM14c part 2), assembled from the palette's parts as the mock-up's are (Alex accepted the mock-up,
+# sse4/handover-screens/CM-builder-mockup/): each is only a build recipe, so it can be pulled apart, resized and
+# repainted. Shapes and arrangements are authored for pictures; every figure is the parts' own, and a part without a
+# mass leaves the build's delta-v unsaid until its sizing block reads it (no structure mass is typed here).
+def _sym(n, base, part, on, clock=0, **kw):
+    g = f"{base}-g"
+    return [dict({"key": f"{base}{i + 1}", "part": part, "on": on, "place": "hull", "clock_deg": (clock + i * 360 / n) % 360}, **({"sym": g} if n > 1 else {}), **kw) for i in range(n)]
+
+
+EXAMPLES = [
+    {"id": "kestrel", "name": "Kestrel", "year": 1975, "about": "A 1970s tin can: capsule, service tank, two solar wings",
+     "build": {"format": "sse.build/1", "name": "Kestrel", "fuels": ["hydrogen-oxygen"], "crew": 3, "parts": [
+         {"key": "capsule", "part": "crew-capsule"},
+         {"key": "port", "part": "docking-port", "on": "capsule", "place": "front"},
+         {"key": "shield", "part": "heat-shield", "on": "capsule", "place": "behind"},
+         {"key": "tank", "part": "tank-4m", "on": "shield", "place": "behind", "length_m": 4.2, "radius_m": 1.9},
+         {"key": "engine", "part": "engine-rl10a-3", "on": "tank", "place": "behind"},
+         *_sym(2, "wing", "solar-panel", "tank", 90, along=0.55, length_m=2.5),
+         {"key": "dish", "part": "dish", "on": "tank", "place": "hull", "clock_deg": 0, "along": 0.3}]}},
+    {"id": "harbour", "name": "Harbour station", "year": 2026, "about": "Modules on a node, never released. It cannot move itself",
+     "build": {"format": "sse.build/1", "name": "Harbour", "crew": 6, "parts": [
+         {"key": "node", "part": "node-4"},
+         {"key": "hab1", "part": "habitat-4m", "on": "node", "place": "front", "length_m": 10},
+         {"key": "port1", "part": "docking-port", "on": "hab1", "place": "front"},
+         {"key": "hab2", "part": "habitat-4m", "on": "node", "place": "behind", "length_m": 9, "paint": "#E0A030"},
+         {"key": "truss", "part": "truss", "on": "hab2", "place": "behind", "length_m": 18},
+         *_sym(2, "wa", "solar-panel", "truss", 90, along=0.3),
+         *_sym(2, "wb", "solar-panel", "truss", 90, along=0.75),
+         *_sym(2, "rad", "radiator-panel", "hab1", 0, along=0.5, length_m=6),
+         {"key": "port2", "part": "docking-port", "on": "truss", "place": "behind"}]}},
+    {"id": "lander", "name": "Highland lander", "year": 2030, "about": "Crew capsule over a squat tank, strap-on tanks, four legs",
+     "build": {"format": "sse.build/1", "name": "Highland", "fuels": ["hydrogen-oxygen"], "crew": 2, "parts": [
+         {"key": "capsule", "part": "crew-capsule", "length_m": 3.0, "radius_m": 1.8},
+         {"key": "tank", "part": "tank-4m", "on": "capsule", "place": "behind", "length_m": 6, "radius_m": 2.9},
+         {"key": "engine", "part": "engine-rl10a-3", "on": "tank", "place": "behind"},
+         *_sym(2, "strap", "tank-2m", "tank", 90, along=0.55, length_m=6.5, radius_m=1.3),
+         *_sym(4, "leg", "landing-leg", "tank", 45, along=0.2, length_m=6.5),
+         *_sym(2, "wing", "solar-panel", "capsule", 0, along=0.3, length_m=1.2)]}},
+    {"id": "long-hauler", "name": "Long-hauler", "year": 2055, "about": "Predicted 2050s: crew forward, long spine, shadow shield, nuclear rocket",
+     "build": {"format": "sse.build/1", "name": "Long-hauler", "fuels": ["hydrogen"], "crew": 4, "parts": [
+         {"key": "hab", "part": "habitat-4m", "length_m": 11, "radius_m": 2.6},
+         {"key": "port", "part": "docking-port", "on": "hab", "place": "front"},
+         *_sym(2, "wing", "solar-panel", "hab", 90, along=0.5),
+         {"key": "spine", "part": "truss", "on": "hab", "place": "behind", "length_m": 26},
+         *_sym(2, "rad", "radiator-panel", "spine", 0, along=0.4, length_m=12),
+         *_sym(2, "pod", "pod-4m", "spine", 90, along=0.62),
+         {"key": "shield", "part": "shadow-shield", "on": "spine", "place": "behind"},
+         {"key": "tank1", "part": "tank-10m", "on": "shield", "place": "behind", "length_m": 15, "radius_m": 3.6},
+         {"key": "tank2", "part": "tank-10m", "on": "tank1", "place": "behind", "length_m": 15, "radius_m": 3.6},
+         {"key": "engine", "part": "tech-nuclear-thermal", "on": "tank2", "place": "behind"}]}},
+    {"id": "frame", "name": "Bulk frame", "year": 2070, "about": "Predicted 2070s frame freighter: a long spine with sixteen cargo pods",
+     "build": {"format": "sse.build/1", "name": "Bulk frame", "fuels": ["hydrogen"], "crew": 3, "parts": [
+         {"key": "hab", "part": "habitat-4m", "length_m": 7, "radius_m": 2.4},
+         {"key": "node", "part": "node-4", "on": "hab", "place": "front"},
+         {"key": "dish", "part": "dish", "on": "hab", "place": "hull", "clock_deg": 180, "along": 0.5, "radius_m": 1.4},
+         *_sym(4, "wing", "solar-panel", "hab", 45, along=0.5),
+         {"key": "spine", "part": "truss", "on": "hab", "place": "behind", "length_m": 44, "radius_m": 1.6},
+         *[q for i, (a, c) in enumerate(((0.14, "#ECEFF4"), (0.38, "#2E7D5B"), (0.62, "#C8402A"), (0.86, "#2B5FA8"))) for q in _sym(4, f"pod{i}", "pod-4m", "spine", 45, along=a, paint=c)],
+         *_sym(2, "rad", "radiator-panel", "spine", 0, along=0.85, length_m=10),
+         {"key": "shield", "part": "shadow-shield", "on": "spine", "place": "behind"},
+         {"key": "tank1", "part": "tank-10m", "on": "shield", "place": "behind", "length_m": 22, "radius_m": 4.4},
+         {"key": "tank2", "part": "tank-10m", "on": "tank1", "place": "behind", "length_m": 22, "radius_m": 4.4},
+         {"key": "engine", "part": "tech-nuclear-thermal", "on": "tank2", "place": "behind"}]}},
+    {"id": "wayfarer", "name": "Wayfarer", "year": 2080, "about": "Predicted 2080s survey carrier with its own lander inside a bay",
+     "build": {"format": "sse.build/1", "name": "Wayfarer", "fuels": ["hydrogen"], "crew": 6, "parts": [
+         {"key": "hab", "part": "habitat-4m", "length_m": 13, "radius_m": 3.2},
+         {"key": "node", "part": "node-4", "on": "hab", "place": "front"},
+         {"key": "dish", "part": "dish", "on": "node", "place": "hull", "clock_deg": 0, "along": 0.5},
+         {"key": "port", "part": "docking-port", "on": "node", "place": "front"},
+         {"key": "bay", "part": "bay", "on": "hab", "place": "behind", "length_m": 15, "radius_m": 3.6},
+         {"key": "lander", "part": "crew-capsule", "on": "bay", "place": "bay", "length_m": 2.6, "radius_m": 1.5, "paint": "#E0A030"},
+         {"key": "spine", "part": "truss", "on": "bay", "place": "behind", "length_m": 14},
+         *_sym(2, "rad", "radiator-panel", "spine", 0, along=0.5, length_m=12),
+         {"key": "shield", "part": "shadow-shield", "on": "spine", "place": "behind", "radius_m": 3.9},
+         {"key": "tank1", "part": "tank-10m", "on": "shield", "place": "behind", "length_m": 18, "radius_m": 4.4},
+         {"key": "tank2", "part": "tank-10m", "on": "tank1", "place": "behind", "length_m": 18, "radius_m": 4.4},
+         {"key": "engine", "part": "tech-nuclear-thermal", "on": "tank2", "place": "behind"}]}},
+]
+
+
+def check_examples(parts):
+    ids = {p["id"] for p in parts}
+    for e in EXAMPLES:
+        keys = set()
+        for b in e["build"]["parts"]:
+            if b["part"] not in ids:
+                raise SystemExit(f"build-base-parts: example {e['id']} uses {b['part']}, which the palette does not have")
+            if "on" in b and b["on"] not in keys:
+                raise SystemExit(f"build-base-parts: example {e['id']}: {b['key']} is clipped to {b['on']} before it is built")
+            keys.add(b["key"])
 
 
 # Eras of spaceflight (Alex, 27 Nov 2026 11:52: "lets not do them by age but by eras... it means we can have a few
@@ -372,6 +660,7 @@ def tech_parts():
 def build():
     parts = real_parts() + generic_parts() + tech_parts()
     refuse_names(parts)
+    check_examples(parts)
     ids = [p["id"] for p in parts]
     dup = sorted({i for i in ids if ids.count(i) > 1})
     if dup:
@@ -390,8 +679,9 @@ def build():
         "provides": {
             "other": {
                 "about": "The parts palette (compound ships, CM13): every part in the one part format (packages/ui-contract/src/parts.ts). Real stages, engines, power sources, arrays, dishes and a bay with the figures they flew with and the year they first flew; generic primitives with geometry only. Physics names only (ruling 14A.5). Built by scripts/build-base-parts.py; do not edit by hand.",
-                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
+                "palette": {"eras": ERAS, "port_sizes": PORTS, "parts": parts, "mass_by_kind": MASS_BY_KIND, "structure": STRUCTURE, "broker": BROKER, "fittings": FITTINGS, "weapon_target": WEAPON_TARGET, "credits": [SOURCES[GCAT], SOURCES[NSSDCA]]},
                 "sources": SOURCES,
+                "examples": EXAMPLES,
             }
         },
     }

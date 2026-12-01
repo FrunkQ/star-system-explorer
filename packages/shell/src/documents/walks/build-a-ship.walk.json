@@ -1,0 +1,81 @@
+{
+  "schema": "sse.guide/1",
+  "id": "build-a-ship",
+  "title": "Build a ship",
+  "summary": "Snap one together from real parts, or have the broker draw one up",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "workshop",
+      "caption": "Ships are built in the Workshop, where the tools that make things for your campaign live.",
+      "target": {
+        "css": ".rail [data-go=\"workshop\"]"
+      },
+      "turn": "Your turn: open the Workshop.",
+      "done": {
+        "scale": "workshop"
+      }
+    },
+    {
+      "id": "builder",
+      "caption": "The ship builder puts a ship together from real parts, each dated by the year it first flew.",
+      "target": {
+        "css": ".rail [data-go=\"ship-builder\"]"
+      },
+      "turn": "Your turn: open the Ship builder.",
+      "done": {
+        "screen": "ship-builder"
+      }
+    },
+    {
+      "id": "broker",
+      "caption": "You can build part by part, or describe the job and let the broker draw a ship up for you.",
+      "target": {
+        "css": "[data-broker]"
+      },
+      "turn": "Your turn: press Build it for me.",
+      "done": {
+        "shows": "[data-broker-sentence]"
+      }
+    },
+    {
+      "id": "where",
+      "caption": "Say where she has to go. Every part of the sentence can be changed.",
+      "target": {
+        "css": "[data-job-to]"
+      },
+      "turn": "Your turn: pick where she goes.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "draw",
+      "caption": "The broker sizes the tanks and engines from the physics, and says plainly when a job can't be done.",
+      "target": {
+        "css": "[data-draw-up]"
+      },
+      "turn": "Your turn: press Draw her up.",
+      "done": {
+        "shows": "[data-broker-said], [data-broker-no]"
+      }
+    },
+    {
+      "id": "can-do",
+      "caption": "What can it do? asks the physics for a verdict on the ship as built, at a few worlds.",
+      "target": {
+        "css": "[data-what-can-it-do]"
+      },
+      "turn": "Your turn: press What can it do?",
+      "done": {
+        "shows": "[data-can-do], [data-ask-failed]"
+      }
+    }
+  ],
+  "end": "Flying a ship on the clock is not built yet, so the courses are the planner's. Parts, Fit out and the cutaway are yours to try."
+}

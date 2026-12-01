@@ -7,22 +7,33 @@ pub mod binary;
 pub mod branch;
 pub mod earth;
 pub mod epoch;
+pub mod flow;
 pub mod generated;
 pub mod kepler;
 pub mod nbody;
+pub mod neutron_star;
 pub mod pair;
 pub mod scenario;
 pub mod secular;
 pub mod series;
 pub mod star;
+pub mod white_dwarf;
 
 #[cfg(test)]
 mod binary_tests;
 #[cfg(test)]
+mod flow_tests;
+#[cfg(test)]
 mod generated_tests;
+#[cfg(test)]
+mod lone_death_tests;
+#[cfg(test)]
+mod neutron_star_tests;
 #[cfg(test)]
 mod pair_tests;
 #[cfg(test)]
 mod series_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod white_dwarf_tests;

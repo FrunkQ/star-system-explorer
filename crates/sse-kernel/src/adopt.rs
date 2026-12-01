@@ -28,7 +28,7 @@ pub const TIME_AGED: &str = "time.aged";
 pub const M_SUN_KG: f64 = sse_core::sheet::M_SUN;
 
 /// The serde name of a plain enum value (kebab-case labels).
-fn json_name<T: serde::Serialize>(v: &T) -> String {
+pub(crate) fn json_name<T: serde::Serialize>(v: &T) -> String {
     serde_json::to_value(v)
         .ok()
         .and_then(|x| x.as_str().map(str::to_string))
@@ -842,7 +842,13 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
                 node_deg: node,
                 varpi_deg: varpi,
                 mean_longitude_deg: varpi + rad(r, "orbit.mean_anomaly_at_epoch"),
-                oceans: r.get("body.oceans") == Some(&Value::Bool(true)),
+                // Formation adoption writes whether there are oceans; imports
+                // and the catalogue (base-sol's Earth) write how much surface
+                // water in Earth oceans. Either one means seas the star can boil.
+                oceans: r.get("body.oceans") == Some(&Value::Bool(true))
+                    || r.get("body.surface_water_oceans")
+                        .and_then(as_f64)
+                        .is_some_and(|x| x > 0.0),
             })
         })
         .collect();
@@ -858,6 +864,7 @@ pub(crate) fn spec_from_facts(facts: &Facts, system: &Address) -> Option<SystemS
         planets,
         debris: None,
         sources: "facts of the open universe".into(),
+        seed: None,
     })
 }
 
@@ -919,6 +926,94 @@ pub(crate) fn radius_from_makeup(mass: f64, r: &BTreeMap<String, Value>) -> Opti
     let (cmf, wf) = makeup_shares(r).unwrap_or((0.32, 0.0));
     let out = sse_physics::run("sse.interior.rocky_radius", &[mass, cmf.min(1.0)]).ok()?;
     Some(out[0] * (1.0 + 0.5 * wf)).filter(|x| x.is_finite() && *x > 0.0)
+}
+
+/// SH1: what passes between the world at `a` and its star, from the facts:
+/// its planet (when `host` is a planet, not the star), its own moons, and
+/// its rings with their optical depth. Angles on record are radians; a
+/// moon's inclination is to its planet's equator, as the catalogues give it.
+fn shade_of(
+    a: &Address,
+    host: &Address,
+    around_star: bool,
+    facts: &Facts,
+) -> sse_climate::shade::Shade {
+    use sse_climate::shade::{Body, Ring, Shade};
+    let num = |r: &BTreeMap<String, Value>, k: &str| r.get(k).and_then(as_f64);
+    let deg = |r: &BTreeMap<String, Value>, k: &str| num(r, k).map(|x| x * 180.0 / m::PI);
+    let name = |x: &Address, r: &BTreeMap<String, Value>| {
+        r.get("name")
+            .or_else(|| r.get("v3.name"))
+            .and_then(as_text)
+            .map(str::to_string)
+            .unwrap_or_else(|| x.to_string())
+    };
+    let host_of = |r: &BTreeMap<String, Value>| -> Option<Address> {
+        r.get("orbit.host").and_then(as_text)?.parse().ok()
+    };
+    let is_ring =
+        |r: &BTreeMap<String, Value>| r.get("body.kind").and_then(as_text) == Some("ring");
+    let mut out = Shade::default();
+    let me = &facts[a];
+    // Its planet, whose shadow it passes through.
+    if !around_star {
+        if let (Some(hr), Some(d)) = (facts.get(host), num(me, "orbit.semi_major_axis")) {
+            if let Some(rp) = num(hr, "body.radius").filter(|x| *x > 0.0) {
+                out.bodies.push(Body {
+                    label: format!("{}'s shadow", name(host, hr)),
+                    radius_m: rp,
+                    orbit_m: d,
+                    equator_tilt_deg: Some(
+                        deg(hr, "body.obliquity")
+                            .or_else(|| deg(hr, "body.axial_tilt"))
+                            .unwrap_or(0.0),
+                    ),
+                    inclination_deg: deg(me, "orbit.inclination").unwrap_or(0.0),
+                });
+            }
+        }
+    }
+    // Its own moons and rings.
+    for (x, r) in facts
+        .iter()
+        .filter(|(x, r)| *x != a && host_of(r).as_ref() == Some(a))
+    {
+        if is_ring(r) {
+            if let (Some(i), Some(o), Some(tau)) = (
+                num(r, "body.radius_inner"),
+                num(r, "body.radius_outer"),
+                num(r, "ring.optical_depth"),
+            ) {
+                if o > i && tau > 0.0 {
+                    out.rings.push(Ring {
+                        label: name(x, r),
+                        inner_m: i,
+                        outer_m: o,
+                        tau,
+                    });
+                }
+            }
+            continue;
+        }
+        if r.contains_key("star.effective_temperature")
+            || r.get("body.engulfed") == Some(&Value::Bool(true))
+        {
+            continue;
+        }
+        if let (Some(rm), Some(d)) = (
+            num(r, "body.radius").filter(|x| *x > 0.0),
+            num(r, "orbit.semi_major_axis").filter(|x| *x > 0.0),
+        ) {
+            out.bodies.push(Body {
+                label: name(x, r),
+                radius_m: rm,
+                orbit_m: d,
+                equator_tilt_deg: None,
+                inclination_deg: deg(r, "orbit.inclination").unwrap_or(0.0),
+            });
+        }
+    }
+    out
 }
 
 fn bodies_from_facts(
@@ -1082,6 +1177,7 @@ fn bodies_from_facts(
             // A moon's sunlight is its planet's distance from the star (HV2c).
             star_au: (host != star).then_some(a_star / AU),
             star_e: e_star,
+            shade: shade_of(a, &host, host == star, facts),
             bond_albedo: measured_albedo,
             oceans,
             deep_envelope: mass_earth > 10.0 && density < 2500.0,
@@ -1287,6 +1383,10 @@ pub(crate) struct Worlds {
     pub at_s: i64,
     /// How far past the system's own "now" the asked date is, Gyr.
     pub shift_gyr: f64,
+    /// The star's age at the date its facts were measured or resolved, Myr
+    /// (the spec's age before the clock moved it): where its life line is
+    /// anchored (TP11).
+    pub measured_myr: Option<f64>,
 }
 
 pub(crate) fn worlds_at(
@@ -1370,6 +1470,7 @@ pub(crate) fn worlds_at(
     // older at every date; campaign time elapsed makes "now" later.
     let age_shift = crate::clock::age_shift_myr(&all, system);
     let elapsed = crate::clock::elapsed_myr(ch);
+    let measured_myr = spec.as_ref().map(|sp| sp.age_myr);
     shift_gyr += age_shift / 1000.0;
     if at_s == i64::MAX {
         shift_gyr += elapsed / 1000.0;
@@ -1391,7 +1492,60 @@ pub(crate) fn worlds_at(
         facts,
         at_s,
         shift_gyr,
+        measured_myr,
     })
+}
+
+/// TP11 (time scales design section 6, march rule point 1): a system whose
+/// facts were measured (or resolved) at one date, read `shift_gyr` later or
+/// earlier. Its primary is a line anchored at the measured date: its light,
+/// radius and temperature are the measured values carried by its own life
+/// line's change since (the rule the surface's starlight already follows,
+/// `sse_surface::starlight`), so the measured date reads back to the bit.
+/// Each world's mean temperature is its climate at that date
+/// (`sse_surface::t_surface_at`), which answers to the same light.
+fn aged_at(
+    facts: &mut Facts,
+    bodies: &[sse_surface::Body],
+    sp: &SystemSpec,
+    then_myr: f64,
+    shift_gyr: f64,
+    s: &sse_surface::SurfaceSettings,
+) {
+    let now_myr = (then_myr + shift_gyr * 1000.0).max(0.0);
+    let fits = sse_formation::hurley::Fits::new(sp.z);
+    if let (Ok(star), Ok(life)) = (
+        sp.star_address.parse::<Address>(),
+        sse_formation::lifeline::LifeLine::new(&fits, sp.star_mass),
+    ) {
+        let (a, b) = (
+            life.state_at(&fits, then_myr),
+            life.state_at(&fits, now_myr),
+        );
+        if let Some(row) = facts.get_mut(&star) {
+            for (k, was, is) in [
+                ("star.luminosity", a.luminosity, b.luminosity),
+                ("body.radius", a.radius, b.radius),
+                ("star.effective_temperature", a.teff, b.teff),
+            ] {
+                if let Some(v) = row.get(k).and_then(as_f64) {
+                    if was > 0.0 && is > 0.0 {
+                        row.insert(k.to_string(), f(v * is / was));
+                    }
+                }
+            }
+        }
+    }
+    for b in bodies {
+        if let Some(row) = facts.get_mut(&b.address) {
+            if row.contains_key("planet.surface_temperature") {
+                let t = sse_surface::t_surface_at(s, b, (b.age_gyr + shift_gyr).max(0.0));
+                if t.is_finite() && t > 0.0 {
+                    row.insert("planet.surface_temperature".to_string(), f(t));
+                }
+            }
+        }
+    }
 }
 
 /// SOL5: a world's measured air, from its `atmosphere.composition.<gas>`
@@ -1548,6 +1702,7 @@ pub(crate) fn resolved_system(
         mut facts,
         at_s,
         shift_gyr,
+        measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
     let envelopes: Vec<sse_surface::SurfaceEnvelope> = bodies
         .iter()
@@ -1589,6 +1744,13 @@ pub(crate) fn resolved_system(
                 .or_default()
                 .entry("body.moment_of_inertia_factor".to_string())
                 .or_insert(f(c));
+        }
+    }
+    // TP11: read at another date than the one its facts hold, a system's
+    // star and worlds are read there too, not left at the catalogue's values.
+    if shift_gyr != 0.0 && source != "formation" {
+        if let (Some(sp), Some(then)) = (&spec, measured_myr) {
+            aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
         }
     }
     // Every star's formal class at the date read (sse_formation::spectral):
@@ -1798,6 +1960,11 @@ pub(crate) fn systems_of(ch: &Chronicle, root: &Address) -> Vec<serde_json::Valu
         };
         *found.entry(sys).or_insert(0) += 1;
     }
+    // A drawn star pinned as another system's slot (GZ13) is that system's
+    // place in the galaxy, not a system of the campaign's own.
+    found.retain(|sys, _| {
+        !matches!(st.get(sys, crate::slot::SLOT_OF).and_then(as_text), Some(of) if of != sys.to_string())
+    });
     found
         .into_iter()
         .map(|(sys, n)| {

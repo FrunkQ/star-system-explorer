@@ -100,7 +100,9 @@ test("free points offer the open ends and the hull, not what is taken", () => {
   assert.ok(free.some((f) => f.key === "hab" && f.place === "front"));
   assert.ok(!free.some((f) => f.key === "hab" && f.place === "behind"), "the habitat's stern holds the tank");
   assert.ok(!free.some((f) => f.key === "tank" && f.place === "behind"), "the tank's stern holds the engine");
-  assert.ok(!free.some((f) => f.key === "tank" && f.place === "hull" && f.clock_deg === 90), "the radiator is there");
+  assert.ok(!free.some((f) => f.key === "tank" && f.place === "hull" && f.clock_deg === 90 && Math.abs(f.along! - 0.5) < 0.12), "the radiator is there");
+  // Copies round the hull: fewer starting clocks, each drop places them all.
+  assert.ok(freePoints(stack, placed, { sym: 2 }).filter((f) => f.key === "hab" && f.place === "hull").every((f) => f.clock_deg === 0 || f.clock_deg === 90));
   assert.ok(free.some((f) => f.key === "tank" && f.place === "hull" && f.clock_deg === 270));
 });
 
@@ -142,4 +144,17 @@ test("a catalogue ship opened as parts keeps its own drive and structure until t
   assert.ok(l.notes.some((n) => n.includes("catalogue ship")));
   // The push is the record's: the same thrust on the record's own full mass.
   assert.ok(Math.abs(l.totals.thrust_n - ship.accel_g * ship.wet_t * 1e3 * 9.80665) / l.totals.thrust_n < 1e-9);
+});
+
+test("fit-out shielding weighs its areal mass over the crew rooms' outer shell, and the record carries it", () => {
+  const r: BuildRecipe = { format: "sse.build/1", name: "Shielded", shield_g_cm2: 10, fittings: { couch: 2 }, parts: [{ key: "hab", part: "habitat-4m" }] };
+  const bare = buildLayout({ ...r, shield_g_cm2: undefined }, PALETTE, STORE, RULES);
+  const l = buildLayout(r, PALETTE, STORE, RULES);
+  // The 4 m can is 8 m long: side 2 pi 2 8 plus two ends pi 2^2 is 40 pi m2; 10 g/cm2 is 100 kg/m2, so 12.566 t.
+  assert.ok(Math.abs(l.totals.crew_area_m2 - 40 * Math.PI) < 1e-9, `${l.totals.crew_area_m2}`);
+  assert.ok(Math.abs(l.totals.shield_t - 12.566370614359172) < 1e-9, `${l.totals.shield_t}`);
+  assert.ok(Math.abs(l.totals.dry_t - bare.totals.dry_t - 12.566370614359172) < 1e-9);
+  assert.equal(l.record.shield_g_cm2, 10);
+  assert.equal(bare.record.shield_g_cm2, undefined);
+  assert.match(l.totals.shield_said, /^12\.6 t of shielding: 10 g\/cm2/);
 });

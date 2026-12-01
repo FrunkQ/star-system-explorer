@@ -140,6 +140,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/coorbital.json"),
     ),
     (
+        "shade",
+        include_str!("../../../packs/base-physics/formulas/shade.json"),
+    ),
+    (
         "shape",
         include_str!("../../../packs/base-physics/formulas/shape.json"),
     ),
@@ -158,6 +162,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "feed",
         include_str!("../../../packs/base-physics/formulas/feed.json"),
+    ),
+    (
+        "remnant",
+        include_str!("../../../packs/base-physics/formulas/remnant.json"),
     ),
 ];
 

@@ -9,5 +9,7 @@ authors.workspace = true
 [dependencies]
 sse-core.workspace = true
 sse-pack.workspace = true
+sse-light-door.workspace = true
+sse-physics = { path = "../sse-physics" }
 serde.workspace = true
 serde_json.workspace = true

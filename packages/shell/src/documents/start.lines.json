@@ -1,13 +1,13 @@
 {
  "schema": "sse.start-lines/0",
- "note": "The opening line on the start sheet (top-level design 16). It changes by itself: the first three visits show lines 1 to 3, then a weighted pick, never the same twice running, preferring what this person has not opened. A line whose `needs` are not all built is held back. `opens` says what Show me does: a screen at system scale, a world screen (on the selected world, else the first), a desk, a dialog, a door of the sheet, or a link. Packs may add lines later. `atlas` is the sheet's \"What it can do\" list: ten verbs, each opening the real thing (tours come with top-level step 5).",
+ "note": "The opening line on the start sheet (top-level design 16). It changes by itself: the first three visits show lines 1 to 3, then a weighted pick, never the same twice running, preferring what this person has not opened. A line whose `needs` are not all built is held back. `opens` says what Show me does: a screen at system scale, a world screen (on the selected world, else the first), a desk, a dialog, a door of the sheet, or a link. Packs may add lines later. `atlas` is the sheet's \"What it can do\" list: ten verbs grouped by desk (Edit, Play, Explore), each with the guided walk (`walk`, documents/walks/) that runs on its first press; after that it opens the real thing, with Walk me through it beside it. Honesty pass of 29 Nov 2026 (GW3): lines that open a feature open its guided walk; l7 and l15 wait for Stories to read the Solar System's own facts (stories-sol); l22, l25 and l13 reworded to what the app does; l28 now opens the Build a world walk; l33 waits for examples.",
  "lines": [
   {
    "id": "l1",
    "headline": "Your sci-fi campaign, on real physics.",
    "sentence": "Build the systems your players fly through, then share a screen that shows only what they have found.",
    "opens": {
-    "desk": "run"
+    "walk": "run-a-game"
    },
    "weight": "first",
    "audience": "table"
@@ -30,7 +30,7 @@
    "headline": "Come for the role-playing game. Leave with the astrophysics.",
    "sentence": "Every number opens to the physics behind it, and to the paper behind that.",
    "opens": {
-    "dialog": "ask"
+    "walk": "ask-why"
    },
    "weight": "first",
    "audience": "learn"
@@ -50,7 +50,7 @@
    "headline": "How long to Mars, and will the crew survive it?",
    "sentence": "Courses compared by fuel, time, radiation dose and what they pass on the way.",
    "opens": {
-    "screen": "route"
+    "walk": "plan-a-trip"
    },
    "weight": "common",
    "audience": "table"
@@ -73,7 +73,10 @@
     "screen": "stories"
    },
    "weight": "common",
-   "audience": "table"
+   "audience": "table",
+   "needs": [
+    "stories-sol"
+   ]
   },
   {
    "id": "l8",
@@ -134,9 +137,9 @@
   {
    "id": "l13",
    "headline": "Build a world. Then find out what it does.",
-   "sentence": "Set a mass and an orbit. The air, the oceans and the seasons follow.",
+   "sentence": "Set a mass and an orbit, and what follows from them is worked out again.",
    "opens": {
-    "desk": "build"
+    "walk": "build-a-world"
    },
    "weight": "common",
    "audience": "world"
@@ -162,14 +165,17 @@
     "screen": "stories"
    },
    "weight": "common",
-   "audience": "world"
+   "audience": "world",
+   "needs": [
+    "stories-sol"
+   ]
   },
   {
    "id": "l16",
    "headline": "Grow a solar system from a cloud of gas.",
    "sentence": "Watch the worlds form, migrate and collide, with every stage of the history kept.",
    "opens": {
-    "dialog": "grow"
+    "walk": "grow-a-system"
    },
    "weight": "common",
    "audience": "world"
@@ -205,7 +211,7 @@
    "headline": "Writing a novel? Check the voyage.",
    "sentence": "How long it takes, what it costs in fuel, and what the crew sees on arrival.",
    "opens": {
-    "screen": "route"
+    "walk": "plan-a-trip"
    },
    "weight": "common",
    "audience": "world"
@@ -239,9 +245,9 @@
   {
    "id": "l22",
    "headline": "Ten billion years on one slider.",
-   "sentence": "Age the Sun and watch what happens to Earth.",
+   "sentence": "Age the Sun and watch it swell, swallow its inner worlds and fade.",
    "opens": {
-    "door": "sol"
+    "walk": "age-the-sun"
    },
    "weight": "common",
    "needs": [
@@ -272,7 +278,7 @@
   {
    "id": "l25",
    "headline": "Why is this planet here at all?",
-   "sentence": "Follow one world back through its history to the dust it formed from.",
+   "sentence": "Grow a system and read how each of its worlds came to be where it is.",
    "opens": {
     "dialog": "grow"
    },
@@ -301,10 +307,10 @@
   },
   {
    "id": "l28",
-   "headline": "What if Jupiter were closer?",
-   "sentence": "Try it on a branch. Keep the result or throw it away.",
+   "headline": "What if Mars were closer?",
+   "sentence": "Move it on the Build desk and see what follows. Undo puts it back.",
    "opens": {
-    "door": "sol"
+    "walk": "build-a-world"
    },
    "weight": "common",
    "needs": [
@@ -370,7 +376,8 @@
    },
    "weight": "common",
    "needs": [
-    "sol"
+    "sol",
+    "examples"
    ],
    "audience": "learn"
   },
@@ -402,7 +409,7 @@
    "headline": "Zoom out until galaxies are dots.",
    "sentence": "From one world to the cosmic web, and back again.",
    "opens": {
-    "screen": "explore"
+    "walk": "zoom-out"
    },
    "weight": "medium",
    "audience": "play"
@@ -412,7 +419,7 @@
    "headline": "Take its photograph.",
    "sentence": "A world in true colour, drawn from its own air and ground.",
    "opens": {
-    "world": "body"
+    "walk": "send-a-postcard"
    },
    "weight": "medium",
    "audience": "play"
@@ -432,7 +439,7 @@
    "headline": "Ask it anything.",
    "sentence": "Tars answers from the physics in front of you, and says where the answer came from.",
    "opens": {
-    "dialog": "ask"
+    "walk": "ask-why"
    },
    "weight": "medium",
    "audience": "play"
@@ -470,77 +477,100 @@
  ],
  "atlas": [
   {
-   "verb": "Age the Sun",
-   "hint": "Ten billion years on one slider",
+   "verb": "Build a ship",
+   "hint": "Snap one together from real parts, or have the broker draw one up",
+   "desk": "edit",
    "opens": {
-    "door": "sol"
+    "screen": "ship-builder"
    },
-   "needs": [
-    "sol"
-   ]
+   "walk": "build-a-ship"
   },
   {
-   "verb": "Cut a world open",
-   "hint": "Its shells from core to sky",
+   "verb": "Build a world",
+   "hint": "Move a world or change what it is; what follows is worked out again",
+   "desk": "edit",
    "opens": {
-    "world": "cutaway"
-   }
-  },
-  {
-   "verb": "Take a photograph",
-   "hint": "A world in its own light and air",
-   "opens": {
-    "world": "body"
-   }
-  },
-  {
-   "verb": "See in other light",
-   "hint": "Infrared, ultraviolet, X-rays, radio",
-   "opens": {
-    "control": "light"
-   }
-  },
-  {
-   "verb": "Follow life",
-   "hint": "What lives on what, and the air it makes",
-   "opens": {
-    "world": "life"
-   }
-  },
-  {
-   "verb": "Plan a trip",
-   "hint": "Time, fuel and dose between worlds",
-   "opens": {
-    "screen": "route"
-   }
-  },
-  {
-   "verb": "Look out of the window",
-   "hint": "The sky from any world",
-   "opens": {
-    "screen": "window"
-   }
-  },
-  {
-   "verb": "Zoom all the way out",
-   "hint": "To the galaxy and the cosmic web",
-   "opens": {
-    "screen": "explore"
-   }
-  },
-  {
-   "verb": "Ask why",
-   "hint": "Tars answers from the physics in view",
-   "opens": {
-    "dialog": "ask"
-   }
+    "desk": "build"
+   },
+   "walk": "build-a-world"
   },
   {
    "verb": "Run a game",
    "hint": "Share a players' screen that fills in as they explore",
+   "desk": "play",
    "opens": {
     "desk": "run"
-   }
+   },
+   "walk": "run-a-game"
+  },
+  {
+   "verb": "Plan a trip",
+   "hint": "Courses between worlds by time, fuel and radiation dose",
+   "desk": "play",
+   "opens": {
+    "screen": "route"
+   },
+   "walk": "plan-a-trip"
+  },
+  {
+   "verb": "Find tonight's story",
+   "hint": "What is unusual in this campaign, and why",
+   "desk": "play",
+   "opens": {
+    "screen": "stories"
+   },
+   "needs": [
+    "stories-sol"
+   ]
+  },
+  {
+   "verb": "Land on a world",
+   "hint": "Pick a spot on a world and go down to it",
+   "desk": "play",
+   "opens": {
+    "world": "surface"
+   },
+   "walk": "land-on-a-world"
+  },
+  {
+   "verb": "Age the Sun",
+   "hint": "To red giant and white dwarf, and the worlds it swallows",
+   "desk": "explore",
+   "opens": {
+    "door": "sol",
+    "then": "ahead"
+   },
+   "needs": [
+    "sol"
+   ],
+   "walk": "age-the-sun"
+  },
+  {
+   "verb": "Send a postcard",
+   "hint": "A world's portrait, sent as a link or a file that opens it live",
+   "desk": "explore",
+   "opens": {
+    "world": "body"
+   },
+   "walk": "send-a-postcard"
+  },
+  {
+   "verb": "Zoom all the way out",
+   "hint": "Past the galaxy to the cosmic web, and back",
+   "desk": "explore",
+   "opens": {
+    "screen": "explore"
+   },
+   "walk": "zoom-out"
+  },
+  {
+   "verb": "Ask why",
+   "hint": "Every number has a reason, and Tars can tell you it",
+   "desk": "explore",
+   "opens": {
+    "dialog": "ask"
+   },
+   "walk": "ask-why"
   }
  ]
 }

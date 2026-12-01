@@ -201,25 +201,30 @@ pub fn describe(
     let mut d = LightDescription::new(&c.address);
     let r = c.radius_m;
     let surface = 4.0 * m::PI * r * r;
-    let insolation: f64 = c
+    // The light arriving, through the light door (LD1).
+    let sources: Vec<sse_light_door::Source> = c
         .lit_by
         .iter()
-        .filter(|s| s.distance_m > 0.0)
-        .map(|s| s.luminosity_w / (4.0 * m::PI * s.distance_m * s.distance_m))
-        .sum();
+        .map(|s| sse_light_door::Source::named(&s.address, s.luminosity_w, s.distance_m))
+        .collect();
+    let lit = sse_light_door::Door::open().light_at(
+        sse_light_door::Band::ALL,
+        &sources,
+        &sse_light_door::inverse_square,
+    );
+    let insolation = lit.w_m2;
     let internal = c.own_luminosity_w.max(0.0) / surface;
     // The wind comes from the body lighting it most.
-    let wind_from =
-        c.lit_by
-            .iter()
-            .filter(|s| s.distance_m > 0.0)
-            .fold(None::<&Source>, |best, s| {
-                let f = s.luminosity_w / (s.distance_m * s.distance_m);
-                match best {
-                    Some(b) if b.luminosity_w / (b.distance_m * b.distance_m) >= f => Some(b),
-                    _ => Some(s),
-                }
-            });
+    let wind_from = c
+        .lit_by
+        .iter()
+        .zip(&lit.from_sources)
+        .filter(|(s, _)| s.distance_m > 0.0)
+        .fold(None::<(&Source, f64)>, |best, (s, a)| match best {
+            Some(b) if b.1 >= a.w_m2 => Some(b),
+            _ => Some((s, a.w_m2)),
+        })
+        .map(|(s, _)| s);
     let (moment, distance) = match wind_from {
         Some(s) => (c.magnetic_moment_a_m2.max(0.0), s.distance_m),
         None => (0.0, 1.0),

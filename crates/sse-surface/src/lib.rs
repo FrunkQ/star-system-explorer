@@ -348,6 +348,11 @@ pub struct Body {
     /// `body.albedo`). The climate reads it before any estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bond_albedo: Option<f64>,
+    /// SH1: the bodies and rings that pass between the world and its star
+    /// (its planet, its own moons, its rings), which its climate's sunlight
+    /// is shaded by.
+    #[serde(default, skip_serializing_if = "sse_climate::shade::Shade::is_empty")]
+    pub shade: sse_climate::shade::Shade,
 }
 
 /// A body's makeup as mass shares of the whole (`makeup.metal`, `rock`,
@@ -477,6 +482,9 @@ fn start_of(b: &Body) -> WorldStart {
         magma_ocean_end_myr: b.magma_end_myr,
         desiccated: false,
         surface_water_oceans: b.oceans,
+        // A world from facts has no formation ledger for its mantle's water
+        // yet (HF7.1 reads one from catalogue values).
+        mantle_water_kg: 0.0,
         co2_bar: 0.0,
         early_insolation: 1.0,
         // A world from facts has no formation ledger: its mantle's redox
@@ -662,7 +670,15 @@ pub fn shell_activity(t_surface_k: f64, q_w_m2: f64) -> f64 {
 }
 
 /// Classify one world over its life.
-pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+/// A world's mean surface temperature at `t_gyr` on its own axis (the star's
+/// age, as `Body::age_gyr` is), K: the same climate its envelope and tiles
+/// read. A measured temperature is carried by its star's life line from the
+/// date it was measured (TP11, time scales design section 6).
+pub fn t_surface_at(s: &SurfaceSettings, b: &Body, t_gyr: f64) -> f64 {
+    ctx_of(s, b).t_surface(t_gyr)
+}
+
+fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
     let fits = match &b.climate {
         Climate::Star { z, .. } => Some(Fits::new(*z)),
         Climate::Fixed { then: Some(an), .. } => Some(Fits::new(an.z)),
@@ -678,14 +694,18 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         (None, Some(o)) => lock_time_gyr(b, o, &s.tide) < b.age_gyr,
         _ => false,
     };
-    let cx = Ctx {
+    Ctx {
         s,
         b,
         start: start_of(b),
         fits,
         tidal,
         locked,
-    };
+    }
+}
+
+pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+    let cx = ctx_of(s, b);
     // Sample dates: 0, the magma ocean's end, then every step to the present.
     let age = b.age_gyr.max(0.0);
     let mut dates = vec![0.0];
@@ -762,14 +782,14 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         speculative: def.speculative,
         source: def.source.clone(),
         regime_now: regime,
-        locked,
-        tidal_w_m2: tidal,
+        locked: cx.locked,
+        tidal_w_m2: cx.tidal,
         t_surface_now_k: cx.t_surface(age),
         timeline,
         events,
         core: None,
     };
-    let heat = |t: f64| cx.radiogenic(t) + cx.tidal_at(t);
+    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_at(t));
     env.core = core::core_history(&s.core, b, &env, &heat);
     env
 }
@@ -907,6 +927,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 water_from_density: false,
                 star_au: None,
                 star_e: None,
+                shade: Default::default(),
                 bond_albedo: None,
             }
         })

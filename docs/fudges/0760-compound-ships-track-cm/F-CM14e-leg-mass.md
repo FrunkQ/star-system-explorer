@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-CM14e-leg-mass | `scripts/build-base-parts.py` the landing leg's `mass_kg`, read by `renderer/ship-build.ts` `buildTotals` | Every landing leg weighs one Apollo 11 lunar module leg (a quarter of 486.5 lb, NASA TN D-6850 Table III), whatever the ship it holds up and the world it lands on | No strut sizing block yet; a flown leg is better than an invented one, and it is said on the part | The strut sized from the landed weight at the world's gravity and the touchdown speed (the LM's gear was under 3% of its landing weight), read with the landing verdict's part strengths | stand-in, cited, unverified |

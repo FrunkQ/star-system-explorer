@@ -11,6 +11,8 @@ pub mod belts;
 pub mod binary;
 pub mod chem;
 pub mod common;
+#[cfg(test)]
+mod compiled_tests;
 pub mod convection;
 pub mod extinction;
 pub mod field;
@@ -29,11 +31,13 @@ pub mod orbit;
 pub mod planet;
 pub mod reach;
 pub mod redox;
+pub mod remnant;
 pub mod shield;
 pub mod star;
 #[cfg(test)]
 #[path = "test/mod.rs"]
 mod was;
+pub mod water;
 pub mod weathering;
 
 use sse_core::{Dimension, QuantityKind};
@@ -56,6 +60,7 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
         .chain(aurora::atoms())
         .chain(belts::atoms())
         .chain(chem::atoms())
+        .chain(water::atoms())
         .collect()
 }
 
@@ -484,6 +489,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("light.bend_angle", "angle through which an air turns a ray of light"),
     ("light.refraction_dilution", "share of light's brightness left after refraction spreads the rays apart"),
     ("shadow.distance", "distance behind a world, along its shadow"),
+    ("shadow.radius_ratio", "radius of a body in front of a world over the world's own radius"),
+    ("shadow.separation_ratio", "distance between a body's centre and a world's across the line to their star, over the world's radius"),
+    ("shadow.covered_share", "share of a world's sunlit disc a body in front of it covers"),
+    ("ring.normal_optical_depth", "a ring's optical depth looking straight through it"),
+    ("shadow.sun_elevation_sine", "sine of the star's height above a ring's plane"),
+    ("shadow.ring_transmission", "share of starlight that gets through a ring on its slant path"),
     ("nebula.zone_share", "share of a nebula's glowing gas, nearest the star first, that a kind of ion fills"),
     ("event.explosion_energy", "kinetic energy of an explosion"),
     ("event.ejecta_mass", "mass thrown out by an explosion"),
@@ -511,9 +522,44 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("star.thermal_timescale", "time a star's light takes to carry off its envelope's binding energy"),
     ("binary.mass_ratio", "one star's mass over its partner's"),
     ("binary.roche_lobe_radius", "radius of the sphere with the volume of a star's Roche lobe"),
+    ("feed.impact_speed", "speed of a stream of gas against what it strikes"),
+    ("feed.hot_spot_luminosity", "light given off where a stream of gas strikes a disc or a star"),
+    ("binary.l1_distance", "distance from a star to the inner Lagrange point between it and its partner"),
+    ("binary.circularisation_radius", "radius at which gas passed from one star settles into a ring round the other"),
     ("binary.lobe_fill", "a star's radius over its Roche lobe's"),
     ("binary.transfer_rate", "mass a star gives its partner each second"),
     ("binary.separation_rate", "how fast a pair's separation changes"),
+    ("nova.ignition_mass", "mass of a white dwarf's hydrogen layer when it ignites as a nova"),
+    ("nova.recurrence_time", "time between one nova and the next on the same white dwarf"),
+    ("nova.peak_magnitude", "a nova's absolute magnitude at its peak"),
+    ("nova.decline_time", "time a nova takes to fade three magnitudes from its peak"),
+    ("nova.peak_luminosity", "light a nova gives off at its peak"),
+    ("nova.kept_share", "share of the gas a white dwarf is given that it keeps"),
+    ("nova.regime", "how a white dwarf burns the gas it is given: 0 novae, 1 steady, 2 with a wind"),
+    ("remnant.hydrogen_layer_mass", "mass of the hydrogen a white dwarf keeps on top of its helium"),
+    ("remnant.settling_time", "time an element takes to sink out of a white dwarf's outer mixed layer"),
+    ("remnant.mixed_mass", "mass of a white dwarf's outer mixed layer (its convection zone, or the layer above where the light leaves)"),
+    ("atmosphere.mean_opacity", "mean opacity of the gas where a star's light leaves"),
+    ("atmosphere.particle_mass", "mean mass of one particle of a gas"),
+    ("atmosphere.photosphere_pressure", "pressure where a star's light leaves (optical depth two thirds)"),
+    ("atmosphere.photosphere_density", "density where a star's light leaves (optical depth two thirds)"),
+    ("atmosphere.trace_mass_fraction", "share by mass of one element in the surface layer"),
+    ("atmosphere.carbon_to_helium", "carbon atoms per helium atom at the surface"),
+    ("debris.belt_mass", "mass of an asteroid belt that feeds a white dwarf"),
+    ("debris.time_since_onset", "time since a belt began to be scattered onto its star"),
+    ("debris.accretion_rate", "mass of rubble reaching a white dwarf each second"),
+    ("debris.element_accretion_rate", "mass of one element reaching a white dwarf each second"),
+    ("body.moment_of_inertia", "a body's resistance to changes in its spin"),
+    ("remnant.compactness", "GM/(Rc²): how close a body is to being a black hole"),
+    ("remnant.birth_period", "a neutron star's spin period at birth"),
+    ("remnant.surface_field", "a neutron star's magnetic field at its magnetic equator"),
+    ("remnant.age", "time since a remnant was born"),
+    ("remnant.spin_period", "a neutron star's spin period"),
+    ("remnant.period_derivative", "how fast a pulsar's period grows, seconds per second"),
+    ("remnant.spin_down_power", "spin energy a pulsar loses each second"),
+    ("remnant.characteristic_age", "a pulsar's age read off its period and its slowing, P over 2 Pdot"),
+    ("remnant.light_cylinder", "distance from a spinning star at which co-rotation would need the speed of light"),
+    ("remnant.death_margin", "how far a neutron star is above the radio pulsar death line (1 on it)"),
     ("binary.total_mass", "both bodies' mass together"),
     ("binary.kick_velocity", "one component of a newborn remnant's kick speed"),
     ("orbit.distance", "distance between two orbiting bodies at one moment"),
@@ -848,6 +894,14 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("melt.processed_share", "share of the mantle that passed through the melting zone this step"),
     ("melt.kept_factor", "share of the mantle's fertile rock, water and heat-making elements left behind"),
     ("body.surface_area", "area of the world's surface"),
+    ("early.bulk_water", "all the water a young world was built with"),
+    ("early.desiccated", "1 when the world's magma ocean was inside the runaway limit and its steam escaped to space, else 0"),
+    ("early.surface_water", "water a young world's magma ocean left in its air and oceans"),
+    ("interior.mantle_water", "water held in the mantle's rock"),
+    ("melt.water_kept_share", "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)"),
+    ("melt.water_solubility_ref", "water's solubility in the melt, mass fraction, at the reference pressure"),
+    ("melt.water_solubility_pressure", "the reference steam pressure the solubility is quoted at"),
+    ("melt.water_solubility_exponent", "how solubility grows with steam pressure (the power of the pressure)"),
     ("melt.erupted_rate", "melt erupted at the surface, volume per second"),
     ("melt.intruded_rate", "melt frozen inside the lid, volume per second"),
     ("heat.melt_mantle_loss", "heat the mantle loses to the melt"),
@@ -858,6 +912,18 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
 ];
+
+/// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
+/// cubic metres for the tank wall flow (CM14c part 3).
+pub fn units() -> Vec<sse_core::quantity::Unit> {
+    vec![sse_core::quantity::Unit {
+        id: "m3".into(),
+        symbol: "m³".into(),
+        dim: Dimension([3, 0, 0, 0, 0, 0, 0]),
+        scale: 1.0,
+        offset: 0.0,
+    }]
+}
 
 /// Quantity kinds for the base-physics pack, from the atoms' port kinds.
 pub fn kinds() -> BTreeMap<String, QuantityKind> {

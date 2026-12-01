@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -18,6 +18,18 @@
 
   const ws = $derived(ctx.workspace);
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
+  // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
+  // here works out where it is; the figures are the kernel's, said by the units engine.
+  const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  const shipFacts = $derived.by(() => {
+    const x = shipNow;
+    if (!x) return [];
+    const out: { label: string; text: string }[] = [{ label: "From the star", text: say(Math.hypot(...x.r_m), "length", { class: "planet", what: "orbit" }).text }];
+    if (x.v_m_s) out.push({ label: "Speed round the star", text: say(Math.hypot(...x.v_m_s), "speed").text });
+    if (typeof x.progress === "number") out.push({ label: "Of the way", text: `${Math.round(x.progress * 100)}%` });
+    out.push({ label: "Log", text: x.source === "record" ? "this campaign's own" : `held from a pack (${x.source})` });
+    return out;
+  });
   // The GM's lens (U9): which fields, in what order, how dense. A field it hides is untouched.
   const L = $derived(ws.lens);
   const rule = $derived(cardFor(L, subject?.kind ?? "*"));
@@ -111,7 +123,9 @@
   // at the workspace depth; anything else keeps the scene's own text.
   const cls = $derived(subject ? subjectClass(subject) : "planet");
   // Typing over a figure (edit mode) shows it plainly, as Science does.
-  const said = (f: SceneFact) => sayFact(f, cls, { depth: curious ? "curious" : depth === "curious" ? "science" : depth, choices: ws.unit_choices });
+  // What it orbits, so a size can read as seen from there and an orbit as the host seen from here (design 3C).
+  const host = $derived(subject ? hostView(scene, subject) : undefined);
+  const said = (f: SceneFact) => sayFact(f, cls, { depth: curious ? "curious" : depth === "curious" ? "science" : depth, choices: ws.unit_choices, host });
   // Pressing a unit steps the figure to its next reading, for every body of this class (design 3C).
   const stepUnit = (f: SceneFact) => {
     const s = said(f);
@@ -121,7 +135,7 @@
 
   async function commit(f: SceneFact, text: string): Promise<string | null> {
     if (!subject) return null;
-    const p = parseFact(f, text, said(f)?.unitId);
+    const p = parseFact(f, text, said(f)?.unitId, host);
     if (!p.ok) return p.message;
     // A value read back from the universe goes to its kernel field, in SI; the fixture's own fields take it as typed.
     const e = factEdit(f, p.value);
@@ -225,6 +239,16 @@
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
     </Card>
+  {:else if shipNow}
+    <Card title={shipNow.name || shipNow.construct}>
+      <div data-ship-card={shipNow.construct}>
+        <p class="prose">{shipNow.words[0]?.toUpperCase()}{shipNow.words.slice(1)}.</p>
+        <dl class="ship-facts">
+          {#each shipFacts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
+        </dl>
+        <p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>
+      </div>
+    </Card>
   {:else}
     <Card title="Nothing selected">
       <p class="prose">Pick a body on the chart, or press Tab to reach the chart and Enter to choose. The card shows its facts here; in edit mode you type new values where they are shown, and drag a body to move its orbit.</p>
@@ -327,6 +351,20 @@
     border-bottom: var(--sse-line) solid var(--sse-rule);
     font-size: 13px;
     line-height: 1.5;
+  }
+  .ship-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0 18px 10px;
+    font-size: 14px;
+  }
+  .ship-facts dt {
+    color: var(--sse-ink-muted);
+  }
+  .ship-facts dd {
+    margin: 0;
   }
   .prose {
     margin: 0;

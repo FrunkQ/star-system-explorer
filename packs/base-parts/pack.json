@@ -1537,6 +1537,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.118,
+        "unit": "t",
+        "src": "wiki-engines",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the page's AJ10-190 row"
        }
       },
       "points": [
@@ -1593,7 +1601,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -1625,6 +1632,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 8.391,
+        "unit": "t",
+        "src": "wiki-engines",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the page's F-1 row"
        }
       },
       "points": [
@@ -1681,7 +1696,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -1713,6 +1727,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 1.438,
+        "unit": "t",
+        "src": "wiki-engines",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the page's J-2 row"
        }
       },
       "points": [
@@ -1769,7 +1791,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -1801,6 +1822,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.379,
+        "unit": "t",
+        "src": "wiki-lr87",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "half the 758 kg of the two-chamber LR87-11 assembly: GCAT counts each chamber as an engine (two on the stage)"
        }
       },
       "points": [
@@ -1858,7 +1887,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -1890,6 +1918,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.596,
+        "unit": "t",
+        "src": "purdue-lr91",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "1,314 lb, the page's weight, in kilograms"
        }
       },
       "points": [
@@ -1947,7 +1983,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -2067,6 +2102,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.47,
+        "unit": "t",
+        "src": "wiki-engines",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the page's Merlin 1D FT row, whose 845 kN sea-level thrust matches GCAT's figure"
        }
       },
       "points": [
@@ -2123,7 +2166,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -2413,6 +2455,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 0.131,
+        "unit": "t",
+        "src": "wiki-rl10",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the version table's RL10A-3C row, the nearest listed to the A-3 GCAT names"
        }
       },
       "points": [
@@ -2469,7 +2519,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -2588,6 +2637,14 @@
         "unit": "N",
         "src": "gcat",
         "mark": "cited"
+       },
+       "dry_t": {
+        "v": 3.526,
+        "unit": "t",
+        "src": "wiki-engines",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "the page's RS-25 row (the Space Shuttle Main Engine)"
        }
       },
       "points": [
@@ -2644,7 +2701,6 @@
       ],
       "energy_from": "fuel",
       "to_read": [
-       "mass_t",
        "thrust_sl_n",
        "condition_of_thrust_and_isp"
       ],
@@ -2886,6 +2942,13 @@
         "unit": "m",
         "src": "nssdca",
         "mark": "cited"
+       },
+       "area_m2": {
+        "v": 10.52088,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -2995,6 +3058,13 @@
         "unit": "m",
         "src": "nssdca",
         "mark": "cited"
+       },
+       "area_m2": {
+        "v": 1.814584,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -3043,6 +3113,13 @@
         "unit": "m",
         "src": "nssdca",
         "mark": "cited"
+       },
+       "area_m2": {
+        "v": 12.566371,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -3147,8 +3224,33 @@
         "src": "geometry",
         "mark": "derived",
         "why": "length times radius squared"
+       },
+       "design_pressure_pa": {
+        "v": 275790.0,
+        "unit": "Pa",
+        "src": "nasa-tnd6876",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "40.0 psia, the Centaur oxygen tank's structural limit (its hydrogen tank's is 28.5 psia)"
+       },
+       "ultimate_factor": {
+        "v": 1.4,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "ultimate design factor for metallic structures"
+       },
+       "yield_factor": {
+        "v": 1.25,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "yield design factor for metallic structures, protoflight"
        }
       },
+      "wall_material": "al-2219-t87",
       "points": [
        {
         "id": "front",
@@ -3238,7 +3340,7 @@
        "src": "geometry"
       },
       "to_read": [
-       "wall and insulation mass from the thin-wall pressure block (CM13 part 2)"
+       "insulation, ends, welds and fittings (the thin-wall block weighs the wall alone)"
       ]
      },
      {
@@ -3452,8 +3554,33 @@
         "src": "geometry",
         "mark": "derived",
         "why": "length times radius squared"
+       },
+       "design_pressure_pa": {
+        "v": 275790.0,
+        "unit": "Pa",
+        "src": "nasa-tnd6876",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "40.0 psia, the Centaur oxygen tank's structural limit (its hydrogen tank's is 28.5 psia)"
+       },
+       "ultimate_factor": {
+        "v": 1.4,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "ultimate design factor for metallic structures"
+       },
+       "yield_factor": {
+        "v": 1.25,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "yield design factor for metallic structures, protoflight"
        }
       },
+      "wall_material": "al-2219-t87",
       "points": [
        {
         "id": "front",
@@ -3543,7 +3670,7 @@
        "src": "geometry"
       },
       "to_read": [
-       "wall and insulation mass from the thin-wall pressure block (CM13 part 2)"
+       "insulation, ends, welds and fittings (the thin-wall block weighs the wall alone)"
       ]
      },
      {
@@ -3757,8 +3884,33 @@
         "src": "geometry",
         "mark": "derived",
         "why": "length times radius squared"
+       },
+       "design_pressure_pa": {
+        "v": 275790.0,
+        "unit": "Pa",
+        "src": "nasa-tnd6876",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "40.0 psia, the Centaur oxygen tank's structural limit (its hydrogen tank's is 28.5 psia)"
+       },
+       "ultimate_factor": {
+        "v": 1.4,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "ultimate design factor for metallic structures"
+       },
+       "yield_factor": {
+        "v": 1.25,
+        "unit": "",
+        "src": "nasa-std-5001b",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "yield design factor for metallic structures, protoflight"
        }
       },
+      "wall_material": "al-2219-t87",
       "points": [
        {
         "id": "front",
@@ -3848,7 +4000,7 @@
        "src": "geometry"
       },
       "to_read": [
-       "wall and insulation mass from the thin-wall pressure block (CM13 part 2)"
+       "insulation, ends, welds and fittings (the thin-wall block weighs the wall alone)"
       ]
      },
      {
@@ -4596,6 +4748,13 @@
         "src": "geometry",
         "mark": "derived",
         "why": "its diameter"
+       },
+       "area_m2": {
+        "v": 3.141593,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc of its aperture"
        }
       },
       "points": [
@@ -4627,11 +4786,569 @@
        "law": "area",
        "stretch": false,
        "widen": true,
-       "with_area": [],
+       "with_area": [
+        "area_m2"
+       ],
        "src": "geometry"
       },
       "to_read": [
        "aperture sized from the link it must carry (the link budget block, CM13 part 2)"
+      ]
+     },
+     {
+      "id": "laser-turret",
+      "name": "laser turret",
+      "kind": "weapon",
+      "alone": false,
+      "figures": {
+       "beam_power_w": {
+        "v": 1000000.0,
+        "unit": "W",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a starting value for play"
+       },
+       "aperture_m": {
+        "v": 1.0,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "its mirror's diameter"
+       },
+       "wavelength_m": {
+        "v": 1.064e-06,
+        "unit": "m",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the neodymium laser line"
+       },
+       "efficiency": {
+        "v": 0.3,
+        "unit": "",
+        "src": "authored",
+        "mark": "authored",
+        "why": "light out over electricity in; the rest is heat"
+       }
+      },
+      "weapon": {
+       "kind": "beam",
+       "beam_power_w": 1000000.0,
+       "wavelength_m": 1.064e-06,
+       "aperture_m": 1.0,
+       "efficiency": 0.3
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         1.0,
+         0,
+         -0.5
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 2.0,
+       "radius_m": 0.5
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its optics, laser and the power it draws"
+      ]
+     },
+     {
+      "id": "coilgun",
+      "name": "coilgun",
+      "kind": "weapon",
+      "alone": false,
+      "figures": {
+       "slug_kg": {
+        "v": 1.0,
+        "unit": "kg",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a starting value for play"
+       },
+       "muzzle_m_s": {
+        "v": 3000.0,
+        "unit": "m s-1",
+        "src": "authored",
+        "mark": "authored",
+        "why": "a starting value for play"
+       },
+       "face_m2": {
+        "v": 0.01,
+        "unit": "m2",
+        "src": "authored",
+        "mark": "authored",
+        "why": "the slug's face, 10 cm square"
+       }
+      },
+      "weapon": {
+       "kind": "projectile",
+       "mass_kg": 1.0,
+       "muzzle_m_s": 3000.0,
+       "face_m2": 0.01
+      },
+      "points": [
+       {
+        "id": "mount",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         3.0,
+         0,
+         -0.3
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 6.0,
+       "radius_m": 0.3
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "authored"
+      },
+      "to_read": [
+       "its mass, from its coils, capacitors and the power it draws"
+      ]
+     },
+     {
+      "id": "crew-capsule",
+      "name": "crew capsule",
+      "kind": "habitat",
+      "alone": true,
+      "figures": {
+       "volume_m3": {
+        "v": 22.349458,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its profile turned about its axis"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         3.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "port1",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         1.75,
+         0.0,
+         1.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         1.0
+        ]
+       },
+       {
+        "id": "port2",
+        "place": "port",
+        "size_m": 0.8,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         1.75,
+         0.0,
+         -1.4
+        ],
+        "facing": [
+         0,
+         0.0,
+         -1.0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 3.5,
+       "radius_m": 2.0,
+       "profile": [
+        [
+         0,
+         1
+        ],
+        [
+         0.1,
+         1
+        ],
+        [
+         0.9,
+         0.36
+        ],
+        [
+         1,
+         0.3
+        ]
+       ],
+       "look": "capsule"
+      },
+      "scale": {
+       "law": "volume",
+       "stretch": true,
+       "widen": true,
+       "with_volume": [
+        "volume_m3"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "berths from the room per person (base-ships crew rule), worked out by the kernel"
+      ]
+     },
+     {
+      "id": "docking-port",
+      "name": "docking port",
+      "kind": "node",
+      "alone": false,
+      "figures": {
+       "volume_m3": {
+        "v": 2.412743,
+        "unit": "m3",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "length times radius squared"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 0.8,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         1.2,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 0.8,
+        "lines": [
+         "air",
+         "people",
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.2,
+       "radius_m": 0.8,
+       "look": "port"
+      },
+      "scale": {
+       "law": "fixed",
+       "stretch": false,
+       "widen": false,
+       "src": "the docking standard's passage (idss)"
+      }
+     },
+     {
+      "id": "heat-shield",
+      "name": "heat shield",
+      "kind": "shield",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 12.566371,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc it covers"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0.5,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 0.5,
+       "radius_m": 2.0
+      },
+      "scale": {
+       "law": "area",
+       "stretch": false,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "ablator thickness and mass from the entry heating it must take"
+      ]
+     },
+     {
+      "id": "shadow-shield",
+      "name": "radiation shadow shield",
+      "kind": "shield",
+      "alone": false,
+      "figures": {
+       "area_m2": {
+        "v": 28.274334,
+        "unit": "m2",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "the disc it shades, at its wide end"
+       }
+      },
+      "points": [
+       {
+        "id": "front",
+        "place": "front",
+        "size_m": 4.0,
+        "lines": [
+         "power",
+         "propellant"
+        ],
+        "at": [
+         1.0,
+         0,
+         0
+        ],
+        "facing": [
+         1,
+         0,
+         0
+        ]
+       },
+       {
+        "id": "behind",
+        "place": "behind",
+        "size_m": 4.0,
+        "lines": [
+         "power",
+         "propellant"
+        ],
+        "at": [
+         0,
+         0,
+         0
+        ],
+        "facing": [
+         -1,
+         0,
+         0
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 1.0,
+       "radius_m": 3.0,
+       "profile": [
+        [
+         0,
+         0.4
+        ],
+        [
+         1,
+         1
+        ]
+       ]
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [
+        "area_m2"
+       ],
+       "src": "geometry"
+      },
+      "to_read": [
+       "thickness and mass from the dose it must cut (the drive's keep-away rule)"
+      ]
+     },
+     {
+      "id": "landing-leg",
+      "name": "landing leg",
+      "kind": "legs",
+      "alone": false,
+      "figures": {
+       "reach_m": {
+        "v": 4.0,
+        "unit": "m",
+        "src": "geometry",
+        "mark": "derived",
+        "why": "its length"
+       },
+       "mass_kg": {
+        "v": 55.168,
+        "unit": "kg",
+        "src": "nasa-tnd6850",
+        "mark": "cited",
+        "check": "unverified",
+        "why": "a quarter of the Apollo 11 lunar module's landing gear, 486.5 lb for four legs"
+       }
+      },
+      "points": [
+       {
+        "id": "root",
+        "place": "hull",
+        "size_m": 0.8,
+        "lines": [],
+        "at": [
+         4.0,
+         0,
+         0
+        ],
+        "facing": [
+         0,
+         0,
+         -1
+        ]
+       }
+      ],
+      "shape": {
+       "hint": "lathe",
+       "length_m": 4.0,
+       "radius_m": 0.12
+      },
+      "scale": {
+       "law": "area",
+       "stretch": true,
+       "widen": true,
+       "with_area": [],
+       "src": "geometry"
+      },
+      "to_read": [
+       "strut size from the landed weight at the world's gravity"
       ]
      },
      {
@@ -5056,6 +5773,128 @@
       ]
      }
     ],
+    "mass_by_kind": [
+     {
+      "kind": "solar",
+      "per": "area_m2",
+      "v": 3.3002,
+      "unit": "kg m-2",
+      "src": "jpl-dawn-launch",
+      "check": "unverified",
+      "why": "a Dawn solar wing: almost 63 kg over 8.3 m by 2.3 m"
+     },
+     {
+      "kind": "radiator",
+      "per": "area_m2",
+      "v": 14.1712,
+      "unit": "kg m-2",
+      "src": "nasa-iss-atcs",
+      "check": "unverified",
+      "why": "an ISS heat rejection radiator: 1,122.64 kg over 23.3 m by 3.4 m deployed"
+     },
+     {
+      "kind": "habitat",
+      "per": "volume_m3",
+      "v": 117.5903,
+      "unit": "kg m-3",
+      "src": "nss-iss-elements",
+      "check": "unverified",
+      "why": "the ISS Destiny laboratory: 14,515 kg in a can 8.5 m long and 4.3 m across, before racks"
+     },
+     {
+      "kind": "node",
+      "per": "volume_m3",
+      "v": 148.9275,
+      "unit": "kg m-3",
+      "src": "nss-iss-elements",
+      "check": "unverified",
+      "why": "ISS Node 1: 11,895 kg in a can 5.5 m long and 4.3 m across"
+     },
+     {
+      "kind": "pod",
+      "per": "volume_m3",
+      "v": 37.7057,
+      "unit": "kg m-3",
+      "src": "wiki-mplm",
+      "check": "unverified",
+      "why": "the Multi-Purpose Logistics Module: 4,082 kg empty in a can 6.6 m long and 4.57 m across"
+     },
+     {
+      "kind": "dish",
+      "per": "area_m2",
+      "v": 4.838,
+      "unit": "kg m-2",
+      "src": "jpl-descanso-voyager",
+      "check": "unverified",
+      "why": "Voyager's high-gain antenna: 50.9 kg of structure with its main reflector, 3.66 m across"
+     }
+    ],
+    "structure": {
+     "kinds": [
+      "truss"
+     ],
+     "fill": {
+      "v": 0.01,
+      "unit": "",
+      "src": "authored",
+      "check": "unverified",
+      "why": "one hundredth of the truss's cylinder is metal, in the reference alloy (cross-check: the SRTM mast, 9.6 kg/m3 of its box in carbon fibre)",
+      "cross_check": "eoportal-srtm"
+     },
+     "ref_alloy": "al-2219-t87",
+     "alloys": [
+      {
+       "id": "al-2219-t87",
+       "why": "the Saturn and Shuttle tank alloy; the original Shuttle external tank",
+       "src": "wiki-et"
+      },
+      {
+       "id": "al-2195-t8",
+       "from": 1998,
+       "why": "first flown on the Shuttle's super lightweight external tank, STS-91, 1998",
+       "src": "wiki-et"
+      }
+     ]
+    },
+    "broker": {
+     "start_g": {
+      "cheap": 0.1,
+      "fast": 0.3
+     },
+     "tank_fineness": 3.0,
+     "runaway_ratio": 50.0,
+     "src": "authored",
+     "why": "the broker's own choices: a tenth of a g at the start for the cheap way and three tenths for the fast way (a Moon rocket's third stage left Earth orbit near 0.6 g); tanks up to three times as long as they are wide; past fifty times her own mass in propellant the sums are called runaway"
+    },
+    "fittings": [
+     {
+      "id": "seat",
+      "name": "seat",
+      "does": "sits a person upright for a burn"
+     },
+     {
+      "id": "couch",
+      "name": "reclined couch",
+      "does": "lays a person back against the push, so the blood stays in the head"
+     },
+     {
+      "id": "liquid-couch",
+      "name": "liquid couch",
+      "does": "floats a person in fluid, so the push spreads over the whole body",
+      "g_said": "about 10 g (Alex's figure, 29 Nov 2026, unverified until the crew limits read a source)"
+     },
+     {
+      "id": "berth",
+      "name": "sleep berth",
+      "does": "a bunk for the long coast; no help under a hard push"
+     }
+    ],
+    "weapon_target": {
+     "material": "aluminium",
+     "thickness_m": 0.003,
+     "src": "authored",
+     "why": "a ship the size of this one, pushing as hard, under 3 mm of aluminium (the sheet gives pure aluminium every heat it takes to burn through; the tank wall alloy has only its strength and density)"
+    },
     "credits": [
      "GCAT: General Catalog of Artificial Space Objects, Jonathan C. McDowell, https://planet4589.org/space/gcat/ , CC BY 4.0 (stage and engine figures, launch dates), via the Sol today pack (store-packs/sol-today/parts.json, catalogue.json).",
      "NASA Space Science Data Coordinated Archive and each craft's own source as the Sol today pack's craft.json names it (store-packs/sol-today/craft.json)."
@@ -5067,8 +5906,846 @@
     "idss": "International Docking System Standard (IDSS) Interface Definition Document, revision E, 2016: an 800 mm passage. https://www.internationaldockingstandard.com/ (from memory, unverified).",
     "cbm": "Common Berthing Mechanism on the International Space Station: a 50 inch (1.27 m) square passage (from memory, unverified).",
     "authored": "authored for play and pictures; in the fudge register",
+    "wiki-engines": "Wikipedia, Comparison of orbital rocket engines, the Mass (kg) column, read 28 Nov 2026 (RS-25 3,526; F-1 8,391; J-2 1,438; Merlin 1D FT 470; AJ10-190 118). https://en.wikipedia.org/wiki/Comparison_of_orbital_rocket_engines (unverified: the page does not say dry or wet; liquid rows carry no 'with fuel' label).",
+    "nasa-std-5001b": "NASA-STD-5001B with Change 3 (2022), Structural design and test factors of safety for spaceflight hardware, section 4.2.1 Table 1: metallic structures, ultimate design factor 1.4, yield design factor 1.25 (protoflight). https://standards.nasa.gov/standard/nasa/nasa-std-5001 (unverified).",
+    "nasa-tnd6876": "Szabo, S. V. and Groesbeck, W. A. 1972, Centaur space vehicle pressurized propellant feed system tests, NASA TN D-6876, page 20: the flight-weight Centaur tank 'was structurally limited to maximum tank pressures of 19.6 N/cm2 (28.5 psia) in the hydrogen tank and 27.6 N/cm2 (40.0 psia) in the liquid oxygen tank'. https://ntrs.nasa.gov/api/citations/19720025206/downloads/19720025206.pdf (unverified).",
+    "nss-iss-elements": "International Space Station reference guide, Elements chapter (NASA; the copy at nss.org, an edition before Node 3 flew): Destiny length 8.5 m, diameter 4.3 m, mass 14,515 kg; Node 1 length 5.5 m, diameter 4.3 m, mass 11,895 kg. https://nss.org/wp-content/uploads/2017/07/ISS-International-Space-Station-03-Elements.pdf (unverified).",
+    "nasa-iss-atcs": "NASA, International Space Station active thermal control system overview: 'Each Radiator ORU measures 76.4 feet (23.3 meters) by 11.2 feet (3.4 meters) and weighs 2,475 pounds (1,122.64 kilograms)'. https://www.nasa.gov/wp-content/uploads/2021/02/473486main_iss_atcs_overview.pdf (unverified).",
+    "jpl-dawn-launch": "NASA/JPL 2007, Dawn launch press kit, Quick Facts: 'Two 8.3-meter-by-2.3-meter (27-foot-by-8-foot) solar panels ... Each wing weighs almost 63 kilograms (139 pounds).' https://www.jpl.nasa.gov/news/press_kits/dawn-launch.pdf (unverified).",
+    "wiki-mplm": "Wikipedia, Multi-Purpose Logistics Module, specifications: length 6.6 m, width 4.57 m, mass 4,082 kg empty, read 28 Nov 2026 (the body text says about 4,400 kg). https://en.wikipedia.org/wiki/Multi-Purpose_Logistics_Module (unverified).",
+    "wiki-et": "Wikipedia, Space Shuttle external tank, read 29 Nov 2026: 'The Super Lightweight Tank (SLWT) was first flown in 1998 on STS-91'; the original tank 'was fabricated from 2219 aluminum alloy'; 'AL 2195 is an Al-Li alloy ... used for the SLW version of the ET'. https://en.wikipedia.org/wiki/Space_Shuttle_external_tank (unverified).",
+    "eoportal-srtm": "eoPortal, SRTM (Shuttle Radar Topography Mission): 'The mast is a truss structure that consists of 87 cubical sections (referred to as bays) with a total mass of 360 kg', deployed 'to a length of 60 m'; Farr and Kobrick 2000 (NTRS 20000053500): bays 'each about 70x80 cm', carbon-fibre longerons with titanium wire cross-braces. https://www.eoportal.org/satellite-missions/srtm (unverified).",
+    "wiki-rl10": "Wikipedia, RL10, the versions table, read 29 Nov 2026: RL10A-3C dry mass '131 kg (289 lb)', RL10A-3S '134 kg (296 lb)'. https://en.wikipedia.org/wiki/RL10 (unverified).",
+    "wiki-lr87": "Wikipedia, Aerojet LR87, the engine table, read 29 Nov 2026: Mass row 'LR87-11 758 kg' for the two-chamber engine (Aerojet model AJ23-139). https://en.wikipedia.org/wiki/Aerojet_LR87 (unverified).",
+    "purdue-lr91": "Purdue School of Aeronautics and Astronautics propulsion pages, LR91-AJ-11: 'Weight 1314 lb'; 'similar to one chamber of the LR87-AJ-11'. https://engineering.purdue.edu/~propulsi/propulsion/rockets/liquids/lr91aj11.html (unverified).",
+    "nasa-tnd6850": "Rogers, W. F. 1972, Apollo experience report: lunar module landing gear subsystem, NASA TN D-6850, Table III, Apollo 11 landing-gear component weight summary: 'Total 486.5' lb for the four legs (the text says about 456 lb); footpad centres 167.57 in from the vehicle axis. https://www.nasa.gov/wp-content/uploads/static/history/alsj/tnD6850LMLandingGearSubsytem.pdf (unverified).",
+    "jpl-descanso-voyager": "Ludwig, R. and Taylor, J. 2002, Voyager telecommunications, JPL DESCANSO design and performance summary series, article 4: 'a 3.66-m diameter main reflector'; Table 3-3 'SXA structure, including main reflector 50.9' kg. https://descanso.jpl.nasa.gov/DPSummary/Descanso4--Voyager_new.pdf (unverified).",
     "geometry": "geometry: volume is length times radius squared (a lathe's frustums); outer area its side and ends"
-   }
+   },
+   "examples": [
+    {
+     "id": "kestrel",
+     "name": "Kestrel",
+     "year": 1975,
+     "about": "A 1970s tin can: capsule, service tank, two solar wings",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Kestrel",
+      "fuels": [
+       "hydrogen-oxygen"
+      ],
+      "crew": 3,
+      "parts": [
+       {
+        "key": "capsule",
+        "part": "crew-capsule"
+       },
+       {
+        "key": "port",
+        "part": "docking-port",
+        "on": "capsule",
+        "place": "front"
+       },
+       {
+        "key": "shield",
+        "part": "heat-shield",
+        "on": "capsule",
+        "place": "behind"
+       },
+       {
+        "key": "tank",
+        "part": "tank-4m",
+        "on": "shield",
+        "place": "behind",
+        "length_m": 4.2,
+        "radius_m": 1.9
+       },
+       {
+        "key": "engine",
+        "part": "engine-rl10a-3",
+        "on": "tank",
+        "place": "behind"
+       },
+       {
+        "key": "wing1",
+        "part": "solar-panel",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "wing-g",
+        "along": 0.55,
+        "length_m": 2.5
+       },
+       {
+        "key": "wing2",
+        "part": "solar-panel",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "wing-g",
+        "along": 0.55,
+        "length_m": 2.5
+       },
+       {
+        "key": "dish",
+        "part": "dish",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 0,
+        "along": 0.3
+       }
+      ]
+     }
+    },
+    {
+     "id": "harbour",
+     "name": "Harbour station",
+     "year": 2026,
+     "about": "Modules on a node, never released. It cannot move itself",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Harbour",
+      "crew": 6,
+      "parts": [
+       {
+        "key": "node",
+        "part": "node-4"
+       },
+       {
+        "key": "hab1",
+        "part": "habitat-4m",
+        "on": "node",
+        "place": "front",
+        "length_m": 10
+       },
+       {
+        "key": "port1",
+        "part": "docking-port",
+        "on": "hab1",
+        "place": "front"
+       },
+       {
+        "key": "hab2",
+        "part": "habitat-4m",
+        "on": "node",
+        "place": "behind",
+        "length_m": 9,
+        "paint": "#E0A030"
+       },
+       {
+        "key": "truss",
+        "part": "truss",
+        "on": "hab2",
+        "place": "behind",
+        "length_m": 18
+       },
+       {
+        "key": "wa1",
+        "part": "solar-panel",
+        "on": "truss",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "wa-g",
+        "along": 0.3
+       },
+       {
+        "key": "wa2",
+        "part": "solar-panel",
+        "on": "truss",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "wa-g",
+        "along": 0.3
+       },
+       {
+        "key": "wb1",
+        "part": "solar-panel",
+        "on": "truss",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "wb-g",
+        "along": 0.75
+       },
+       {
+        "key": "wb2",
+        "part": "solar-panel",
+        "on": "truss",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "wb-g",
+        "along": 0.75
+       },
+       {
+        "key": "rad1",
+        "part": "radiator-panel",
+        "on": "hab1",
+        "place": "hull",
+        "clock_deg": 0.0,
+        "sym": "rad-g",
+        "along": 0.5,
+        "length_m": 6
+       },
+       {
+        "key": "rad2",
+        "part": "radiator-panel",
+        "on": "hab1",
+        "place": "hull",
+        "clock_deg": 180.0,
+        "sym": "rad-g",
+        "along": 0.5,
+        "length_m": 6
+       },
+       {
+        "key": "port2",
+        "part": "docking-port",
+        "on": "truss",
+        "place": "behind"
+       }
+      ]
+     }
+    },
+    {
+     "id": "lander",
+     "name": "Highland lander",
+     "year": 2030,
+     "about": "Crew capsule over a squat tank, strap-on tanks, four legs",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Highland",
+      "fuels": [
+       "hydrogen-oxygen"
+      ],
+      "crew": 2,
+      "parts": [
+       {
+        "key": "capsule",
+        "part": "crew-capsule",
+        "length_m": 3.0,
+        "radius_m": 1.8
+       },
+       {
+        "key": "tank",
+        "part": "tank-4m",
+        "on": "capsule",
+        "place": "behind",
+        "length_m": 6,
+        "radius_m": 2.9
+       },
+       {
+        "key": "engine",
+        "part": "engine-rl10a-3",
+        "on": "tank",
+        "place": "behind"
+       },
+       {
+        "key": "strap1",
+        "part": "tank-2m",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "strap-g",
+        "along": 0.55,
+        "length_m": 6.5,
+        "radius_m": 1.3
+       },
+       {
+        "key": "strap2",
+        "part": "tank-2m",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "strap-g",
+        "along": 0.55,
+        "length_m": 6.5,
+        "radius_m": 1.3
+       },
+       {
+        "key": "leg1",
+        "part": "landing-leg",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 45.0,
+        "sym": "leg-g",
+        "along": 0.2,
+        "length_m": 6.5
+       },
+       {
+        "key": "leg2",
+        "part": "landing-leg",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 135.0,
+        "sym": "leg-g",
+        "along": 0.2,
+        "length_m": 6.5
+       },
+       {
+        "key": "leg3",
+        "part": "landing-leg",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 225.0,
+        "sym": "leg-g",
+        "along": 0.2,
+        "length_m": 6.5
+       },
+       {
+        "key": "leg4",
+        "part": "landing-leg",
+        "on": "tank",
+        "place": "hull",
+        "clock_deg": 315.0,
+        "sym": "leg-g",
+        "along": 0.2,
+        "length_m": 6.5
+       },
+       {
+        "key": "wing1",
+        "part": "solar-panel",
+        "on": "capsule",
+        "place": "hull",
+        "clock_deg": 0.0,
+        "sym": "wing-g",
+        "along": 0.3,
+        "length_m": 1.2
+       },
+       {
+        "key": "wing2",
+        "part": "solar-panel",
+        "on": "capsule",
+        "place": "hull",
+        "clock_deg": 180.0,
+        "sym": "wing-g",
+        "along": 0.3,
+        "length_m": 1.2
+       }
+      ]
+     }
+    },
+    {
+     "id": "long-hauler",
+     "name": "Long-hauler",
+     "year": 2055,
+     "about": "Predicted 2050s: crew forward, long spine, shadow shield, nuclear rocket",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Long-hauler",
+      "fuels": [
+       "hydrogen"
+      ],
+      "crew": 4,
+      "parts": [
+       {
+        "key": "hab",
+        "part": "habitat-4m",
+        "length_m": 11,
+        "radius_m": 2.6
+       },
+       {
+        "key": "port",
+        "part": "docking-port",
+        "on": "hab",
+        "place": "front"
+       },
+       {
+        "key": "wing1",
+        "part": "solar-panel",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "wing-g",
+        "along": 0.5
+       },
+       {
+        "key": "wing2",
+        "part": "solar-panel",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "wing-g",
+        "along": 0.5
+       },
+       {
+        "key": "spine",
+        "part": "truss",
+        "on": "hab",
+        "place": "behind",
+        "length_m": 26
+       },
+       {
+        "key": "rad1",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 0.0,
+        "sym": "rad-g",
+        "along": 0.4,
+        "length_m": 12
+       },
+       {
+        "key": "rad2",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 180.0,
+        "sym": "rad-g",
+        "along": 0.4,
+        "length_m": 12
+       },
+       {
+        "key": "pod1",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 90.0,
+        "sym": "pod-g",
+        "along": 0.62
+       },
+       {
+        "key": "pod2",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 270.0,
+        "sym": "pod-g",
+        "along": 0.62
+       },
+       {
+        "key": "shield",
+        "part": "shadow-shield",
+        "on": "spine",
+        "place": "behind"
+       },
+       {
+        "key": "tank1",
+        "part": "tank-10m",
+        "on": "shield",
+        "place": "behind",
+        "length_m": 15,
+        "radius_m": 3.6
+       },
+       {
+        "key": "tank2",
+        "part": "tank-10m",
+        "on": "tank1",
+        "place": "behind",
+        "length_m": 15,
+        "radius_m": 3.6
+       },
+       {
+        "key": "engine",
+        "part": "tech-nuclear-thermal",
+        "on": "tank2",
+        "place": "behind"
+       }
+      ]
+     }
+    },
+    {
+     "id": "frame",
+     "name": "Bulk frame",
+     "year": 2070,
+     "about": "Predicted 2070s frame freighter: a long spine with sixteen cargo pods",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Bulk frame",
+      "fuels": [
+       "hydrogen"
+      ],
+      "crew": 3,
+      "parts": [
+       {
+        "key": "hab",
+        "part": "habitat-4m",
+        "length_m": 7,
+        "radius_m": 2.4
+       },
+       {
+        "key": "node",
+        "part": "node-4",
+        "on": "hab",
+        "place": "front"
+       },
+       {
+        "key": "dish",
+        "part": "dish",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 180,
+        "along": 0.5,
+        "radius_m": 1.4
+       },
+       {
+        "key": "wing1",
+        "part": "solar-panel",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 45.0,
+        "sym": "wing-g",
+        "along": 0.5
+       },
+       {
+        "key": "wing2",
+        "part": "solar-panel",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 135.0,
+        "sym": "wing-g",
+        "along": 0.5
+       },
+       {
+        "key": "wing3",
+        "part": "solar-panel",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 225.0,
+        "sym": "wing-g",
+        "along": 0.5
+       },
+       {
+        "key": "wing4",
+        "part": "solar-panel",
+        "on": "hab",
+        "place": "hull",
+        "clock_deg": 315.0,
+        "sym": "wing-g",
+        "along": 0.5
+       },
+       {
+        "key": "spine",
+        "part": "truss",
+        "on": "hab",
+        "place": "behind",
+        "length_m": 44,
+        "radius_m": 1.6
+       },
+       {
+        "key": "pod01",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 45.0,
+        "sym": "pod0-g",
+        "along": 0.14,
+        "paint": "#ECEFF4"
+       },
+       {
+        "key": "pod02",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 135.0,
+        "sym": "pod0-g",
+        "along": 0.14,
+        "paint": "#ECEFF4"
+       },
+       {
+        "key": "pod03",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 225.0,
+        "sym": "pod0-g",
+        "along": 0.14,
+        "paint": "#ECEFF4"
+       },
+       {
+        "key": "pod04",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 315.0,
+        "sym": "pod0-g",
+        "along": 0.14,
+        "paint": "#ECEFF4"
+       },
+       {
+        "key": "pod11",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 45.0,
+        "sym": "pod1-g",
+        "along": 0.38,
+        "paint": "#2E7D5B"
+       },
+       {
+        "key": "pod12",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 135.0,
+        "sym": "pod1-g",
+        "along": 0.38,
+        "paint": "#2E7D5B"
+       },
+       {
+        "key": "pod13",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 225.0,
+        "sym": "pod1-g",
+        "along": 0.38,
+        "paint": "#2E7D5B"
+       },
+       {
+        "key": "pod14",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 315.0,
+        "sym": "pod1-g",
+        "along": 0.38,
+        "paint": "#2E7D5B"
+       },
+       {
+        "key": "pod21",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 45.0,
+        "sym": "pod2-g",
+        "along": 0.62,
+        "paint": "#C8402A"
+       },
+       {
+        "key": "pod22",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 135.0,
+        "sym": "pod2-g",
+        "along": 0.62,
+        "paint": "#C8402A"
+       },
+       {
+        "key": "pod23",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 225.0,
+        "sym": "pod2-g",
+        "along": 0.62,
+        "paint": "#C8402A"
+       },
+       {
+        "key": "pod24",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 315.0,
+        "sym": "pod2-g",
+        "along": 0.62,
+        "paint": "#C8402A"
+       },
+       {
+        "key": "pod31",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 45.0,
+        "sym": "pod3-g",
+        "along": 0.86,
+        "paint": "#2B5FA8"
+       },
+       {
+        "key": "pod32",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 135.0,
+        "sym": "pod3-g",
+        "along": 0.86,
+        "paint": "#2B5FA8"
+       },
+       {
+        "key": "pod33",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 225.0,
+        "sym": "pod3-g",
+        "along": 0.86,
+        "paint": "#2B5FA8"
+       },
+       {
+        "key": "pod34",
+        "part": "pod-4m",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 315.0,
+        "sym": "pod3-g",
+        "along": 0.86,
+        "paint": "#2B5FA8"
+       },
+       {
+        "key": "rad1",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 0.0,
+        "sym": "rad-g",
+        "along": 0.85,
+        "length_m": 10
+       },
+       {
+        "key": "rad2",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 180.0,
+        "sym": "rad-g",
+        "along": 0.85,
+        "length_m": 10
+       },
+       {
+        "key": "shield",
+        "part": "shadow-shield",
+        "on": "spine",
+        "place": "behind"
+       },
+       {
+        "key": "tank1",
+        "part": "tank-10m",
+        "on": "shield",
+        "place": "behind",
+        "length_m": 22,
+        "radius_m": 4.4
+       },
+       {
+        "key": "tank2",
+        "part": "tank-10m",
+        "on": "tank1",
+        "place": "behind",
+        "length_m": 22,
+        "radius_m": 4.4
+       },
+       {
+        "key": "engine",
+        "part": "tech-nuclear-thermal",
+        "on": "tank2",
+        "place": "behind"
+       }
+      ]
+     }
+    },
+    {
+     "id": "wayfarer",
+     "name": "Wayfarer",
+     "year": 2080,
+     "about": "Predicted 2080s survey carrier with its own lander inside a bay",
+     "build": {
+      "format": "sse.build/1",
+      "name": "Wayfarer",
+      "fuels": [
+       "hydrogen"
+      ],
+      "crew": 6,
+      "parts": [
+       {
+        "key": "hab",
+        "part": "habitat-4m",
+        "length_m": 13,
+        "radius_m": 3.2
+       },
+       {
+        "key": "node",
+        "part": "node-4",
+        "on": "hab",
+        "place": "front"
+       },
+       {
+        "key": "dish",
+        "part": "dish",
+        "on": "node",
+        "place": "hull",
+        "clock_deg": 0,
+        "along": 0.5
+       },
+       {
+        "key": "port",
+        "part": "docking-port",
+        "on": "node",
+        "place": "front"
+       },
+       {
+        "key": "bay",
+        "part": "bay",
+        "on": "hab",
+        "place": "behind",
+        "length_m": 15,
+        "radius_m": 3.6
+       },
+       {
+        "key": "lander",
+        "part": "crew-capsule",
+        "on": "bay",
+        "place": "bay",
+        "length_m": 2.6,
+        "radius_m": 1.5,
+        "paint": "#E0A030"
+       },
+       {
+        "key": "spine",
+        "part": "truss",
+        "on": "bay",
+        "place": "behind",
+        "length_m": 14
+       },
+       {
+        "key": "rad1",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 0.0,
+        "sym": "rad-g",
+        "along": 0.5,
+        "length_m": 12
+       },
+       {
+        "key": "rad2",
+        "part": "radiator-panel",
+        "on": "spine",
+        "place": "hull",
+        "clock_deg": 180.0,
+        "sym": "rad-g",
+        "along": 0.5,
+        "length_m": 12
+       },
+       {
+        "key": "shield",
+        "part": "shadow-shield",
+        "on": "spine",
+        "place": "behind",
+        "radius_m": 3.9
+       },
+       {
+        "key": "tank1",
+        "part": "tank-10m",
+        "on": "shield",
+        "place": "behind",
+        "length_m": 18,
+        "radius_m": 4.4
+       },
+       {
+        "key": "tank2",
+        "part": "tank-10m",
+        "on": "tank1",
+        "place": "behind",
+        "length_m": 18,
+        "radius_m": 4.4
+       },
+       {
+        "key": "engine",
+        "part": "tech-nuclear-thermal",
+        "on": "tank2",
+        "place": "behind"
+       }
+      ]
+     }
+    }
+   ]
   }
  }
 }
