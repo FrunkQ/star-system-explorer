@@ -2503,6 +2503,20 @@
         "range": null
       },
       {
+        "description": "how fast a world spins, as an angular rate (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.spin_rate",
+        "range": null
+      },
+      {
         "description": "area of the world's surface",
         "dim": [
           2,
@@ -10577,6 +10591,20 @@
         "range": null
       },
       {
+        "description": "how fully a jet holds an eddy back: 0 it crosses, 1 it cannot",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.barrier_hold",
+        "range": null
+      },
+      {
         "description": "heat a giant's tall storms carry up, averaged over the sphere (W/m²)",
         "dim": [
           0,
@@ -10801,6 +10829,20 @@
         "range": null
       },
       {
+        "description": "the sine of a latitude",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.sine_latitude",
+        "range": null
+      },
+      {
         "description": "how long a torn eddy lasts: one shear time, 0 when it holds (s)",
         "dim": [
           0,
@@ -10840,6 +10882,20 @@
           0
         ],
         "id": "weather.vortex_aspect",
+        "range": null
+      },
+      {
+        "description": "the change in absolute vorticity across a jet (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.vorticity_step",
         "range": null
       },
       {
