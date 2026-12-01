@@ -1522,6 +1522,38 @@
     ws.screen = "system";
     showSystem(SOL);
   }
+  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri and Kepler-16 as measured, entered
+  // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
+  // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", kepler_16: "Kepler-16" } as const;
+  async function openStarter(id: keyof typeof STARTER_TITLES) {
+    const s = session;
+    if (!s) return;
+    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+    const title = STARTER_TITLES[id];
+    if (!adoptedSystems.some((x) => x.system === address)) {
+      whatNote = `Entering ${title} from its catalogue…`;
+      entering = true;
+      try {
+        const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
+        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+        for (const b of solBatches(sheet, address, title).batches) {
+          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+          if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
+        }
+      } catch (e) {
+        return void (whatNote = `Could not open ${title}: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        entering = false;
+      }
+      adoptedSystems = [...adoptedSystems, { system: address, title }];
+      whatNote = `${title}, as measured.`;
+    }
+    railScale = "system";
+    ws.screen = "system";
+    showSystem(address);
+  }
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
@@ -1586,6 +1618,7 @@
     void first.then(tick).then(() => {
       if ("door" in a) {
         if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
+        else if (a.door === "starter" && "starter" in a) void openStarter(a.starter);
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;

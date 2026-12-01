@@ -54,7 +54,7 @@
   });
 </script>
 
-<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-layers={o.layers.map((l) => l.band).join(" ")}>
+<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   <div class="field">
     <span class="k" aria-hidden="true">View style</span>
     <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s))} />
@@ -89,6 +89,16 @@
             <span class="k" aria-hidden="true">Exposure</span>
             <Segmented label="Exposure" value={o.shown.exposure} options={o.exposures} onchange={(e: ViewExposure) => ((open = false), onchange({ ...choice, exposure: e }))} />
           </div>
+          <div class="field">
+            <span class="k" aria-hidden="true">Stops</span>
+            <Segmented label="Stops" value={String(o.shown.ev)} options={o.evs} onchange={(v: string) => onchange({ ...choice, ev: Number(v) })} />
+          </div>
+          {#if o.reliefOn}
+            <div class="field">
+              <span class="k" aria-hidden="true">Relief</span>
+              <Segmented label="Relief" value={String(o.shown.relief)} options={o.reliefs} onchange={(v: string) => onchange({ ...choice, relief: Number(v) })} />
+            </div>
+          {/if}
         {/if}
       </div>
     {/if}

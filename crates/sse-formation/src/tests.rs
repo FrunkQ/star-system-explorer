@@ -24,6 +24,7 @@ fn sun_manifest() -> Manifest {
     m.star_pins = StarPins {
         primary_mass: Some(1.0),
         count: Some(1),
+        ..Default::default()
     };
     m
 }
@@ -544,6 +545,7 @@ fn discs_live_a_few_million_years_shorter_under_glare() {
         m.star_pins = StarPins {
             primary_mass: Some(1.0),
             count: Some(1),
+            ..Default::default()
         };
         m.inherit_pins.fuv_g0 = Some(300.0);
         life.push(FormationHistory::form(m).unwrap().disc.t_disperse);
@@ -561,6 +563,7 @@ fn discs_live_a_few_million_years_shorter_under_glare() {
     m.star_pins = StarPins {
         primary_mass: Some(1.0),
         count: Some(1),
+        ..Default::default()
     };
     m.inherit_pins.fuv_g0 = Some(10.0);
     let calm = FormationHistory::form(m.clone()).unwrap().disc.t_disperse;
@@ -577,6 +580,7 @@ fn metals_companions_and_records() {
         m.star_pins = StarPins {
             primary_mass: Some(1.0),
             count: Some(1),
+            ..Default::default()
         };
         m.inherit_pins.feh = Some(feh);
         let h = FormationHistory::form(m).unwrap();
