@@ -180,6 +180,16 @@ pub(crate) fn resolve(
             if opts.star_distance_au.is_none() {
                 opts.star_distance_au = crate::adopt::star_distance_au(&w.bodies, &b);
             }
+            // PQ12: fresh ice from its own and its siblings' plumes.
+            if opts.fresh_ice_kg_m2_s.is_none() {
+                let envs: Vec<sse_surface::SurfaceEnvelope> = w
+                    .bodies
+                    .iter()
+                    .map(|x| sse_surface::envelope(&s, x))
+                    .collect();
+                opts.fresh_ice_kg_m2_s =
+                    crate::adopt::fresh_ice_of(&w.bodies, &envs, &b, seed).map(|x| x.kg_m2_s);
+            }
             // W9 part 2: the orbit's wobble from its siblings (T1), unless
             // the caller gave one.
             if opts.orbit_track.is_none() {

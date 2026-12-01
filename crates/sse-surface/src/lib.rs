@@ -22,6 +22,7 @@ pub mod cover;
 pub mod creep;
 pub mod detail;
 pub mod frames;
+pub mod fresh_ice;
 pub mod giant_field;
 pub mod ice_ground;
 pub mod impacts;
