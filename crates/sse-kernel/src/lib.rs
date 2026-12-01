@@ -36,6 +36,9 @@ mod descent;
 mod dressing;
 #[cfg(test)]
 mod dressing_tests;
+mod dust;
+#[cfg(test)]
+mod dust_tests;
 #[cfg(test)]
 mod eclipse_tests;
 #[cfg(test)]
@@ -3988,6 +3991,7 @@ impl Kernel {
             tiles: r.tiles,
             refused: r.refused,
             clouds: r.clouds,
+            dust: r.dust,
             frame: frame::drawn(&u.seed, &a)?.json(),
         })
     }
