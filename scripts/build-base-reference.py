@@ -698,7 +698,12 @@ SUBSTANCES = [
               optical={**gas_optics(3.38e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE), "condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored")},
               chemical={"states": {"gas": gibbs(-137.15, -110.53, T)}},
               cosmochemical={"ice_line_k": val(20.0, "K", "oberg2011", "unverified")}),
-    substance("h2s", {"h": 2, "s": 1}, "hydrogen sulfide", chemical={"states": {"dissolved": gibbs(-27.87, -39.7, T)}}),
+    substance("h2s", {"h": 2, "s": 1}, "hydrogen sulfide",
+              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")},
+              chemical={"states": {"dissolved": gibbs(-27.87, -39.7, T)}}),
+    # PQ13: the giants' middle cloud, optics only (its phases come with the deck-forming thread).
+    substance("nh4sh", {"n": 1, "h": 5, "s": 1}, "ammonium hydrosulfide",
+              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="NH4SH ice (the giants' middle cloud) is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")}),
     substance("h+", {"h": 1}, "hydrogen ion", charge=1, chemical={"states": {"dissolved": gibbs(0.0, 0.0, "convention")}}),
     substance("hco3-", {"h": 1, "c": 1, "o": 3}, "bicarbonate", charge=-1, chemical={"states": {"dissolved": gibbs(-586.85, -691.99, T)}}),
     substance("hs-", {"h": 1, "s": 1}, "bisulfide", charge=-1, chemical={"states": {"dissolved": gibbs(12.05, -17.6, T)}}),

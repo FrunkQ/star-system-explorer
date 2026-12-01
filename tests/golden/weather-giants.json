@@ -35,8 +35,8 @@
       "burger": 0.0015999632001138205,
       "eddies_day_1000_span_5": 496,
       "eddy_power_w_kg": 3.1505468687999992e-6,
-      "field": "6a6992daed81f5a849a92f8d4e84f63f7c7f2fb1d70f4e2cbe0be055eaabeca9",
-      "flow": "53374578f85a7d91789dbd51241ac85cf93e613e6cc24de0ffc0c2cfc5e3dcfb",
+      "field": "118f5db619ac169e18e625ea82846cf2801ab43bc6a11883ab5c9285ee8b1aab",
+      "flow": "e84e339db10b9fea3be84bdc202ca89ecb2b7063035911b76e2bbe2dc1886581",
       "jets": 12,
       "layout": "68be1eaa60a3a19b7d1999af86095725c7c3acac98d0374e95013f69f9178a32",
       "polar_jet_lat_deg": 78.60638781653509,
@@ -55,7 +55,7 @@
         }
       ],
       "polygon_waves": 5.999922657465071,
-      "systems": "3c4e82115e954462afb352dec23bf1a36d570c6ef9ce6e3e01f070970bad44b2",
+      "systems": "059d7b9bd8feb884248b82572acc506519e5c461c9815c522ee16449d76a6532",
       "systems_day_1000": 12,
       "systems_day_9000": 8,
       "world": "Saturn"

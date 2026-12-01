@@ -20,7 +20,7 @@ const base = `http://localhost:${port}/`;
 const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 400));
 const magBand = async (page) => {
-  if ((await page.locator("[data-view-controls]").getAttribute("data-band")) !== "mag") await view(page, "Lens", "Mag");
+  if ((await page.locator("[data-view-controls]").getAttribute("data-band")) !== "mag") await view(page, "Field", "On");
 };
 const shot = async (page, n) => {
   await page.waitForTimeout(500);
