@@ -104,6 +104,22 @@ async function make() {
       const card = JSON.parse(readFileSync(await download.path(), "utf8"));
       delete card.message;
       delete card.stamp;
+      // The photograph's face as a number (match-frame.mjs faceDir): the camera's direction, at the framed distance.
+      if (rec.eyeDir && card.bookmark?.pose) {
+        card.bookmark.pose.eye_dir = rec.eyeDir.map((v) => Math.round(v * 1e6) / 1e6);
+        // Far enough out that the whole disc fits at the shot's fill (the chart's close-up looks past the centre, the
+        // photographs do not): the world's radius as the card's own clip gives it.
+        const fov = (card.bookmark.pose.fov_deg * Math.PI) / 180;
+        const r = card.world?.clip?.events?.find((e) => e.node === card.world.about && e.field === "body.radius")?.value;
+        if (r > 0) card.bookmark.pose.eye_m = Math.round(r / Math.sin(((s.fill ?? 0.8) * fov) / 2));
+        else console.log(`  ${s.id}: no radius in the card's clip; the framed distance is kept`);
+        // North up, as the photographs are: the world's pole, unless the camera looks along it.
+        const pole = rec.axes?.[1];
+        const along = pole ? Math.abs(pole[0] * rec.eyeDir[0] + pole[1] * rec.eyeDir[1] + pole[2] * rec.eyeDir[2]) : 1;
+        card.bookmark.pose.up = along < 0.98 ? pole : Math.abs(rec.eyeDir[2]) < 0.98 ? [0, 0, 1] : [1, 0, 0];
+      }
+      if (rec.faceNote) console.log(`  ${s.id}: ${rec.faceNote}`);
+      if (process.env.RP_DEBUG) console.log(JSON.stringify({ span: rec.span, dist: rec.dist, pose: card.bookmark.pose }));
       card.id = `sse.reference.${s.id}`;
       card.name = reference(matchDir, s.id)?.title ?? s.id;
       card.credit = ["SSE4"];

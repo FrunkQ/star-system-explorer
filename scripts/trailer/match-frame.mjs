@@ -7,13 +7,18 @@ import { view } from "../../tests/ui/nav.mjs";
 // clock (the Solar System opens on the device's present). `fill` is the share of the frame's short side the world's
 // disc should span (default 0.8; the camera zooms until the drawn disc measures that);
 // `keys` turn the camera (arrows: 0.12 rad of yaw, 0.1 of pitch); `exposure` is the picture's ("Eye" or "Long exposure").
+// `face` is the point on the world under the camera in the photograph (planetocentric latitude and east longitude,
+// degrees, IAU frames): with the world turned by its date (PR 870) the card's camera is put there as a number, and the
+// light falls where the date puts it, so the picture tests the spin and the lighting together. `est` marks a face read
+// off the photograph rather than taken from a published sub-spacecraft point.
 export const SHOTS = [
   { id: "mercury-messenger", world: "Mercury", exposure: "Eye" },
   { id: "venus-mariner10", world: "Venus", date: "1974-02-06T00:00:00Z", exposure: "Eye" },
-  { id: "blue-marble", world: "Earth", date: "1972-12-07T10:39:00Z", exposure: "Eye" },
+  { id: "blue-marble", world: "Earth", date: "1972-12-07T10:39:00Z", exposure: "Eye", face: { lat: -25, lon: 40, est: true } },
   { id: "earthrise", world: "Moon", inside: "Earth", date: "1968-12-24T16:40:00Z", exposure: "Eye" },
   { id: "apollo11-earth-over-moon", world: "Moon", inside: "Earth", exposure: "Eye" },
-  { id: "mars-viking-global", world: "Mars", exposure: "Eye" },
+  { id: "mars-viking-global", world: "Mars", exposure: "Eye", face: { lat: -10, lon: -62, est: true } },
+  { id: "mars-2003-close-approach", world: "Mars", date: "2003-08-27T09:51:00Z", exposure: "Eye", face: { lat: -20, lon: -80, est: true } }, // the reference shows Tharsis and Valles Marineris, south cap at the foot
   { id: "phobos-hirise", world: "Phobos", inside: "Mars", exposure: "Eye" },
   { id: "ceres-dawn", world: "Ceres", exposure: "Eye" },
   { id: "vesta-dawn", world: "Vesta", exposure: "Eye" },
@@ -31,8 +36,21 @@ export const SHOTS = [
   { id: "miranda", world: "Miranda", inside: "Uranus", date: "1986-01-24T00:00:00Z", exposure: "Eye" },
   { id: "neptune-voyager", world: "Neptune", date: "1989-08-20T00:00:00Z", exposure: "Eye" },
   { id: "triton-voyager", world: "Triton", inside: "Neptune", date: "1989-08-25T00:00:00Z", exposure: "Eye" },
-  { id: "pluto-colour", world: "Pluto", date: "2015-07-14T11:00:00Z", exposure: "Eye" },
+  { id: "pluto-colour", world: "Pluto", date: "2015-07-14T11:00:00Z", exposure: "Eye", face: { lat: 20, lon: 180, est: true } },
 ];
+
+/** The camera direction for a face, in the drawing's space: `axes` is the chart's data-axes for the centred world
+ * ([x toward longitude 0, z its north pole]). Null when the world has no spin model. */
+export function faceDir(axes, face) {
+  if (!axes || !face) return null;
+  const [x, z] = axes;
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  const [la, lo] = [(face.lat * Math.PI) / 180, (face.lon * Math.PI) / 180];
+  const [a, b, c] = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+  const d = [0, 1, 2].map((i) => a * x[i] + b * y[i] + c * z[i]);
+  const n = Math.hypot(...d);
+  return d.map((v) => v / n);
+}
 
 /** The device date a shot pins (ms): the photograph's, else a fixed present. */
 export const at = (s) => (s ? Date.parse(s) : Date.UTC(2026, 10, 26, 12, 0, 0));
@@ -122,5 +140,10 @@ export async function openAndFrame(page, base, s, rec, opts = {}) {
   await page.waitForFunction((c) => !/Reading surfaces/.test(document.querySelector(c)?.textContent ?? ""), chart, { timeout: 420000 }).catch(() => (rec.surfacesNote = "surfaces still reading"));
   await page.waitForTimeout(opts.settleMs ?? 3000);
   await page.waitForFunction((c) => /\|sharp\|/.test(document.querySelector(`${c} canvas.gpu`)?.getAttribute("data-quality") ?? ""), chart, { timeout: 30000 }).catch(() => (rec.sharpNote = "never sharp"));
+  // The world's own axes at the date, and the camera direction the photograph's face asks for (cards take it as their pose).
+  const axes = await page.locator(chart).getAttribute("data-axes");
+  if (axes) rec.axes = JSON.parse(axes);
+  if (s.face) rec.eyeDir = faceDir(rec.axes, s.face) ?? undefined;
+  if (s.face && !rec.eyeDir) rec.faceNote = "the world has no axes here, so the face could not be set";
   if (opts.alone !== false) await alone(page);
 }

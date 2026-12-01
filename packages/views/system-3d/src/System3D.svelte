@@ -1253,6 +1253,7 @@
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-scale={realScale ? "real" : "readable"}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
+  data-axes={centreBody?.axes ? JSON.stringify(centreBody.axes.map((v) => v.map((n) => Math.round(n * 1e6) / 1e6))) : undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
   data-flying={tweening ? "yes" : undefined}
