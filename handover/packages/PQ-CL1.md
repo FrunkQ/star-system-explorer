@@ -57,14 +57,30 @@ threshold was not read from; absolute ends: no cover, no cloud; full cover, all 
 differ); `true-air.test.ts` (the decks carry the slab's in-cloud reflectance 0.75 at τ 40 and the 95% threshold; the
 layer holds no haze).
 
-## 3. Not done here
+## 3. PQ-CL2: clouds roll during Play (shader, between kernel keyframes)
 
-- Clouds do not move during Play: the face is read once a page at the campaign's now. The kernel's day's field already
-  drifts with each layer's wind and renews over a cyclone's life (W-synoptic); reading it again as the clock crosses
-  days, off the main thread, with the decks crossfaded, is the next step (the flourish kit's Carry node, FL2, can move
-  the pattern by the wind between reads).
+Alex, 1 Dec 23:49: "weathr system - cheat using shaders - we have a solid starting point - just let it roll with a few
+seasonal or zonal parametsr". Under the snappy-first ruling (`handover/decisions/0020-rulings-during-the-build/
+2026-12-01-snappy-first.md`), added in this PR.
+
+- Keyframes: the kernel's weather field for a date is read (`readCloudDecks`, off the frame, one read at a time) on a
+  lattice: a day at slow rates, doubled until a read comes no more than every 2 s of wall time at fast ones. Key A is
+  the lattice point at or before the clock, key B the next. Seasons, fronts and the cyclones' lives come with the keys.
+- Between keys: each deck rolls east by its own wind along its latitude (the zonal parameters: each row's mean
+  eastward wind from the kernel's cells, per deck, `CloudDecks.zonal`). The shader reads each key's picture and
+  pattern upstream, turned about the pole by `u / (R cos φ) · Δt` from that key's own date, and blends A into B by
+  where the clock stands between them. At B's date the picture is B's own; with the clock stopped it is the kernel's
+  picture for the date, unrolled.
+- Cost: two keys of three 128 by 64 pictures and a 64-row wind strip, uploaded only when a key changes; no work on the
+  processor per frame.
+- Test: `true-air.test.ts` (each deck's rows carry the mean eastward wind of the cells along them: easterlies in the
+  tropics, westerlies at mid latitudes).
+
+## 4. Not done here
+
+- Meridional motion and spin (cyclones turning) are not carried between keys; they arrive with the next key.
 - Decks with a coloured condensate pass all colours alike in the shader (their tint is in their own light only).
 
-## 4. Real GPU
+## 5. Real GPU
 
 See the thread's report: AC-ProArt timings before and after, and the Earth shot beside the Blue Marble.

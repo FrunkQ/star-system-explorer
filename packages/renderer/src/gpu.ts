@@ -18,7 +18,7 @@ import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
-import { makeDeckMaterial, type DeckMaterial } from "./gpu-cloud-decks.ts";
+import { makeDeckMaterial, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import type { AuroraDraw } from "./aurora.ts";
 
@@ -77,7 +77,14 @@ export interface GpuItem {
    * True look: the world's clouds and haze alone (true-air.ts `AirLook.clouds`: premultiplied colour, alpha their
    * reflectance), drawn lit over the surface a hair above it until the weather op gives each deck's height (VP-A4).
    */
-  clouds?: { key: string; texture: TrueTexture };
+  clouds?: {
+    key: string;
+    texture: TrueTexture;
+    /** PQ-CL2: the kernel's next picture of the decks (`texture.decks` is the last), rolled toward while the clock runs. */
+    next?: CloudDecks | null;
+    /** PQ-CL2: where the clock stands between the two pictures this frame (absent: the decks as read, unrolled). */
+    time?: DeckTime;
+  };
   /**
    * True look: the body's own shape instead of a sphere (small-body.ts `smallBodyMesh`: an asteroid's figure, two lobes
    * of a contact binary), in units of `radius`, its long axis on x and spin axis on z. Keyed: built once.
@@ -271,15 +278,18 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // PQ-CL1: the cloud decks as cover (gpu-cloud-decks.ts), one material per world, new decks laid into it.
-  const deckMats = new Map<string, { m: DeckMaterial; decks: CloudDecks; n: number }>();
-  const deckMat = (key: string, d: CloudDecks, id: string) => {
+  const deckMats = new Map<string, { m: DeckMaterial; n: number }>();
+  const deckMat = (key: string, d: CloudDecks, next: CloudDecks | null, time: DeckTime | undefined, id: string) => {
     let e = deckMats.get(key);
-    if (e && e.n !== d.layers.length) (e.m.dispose(), deckMats.delete(key), (e = undefined));
+    if (e && (e.n !== d.layers.length || (next && next.layers.length !== d.layers.length))) (e.m.dispose(), deckMats.delete(key), (e = undefined));
     if (!e) {
-      e = { m: makeDeckMaterial(d), decks: d, n: d.layers.length };
+      e = { m: makeDeckMaterial(d), n: d.layers.length };
       shadeOf(id).wear(e.m.material);
       deckMats.set(key, e);
-    } else if (e.decks !== d) ((e.decks = d), e.m.set(d));
+    }
+    // Uploads only a picture that changed (the material keeps which it holds).
+    e.m.set(d, next);
+    e.m.time(time ?? { since_a_s: 0, since_b_s: 0, b_share: 0, radius_m: 1 });
     return e.m.material;
   };
   // PQ4: what the air lets through to the ground, colour by colour (true-look.ts `filter`): the ground behind is
@@ -660,7 +670,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(pp);
         }
         if (lit && it.clouds?.texture.decks) {
-          const dm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.id));
+          const dm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, deckMat(`${it.clouds.key}|decks`, it.clouds.texture.decks, it.clouds.next ?? null, it.clouds.time, it.id));
           dm.position.copy(m.position);
           dm.quaternion.copy(m.quaternion);
           dm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);

@@ -98,6 +98,8 @@ export interface Stack {
   seen?: boolean;
   /** n × (slots − 1): each deck's cloud cover, the share of the cell under it (absent for `seen`). */
   cover?: Float32Array;
+  /** n × (slots − 1): each deck's own eastward wind, m/s (PQ-CL2: the decks roll by it between kernel pictures). */
+  zonal?: Float32Array;
 }
 
 /**
@@ -180,6 +182,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
   const wind = new Float32Array(cells.length * 2);
   const absorb = new Float32Array(cells.length * 3);
   const cover = new Float32Array(cells.length * (slots - 1));
+  const zonal = new Float32Array(cells.length * (slots - 1));
   let windy = false;
   const white = new Set<string>();
   const kept = new Map<string, Rgb | null>();
@@ -199,6 +202,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
       if (r > 0.01 && l.condensate && !rgb) white.add(l.condensate);
       vals.set([r, ...(rgb ?? [1, 1, 1])], o);
       if (r > 0) cover[i * (slots - 1) + k] = Math.min(1, l.cloud_cover);
+      zonal[i * (slots - 1) + k] = l.wind_m_s?.[0] ?? 0;
     });
     // The wind seen is the highest deck's that shows (the layers are bottom up), else the top layer's.
     const seen = [...c.layers].reverse().find((l) => l.cloud_cover > 0.05 && l.optical_depth > 0.1) ?? c.layers[c.layers.length - 1];
@@ -223,7 +227,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
     const o = (i * slots + slots - 1) * 4;
     vals.set([slabReflectance(tau, HAZE_G), ...(tau > 0 ? rgb.map((v) => v / tau) : [1, 1, 1])], o);
   });
-  return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb, cover };
+  return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb, cover, zonal };
 }
 
 /**
@@ -352,6 +356,9 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
   // cover pattern (cloud-cover.ts): its in-cloud reflectance by colour and the threshold for its cover.
   const nDecks = decks && st.cover ? st.slots - 1 : 0;
   const accC = new Float32Array(Math.max(1, nDecks));
+  const accU = new Float32Array(Math.max(1, nDecks));
+  // Each deck's mean eastward wind along each row (the zonal jets it rolls by), m/s, RGBA rows like the pictures.
+  const zonalRows = nDecks ? new Float32Array(height * 4) : null;
   const hazeOnly = new Float32Array(st.slots * 4);
   const sig = spacing(st.n) / 2;
   const inv = 1 / (2 * sig * sig);
@@ -375,6 +382,7 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
       const y = -Math.sin(2 * Math.PI * u) * s;
       acc.fill(0);
       accC.fill(0);
+      accU.fill(0);
       ab[0] = ab[1] = ab[2] = 0;
       let we = 0;
       let wn = 0;
@@ -397,7 +405,10 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         const base = p * st.slots * 4;
         for (let q = 0; q < st.slots * 4; q++) acc[q]! += g * st.vals[base + q]!;
         for (let ch = 0; ch < 3; ch++) ab[ch]! += g * st.absorb[p * 3 + ch]!;
-        for (let k = 0; k < nDecks; k++) accC[k]! += g * st.cover![p * nDecks + k]!;
+        for (let k = 0; k < nDecks; k++) {
+          accC[k]! += g * st.cover![p * nDecks + k]!;
+          accU[k]! += g * st.zonal![p * nDecks + k]!;
+        }
       }
       if (ws <= 0)
         for (let p = 0; p < st.n; p++) {
@@ -414,7 +425,10 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         const base = best * st.slots * 4;
         for (let q = 0; q < st.slots * 4; q++) acc[q] = st.vals[base + q]!;
         for (let ch = 0; ch < 3; ch++) ab[ch] = st.absorb[best * 3 + ch]!;
-        for (let k = 0; k < nDecks; k++) accC[k] = st.cover![best * nDecks + k]!;
+        for (let k = 0; k < nDecks; k++) {
+          accC[k] = st.cover![best * nDecks + k]!;
+          accU[k] = st.zonal![best * nDecks + k]!;
+        }
       }
       const o = (j * width + i) * 4;
       if (flow) {
@@ -429,6 +443,7 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         if (nDecks) {
           hazeOnly.set(acc);
           for (let k = 0; k < nDecks; k++) {
+            zonalRows![j * 4 + k]! += accU[k]! / ws / width;
             hazeOnly[k * 4] = 0;
             const c = accC[k]! / ws;
             // In cloud: the deck's mean reflectance over the share it covers; its colour as blended.
@@ -471,8 +486,11 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
       for (let i = 0; i < width; i++) sum += flow.east[j * width + i]!;
       flow.rowEast[j] = sum / width;
     }
+  if (zonalRows) lastZonal = zonalRows;
   return { width, height, data, mean: [Math.round(mr / mw), Math.round(mg / mw), Math.round(mb / mw)] };
 }
+// The last paint's deck winds by row (paint returns one picture; its caller with decks picks this up at once).
+let lastZonal: Float32Array | null = null;
 
 /**
  * One pixel's light from its blended cell values (`acc` the weighted sums of each slot's reflectance and colour,
@@ -541,7 +559,7 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
   const n = st.cover ? st.slots - 1 : 0;
   const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
   const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
-  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed) } : undefined;
+  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed), zonal: lastZonal ?? new Float32Array(ground.height * 4) } : undefined;
   return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}) } };
 }
 
@@ -920,7 +938,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const withStains = <T extends AirLook>(l: T): T => (stained ? { ...l, said: [stained, ...l.said] } : l);
   if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
-  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}|${at_s !== undefined ? Math.floor(at_s / constant("day")) : "now"}`)));
+  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}`)));
   // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
   const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
   const gg = seen ? null : await readGiantGas(k, system, body);
@@ -958,6 +976,21 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     look.flow.storms = liveSystems({ day, systems: [...live] } as WeatherMap).map((x) => ({ ...stormAt(x, day), size_km: x.size_km }));
   }
   return look;
+}
+
+/**
+ * A world's cloud decks alone at a date (PQ-CL2): the kernel's weather field for `at_s` (absolute seconds, as the
+ * kernel counts them) laid out as `withAir` lays them, for a key picture the GPU rolls from during Play. `at_clock_s`
+ * is the same moment on the picture's clock (seconds since the campaign's epoch), kept with it. Null when the field
+ * cannot be read or holds no decks.
+ */
+export async function readCloudDecks(k: FaceReader, system: string, body: string, at_s: number, at_clock_s: number, width = 128, height = 64): Promise<CloudDecks | null> {
+  const air = await readAirTiles(k, system, body, { at_s, day: at_s / constant("day"), n: AIR_N_GROUND });
+  if (!air.ok) return null;
+  const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
+  const ground: TrueTexture = { width, height, data: new Uint8Array(width * height * 4), mean: [0, 0, 0] };
+  const d = withAir(ground, air.tiles, colours, null, `${system}|${body}`).clouds?.decks;
+  return d ? { ...d, at_s: at_clock_s } : null;
 }
 
 // ------------------------------------------------------------------ the gas above the decks

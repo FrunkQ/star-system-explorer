@@ -14,7 +14,7 @@
   /** What a world's True face could not show as it is (renderer true-air.ts), by system and world. */
   const trueSaid = new Map<string, string[]>();
   /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), by system and world. */
-  type TrueAir = { ground?: Kept; clouds?: Kept; air?: AirKept; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+  type TrueAir = { ground?: Kept; clouds?: Kept; cloudsNext?: CloudDecks | null; air?: AirKept; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
   const trueAirs = new Map<string, TrueAir>();
   /** Lays finer tiles (VP3 part 2) over the ground under a world's clouds; the new entry, or null when nothing changed. */
   function finerGround(key: string, fine: Parameters<typeof withFiner>[1]): TrueAir | null {
@@ -40,7 +40,8 @@
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
-  import type { KernelRing } from "../../../renderer/src/index.ts";
+  import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
+  import { clockAt, constant as sheetConstant } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, groundDepthNow, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
@@ -564,6 +565,64 @@
       }
       reading = { done, of: order.length, none, why: noneWhy };
     })());
+  });
+  // PQ-CL2: the chosen world's clouds follow the clock (Alex, 1 Dec: "cheat using shaders ... just let it roll"). The
+  // kernel's decks are read at dates on a lattice (a day apart, or wider at faster rates so a read comes at most about
+  // every CLOUD_KEY_WALL_S of real time), one ahead of the clock, and the GPU rolls the last toward the next by each
+  // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
+  // pictures a world, dropped once the clock has passed them.
+  const CLOUD_KEY_WALL_S = 2;
+  $effect(() => {
+    const sys = scene.system;
+    const sel = ctx.workspace.selection;
+    if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held || !sel) return;
+    const key = `${sys}|${sel}`;
+    const session = untrack(() => ctx.session) as unknown as FaceReader;
+    const keys = new Map<number, CloudDecks | null | "reading">();
+    let stopped = false;
+    let busy = false;
+    const day = sheetConstant("day");
+    const tick = () => {
+      if (stopped) return;
+      const a = trueAirs.get(key);
+      const c = untrack(() => ctx.workspace.clock);
+      const time = untrack(() => ctx.workspace.time);
+      if (!a?.clouds?.decks || !c || !time) return;
+      const T = clockAt(c, performance.now());
+      const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
+      const at = step ? Math.floor(T / step) * step : T;
+      const next = step ? at + step : null;
+      // One read at a time, the date shown first, then the next.
+      for (const w of next === null ? [at] : [at, next]) {
+        if (busy || keys.has(w)) continue;
+        busy = true;
+        keys.set(w, "reading");
+        void readCloudDecks(session, sys, sel, Number(time.epoch_s) + w, w).then((d) => {
+          keys.set(w, d);
+          busy = false;
+          tick();
+        });
+        break;
+      }
+      const A = keys.get(at);
+      const B = next === null ? null : keys.get(next);
+      if (A && A !== "reading") {
+        const n = B && B !== "reading" ? B : null;
+        if (a.clouds.decks !== A || (a.cloudsNext ?? null) !== n) {
+          const entry: TrueAir = { ...a, clouds: { ...a.clouds, decks: A }, cloudsNext: n };
+          trueAirs.set(key, entry);
+          airs = new Map(untrack(() => airs)).set(sel, entry);
+        }
+      }
+      // Keys the clock has passed are let go (a few small pictures at most).
+      for (const w of [...keys.keys()]) if (w !== at && w !== next && keys.get(w) !== "reading") keys.delete(w);
+    };
+    const timer = setInterval(tick, 250);
+    untrack(tick);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
   });
   // PQ0: finer ground for every world drawn large (renderer ground-wants.ts, noted by the drawing), largest first,
   // a few times a second; worlds not on screen are warmed to level 1 when the page is idle (finer-tiles.ts holds

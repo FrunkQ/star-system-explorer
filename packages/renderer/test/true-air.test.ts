@@ -252,6 +252,18 @@ test("a world's clouds come alone beside its ground, and laid together they make
   assert.ok(face > 0.6, `the face without a GPU is mostly cloud: ${face}`);
 });
 
+test("PQ-CL2: each deck carries its rows' mean eastward wind, the jets the GPU rolls it by", () => {
+  const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(100), mean: [100, 100, 100] as [number, number, number] };
+  // Easterlies in the tropics, westerlies at mid latitudes, as the kernel's cells give them.
+  const wind = (lat: number) => (Math.abs(lat) < 30 ? -8 : 15);
+  const t = tiles((lat) => [{ ...layer("water", 0.5, 10), wind_m_s: [wind(lat), 0] as [number, number] }]);
+  const d = withAir(ground, t, sheetColours(SHEET)).clouds!.decks!;
+  assert.equal(d.zonal.length, 8 * 4, "one RGBA row per picture row");
+  // Row 0 at the south: rows 3 and 4 straddle the equator, rows 1 and 6 lie near ±45°.
+  for (const j of [3, 4]) assert.ok(Math.abs(d.zonal[j * 4]! + 8) < 0.5, `tropical row ${j}: ${d.zonal[j * 4]}`);
+  for (const j of [1, 6]) assert.ok(Math.abs(d.zonal[j * 4]! - 15) < 0.5, `mid-latitude row ${j}: ${d.zonal[j * 4]}`);
+});
+
 test("a giant's surface tiles are its cloud deck's relief, so True draws its decks over its deep air, not a grey ground", async () => {
   const { readTrueFace } = await import("../src/true-air.ts");
   const deck = tiles(() => [layer("ammonia ice", 0.6, 2)], () => chromophore(0.6));

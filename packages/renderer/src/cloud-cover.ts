@@ -95,4 +95,11 @@ export interface CloudDecks {
   layers: Uint8Array[];
   freq: number;
   offsets: V3<number>[];
+  /**
+   * PQ-CL2: each deck's mean eastward wind along each row, m/s, RGBA rows (R the low deck, G the middle, B the high),
+   * row 0 at the south: the zonal jets the GPU rolls the decks by between kernel pictures.
+   */
+  zonal: Float32Array;
+  /** The picture's clock time this picture is the kernel's for, seconds since the campaign's epoch (absent: the open's). */
+  at_s?: number;
 }

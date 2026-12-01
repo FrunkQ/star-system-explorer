@@ -4,21 +4,37 @@
 // (Bohren 1987), as weather.ts and true-air.ts stack them, and leave as premultiplied light with the share they let
 // through as alpha, lit and shadowed like the ground (the caller wears its shade). The edge of a cloud is one screen
 // pixel wide (the pattern's own change across a pixel, `fwidth`), so it never shimmers and has no softness of its own.
-// Under the flourish rule this is presentation: it reads the cover, optical depth and colour the kernel gave and
-// changes none of them. One material per world; new decks (a new day) replace its pictures and offsets.
-import { CustomBlending, DataTexture, LinearFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, Vector3 } from "three";
+//
+// PQ-CL2 (Alex, 1 Dec: "cheat using shaders ... just let it roll with a few seasonal or zonal parametsr"): while the
+// clock runs, each deck rolls east by its own wind along its latitude (the kernel's cells' eastward wind, averaged
+// along each row: the zonal jets), from the kernel's picture for a date (key A) and toward the next (key B), the two
+// blended by where the clock stands between their dates. Each key is carried from its own date, so when the clock
+// reaches B the picture is B's own, and with the clock stopped it is the kernel's picture for the date, unrolled.
+// Presentation only, under the flourish and snappy-first rulings: cover, depth, colour and wind are the kernel's.
+import { CustomBlending, DataTexture, FloatType, LinearFilter, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RepeatWrapping, ClampToEdgeWrapping, RGBAFormat, Vector3 } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
-import { float, fwidth, max, normalize, positionLocal, smoothstep, texture as textureNode, uniform, vec3, vec4 } from "three/tsl";
+import { acos, asin, atan, cos, float, fwidth, max, mix, normalize, positionLocal, sin, smoothstep, texture as textureNode, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { coverPattern, type CloudDecks } from "./cloud-cover.ts";
 import { TSL } from "./ladder-node.ts";
 
 /** A dark test ground for reading what the decks let through (true-air.ts FILTER_PROBE, the same method). */
 const PROBE = 0.05;
 
+/** Where the clock stands for the decks this frame: seconds since key A's date and key B's, and the share of B. */
+export interface DeckTime {
+  since_a_s: number;
+  since_b_s: number;
+  b_share: number;
+  /** The world's radius, metres (a wind's metres a second into degrees of longitude). */
+  radius_m: number;
+}
+
 export interface DeckMaterial {
   material: MeshStandardNodeMaterial;
-  /** Lay new decks on (same layer count): pictures uploaded again, offsets and size set. */
-  set(d: CloudDecks): void;
+  /** Lay new keys on (same layer count): pictures uploaded again where they changed. B absent: A alone. */
+  set(a: CloudDecks, b: CloudDecks | null): void;
+  /** This frame's time between the keys. */
+  time(t: DeckTime): void;
   dispose(): void;
 }
 
@@ -26,31 +42,87 @@ export interface DeckMaterial {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 
-export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
-  const texs = d.layers.map((data) => {
+interface KeyTextures {
+  layers: DataTexture[];
+  zonal: DataTexture;
+  decks: CloudDecks | null;
+}
+
+function keyTextures(d: CloudDecks): KeyTextures {
+  const layers = d.layers.map((data) => {
     const t = new DataTexture(data.slice(), d.width, d.height, RGBAFormat);
     t.magFilter = LinearFilter;
     t.minFilter = LinearFilter;
+    t.wrapS = RepeatWrapping;
+    t.wrapT = ClampToEdgeWrapping;
     t.needsUpdate = true;
     return t;
   });
+  const zonal = new DataTexture(d.zonal.slice(), 1, d.height, RGBAFormat, FloatType);
+  zonal.magFilter = NearestFilter;
+  zonal.minFilter = NearestFilter;
+  zonal.needsUpdate = true;
+  return { layers, zonal, decks: d };
+}
+
+function load(k: KeyTextures, d: CloudDecks): void {
+  if (k.decks === d) return;
+  k.decks = d;
+  d.layers.forEach((data, i) => {
+    const t = k.layers[i];
+    if (!t) return;
+    if (t.image.width === d.width && t.image.height === d.height) (t.image.data as Uint8Array).set(data);
+    else t.image = { data: data.slice(), width: d.width, height: d.height };
+    t.needsUpdate = true;
+  });
+  if (k.zonal.image.height === d.height) (k.zonal.image.data as Float32Array).set(d.zonal);
+  else k.zonal.image = { data: d.zonal.slice(), width: 1, height: d.height };
+  k.zonal.needsUpdate = true;
+}
+
+export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
+  const keys = [keyTextures(d), keyTextures(d)];
   const uFreq = uniform(d.freq);
   const uOff = d.offsets.map((o) => uniform(new Vector3(o[0], o[1], o[2])));
+  const uSince = [uniform(0), uniform(0)];
+  const uShare = uniform(0);
+  const uRadius = uniform(1);
   const dir: N = normalize(positionLocal);
-  // Bottom up: each layer on top of what is stacked so far, over black and over the test ground.
+  // Latitude and the row it falls in (row 0 at the south, as the pictures are laid out).
+  const z: N = dir.z.clamp(-1, 1);
+  const row: N = float(1).sub(acos(z).div(Math.PI));
+  const cosLat: N = max(cos(asin(z)), float(0.02));
   const add = (r1: N, r2: N): N => r1.add(float(1).sub(r1).mul(float(1).sub(r1)).mul(r2).div(max(float(1).sub(r1.mul(r2)), float(1e-6))));
-  let s0: N = vec3(0, 0, 0);
-  let sp: N = vec3(PROBE, PROBE, PROBE);
-  texs.forEach((t, k) => {
-    const q: N = dir.mul(uFreq).add(uOff[k]!);
-    const n: N = coverPattern(TSL, [q.x, q.y, q.z]);
-    const pic: N = textureNode(t);
-    const edge: N = max(fwidth(n), float(1e-4));
-    const share: N = smoothstep(pic.a.sub(edge), pic.a.add(edge), n);
-    const r: N = pic.rgb.mul(share);
-    s0 = add(r, s0);
-    sp = add(r, sp);
-  });
+  const channel = (v: N, i: number): N => (i === 0 ? v.x : i === 1 ? v.y : v.z);
+  // One key's decks, each carried from its own date by its own row's wind: over black and over the test ground.
+  const stackOf = (k: KeyTextures, since: N): [N, N] => {
+    let s0: N = vec3(0, 0, 0);
+    let sp: N = vec3(PROBE, PROBE, PROBE);
+    const u: N = textureNode(k.zonal, vec2(0.5, row));
+    k.layers.forEach((t, i) => {
+      // Eastward: the picture is read from upstream, turned back about the pole by the angle the wind has carried it.
+      const th: N = channel(u, i).div(uRadius.mul(cosLat)).mul(since);
+      const c: N = cos(th);
+      const s: N = sin(th);
+      const x: N = dir.x.mul(c).add(dir.y.mul(s));
+      const y: N = dir.y.mul(c).sub(dir.x.mul(s));
+      // The pictures' longitude: pixel column u looks along (-cos 2πu, -sin 2πu) (true-look.ts `equirect`).
+      const col: N = atan(y.negate(), x.negate()).div(2 * Math.PI).fract();
+      const pic: N = textureNode(t, vec2(col, row));
+      const q: N = vec3(x, y, dir.z).mul(uFreq).add(uOff[i]!);
+      const n: N = coverPattern(TSL, [q.x, q.y, q.z]);
+      const edge: N = max(fwidth(n), float(1e-4));
+      const share: N = smoothstep(pic.a.sub(edge), pic.a.add(edge), n);
+      const r: N = pic.rgb.mul(share);
+      s0 = add(r, s0);
+      sp = add(r, sp);
+    });
+    return [s0, sp];
+  };
+  const [a0, ap] = stackOf(keys[0]!, uSince[0]);
+  const [b0, bp] = stackOf(keys[1]!, uSince[1]);
+  const s0: N = mix(a0, b0, uShare);
+  const sp: N = mix(ap, bp, uShare);
   // What each colour lets through to the ground and back; the alpha takes out what every colour loses.
   const through: N = sp.sub(s0).div(PROBE);
   const keep: N = max(max(through.x, through.y), through.z).clamp(0, 1);
@@ -63,19 +135,21 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   material.blendDstAlpha = OneMinusSrcAlphaFactor;
   return {
     material,
-    set(n) {
-      n.layers.forEach((data, k) => {
-        const t = texs[k];
-        if (!t) return;
-        if (t.image.width === n.width && t.image.height === n.height) (t.image.data as Uint8Array).set(data);
-        else t.image = { data: data.slice(), width: n.width, height: n.height };
-        t.needsUpdate = true;
-      });
-      uFreq.value = n.freq;
-      n.offsets.forEach((o, k) => uOff[k]?.value.set(o[0], o[1], o[2]));
+    set(a, b) {
+      load(keys[0]!, a);
+      if (b) load(keys[1]!, b);
+      else uShare.value = 0;
+      uFreq.value = a.freq;
+      a.offsets.forEach((o, k) => uOff[k]?.value.set(o[0], o[1], o[2]));
+    },
+    time(t) {
+      uSince[0]!.value = t.since_a_s;
+      uSince[1]!.value = t.since_b_s;
+      uShare.value = Math.min(1, Math.max(0, t.b_share));
+      uRadius.value = Math.max(1, t.radius_m);
     },
     dispose() {
-      texs.forEach((t) => t.dispose());
+      for (const k of keys) (k.layers.forEach((t) => t.dispose()), k.zonal.dispose());
       material.dispose();
     },
   };
