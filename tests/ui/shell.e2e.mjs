@@ -74,14 +74,14 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(url + "#chart");
     await page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-    await desk(page, "Build");
+    await desk(page, "Edit");
     // The campaign opens with its recorded player-facing facts, inked at year 0; count edits after them.
     await page.waitForFunction(() => document.querySelectorAll("[data-event-id]").length > 0);
     const opening = await page.locator("[data-event-id]").count();
     const tabsToTarn = await tabTo(page, () => document.activeElement?.getAttribute("aria-label")?.startsWith("Tarn"));
     await page.keyboard.press("Enter");
     await page.waitForSelector("section[aria-label='Tarn']");
-    // From Tarn the way to Mass passes the Build tool bar (Undo, Redo, Copy, Keyboard) and the card's fields before it,
+    // From Tarn the way to Mass passes the Edit tool bar (Undo, Redo, Copy, Keyboard) and the card's fields before it,
     // each field with its "Known to" eye and popup button once the kernel answers known_to (SV1).
     const tabsToMass = await tabTo(page, () => document.activeElement?.id && document.querySelector(`label[for='${document.activeElement.id}']`)?.textContent?.startsWith("Mass"), 36);
     await page.keyboard.press(process.platform === "darwin" ? "Meta+A" : "Control+A");
@@ -281,7 +281,7 @@ try {
         p.on("pageerror", (e) => errors.push(e.message));
         await p.goto(url + "#chart");
         await p.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
-        await desk(p, "Build");
+        await desk(p, "Edit");
         await p.locator("[role=button][aria-label^='Tarn']").click();
         await p.waitForSelector("section[aria-label='Tarn']");
         if (form === "phone") {

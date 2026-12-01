@@ -36,7 +36,7 @@ try {
   gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
   await gm.goto(base + "#chart");
   await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-  await desk(gm, "Run");
+  await desk(gm, "Play");
 
   // Bookmark Vault on the chart.
   await gm.locator("[role=button][aria-label^='Vault'] circle.hit").first().click();

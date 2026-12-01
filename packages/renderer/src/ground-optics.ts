@@ -6,7 +6,7 @@
 // Space weathering darkens and reddens soil (nanophase iron, Hapke 2001): blend in log space, so a mature fraction m
 // gives fresh^(1-m) * mature^m, the same as fresh * (mature/fresh)^m.
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
+import { sampleColour, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
 import ROWS from "./ground-rows.json" with { type: "json" };
 import { GRAIN_UM, grainAlbedo, indexAt, indexTableOf, layerReflectance } from "./sheet-optics.ts";
 
@@ -106,34 +106,54 @@ export function groundReflectance(o: GroundOptics, material: string, m: number):
   return (f ?? a)!.slice() as V3;
 }
 
-const enc = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.max(0, v), 1 / 2.4) - 0.055);
+const enc = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.4) - 0.055);
+const dec = (c: number) => {
+  const x = c / 255;
+  return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+};
 
 /**
- * The tiles with their measured ground colour laid on (`ground_rgb`, sRGB 0..255): bare ground whose material the
- * sheet has a row for, on every world (MATCH1, 25 Nov: one typed tan palette made Mercury, Mars, Io, Europa and Pluto
- * alike). A tile that carries `maturity` blends fresh to mature by it; one without (no weathering age from the kernel
- * yet) is drawn fully mature, as old exposed ground mostly is (fudge register: 'Ground with no weathering age drawn
- * mature'). Other samples keep the palette. The reflectance is the colour's linear value, so True's physical lighting
- * shows the soil as dark as it is.
+ * PQ3: one sample's linear reflectance at the three bands, its brightness the kernel's and its hue the sheet's. The
+ * kernel's `albedo` is the ground's reflectance at 550 nm (ice_ground.rs `ground_optics` reads every row there), with
+ * its weathering, its dust lag and its stains already in; the sheet row (or, for a material with none, the palette)
+ * says only how the three bands stand to one another. So the row is scaled until its 550 nm band is the kernel's
+ * number: Callisto's lagged ice is as dark as the kernel says, Europa's clean ice as bright. Null where there is no
+ * hue to scale (a black row) or no albedo.
+ */
+export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | null {
+  const g = hue[1]!;
+  if (!(g > 0) || !Number.isFinite(albedo)) return null;
+  const k = Math.min(1, Math.max(0, albedo)) / g;
+  return [hue[0]! * k, g * k, hue[2]! * k].map((v) => Math.min(1, v)) as V3;
+}
+
+/**
+ * The tiles with their ground colour laid on (`ground_rgb`, sRGB 0..255) for every bare sample, on every world
+ * (MATCH1, 25 Nov: one typed tan palette made Mercury, Mars, Io, Europa and Pluto alike). The hue comes from the
+ * material's measured rows on the sheet, blended fresh to mature by the tile's `maturity` (one without is drawn
+ * mature, fudge register 'Ground with no weathering age drawn mature'), or from the palette where the sheet has no
+ * row; the brightness is the kernel's own albedo for that sample (PQ3, `groundAtAlbedo`). The reflectance is the
+ * colour's linear value, so True's physical lighting shows the ground as dark as the kernel says it is.
  */
 export function withGround(tiles: readonly SurfaceTile[], o: GroundOptics): SurfaceTile[] {
   // Then softened over its neighbours (natural outlines, ui-contract softenGround), so ground colour has no square patches.
-  if (!Object.keys(o).length) return tiles.map((t) => softenGround(t));
   return tiles.map((t) => softenGround(withRows(t, o)));
 }
 
 function withRows(t: SurfaceTile, o: GroundOptics): SurfaceTile {
   const n = t.material.length;
-    const rgb = new Float32Array(n * 3).fill(NaN);
-    let any = false;
-    for (let i = 0; i < n; i++) {
-      if ((COVERS[t.cover[i]!] ?? "none") !== "none") continue;
-      const r = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
-      if (!r) continue;
-      rgb[i * 3] = enc(r[0]);
-      rgb[i * 3 + 1] = enc(r[1]);
-      rgb[i * 3 + 2] = enc(r[2]);
-      any = true;
-    }
+  const rgb = new Float32Array(n * 3).fill(NaN);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    if ((COVERS[t.cover[i]!] ?? "none") !== "none") continue;
+    const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
+    const hue = row ?? sampleColour(t, i, 1).map(dec);
+    const r = groundAtAlbedo(hue, (t.albedo[i] ?? NaN) / 1000);
+    if (!r) continue;
+    rgb[i * 3] = enc(r[0]);
+    rgb[i * 3 + 1] = enc(r[1]);
+    rgb[i * 3 + 2] = enc(r[2]);
+    any = true;
+  }
   return any ? { ...t, ground_rgb: rgb } : t;
 }

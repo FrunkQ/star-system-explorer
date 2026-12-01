@@ -8653,6 +8653,62 @@
         "range": null
       },
       {
+        "description": "a pulsar's mean glitch, as a share of its spin rate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.glitch_mean_step",
+        "range": null
+      },
+      {
+        "description": "how many glitches a pulsar has each second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.glitch_rate",
+        "range": null
+      },
+      {
+        "description": "log10 of a pulsar's typical glitch, as a share of its spin rate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.glitch_step_log_mean",
+        "range": null
+      },
+      {
+        "description": "spread of the log10 of a pulsar's glitch sizes",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.glitch_step_log_spread",
+        "range": null
+      },
+      {
         "description": "mass of the hydrogen a white dwarf keeps on top of its helium",
         "dim": [
           0,

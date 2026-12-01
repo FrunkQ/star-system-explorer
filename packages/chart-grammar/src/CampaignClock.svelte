@@ -1,5 +1,5 @@
 <!--
-  The campaign clock (three desks design 7.3): on the Run desk it takes the ruler's place. One line: the campaign's
+  The campaign clock (three desks design 7.3): on the Play desk it takes the ruler's place. One line: the campaign's
   date and time in the pack's calendar, large; step chips from the calendar's units (+ 1 hour, + 1 day, + 1 week);
   and Run ▸ with a rate, which lets human time flow (worlds turn, ships move along their courses). No deep time,
   no What if, no Look ahead: ageing a star is one press on the desk switch away. Above the system nothing moves in

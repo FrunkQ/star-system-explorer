@@ -1,6 +1,6 @@
 // Pictures of anything with an address (a ship, a station, a world, a star): the views its owner draws from data
 // (a ship's plans and 3D model, a world's chart and globe) and any pictures the GM gives it. A selector shows any of
-// them, and the last one chosen on the Build desk is the one it opens on (Alex, 24 Nov). All are plain facts on the
+// them, and the last one chosen on the Edit desk is the one it opens on (Alex, 24 Nov). All are plain facts on the
 // subject, so they are dated, undoable and travel with the campaign. Presentation only: none feeds physics.
 
 /** The GM's own pictures: a list of raster data URIs (no SVG: it can carry script). */

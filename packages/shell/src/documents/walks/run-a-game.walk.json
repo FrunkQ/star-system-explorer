@@ -12,12 +12,12 @@
   "steps": [
     {
       "id": "desk",
-      "caption": "The Run desk is the table: the picture, a clock, and what you show your players.",
+      "caption": "The Play desk is the table: the picture, a clock, and what you show your players.",
       "target": {
         "within": "[aria-label=\"Desk\"]",
-        "name": "Run"
+        "name": "Play"
       },
-      "turn": "Your turn: switch to Run.",
+      "turn": "Your turn: switch to Play.",
       "done": {
         "desk": "run"
       }

@@ -1,7 +1,7 @@
 // The handles row and the strip (ED1, editing design sections 1 to 3), in a real browser against the built shell
 // (scripts/build-shell.sh first). Usage: node tests/ui/editing.e2e.mjs [--screens <dir>]
 // Open the Solar System, pick Mars. On Explore its card shows the six handles with the kernel's figures, and the
-// Orbit strip opens with the reference worlds, live as a try. On Build, typing "1 AU" in the strip is one change: the
+// Orbit strip opens with the reference worlds, live as a try. On Edit, typing "1 AU" in the strip is one change: the
 // handle says 1 AU, the card lists what followed (Mars warms), the state hash moves, and Undo puts it back. Dragging
 // the mark and letting go is one change too; Esc while dragging writes nothing. On a phone nothing runs off the side.
 // ED12, the Orbit and Spin boxes at Science depth: the year and the stability verdict under the orbit; a year typed on
@@ -105,7 +105,7 @@ try {
     }
 
     // Build: type "1 AU", one change, what followed, Undo.
-    await desk(gm, "Build");
+    await desk(gm, "Edit");
     const hash0 = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     if (!(await strip.isVisible())) await row.locator('[data-handle="orbit"]').click();
     await strip.locator("[data-strip-figure]").click();
@@ -184,7 +184,7 @@ try {
       assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash3, "Esc on the chart writes nothing");
     }
 
-    // ED12: the boxes, at Science depth on the Build desk.
+    // ED12: the boxes, at Science depth on the Edit desk.
     if (vp === "desk") {
       await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
       await depth(gm, "Science");

@@ -1,7 +1,7 @@
 <script lang="ts">
   // A construct's pictures on the Ships and stations card: the shared Pictures panel (views/pictures) with a ship's
   // own drawn views, the ship from its parts (the ship builder, CM14b: a kept build, or its catalogue record opened as
-  // parts), or a station's design built from its description (the renderer's StationPicture). On the Build desk the
+  // parts), or a station's design built from its description (the renderer's StationPicture). On the Edit desk the
   // picture is the builder itself and the build is kept with the construct; on Explore and Run the look is fixed
   // (Alex, 24 Nov: play changes what is aboard, never the ship). The old style-and-remix designer is gone (Alex,
   // 28 Nov). Sites with neither take own pictures.
@@ -29,7 +29,7 @@
   } = $props();
   const session = $derived(ctx.session);
   const ws = $derived(ctx.workspace);
-  // A ship built from parts (CM14a) is drawn from its build; on the Build desk the pictures are the builder itself.
+  // A ship built from parts (CM14a) is drawn from its build; on the Edit desk the pictures are the builder itself.
   const build = $derived(buildOf(factOf(construct, DESIGN_FIELD)) as BuildRecipe | null);
   let note = $state<string | null>(null);
 

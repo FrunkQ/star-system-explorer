@@ -1,4 +1,4 @@
-// The stepper (three desks design 3.2, TM7): on the Run desk the place line is the main way to move. Every level is
+// The stepper (three desks design 3.2, TM7): on the Play desk the place line is the main way to move. Every level is
 // drawn, whether or not the GM has been there; the one in view is in the accent; levels below it that the trail
 // remembers are pencilled with their names, the rest read as the level's word. Out and In sit at the line's end.
 // Presentation only, like the place line it draws: a step is a Place, and the shell's goPlace travels to it.

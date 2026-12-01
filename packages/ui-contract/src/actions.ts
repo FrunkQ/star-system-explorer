@@ -1,11 +1,11 @@
 // One list of the things a GM can do to an object (V3 gap 38, second audit, accepted by Alex 24 Nov 2026).
-// The press-and-hold or right-click menu on any object, the Build tools and the edit group of More all read
+// The press-and-hold or right-click menu on any object, the Edit tools and the edit group of More all read
 // this list, so an action added here appears in all three, with the same words and the same key.
 //
 // The menu is desk-aware (top-level design 2.3): Explore offers looking and sending to the table, Build offers
 // changing, Run offers ships and the table. An action that belongs to the desk but cannot be done now stays in
 // the menu, greyed, with the reason in words. Actions that belong to another desk are not listed one by one; the
-// menu ends with one quiet line per other desk ("On Build: Paste here, Cut") that switches desk.
+// menu ends with one quiet line per other desk ("On Edit: Paste here, Cut") that switches desk.
 //
 // Presentation only: this file says what is offered and why not. What each action does is the shell's, by id.
 
@@ -84,7 +84,7 @@ export const OBJECT_ACTIONS: readonly ActionDef[] = [
     group: "table",
     desks: ["explore", "run"],
     notKinds: AREAS,
-    why: (_t, s) => (s.sharing ? null : "Share with the players first (on the Run desk)"),
+    why: (_t, s) => (s.sharing ? null : "Share with the players first (on the Play desk)"),
   },
   { id: "copy", label: () => "Copy", group: "change", desks: ["explore", "build"], key: "Control+C" },
   { id: "paste", label: () => "Paste here", group: "change", desks: ["build"], key: "Control+V", why: (_t, s) => onBranch(s) },
