@@ -124,4 +124,29 @@ project files `sse4/handover-screens/MATCH2-screens/sheets/`, with contact sheet
 - App faults found: the Solar System never opens with the device clock in 1968 (Earthrise); Vesta has no pin on the
   chart; v4.starsystemx.com served an older build than main on 30 Nov.
 - Framing of the first shots was rough (planets small, moons too close, the card over the frame); the shooter was
-  fixed the same night and the set is being shot again into `MATCH2-screens/today2/`.
+  fixed the same night (overlays hidden to measure and snap, zoom by the chart's buttons until the disc spans about
+  80% of the frame).
+
+Round 2 proper (main dd1ac104, 30 Nov, RTX 4070, gpu-high, every frame sharp): 22 of 24 drawn, raw frames in
+`MATCH2-screens/today2/`, three-way sheets in `MATCH2-screens/sheets2/`, contact sheets `MATCH2-round2-planets.jpg`
+and `MATCH2-round2-moons.jpg`. Verdicts, by eye:
+
+| World | Verdict | What differs |
+|---|---|---|
+| Earth | good | blue sea and weather cloud; land detail coarse |
+| Uranus | good | pale cyan, plain, as Voyager saw it |
+| Saturn | good | bands, ring gaps, ring shadow and tilt right; bands a little pink |
+| Jupiter | partly | warm belts; small in frame (its moons widen the measured span); storms not readable at this size |
+| Moon | partly | reads as the Moon; maria are round blobs (PQ7) |
+| Mercury, Mars, Pluto | miss | grey or tan with blob maria; no rust on Mars (PQ6), no tholin or heart on Pluto (PQ10) |
+| Io | miss | beige cratered; no sulphur, no volcanic spots |
+| Europa | miss | plain white; no lineae or dirty ice (PQ10) |
+| Venus | miss | grey-white, no cream (PQ4) |
+| Titan | miss | blue-grey, not orange haze (PQ4, PQ5) |
+| Callisto, Ganymede | miss | far too bright (PQ3, PR 828) |
+| Enceladus, Rhea, Miranda | fair | white and cratered; Enceladus's tiger stripes and Miranda's coronae absent |
+| Phobos, Ceres | miss | smooth spheres, not lumpy (PQ8) |
+| Neptune, Pluto, Triton | not judged | framing failed (span 0; Triton's frame stayed Neptune's) |
+
+Causes and owners are the picture-quality track's (`handover/status/picture-quality.md`, audit section 7 item 13).
+Next: re-shoot after PQ3 and the stain fixes land, fix the three framing failures, then Earthrise once 1968 opens.
