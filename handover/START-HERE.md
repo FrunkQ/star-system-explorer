@@ -35,6 +35,14 @@ leave the browser.
   folders for this.
 - **PRs into `main` merge when their checks pass** ("main is entirely yours"): an agent merges its own PR once every
   check is green on the head it checked, never red, and there is no merge queue (26 Nov). Every merge deploys the live site.
+- **The macOS Rust check runs after merge, not on pull requests** (Alex, 1 Dec 19:56 UTC, "Run the Mac check after
+  merge"): a PR merges on Linux and Windows green; `rust (macos-latest)` runs on `main` after each merge and nightly.
+  **A red macOS run on `main` is fixed at once by whoever merged last**: after merging, check the `ci` run on `main`
+  (Actions tab, or `gh api "repos/FrunkQ/star-system-explorer/actions/runs?branch=main&per_page=5"`), and any thread that
+  sees `main` red on macOS says so to the coordinator.
+- **Fewer, larger PRs** (Alex, 1 Dec 21:16 UTC: "less PRs and they are slow"): each CI run takes one to two hours, so
+  batch related work into one PR rather than many small ones, and let documents-only changes ride with the work they
+  describe where possible.
 - **CI workflow or merge-check edits need Alex's own yes**, except a thread adding its own test line to `ci.yml`.
   Agents may add tests, and update a test to follow a design Alex accepted; loosening a limit, a press budget or a
   check still goes to Alex first (26 Nov). On the Explorers site (repo `FrunkQ/starsystemx-creator-hub`) storage

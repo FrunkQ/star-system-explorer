@@ -154,6 +154,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.mer.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:mercury",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -291,6 +297,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.ven.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:venus",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -525,6 +537,12 @@
         "unit": "model",
         "src": "chapront-francou2003",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/elpmpp02.moon.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:moon",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "semi-major axis about Earth"
@@ -677,6 +695,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.mar.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:mars",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -771,6 +795,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.jup.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:jupiter",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "rotation in System III (1965.0)"
@@ -866,6 +896,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.sat.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:saturn",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "rotation in Saturnian System III"
@@ -949,6 +985,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.ura.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:uranus",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "rotation from Voyager 2 radio science (magnetic coordinates)"
@@ -1032,6 +1074,12 @@
         "unit": "model",
         "src": "bretagnon-francou1988",
         "note": "where it is comes from this published series inside its span (packs/base-sol/motion/vsop87a.nep.json)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:neptune",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "rotation from Voyager 2 radio science (magnetic coordinates)"
@@ -1115,6 +1163,12 @@
         "unit": "1",
         "src": "nssdca-pluto",
         "note": "by volume, trace HCN and C2Hx hydrocarbons left out"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:pluto",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1153,6 +1207,12 @@
         "v": 0.07,
         "unit": "1",
         "src": "nssdca-mars"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:phobos",
+        "unit": "model",
+        "src": "archinal2011",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "radius: the mean of the three axis radii printed; a is the mean distance from the centre of Mars"
@@ -1192,6 +1252,12 @@
         "v": 0.08,
         "unit": "1",
         "src": "nssdca-mars"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:deimos",
+        "unit": "model",
+        "src": "archinal2011",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "radius: the mean of the three axis radii printed; a is the mean distance from the centre of Mars"
@@ -1231,6 +1297,12 @@
         "v": 0.62,
         "unit": "1",
         "src": "nssdca-jovian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:io",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1269,6 +1341,12 @@
         "v": 0.68,
         "unit": "1",
         "src": "nssdca-jovian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:europa",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1307,6 +1385,12 @@
         "v": 0.44,
         "unit": "1",
         "src": "nssdca-jovian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:ganymede",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1345,6 +1429,12 @@
         "v": 0.19,
         "unit": "1",
         "src": "nssdca-jovian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:callisto",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1383,6 +1473,12 @@
         "v": 0.6,
         "unit": "1",
         "src": "nssdca-saturnian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:mimas",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1421,6 +1517,12 @@
         "v": 1.0,
         "unit": "1",
         "src": "nssdca-saturnian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:enceladus",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1459,6 +1561,12 @@
         "v": 0.8,
         "unit": "1",
         "src": "nssdca-saturnian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:tethys",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1497,6 +1605,12 @@
         "v": 0.7,
         "unit": "1",
         "src": "nssdca-saturnian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:dione",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1535,6 +1649,12 @@
         "v": 0.7,
         "unit": "1",
         "src": "nssdca-saturnian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:rhea",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1568,6 +1688,12 @@
         "v": 14.72,
         "unit": "deg",
         "src": "nssdca-saturnian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:iapetus",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1606,6 +1732,12 @@
         "v": 0.32,
         "unit": "1",
         "src": "nssdca-uranian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:miranda",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1644,6 +1776,12 @@
         "v": 0.39,
         "unit": "1",
         "src": "nssdca-uranian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:ariel",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1682,6 +1820,12 @@
         "v": 0.21,
         "unit": "1",
         "src": "nssdca-uranian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:umbriel",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1720,6 +1864,12 @@
         "v": 0.27,
         "unit": "1",
         "src": "nssdca-uranian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:titania",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1758,6 +1908,12 @@
         "v": 0.23,
         "unit": "1",
         "src": "nssdca-uranian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:oberon",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -1828,6 +1984,12 @@
         "src": "niemann2005",
         "check": "unverified",
         "note": "by volume near the surface (GCMS)"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:titan",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      },
@@ -2134,6 +2296,12 @@
         "v": 0.72,
         "unit": "1",
         "src": "nssdca-neptunian-sats"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:triton",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "retrograde orbit (inclination over 90 degrees)"
@@ -2179,6 +2347,12 @@
         "unit": "1",
         "src": "nssdca-pluto",
         "note": "Bond albedo"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:charon",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       },
       "note": "a is the mean distance from Pluto; radius is equatorial; the pair goes round a point outside Pluto"
@@ -2330,6 +2504,12 @@
         "src": "li2016",
         "check": "unverified",
         "note": "the paper's Ceres average in the clear filter; whether it is a Bond albedo was not confirmed from the text"
+       },
+       "spin.model": {
+        "v": "iau-wgccre:ceres",
+        "unit": "model",
+        "src": "archinal2018",
+        "note": "which way it faces at a date comes from this model (packs/base-sol/motion/iau-wgccre.json)"
        }
       }
      }
@@ -2524,6 +2704,18 @@
      }
     ],
     "sources": [
+     {
+      "id": "archinal2011",
+      "text": "Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2009 (Phobos and Deimos)",
+      "doi": "10.1007/s10569-010-9320-4",
+      "status": "unverified"
+     },
+     {
+      "id": "archinal2018",
+      "text": "Archinal, B. A. et al. 2018, Celest. Mech. Dyn. Astr. 130, 22: Report of the IAU Working Group on Cartographic Coordinates and Rotational Elements: 2015",
+      "doi": "10.1007/s10569-017-9805-5",
+      "status": "unverified"
+     },
      {
       "id": "bretagnon-francou1988",
       "text": "Bretagnon, P. and Francou, G. 1988, A&A 202, 309: Planetary theories in rectangular and spherical variables. VSOP 87 solutions (VizieR VI/81)",
