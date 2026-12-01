@@ -401,6 +401,8 @@ AG1 and AG2 do not wait on the heat track, so parity is not held up by HF7.
 
 ---
 
+**Ruled by Alex, 1 Dec 2026 13:37 UTC ("Agree"):** a hand-made eruption draws from the world's lava budget where it can, and is marked "extra, by hand" where it cannot. So the check "great eruptions add up to the heat history's lava" holds for nature's and for hand-made ones alike, apart from the marked extra. Hand-written events themselves are designed in `SSE4-world-histories-design.md` (track WH).
+
 ## 15. Questions for Alex
 
 1. **A hand-set air ages from the date it was set, with a "Hold" choice that keeps it as typed and says so?** Recommended: yes. It is "fill in the detail" applied to time: the GM sets one thing and the rest follows, and Hold is there when the story needs the air to stay.
