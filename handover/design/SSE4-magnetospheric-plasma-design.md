@@ -1,6 +1,6 @@
 # SSE4: plasma and radiation onto moons (packages PL0 to PL3)
 
-**Status: proposal, 1 Dec 2026. Not accepted, nothing here is built. Four questions for Alex in section 9.** Written by the thread "Design plasma radiation onto moons" (Fable, design only) at the coordinator's request, after the builder of PQ10 ("Build dirty ice and coloured frosts") measured that the kernel puts far too little energy onto the icy moons for radiation to colour them. It follows Alex's direction of 1 Dec 2026 13:36 UTC (parity with SSE3, then beyond, picking up realism) and his standing rules: physics from causes, never tuned; state decides, never a name; quick sums a browser can do per planet; cited, editable blocks; a published table only as an honest, listed fallback.
+**Status: accepted by Alex, 1 Dec 2026 22:34 UTC ("agree with all"), with all four recommendations of section 9. Nothing here is built.** Written by the thread "Design plasma radiation onto moons" (Fable, design only) at the coordinator's request, after the builder of PQ10 ("Build dirty ice and coloured frosts") measured that the kernel puts far too little energy onto the icy moons for radiation to colour them. It follows Alex's direction of 1 Dec 2026 13:36 UTC (parity with SSE3, then beyond, picking up realism) and his standing rules: physics from causes, never tuned; state decides, never a name; quick sums a browser can do per planet; cited, editable blocks; a published table only as an honest, listed fallback.
 
 Read with `SSE4-magnetic-fields-design.md` (section 3.4, magnetospheres, belts and aurorae) and `SSE4-dirty-ice-and-coloured-frosts-design.md` (section 4, the top layer; section 7, the block `sse.surface.radiation_at_ground`).
 
@@ -130,7 +130,9 @@ Cost in the browser: a dozen multiplications per magnetosphere and a handful per
 
 ---
 
-## 9. Questions for Alex
+## 9. Questions for Alex (answered)
+
+Alex agreed with all four recommendations on 1 Dec 2026: a factor of three is the pass bar; the physics value is shown with the fault told, the measured table only as a listed fallback; the factor-of-two rule goes in as a cited fudge row; PQ10c waits for PL2.
 
 1. **How close is close enough?** The papers themselves claim one significant figure. Recommended: the test passes when the kernel is within a factor of three of each measured row, with the misses listed as honest faults.
 2. **Where the quick sums still miss by more than that, what do the Sun's own moons show?** Recommended: the physics value everywhere, with the fault told, and the measured table used as a value only if a picture would otherwise be plainly wrong, as a listed fudge row.
