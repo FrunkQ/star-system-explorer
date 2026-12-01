@@ -55,7 +55,10 @@ jobs:
       fail-fast: false
       matrix:
         # x86-64 Linux, arm64 macOS, x86-64 Windows: native golden hashes must agree.
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runs on main (every merge, nightly, manual), not on pull requests (Alex, 1 Dec 19:56 UTC: "Run the Mac
+        # check after merge"), because GitHub's macOS runners often never arrived. A red macOS run on main is fixed at once
+        # by whoever merged last (handover/START-HERE.md).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
