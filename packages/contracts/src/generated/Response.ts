@@ -89,7 +89,13 @@ logged: Array<string>, event_id: string, state_hash: string, } | { "type": "prop
  * CM5: a burn naming its tanks drew them down: the record changes
  * (one per tank) and the universe event lowering their masses.
  */
-drawn?: Array<string>, burn_event?: string, record_hash: string, } | { "type": "flight_log_is", log: unknown, entries: unknown[], at?: unknown, } | { "type": "flight_solved", pieces: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
+drawn?: Array<string>, burn_event?: string, record_hash: string, } | { "type": "flight_log_is", log: unknown, entries: unknown[], at?: unknown, } | { "type": "flight_solved", pieces: unknown[], 
+/**
+ * TV2: the leg's dated marks, `{kind, at_s, words, r_m?, dv_m_s?,
+ * mark?}`: depart, burn (leaving the parking orbit), turnover,
+ * capture (into the parking orbit at the far end), arrive.
+ */
+marks: unknown[], notes: Array<string>, } | { "type": "flight_track_is", track: unknown, } | { "type": "fly_verdict", verdict: unknown, } | { "type": "places_found", places: unknown, } | { "type": "flight_committed", flight: unknown, record_hash: string, } | { "type": "flight_changed", result: unknown, record_hash: string, } | { "type": "flight_now_is", now: unknown, } | { "type": "ships_are", at_s: bigint, ships: unknown[], elsewhere: unknown[], 
 /**
  * Held craft at a world (round a planet or moon, on its ground, docked there), counted by world:
  * `{with, count, kinds, names, r_m, stood_in}`.

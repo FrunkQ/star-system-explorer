@@ -287,6 +287,7 @@ pub fn ways_out(
     let from = Endpoint::State { r_m: r, v_m_s: v };
     for b in &sys.bodies {
         let req = RouteRequest {
+            flybys: false,
             ship: ship.clone(),
             from: from.clone(),
             to: Some(Endpoint::Body(b.address.clone())),
@@ -355,6 +356,7 @@ pub fn ways_out(
         let (rb, _) = sys.at(b, t0);
         let delay = norm(sub(r, rb)) / C;
         let req = RouteRequest {
+            flybys: false,
             ship: rescuer.clone(),
             from: Endpoint::Body(b.address.clone()),
             to: Some(from.clone()),
