@@ -52,6 +52,7 @@ mod frames;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
+mod giant_colour;
 mod glow;
 #[cfg(test)]
 mod gz15_tests;
@@ -4728,6 +4729,8 @@ impl Kernel {
                 pins,
                 sources,
                 block,
+                colour,
+                light_t_k,
             } => {
                 let mut epoch_myr = 0.0;
                 let mut raisers = None;
@@ -4765,6 +4768,8 @@ impl Kernel {
                         epoch_myr,
                         raisers,
                         sheet: self.observe.reference.clone(),
+                        colour: colour.unwrap_or(false),
+                        light_t_k,
                     },
                     &mut self.climates,
                 )?
