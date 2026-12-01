@@ -37,13 +37,18 @@ pub(crate) struct Ask {
     pub sheet: std::sync::Arc<sse_reference::Reference>,
 }
 
+/// The rule block the weather op reads (the giant lab lays out its decks with the same one).
+pub(crate) fn rule_block() -> sse_weather::RuleBlock {
+    sse_weather::scenario::block()
+}
+
 pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
     let sources: sse_weather::aerosols::Sources = match a.sources {
         Some(v) => serde_json::from_value(v)
             .map_err(|e| err("bad_sources", format!("not weather sources: {e}")))?,
         None => Default::default(),
     };
-    let block = sse_weather::scenario::block().with_sources(sources);
+    let block = rule_block().with_sources(sources);
     let other: Option<Box<dyn WeatherBlock>> = match a.block {
         None => None,
         Some(v) => {

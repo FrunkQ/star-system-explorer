@@ -30,7 +30,7 @@
       "name": "Climate and weather",
       "meaning": "A world's climate bands and today's weather.",
       "budget_ms": 300,
-      "sources": ["weather"]
+      "sources": ["weather", "lab_giants"]
     },
     {
       "id": "surface",
