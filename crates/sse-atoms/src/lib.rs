@@ -640,6 +640,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("aurora.electron_energy", "energy of the electrons raining into the air along the field lines"),
     ("aurora.electron_range", "mass of air above each square metre that a falling electron gets through before it stops"),
     ("aurora.power", "power coming down into the air as aurora, both hemispheres together"),
+    ("aurora.night_shift", "how far an auroral oval's centre sits from the magnetic pole toward midnight"),
+    ("aurora.midnight_bias", "how much brighter an auroral oval is at midnight than its mean, as the amplitude of a cosine in local time"),
     ("light.radiative_lifetime", "mean time an excited atom or molecule waits before giving off its light"),
     ("light.quenching_rate_coefficient", "rate coefficient for a collision taking an excited atom's energy away before it shines"),
     ("light.surviving_share", "share of excited atoms that give off their light rather than lose it in a collision"),

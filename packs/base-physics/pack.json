@@ -2013,6 +2013,34 @@
         "range": null
       },
       {
+        "description": "how much brighter an auroral oval is at midnight than its mean, as the amplitude of a cosine in local time",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.midnight_bias",
+        "range": null
+      },
+      {
+        "description": "how far an auroral oval's centre sits from the magnetic pole toward midnight",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "aurora.night_shift",
+        "range": null
+      },
+      {
         "description": "power coming down into the air as aurora, both hemispheres together",
         "dim": [
           2,

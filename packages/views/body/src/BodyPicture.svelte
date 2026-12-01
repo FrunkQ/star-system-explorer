@@ -1,13 +1,15 @@
 <!--
   A world's drawn pictures for the body card (Alex, 24 Nov: "same as a ship"): its surface as a flat map (2D) or a
   turnable globe (3D), both from the same level-0 tiles the Body view draws (surface.ts), in true colour. The surface
-  takes about a second to build, so a click on a world never builds it: a world already built shows at once, any
-  other waits for a tap ("no heavy work for a click"). A star shows its disc (StarDisc).
+  takes about a second to build, so a click on a world never builds it on the click itself ("no heavy work for a
+  click"): a world already built shows at once, and any other builds itself once it has stayed chosen DWELL_MS
+  ("always a picture, no click to get it"; the same wait as the system view's finer tiles), or at once on a tap. The
+  globe wears the world's aurora as the Body screen's does (aurora.ts `loadAurora`). A star shows its disc (StarDisc).
 -->
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Globe, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, mountGlobe, trueSurface, type GlobeRun } from "../../../renderer/src/index.ts";
+  import { LIBRARY, loadAurora, mountGlobe, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
@@ -18,12 +20,21 @@
   let busy = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
+  /** How long a world stays chosen before its surface builds by itself, ms. */
+  const DWELL_MS = 1200;
   $effect(() => {
     void address;
-    got = surfaceKept(ctx, scene.system, address) ?? null;
+    const kept = surfaceKept(ctx, scene.system, address) ?? null;
+    got = kept;
     failed = null;
     busy = false;
-    gen++;
+    const g = ++gen;
+    // Only a new world restarts the wait: the card's kind and tab are read, not followed.
+    if (kept || untrack(() => kind === "star" || show === "disc" || show === "x-ray")) return;
+    const t = setTimeout(() => {
+      if (g === gen && !got && !busy) void build();
+    }, DWELL_MS);
+    return () => clearTimeout(t);
   });
   async function build() {
     const g = gen;
@@ -34,6 +45,24 @@
     if (typeof v === "string") failed = v;
     else got = v;
   }
+
+  // The world's aurora, read once a world (as the Body screen reads it), worn by the globe in True.
+  let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
+  $effect(() => {
+    const s = got;
+    const sys = scene.system;
+    const a = address;
+    aurora = null;
+    if (!s || show !== "globe") return;
+    const air = s.air as { radius_m?: number; optics?: { scale_height_m?: number }; composition?: Record<string, number> } | null | undefined;
+    void loadAurora(ctx.session, sys, { address: a, label }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }).then((v) => {
+      if (address === a && scene.system === sys) aurora = v;
+    });
+  });
+  $effect(() => {
+    const au = aurora;
+    untrack(() => run)?.update({ aurora: au });
+  });
 
   const globe = $derived<Globe>(got ? [0, 1, 2, 3, 4, 5].map((f) => got!.tiles.find((t) => t.key.face === f && t.key.level === 0)) : []);
   const has = $derived(globe.some((t) => t));
@@ -74,7 +103,7 @@
   $effect(() => {
     const h = host;
     if (!h || !has) return;
-    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: 0.5, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null) }, () => {});
+    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: 0.5, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null), aurora: untrack(() => aurora) }, () => {});
     r.setGlobe(untrack(() => globe));
     const d0 = untrack(() => decks);
     if (d0) r.setFace({ tex: d0.tex, ...(d0.flow ? { flow: d0.flow } : {}) });
