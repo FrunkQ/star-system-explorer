@@ -187,6 +187,29 @@ export function readAirClip(text: string | null | undefined): AirClip | null {
   }
 }
 
+/** Where a copied air is kept in the browser, so it crosses worlds, systems and universes (every Copy air shares it). */
+export const AIR_CLIP_KEEP = "sse.air-clip";
+
+/** The clip kept in this browser, or null (none, or a private window that keeps nothing). */
+export function keptAirClip(): AirClip | null {
+  try {
+    return readAirClip(localStorage.getItem(AIR_CLIP_KEEP));
+  } catch {
+    return null;
+  }
+}
+
+/** Keep a clip in the browser and offer it to the system clipboard as text; nothing is written to the universe. */
+export function keepAirClip(c: AirClip): void {
+  const text = JSON.stringify(c);
+  try {
+    localStorage.setItem(AIR_CLIP_KEEP, text);
+  } catch {
+    /* private window: the clip lasts while the page is open */
+  }
+  void globalThis.navigator?.clipboard?.writeText(text).catch(() => {});
+}
+
 /** The 1 bar level a world with no ground is read at, Pa. */
 export const ONE_BAR_PA = 1e5;
 

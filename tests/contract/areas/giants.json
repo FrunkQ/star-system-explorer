@@ -1,4 +1,5 @@
 [
  {"op": "load_stack", "packs": ["$pack:base-physics"]},
- {"op": "light_through_gas", "passages": [{"address": "ta2-deck", "t_k": 5772.0, "layers": [], "particles": [{"material": "nh3", "radius_m": 1e-06, "optical_depth": 6.0, "at_nm": 550.0, "asymmetry": 0.85}], "floor": 0.1}]}
+ {"op": "light_through_gas", "passages": [{"address": "ta2-deck", "t_k": 5772.0, "layers": [], "particles": [{"material": "nh3", "radius_m": 1e-06, "optical_depth": 6.0, "at_nm": 550.0, "asymmetry": 0.85}], "floor": 0.1}]},
+ {"op": "lab_giants", "base_age_myr": 4570.0, "cells": [{"label": "76 K, 2.3% CH4", "t_k": 76.0, "own_heat_w_m2": 0.433, "gases": {"h2": 0.83822, "he": 0.13678, "ch4": 0.023}}, {"label": "150 K at 5 bar", "t_k": 150.0, "at_bar": 5.0, "gases": {"h2": 0.8597, "he": 0.1399, "ch4": 0.0003}}, {"label": "10 Myr", "age_myr": 10.0, "gases": {"h2": 0.86, "he": 0.14}}]}
 ]

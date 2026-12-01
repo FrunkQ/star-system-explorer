@@ -183,6 +183,8 @@ A release on a fly past is CM2's release from a course: the dropped construct (a
 - **The path**: the course from above, with the worlds' orbits, where each world is at departure and at arrival, any world passed, and the arrival drawn by its aim (a ring for Hold, a square for Dock, a foot for Land, a line straight through for Fly past).
 - **The strip**: the course along time, left to right. A wait is hatched, burns are solid blocks as wide as they last and as tall as their push, coasts are a line, hazards are marks where they fall, and the fuel left runs along the bottom.
 
+**The picture is given room** (Alex, 1 Dec 18:35: "put the path and burns a bit more space. Mobile, stack on top of each other. It's important info and very small"). It is the part of a row a crew reads first, so it is never a thumbnail: on a wide screen the path and the strip sit side by side at a size where the burns and their days can be read without leaning in, and on a phone each course becomes a card with the path above the strip, both the full width of the card, and the figures under them.
+
 Pointing at a row lays that course over the main view in pencil beside the one being flown, so two courses can be compared in place. The pictures are chart grammar marks drawn from the course's own pieces (section 6), so they need no second code path and follow the view style.
 
 **A short list of named courses, every time, in the same columns.** Time, fuel (as a share of the tank), hardest push (g and for how long), risk (a level and its worst reason), and when it leaves. One line of why under each. The families:
@@ -236,6 +238,50 @@ Turning a dial reorders the list. It never empties it: a course over a limit sta
 **Every drive type from one description.** A drive is its thrust, exhaust speed, power source, fuel, throttle range, restarts, and whether it needs starlight or a beam. From those the planner knows which families it can fly: chemical and nuclear thermal kick; electric and sails spiral; fusion and antimatter torches push all the way; pulse drives push in steps; beamed drives depend on their sender (RK5 part 2b); FTL is a pack rule. A family a ship cannot fly is shown as refused with the reason. Drive kinds come from the palette (CM13) under their physics names.
 
 **Slingshots (TV16).** A new leg-maker: a patched-conic flyby, where the turn comes from the approach speed and how close the pass is, limited by the world's surface, its air and its radiation belts (each a hazard on the pass). A burn at closest approach is offered where it pays. The search is over which world and which window, one flyby at first (question 14). The pass is a hyperbola piece round the world, the same piece shape as a capture (section 6), so it draws and plays like any other. Passing a world is also an opening for play: a survey, a drop, a message at short delay.
+
+## 8D. One flight, end to end: ship, place, plan, fly (PROPOSED, questions 24 to 28; TV20, TV21)
+
+Alex, 1 Dec 19:17: "That is 2 screens [in] one. Select construct. Select a destination (if FTL choose a star and follow FTL rules: fly to jump point, etc)... Select a reachable one (local system first), also have a sub-destination: L-point lobes, orbits (high, geo if available, and low). Any stations and ships in orbit. And land on any landmark. Indicate if destinations are not available (e.g. can't land). Also have the ability to dip into gas giants (stress loading allowable)... e.g. to escape detection. I guess a 'point in space' is also possible. I see this as a diagrammatic map (or real/wireframe) with dynamic zoom to show landing points. Means sites on planet can also be targeted. Can you think of a better way? Then once destination selected it offers flight plans (lower half) before flying them at the appointed time (top half). The flight can always be offline if we are elsewhere."
+
+**The flow is four steps on one screen, read as one sentence.** "Wayfarer, to Mars, low orbit, by Delay launch, leaving in 43 days." Each part of the sentence is a step and can be pressed to change it; later parts are charted again when an earlier one changes.
+
+| Step | Top half (the picture) | Lower half (the flight computer) |
+|---|---|---|
+| 1. Ship | the selected construct where it is now | its card: where it is, fuel, who is aboard, light delay to home (section 9.1) |
+| 2. Place | the map, in pick mode: worlds first, then closing in on the world chosen to show its places | the same places as a list, each with whether this ship can reach it |
+| 3. Plan | the chosen course drawn over the map in pencil, others on pointing | the course list of section 8A for that place and aim |
+| 4. Fly | the flight itself: chart, track, or the film of section 9.3 | the Flight figures, Play and its speed, Cancel and its risk |
+
+Nothing waits on the screen being open. Fly commits the plan; it leaves at its own date and the clock carries it whether anyone is watching or not (section 5, and the autopilots of section 8). Coming back to the ship at any later date opens step 4 at that second, or step 2 again if it has arrived.
+
+**Is there a better way than a map? The map, with a list beside it that is the same thing.** Alex's map is right for pointing: it is where a person sees that the base is on the far side, or that a ship is already in that orbit. It is weak for finding one thing among many and for anything too small to press, and it cannot easily say why a place is out of reach. So the picker is both at once: the map above and the list of places below, always showing the same set. Pressing a place on either selects it on both; typing a name filters both. Three rules keep it simple:
+
+- **It is the chart the app already has, in pick mode**, never a new map. Any view style works (Chart, Wireframe, True), and the closing-in is the free camera's one-press framing: press a world and the view frames it with its moons, orbits and stations; press again on the world and it frames the globe with its sites. Pressing empty space steps back out.
+- **Local system first.** The list opens on this system's worlds, nearest in travel time first. Other stars are one step further out, on the local galaxy map.
+- **A place is a wanted state, as an aim already is** (section 8A). Every kind below is a target plus the state to end in relative to it, so the course maker needs no new idea, only new targets.
+
+**The places inside a world.**
+
+| Place | What it means | Offered when |
+|---|---|---|
+| Low orbit | a circle just above the air or the highest ground, at a height the computer states and the user can change | always |
+| Synchronous orbit | the orbit that turns with the ground, over a stated longitude | only where one exists: outside the air and the Roche limit and inside the region where the world holds an orbit. Tidally locked and slow worlds have none, and the list says so |
+| High orbit | a far, cheap-to-leave orbit near the edge of the world's hold | always |
+| A chosen orbit | height, tilt and shape set by hand, or copied from anything already in orbit | always |
+| L-points | L1 to L5 of the world and what it circles. L1 to L3 are held with small burns and the upkeep is stated; L4 and L5 are the wide lobes a ship can sit anywhere in | where the pair has them; L4 and L5 only where they hold (mass ratio), else marked "does not hold" |
+| A station or a ship | keep station beside it, or dock at a named port | any construct there that this seat knows of (section 8A: what the crew knows) |
+| A landmark or site | land at a named place: a base, a pad, a crater, a cave mouth | any named site on the globe |
+| Any point on the ground | press the globe: land there | any solid or liquid surface |
+| Into the air of a giant | dive to a chosen depth, stay a stated time, climb out. Depth is picked on a side view of the air with the cloud decks marked, and the view from inside is the one the app already draws | any world with deep air |
+| A point in space | a point held beside a named body (so many km ahead of the station, above the pole), or a free point reached at a date, after which the ship is simply on the orbit that passes through it | always; holding a point that is not an orbit costs fuel all the time, and the rate is stated |
+
+**Out of reach is shown, with the reason and the way out.** Each place carries the verdict of `can_fly` (TV14) for this ship from where it is now: reachable; reachable at a cost ("lands, cannot lift off again: thrust 0.7 of weight"); or out of reach with the first thing that fails ("cannot land: no shield and too little fuel to brake"; "no synchronous orbit: Venus turns too slowly"). Out-of-reach places stay in the list and on the map, dimmed, since knowing why matters and "implausible is not a limit": a GM may still send the ship, and the computer flies it honestly to whatever end the physics gives. A player seat cannot pick one.
+
+**The giant dive is a real course, not a special view.** It is a fly-past whose closest point is inside the air: entry heating on the way in, drag and pressure at depth, and the climb out against both. The computer states the deepest the hull stands (pressure against the hull's strength, heat against the shield, push against the structure limit, all from section 10A), the fuel the climb takes, and how long the ship can stay. Hiding is the reason players want it: this design supplies the facts a sensing rule needs (depth, cloud and gas above the ship in each band of light, through the light blocks); whether a hunter then sees the ship is the sensing rule's answer, and no "hidden" flag is set here.
+
+**Another star.** The place list steps out to the local galaxy map and a star is picked, then a place in that system as above. The journey is an itinerary (section 10) that the computer chains itself: fly to where the pack's rule lets the drive start (a jump point, a distance from the star, a gate), the between-stars piece by that rule (section 6), then the flight in from where it ends. The jump rules exist in the kernel (`ftl.rs`, op `jump_map`); what is not built is this chaining, and a system nobody has opened gives star-level places until it is resolved (section 7). It is its own package, after the in-system flow works.
+
+**One op feeds it.** `places_for {ship, body, date}` returns the places of a body with each one's kind, target, default aim and `can_fly` verdict, filtered by what the asking seat knows. The map and the list both draw from it, so they cannot disagree, and a pack can add a kind of place as data.
 
 ## 8B. What the crew can take (TV17)
 
@@ -447,6 +493,8 @@ Small, in order. "Area" is the golden area; none is expected to move the core go
 | **TV17** | Crew limits: tolerance curves per species, equipment parts that move them, the ship's limit derived from who is aboard; replaces the entry-only curve | manifest (MC) for who is aboard | manifest thread with travel | area `nav`; core lane if `ship_at_world` lines move |
 | **TV18** | Spin gravity: the block; spin on a part, a construct or a boom-held pair; pull in the member feeding truss mass; angular momentum in the conservation check; release from a spinning arm; the builder's Spin reading | CM1, CM4 on main; CM13 part masses | kernel with the builder thread | area `compound` |
 | **TV19** | Drive kinds as one description deciding which course families a ship is offered | CM13 | pack thread with travel | none |
+| **TV20** | The place picker (section 8D): op `places_for`, the chart's pick mode with one-press closing-in, the list beside it, verdict and reason on every place; kinds: orbits (low, synchronous, high, chosen), L-points, constructs, sites and any ground point, a dive into deep air, a point in space | TV14, TV15; the free camera's framing (FC) | travel with the shell | area `nav` |
+| **TV21** | Another star as a destination: the computer chains flight to the drive's start point, the pack's between-stars piece and the flight in | TV10, TV20; the local galaxy map (P7) | travel | area `nav` |
 | **RS3b** | The pack's 79 placeholder stretches given elements, or drawn as a stated "not recorded" join | TV1 | spaceflight pack thread | none (pack data) |
 | **RS5** | Ascent through air: its own short design after CM5 | CM5 | travel | later |
 
@@ -483,6 +531,14 @@ Added 1 Dec for section 9.4 (the players' screen), not yet answered:
 21. **Players can change camera, style and HUD ticks on their own screen, never the clock.** Recommended: yes.
 22. **On the shared screen the course list shows only when the GM opens it to the table**; a seat with flight controls always has it. Recommended: yes.
 23. **Crew-role seat layouts (pilot, navigator, engineer) wait** until the single shared screen works. Recommended: yes.
+
+Added 1 Dec for section 8D (one flight, end to end), not yet answered:
+
+24. **The destination picker is the existing chart in pick mode with a list of the same places beside it**, not a new map. Recommended: yes.
+25. **Places out of reach stay visible, dimmed, with the reason and the way out; the GM may still send the ship, a player may not.** Recommended: yes.
+26. **A point in space is held beside a named body by default** (with its fuel cost stated); a free point at a date is the other choice. Recommended: yes.
+27. **A giant dive supplies the facts for hiding (depth, cloud above, in each band of light) and leaves "was it seen" to the sensing rule.** Recommended: yes.
+28. **Another star as a destination is its own later package (TV21)**, after the in-system flow is working. Recommended: yes.
 
 ## 13. Not in this design
 

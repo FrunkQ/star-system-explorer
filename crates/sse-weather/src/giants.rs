@@ -1261,7 +1261,7 @@ pub fn jet_profile(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> JetPr
 /// The heat-capacity ratio κ = R / c_p of the gas mix: monatomic gases
 /// c_p = 5/2 R, diatomic 7/2 R, others 4 R (ideal gases near room
 /// temperature).
-pub(crate) fn kappa(c: &Conditions) -> f64 {
+pub fn kappa(c: &Conditions) -> f64 {
     let (mut x, mut cp) = (0.0, 0.0);
     for (g, f) in &c.gases {
         let k = match g.as_str() {
