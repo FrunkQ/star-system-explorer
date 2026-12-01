@@ -47,16 +47,18 @@ pub fn own_heat_w_m2(b: &Body, t_gyr: f64) -> f64 {
     if !b.deep_envelope {
         return 0.0;
     }
-    let mass = b.mass_earth * sse_core::sheet::M_EARTH;
-    let r = b.radius_earth * sse_core::sheet::R_EARTH_EQUATORIAL;
+    let k = |id: &str| sse_physics::constant_or_shipped(id).unwrap_or(f64::NAN);
+    let mass = b.mass_earth * k("M_earth");
+    let r = b.radius_earth * k("R_earth_equatorial");
+    let gyr_s = 1.0e9 * k("yr_julian");
     // Below formation's envelope mass a thin envelope holds no heat of its
     // own worth the name: its world's heat leaks out as heat flow.
-    let msun = b.mass_earth * sse_core::sheet::M_EARTH / sse_core::sheet::M_SUN;
+    let msun = mass / k("M_sun");
     if msun.is_nan() || msun < sse_formation::body::ENVELOPE_MIN_MSUN || r.is_nan() || r <= 0.0 {
         return 0.0;
     }
     let flux = |gyr: f64| {
-        sse_physics::run("sse.light.giant_cooling", &[mass, gyr.max(0.0) * GYR_S, r])
+        sse_physics::run("sse.light.giant_cooling", &[mass, gyr.max(0.0) * gyr_s, r])
             .ok()
             .map(|v| v[1])
             .filter(|f| f.is_finite() && *f >= 0.0)
@@ -99,9 +101,6 @@ pub fn warmed_k(b: &Body, albedo: f64, t_gyr: f64, t_k: f64) -> f64 {
         _ => t_k,
     }
 }
-
-/// One Gyr of Julian years, s.
-const GYR_S: f64 = 1.0e9 * sse_core::sheet::YR_JULIAN;
 
 /// Liquid core alloy's conductivity at the core-mantle boundary, S/m (the
 /// sheet's `earth-core-liquid`, Pozzo et al. 2012).

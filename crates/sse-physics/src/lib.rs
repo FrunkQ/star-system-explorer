@@ -348,6 +348,16 @@ fn base_sheet() -> &'static Reference {
     S.get_or_init(Reference::base)
 }
 
+/// A constant of the sheet in force by id (`"M_sun"`), for compiled code that
+/// feeds a block in SI units; the shipped sheet's outside a call or when the
+/// stack lacks it (as [`row`] does for rows).
+pub fn constant_or_shipped(id: &str) -> Option<f64> {
+    in_force()
+        .sheet()
+        .constant(id)
+        .or_else(|| base_sheet().constant(id))
+}
+
 /// A row of the sheet in force by table and id (`"mixtures"`,
 /// `"mantle-rock"`), for compiled code that reads a material's numbers; the
 /// shipped sheet's row outside a call or when the stack lacks it.
