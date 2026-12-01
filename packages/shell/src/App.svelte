@@ -240,6 +240,8 @@
     if (first && !scalesOf(SCREENS[ws.screen] ?? {}).includes(scale)) ws.screen = first;
   }
 
+  /** FC1: each ask to frame something is new, so the same step pressed twice is two asks. */
+  let frameAsks = 0;
   function goTo(v: string) {
     if (v === "@system") return toSystem();
     if (v) toWorld(v);
@@ -2092,6 +2094,8 @@
       {toScale}
       switchSystem={(sys) => (showSystem(sys), toSystem())}
       stepper={partShows("stepper", desk)}
+      framing={ws.framing ?? null}
+      onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}

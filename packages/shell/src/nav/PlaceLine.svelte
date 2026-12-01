@@ -3,9 +3,9 @@
      App holds where the GM is (the place, the trail, recent places, what each view says is below it); this draws it
      and turns a pick into a move through the callbacks. -->
 <script lang="ts">
-  import { Picker } from "../../../chart-grammar/src/index.ts";
+  import { FrameSteps, Picker } from "../../../chart-grammar/src/index.ts";
   import PlaceNotes from "./PlaceNotes.svelte";
-  import { stepperLine, stepIn, stepOut, isPlaceScale, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, type ElsewhereItem, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailScale, type SceneSubject, type ViewSession, campaignAddress } from "../../../ui-contract/src/index.ts";
+  import { stepperLine, stepIn, stepOut, isPlaceScale, PLACE_WORDS, SUBJECT_KIND_ORDER, subjectItems, type ElsewhereItem, type PickItem, type Place, type PlaceNote, type PlaceScale, type PlaceStep, type RailScale, type SceneSubject, type ViewSession, type Framing, type FrameStep, campaignAddress } from "../../../ui-contract/src/index.ts";
 
   let {
     railScale,
@@ -27,6 +27,8 @@
     session = null,
     systemAddress = "",
     stepper = false,
+    framing = null,
+    onframe,
   }: {
     railScale: RailScale;
     place: Place | null;
@@ -55,6 +57,9 @@
     systemAddress?: string;
     /** The Run desk's form (three desks design 3.2): every level drawn, Out and In at the end, Page Up and Page Down. */
     stepper?: boolean;
+    /** FC1: the view in front's framing steps for the selection, and the press of one. */
+    framing?: Framing | null;
+    onframe?: (step: FrameStep) => void;
   } = $props();
 
   // The stepper (TM7): every level, the trail's below it pencilled, the rest as the level's word; Out and In.
@@ -228,6 +233,9 @@
       {#if lit}
         <button type="button" class="lit-chip" onclick={() => (lit = null)} title="Turn off the marks for {lit.tag}" data-lit-chip>{lit.tag} <span aria-hidden="true">×</span></button>
       {/if}
+      {#if framing && onframe && (railScale === "system" || railScale === "world")}
+        <span class="steps-at"><FrameSteps steps={framing.steps} step={framing.step} name={subjects.find((x) => x.address === framing.subject)?.label ?? ""} onstep={(x) => onframe(x as FrameStep)} /></span>
+      {/if}
       {#if notesFor}
         <button type="button" class="notes-btn" bind:this={notesBtn} aria-expanded={notesOpen} onclick={() => (notesOpen = !notesOpen)} title="Description and notes for {notesFor.label === 'This campaign' ? 'this campaign' : notesFor.label}" data-place-notes-open aria-label="Notes">Notes</button>
         {#if notesOpen}<PlaceNotes session={session!} address={notesFor.address} label={notesFor.label} kicker={notesFor.kicker} from={notesBtn} onclose={() => (notesOpen = false)} />{/if}
@@ -262,6 +270,16 @@
   .lit-chip:focus-visible {
     outline: 2px solid var(--sse-accent);
     outline-offset: 1px;
+  }
+  .steps-at {
+    flex: 0 6 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  @media (max-width: 760px) {
+    .steps-at {
+      display: none;
+    }
   }
   .notes-btn {
     padding: 2px 2px;

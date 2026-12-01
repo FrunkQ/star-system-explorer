@@ -147,6 +147,11 @@ export interface Workspace {
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;
+  /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
+   * strip on the place line; null or absent where the view has no framing. */
+  framing?: import("./framing.ts").Framing | null;
+  /** FC1: frame an object in the view in front (the strip, the picker). The view takes it once and clears it. */
+  frameAsk?: import("./framing.ts").FrameAsk | null;
   /** A camera to go to, set by the shell when a bookmark with a pose is opened. The view whose camera it is about
    * takes it once and clears it. */
   aim?: import("./pose.ts").Pose | null;
