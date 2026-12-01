@@ -8,6 +8,8 @@ Only the owner thread edits this file. Index and standing rules: `handover/START
 
 The one idea: a goal is a region (a requirement profile or an atlas class) by a date, by someone. The gap is the atlas's own fit per reading. A trick is a dated event that some accepted design already describes (a built thing's component, a dated source on the air's store, seeded life, a push), named in a pack catalogue. A fixed-rule planner (Reach it, run over events; no language model) orders and sizes tricks into up to three routes, runs each for real once, and one press writes a route into the history as authored events. Where no event can do it, it says "never, unless it formed differently" and offers ways out. The class map runs the same planner between two classes.
 
+Two jobs kept apart (Alex, 1 Dec 22:03 UTC; design section 2A): **back-writing** a natural history so the world is right for the campaign's today (natural causes only; the birth orbit first as the cheap fix, then what it was built from, then natural events in its past), and **terraforming** (deliberate works by a capable people, at any date). The mock-up shows both.
+
 Rules from Alex recorded in the design (section 8): a hand-made eruption draws from the lava budget where it can and is marked "extra, by hand" where it cannot (13:37 UTC); a postcard of a hand-tuned world cannot be sent as a link and travels with the save file and its events (13:43 UTC).
 
 All of it is beyond SSE3 parity, so it waits behind the parity packages, except WH1 and WH5 which could go early (question 7).

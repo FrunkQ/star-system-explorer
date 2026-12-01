@@ -22,6 +22,33 @@ And earlier the same day: any user should be able to add events to a planet's hi
 
 One mechanism serves all seven. It is not a new system beside editing: it is "Could be…" (editing design 11C) given a time axis.
 
+## 2A. Two jobs, kept apart (Alex, 1 Dec 2026 22:03 UTC)
+
+> "we need to have natural processes aside from tech ones - they may 'back write' history for a planet to get it right for the campaign set today (hand author and tweak) - we probably need to correct orbital profiles as a starter (cheap fix) at the start. As opposed to deliberate terraforming - which may be used any time."
+
+So the goal sentence chooses one of two jobs, and they never mix in one route:
+
+| | Back-writing | Terraforming |
+|---|---|---|
+| The question | "What natural history would have left this world right for my campaign today?" | "What would these people have to build, from this date?" |
+| Causes allowed | Natural only: how it formed, then natural events in its past | Deliberate works by a civilisation with the capability |
+| When | Ends at the campaign's today. Events go in the past | Any date: past, now or to come |
+| Pace | Nature's | The builders' |
+| Must fit | Inside the world's age, or it says so | Nothing |
+| Marks | A birth fix leaves the world wholly physical, no mark. A natural event dated by hand is authored | Authored, built |
+
+**Back-writing tries the cheap fixes first, in this order:**
+
+1. **The orbit it formed on.** One number, no event, no mark, and it moves the most readings at once. This is "correct the orbital profile at the start".
+2. **What it was built from:** more or less water, more or less air-making ice. Still a birth fix.
+3. **Natural events in its past**, dated by hand: a late bombardment, great eruptions, a stripping impact, a shifted orbit, life learning to make oxygen. Each takes nature's time, so the route says whether it fits inside the world's age.
+
+Mass and the star are not touched by back-writing unless asked: they change what kind of world it is, and section 9's "change how it formed" offers them openly.
+
+The planner always shows two back-written routes when they differ: **"Fix how it started"** (steps 1 and 2 allowed) and **"Events only, birth untouched"** (step 3 alone), because a GM with an established setting may not want its orbits moved.
+
+Where back-writing has no natural way to move a reading, the gap list says "No natural way" and names the least capable builders who could, which is the bridge to terraforming.
+
 ## 3. What exists today, and what this adds
 
 | Thing | Where | State | What this design does with it |
@@ -47,10 +74,9 @@ One sentence with three parts, each a control:
 > Make **[world]** **[what]** using **[who]**, **[when]**.
 
 - **What:** a requirement profile ("home to humans in shirt sleeves", "with a breather", "in suits", any species' profile a pack or 4.1 brings) or an atlas class ("a temperate ocean world"). Both are ranges per reading with a comfortable core and a bearable fringe, so one test serves both.
-- **Who:** nobody (nature alone), a named civilisation in the campaign (its level on the setting's ladder at that date), or "my own hand": things nature could do, at the date the GM says.
-- **When:** "starting now" (events run forward from the ruler's time), "so that it is ready by now" (the route is laid backwards so it ends at now, and history from its first event is worked out again), or any date on the ruler.
+- **Who and when** is one choice between the two jobs of section 2A: "the natural way, written back so it is right today", or "by" a named civilisation in the campaign (its level on the setting's ladder at that date) with a date: starting now, ready by now, or any date on the ruler. A third choice, "if nobody does anything", shows what nature does left alone.
 
-Fill in the detail applies: pressing "Could be home to humans" on a card fills the sentence with the campaign's nearest civilisation and "starting now", and the answer is already on screen. Nothing has to be chosen before something useful shows.
+Fill in the detail applies: pressing "Could be home to humans" on a card fills the sentence with "the natural way, written back" (the commonest wish when building a setting), and the answer is already on screen. Nothing has to be chosen before something useful shows.
 
 ## 5. The gap list
 
@@ -100,6 +126,7 @@ The base pack's first list, each already described somewhere:
 | Shelter | A magnetic shield | field | |
 | Shelter | Roof it over, a home that spins | enclose, spin | |
 | Any | Change a figure from this date | `SetAuthored` at a date | |
+| Birth (back-writing only) | Form it on a different orbit; form it with more or less water; with more or less air | a changed birth input, history grown again | these *are* nature's |
 
 A game pack adds its own (a fictional "stasis field", Traveller's terraforming rules) as records; a fictional advance carries the fictional mark as it does on a ship.
 
@@ -112,7 +139,7 @@ One kernel op, `plan_route`: a world, a target, a who, a when, a style. Fixed wo
 1. **Read the gap** with `atlas.fit` or K14.
 2. **Mark what no event can move** (section 9) and leave those readings out.
 3. **Take the readings in a fixed order, causes before results:** gravity and star first (never moved), then the amount of air, the heat, the liquid, the gases life makes, the poisons, the dose. The order is data on the atlas's axes.
-4. **For a reading out of range, rank the tricks that push it the right way** and that the chosen people can do and whose "needs first" is met. Three rankings give the three routes: by time, by scale of the works, by closeness to what nature does.
+4. **For a reading out of range, rank the tricks that push it the right way** and that the chosen job allows and whose "needs first" is met. For terraforming, three rankings give the three routes: by time, by scale of the works, by closeness to what nature does. For back-writing the ranking is section 2A's order (orbit at birth, then makeup at birth, then natural events), run twice, with and without the birth fixes.
 5. **Size the best one by bisection** on its one number, a fixed count of steps, against the *quick* answer for that reading (the same quick rules reverse placement uses for its bounds). If it cannot get all the way, keep it at full and take the next.
 6. **After every pass, size each step again with the others in place**, so side effects are absorbed (thicker air warms the world, so the mirror shrinks). At most three passes.
 7. **Order the steps in time:** a step with a "needs first" waits for what it needs; a step that remakes the whole air or the orbit goes before the rest; everything else runs side by side.
@@ -241,7 +268,7 @@ Checks to write with them: a route's real run matches its card; the same request
 1. **Is the goal sentence the way in: "Make [world] [what] using [who], [when]", opened from "Could be…" on a world's card?** Recommended: yes. It is one sentence, it fills itself in, and it reuses a line people already know.
 2. **Up to three routes (fastest, lightest touch, closest to nature), with "Make it so" as one undo step, and every step also pressable alone?** Recommended: yes.
 3. **A trick beyond a people's level still runs, ten times slower per level short and marked a stretch, as ships already do?** Recommended: yes. It is the future tech rule and it keeps "never refuse".
-4. **"My own hand" means things nature could do, at nature's pace, at the date the GM says; anything faster needs builders or a pin?** Recommended: yes. It keeps the physics honest and still lets a GM date a bombardment or a capture.
+4. **Back-writing uses natural causes only, at nature's pace, and tries the birth orbit first, then what the world was built from, then natural events in its past; anything faster needs builders or a pin?** Recommended: yes. Alex set the two jobs apart on 1 Dec 22:03 UTC (section 2A); this question is only the order of the cheap fixes and showing a second route that leaves the birth untouched.
 5. **The class map is worked out live from the atlas and the catalogue, never a typed table?** Recommended: yes. A typed table would drift the first time a block changed.
 6. **Capture is the offered answer for an old world round a young star, marked rare with its odds?** Recommended: yes.
 7. **Order: behind the parity packages, except WH1 (events by hand) and WH5 (class map), which could go early?** Recommended: yes, WH1 early because the Earth acceptance test for air-that-ages needs hand-written events anyway.
