@@ -2,7 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
-import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -254,6 +254,28 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     m.blendSrcAlpha = OneFactor;
     m.blendDstAlpha = OneMinusSrcAlphaFactor;
     cloudMats.set(c.key, m);
+    return m;
+  };
+  // PQ4: what the air lets through to the ground, colour by colour (true-look.ts `filter`): the ground behind is
+  // multiplied by it, unlit, before the clouds layer is laid on, so the ground under an orange haze is lit orange.
+  const filterMats = new Map<string, MeshBasicNodeMaterial>();
+  const filterMat = (c: NonNullable<GpuItem["clouds"]>, filter: Uint8Array) => {
+    const key = `${c.key}|filter`;
+    const hit = filterMats.get(key);
+    if (hit) return hit;
+    const map = new DataTexture(filter.slice(), c.texture.width, c.texture.height, RGBAFormat);
+    map.magFilter = LinearFilter;
+    map.minFilter = LinearFilter;
+    map.needsUpdate = true;
+    textures.set(key, map);
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    m.colorNode = textureNode(map);
+    m.blending = CustomBlending;
+    m.blendSrc = ZeroFactor;
+    m.blendDst = SrcColorFactor;
+    m.blendSrcAlpha = ZeroFactor;
+    m.blendDstAlpha = OneFactor;
+    filterMats.set(key, m);
     return m;
   };
   const meshGeoms = new Map<string, BufferGeometry>();
@@ -580,6 +602,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           pp.scale.setScalar(it.radius);
           scene.add(pp);
         }
+        if (lit && it.clouds?.texture.filter) {
+          const fm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, filterMat(it.clouds, it.clouds.texture.filter));
+          fm.position.copy(m.position);
+          fm.quaternion.copy(m.quaternion);
+          fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
+          fm.renderOrder = 0.5;
+          scene.add(fm);
+        }
         if (lit && it.clouds) {
           const cm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, cloudMat(it.clouds, it.id));
           cm.position.copy(m.position);
@@ -726,6 +756,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       shells.forEach((x) => x.dispose());
       auroras.forEach((x) => x.dispose());
       cloudMats.forEach((m) => m.dispose());
+      filterMats.forEach((m) => m.dispose());
       meshGeoms.forEach((g) => g.dispose());
       faces.forEach((e) => (e.tex.dispose(), e.mat.dispose()));
       litMats.forEach((m) => m.dispose());

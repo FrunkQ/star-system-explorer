@@ -145,7 +145,7 @@ export function trueLook(b: TrueBody): TrueLook {
   if (!b.star && b.flatten && b.flatten > 0) ((out.flatten = b.flatten), (out.pole = b.pole));
   if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds };
   if (!b.star && b.air) {
-    const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}`;
+    const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;
     if (!tables.has(key)) tables.set(key, airLuts(b.air));
     out.air = { key, shape: b.air, luts: tables.get(key)! };
   }
