@@ -180,7 +180,7 @@ pub(crate) fn ship_at_world(
     worlds: &[String],
     v_inf_m_s: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
+    let s = nav_settings();
     let (sys, _) = nav_system(source)?;
     let ship = ship(&s, ship_v)?;
     let mut rows = vec![];
@@ -463,7 +463,7 @@ pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Res
 }
 
 pub(crate) fn plan_route(a: Ask) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
+    let s = nav_settings();
     let (mut sys, t_read) = nav_system(a.source)?;
     fill_belts(&mut sys, a.sheet, &s);
     let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);
@@ -504,7 +504,7 @@ pub(crate) fn window_view(
     at_au: Option<[f64; 3]>,
     sensor: Option<&str>,
 ) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
+    let s = nav_settings();
     let sys: NavSystem = match (fixture, nav) {
         (Some(name), None) => sse_nav::scenario::fixture(name).ok_or_else(|| {
             err(
@@ -552,7 +552,7 @@ pub(crate) struct VoyageAsk<'a> {
 
 pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Value, Response> {
     use sse_nav::voyage::{Goal, Options};
-    let s = sse_nav::scenario::settings();
+    let s = nav_settings();
     let (mut sys, t_read) = nav_system(source)?;
     fill_belts(&mut sys, a.sheet, &s);
     let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);
@@ -634,7 +634,7 @@ pub(crate) struct FlyAsk<'a> {
 }
 
 pub(crate) fn can_fly(source: Source, a: FlyAsk) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
+    let s = nav_settings();
     let (mut sys, t_read) = nav_system(source)?;
     fill_belts(&mut sys, a.sheet, &s);
     let t0 = a.depart_s.or(t_read).unwrap_or(sys.t0_s);
@@ -657,4 +657,17 @@ pub(crate) fn can_fly(source: Source, a: FlyAsk) -> Result<serde_json::Value, Re
     out["system"] = sys.name.clone().into();
     out["depart_s"] = t0.into();
     Ok(out)
+}
+
+/// The nav settings in force (the stack's `nav`, base-nav at the bottom),
+/// or the shipped ones where no stack is in force or it gives none: the one
+/// place this file reads them, so an edit to the stack reaches every NAV op.
+pub(crate) fn nav_settings() -> sse_nav::NavSettings {
+    let in_force = sse_physics::settings("nav")
+        .and_then(|v| serde_json::to_value(v).ok())
+        .and_then(|v| serde_json::from_value(v).ok());
+    match in_force {
+        Some(s) => s,
+        None => sse_nav::scenario::settings(),
+    }
 }
