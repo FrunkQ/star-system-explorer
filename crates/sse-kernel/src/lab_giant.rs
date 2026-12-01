@@ -39,6 +39,13 @@ struct Cell {
     age_myr: Option<f64>,
     #[serde(default)]
     own_heat_w_m2: Option<f64>,
+    /// TC1: its own factors on the colourants its air makes (the Air box's `atmosphere.colourant.<id>`).
+    #[serde(default)]
+    colourants: Option<BTreeMap<String, f64>>,
+    /// TC1: its star's metals, [Fe/H]: the gases are then the base's mass of grown giant's own air round such a
+    /// star (the climate's protosolar mix scaled by `sse.atmosphere.giant_enrichment`), in place of `gases`.
+    #[serde(default)]
+    star_feh: Option<f64>,
 }
 
 /// Starlight that gives the effective temperature `t` with own heat `internal` and Bond albedo `albedo`, W/m², found
@@ -77,7 +84,19 @@ fn one(
     n: usize,
     v: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    let cell: Cell = serde_json::from_value(v).map_err(|e| format!("not a lab cell: {e}"))?;
+    let mut cell: Cell = serde_json::from_value(v).map_err(|e| format!("not a lab cell: {e}"))?;
+    let mut said = vec![];
+    if let Some(feh) = cell.star_feh {
+        if !feh.is_finite() {
+            return Err(format!("a star's metals must be a number, got {feh}"));
+        }
+        let d = &sse_surface::scenario::settings().climate.defaults;
+        let mass_kg = base.gravity_m_s2 * base.radius_m * base.radius_m / sse_core::sheet::G;
+        let z = sse_formation::hurley::Z_SUN * m::pow(10.0, feh);
+        let (mix, why) = sse_surface::climate::giant_air_of(d, mass_kg, Some(z), None);
+        cell.gases = mix;
+        said.push(format!("Its air is {why}."));
+    }
     let total: f64 = cell
         .gases
         .values()
@@ -99,7 +118,7 @@ fn one(
         .unwrap_or_else(|_| base.address.clone());
     c.gases = gases;
     c.mean_molar_kg = crate::atmos::mean_molar_mass(&c.gases);
-    let mut said = vec![];
+    c.colourants = cell.colourants.clone().unwrap_or_default();
     // Its own heat: the base's, or moved by age along the cooling law.
     if let Some(h) = cell.own_heat_w_m2 {
         if h.is_nan() || h < 0.0 {
@@ -174,7 +193,8 @@ fn one(
         }
         None => {}
     }
-    let decks = sse_weather::giants::layout(gs, &c).decks;
+    let laid = sse_weather::giants::layout(gs, &c);
+    let decks = laid.decks;
     if decks.is_empty() {
         said.push("Nothing in its air condenses, so it has no cloud deck.".into());
     }
@@ -195,6 +215,17 @@ fn one(
             "from_mix": d.from_mix,
             "why": d.why,
         })).collect::<Vec<_>>(),
+        // TC1: what colours it beyond its gases and clouds, and why the rest do not form.
+        "colourants": laid.colourants.iter().map(|k| serde_json::json!({
+            "id": k.id,
+            "name": k.name,
+            "optical_depth": k.tau_belt,
+            "at_nm": k.at_nm,
+            "natural": k.natural_tau,
+            "set_by_hand": k.set_by_hand,
+            "why": k.why,
+        })).collect::<Vec<_>>(),
+        "colour_why_not": laid.colour_why_not,
         "said": said,
     }))
 }

@@ -385,8 +385,10 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     let c = fixture("Jupiter");
     let p = prepare(&gs, &c, Date { day: 0.0 });
     let l = &p.layout;
-    let ch = gs.clouds.chromophore.as_ref().unwrap();
-    // Sromovsky et al. 2017: 0.05 to 0.76 at 1 µm, radius 0.12 to 0.29 µm.
+    // Sromovsky et al. 2017: 0.05 to 0.76 at 1 µm, radius 0.12 to 0.29 µm, before the world's own draw inside the
+    // row's spread (TC1).
+    let row = gs.clouds.colourants.iter().find(|r| r.id == "chromophore").unwrap();
+    let drawn = crate::colourants::drawn_factor(&c, row);
     let nj = l.jets as f64;
     let at = |x: f64| m::asin(x / nj) * 180.0 / m::PI;
     let read = |lat: f64| {
@@ -404,15 +406,15 @@ fn chromophore_is_thicker_over_belts_and_decks_carry_their_size() {
     assert!(b.optical_depth > z.optical_depth);
     for a in [&z, &b] {
         assert!(
-            (0.05..=0.76).contains(&a.optical_depth),
-            "{}",
+            (0.05..=0.76).contains(&(a.optical_depth / drawn)),
+            "{} drawn {drawn}",
             a.optical_depth
         );
         assert!((0.12..=0.29).contains(&a.particle_radius_um));
     }
-    assert_eq!(l.layers.last(), Some(&ch.above));
+    assert_eq!(l.layers.last().map(String::as_str), Some("ammonia ice"));
     assert_eq!(rz, 1.0, "ammonia ice deck radius");
-    // Ice giants have no ammonia top deck, so no chromophore.
+    // Ice giants hold no ammonia vapour at the level it is made (TC1: the state, not the deck's name), so none.
     let n = fixture("Neptune");
     let pn = prepare(&gs, &n, Date { day: 0.0 });
     let cell = giant_cell(&gs, &n, &pn, 30.0, 0.0);

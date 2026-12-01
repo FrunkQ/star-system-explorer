@@ -950,6 +950,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // TC1: a grown giant's own air (formulas/atmosphere.json).
+    ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
+    ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

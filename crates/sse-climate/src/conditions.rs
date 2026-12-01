@@ -52,6 +52,10 @@ pub struct Conditions {
     /// Volume mixing ratios of the air's gases, by formula (`n2`, `co2`, ...).
     #[serde(default)]
     pub gases: BTreeMap<String, f64>,
+    /// TC1: the world's own factor on each colourant its air makes (`atmosphere.colourant.<id>`, the Air box),
+    /// by the weather pack's colourant id; empty: as nature makes them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub colourants: BTreeMap<String, f64>,
     /// The surface liquid (`water`, `methane`, ...) when there is one.
     #[serde(default)]
     pub liquid: Option<String>,
@@ -165,6 +169,9 @@ pub struct Extra {
     pub mean_molar_kg: Option<f64>,
     #[serde(default)]
     pub gases: Option<BTreeMap<String, f64>>,
+    /// TC1: the world's own colourant factors (`atmosphere.colourant.<id>`).
+    #[serde(default)]
+    pub colourants: Option<BTreeMap<String, f64>>,
     #[serde(default)]
     pub liquid: Option<String>,
     #[serde(default)]

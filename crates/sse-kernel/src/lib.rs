@@ -1380,6 +1380,9 @@ impl Kernel {
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
         }
+        if x.colourants.is_none() {
+            x.colourants = adopt::colourant_factors(w.facts.get(&b.address));
+        }
         let (c, _) = sse_surface::climate::conditions(&s, &b, &env, &x);
         Ok((
             serde_json::to_value(&c).expect("plain data"),

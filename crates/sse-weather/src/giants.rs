@@ -191,9 +191,14 @@ pub struct GiantClouds {
     /// condensate not listed has no measured size held.
     #[serde(default)]
     pub particle_radius_um: BTreeMap<String, f64>,
-    /// The red chromophore layer above an ammonia deck (W10a).
+    /// What colours the air beyond its gases and clouds (TC1): hazes and stains made from its trace gases, each
+    /// formed by the air's state (`crate::colourants`).
     #[serde(default)]
-    pub chromophore: Option<Chromophore>,
+    pub colourants: Vec<crate::colourants::Colourant>,
+    /// Under this share of anything but hydrogen and helium, by molecules, the air is too poor in heavy
+    /// material to make much cloud or colour, and the world says so (TC1).
+    #[serde(default)]
+    pub metal_poor_share: f64,
     /// How the decks' heights are worked out (W-heights).
     #[serde(default)]
     pub heights: Option<DeckHeights>,
@@ -346,29 +351,6 @@ pub struct DeckHeights {
     pub source: String,
 }
 
-/// A thin layer of red chromophore just above the ammonia cloud top, thicker
-/// over belts than zones (Sromovsky et al. 2017).
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Chromophore {
-    /// The deck it sits on.
-    pub above: String,
-    /// Optical depth at 1 µm over zones and over belts.
-    pub tau_zone_1um: f64,
-    pub tau_belt_1um: f64,
-    /// Effective radius over zones and belts, µm.
-    pub radius_zone_um: f64,
-    pub radius_belt_um: f64,
-    /// Linear sRGB stand-in until the sheet's chromophore row lands.
-    pub colour: [f64; 3],
-    /// A long-lived anticyclone holds its air, so the chromophore made over it builds up rather than being mixed
-    /// away: towards this 1 µm optical depth, filling with this e-folding time in years (zero: no build-up).
-    #[serde(default)]
-    pub held_tau_1um: f64,
-    #[serde(default)]
-    pub held_fill_years: f64,
-    pub source: String,
-}
-
 /// The weather pack's giant settings (`provides.other.weather_giants`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct GiantSettings {
@@ -511,6 +493,11 @@ pub struct GiantLayout {
     /// temperature table's three.
     #[serde(default)]
     pub decks: Vec<Deck>,
+    /// The colourants the air makes (TC1), and why each of the rest does not form.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colourants: Vec<crate::colourants::Made>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colour_why_not: Vec<String>,
     pub why: Vec<String>,
     /// Spins backwards: every wind and vortex is mirrored, as the Coriolis
     /// term's sign is (visual polish check 10).
@@ -974,6 +961,7 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
         decks = table_decks(gs, c);
     }
     let chem: Vec<String> = decks.iter().map(|d| d.condensate.clone()).collect();
+    let (colourants, colour_why_not) = crate::colourants::made(gs, c, &decks);
     let d = draws(c, POLES_STREAM);
     let poles = [true, false]
         .iter()
@@ -1036,6 +1024,8 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
         poles,
         layers: chem,
         decks,
+        colourants,
+        colour_why_not,
         why,
         retrograde: c.retrograde(),
     }
@@ -1968,23 +1958,27 @@ fn add_cover(l: &mut Layer, g: f64, tau: f64) {
     l.optical_depth += tau * g;
 }
 
-/// The chromophore over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
-/// builds up instead of being mixed away. Its 1 µm optical depth goes from the band's towards the pack's held value
-/// as 1 − exp(−age / fill time), weighted by how far inside the vortex this place is (`g`). This is what turns a
-/// great oval red where a young one is white (Oval BA reddened about five years after it formed).
-fn held_chromophore(cl: &GiantClouds, aerosols: &mut [Aerosol], g: f64, age_days: f64) {
-    let Some(ch) = &cl.chromophore else { return };
-    if ch.held_tau_1um <= 0.0 || ch.held_fill_years <= 0.0 || age_days <= 0.0 {
+/// A colourant over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
+/// builds up towards the row's held depth with its fill time, rather than being mixed away (TC1; for Jupiter's red
+/// chromophore, the Great Red Spot).
+fn held_colourants(l: &GiantLayout, aerosols: &mut [Aerosol], g: f64, age_days: f64) {
+    if age_days <= 0.0 {
         return;
     }
-    let Some(a) = aerosols.iter_mut().find(|a| a.kind == "chromophore") else {
-        return;
-    };
-    let fill = 1.0 - m::exp(-age_days / (ch.held_fill_years * YEAR_D));
-    let held = a.optical_depth + (ch.held_tau_1um - a.optical_depth).max(0.0) * fill;
-    a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
-    a.particle_radius_um +=
-        (ch.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
+    for c in l
+        .colourants
+        .iter()
+        .filter(|c| c.held_tau > 0.0 && c.held_fill_years > 0.0)
+    {
+        let Some(a) = aerosols.iter_mut().find(|a| a.kind == c.material) else {
+            continue;
+        };
+        let fill = 1.0 - m::exp(-age_days / (c.held_fill_years * YEAR_D));
+        let held = a.optical_depth + (c.held_tau - a.optical_depth).max(0.0) * fill;
+        a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
+        a.particle_radius_um +=
+            (c.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
+    }
 }
 
 /// The weather at one place on a giant: belts and zones by latitude, winds
@@ -2082,16 +2076,17 @@ pub fn giant_cell(
     let mut wind = banded_wind(gs, l, a, lat, r_jet, r_pole, edge, slope);
     let mut turb = 0.1 + 0.15 * (1.0 - w);
     let mut aerosols = vec![];
-    // The chromophore: more over belts (w 0) than zones (w 1).
-    if let Some(ch) = &cl.chromophore {
-        if l.layers.get(top) == Some(&ch.above) {
-            aerosols.push(Aerosol {
-                kind: "chromophore".into(),
-                optical_depth: ch.tau_belt_1um + (ch.tau_zone_1um - ch.tau_belt_1um) * w,
-                colour: ch.colour,
-                particle_radius_um: ch.radius_belt_um + (ch.radius_zone_um - ch.radius_belt_um) * w,
-            });
-        }
+    // The colourants the air makes (TC1): those on the cloud tops more over belts (w 0) than zones (w 1), a high
+    // layer evenly.
+    for c in &l.colourants {
+        let k = if c.sits == "cloud_top" { w } else { 0.0 };
+        aerosols.push(Aerosol {
+            kind: c.material.clone(),
+            optical_depth: c.tau_belt + (c.tau_zone - c.tau_belt) * k,
+            colour: c.colour,
+            particle_radius_um: c.radius_belt_um + (c.radius_zone_um - c.radius_belt_um) * k,
+            at_nm: c.at_nm,
+        });
     }
     let mut precip = "none";
     let turn = spin_sign(l);
@@ -2108,7 +2103,7 @@ pub fn giant_cell(
         match s.kind.as_str() {
             "oval" => {
                 add_cover(&mut ly[top], g, 4.0);
-                held_chromophore(cl, &mut aerosols, g, p.day - s.born);
+                held_colourants(l, &mut aerosols, g, p.day - s.born);
                 turb += 0.3 * g;
                 spin(-1.0, &mut wind);
             }
@@ -2151,6 +2146,7 @@ pub fn giant_cell(
                         optical_depth: cl.cap_tau * cap,
                         colour: [0.85, 0.9, 0.95],
                         particle_radius_um: 0.0,
+                        at_nm: 0.0,
                     });
                 }
             }

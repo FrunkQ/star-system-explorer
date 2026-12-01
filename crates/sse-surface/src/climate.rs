@@ -99,11 +99,9 @@ pub fn conditions(
             });
     let gases = x.gases.clone().unwrap_or_else(|| {
         if b.deep_envelope && !d.giant_gases.is_empty() {
-            assumed.push(format!(
-                "air of the protosolar mix ({})",
-                d.giant_gases_source
-            ));
-            d.giant_gases.clone()
+            let (mix, said) = giant_air(d, b);
+            assumed.push(said);
+            mix
         } else {
             assumed.push("air of the default mix".into());
             d.gases.clone()
@@ -170,6 +168,7 @@ pub fn conditions(
         pressure_bar: if b.deep_envelope { 1.0 } else { b.pressure_bar },
         mean_molar_kg: x.mean_molar_kg.unwrap_or(air.molar_kg),
         gases,
+        colourants: x.colourants.clone().unwrap_or_default(),
         liquid,
         ocean_fraction,
         internal_flux_w_m2: x.internal_flux_w_m2.unwrap_or(0.0),
@@ -192,6 +191,90 @@ pub fn conditions(
         c.shade.kept = Some(sse_climate::shade::year_kept(&s.climate, &c));
     }
     (c, assumed)
+}
+
+/// TC1: a grown giant's own air: the protosolar mix with every gas but hydrogen and helium scaled by the giant's
+/// enrichment (`sse.atmosphere.giant_enrichment`: the Solar System giants' trend with mass, its star's metals, and
+/// how much richer formation made it than a typical giant of its mass), hydrogen and helium keeping their ratio in
+/// the rest. Shares are the deep air's, below the clouds. Returns the mix and a sentence on where it came from.
+pub fn giant_air(d: &sse_climate::settings::Defaults, b: &Body) -> (BTreeMap<String, f64>, String) {
+    giant_air_of(d, b.mass_earth * M_EARTH_KG, b.star_z, b.heavy_share)
+}
+
+/// [`giant_air`] from the giant's mass, kg, its star's metal share (none: the Sun's) and its formed heavy share
+/// (none: typical for its mass).
+pub fn giant_air_of(
+    d: &sse_climate::settings::Defaults,
+    mass_kg: f64,
+    star_z: Option<f64>,
+    heavy_share: Option<f64>,
+) -> (BTreeMap<String, f64>, String) {
+    // The Sun's birth share, which formation's stars and the block's fit are measured against.
+    let z_sun = sse_formation::hurley::Z_SUN;
+    let zs = star_z.filter(|z| *z > 0.0).unwrap_or(z_sun);
+    let typical = sse_atoms::matter::heavy_element_share(
+        zs,
+        mass_kg,
+        sse_core::sheet::M_JUP,
+        sse_atoms::matter::GIANT_METAL_COEFFICIENT,
+        sse_atoms::matter::GIANT_METAL_SLOPE,
+    );
+    let own = match heavy_share {
+        Some(z) if typical > 0.0 && z > 0.0 => (z / typical).clamp(0.01, 100.0),
+        _ => 1.0,
+    };
+    let e = sse_physics::run("sse.atmosphere.giant_enrichment", &[mass_kg, zs, own])
+        .ok()
+        .map(|v| v[0])
+        .filter(|e| e.is_finite() && *e > 0.0);
+    let Some(e) = e else {
+        return (
+            d.giant_gases.clone(),
+            format!("air of the protosolar mix ({})", d.giant_gases_source),
+        );
+    };
+    let light = |g: &str| matches!(g, "h2" | "he" | "h");
+    let heavy: f64 = d
+        .giant_gases
+        .iter()
+        .filter(|(g, _)| !light(g))
+        .map(|(_, x)| *x)
+        .sum();
+    // Heavy gases scaled, but never more than the whole air: at most nine tenths of it.
+    let k = if heavy * e > 0.9 { 0.9 / heavy } else { e };
+    let rest: f64 = d
+        .giant_gases
+        .iter()
+        .filter(|(g, _)| light(g))
+        .map(|(_, x)| *x)
+        .sum();
+    let left = 1.0 - heavy * k;
+    let mix = d
+        .giant_gases
+        .iter()
+        .map(|(g, x)| {
+            let v = if light(g) {
+                if rest > 0.0 {
+                    x / rest * left
+                } else {
+                    0.0
+                }
+            } else {
+                x * k
+            };
+            (g.clone(), v)
+        })
+        .collect();
+    let said = format!(
+        "the giant's own air: the protosolar mix ({}) with its heavy gases {k:.1} times richer, from the Solar System giants' trend with mass (Welbanks et al. 2019), its star's metals ({:.2} times the Sun's) and {}",
+        d.giant_gases_source,
+        zs / z_sun,
+        match heavy_share {
+            Some(z) => format!("formation's heavy share, {:.2}, against {typical:.2} for a typical giant of its mass (Thorngren et al. 2016)", z),
+            None => "a typical heavy share for its mass (not known from formation)".to_string(),
+        }
+    );
+    (mix, said)
 }
 
 /// The one climate a surveyed world's ground reads: the Orbit-level energy
