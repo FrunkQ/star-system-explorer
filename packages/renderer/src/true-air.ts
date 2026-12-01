@@ -14,6 +14,7 @@ import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES } from "./atmosphere.ts";
 import { detailGiant, readGiantDetail } from "./giant-detail.ts";
 import type { CarryTable } from "./stirred-carry.ts";
+import { coverFrequency, coverOffsets, coverThreshold, type CloudDecks } from "./cloud-cover.ts";
 import { addLayers, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
 
 /** Linear RGB, 0..1. */
@@ -95,6 +96,8 @@ export interface Stack {
    * or haze added here (the kernel's column already holds the deep air, the gas and the hazes).
    */
   seen?: boolean;
+  /** n × (slots − 1): each deck's cloud cover, the share of the cell under it (absent for `seen`). */
+  cover?: Float32Array;
 }
 
 /**
@@ -176,6 +179,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
   const dirs = new Float32Array(cells.length * 3);
   const wind = new Float32Array(cells.length * 2);
   const absorb = new Float32Array(cells.length * 3);
+  const cover = new Float32Array(cells.length * (slots - 1));
   let windy = false;
   const white = new Set<string>();
   const kept = new Map<string, Rgb | null>();
@@ -194,6 +198,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
       const rgb = l.condensate ? colour(l.condensate) : null;
       if (r > 0.01 && l.condensate && !rgb) white.add(l.condensate);
       vals.set([r, ...(rgb ?? [1, 1, 1])], o);
+      if (r > 0) cover[i * (slots - 1) + k] = Math.min(1, l.cloud_cover);
     });
     // The wind seen is the highest deck's that shows (the layers are bottom up), else the top layer's.
     const seen = [...c.layers].reverse().find((l) => l.cloud_cover > 0.05 && l.optical_depth > 0.1) ?? c.layers[c.layers.length - 1];
@@ -218,7 +223,7 @@ export function stackOf(cells: readonly WeatherCell[], colourOf: ColourOf): Stac
     const o = (i * slots + slots - 1) * 4;
     vals.set([slabReflectance(tau, HAZE_G), ...(tau > 0 ? rgb.map((v) => v / tau) : [1, 1, 1])], o);
   });
-  return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb };
+  return { n: cells.length, dirs, vals, slots, white: [...white].sort(), wind, windy, absorb, cover };
 }
 
 /**
@@ -293,6 +298,46 @@ function seenStack(cells: readonly WeatherCell[]): Stack {
   return { n: cells.length, dirs, vals, slots, white: [], wind, windy, absorb: new Float32Array(cells.length * 3), seen: true };
 }
 
+/**
+ * The cells sorted into boxes of side `h` over the cube round the unit sphere, so a pixel looks only at the 27 boxes
+ * round it: every cell within chord `h` of it is in one of them. `near` returns those cells' indices (a shared list,
+ * valid until the next call).
+ */
+function cellBins(dirs: Float32Array, n: number, h: number): { near(x: number, y: number, z: number): Int32Array } {
+  const side = Math.max(1, Math.ceil(2 / h));
+  const at = (v: number) => Math.min(side - 1, Math.max(0, Math.floor((v + 1) / h)));
+  const key = (i: number, j: number, k: number) => (i * side + j) * side + k;
+  const boxes = new Map<number, number[]>();
+  for (let p = 0; p < n; p++) {
+    const kk = key(at(dirs[p * 3]!), at(dirs[p * 3 + 1]!), at(dirs[p * 3 + 2]!));
+    const b = boxes.get(kk);
+    if (b) b.push(p);
+    else boxes.set(kk, [p]);
+  }
+  const out = new Int32Array(n);
+  let lastKey = -1;
+  let last = out.subarray(0, 0);
+  return {
+    near(x, y, z) {
+      const i0 = at(x);
+      const j0 = at(y);
+      const k0 = at(z);
+      const kk = key(i0, j0, k0);
+      if (kk === lastKey) return last;
+      let m = 0;
+      for (let i = Math.max(0, i0 - 1); i <= Math.min(side - 1, i0 + 1); i++)
+        for (let j = Math.max(0, j0 - 1); j <= Math.min(side - 1, j0 + 1); j++)
+          for (let k = Math.max(0, k0 - 1); k <= Math.min(side - 1, k0 + 1); k++) {
+            const b = boxes.get(key(i, j, k));
+            if (b) for (const p of b) out[m++] = p;
+          }
+      lastKey = kk;
+      last = out.subarray(0, m);
+      return last;
+    },
+  };
+}
+
 /** The cells' spacing on the unit sphere: the mean nearest-neighbour angle, estimated from the count (radians). */
 const spacing = (n: number) => Math.sqrt((4 * Math.PI) / Math.max(1, n));
 
@@ -301,14 +346,20 @@ const spacing = (n: number) => Math.sqrt((4 * Math.PI) / Math.max(1, n));
  * `equirect`). Each pixel blends the nearby cells with a Gaussian of half a cell, so the coarse tiles do not show
  * as blocks; each cell's own values are the kernel's.
  */
-function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, height: number, tint: Rgb | null, flow: AirFlow | null = null, clouds: Uint8Array | null = null, deep: Rgb = DEEP_AIR, filter: Uint8Array | null = null): TrueTexture {
+function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, height: number, tint: Rgb | null, flow: AirFlow | null = null, clouds: Uint8Array | null = null, deep: Rgb = DEEP_AIR, filter: Uint8Array | null = null, decks: Uint8Array[] | null = null): TrueTexture {
   const data = new Uint8Array(width * height * 4);
+  // PQ-CL1: with `decks`, the clouds layer holds the haze alone and each deck goes to its own picture for the GPU's
+  // cover pattern (cloud-cover.ts): its in-cloud reflectance by colour and the threshold for its cover.
+  const nDecks = decks && st.cover ? st.slots - 1 : 0;
+  const accC = new Float32Array(Math.max(1, nDecks));
+  const hazeOnly = new Float32Array(st.slots * 4);
   const sig = spacing(st.n) / 2;
   const inv = 1 / (2 * sig * sig);
   // Chord-squared cut-off at three sigma.
   const cut = 9 * sig * sig;
   const acc = new Float32Array(st.slots * 4);
   const ab = [0, 0, 0];
+  const bins = cellBins(st.dirs, st.n, Math.sqrt(cut));
   let mr = 0;
   let mg = 0;
   let mb = 0;
@@ -323,18 +374,21 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
       const x = -Math.cos(2 * Math.PI * u) * s;
       const y = -Math.sin(2 * Math.PI * u) * s;
       acc.fill(0);
+      accC.fill(0);
       ab[0] = ab[1] = ab[2] = 0;
       let we = 0;
       let wn = 0;
       let ws = 0;
       let best = -1;
       let bestD = Infinity;
-      for (let p = 0; p < st.n; p++) {
+      // Only the cells in the boxes round this pixel can lie within the cut (the same sum as over every cell).
+      const near = bins.near(x, y, z);
+      for (let m = 0; m < near.length; m++) {
+        const p = near[m]!;
         const dx = x - st.dirs[p * 3]!;
         const dy = y - st.dirs[p * 3 + 1]!;
         const dz = z - st.dirs[p * 3 + 2]!;
         const d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 < bestD) (bestD = d2), (best = p);
         if (d2 > cut) continue;
         const g = Math.exp(-d2 * inv);
         ws += g;
@@ -343,7 +397,16 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         const base = p * st.slots * 4;
         for (let q = 0; q < st.slots * 4; q++) acc[q]! += g * st.vals[base + q]!;
         for (let ch = 0; ch < 3; ch++) ab[ch]! += g * st.absorb[p * 3 + ch]!;
+        for (let k = 0; k < nDecks; k++) accC[k]! += g * st.cover![p * nDecks + k]!;
       }
+      if (ws <= 0)
+        for (let p = 0; p < st.n; p++) {
+          const dx = x - st.dirs[p * 3]!;
+          const dy = y - st.dirs[p * 3 + 1]!;
+          const dz = z - st.dirs[p * 3 + 2]!;
+          const d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 < bestD) (bestD = d2), (best = p);
+        }
       if (ws <= 0 && best >= 0) {
         ws = 1;
         we = st.wind[best * 2]!;
@@ -351,6 +414,7 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
         const base = best * st.slots * 4;
         for (let q = 0; q < st.slots * 4; q++) acc[q] = st.vals[base + q]!;
         for (let ch = 0; ch < 3; ch++) ab[ch] = st.absorb[best * 3 + ch]!;
+        for (let k = 0; k < nDecks; k++) accC[k] = st.cover![best * nDecks + k]!;
       }
       const o = (j * width + i) * 4;
       if (flow) {
@@ -360,11 +424,26 @@ function paint(st: Stack, ground: ((o: number) => Rgb) | null, width: number, he
       const lin = composeAt(st, acc, ab, ws, ground ? ground(o) : [...deep], tint);
       const hazeAt = st.slots - 1;
       if (clouds) {
+        // With the decks drawn by the GPU, this layer is the haze alone: the decks' reflectances taken out.
+        let air: ArrayLike<number> = acc;
+        if (nDecks) {
+          hazeOnly.set(acc);
+          for (let k = 0; k < nDecks; k++) {
+            hazeOnly[k * 4] = 0;
+            const c = accC[k]! / ws;
+            // In cloud: the deck's mean reflectance over the share it covers; its colour as blended.
+            const rIn = accC[k]! > 1e-9 ? acc[k * 4]! / accC[k]! : 0;
+            const pic = decks![k]!;
+            for (let ch = 0; ch < 3; ch++) pic[o + ch] = Math.round(255 * Math.min(1, Math.max(0, rIn * (acc[k * 4 + 1 + ch]! / ws))));
+            pic[o + 3] = Math.round(255 * coverThreshold(rIn > 0 ? c : 0));
+          }
+          air = hazeOnly;
+        }
         // The air alone, over black: its own reflected light (premultiplied).
-        const c = composeAt(st, acc, ab, ws, [0, 0, 0], null);
+        const c = composeAt(st, air, ab, ws, [0, 0, 0], null);
         // What reaches the ground and comes back, colour by colour (PQ4): the stack over a dark test ground, less its
         // own light, over that ground. Decks pass all colours alike; a coloured haze does not.
-        const tr = composeAt(st, acc, ab, ws, [FILTER_PROBE, FILTER_PROBE, FILTER_PROBE], null);
+        const tr = composeAt(st, air, ab, ws, [FILTER_PROBE, FILTER_PROBE, FILTER_PROBE], null);
         const t: Rgb = [0, 0, 0];
         for (let ch = 0; ch < 3; ch++) t[ch] = Math.min(1, Math.max(0, (tr[ch]! - c[ch]!) / FILTER_PROBE));
         // The layer's alpha takes out what every colour loses; the filter the rest (C + (1 - α) F G = C + T G).
@@ -452,15 +531,18 @@ export function trueGiant(tiles: readonly WeatherTile[], colourOf: ColourOf, wid
 }
 
 /** A world's True surface with its clouds and haze laid over it, at the surface's own size. */
-export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null): AirLook {
+export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colourOf: ColourOf, tint: Rgb | null = null, seed = ""): AirLook {
   const cells = tiles.flatMap((t) => t.cells);
   if (!cells.length) return { tex: ground, said: [] };
   const st = stackOf(cells, colourOf);
   const g = (o: number): Rgb => [toLin(ground.data[o]!), toLin(ground.data[o + 1]!), toLin(ground.data[o + 2]!)];
   const c = new Uint8Array(ground.width * ground.height * 4);
   const f = new Uint8Array(ground.width * ground.height * 4);
-  const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f);
-  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f } };
+  const n = st.cover ? st.slots - 1 : 0;
+  const layers = Array.from({ length: n }, () => new Uint8Array(ground.width * ground.height * 4));
+  const tex = paint(st, g, ground.width, ground.height, tint, null, c, DEEP_AIR, f, n ? layers : null);
+  const decks: CloudDecks | undefined = n ? { width: ground.width, height: ground.height, layers, freq: coverFrequency(spacing(st.n)), offsets: coverOffsets(seed) } : undefined;
+  return { tex, said: words(st, false), ground, clouds: { width: ground.width, height: ground.height, data: c, mean: [0, 0, 0], filter: f, ...(decks ? { decks } : {}) } };
 }
 
 // ------------------------------------------------------------------ the picture carried by its winds (VP-A1)
@@ -700,6 +782,12 @@ export function readSheetSubstances(k: AirReader): Promise<SheetSubstance[]> {
 
 /** Cells per face edge for the system view: enough for a giant's bands (Jupiter's are a few degrees wide). */
 export const AIR_N = 24;
+/**
+ * Cells per face edge for a world with ground (W-synoptic's hand-on, owed since 26 Nov): its day's fronts, comma
+ * heads and dry slots are a few hundred kilometres across, finer than 24 cells (about 420 km on Earth) can show;
+ * 48 is about 210 km. The cover pattern (cloud-cover.ts) draws below that.
+ */
+export const AIR_N_GROUND = 48;
 
 /** A world's weather field, all six faces at level 0, on a day (the Body globe asks the same way). */
 export async function readAirTiles(k: AirReader, system: string, body: string, opts: { day?: number; at_s?: number; n?: number; colour?: boolean } = {}): Promise<{ ok: true; tiles: WeatherTile[] } | { ok: false; message: string }> {
@@ -816,7 +904,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   const now = await k.campaignNow();
   const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
-  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck });
+  const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, ...(ground ? { n: AIR_N_GROUND } : {}) });
   const gas = ground ? await readTrueAir(k, system, body) : null;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
   const haze = gas && typeof gas !== "string" && air.ok ? hazeOf(air.tiles) : undefined;
@@ -832,7 +920,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const withStains = <T extends AirLook>(l: T): T => (stained ? { ...l, said: [stained, ...l.said] } : l);
   if (!air.ok) return ground ? withStains(withGas({ tex: ground, ground, said: [`Its clouds are not shown: ${air.message}`] })) : groundWhy;
   const colours = sheetColours(await readSheetSubstances(k), await readCloudRows(k));
-  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours)));
+  if (ground) return withStains(withGas(withAir(ground, air.tiles, colours, null, `${system}|${body}|${at_s !== undefined ? Math.floor(at_s / constant("day")) : "now"}`)));
   // The kernel's colours from above hold the deep air and the gas over the decks; only without them are those read here.
   const seen = air.tiles.every((t) => t.cells.every((c) => !!c.seen_rgb));
   const gg = seen ? null : await readGiantGas(k, system, body);
