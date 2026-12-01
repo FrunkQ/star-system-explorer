@@ -351,9 +351,11 @@
       300.0
      ],
      "size_band": [
-      0.5,
-      0.9
+      0.8,
+      2.2
      ],
+     "size_band_north_south": true,
+     "min_rossby": 0.33,
      "size_km": [
       0.0,
       0.0
@@ -371,7 +373,7 @@
       0.0
      ],
      "because": "a great oval, a long-lived anticyclone in a zone, where the shear between the neighbouring jets turns the same way as the storm",
-     "source": "Great ovals live in the anticyclonic shear zones between jets and drift with the local wind (Vasavada and Showman 2005). Rate and life (log-uniform 10 to 300 years) tuned so a Jupiter-like giant usually carries one or two, like the Great Red Spot and Oval BA (docs/fudges.md)."
+     "source": "Great ovals live in the anticyclonic shear zones between jets and drift with the local wind (Vasavada and Showman 2005). Rate and life (log-uniform 10 to 300 years) tuned so a Jupiter-like giant usually carries one or two, like the Great Red Spot and Oval BA (docs/fudges.md). Size: the north-south extent, 0.8 to 2.2 of its band, since a great oval may be wider than its zone and push the jets either side aside: the Great Red Spot in 2017 was about 16,300 km long with an aspect near 1.36, so about 12,000 km north to south, two of Jupiter's bands, and it is still larger than its latitude band (Simon et al. 2018, AJ, doi 10.3847/1538-3881/aaae01; Simon et al. 2024, Planet. Sci. J., doi 10.3847/psj/ad71d1); the range's foot is set so a smaller oval like BA fits inside its zone (docs/fudges.md). No oval is drawn larger than its winds can hold against the spin: its core's Rossby number (vorticity over f) stays at least 0.33, the lower of the Great Red Spot's 0.45 and white oval BC's 0.33 measured from Voyager (Mitchell et al. 1981, JGR 86, 8751)."
     },
     "strings": {
      "kind": "oval",
@@ -483,7 +485,9 @@
        0.27,
        0.13
       ],
-      "source": "Sromovsky et al. 2017, Icarus 291, 232 (doi 10.1016/j.icarus.2016.12.014): one red chromophore in a thin layer from the ammonia cloud top up to 0.9 of its pressure; fits give 1 um optical depth 0.06 to 0.76 and effective radius 0.12 to 0.29 um, about 0.05 to 0.06 over the Equatorial Zone and 0.5 to 0.76 over the South Equatorial Belt at medium phase (tables 6 to 8). Zone and belt values here sit inside those. The ammonia deck's 1.0 um radius is Braude et al. 2020's MUSE fit (Icarus 338, 113589; Sromovsky's fits span 0.3 to 2.4 um). Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md)"
+      "held_tau_1um": 1.8,
+      "held_fill_years": 3.7,
+      "source": "Sromovsky et al. 2017, Icarus 291, 232 (doi 10.1016/j.icarus.2016.12.014): one red chromophore in a thin layer from the ammonia cloud top up to 0.9 of its pressure; fits give 1 um optical depth 0.06 to 0.76 and effective radius 0.12 to 0.29 um, about 0.05 to 0.06 over the Equatorial Zone and 0.5 to 0.76 over the South Equatorial Belt at medium phase (tables 6 to 8). Zone and belt values here sit inside those. The ammonia deck's 1.0 um radius is Braude et al. 2020's MUSE fit (Icarus 338, 113589; Sromovsky's fits span 0.3 to 2.4 um). Colour a stand-in until the data sheet's chromophore row (MP33) lands (docs/fudges.md). Held over long-lived anticyclones: the Great Red Spot's chromophore column is about 25 ug/cm2 with optical depth 2.15 at 900 nm (Anguiano-Arteaga et al. 2021, as used by Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008), here 1.8 at 1 um with the renderer's Angstrom exponent 1.5 (a stand-in); the 2026 microphysical model builds that layer up in no less than about 7 years, its reference run settling after about 11, so the fill's e-folding time is 11/3 = 3.7 years (Oval BA reddened about five years after it formed in 2000)."
      },
      "chemistry": [
       {
@@ -545,6 +549,22 @@
      {
       "text": "Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Colour and tropospheric cloud structure of Jupiter from MUSE/VLT: retrieving a universal chromophore, Icarus 338, 113589",
       "url": "https://arxiv.org/abs/1912.00918"
+     },
+     {
+      "text": "Mitchell, J. L., Beebe, R. F., Ingersoll, A. P. and Garneau, G. W. 1981, Flow fields within Jupiter's Great Red Spot and white oval BC, J. Geophys. Res. 86, 8751",
+      "doi": "10.1029/JA086iA10p08751"
+     },
+     {
+      "text": "Simon, A. A., Tabataba-Vakili, F., Cosentino, R., Beebe, R. F., Wong, M. H. and Orton, G. S. 2018, Historical and contemporary trends in the size, drift, and color of Jupiter's Great Red Spot, AJ 155, 151",
+      "doi": "10.3847/1538-3881/aaae01"
+     },
+     {
+      "text": "Simon, A. A., Wong, M. H. et al. 2024, A detailed study of Jupiter's Great Red Spot over a 90-day oscillation cycle, Planet. Sci. J. 5",
+      "doi": "10.3847/psj/ad71d1"
+     },
+     {
+      "text": "Anguiano-Arteaga, A., Perez-Hoyos, S., Sanchez-Lavega, A. and Irwin, P. G. J. 2026, Microphysical model of Jupiter's Great Red Spot upper chromophore haze, Icarus",
+      "doi": "10.1016/j.icarus.2026.117008"
      },
      {
       "text": "Rhines, P. B. 1975, Waves and turbulence on a beta-plane, J. Fluid Mech. 69, 417",
