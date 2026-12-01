@@ -1,6 +1,6 @@
 # SSE4: draw each world once and reuse it (track WP)
 
-Status: **PROPOSED, 1 Dec 2026. Not accepted.** Questions for Alex are in section 9. Design only; nothing here is built.
+Status: **ACCEPTED by Alex 1 Dec 2026 10:18 UTC** ("2 - the enhanced relief could be a lens option? Ask coordinator about lenses. Otherwise makes sense."; section 9A). Design only; nothing here is built.
 Written by the thread "Draw each world once and reuse it" (Fable). WP is a code only, never shown in the product.
 Status file: `handover/status/world-pictures.md`.
 
@@ -162,8 +162,8 @@ removes the reason they differ.
 
 **One relief rule.** Every True picture of a world, in the main view, the panel, Sizes and a postcard, draws slopes
 at true size under the light of its date. The crisp look then comes honestly, from level 2 ground (PQ0) and a low
-Sun. The panel's raised relief becomes a named choice with the other looks, said in the picture's note and entered in
-the fudge register (section 9, question 2).
+Sun. The panel's raised relief becomes a lens option, "Raised relief", said on the lens line and entered in the
+fudge register (section 9A, answer 2).
 
 **Determinism check.** A test drops a world, asks again, and requires the same tile hashes and the same face bytes.
 
@@ -277,6 +277,24 @@ No golden changes in WP0 to WP4. WP5 adds kernel ops and goes through the kernel
    desktop; on phones only if WP0 shows the memory is there.
 4. **Picture memory scales with the device (96 MB phone, 256 MB laptop, 1 GB desktop), with one switch, "More
    picture memory" (3 GB), for large machines the browser cannot recognise** (section 5)? Recommended: yes.
+
+## 9A. Alex's answers, 1 Dec 2026 (10:18 UTC)
+
+"2 - the enhanced relief could be a lens options? Ask coordinator about lenses. Otherwise makes sense."
+(cmsg_01GfHXPYo5jriztTyorb19BHHCxLGe5uoJUA9tw6GJzf6k). Read as:
+
+1. Yes. Memory first; local disk later as a desktop-only cache if the measured wait is still several seconds.
+2. Yes to one relief rule, and **raised relief is a lens option**, not a separate control. How it fits the lens
+   record on main (`ui-contract/src/view-lens.ts`): the record already carries one declared enhancement, the camera
+   mode's `saturation` (1 = none). Relief is the same kind of thing: a number `relief` on the lens (1 = true slopes,
+   left out means 1), read by every view that shades ground. One shipped lens, "Raised relief" (Visible, natural
+   colours, relief about 10), sits after Eye in Visible's order, so pressing the lit band again reaches it. Its
+   honesty is worked out, never typed, as for the camera mode: any relief other than 1 is "enhanced" and the lens
+   line says by how much. Eye stays at 1. A pack or Orac may set it on any lens. The fudge row is the lens's own.
+   This is a small addition to LN1's record and list and belongs to the builder of the one lens system; WP4 only
+   reads it. Sent to the coordinator to place with that thread.
+3. Yes. A picture kernel on desktop; on phones only if WP0 shows the memory is there.
+4. Yes. 96 MB, 256 MB, 1 GB, and "More picture memory" at 3 GB.
 
 ## 10. Picking this up without the chat
 
