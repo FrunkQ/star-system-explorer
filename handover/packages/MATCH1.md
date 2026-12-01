@@ -97,3 +97,19 @@ put beside their photographs. The side-by-side sheets and the per-world findings
 - **Not yet shot:** Titan (the shooter didn't find its pin under Saturn), Earthrise, and the false-colour four.
 
 The next round re-shoots the same eleven once those fixes land; the sheets make the before and after.
+
+## Second round (29 Nov to 1 Dec)
+
+Picked up again by the thread "Match Solar System renders to real photos". The reference folders and the first
+round's sheets were restored to project files (`sse4/match/`, `sse4/handover-screens/MATCH1-screens/`); the Pillars
+picture needs downloading again.
+
+The shooter is `scripts/trailer/match-shots.mjs`: it opens the Solar System on each photograph's date, picks the world
+in System True with the HUD off, waits for every surface read and a sharp frame, brings the disc to about 80% of the
+frame and saves the canvas alone with a json of what was drawn. On AC-ProArt: `--channel chrome --gpu --headed`
+against a local build (`--base http://localhost:PORT/index.html` on Windows).
+
+The pictures are work in progress and stay in project files (`sse4/handover-screens/MATCH2-screens/`); Alex, 1 Dec:
+new shots will eventually become postcards. What the shots found is tracked by the picture-quality track
+(`handover/status/picture-quality.md`, audit section 7 item 13). Open shooter faults: Triton is not entered from
+Neptune's frame; the 1968 date never opens (Earthrise); Vesta has no pin.

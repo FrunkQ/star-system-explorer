@@ -95,6 +95,7 @@ Each term is a block. It reads the world's state at a date and returns a rate fo
 | Captured gas | formation's `gas` for the world, protosolar mix from the sheet | any world that grew in the disc's gas |
 | Magma ocean | `sse.atmosphere.outgassed_mix` (exists), widened to nitrogen and sulphur [O1], [O2] | every rocky world at birth |
 | Volcanoes | lava erupted (the heat history's `melt_erupted`) × the gas the melt carries × the share that comes out at the surface pressure, split by redox with the same block | any world still melting; this is what receives HF7's water |
+| Great eruptions | the same lava, delivered in bursts: a stream of dated eruptions whose sizes add up to the heat history's `melt_erupted` (section 6.4) | worlds that still melt; they are the short spikes of carbon dioxide and sulphur |
 | Decay gases | argon-40 from potassium-40 and helium-4 from uranium and thorium (the radiogenic blocks), released as the mantle is processed | everywhere, slowly; it is why old rocky worlds have argon |
 | Impacts | the impact stream's mass × the volatile share of that kind of body | young systems, dusty systems |
 | Sunlight on water | water broken by ultraviolet: the hydrogen leaves by the escape term below and the oxygen stays | worlds that lose a sea [W1] |
@@ -190,6 +191,8 @@ The time design rules that a measured state is the fact and is never marched for
 
 A megastructure's gas plant, a GM's "a comet hits here", an eruption: each is a dated source. A dated source puts a checkpoint at its start and a short run of finer points sized by its own time (the store over its rate). The grid then still depends only on the world and what is attached to it, never on the date asked for, so the two standing tests hold. Impacts are a stream and are read per step as the time design sets out.
 
+**Great eruptions (added 1 Dec 2026, after Alex's question at 13:23 UTC).** Alex asked whether Earth would show high carbon dioxide events and high oxygen stages. The stages come from the march as designed: the steady terms and the life terms give the slow rises and falls. The events do not, as first written. The volcano term follows the heat history's lava on steps of up to 20 Myr, and the carbon dioxide thermostat settles within a step, so a spike lasting under a million years is smoothed away. Real lava does not arrive smoothly; much of it comes in rare great eruptions. So the lava the heat history makes is delivered as a **stream** (the time design's second shape, as impacts are): bursts drawn from the world's seed by time bin, whose sizes follow a cited distribution and whose total over any long span is exactly the heat history's lava for that span. A burst above a stated size is a dated source with its own fine steps, so the air's spike and its recovery by weathering are resolved and marked. The stream reads the heat history and never feeds back into it. The size distribution and how often bursts come have not been looked up; AG0 reads them, and until then they are a fudge row. For the catalogued Earth these are the model's own eruptions, not the real ones on their real dates; a Sol pack can add known events as dated sources (question 2).
+
 ### 6.5 Marks
 
 Published through `happenings`, each with a why built from the numbers:
@@ -203,6 +206,7 @@ Published through `happenings`, each with a why built from the numbers:
 | `thin-air`, `thick-air` | the collisional edge is crossed |
 | `oxygen-rose` | free oxygen passes the level at which reducing gases no longer clear it (the life track owns the wording) |
 | `last-volcanic-gas` | the volcano term ends (with the heat history's `last-lavas`) |
+| `great-eruption` | a burst large enough to move the air's carbon dioxide or sulphur by a stated share; the why gives the size and how long the air took to recover |
 
 ---
 
@@ -320,6 +324,8 @@ None of these has been run. Limits are measured facts; the rest are expectations
 | A grown Mars-sized world at Mars's place has lost most of its air by 4.5 Gyr | expectation |
 | A grown Venus-like world keeps tens of bars of carbon dioxide and no sea | expectation |
 | Argon in a grown Earth's air is of order 1% | expectation, and a good one: it tests the decay and melt terms together |
+| The great eruptions over any long span add up to the heat history's lava for that span, exactly | absolute; a burst is a way of delivering lava, never extra lava |
+| A grown Earth-like world shows carbon dioxide spikes that decay over about a million years, and long stages of high and low oxygen once it has life | expectation |
 | Worlds with and without air divide roughly along sunlight ∝ escape speed⁴ [E1] | expectation over many seeds; the shoreline is broad in the papers too [E8] |
 | No world loses more than about 1% of its mass as hydrogen through a heavy air [E1] | property of the block |
 | A close-in sub-Neptune loses its envelope over dated time and a distant one keeps it | expectation; replaces formation's test |
@@ -327,6 +333,34 @@ None of these has been run. Limits are measured facts; the rest are expectations
 | Nothing in `crates/` reads a class or a name to choose an air term | review, and a grep in the package log |
 
 AG1 moves most surface and climate goldens for grown worlds once, on purpose (they have run on Earth's mix and a constant). That is the core lane.
+
+---
+
+## 12A. The acceptance test: a second Earth, grown
+
+Asked by Alex on 1 Dec 2026 13:24 UTC (how hard would it be to make a real Earth analogue with the stages at the times we know, and see whether the physics keeps Earth "on spec") and accepted as the test at 13:26 ("good acceptance test i feel"). Package AG9. It adds no physics of its own.
+
+**The rule: pin causes, never outcomes.** A second Earth is grown from birth beside the catalogued one. The catalogued Earth is untouched and stays as measured (6.3). The grown one is given only what happened to it, and what the physics makes of that is the result. Under the naming ruling it is labelled as a model of Earth, never as Earth.
+
+| Pinned (inputs) | Left free (the test) |
+|---|---|
+| mass, orbit, spin and tilt; the Sun's own life line | liquid water at the surface throughout, under the fainter young Sun |
+| bulk makeup | carbon dioxide falling over the world's life |
+| the Moon-forming impact and the early heavy impacts | the first rise of oxygen (about 2.4 Gyr ago) and the second (about 0.7 Gyr ago) |
+| the known great eruptions (Siberian Traps, about 252 Myr ago; Deccan, about 66 Myr ago) | the frozen-over episodes |
+| the Chicxulub impact (about 66 Myr ago) | the high-oxygen stage about 300 Myr ago |
+| | today: about 1 bar, 78% nitrogen, 21% oxygen, 0.9% argon, about 280 parts per million carbon dioxide before industry, a mean of 288 K, one ocean, the measured heat flow, a live magnetic field |
+
+Every date and figure in this table is from memory and unverified. AG0 reads a source for each and fixes the list.
+
+**How it is scored.**
+- A tolerance band for each free item is written into the fixture **before the first run**. A miss is reported as a finding and its cause is fixed. No number is tuned to land a date (the rule that kept L2-feed off the Great Oxidation date).
+- Life is a draw. The honest result is not one history but a share: "of N seeds, this many end like Earth, and these are the stages most often missed". It runs as a test outside the browser; the screen shows one seed's history against the known record, with the scorecard.
+- The pinned causes are hand-written dated events. That feature (a user placing an event in a world's history, replacing nature's draw if they wish) is wider than air and is not designed here; AG9 needs it, or the pack's own dated-source form from 6.4, for the eruptions and impacts.
+
+**What it stands on.** AG1 to AG4 (air, loss, volcanoes, rock), AG6 (life on the store), AG3b (great eruptions), the heat track's parked work for the lava, and L2-feed for the oxygen ledger. One gap not owned by anyone: **land area through time.** Weathering, fire and the frozen-over episodes all need to know how much land there was, and this note did not find anything that grows continents. Whoever takes AG4 checks first.
+
+**What to expect.** It will not land on spec at the first run. Known faults already point the wrong way: the model Sun is 5% dim, oxygen today arrives about 2 Gyr early (fudge F1), and nitrogen starts as a cited share. That is the point of the test: each miss names the term to fix.
 
 ---
 
@@ -342,11 +376,13 @@ Parity first. Nothing starts before its "needs".
 | AG2 | **Loss over age.** The march on the heat grid; `sse.escape.thermal` and the top temperature; the star's ultraviolet from its activity line; the envelope's loss moved out of formation; marks | AG1; MF8's thermal channel is built here, by agreement with its owner | kernel, with the light thread for MF8 | core |
 | | **SSE3 parity for air is reached here.** | | | |
 | AG3 | Volcanoes and decay gases through time; receives HF7's water; carbon, nitrogen and sulphur join the mantle store | AG2; HF4b.2 and HF7.1 on main | heat flow thread | core |
+| AG3b | **Great eruptions as a stream.** Bursts drawn from the seed in bins, sized from a cited distribution and summing to `melt_erupted`; each is a dated source with its own fine steps and a mark. Asked for by Alex, 1 Dec 2026 13:23 UTC (high carbon dioxide events) | AG3, AG7's checkpoints; the size distribution read in AG0 | heat flow thread, with kernel | core |
 | AG4 | Rock's take of carbon dioxide and oxygen; the carbon dioxide thermostat; carried back down; lost seas and the oxygen left behind; the two runaways as marks | AG3 | climate thread | core |
 | AG5 | Sunlight chemistry by lifetime under the world's own star; pair lifetimes move here; the advice op reads the marched air; F-ATMOS closes | AG2; the light door | kernel | area |
 | AG6 | Life's oxygen and methane become stores here and its fluxes terms | AG4; L2-feed landed | life thread | core |
 | AG7 | Dated sources and events: checkpoints, impacts both ways, the `built.gas` term (MG8's air side) | AG2; ER3 for the hook | kernel | area |
 | AG8 | Screens: the Air lines on the card, Air over time, "Hold", what a pasted air will lose | AG2; P4 for paste | editing thread | none |
+| AG9 | **The acceptance test: a second Earth, grown** (section 12A). A Sol history pack of dated causes; the checks fixture and scorecard over many seeds; a screen showing its history against the known record | AG4, AG6, AG3b; the heat track's parked work; L2-feed; hand-written events for the pinned causes | kernel, with the life thread | area |
 | TX8 | (thin air design) the hot end, on the fast step | AG1, TX4 | climate thread | area |
 
 AG1 and AG2 do not wait on the heat track, so parity is not held up by HF7.

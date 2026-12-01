@@ -167,6 +167,7 @@ fn shrinking_lid_worlds_get_scarps_and_mars_a_rift() {
         water: &w,
         pressure_bar: b.pressure_bar,
         plates: None,
+        ground: None,
     };
     let (f, _) = crate::impacts::impacts(&s, &e, &seed, &inp, b.age_gyr).unwrap();
     let (r, _) = surface_with(&s, &b, None, Some(&f));
