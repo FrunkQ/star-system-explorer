@@ -22,11 +22,11 @@ Retrievals see an optically thick cloud at 1.4 ± 0.3 bar on Jupiter (Braude et 
 
 - Placed where the air reaches 183 K, Jupiter's temperature at 1.4 bar, so Saturn's falls at 2 to 3 bar by itself.
 - State, not names: 1 bar temperature 134 to 166 K, deep NH3 ≥ 5e-4, H2S ≥ 8e-5. Less gas thins it in proportion; past the temperature range it fades to nothing over 20 K. `reach: catalogued` would limit it to airs from a world's own record (one word).
-- Jupiter's layer: τ about 6 at full strength, 10 µm particles, condensate "main cloud" (the sheet has no row, so the colour sum draws it white with a note). Seen from space it is in effect the floor; the decks below stay as facts for dives.
+- Jupiter's layer: Braude et al.'s solution whole (1.7e-6 kg/m³ of 1 µm ammonia-ice-density particles), τ about 60 at full strength, cover 1 everywhere (global, base invariant across zones and belts; zones take more of the depth), condensate "main cloud" (the sheet has no row, so the colour sum draws it white with a note). Seen from space it is in effect the floor; the decks below stay as facts for dives.
 - `Deck.observed` marks it; `Conditions.air_on_record` carries whether the air came from the world's record (for the catalogued reach).
 - Fudge row `docs/fudges/0400-.../P3-main-cloud.md` (unexplained), decision `2026-12-01-main-cloud-reach.md`.
 
-Tests: `the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch` (Jupiter 1.1 to 1.7 bar, τ 1 to 20; Saturn 2 to 3.5 bar; none on Uranus; half the sulphide gives half the cloud; 10 K past the range thinner, 21 K past none; the reach switch), `deck_bases_sit_where_their_vapour_saturates` now expects the layer between NH4SH and ammonia ice.
+Tests: `the_main_cloud_sits_where_retrievals_see_it_and_reach_is_one_switch` (Jupiter 1.1 to 1.7 bar, τ 20 to 200; Saturn 2 to 3.5 bar; none on Uranus; half the sulphide gives half the cloud; 10 K past the range thinner, 21 K past none; the reach switch), `deck_bases_sit_where_their_vapour_saturates` now expects the layer between NH4SH and ammonia ice.
 
 ## Goldens
 
