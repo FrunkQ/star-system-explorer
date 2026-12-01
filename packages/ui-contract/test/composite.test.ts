@@ -6,7 +6,7 @@ import { baseBand, readViewChoice, viewOptions, VIEW_BAND_WORDS, type ViewContro
 import { DEFAULT_MIX, PHONE_LAYERS, WHY_PHONE_LAYERS, compositeLegend, compositePresets, fitMix, presetMix, recolour, toggleLayer, withCompositePresets } from "../src/composite.ts";
 
 const all: ViewControlsSpec = { styles: { chart: true, "3d": true, true: true }, bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: true }, composite: { chart: true, "3d": true, true: true } };
-const two: ViewControlsSpec = { styles: { chart: true }, bands: { visible: true, infrared: true }, composite: { chart: true } };
+const two: ViewControlsSpec = { styles: { true: true }, bands: { visible: true, infrared: true }, composite: { true: true } };
 
 test("Composite is the band switch's last entry and shows the Observatory mix on its first press", () => {
   const o = viewOptions(all, { style: "true", seen: "tilted", band: "composite" });
@@ -25,12 +25,12 @@ test("a single band is one layer, so every view reads layers the same way", () =
 });
 
 test("a mix is cut to what the view draws, so the same choice works on every view", () => {
-  const o = viewOptions(two, { style: "chart", seen: "above", band: "composite" });
+  const o = viewOptions(two, { style: "true", seen: "above", band: "composite" });
   assert.deepEqual(o.layers.map((l) => l.band), ["visible", "infrared"], "Observatory on a view with two bands");
-  const notYet = viewOptions({ ...two, composite: undefined }, { style: "chart", seen: "above", band: "composite" });
+  const notYet = viewOptions({ ...two, composite: undefined }, { style: "true", seen: "above", band: "composite" });
   assert.equal(notYet.composite, false, "a view that does not lay layers yet says so and shows one band");
   assert.match(notYet.bands.at(-1)!.unavailable!, /coming to this view/);
-  const visibleOnly = viewOptions({ styles: { chart: true }, composite: { chart: true } }, { style: "chart", seen: "above", band: "composite" });
+  const visibleOnly = viewOptions({ styles: { true: true }, composite: { true: true } }, { style: "true", seen: "above", band: "composite" });
   assert.equal(visibleOnly.composite, false);
   assert.equal(visibleOnly.shown.band, "visible");
 });

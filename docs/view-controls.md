@@ -24,7 +24,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 | Local stars | Sector map | ✓ | —9 | —10 | —1 | Above | Readable | Chart | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | Between stars | Voyages | ✓ | —11 | —10 | —1 | Above | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
 | System | System chart | ✓ | ✓ | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable, Real | Chart, 3D, True | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Sky from a world | Window | ✓ | —12 | —10 | —1 | Above | Readable | Chart | ✓ | ✓ | —3 | —4 | —5 | —6 | —13 |
+| Sky from a world | Window | —12 | —12 | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable | True | ✓ | ✓ | —3 | —4 | —5 | —6 | —13 |
 | World | Body (globe) | ✓ | —14 | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable, Real | Chart, True | ✓ | —15 | —15 | —15 | —15 | ✓ | ✓ |
 | On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | 3D, True, Wireframe | ✓ | —16 | —16 | —16 | —16 | —17 | —7 |
 | Inside a world | Cutaway | ✓ | —18 | —10 | —1 | Above | Readable, Real | Chart | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
@@ -44,7 +44,7 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 9. The sector map is a flat hex grid.
 10. True is coming: the photoreal views are held for now.
 11. Voyages are charted flat for now.
-12. The sky is drawn as a flat map for now.
+12. The window shows the real sky: True draws it.
 13. Composite is coming to this view: it draws one band at a time for now.
 14. The globe is already 3D: Chart draws it.
 15. The globe is drawn in visible light for now.

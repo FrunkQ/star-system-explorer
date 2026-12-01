@@ -57,3 +57,22 @@ Track LN (`status/lenses.md`), design `design/SSE4-one-lens-design.md` sections 
 - No view draws anything new: LN2 is the whole-body floor; System 3D's Ultraviolet and Radio still draw Visible.
 - Exposure stays its own switch beside the Lens (LN3 folds the amount into the lens record).
 - The lens editor ("Make your own") is today's Composite tick list; LN8 grows it.
+
+## Part 3 (1 Dec 2026): the Lens is True's alone
+
+Alex, 1 Dec 2026 (design section 3.0, ruling `2026-12-01-lens-in-true-only`): "true is the only one that should even
+have the lens option". What changed:
+- `viewOptions` returns `lensOn` (True only). Outside True the lens shown is the view's own look (the chart's own colours
+  on a chart, the eye's plain look in 3D and Wireframe) and there is no lens line; the lens chosen is kept and comes back
+  with True. ViewControls shows the Lens, its line and Exposure only in True.
+- Mag is the field drawn round each world, a diagram rather than a light, so it is a Field switch (Off, On) in the Show
+  fold in any style that draws it (`ViewChoice.field`, `withField`, `MAG_LENS`); a Mag lens kept from before reads as the
+  field on. Recommended to Alex on a decision card (pending when built); the walk's Mag step stays 2 presses
+  ("Field", "On" in place of "Lens", "Mag").
+- The chart's marks are no longer painted by a lens: `App.svelte`'s `markLens` is the chart's own colours outside True.
+  The players' chart has no Lens (`PlayersLens.svelte`, `players-controls.ts` and the players' mark painting removed).
+- The Window is a True view (`window/src/controls.ts`): the sky through it is real light, so its Visible and Infrared
+  lenses stay, now in True.
+- Tests: view-controls, composite and view-lens unit tests follow the rule (a new one checks Chart, 3D and Wireframe keep
+  their look, the lens comes back in True, and the field shows in any style); `tests/ui/view-controls-page.ts` reads Mag
+  from the Field switch; light, composite, mag, walk and window e2e follow.
