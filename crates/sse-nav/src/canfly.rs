@@ -135,9 +135,10 @@ pub fn can_fly(
         full.propellant_t = None;
         full.dv_m_s()
     };
-    let mut missing = vec![
-        "no structure limits given (most g along and across the frame, load on the legs): hard burns and standing on the ground are not checked against the frame".to_string(),
-    ];
+    let mut missing = vec![];
+    if ship.structure_g.is_none() {
+        missing.push("no structure limit given (most g the frame bears): hard burns and standing on the ground are not checked against the frame".to_string());
+    }
     missing.push(format!(
         "no crew fittings given (seats, couches): the crew's limit is the ship's own {} g",
         ship.g_limit

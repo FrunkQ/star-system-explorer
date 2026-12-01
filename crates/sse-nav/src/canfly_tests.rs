@@ -41,7 +41,7 @@ fn a_torch_reaches_mars_orbit_with_its_margin_said() {
     let left = v.stops[0].dv_left_m_s.unwrap();
     assert!(left > 0.0 && left < v.dv_full_m_s, "{left}");
     // What the ship does not say is named, never guessed silently.
-    assert!(v.missing.iter().any(|m| m.contains("structure limits")));
+    assert!(v.missing.iter().any(|m| m.contains("structure limit")));
 }
 
 #[test]
