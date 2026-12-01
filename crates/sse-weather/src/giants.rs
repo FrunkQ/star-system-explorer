@@ -400,7 +400,16 @@ pub struct Chromophore {
     pub held_tau_1um: f64,
     #[serde(default)]
     pub held_fill_years: f64,
+    /// One factor on every amount above (the band and held optical depths): the amounts are Sromovsky et al.
+    /// 2017's, fitted with another index than the data sheet's, so the factor brings Sol's Jupiter to its
+    /// observed colour (fudge register, PQ13 chromophore amount). 1 when absent.
+    #[serde(default = "one")]
+    pub amount_scale: f64,
     pub source: String,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 /// The weather pack's giant settings (`provides.other.weather_giants`).
@@ -2112,7 +2121,8 @@ fn held_chromophore(cl: &GiantClouds, aerosols: &mut [Aerosol], g: f64, age_days
         return;
     };
     let fill = 1.0 - m::exp(-age_days / (ch.held_fill_years * YEAR_D));
-    let held = a.optical_depth + (ch.held_tau_1um - a.optical_depth).max(0.0) * fill;
+    let held =
+        a.optical_depth + (ch.held_tau_1um * ch.amount_scale - a.optical_depth).max(0.0) * fill;
     a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
     a.particle_radius_um +=
         (ch.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
@@ -2218,7 +2228,8 @@ pub fn giant_cell(
         if l.layers.get(top) == Some(&ch.above) {
             aerosols.push(Aerosol {
                 kind: "chromophore".into(),
-                optical_depth: ch.tau_belt_1um + (ch.tau_zone_1um - ch.tau_belt_1um) * w,
+                optical_depth: (ch.tau_belt_1um + (ch.tau_zone_1um - ch.tau_belt_1um) * w)
+                    * ch.amount_scale,
                 colour: ch.colour,
                 particle_radius_um: ch.radius_belt_um + (ch.radius_zone_um - ch.radius_belt_um) * w,
             });
