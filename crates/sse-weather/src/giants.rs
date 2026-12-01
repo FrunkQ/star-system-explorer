@@ -233,6 +233,10 @@ pub struct Condensable {
     pub log10_kp_atm2: Option<[f64; 2]>,
     /// One atmosphere in bar, read from the sheet (the unit of `log10_kp_atm2`).
     pub atm_bar: f64,
+    /// Heat given out as a kilogram forms, J/kg: as ice and as liquid. A vapour reads the sheet's latent heats
+    /// (else its curve's own slope); a pair reads its reaction's enthalpy from the fit's slope, ΔH = B ln 10 R.
+    pub latent_solid_j_kg: f64,
+    pub latent_liquid_j_kg: f64,
 }
 
 /// Everything on the stack's data sheet that can make a giant's cloud: the volatiles with a vapour curve
@@ -244,6 +248,9 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
         .constant("atm")
         .ok_or("master data sheet: no constant atm")?
         / 1e5;
+    let r_gas = sheet
+        .constant("R_gas")
+        .ok_or("master data sheet: no constant R_gas")?;
     let dens = |id: &str, k: &str| -> Option<f64> {
         sheet
             .row("substances", id)?
@@ -261,6 +268,8 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
             molar_kg: v.molar_kg,
             solid_kg_m3: dens(&v.gas, "density_solid").unwrap_or(v.condensed_kg_m3),
             liquid_kg_m3: dens(&v.gas, "density_liquid").unwrap_or(v.condensed_kg_m3),
+            latent_solid_j_kg: dens(&v.gas, "latent_sublimation").unwrap_or(v.latent_j_kg),
+            latent_liquid_j_kg: dens(&v.gas, "latent_vaporisation").unwrap_or(v.latent_j_kg),
             vapour: Some(v),
             log10_kp_atm2: None,
             atm_bar,
@@ -315,6 +324,8 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
                 vapour: None,
                 log10_kp_atm2: Some([coeffs[0], coeffs[1]]),
                 atm_bar,
+                latent_solid_j_kg: coeffs[1] * m::ln(10.0) * r_gas / mk,
+                latent_liquid_j_kg: coeffs[1] * m::ln(10.0) * r_gas / mk,
             });
         }
     }
@@ -563,8 +574,15 @@ pub struct Deck {
     pub base_k: f64,
     /// The share of the air below the base it draws on, by molecules (the scarcer gas of a pair).
     pub share: f64,
-    /// Cloud held above each square metre, kg/m² (`sse.weather.cloud_column`).
+    /// Cloud kept above each square metre on average, kg/m² (`sse.weather.cloud_held`): the smaller of a fresh
+    /// updraft's cloud and what the giant's own heat can keep making against snow-out.
     pub column_kg_m2: f64,
+    /// The cloud a fresh updraft would hold, kg/m², and its optical depth (`sse.weather.cloud_column`): the
+    /// supply-limited cloud of a storm, where rising air brings the gas faster than the mean heat flux allows.
+    #[serde(default)]
+    pub supply_column_kg_m2: f64,
+    #[serde(default)]
+    pub supply_optical_depth: f64,
     /// The particles' effective radius, µm (`sse.weather.cloud_particle_size`).
     pub particle_um: f64,
     /// Optical depth over the whole world before rising and sinking air shares it into zones and belts.
@@ -770,16 +788,31 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
             )
             .ok()
         });
-        if let (Ok(sz), Some(cv)) = (size, col) {
+        let latent = if ice {
+            k.latent_solid_j_kg
+        } else {
+            k.latent_liquid_j_kg
+        };
+        let kept = match (&size, &col) {
+            (Ok(sz), Some(cv)) => sse_physics::run(
+                "sse.weather.cloud_held",
+                &[cv[0], c.internal_flux_w_m2.max(0.0), latent, rho, sz[3]],
+            )
+            .ok(),
+            _ => None,
+        };
+        if let (Ok(sz), Some(cv), Some(kv)) = (size, col, kept) {
             let gases = k.gases.join(" and ");
             let why = format!(
-                "{condensate}: the air's {:.3}% {gases} {} at {pb:.2} bar and {tb:.0} K on the profile; {:.3} kg of cloud over each square metre (f_sed {}), particles about {:.0} µm across in radius, optical depth {:.1} (Ackerman and Marley 2001).",
+                "{condensate}: the air's {:.3}% {gases} {} at {pb:.2} bar and {tb:.0} K on the profile. A fresh updraft would hold {:.3} kg of cloud over each square metre (f_sed {}, Ackerman and Marley 2001); the giant's own heat, {:.3} W/m², can keep {:.4} kg against snow-out (Ge et al. 2024), so the mean cloud is optical depth {:.2}, particles about {:.0} µm in radius.",
                 100.0 * q,
                 if k.vapour.is_some() { "saturates" } else { "react into a solid" },
                 cv[0],
                 mx.f_sed,
+                c.internal_flux_w_m2.max(0.0),
+                kv[0],
+                kv[1],
                 sz[3] * 1e6,
-                cv[1],
             );
             out.push(Deck {
                 condensate,
@@ -788,9 +821,11 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
                 top_bar: pb * m::exp(-cv[2]),
                 base_k: tb,
                 share: q,
-                column_kg_m2: cv[0],
+                column_kg_m2: kv[0],
+                supply_column_kg_m2: cv[0],
+                supply_optical_depth: cv[1],
                 particle_um: sz[3] * 1e6,
-                optical_depth: cv[1],
+                optical_depth: kv[1],
                 from_mix: true,
                 why,
             });
@@ -873,6 +908,8 @@ fn table_deck(name: &str, base: f64, top: f64, t: f64) -> Deck {
         base_k: t,
         share: 0.0,
         column_kg_m2: 0.0,
+        supply_column_kg_m2: 0.0,
+        supply_optical_depth: 0.0,
         particle_um: 0.0,
         optical_depth: 0.0,
         from_mix: false,
