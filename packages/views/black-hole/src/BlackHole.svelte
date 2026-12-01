@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { COMPOSITE, DEFAULT_VIEW, LAYER_COLOURS, sayNumber, viewOptions, type Json, type SystemScene, type Table, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, LAYER_COLOURS, sayNumber, viewOptions, type Json, type SystemScene, type Table, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { Card } from "../../../chart-grammar/src/index.ts";
   import { B_CRIT, PICTURE_BANDS, brightest, discOf, discSubject, marksOf, type BendTable, type HoleView, type LightPathsRead, type PictureBand } from "../../../renderer/src/light-path.ts";
   import { galactic, holeSky, type HoleSkyStar } from "../../../renderer/src/hole-sky.ts";
@@ -21,7 +21,6 @@
   const ws = $derived(ctx.workspace);
   const opts = $derived(viewOptions(BLACK_HOLE_CONTROLS, ws.view ?? DEFAULT_VIEW));
   const shown = $derived(opts.shown);
-  const pickedBand = $derived(ws.view?.band ?? "visible");
   const hud = $derived(shown.hud);
   const long = $derived(shown.exposure !== "eye");
 
@@ -87,7 +86,7 @@
   // Each band's brightest at this tilt (the CPU trace of the same rays), and the disc's share of each band's light.
   const bright = $derived(table && disc ? brightest(table, disc, view.tilt, turning) : null);
   const shares = $derived(hole ? bandShares(hole) : null);
-  const layers = $derived<HoleLayer[]>(layersFor(pickedBand === COMPOSITE ? opts.layers : [{ band: shown.band, colour: shown.band === "visible" ? "natural" : shown.band === "radio" ? LAYER_COLOURS.radio : GREY }], bright, shares));
+  const layers = $derived<HoleLayer[]>(layersFor(opts.composite ? opts.layers : [{ band: shown.band, colour: shown.band === "visible" ? "natural" : shown.band === "radio" ? LAYER_COLOURS.radio : GREY }], bright, shares));
   const mapped = $derived(layers.some((l) => !isNatural(l)));
 
   // The sky behind: the kernel's sky from this system's place (the Sun's when it has none), to the same depth as the

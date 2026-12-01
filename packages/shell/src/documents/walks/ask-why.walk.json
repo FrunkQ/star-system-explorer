@@ -1,0 +1,83 @@
+{
+  "schema": "sse.guide/1",
+  "id": "ask-why",
+  "title": "Ask why",
+  "summary": "Every number has a reason, and Tars can tell you it",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "pick",
+      "caption": "Pick a world on the chart. Earth will do.",
+      "target": {
+        "css": "[data-address$=\"sys:sol/body:2\"]"
+      },
+      "turn": "Your turn: press Earth.",
+      "done": {
+        "selected": true
+      }
+    },
+    {
+      "id": "why",
+      "caption": "Every figure on the card has a why? that gives the physics behind it and its source.",
+      "target": {
+        "css": ".card button.why"
+      },
+      "turn": "Your turn: press a why?",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "depth",
+      "caption": "Depth sets how much is said: Science shows the numbers behind the words.",
+      "target": {
+        "within": "[aria-label=\"Depth\"]",
+        "name": "Science"
+      },
+      "turn": "Your turn: press Science.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "ask",
+      "caption": "Ask opens Tars, Orac and Minerva. Tars answers questions about what is in front of you.",
+      "target": {
+        "css": ".barbtn.ask"
+      },
+      "turn": "Your turn: press Ask.",
+      "done": {
+        "shows": "dialog[open]"
+      }
+    },
+    {
+      "id": "tars",
+      "caption": "Tars is the helper who reads the physics and the app's own pages.",
+      "target": {
+        "within": "dialog[open]",
+        "name": "Tars"
+      },
+      "turn": "Your turn: press Tars.",
+      "done": {
+        "shows": "textarea[aria-label=\"Ask Tars\"]"
+      }
+    },
+    {
+      "id": "question",
+      "caption": "Ask anything, and Tars says where the answer came from.",
+      "target": {
+        "css": "textarea[aria-label=\"Ask Tars\"]"
+      },
+      "turn": "Your turn: type a question and press Ask.",
+      "done": {
+        "shows": "[data-answer]"
+      }
+    }
+  ],
+  "end": "With no model linked Tars answers from SSE's own pages; link one under Link models for fuller answers."
+}

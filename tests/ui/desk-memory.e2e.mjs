@@ -95,9 +95,10 @@ try {
 
     // The start sheet (TM9c, design section 5): a new visitor lands on Explore; "Carry on" keeps the desk last used; a
     // verb lands on a desk that has what it opens, Explore first.
-    const sheetPage = async (kept) => {
+    const sheetPage = async (kept, walked) => {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       if (kept) await ctx.addInitScript((d) => localStorage.setItem("sse4.desk", d), kept);
+      if (walked) await ctx.addInitScript((w) => localStorage.setItem("sse4.guide.walked", w), walked);
       const p = await ctx.newPage();
       p.on("pageerror", (e) => errors.push(e.message));
       await p.goto(base);
@@ -113,17 +114,18 @@ try {
     await carry.waitForSelector("[data-start]", { state: "detached" });
     assert.equal(await deskOf(carry), "run", "Carry on keeps the desk last used");
     await carry.context().close();
-    const life = await sheetPage("run");
-    await life.locator('[data-start] [data-atlas="world:life"]').click();
-    await life.waitForFunction(() => document.querySelector(".app")?.getAttribute("data-desk") === "explore");
-    await life.waitForSelector('.stage[data-screen="life"]');
-    await life.context().close();
-    const light = await sheetPage("run");
-    await light.locator('[data-start] [data-atlas="control:light"]').click();
-    await light.waitForFunction(() => document.querySelector(".app")?.getAttribute("data-desk") === "explore");
-    await light.waitForSelector('.light .toggle[aria-expanded="true"]', { timeout: 5000 });
-    await light.context().close();
-    const run = await sheetPage("build");
+    // The front page's options (GW3): the first press walks the option, wherever the desk was; once walked, a desk
+    // option lands on its desk. That a verb lands on a desk that has what it opens is deskFor's (ui-contract desk test).
+    const first = await sheetPage("run");
+    await first.locator('[data-start] [data-atlas-walk="build-a-world"]').click();
+    await first.waitForSelector('.guide-walk[data-walk="build-a-world"]', { timeout: 30000 });
+    await first.context().close();
+    const walked = JSON.stringify(["build-a-ship", "build-a-world", "run-a-game", "plan-a-trip", "land-on-a-world", "age-the-sun", "send-a-postcard", "zoom-out", "ask-why", "grow-a-system"]);
+    const edit = await sheetPage("run", walked);
+    await edit.locator('[data-start] [data-atlas="desk:build"]').click();
+    await edit.waitForFunction(() => document.querySelector(".app")?.getAttribute("data-desk") === "build");
+    await edit.context().close();
+    const run = await sheetPage("build", walked);
     await run.locator('[data-start] [data-atlas="desk:run"]').click();
     await run.waitForFunction(() => document.querySelector(".app")?.getAttribute("data-desk") === "run");
     await run.context().close();

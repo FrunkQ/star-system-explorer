@@ -104,7 +104,7 @@ try {
 
     // The frame against the table: shadow dark to its edge, then the gap, then the arch.
     const vc = gm.locator(".viewbar [data-view-controls]");
-    const band = vc.getByRole("group", { name: "Band", exact: true });
+    const band = vc.getByRole("group", { name: "Lens", exact: true });
     const pickBand = async (name) => {
       if (!(await band.isVisible())) await vc.locator("[data-view-more]").click();
       await band.getByRole("button", { name, exact: true }).click();
