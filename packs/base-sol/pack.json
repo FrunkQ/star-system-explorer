@@ -734,16 +734,25 @@
         "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
        },
        "atmosphere.composition.nh3": {
-        "v": 0.00026,
+        "v": 0.000596272,
         "unit": "1",
-        "src": "nssdca-jupiter",
-        "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
+        "src": "wong2004",
+        "note": "by volume, the deep air below 8 bar (NH3/H2 6.64e-4 times H2); about 260 ppm at 1 bar",
+        "check": "unverified"
        },
        "atmosphere.composition.h2o": {
-        "v": 4e-06,
+        "v": 0.0025,
         "unit": "1",
-        "src": "nssdca-jupiter",
-        "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
+        "src": "li2020",
+        "note": "by volume, the deep air below the water cloud; about 4 ppm at 1 bar",
+        "check": "unverified"
+       },
+       "atmosphere.composition.h2s": {
+        "v": 7.9922e-05,
+        "unit": "1",
+        "src": "wong2004",
+        "note": "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)",
+        "check": "unverified"
        },
        "orbit.motion": {
         "v": "vsop87a.jup",
@@ -835,10 +844,18 @@
         "note": "by volume, at the 1 bar level; HD (110 ppm) and ethane (7 ppm) left out"
        },
        "atmosphere.composition.nh3": {
-        "v": 0.000125,
+        "v": 0.0005,
         "unit": "1",
-        "src": "nssdca-saturn",
-        "note": "by volume, at the 1 bar level; HD (110 ppm) and ethane (7 ppm) left out"
+        "src": "briggs-sackett1989",
+        "note": "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar",
+        "check": "unverified"
+       },
+       "atmosphere.composition.h2s": {
+        "v": 0.00029853,
+        "unit": "1",
+        "src": "briggs-sackett1989",
+        "note": "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2",
+        "check": "unverified"
        },
        "orbit.motion": {
         "v": "vsop87a.sat",
@@ -2510,6 +2527,12 @@
       "url": "https://ui.adsabs.harvard.edu/abs/1988A&A...202..309B"
      },
      {
+      "id": "briggs-sackett1989",
+      "text": "Briggs, F. H. and Sackett, P. D. 1989, Icarus 80, 77: Radio observations of Saturn as a probe of its atmosphere and cloud structure (deep NH3 4 to 6e-4 near 25 bar; H2S about 10 times solar)",
+      "status": "verified",
+      "doi": "10.1016/0019-1035(89)90162-0"
+     },
+     {
       "id": "chapront-francou2003",
       "text": "Chapront, J. and Francou, G. 2003, A&A 404, 735: The lunar theory ELP revisited. Introduction of new planetary perturbations (ELP/MPP02)",
       "status": "verified",
@@ -2594,6 +2617,12 @@
       "doi": "10.3847/2041-8205/817/2/L22"
      },
      {
+      "id": "li2020",
+      "text": "Li, C. et al. 2020, Nature Astronomy 4, 609: The water abundance in Jupiter's equatorial zone (2.5 +2.2/-1.6 e3 ppm)",
+      "status": "verified",
+      "doi": "10.1038/s41550-020-1009-3"
+     },
+     {
       "id": "margot2012",
       "text": "Margot, J.-L. et al. 2012, JGR Planets 117, E00L09: Mercury's moment of inertia from spin and gravity data (C/MR^2 = 0.346 +/- 0.014)",
       "status": "unverified",
@@ -2610,6 +2639,12 @@
       "text": "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: compositional model for the Earth's core (the core is 32.5% of Earth's mass)",
       "status": "unverified",
       "doi": "10.1016/B0-08-043751-6/02015-6"
+     },
+     {
+      "id": "niemann1998",
+      "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
+      "status": "verified",
+      "doi": "10.1029/98JE01050"
      },
      {
       "id": "niemann2005",
@@ -2772,6 +2807,12 @@
       "text": "Weber, R. C. et al. 2011, Science 331, 309: seismic detection of the lunar core (radius about 330 km)",
       "status": "unverified",
       "doi": "10.1126/science.1199375"
+     },
+     {
+      "id": "wong2004",
+      "text": "Wong, M. H. et al. 2004, Icarus 171, 153: Updated Galileo probe mass spectrometer measurements of carbon, oxygen, nitrogen, and sulfur on Jupiter (H2S/H2 8.9 +/- 2.1 e-5 below 16 bar, NH3/H2 6.64e-4 below 8 bar)",
+      "status": "verified",
+      "doi": "10.1016/j.icarus.2004.04.010"
      },
      {
       "id": "yoder1995",
