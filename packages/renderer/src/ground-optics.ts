@@ -48,7 +48,8 @@ export interface MatterReader {
 /**
  * A sheet row's reflectance at the three bands: its measured spectrum (`optical.reflectance`) where it has one, else a
  * thick layer of its grains from its refractive index n + ik (Hapke's equivalent slab, sheet-optics.ts, at the same
- * grain size the stains use for regolith, GRAIN_UM), or null when it has neither.
+ * grain size the stains use for regolith, GRAIN_UM, or the row's own `grain_um` when its k was retrieved at one), or null
+ * when it has neither.
  */
 export function rowBands(row: unknown): V3 | null {
   const t = (row as { optical?: { reflectance?: ReflectanceTable } } | null)?.optical?.reflectance;
@@ -57,7 +58,7 @@ export function rowBands(row: unknown): V3 | null {
   if (!ix) return null;
   return GROUND_BANDS_NM.map((nm) => {
     const { n, k } = indexAt(ix, nm);
-    return layerReflectance(grainAlbedo(n, k, nm, GRAIN_UM));
+    return layerReflectance(grainAlbedo(n, k, nm, ix.grain_um ?? GRAIN_UM));
   }) as V3;
 }
 

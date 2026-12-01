@@ -18158,7 +18158,8 @@
         "dabrowska2015"
        ],
        "check": "unverified",
-       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda"
+       "grain_um": 35.3,
+       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda"
       }
      }
     },
@@ -18231,7 +18232,8 @@
         "dabrowska2015"
        ],
        "check": "unverified",
-       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda"
+       "grain_um": 36.0,
+       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda"
       }
      }
     },
@@ -18304,7 +18306,8 @@
         "dabrowska2015"
        ],
        "check": "unverified",
-       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda"
+       "grain_um": 41.6,
+       "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda"
       }
      }
     },
