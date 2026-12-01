@@ -74,3 +74,18 @@ Found on main at 255d0f7c (design sections 2 and 3):
   scope until the UI is settled (Alex, 1 Dec).
 - Not on the framing strip: the strip frames inside the view in front, and the Local galaxy is another view, so the
   breadcrumb carries it. Press budgets unchanged.
+
+## FC1 merged (PR 830, 1 Dec 2026 15:28 UTC)
+
+## FC1b part 1: stamps saved with the campaign (1 Dec 2026)
+- A postcard's stamp now rides on its bookmark (`Bookmark.stamp`, a small data URI; `isStamp`, `withStamp`,
+  `STAMP_MOST_CHARS` in `ui-contract/src/bookmark.ts`, tested), so it is saved in the campaign file and shows on any
+  device the file opens on. The device's `sse-postcard-stamps` store stays as a quick cache only. Taking a postcard sets
+  it at once; the wall saves a stamp it drew for a card that had none when the card is put down (changing the list
+  while a card is open would redraw its front). A bad or oversized stamp is dropped on reading, never the card.
+- An envelope carries the stamp on itself, never inside its bookmark, so a link stays light (Alex 13:45: card metadata
+  never grows into a save).
+- The globe's kept photographs (`renderer/media.ts`, IndexedDB) are not moved: the one lens design retires them in LN4,
+  where "Take a postcard" is the only picture action and the card redraws from its numbers.
+- Next, part 2: "Bookmark" off the screen (postcards), folders with Show in navigation, Manage postcards; Send offers a
+  link only when the world rebuilds without hand-authored events, else the save file.
