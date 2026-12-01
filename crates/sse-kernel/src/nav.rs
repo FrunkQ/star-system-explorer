@@ -712,9 +712,21 @@ pub(crate) fn places_for(
     a: FlyAsk,
     body: &str,
     known: &[sse_nav::places::Known],
+    dials: Option<&serde_json::Value>,
+    window_days: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
     let (s, sys, ship, t0) = fly_prep(source, &a, Some(body))?;
-    let p = sse_nav::places::places_for(&s, &sys, &ship, a.from, body, known, t0)
+    let dials: sse_nav::computer::Dials = match dials {
+        Some(d) => serde_json::from_value(d.clone()).map_err(|e| bad(format!("dials: {e}")))?,
+        None => Default::default(),
+    };
+    let ask = sse_nav::places::PlaceAsk {
+        known,
+        t0_s: t0,
+        dials,
+        window_days,
+    };
+    let p = sse_nav::places::places_for(&s, &sys, &ship, a.from, body, &ask)
         .map_err(|e| err("unknown_body", e))?;
     let mut out = serde_json::to_value(&p).expect("plain");
     out["ship"] = ship.name.clone().into();

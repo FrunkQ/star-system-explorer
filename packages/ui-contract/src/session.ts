@@ -1010,7 +1010,7 @@ export class Session implements ViewSession {
   }
 
   /** TV20: the places of one world a ship might go to (orbits, L-points, known constructs and sites, ground, a dive, a point), each with its default aim and the verdict for this ship. Read only. */
-  async placesFor(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }> {
+  async placesFor(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number; dials?: import("./route.ts").FlightDials; window_days?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "places_for", ...ask } as Json);
     return r.type === "places_found" ? { ok: true, places: r.places as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }

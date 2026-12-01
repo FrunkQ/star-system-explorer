@@ -8151,6 +8151,8 @@ impl Kernel {
                 nav,
                 system,
                 at_s,
+                dials,
+                window_days,
             } => {
                 let sheet = self.observe.reference.clone();
                 let engines = self.observe.engines.clone();
@@ -8169,6 +8171,8 @@ impl Kernel {
                         },
                         &body,
                         &known,
+                        dials.as_ref(),
+                        window_days,
                     )
                 })?;
                 Response::PlacesFound { places }
