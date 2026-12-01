@@ -969,6 +969,12 @@ pub struct CarryTable {
     /// The jet cores (JB1), south to north, and per eddy (in `eddies`' order) the cores that hold it back.
     pub cores: Vec<JetCore>,
     pub eddy_holds: Vec<Vec<EddyHold>>,
+    /// The stir horizon, days, and the young cloud's read ages (days) with each one's share, and the old cloud's
+    /// share, read from the mixed face (JB3; `mixing::MixingProfile`).
+    pub stir_horizon_days: f64,
+    pub read_ages_days: Vec<f64>,
+    pub read_weights: Vec<f64>,
+    pub old_weight: f64,
 }
 
 /// The step of [`CarryTable::u_m_s`], degrees.
@@ -979,6 +985,14 @@ impl<'a> Carrier<'a> {
     pub fn table(&self, c: &Conditions, day: f64, tau: f64) -> CarryTable {
         let n = (180.0 / U_STEP_DEG) as usize;
         let jets = self.l.jets.max(1);
+        // The stir horizon and the read ages (JB3), as the mixing profile gives them.
+        let st = &self.gs.stirring;
+        let a_h = crate::mixing::stir_horizon(
+            crate::mixing::blocks_strain(self.gs, c, self.l),
+            tau * DAY_S,
+            crate::mixing::doublings(self.l, self.a, st.stir_face_px),
+        );
+        let (ages, weights, old) = crate::mixing::read_ages(a_h, tau * DAY_S, st.stir_reads);
         CarryTable {
             day,
             day0: self.day0,
@@ -1032,6 +1046,10 @@ impl<'a> Carrier<'a> {
             eddies: self.eddies.clone(),
             cores: self.cores.clone(),
             eddy_holds: self.holds.clone(),
+            stir_horizon_days: a_h / DAY_S,
+            read_ages_days: ages.iter().map(|x| x / DAY_S).collect(),
+            read_weights: weights,
+            old_weight: old,
         }
     }
 }

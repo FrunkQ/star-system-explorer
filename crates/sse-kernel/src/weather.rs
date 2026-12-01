@@ -158,6 +158,16 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
             })?;
             to_json(&t)
         }
+        "mixing" => {
+            rule_only("mixing")?;
+            let t = block.mixing(&c, date).ok_or_else(|| {
+                err(
+                    "not_a_giant",
+                    "a mixing profile is a giant's whose cloud is renewed: how its eddies spread old cloud between its jets",
+                )
+            })?;
+            to_json(&t)
+        }
         "stirred" => {
             rule_only("stirred")?;
             let half = a.half_km.filter(|h| *h > 0.0).ok_or_else(|| {

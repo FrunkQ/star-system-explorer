@@ -394,6 +394,10 @@ pub struct Stirring {
     /// The deepest deck's gas share of the air below its cloud where the world's air holds none, by
     /// molecules (WS3b, the overturn time): solar water's.
     pub fallback_deep_mole_fraction: f64,
+    /// The picture's reads of young cloud: how many ages along each path back to the stir horizon (JB3).
+    pub stir_reads: u32,
+    /// The picture width the stir horizon is worked out for, pixels round the equator (JB3).
+    pub stir_face_px: f64,
     pub source: String,
 }
 

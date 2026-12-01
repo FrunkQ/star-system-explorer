@@ -14,6 +14,7 @@ import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES } from "./atmosphere.ts";
 import { detailGiant, readGiantDetail } from "./giant-detail.ts";
 import type { CarryTable } from "./stirred-carry.ts";
+import { mixedFace, type MixingProfile } from "./mixed-face.ts";
 import { addLayers, CLOUD_G, HAZE_G, liveSystems, slabReflectance, stormAt, type WeatherCell, type WeatherMap, type WeatherSystem, type WeatherTile } from "./weather.ts";
 
 /** Linear RGB, 0..1. */
@@ -803,9 +804,23 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const d = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
     return { ...giant, tex: d.tex, said: [...giant.said, ...d.said], ...(d.flow ? { flow: d.flow } : {}) };
   })() : giant;
+  const stir = !!detail && (opts.stir ?? STIR_BY_DEFAULT);
+  // The mixed face (JB3, design SSE4-jet-barriers-design.md 5.4): the old cloud's share of the stirred picture, each
+  // band flat in its own mean colour with a sharp edge where a jet holds, storms kept. It needs no GPU, so a stirred
+  // giant shows it first on every device, and the stirred still settles in over it.
+  if (stir && detail) {
+    const mx = await k.weather({ want: "mixing", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
+    if (mx.ok) {
+      const p = mx.data as MixingProfile;
+      const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
+      const storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ ...stormAt(x, day), size_km: x.size_km, aspect: (x as WeatherSystem & { aspect?: number }).aspect ?? 1 }));
+      look.tex = mixedFace(src.tex, p, p.radius_m, storms);
+      look.said = [...look.said, "Its old cloud is drawn mixed: each band in its own mean colour, spread as far as its eddies carry it and stopped where a jet holds."];
+    }
+  }
   // The stirred still (WS5): the same face with no winding or curls, carried back along the kernel's winds on a GPU
   // of its own; the view shows the face above until it comes. Only where a page can make a GPU (never in node).
-  if (detail && (opts.stir ?? STIR_BY_DEFAULT) && typeof document !== "undefined") {
+  if (detail && stir && typeof document !== "undefined") {
     const width = opts.detail_px;
     look.stirred = (async () => {
       const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
