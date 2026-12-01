@@ -68,6 +68,13 @@ test("a grown pair's companion star is drawn round the primary", async () => {
   try {
     const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
     const req = { seed: "kestrel-pair", system: "u:kestrel/sys:41", star_pins: { count: 2 } };
+    // The preview shows both stars too, the companion round the first.
+    const ran = await s.runFormation(req);
+    assert.ok(ran.ok);
+    const preview = sceneFromFormation(ran.result, req.seed);
+    const shown = preview.subjects.filter((b) => b.kind === "star");
+    assert.equal(shown.length, 2, "the preview draws the companion");
+    assert.ok(childrenOf(preview, primaryOf(preview)!.address).includes(shown[1]!));
     const a = await s.adopt({ formation: req });
     assert.ok(a.ok, JSON.stringify(a));
     const r = await s.resolvedSystem("u:kestrel/sys:41");

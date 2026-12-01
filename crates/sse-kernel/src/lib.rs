@@ -2226,8 +2226,14 @@ impl Kernel {
 
     /// `from_star` (run_formation, adopt): promote the drawn star if need
     /// be and give its birth, as JSON, and the galaxy's now plus campaign
-    /// time elapsed, Gyr.
-    fn star_birth(&mut self, address: &str) -> Result<(serde_json::Value, f64), Response> {
+    /// time elapsed, Gyr. Also the star pins its own companions give (their
+    /// masses and separations, nearest first), so a pair on the galaxy map
+    /// grows as that pair and a lone star stays alone: one draw of the
+    /// companions, the galaxy's, not a second one in formation.
+    fn star_birth(
+        &mut self,
+        address: &str,
+    ) -> Result<(serde_json::Value, f64, serde_json::Value), Response> {
         let description = match self.promote_star(address)? {
             Response::StarPromoted { description, .. } => description,
             other => return Err(other),
@@ -2237,10 +2243,22 @@ impl Kernel {
         let u = self.universe()?;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        let companions: Vec<sse_formation::stars::CompanionPin> = s
+            .companions
+            .iter()
+            .map(|c| sse_formation::stars::CompanionPin {
+                mass: c.mass_msun,
+                a_au: c.a_au,
+            })
+            .collect();
+        let pins = serde_json::json!({
+            "count": 1 + companions.len().min(2),
+            "companions": companions,
+        });
         // `with_stars` gives the galaxy's now in Myr; the birth reads Gyr.
         cosmos::with_stars(&seed, &root, home.as_deref(), None, |st, now_myr| {
             let b = serde_json::to_value(st.birth(&s)).expect("plain data");
-            Ok((b, (now_myr + elapsed_myr) / 1000.0))
+            Ok((b, (now_myr + elapsed_myr) / 1000.0, pins))
         })
     }
 
@@ -4655,7 +4673,7 @@ impl Kernel {
                 now_gyr,
                 envelope,
                 inherit_pins,
-                star_pins,
+                mut star_pins,
                 pins,
                 from_star,
             } => {
@@ -4667,7 +4685,8 @@ impl Kernel {
                                 "from_star gives the birth: not with birth or envelope",
                             ));
                         }
-                        let (b, now) = self.star_birth(&a)?;
+                        let (b, now, own) = self.star_birth(&a)?;
+                        star_pins = star_pins.or(Some(own));
                         (Some(a), Some(b), now_gyr.or(Some(now)))
                     }
                     None => (system, birth, now_gyr),
@@ -5179,7 +5198,8 @@ impl Kernel {
                                 "from_star gives the birth: not with birth or envelope",
                             ));
                         }
-                        let (b, now) = self.star_birth(&a)?;
+                        let (b, now, own) = self.star_birth(&a)?;
+                        f.star_pins = f.star_pins.take().or(Some(own));
                         f.system = Some(a.clone());
                         f.birth = Some(b);
                         f.now_gyr = f.now_gyr.or(Some(now));

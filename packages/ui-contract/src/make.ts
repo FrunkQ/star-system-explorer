@@ -104,7 +104,8 @@ export interface FormationRan {
     history: {
       inheritance: { age_gyr: number; feh: number; fuv_g0: number };
       events: FormationEvent[];
-      stars: { address: string; mass: number }[];
+      /** Each star; a companion carries its orbit round everything inside it (the primary, or the inner pair). */
+      stars: { address: string; mass: number; orbit?: { semi_major_axis_au: number; eccentricity: number } | null }[];
       slices: { t_myr: number; stars: FormationStarNow[] }[];
       manifest_hash: string;
     };
@@ -362,8 +363,10 @@ export function worldWords(w: FormationWorld): string {
 export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
   const h = r.run.history;
   const age_myr = h.inheritance.age_gyr * 1000;
-  const star = sliceAt(r, age_myr)?.stars[0];
+  const slice = sliceAt(r, age_myr);
+  const star = slice?.stars[0];
   const starAddr = h.stars[0]?.address ?? `${r.system}/star:0`;
+  const many = h.stars.length > 1;
   const surf = new Map(r.surfaces.map((s) => [s.address, s]));
   const value = (w: FormationWorld, k: string) => {
     const v = w.facts.find((x) => x.kind === k)?.value;
@@ -373,16 +376,38 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
     {
       address: starAddr,
       kind: "star",
-      label: "Star",
+      label: many ? "Star 1" : "Star",
       subtitle: star ? `${star.phase.replace(/-/g, " ")} star, ${round(star.mass, 2)} M☉` : "star",
       facts: [
-        f("name", "Name", "Star"),
+        f("name", "Name", many ? "Star 1" : "Star"),
         ...(star ? [f("mass_sun", "Mass", star.mass, "M☉", "derived"), f("luminosity_sun", "Luminosity now", star.luminosity, "L☉", "derived"), f("radius_sun", "Radius", star.radius, "R☉", "derived"), f("teff_k", "Surface", star.teff, "K", "derived")] : []),
       ],
       stamps: ["generated"],
       tags: [],
     },
   ];
+  // Companions, drawn round the primary as the universe will hold them once adopted (orbit host star 0).
+  h.stars.forEach((c, k) => {
+    if (k === 0 || !c.orbit) return;
+    const now = slice?.stars[k];
+    const name = `Star ${k + 1}`;
+    subjects.push({
+      address: c.address,
+      kind: "star",
+      label: name,
+      subtitle: now ? `companion, ${now.phase.replace(/-/g, " ")} star, ${round(now.mass, 2)} M☉` : "companion star",
+      parent: starAddr,
+      orbit: { a_au: c.orbit.semi_major_axis_au, phase_deg: phase(k + 100) },
+      facts: [
+        f("name", "Name", name),
+        f("a_au", "Orbit", c.orbit.semi_major_axis_au, "AU", "derived"),
+        f("eccentricity", "Eccentricity", c.orbit.eccentricity, undefined, "derived"),
+        ...(now ? [f("mass_sun", "Mass", now.mass, "M☉", "derived"), f("luminosity_sun", "Luminosity now", now.luminosity, "L☉", "derived"), f("radius_sun", "Radius", now.radius, "R☉", "derived"), f("teff_k", "Surface", now.teff, "K", "derived")] : []),
+      ],
+      stamps: ["generated"],
+      tags: [],
+    });
+  });
   r.run.worlds.forEach((w, i) => {
     const a = value(w, "orbit.semi_major_axis");
     const s = surf.get(w.address);
@@ -502,7 +527,10 @@ export function sceneFromResolved(r: SystemResolved, title?: string): SystemScen
   const engulfed = (a: string) => val(a, "body.engulfed") === true;
   const bodies = inside.filter((a) => !engulfed(a) && (num(a, "body.mass") !== undefined || role(a) !== "planet"));
   const stars = bodies.filter((a) => role(a) === "star");
-  const primary = stars.find((a) => !str(a, "parent") && num(a, "body.mass") !== undefined) ?? stars[0];
+  // The primary goes round nothing. A catalogued companion (a door's sheet) has no record parent either, only its
+  // orbit host, so a star without a parent is not enough: in Alpha Centauri, B's address sorts before A's.
+  const free = (a: string) => !str(a, "parent") && !str(a, "orbit.host");
+  const primary = stars.find((a) => free(a) && num(a, "body.mass") !== undefined) ?? stars.find((a) => !str(a, "parent") && num(a, "body.mass") !== undefined) ?? stars[0];
   const grown = r.source === "formation";
   const worldOrder = bodies.filter((a) => role(a) !== "star").sort((x, y) => (num(x, "orbit.semi_major_axis") ?? 0) - (num(y, "orbit.semi_major_axis") ?? 0));
   const surf = new Map(r.surfaces.map((s) => [s.address, s]));
