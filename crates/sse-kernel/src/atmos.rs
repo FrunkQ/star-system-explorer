@@ -154,7 +154,7 @@ fn gas_name(g: &str) -> &str {
 
 /// Mean molar mass of a mix, kg/mol, over the gases the sheet has (nitrogen's
 /// when none is known).
-fn mean_molar_mass(x: &BTreeMap<String, f64>) -> f64 {
+pub(crate) fn mean_molar_mass(x: &BTreeMap<String, f64>) -> f64 {
     use sse_core::sheet::molar_mass as mm;
     let m = |g: &str| match g {
         "h2" => Some(mm::H2),

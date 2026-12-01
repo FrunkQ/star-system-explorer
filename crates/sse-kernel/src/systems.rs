@@ -1208,7 +1208,10 @@ pub(crate) fn pair_flow(
         &[],
         &time.star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1290,7 +1293,10 @@ pub(crate) fn age_pair(
         &planets,
         &star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1332,7 +1338,10 @@ pub(crate) fn read_novae(
         &[],
         &time.star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &seed,
     )
     .map_err(|e| err("bad_pair", e))?;
