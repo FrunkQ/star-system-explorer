@@ -57,6 +57,11 @@ pub struct SurveyOptions {
     /// planet's); from its own orbit or climate when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub star_distance_au: Option<f64>,
+    /// PQ12: fresh ice settling on the ground from plume fallout and ring
+    /// grains, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`, worked out by the kernel from
+    /// the world's siblings); none settles when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh_ice_kg_m2_s: Option<f64>,
 }
 
 impl SurveyOptions {
@@ -281,7 +286,10 @@ fn chain(
     };
     let ly = layers(s, &e, seed, &atlas, &inp);
     let weathering = crate::weathering::weathering(body, &e, opts.star_distance_au);
-    let atlas = atlas.with_layers(ly).with_weathering(weathering.clone());
+    let atlas = atlas
+        .with_layers(ly)
+        .with_weathering(weathering.clone())
+        .with_fresh_ice(opts.fresh_ice_kg_m2_s);
     if !named {
         let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
         return Ok(Survey {

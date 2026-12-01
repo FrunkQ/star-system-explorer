@@ -13,4 +13,5 @@ export const SURFACE_CONTROLS: ViewControlsSpec = {
   scale: { real: true, readable: "The ground is always drawn at its true size" },
   hud: { "3d": true, true: true, wireframe: true },
   bands: { visible: true, infrared: "The ground is drawn in visible light for now", ultraviolet: "The ground is drawn in visible light for now", xray: "The ground is drawn in visible light for now", radio: "The ground is drawn in visible light for now", mag: "The field at the ground is not drawn yet: the Globe's Mag shows the world's field" },
+  steps: { visible: "full" },
 };

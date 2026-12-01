@@ -11,6 +11,8 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
   flat: true,
   hud: { "3d": true, true: true },
   bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: "The galaxy's magnetic field is not drawn yet" },
+  // Each band mapped across the disc from its populations (galaxy-true.ts).
+  steps: { visible: "mapped", infrared: "mapped", ultraviolet: "mapped", xray: "mapped", radio: "mapped" },
   // Composite (XO17): several bands laid into one picture of the turned disc.
   composite: { "3d": true, true: true, chart: "The face-on chart is a diagram: turn it to 3D or True for Composite" },
 };
