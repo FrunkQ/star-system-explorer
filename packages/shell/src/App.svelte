@@ -1522,10 +1522,10 @@
     ws.screen = "system";
     showSystem(SOL);
   }
-  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri and Kepler-16 as measured, entered
+  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri, Sirius, Procyon, 61 Cygni and Kepler-16 as measured, entered
   // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
-  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", kepler_16: "Kepler-16" } as const;
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
     const s = session;
     if (!s) return;
