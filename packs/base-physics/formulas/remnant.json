@@ -1030,6 +1030,313 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.field_decay",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_field",
+     "letter": "B0"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "field_loss_rate",
+     "letter": "dBdt"
+    },
+    {
+     "port": "field_weighted_age",
+     "letter": "tB"
+    }
+   ],
+   "models": {
+    "Bf": {
+     "value": 1000000000.0,
+     "grade": "fitted",
+     "source": "Viganò et al. 2013: once the crust's currents have decayed a magnetar keeps a field of about 1e13 G (1e9 T), anchored deeper; weaker fields barely change"
+    },
+    "Bh": {
+     "value": 100000000000.0,
+     "grade": "assumed",
+     "source": "the field (T, 1e15 G) the Hall time tH0 is quoted at"
+    },
+    "tH0": {
+     "value": 315576000000.0,
+     "grade": "fitted",
+     "source": "Cumming, Arras and Zweibel 2004; Kaspi and Beloborodov 2017: the crust's Hall time is about 1e4 years at 1e15 G and inversely proportional to the field (s)"
+    }
+   },
+   "positive": [
+    {
+     "port": "birth_field",
+     "says": "birth field"
+    }
+   ],
+   "references": [
+    "Goldreich, P. and Reisenegger, A. 1992, Magnetic field decay in isolated neutron stars, ApJ 395, 250: Hall drift in the crust cascades a strong field to small scales where it dissipates, faster the stronger it is. https://doi.org/10.1086/171646",
+    "Cumming, A., Arras, P. and Zweibel, E. 2004, Magnetic field evolution in neutron star crusts due to the Hall effect and Ohmic decay, ApJ 609, 999. https://doi.org/10.1086/421324",
+    "Viganò, D. et al. 2013, Unifying the observational diversity of isolated neutron stars via magneto-thermal evolution models, MNRAS 434, 123. https://doi.org/10.1093/mnras/stt1008"
+   ],
+   "shown": "B = B∞ + (B₀ − B∞) / (1 + t/τ_H),  τ_H = τ_H0 B_h / B₀,  B∞ = min(B₀, B_f)",
+   "equation": {
+    "name": "How a neutron star's magnetic field wears away",
+    "formula": "Bi = min(B0, Bf)\nb = Bi / B0\ntH = tH0 * Bh / B0\nx = t / tH\nB = Bi + (B0 - Bi) / (1 + x)\ndBdt = (B0 - Bi) / (tH * (1 + x)^2)\ntB = b^2 * t + 2 * b * (1 - b) * tH * ln(1 + x) + (1 - b)^2 * t / (1 + x)",
+    "inputs": {
+     "B0": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at birth"
+     },
+     "t": {
+      "kind": "remnant.age",
+      "unit": "s",
+      "name": "time since birth"
+     },
+     "Bf": {
+      "kind": "model.lasting_field",
+      "unit": "T",
+      "name": "field the deep currents keep"
+     },
+     "Bh": {
+      "kind": "model.hall_reference_field",
+      "unit": "T",
+      "name": "field the Hall time is quoted at"
+     },
+     "tH0": {
+      "kind": "model.hall_time",
+      "unit": "s",
+      "name": "Hall time at that field"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field now"
+     },
+     "dBdt": {
+      "kind": "remnant.field_loss_rate",
+      "unit": "T/s",
+      "name": "field lost each second"
+     },
+     "tB": {
+      "kind": "remnant.field_weighted_age",
+      "unit": "s",
+      "name": "age weighted by the field's strength squared, for the spin-down"
+     }
+    },
+    "source": {
+     "text": "Goldreich, P. and Reisenegger, A. 1992, ApJ 395, 250",
+     "url": "https://doi.org/10.1086/171646",
+     "where": "section 4, the Hall cascade"
+    },
+    "explain": {
+     "curious": "The strongest magnets in the universe wear out. A magnetar's field drives currents through its crust that tangle and heat it, and in ten thousand to a million years most of the field is gone. An ordinary pulsar's weaker field hardly changes.",
+     "science": "Hall drift in the crust carries the field to small scales on a time inversely proportional to the field, so B falls as 1/(1 + t/τ_H) towards what deeper currents keep. The loss rate powers the magnetar's glow, bursts and flares. The last line integrates (B/B₀)² over time, so magnetic braking with a fading field is braking with the birth field for that shorter time. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B0": 450000000.0,
+      "t": 31557600000.0,
+      "B": 450000000.0,
+      "dBdt": 0.0,
+      "tB": 31557600000.0
+     },
+     {
+      "B0": 100000000000.0,
+      "t": 0.0,
+      "B": 100000000000.0,
+      "dBdt": 0.3137120693588866,
+      "tB": 0.0
+     },
+     {
+      "B0": 100000000000.0,
+      "t": 31557600000000.0,
+      "B": 1980198019.8019803,
+      "dBdt": 3.075307022437865e-05,
+      "tB": 338226601784.0688
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.magnetar.burst_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "field_loss_rate",
+     "letter": "dBdt"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field_power",
+     "letter": "L"
+    },
+    {
+     "port": "burst_rate",
+     "letter": "N"
+    }
+   ],
+   "constants": {
+    "mu0": "sheet/mu0"
+   },
+   "models": {
+    "eta": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "Kaspi and Beloborodov 2017: bursts and giant flares carry a large share of the energy the decaying field gives up; a half stands in"
+    },
+    "a": {
+     "value": 1.66,
+     "grade": "fitted",
+     "source": "Cheng et al. 1996; Göğüş et al. 2000: magnetar burst energies follow dN/dE ∝ E^-1.66, like earthquakes"
+    },
+    "Emin": {
+     "value": 1e+29,
+     "grade": "assumed",
+     "source": "the faintest bursts counted, about 1e36 erg (J)"
+    },
+    "Emax": {
+     "value": 1e+39,
+     "grade": "fitted",
+     "source": "Hurley et al. 2005; Palmer et al. 2005: the 2004 giant flare of SGR 1806-20 gave out about 2e46 erg (2e39 J if beamed less), the largest seen (J)"
+    }
+   },
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Kaspi, V. M. and Beloborodov, A. M. 2017, Magnetars, ARA&A 55, 261. https://doi.org/10.1146/annurev-astro-081915-023329",
+    "Cheng, B., Epstein, R. I., Guyer, R. A. and Young, A. C. 1996, Earthquake-like behaviour of soft gamma-ray repeaters, Nature 382, 518. https://doi.org/10.1038/382518a0",
+    "Göğüş, E. et al. 2000, Statistical properties of SGR 1900+14 bursts, ApJ 532, L121. https://doi.org/10.1086/312583",
+    "Hurley, K. et al. 2005, An exceptionally bright flare from SGR 1806-20 and the origins of short-duration gamma-ray bursts, Nature 434, 1098. https://doi.org/10.1038/nature03519"
+   ],
+   "shown": "L = 8π R³ B |Ḃ| / (3μ₀),  N(>E) = C (E^(1−α) − E_max^(1−α)),  η L = ∫ E dN",
+   "equation": {
+    "name": "How often a magnetar bursts and flares",
+    "formula": "L = 8 * pi * R^3 * B * dBdt / (3 * mu0)\nN = if E >= Emax then 0 else eta * L * (2 - a) / ((a - 1) * Emax * (1 - (Emin / Emax)^(2 - a))) * ((max(E, Emin) / Emax)^(1 - a) - 1)",
+    "inputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator now"
+     },
+     "dBdt": {
+      "kind": "remnant.field_loss_rate",
+      "unit": "T/s",
+      "name": "field lost each second"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "E": {
+      "kind": "remnant.burst_energy",
+      "unit": "J",
+      "name": "count bursts at least this energetic"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     },
+     "eta": {
+      "kind": "model.burst_share",
+      "unit": "1",
+      "name": "share of the field's lost energy that comes out in bursts"
+     },
+     "a": {
+      "kind": "model.burst_exponent",
+      "unit": "1",
+      "name": "slope of the burst energies"
+     },
+     "Emin": {
+      "kind": "model.smallest_burst",
+      "unit": "J",
+      "name": "faintest burst counted"
+     },
+     "Emax": {
+      "kind": "model.largest_burst",
+      "unit": "J",
+      "name": "largest possible flare"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "remnant.field_power",
+      "unit": "W",
+      "name": "energy the decaying outer field gives up each second"
+     },
+     "N": {
+      "kind": "remnant.burst_rate",
+      "unit": "1/s",
+      "name": "bursts per second at least E"
+     }
+    },
+    "source": {
+     "text": "Kaspi, V. M. and Beloborodov, A. M. 2017, ARA&A 55, 261",
+     "url": "https://doi.org/10.1146/annurev-astro-081915-023329",
+     "where": "sections 3 and 5"
+    },
+    "explain": {
+     "curious": "As a magnetar's field wears away, its crust cracks and its field snaps into new shapes. Small bursts come often; now and then a giant flare outshines the whole galaxy for a tenth of a second.",
+     "science": "The outer dipole holds 4π R³ B² / (3μ₀) of energy, so a fading field gives up L each second. A share η comes out in bursts whose energies follow a power law, like earthquakes; integrating E over that law fixes its normalisation, so the rate above any energy follows the field's decay. Few large flares carry most of the energy. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B": 100000000000.0,
+      "dBdt": 0.03,
+      "R": 12400.0,
+      "E": 1e+29,
+      "L": 3.81324799792416e+28,
+      "N": 3.911765912014972e-05
+     },
+     {
+      "B": 100000000000.0,
+      "dBdt": 0.03,
+      "R": 12400.0,
+      "E": 1e+37,
+      "L": 3.81324799792416e+28,
+      "N": 1.9546653071896207e-10
+     },
+     {
+      "B": 450000000.0,
+      "dBdt": 0.0,
+      "R": 12400.0,
+      "E": 1e+29,
+      "L": 0.0,
+      "N": 0.0
+     }
+    ]
+   }
   }
  ]
 }

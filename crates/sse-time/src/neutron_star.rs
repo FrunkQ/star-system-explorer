@@ -17,9 +17,16 @@
 //! - **Death.** Below the death line (`sse.remnant.death_line`; Chen and
 //!   Ruderman 1993) the radio beam is off for good.
 //!
-//! Every block runs through the physics in force (no Rust copies). Field
-//! decay (magnetars), glitches, recycling by a companion (B3d) and whether a
-//! beam sweeps a given observer (XO10) are later packages. Figures written
+//! - **Field decay and magnetars** (part 2b). A share is born with a
+//!   magnetar's field (F-NS3); every field wears away by Hall drift towards
+//!   what deeper currents keep (`sse.remnant.field_decay`), and the energy it
+//!   gives up comes out in bursts and giant flares
+//!   (`sse.magnetar.burst_rate`), listed as dated events in a window.
+//! - **Glitches** (part 2a, `sse.pulsar.glitch`), listed in a window.
+//!
+//! Every block runs through the physics in force (no Rust copies).
+//! Recycling by a companion (B3d) and whether a beam sweeps a given
+//! observer (XO10) are later packages. Figures written
 //! from memory are unverified until the paper search returns (1 Dec 2026).
 
 use serde::{Deserialize, Serialize};
@@ -40,6 +47,16 @@ pub const BIRTH_STREAM: &str = "time.ns.birth.v1";
 pub const MAX_AGES: usize = 64;
 /// The stream a neutron star's glitches are drawn from.
 pub const GLITCH_STREAM: &str = "time.ns.glitch.v1";
+/// The stream a neutron star's bursts are drawn from.
+pub const BURST_STREAM: &str = "time.ns.burst.v1";
+/// Longest burst window, years.
+pub const MAX_BURST_YEARS: f64 = 1000.0;
+/// Most bursts one read lists.
+pub const MAX_BURSTS: usize = 2000;
+/// Burst energies are drawn in fixed bins of a tenth of a decade.
+const BURST_BINS_PER_DECADE: f64 = 10.0;
+/// The highest burst energy bin's top, log10 J (the block caps the largest flare below it).
+const BURST_TOP_LOG_J: i64 = 41;
 /// Longest glitch window, years.
 pub const MAX_GLITCH_YEARS: f64 = 1000.0;
 /// Most glitches one read lists.
@@ -61,6 +78,14 @@ pub struct NeutronStarSettings {
     pub shortest_birth_period_s: f64,
     /// log10 of the birth field, T: mean and spread.
     pub log_field_t: [f64; 2],
+    /// Share of neutron stars born as magnetars.
+    pub magnetar_share: f64,
+    /// log10 of a magnetar's birth field, T: mean and spread.
+    pub magnetar_log_field_t: [f64; 2],
+    /// A star whose field is at least this is labelled a magnetar, T.
+    pub magnetar_label_field_t: f64,
+    /// A burst at least this energetic is labelled a giant flare, J.
+    pub giant_flare_j: f64,
     /// log10 of a glitch's jump as a share of the spin rate: mean and spread.
     pub glitch_log_step: [f64; 2],
     /// Share of a glitch's jump that heals away afterwards.
@@ -78,6 +103,10 @@ impl Default for NeutronStarSettings {
             birth_period_s: [0.3, 0.15],
             shortest_birth_period_s: 0.01,
             log_field_t: [8.65, 0.55],
+            magnetar_share: 0.1,
+            magnetar_log_field_t: [10.5, 0.3],
+            magnetar_label_field_t: 4.414e9,
+            giant_flare_j: 1e37,
             glitch_log_step: [-6.0, 0.5],
             glitch_heals_share: 0.1,
             glitch_heals_days: 30.0,
@@ -85,6 +114,10 @@ impl Default for NeutronStarSettings {
                 src("radius_m", "Miller et al. 2021 (ApJL 918, L28) and Riley et al. 2021 (ApJL 918, L27): NICER and XMM give about 12.4 km at 1.4 solar masses; a stand-in for an equation of state table (radius nearly flat with mass across 1 to 2 solar masses, Lattimer and Prakash 2001). Unverified"),
                 src("birth_period_s", "Faucher-Giguère and Kaspi 2006 (ApJ 643, 332): birth periods normal with mean 300 ms and spread 150 ms. Unverified"),
                 src("shortest_birth_period_s", "a floor near the fastest young pulsars known (PSR J0537-6910, 16 ms) so the normal's tail gives no impossible spins. Unverified"),
+                src("magnetar_share", "Kaspi and Beloborodov 2017 (ARA&A 55, 261): at least a tenth of neutron stars are born as magnetars; drawn from the seed until the collapse's own spin and dynamo decide (fudge F-NS3). Unverified"),
+                src("magnetar_log_field_t", "Olausen and Kaspi 2014 (ApJS 212, 6, the McGill magnetar catalogue): spin-down fields of 1e14 to 1e15 G; a birth field near 3e14 G (log10 10.5 in tesla) with a spread of 0.3 dex stands in. Unverified"),
+                src("magnetar_label_field_t", "the quantum critical field m_e² c² / (e ħ), 4.414e13 G, above which a neutron star is called a magnetar (Duncan and Thompson 1992): a label only, it feeds no physics"),
+                src("giant_flare_j", "Hurley et al. 2005; Kaspi and Beloborodov 2017: the three giant flares seen gave out 1e44 to 2e46 erg; bursts from 1e37 J (1e44 erg) up are labelled giant flares, a label only"),
                 src("glitch_log_step", "Espinoza et al. 2011 (MNRAS 414, 1679): the large glitches that carry most of the spin given back cluster near one to a few parts in a million (Vela about two); one log-normal for every pulsar, so the small frequent glitches of the youngest (the Crab's, near 1e-8) are missing (fudge F-NS2). Unverified"),
                 src("glitch_heals_share", "Espinoza et al. 2011; Lyne et al. 2000: after a large glitch a part of the jump heals back, a few percent for Vela-like glitches and most of it for the Crab's; one share for all. Unverified"),
                 src("glitch_heals_days", "Vela's recoveries run from hours to months; one time scale of a month stands in. Unverified"),
@@ -113,6 +146,45 @@ pub struct NeutronStarIn {
     /// A window to list glitches in, if wanted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub glitches: Option<GlitchWindowIn>,
+    /// A window to list bursts and giant flares in, if wanted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bursts: Option<BurstWindowIn>,
+}
+
+/// Where to list bursts: from an age (Myr from the star's birth) for some
+/// years, at least this energetic.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct BurstWindowIn {
+    pub from_myr: f64,
+    pub years: f64,
+    pub min_energy_j: f64,
+}
+
+/// One burst or giant flare.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct Burst {
+    /// When, as a whole-second age from the star's birth.
+    pub at: Instant,
+    /// The same in Myr, for display only.
+    pub at_myr: f64,
+    pub energy_j: f64,
+    /// "burst" or "giant flare" (a label read off the energy).
+    pub kind: &'static str,
+}
+
+/// The bursts in a window.
+#[derive(Clone, PartialEq, Debug, Serialize)]
+pub struct BurstWindow {
+    pub from_myr: f64,
+    pub years: f64,
+    pub min_energy_j: f64,
+    /// Energy the decaying field gives up each second at the window's start, W.
+    pub field_power_w: f64,
+    /// Bursts a year at least `min_energy_j` expected at the window's start.
+    pub rate_per_yr: f64,
+    /// Giant flares a year expected at the window's start.
+    pub giant_flares_per_yr: f64,
+    pub bursts: Vec<Burst>,
 }
 
 /// Where to list glitches: from an age (Myr from the star's birth) for some years.
@@ -159,9 +231,11 @@ pub struct NeutronStarRow {
     /// P / 2 Pdot, Myr.
     pub characteristic_age_myr: f64,
     pub light_cylinder_m: f64,
+    /// The field at the magnetic equator now, T.
+    pub field_t: f64,
     /// Above the death line (1 on it).
     pub death_margin: f64,
-    /// "radio pulsar" or "dead neutron star".
+    /// "magnetar", "radio pulsar" or "dead neutron star" (labels read off the facts).
     pub state: &'static str,
 }
 
@@ -177,16 +251,69 @@ pub struct NeutronStarRead {
     pub moment_of_inertia: f64,
     pub compactness: f64,
     pub birth_period_s: f64,
+    /// The field at birth, T.
     pub field_t: f64,
+    /// Born as a magnetar (F-NS3's draw).
+    pub magnetar_birth: bool,
     pub rows: Vec<NeutronStarRow>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub glitches: Option<GlitchWindow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bursts: Option<BurstWindow>,
     pub notes: Vec<String>,
     pub blocks: Vec<&'static str>,
 }
 
 fn block(id: &str, inputs: &[f64]) -> Result<Vec<f64>, String> {
     sse_physics::run(id, inputs)
+}
+
+/// A neutron star's birth facts, enough to give its spin at any age.
+#[derive(Clone, Copy, Debug)]
+pub struct Spinner {
+    pub p0: f64,
+    pub field: f64,
+    pub r: f64,
+    pub inertia: f64,
+}
+
+/// Spin and field at one age.
+#[derive(Clone, Copy, Debug)]
+pub struct Spin {
+    pub period: f64,
+    pub period_derivative: f64,
+    pub spin_down_w: f64,
+    pub characteristic_age_s: f64,
+    pub light_cylinder_m: f64,
+    pub field: f64,
+    pub field_loss_t_s: f64,
+}
+
+impl Spinner {
+    /// At `since` seconds after the collapse: the field from
+    /// `sse.remnant.field_decay`; the period from `sse.remnant.dipole_spindown`
+    /// with the birth field over the field-weighted age; the rest from the
+    /// same block at that period with the field now.
+    pub fn at(&self, since: f64) -> Result<Spin, String> {
+        let fd = block("sse.remnant.field_decay", &[self.field, since])?;
+        let p = block(
+            "sse.remnant.dipole_spindown",
+            &[self.p0, self.field, self.r, self.inertia, fd[2]],
+        )?[0];
+        let sp = block(
+            "sse.remnant.dipole_spindown",
+            &[p, fd[0], self.r, self.inertia, 0.0],
+        )?;
+        Ok(Spin {
+            period: sp[0],
+            period_derivative: sp[1],
+            spin_down_w: sp[2],
+            characteristic_age_s: sp[3],
+            light_cylinder_m: sp[4],
+            field: fd[0],
+            field_loss_t_s: fd[1],
+        })
+    }
 }
 
 /// Read a neutron star's spin at its ages.
@@ -221,11 +348,24 @@ pub fn read(
     );
     let p0 =
         (s.birth_period_s[0] + s.birth_period_s[1] * d.normal(0)).max(s.shortest_birth_period_s);
-    let field = m::exp(m::ln(10.0) * (s.log_field_t[0] + s.log_field_t[1] * d.normal(1)));
+    // Born a magnetar or not (F-NS3); the field from the matching spread.
+    let magnetar_birth = d.unit(2) < s.magnetar_share;
+    let log_b = if magnetar_birth {
+        s.magnetar_log_field_t[0] + s.magnetar_log_field_t[1] * d.normal(3)
+    } else {
+        s.log_field_t[0] + s.log_field_t[1] * d.normal(1)
+    };
+    let field = m::exp(m::ln(10.0) * log_b);
     let mass = line.remnant_mass * M_SUN;
     let r = s.radius_m;
     let ib = block("sse.remnant.neutron_star_inertia", &[mass, r])?;
     let (inertia, beta) = (ib[0], ib[1]);
+    let star = Spinner {
+        p0,
+        field,
+        r,
+        inertia,
+    };
     let mut rows = Vec::with_capacity(input.ages_myr.len());
     for &age in &input.ages_myr {
         if age < line.t_end {
@@ -234,19 +374,21 @@ pub fn read(
                 line.t_end
             ));
         }
-        let t = (age - line.t_end) * MYR;
-        let sp = block("sse.remnant.dipole_spindown", &[p0, field, r, inertia, t])?;
-        let dm = block("sse.remnant.death_line", &[sp[0], field])?[0];
+        let sp = star.at((age - line.t_end) * MYR)?;
+        let dm = block("sse.remnant.death_line", &[sp.period, sp.field])?[0];
         rows.push(NeutronStarRow {
             age_myr: age,
             since_birth_myr: age - line.t_end,
-            period_s: sp[0],
-            period_derivative: sp[1],
-            spin_down_w: sp[2],
-            characteristic_age_myr: sp[3] / MYR,
-            light_cylinder_m: sp[4],
+            period_s: sp.period,
+            period_derivative: sp.period_derivative,
+            spin_down_w: sp.spin_down_w,
+            characteristic_age_myr: sp.characteristic_age_s / MYR,
+            light_cylinder_m: sp.light_cylinder_m,
+            field_t: sp.field,
             death_margin: dm,
-            state: if dm >= 1.0 {
+            state: if sp.field >= s.magnetar_label_field_t {
+                "magnetar"
+            } else if dm >= 1.0 {
                 "radio pulsar"
             } else {
                 "dead neutron star"
@@ -255,7 +397,11 @@ pub fn read(
     }
     let glitches = match &input.glitches {
         None => None,
-        Some(w) => Some(glitches(w, &line, &at, seed, p0, field, r, inertia, s)?),
+        Some(w) => Some(glitches(w, &line, &at, seed, &star, s)?),
+    };
+    let bursts = match &input.bursts {
+        None => None,
+        Some(w) => Some(bursts(w, &line, &at, seed, &star, s)?),
     };
     Ok(NeutronStarRead {
         address: input.address.clone(),
@@ -267,11 +413,13 @@ pub fn read(
         compactness: beta,
         birth_period_s: p0,
         field_t: field,
+        magnetar_birth,
         rows,
         glitches,
+        bursts,
         notes: vec![
-            "the field is held at its birth value: no decay, so no magnetars yet".into(),
-            "birth spin and field are drawn from distributions fitted to radio pulsars (fudge F-NS1), not set by the collapse".into(),
+            "the field wears away by Hall drift towards what deeper currents keep (sse.remnant.field_decay), so a magnetar's field is mostly gone in about a million years and an ordinary pulsar's barely changes".into(),
+            "birth spin and field are drawn from distributions fitted to radio pulsars (fudge F-NS1), and whether it is born a magnetar from a share (fudge F-NS3), not set by the collapse".into(),
             "the radius is one measured value for every mass, standing in for an equation of state table".into(),
             "whether the beam sweeps a given observer and spin-up by a companion are later packages (XO10, B3d)".into(),
             "glitch sizes come from one log-normal fitted to the large glitches (fudge F-NS2): the youngest pulsars' small frequent glitches are missing".into(),
@@ -281,7 +429,9 @@ pub fn read(
             "sse.remnant.neutron_star_inertia",
             "sse.remnant.dipole_spindown",
             "sse.remnant.death_line",
+            "sse.remnant.field_decay",
             "sse.pulsar.glitch",
+            "sse.magnetar.burst_rate",
         ],
     })
 }
@@ -290,16 +440,12 @@ pub fn read(
 /// rate `sse.pulsar.glitch` gives at the bin's middle, each placed and sized
 /// by draws keyed by the bin, so the same glitch has the same date whatever
 /// window is asked.
-#[allow(clippy::too_many_arguments)]
 fn glitches(
     w: &GlitchWindowIn,
     line: &LifeLine,
     at: &Address,
     seed: &Seed,
-    p0: f64,
-    field: f64,
-    r: f64,
-    inertia: f64,
+    star: &Spinner,
     s: &NeutronStarSettings,
 ) -> Result<GlitchWindow, String> {
     if !(w.years > 0.0 && w.years <= MAX_GLITCH_YEARS) || !w.from_myr.is_finite() {
@@ -320,12 +466,11 @@ fn glitches(
         .map_err(|e| format!("{e:?}"))?;
     let [mu, sg] = s.glitch_log_step;
     let rate_at = |t: Instant| -> Result<(f64, f64), String> {
-        let since = t.since(born).max(0.0);
-        let sp = block(
-            "sse.remnant.dipole_spindown",
-            &[p0, field, r, inertia, since],
+        let sp = star.at(t.since(born).max(0.0))?;
+        let g = block(
+            "sse.pulsar.glitch",
+            &[sp.period, sp.period_derivative, mu, sg],
         )?;
-        let g = block("sse.pulsar.glitch", &[sp[0], sp[1], mu, sg])?;
         Ok((g[0], g[1]))
     };
     let (rate0, mean_step) = rate_at(from)?;
@@ -392,4 +537,130 @@ fn poisson(mu: f64, u: f64, cap: u64) -> u64 {
         c += p;
     }
     k
+}
+
+/// Bursts and giant flares in a window. Per bin of about a year (the
+/// glitches' bins) and per tenth of a decade of energy, a Poisson count at
+/// the rate `sse.magnetar.burst_rate` gives at the bin's middle from the
+/// field and its loss rate then; each placed in time and in log energy
+/// within its bins by draws keyed by both, so a burst keeps its date and
+/// energy whatever window or lowest energy is asked.
+fn bursts(
+    w: &BurstWindowIn,
+    line: &LifeLine,
+    at: &Address,
+    seed: &Seed,
+    star: &Spinner,
+    s: &NeutronStarSettings,
+) -> Result<BurstWindow, String> {
+    if !(w.years > 0.0 && w.years <= MAX_BURST_YEARS) || !w.from_myr.is_finite() {
+        return Err(format!(
+            "a burst window runs from an age for more than 0 and at most {MAX_BURST_YEARS} years"
+        ));
+    }
+    if !(w.min_energy_j > 0.0 && w.min_energy_j.is_finite()) {
+        return Err("the lowest burst energy must be positive".into());
+    }
+    if w.from_myr < line.t_end {
+        return Err(format!(
+            "bursts start once the star has collapsed, at {:.2} Myr",
+            line.t_end
+        ));
+    }
+    let born = Instant::from_seconds_f64(line.t_end * MYR).map_err(|e| format!("{e:?}"))?;
+    let from = Instant::from_seconds_f64(w.from_myr * MYR).map_err(|e| format!("{e:?}"))?;
+    let to = from
+        .after(w.years * JULIAN_YEAR)
+        .map_err(|e| format!("{e:?}"))?;
+    let rate = |t: Instant, e: f64| -> Result<(f64, f64), String> {
+        let sp = star.at(t.since(born).max(0.0))?;
+        let b = block(
+            "sse.magnetar.burst_rate",
+            &[sp.field, sp.field_loss_t_s, star.r, e],
+        )?;
+        Ok((b[1], b[0]))
+    };
+    let (n0, power) = rate(from, w.min_energy_j)?;
+    let giant = rate(from, s.giant_flare_j)?.0;
+    if n0 * w.years * JULIAN_YEAR > MAX_BURSTS as f64 {
+        return Err(format!(
+            "about {:.0} bursts: ask for larger bursts or a shorter window (at most {MAX_BURSTS})",
+            n0 * w.years * JULIAN_YEAR
+        ));
+    }
+    // Energy bins: tenths of a decade, from the one holding the lowest
+    // energy asked to the top.
+    let j0 = m::floor(m::log10(w.min_energy_j) * BURST_BINS_PER_DECADE) as i64;
+    let j1 = BURST_TOP_LOG_J * BURST_BINS_PER_DECADE as i64;
+    let edge = |j: i64| m::exp(m::ln(10.0) * j as f64 / BURST_BINS_PER_DECADE);
+    let d = Draws::new(
+        *seed,
+        at.clone(),
+        Stream::new(BURST_STREAM).expect("a valid stream"),
+    );
+    let mut out = Vec::new();
+    let (b0, b1) = (
+        from.s.div_euclid(GLITCH_BIN_S),
+        to.s.div_euclid(GLITCH_BIN_S),
+    );
+    for b in b0..=b1 {
+        let start = Instant::seconds(b * GLITCH_BIN_S);
+        let mid = Instant::seconds(b * GLITCH_BIN_S + GLITCH_BIN_S / 2);
+        if mid < born {
+            continue;
+        }
+        let mut above = rate(mid, edge(j0))?.0;
+        if above <= 0.0 {
+            continue;
+        }
+        for j in j0..j1 {
+            let next = rate(mid, edge(j + 1))?.0;
+            let mu = (above - next).max(0.0) * GLITCH_BIN_S as f64;
+            above = next;
+            if mu > 0.0 {
+                // Index: the time bin, then the energy bin, then the burst.
+                let base = (b as u64).wrapping_mul(1 << 20) + (j.rem_euclid(512) as u64) * 2048;
+                let n = poisson(mu, d.unit(base + 2047), 1000);
+                for k in 0..n {
+                    let i = base + 2 * k;
+                    let t = start
+                        .after(d.unit(i) * GLITCH_BIN_S as f64)
+                        .map_err(|e| format!("{e:?}"))?;
+                    let e =
+                        m::exp(m::ln(10.0) * (j as f64 + d.unit(i + 1)) / BURST_BINS_PER_DECADE);
+                    if t < from || t > to || t < born || e < w.min_energy_j {
+                        continue;
+                    }
+                    out.push(Burst {
+                        at: t,
+                        at_myr: t.since(Instant::ORIGIN) / MYR,
+                        energy_j: e,
+                        kind: if e >= s.giant_flare_j {
+                            "giant flare"
+                        } else {
+                            "burst"
+                        },
+                    });
+                    if out.len() > MAX_BURSTS {
+                        return Err(format!(
+                            "more than {MAX_BURSTS} bursts: ask for larger bursts or a shorter window"
+                        ));
+                    }
+                }
+            }
+            if next <= 0.0 {
+                break;
+            }
+        }
+    }
+    out.sort_by_key(|x| x.at);
+    Ok(BurstWindow {
+        from_myr: w.from_myr,
+        years: w.years,
+        min_energy_j: w.min_energy_j,
+        field_power_w: power,
+        rate_per_yr: n0 * JULIAN_YEAR,
+        giant_flares_per_yr: giant * JULIAN_YEAR,
+        bursts: out,
+    })
 }
