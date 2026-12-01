@@ -407,7 +407,7 @@ pub fn renewal_s(
     l: &GiantLayout,
 ) -> Option<f64> {
     let fall = fall_out_s(gs, cs, c, l)?;
-    // The deepest deck whose condensate the climate knows (an ice giant's ammonium hydrosulphide is not one).
+    // The deepest deck whose condensate the climate knows (ammonium hydrosulphide is not one: it has no vapour curve).
     let Some(deep) = l.layers.iter().find_map(|d| {
         let name = d.trim_end_matches(" ice");
         cs.substances.iter().find(|s| s.name == name)
@@ -421,7 +421,7 @@ pub fn renewal_s(
         .filter(|x| *x > 0.0)
         .unwrap_or(gs.stirring.fallback_deep_mole_fraction);
     let dh = gs.clouds.heights.as_ref()?;
-    let base = crate::giants::deck_base_bar(dh, cs, c, &l.layers)[2];
+    let base = l.decks.last()?.base_bar;
     sse_physics::run(
         "sse.weather.overturn_time",
         &[
@@ -462,7 +462,7 @@ pub fn fall_out_s(
     l: &GiantLayout,
 ) -> Option<f64> {
     let cl = &gs.clouds;
-    let deck = &l.layers[2];
+    let deck = l.layers.last()?;
     let r_um = cl
         .particle_radius_um
         .get(deck)
@@ -485,9 +485,9 @@ pub fn fall_out_s(
         .get("v")?
         .as_f64()?;
     let dh = cl.heights.as_ref()?;
-    let base = crate::giants::deck_base_bar(dh, cs, c, &l.layers)[2];
+    let base = l.decks.last()?.base_bar;
     let mid = base * m::exp(-0.5 * dh.thickness_h);
-    let t = c.t_surface_k * m::pow(mid.max(dh.tropopause_bar), crate::giants::kappa(c));
+    let t = crate::giants::Profile::of(gs, c).t_at(mid);
     let dz = dh.thickness_h * c.scale_height_m();
     sse_physics::run(
         "sse.weather.particle_fall_time",

@@ -203,7 +203,7 @@ Nothing else is new. The picture is still drawn from the record, never stored as
 |---|---|---|
 | **FC1, first** | **The framing engine and navigation together** (Alex, 01:50: "done together makes sense"): one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied breadcrumb of 4.9 with a one-level picker on every crumb; the Postcards picker on the bar listing today's bookmarks and postcards; sliding no longer loses the camera | nothing; with the navigation thread, which owns the picker and the place line |
 | FC1b | Postcards are the bookmarks (4.10): the word on screen, folders, Show in navigation, Manage postcards on the wall, the Run desk's Bookmarks panel folded in | FC1; with the lens thread (record, LN4) and the postcards and Run desk owners |
-| FC2 | Record: `look` and `frame` on the camera, old ones read; the 52 match poses rewritten as real numbers | agreed with the lens thread |
+| FC2 | Record: `look` and `frame` on the camera, old ones read, the card's date carried, so a card reopens from its saved numbers alone (the 52 match poses as real numbers moved to "Build reference postcards to test renders", 1 Dec) | agreed with the lens thread |
 | FC3 | Lens control and Look around in System 3D, True and Wireframe; ladder steps may choose the lens | FC1, FC2 |
 | FC4 | Menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | FC1 |
 | FC5 | Guides, camera numbers you can type, Frame these, Hold its size, roll, Follow | FC3 |
@@ -235,3 +235,29 @@ Each was accepted as recommended (see Status). Kept here as the record of what w
 15. ANSWERED by Alex, 30 Nov 01:56: "15 yes - let's suck it and see - may require more work", with each crumb's picker showing only its own level and postcards as the second fast picker (4.10). **The breadcrumb tidy of 4.9**: the trail runs down to what the camera is on, each name frames, each ▾ is the picker at that level, and the system drop-down and count button go. **Yes.**
 
 Note: F is already "Fill the screen", so framing takes another key, chosen at build.
+
+## 7. Alex's rulings of 1 Dec 2026 (after acceptance)
+
+1. **One system for every picture, aligned to real shots.** The framing system must be able to put the camera where a
+   real telescope or craft was, at its time and with its field of view. Today a bookmark keeps its date and opening one
+   brings its field of view back; a typed date, place and field of view is FC2 (`look`, `frame`) with FC5 (camera
+   numbers).
+2. **The Lens is True's alone.** Wireframe (lines, vector, flat) and Chart are illustrative: they carry no lens, and a
+   postcard taken in them has none. The Lens sits in True's Show fold, never on the framing strip (agreed with the lens
+   thread, 1 Dec).
+3. **Saved with the universe file.** Every postcard, photo and bookmark is saved with its universe file. Records already
+   are; stamps and the globe's kept photographs are device-only today and move into the save in FC1b.
+4. **Any target.** A ship landed on a planet, a mountain or cave formation, an asteroid, a ship in space. Works today:
+   worlds, moons, stars and small bodies drawn in the scene. Needs later steps: ships in space and landed ships (FC2's
+   look target, FC4's Look at, FC7's ship plans and picker rows); surface features and sites (FC2 with FC7 on the globe
+   and ground).
+5. **Local galaxy, then Whole galaxy.** The place line runs System, Local galaxy, Whole galaxy. Built 1 Dec as a step
+   on the galaxy scale's Your systems screen; the Local stars rung proper (GZ7: flybys, nearby supernovae, stars moving
+   over time) is held behind CC6. Placing systems, planets and constructs where the mouse is waits for the settled UI.
+6. **A hand-tuned world travels with its save** (Alex, 1 Dec 13:43): a postcard whose world needs hand-made events
+   cannot be sent as a link. FC1b's Send offers a link only when the world can be rebuilt without hand-authored
+   events; otherwise it says why and offers the save file (suggest, never refuse). Keep it light (Alex, 13:45: "the
+   postcard metadata does not want to hold the equivalent of a save file... Sending postcards is just a promo thing -
+   so not critical it works everywhere for every user"): a card never grows into a save, and nothing heavy is built to
+   widen what can be sent. Inside the user's own save every postcard always works, hand-tuned worlds included (Alex,
+   13:46: "but they must work internally for a user"); only sending is optional.
