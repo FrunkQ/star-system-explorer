@@ -105,7 +105,7 @@ at_s?: number, facts: unknown, evidence: unknown, spec?: unknown,
  * `system.birth_s`): a screen counting time from the star's birth
  * draws universe second `birth_s + age`. Absent with no spec.
  */
-birth_s?: bigint, surfaces: unknown[], tiles: unknown[], refused: unknown[], clouds?: unknown[], 
+birth_s?: bigint, surfaces: unknown[], tiles: unknown[], refused: unknown[], clouds?: unknown[], dust?: unknown, 
 /**
  * The system's frame in the galaxy: `{pole_l_deg, pole_b_deg,
  * zero_l_deg, zero_b_deg, node_l_deg, to_galactic (3x3 rows),

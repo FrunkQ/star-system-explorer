@@ -20,6 +20,8 @@ export interface PartyShip {
   at: string;
   /** The last voyage flown, for the players' screens. */
   voyage?: { from: string; to: string; days: number; depart_yr?: number };
+  /** The flight it is on (TV10): `at` follows it on the campaign clock, empty while the ship is between places. */
+  flight?: import("./flight.ts").Flight;
 }
 
 /** The nav ship a construct names (`construct.nav_ship`), among the picker's rows; null when it names none known. */
