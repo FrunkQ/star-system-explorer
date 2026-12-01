@@ -525,6 +525,45 @@ pub fn haze_optics(
     Ok(IndexTable::from_sheet(sheet, &id)?.map(|table| Optics::Index { table, radius_m }))
 }
 
+/// A haze moved to the particle size its index was retrieved for, holding
+/// its mass per area: the optical depth at `at_nm` scales as Q / r (a
+/// layer of spheres of one density, tau = 3 Q M / (4 rho r)), with Q each
+/// size's extinction efficiency from `sse.light.particle_albedo`. Returns
+/// the optics at the new size and the new optical depth; an index with no
+/// retrieved size, or a haze already at it, comes back as given.
+pub fn at_retrieved_size(
+    optics: Optics,
+    optical_depth: f64,
+    at_nm: f64,
+) -> Result<(Optics, f64), String> {
+    let Optics::Index { table, radius_m } = optics else {
+        return Ok((optics, optical_depth));
+    };
+    let Some(r_um) = table.retrieved_radius_um.filter(|r| *r > 0.0) else {
+        return Ok((Optics::Index { table, radius_m }, optical_depth));
+    };
+    let to_m = r_um * 1e-6;
+    if radius_m <= 0.0 || to_m == radius_m {
+        return Ok((Optics::Index { table, radius_m }, optical_depth));
+    }
+    let (n, k, _) = table.at(at_nm);
+    let q = |r: f64| -> Result<f64, String> {
+        Ok(run("sse.light.particle_albedo", &[r, at_nm * 1e-9, n, k])?[0])
+    };
+    let (q_from, q_to) = (q(radius_m)?, q(to_m)?);
+    if q_from <= 0.0 {
+        return Err("a haze's particles have no extinction where its depth is given".into());
+    }
+    let tau = optical_depth * (q_to / q_from) * (radius_m / to_m);
+    Ok((
+        Optics::Index {
+            table,
+            radius_m: to_m,
+        },
+        tau,
+    ))
+}
+
 /// A condensate's optics from the sheet: its measured index for solids
 /// (`refractive_index`, the haze table shape) when there is one, else its
 /// `condensed_colour_rgb`. None: the sheet has neither.
