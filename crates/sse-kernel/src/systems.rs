@@ -1392,10 +1392,18 @@ pub(crate) fn read_neutron_star(
     z: Option<f64>,
     ages_myr: Vec<f64>,
     address: String,
+    glitches: Option<serde_json::Value>,
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
     use sse_time::neutron_star::*;
+    let glitches: Option<GlitchWindowIn> = match glitches {
+        Some(g) => Some(
+            serde_json::from_value(g)
+                .map_err(|e| err("bad_neutron_star", format!("glitches: {e}")))?,
+        ),
+        None => None,
+    };
     let time = time.ok_or_else(|| {
         err(
             "no_time_settings",
@@ -1407,6 +1415,7 @@ pub(crate) fn read_neutron_star(
         z: z.unwrap_or(crate::adopt::DEFAULT_Z),
         ages_myr,
         address,
+        glitches,
     };
     let seed = sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4"));
     let r = read(&input, &seed, &time.neutron_star).map_err(|e| err("bad_neutron_star", e))?;
