@@ -279,6 +279,13 @@
         "note": "C = I/(M R^2)",
         "check": "unverified"
        },
+       "early.giant_impact_share": {
+        "v": 0.1,
+        "unit": "1",
+        "src": "marchi2023",
+        "note": "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025",
+        "check": "unverified"
+       },
        "orbit.motion": {
         "v": "vsop87a.ven",
         "unit": "model",
@@ -426,6 +433,13 @@
         "unit": "1",
         "src": "yoder1995",
         "note": "C = I/(M R^2)",
+        "check": "unverified"
+       },
+       "early.giant_impact_share": {
+        "v": 0.11,
+        "unit": "1",
+        "src": "canup-asphaug2001",
+        "note": "the Moon-forming impact",
         "check": "unverified"
        },
        "orbit.motion": {
@@ -649,6 +663,13 @@
         "unit": "1",
         "src": "konopliv2011",
         "note": "C = I/(M R^2)",
+        "check": "unverified"
+       },
+       "interior.core_light_fraction": {
+        "v": 0.21,
+        "unit": "1",
+        "src": "irving2023",
+        "note": "a median 20 to 22 wt% S, O, C and H from the core's seismic density and speed",
         "check": "unverified"
        },
        "orbit.motion": {
@@ -2510,6 +2531,18 @@
       "url": "https://ui.adsabs.harvard.edu/abs/1988A&A...202..309B"
      },
      {
+      "id": "bussmann2025",
+      "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus",
+      "status": "unverified",
+      "doi": "10.1051/0004-6361/202555802"
+     },
+     {
+      "id": "canup-asphaug2001",
+      "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)",
+      "status": "unverified",
+      "doi": "10.1038/35089010"
+     },
+     {
       "id": "chapront-francou2003",
       "text": "Chapront, J. and Francou, G. 2003, A&A 404, 735: The lunar theory ELP revisited. Introduction of new planetary perturbations (ELP/MPP02)",
       "status": "verified",
@@ -2570,6 +2603,12 @@
       "url": "https://iers-conventions.obspm.fr/"
      },
      {
+      "id": "irving2023",
+      "text": "Irving, J. C. E. et al. 2023, PNAS 120, e2217090120: First observations of core-transiting seismic phases on Mars (core radius 1,780 to 1,810 km, density 6.2 to 6.3 g/cm3, a median 20 to 22 wt% light elements)",
+      "status": "unverified",
+      "doi": "10.1073/pnas.2217090120"
+     },
+     {
       "id": "kaib-volk2022",
       "text": "Kaib, N. A. and Volk, K. 2022, Dynamical population of comet reservoirs, arXiv:2206.00010 (the Galactic tide sets the Oort cloud's outer limit near 1 to 2 × 10^5 au)",
       "status": "verified",
@@ -2592,6 +2631,12 @@
       "text": "Li, J.-Y. et al. 2016, ApJL 817, L22: surface albedo and spectral variability of Ceres (0.034 ± 0.001 for the Ceres average, Dawn FC clear filter)",
       "status": "verified",
       "doi": "10.3847/2041-8205/817/2/L22"
+     },
+     {
+      "id": "marchi2023",
+      "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions",
+      "status": "unverified",
+      "doi": "10.1038/s41550-023-02037-2"
      },
      {
       "id": "margot2012",

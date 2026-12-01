@@ -16074,6 +16074,23 @@
        "src": "morschhauser2011",
        "check": "unverified",
        "note": "at 20% melt taken"
+      },
+      "solidus_rise_depleted_at": {
+       "v": 0.2,
+       "unit": "1",
+       "src": "morschhauser2011",
+       "check": "unverified",
+       "note": "share of the mantle taken as melt at which the solidus has risen by solidus_rise_depleted (linear)"
+      },
+      "solidus_water_drop": {
+       "fit": "dT = a X^b, dT in K, X water in the melt in wt%",
+       "coeffs": [
+        43.0,
+        0.75
+       ],
+       "src": "katz2003",
+       "check": "unverified",
+       "note": "hydrous peridotite melting"
       }
      },
      "rigidity": {
@@ -16103,12 +16120,26 @@
        "src": "hirth-kohlstedt2003",
        "check": "unverified"
       },
-      "dry_factor": {
-       "v": 100.0,
+      "water_exponent": {
+       "v": 1.2,
        "unit": "1",
        "src": "hirth-kohlstedt2003",
        "check": "unverified",
-       "note": "dry over wet; water weakens olivine 10 to 100 times"
+       "note": "r: about 1 for diffusion creep, 1.2 for dislocation creep"
+      },
+      "water_ref": {
+       "v": 0.000125,
+       "unit": "1",
+       "src": "hirth-kohlstedt1996",
+       "check": "unverified",
+       "note": "mass fraction of water in the mantle viscosity_ref was calibrated on (Earth's upper mantle, 50 to 200 ppm)"
+      },
+      "water_floor": {
+       "v": 1e-05,
+       "unit": "1",
+       "src": "hirth-kohlstedt1996",
+       "check": "unverified",
+       "note": "mass fraction below which rock creeps as dry (nominally anhydrous minerals keep about 10 ppm)"
       },
       "melt_weakening": {
        "v": 26.0,
@@ -18810,6 +18841,36 @@
       "src": "giordano2008",
       "check": "unverified",
       "note": "10 to 100 Pa s"
+     },
+     "regassing": {
+      "hydrated_thickness": {
+       "v": 3000.0,
+       "unit": "m",
+       "src": "cowan-abbot2014",
+       "check": "unverified",
+       "note": "depth cracks let seawater into the crust"
+      },
+      "hydrated_water": {
+       "v": 0.05,
+       "unit": "1",
+       "src": "cowan-abbot2014",
+       "check": "unverified",
+       "note": "mass fraction of water in hydrated crust"
+      },
+      "efficiency": {
+       "v": 0.1,
+       "unit": "1",
+       "src": "cerpa2022",
+       "check": "unverified",
+       "note": "share of the slab's water that survives dehydration into the deep mantle: 10 to 20 per cent (Cerpa et al. 2022); about 9 per cent averaged over time (van Keken et al. 2011)"
+      },
+      "ridge_per_circumference": {
+       "v": 1.5,
+       "unit": "1",
+       "src": "cowan-abbot2014",
+       "check": "unverified",
+       "note": "spreading ridge length over the world's circumference (Earth's about 65,000 km)"
+      }
      }
     },
     {
@@ -20221,6 +20282,12 @@
      "doi": "10.1063/1.1859286"
     },
     {
+     "id": "cerpa2022",
+     "text": "Cerpa, N. G., Arcay, D. and Padron-Navarta, J. A. 2022, Nature Geoscience: sea-level stability over geological time owing to limited deep subduction of hydrated mantle (10 to 20 per cent of subducted water reaches the deep mantle)",
+     "status": "unverified",
+     "doi": "10.1038/s41561-022-00924-3"
+    },
+    {
      "id": "cezairliyan1977",
      "text": "Cezairliyan, A., McClure, J. L. and Taylor, R. 1977, J. Res. Natl. Bur. Stand. 81A, 251: thermophysical measurements on 90Ti-6Al-4V alloy above 1450 K; melting point 1943 K; cp = 1.3833 - 9.943e-4 T + 3.745e-7 T^2 J/g K over 1450-1900 K",
      "status": "unverified",
@@ -20299,6 +20366,12 @@
      "text": "Costa, A., Caricchi, L. and Bagdassarov, N. 2009, Geochemistry, Geophysics, Geosystems 10, Q03010: a model for the rheology of particle-bearing suspensions and partially molten rocks (rheological lock-up)",
      "status": "unverified",
      "doi": "10.1029/2008GC002138"
+    },
+    {
+     "id": "cowan-abbot2014",
+     "text": "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27: water cycling between ocean and mantle, super-Earths need not be waterworlds (regassing by hydrated oceanic crust at spreading ridges)",
+     "status": "unverified",
+     "doi": "10.1088/0004-637X/781/1/27"
     },
     {
      "id": "crc-handbook",

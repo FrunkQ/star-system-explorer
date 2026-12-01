@@ -1,0 +1,1 @@
+{"key": "dziewonski1981", "citation": "Dziewonski and Anderson 1981", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/core.rs"], "claims": ["/// Dziewonski and Anderson 1981). A mantle lighter on average than its rock"], "tier": 3}

@@ -358,7 +358,20 @@ INTERIOR_SOURCES = [
     {"id": "konopliv1998", "text": "Konopliv, A. S. et al. 1998, Science 281, 1476: improved gravity field of the Moon from Lunar Prospector (C/MR^2 = 0.3932 +/- 0.0002)", "status": "unverified", "doi": "10.1126/science.281.5382.1476"},
     {"id": "staehler2021", "text": "Staehler, S. C. et al. 2021, Science 373, 443: seismic detection of the martian core (radius 1830 +/- 40 km)", "status": "unverified", "doi": "10.1126/science.abi7730"},
     {"id": "konopliv2011", "text": "Konopliv, A. S. et al. 2011, Icarus 211, 401: Mars high resolution gravity fields from MRO, Mars seasonal gravity and other dynamical parameters (C/MR^2 = 0.3644 +/- 0.0005)", "status": "unverified", "doi": "10.1016/j.icarus.2010.10.004"},
+    {"id": "irving2023", "text": "Irving, J. C. E. et al. 2023, PNAS 120, e2217090120: First observations of core-transiting seismic phases on Mars (core radius 1,780 to 1,810 km, density 6.2 to 6.3 g/cm3, a median 20 to 22 wt% light elements)", "status": "unverified", "doi": "10.1073/pnas.2217090120"},
+    {"id": "canup-asphaug2001", "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)", "status": "unverified", "doi": "10.1038/35089010"},
+    {"id": "marchi2023", "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions", "status": "unverified", "doi": "10.1038/s41550-023-02037-2"},
+    {"id": "bussmann2025", "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus", "status": "unverified", "doi": "10.1051/0004-6361/202555802"},
 ]
+
+# The largest share of the world's mass one merger brought (HF7.2): from 0.1 a giant impact melted the whole mantle
+# and the core started hotter (block sse.core.start_temperature). Earth's is the Moon-forming impact; Venus's is a
+# modelled history after Marchi et al. 2023 and Bussmann et al. 2025 (Alex, 1 Dec 2026), not a measurement.
+# Light elements in the core, mass fraction (HF7.2): measured where seismology has seen the core. Without it the
+# thermal history takes 0.1, which makes Mars's core 8.5 g/cm3 and 1,630 km across against a measured 6.2 and 1,800.
+CORE_LIGHT = {"mars": (0.21, "irving2023", "a median 20 to 22 wt% S, O, C and H from the core's seismic density and speed")}
+GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
+                "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
 
 # Measured motion (RW17, real-catalogues design 6A.2): the published series each body follows inside its span, as
@@ -406,6 +419,12 @@ def interior_facts(pid):
     if core is not None:
         out["interior.core_mass_fraction"] = val(core[0], "1", core[1], note=core[2], check="unverified")
     out["body.moment_of_inertia_factor"] = val(moi[0], "1", moi[1], note="C = I/(M R^2)", check="unverified")
+    if pid in CORE_LIGHT:
+        c = CORE_LIGHT[pid]
+        out["interior.core_light_fraction"] = val(c[0], "1", c[1], note=c[2], check="unverified")
+    if pid in GIANT_IMPACT:
+        g = GIANT_IMPACT[pid]
+        out["early.giant_impact_share"] = val(g[0], "1", g[1], note=g[2], check="unverified")
     return out
 
 

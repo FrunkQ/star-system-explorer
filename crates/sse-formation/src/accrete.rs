@@ -928,6 +928,7 @@ pub fn protoplanets(
                 formed_myr: (b.ledger.last_iteration().max(1) - 1) as f64 * step_myr,
                 by_group: by,
                 gas,
+                giant_share: 0.0,
             }
         })
         .collect()

@@ -1901,6 +1901,20 @@
         "range": null
       },
       {
+        "description": "pressure on lava at the surface, air and any sea",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.surface_pressure_total",
+        "range": null
+      },
+      {
         "description": "temperature of an atmospheric layer",
         "dim": [
           0,
@@ -2741,6 +2755,62 @@
         "range": null
       },
       {
+        "description": "the core's mean density",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "core.density",
+        "range": null
+      },
+      {
+        "description": "the core alloy's heat capacity",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "core.heat_capacity",
+        "range": null
+      },
+      {
+        "description": "the core's temperature at its top when the thermal history starts",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "core.start_temperature",
+        "range": null
+      },
+      {
+        "description": "the core alloy's thermal expansion",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "core.thermal_expansion",
+        "range": null
+      },
+      {
         "description": "mass of rubble reaching a white dwarf each second",
         "dim": [
           0,
@@ -2878,6 +2948,20 @@
           0
         ],
         "id": "early.desiccated",
+        "range": null
+      },
+      {
+        "description": "the largest share of a world's mass that one merger brought: a giant impact melts the mantle and heats the core",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.giant_impact_share",
         "range": null
       },
       {
@@ -4631,6 +4715,20 @@
         "range": null
       },
       {
+        "description": "speed of the plates",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.plate_speed",
+        "range": null
+      },
+      {
         "description": "heat the mantle gains beyond what it loses (only a gain melts rock)",
         "dim": [
           2,
@@ -4754,6 +4852,34 @@
           0
         ],
         "id": "interior.andrade_exponent",
+        "range": null
+      },
+      {
+        "description": "the core-mantle boundary layer's viscosity over the upper mantle's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.boundary_stiffness",
+        "range": null
+      },
+      {
+        "description": "pressure at the top of the core",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.cmb_pressure",
         "range": null
       },
       {
@@ -5040,6 +5166,20 @@
         "range": null
       },
       {
+        "description": "the mantle adiabat's temperature at the core's top",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "interior.lower_mantle_temperature",
+        "range": null
+      },
+      {
         "description": "time an unstirred field takes to leak out of a conducting layer",
         "dim": [
           0,
@@ -5121,6 +5261,20 @@
           0
         ],
         "id": "interior.mantle_water",
+        "range": null
+      },
+      {
+        "description": "water in the mantle, mass fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.mantle_water_share",
         "range": null
       },
       {
@@ -6244,6 +6398,20 @@
         "range": null
       },
       {
+        "description": "density of the crust",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.crust_density",
+        "range": null
+      },
+      {
         "description": "density of the melt",
         "dim": [
           -3,
@@ -6314,6 +6482,20 @@
         "range": null
       },
       {
+        "description": "pressure where intrusions freeze",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.freezing_pressure",
+        "range": null
+      },
+      {
         "description": "size of the rock's grains",
         "dim": [
           1,
@@ -6342,6 +6524,34 @@
         "range": null
       },
       {
+        "description": "depth seawater reaches into the crust",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.hydrated_thickness",
+        "range": null
+      },
+      {
+        "description": "water in hydrated crust, mass fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.hydrated_water",
+        "range": null
+      },
+      {
         "description": "melt frozen inside the lid, volume per second",
         "dim": [
           3,
@@ -6367,6 +6577,90 @@
           0
         ],
         "id": "melt.kept_factor",
+        "range": null
+      },
+      {
+        "description": "the deep rock liquidus fit's exponent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_deep_c",
+        "range": null
+      },
+      {
+        "description": "the deep rock liquidus fit's pressure scale",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_deep_p0",
+        "range": null
+      },
+      {
+        "description": "the deep rock liquidus fit's temperature",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_deep_t0",
+        "range": null
+      },
+      {
+        "description": "the liquidus's rise per unit pressure (K per Pa)",
+        "dim": [
+          1,
+          -1,
+          2,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_slope_term",
+        "range": null
+      },
+      {
+        "description": "the liquidus's term in pressure squared (K per Pa²)",
+        "dim": [
+          2,
+          -2,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_square_term",
+        "range": null
+      },
+      {
+        "description": "the liquidus at no pressure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_surface_term",
         "range": null
       },
       {
@@ -6454,6 +6748,34 @@
         "range": null
       },
       {
+        "description": "share of a sinking slab's water that survives into the deep mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.regassing_efficiency",
+        "range": null
+      },
+      {
+        "description": "ocean water carried into the mantle per second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.regassing_rate",
+        "range": null
+      },
+      {
         "description": "share of the rock that is melt waiting to leave",
         "dim": [
           0,
@@ -6465,6 +6787,76 @@
           0
         ],
         "id": "melt.retained_share",
+        "range": null
+      },
+      {
+        "description": "spreading ridge length over the world's circumference",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.ridge_per_circumference",
+        "range": null
+      },
+      {
+        "description": "how far melting has raised the solidus of the rock left behind (depletion)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_rise",
+        "range": null
+      },
+      {
+        "description": "the solidus's rise per unit pressure (K per Pa)",
+        "dim": [
+          1,
+          -1,
+          2,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_slope_term",
+        "range": null
+      },
+      {
+        "description": "the solidus's term in pressure squared (K per Pa²)",
+        "dim": [
+          2,
+          -2,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_square_term",
+        "range": null
+      },
+      {
+        "description": "the solidus at no pressure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_surface_term",
         "range": null
       },
       {
@@ -6496,6 +6888,62 @@
         "range": null
       },
       {
+        "description": "water in the melt, mass fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_concentration",
+        "range": null
+      },
+      {
+        "description": "the rock's viscosity over its viscosity at the reference water",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_creep_factor",
+        "range": null
+      },
+      {
+        "description": "how strongly water speeds creep (the power of the water content)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_exponent",
+        "range": null
+      },
+      {
+        "description": "water content below which rock creeps as dry",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_floor",
+        "range": null
+      },
+      {
         "description": "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)",
         "dim": [
           0,
@@ -6507,6 +6955,34 @@
           0
         ],
         "id": "melt.water_kept_share",
+        "range": null
+      },
+      {
+        "description": "water the melt took from the mantle in a step, mass fraction of the mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_lost",
+        "range": null
+      },
+      {
+        "description": "water content the reference viscosity is quoted at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_ref",
         "range": null
       },
       {
@@ -6552,6 +7028,20 @@
         "range": null
       },
       {
+        "description": "of the water lost, the part bound in the crust, mass fraction of the mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_to_crust",
+        "range": null
+      },
+      {
         "description": "how strongly melt weakens the rock's flow",
         "dim": [
           0,
@@ -6566,6 +7056,20 @@
         "range": null
       },
       {
+        "description": "depth of the melting zone's base below the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_base_depth",
+        "range": null
+      },
+      {
         "description": "mean molten share across the melting zone",
         "dim": [
           0,
@@ -6577,6 +7081,20 @@
           0
         ],
         "id": "melt.zone_mean_fraction",
+        "range": null
+      },
+      {
+        "description": "thickness of the melting zone: every depth where the rock is partly molten",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_thickness",
         "range": null
       },
       {
