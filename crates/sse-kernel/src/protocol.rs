@@ -2294,6 +2294,17 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
+        /// The course list's dials and window (as `plan_route`), so each
+        /// place is worded from the course the list recommends.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
+        )]
+        dials: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        window_days: Option<f64>,
     },
     /// TV10: planned legs (flight-log pieces whose course is a voyage leg,
     /// as `plan_voyage` gives them) solved and written to the construct's

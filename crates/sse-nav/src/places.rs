@@ -247,16 +247,28 @@ fn no(words: String) -> PlaceVerdict {
     }
 }
 
-/// The places of `body` for `ship` from `from` at `t0_s`.
+/// What the picker is asked beside the ship and the world: the constructs
+/// and sites the seat knows of, the moment, and the course list's own dials
+/// and window, so each place is worded from the course the list recommends.
+#[derive(Clone, Debug, Default)]
+pub struct PlaceAsk<'a> {
+    pub known: &'a [Known],
+    pub t0_s: f64,
+    pub dials: Dials,
+    /// Days the trip may wait for its window (default `computer.places.window_days`).
+    pub window_days: Option<f64>,
+}
+
+/// The places of `body` for `ship` from `from`.
 pub fn places_for(
     s: &NavSettings,
     sys: &NavSystem,
     ship: &Ship,
     from: &str,
     body: &str,
-    known: &[Known],
-    t0_s: f64,
+    ask: &PlaceAsk,
 ) -> Result<Places, String> {
+    let (known, t0_s) = (ask.known, ask.t0_s);
     let b: &NavBody = sys
         .body(body)
         .ok_or_else(|| format!("{body} is not a body NAV knows in {}", sys.name))?;
@@ -277,12 +289,12 @@ pub fn places_for(
                 from: Endpoint::Body(from.into()),
                 to: Some(Endpoint::Body(b.address.clone())),
                 depart_s: Some(t0_s),
-                window_days: s.computer.places.window_days,
+                window_days: ask.window_days.unwrap_or(s.computer.places.window_days),
                 prefer: Prefer::default(),
                 rescue: None,
                 flybys: false,
             };
-            chart_aims(s, sys, &req, &aims, &Dials::default()).ok()
+            chart_aims(s, sys, &req, &aims, &ask.dials).ok()
         })
         .flatten();
     let trip = |aim: Aim| -> Option<Trip> {

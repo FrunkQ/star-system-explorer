@@ -2,7 +2,7 @@
 //! with the verdict of `can_fly` and the reason in words.
 
 use crate::canfly::Aim;
-use crate::places::{places_for, Known, Place, Places};
+use crate::places::{places_for, Known, Place, PlaceAsk, Places};
 use crate::scenario::{settings, sol};
 use crate::Ship;
 
@@ -12,7 +12,12 @@ fn torch() -> Ship {
 
 fn at(body: &str, from: &str, ship: &Ship, known: &[Known]) -> Places {
     let (s, sys) = (settings(), sol());
-    places_for(&s, &sys, ship, from, body, known, sys.t0_s).unwrap()
+    let ask = PlaceAsk {
+        known,
+        t0_s: sys.t0_s,
+        ..Default::default()
+    };
+    places_for(&s, &sys, ship, from, body, &ask).unwrap()
 }
 
 fn kind<'a>(p: &'a Places, k: &str) -> &'a Place {
@@ -178,4 +183,45 @@ fn the_place_list_names_the_course_the_computer_recommends() {
         span_words(r.time_s),
         r.real_name
     );
+}
+
+#[test]
+fn the_place_list_follows_the_dials_the_course_list_is_given() {
+    use crate::computer::{chart, Dials};
+    use crate::{Endpoint, RouteRequest};
+    let (s, sys) = (settings(), sol());
+    let ship = torch();
+    let dials = Dials {
+        fuel_share: Some(0.5),
+        risk: Some("some".into()),
+        ..Default::default()
+    };
+    let ask = PlaceAsk {
+        known: &[],
+        t0_s: sys.t0_s,
+        dials: dials.clone(),
+        window_days: None,
+    };
+    let p = places_for(&s, &sys, &ship, "Earth", "Mars", &ask).unwrap();
+    let req = RouteRequest {
+        ship: ship.clone(),
+        from: Endpoint::Body("Earth".into()),
+        to: Some(Endpoint::Body("Mars".into())),
+        depart_s: Some(sys.t0_s),
+        window_days: 365.0,
+        prefer: Default::default(),
+        rescue: None,
+        flybys: false,
+    };
+    let o = chart(&s, &sys, &req, Aim::Hold, &dials).unwrap().1;
+    let r = &o.courses[o.recommended.expect("a course")];
+    let words = &kind(&p, "low_orbit").verdict.words;
+    assert!(
+        words.contains(&r.real_name),
+        "{words} against {}",
+        r.real_name
+    );
+    // With no dials the torch's direct burn is named instead.
+    let plain = at("Mars", "Earth", &ship, &[]);
+    assert_ne!(&kind(&plain, "low_orbit").verdict.words, words);
 }
