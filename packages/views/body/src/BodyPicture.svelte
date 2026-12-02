@@ -11,7 +11,7 @@
   import type { Globe, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
   import { LIBRARY, loadAurora, mountGlobe, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
-  import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
@@ -30,6 +30,8 @@
     busy = false;
     const g = ++gen;
     // Only a new world restarts the wait: the card's kind and tab are read, not followed.
+    // Ground in hand but no air yet: lay the air on. Untracked, or this effect would follow the `got` build() sets.
+    if (kept && !airRead(ctx, scene.system, address)) untrack(() => void build());
     if (kept || untrack(() => kind === "star" || show === "disc" || show === "x-ray")) return;
     const t = setTimeout(() => {
       if (g === gen && !got && !busy) void build();
@@ -39,6 +41,11 @@
   async function build() {
     const g = gen;
     busy = true;
+    // Ground first, so the globe draws at once; the air is laid on when it is read.
+    if (!got)
+      void loadGround(ctx, scene.system, address).then((v) => {
+        if (g === gen && !got && typeof v !== "string") got = v;
+      });
     const v = await loadSurface(ctx, scene.system, address);
     if (g !== gen) return;
     busy = false;
@@ -112,6 +119,11 @@
       r.dispose();
       run = null;
     };
+  });
+  // The globe mounts on the ground alone (surface.ts loadGround); the air is laid on once it is read.
+  $effect(() => {
+    const air = got?.air ?? null;
+    untrack(() => run)?.update({ air });
   });
   $effect(() => {
     const d = decks;

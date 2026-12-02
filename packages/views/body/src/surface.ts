@@ -18,12 +18,48 @@ const keyOf = (session: Pick<ViewContext["session"], "universe">, system: string
   return `${n}|${system}|${address}`;
 };
 
-/** The surface already built for this body on this session's kernel, if any (no work). */
+/** The surface already built for this body on this session's kernel, if any (no work): with its air once read, else its ground alone. */
 export function surfaceKept(ctx: Pick<ViewContext, "session">, system: string, address: string): Surface | undefined {
-  return cache.get(keyOf(ctx.session, system, address));
+  const key = keyOf(ctx.session, system, address);
+  return cache.get(key) ?? groundKept.get(key);
 }
 
-/** The surface of one body: from the cache, else built once (concurrent asks share the build). A string is the kernel's refusal. */
+/** True once this body's air has been read (its kept surface is final); false while only its ground is in hand. */
+export function airRead(ctx: Pick<ViewContext, "session">, system: string, address: string): boolean {
+  return cache.has(keyOf(ctx.session, system, address));
+}
+
+const groundKept = new Map<string, Surface>();
+const groundPending = new Map<string, Promise<Surface | string>>();
+
+/**
+ * A body's ground alone, as soon as its tiles are read (`air` null): the globe draws from this at once, and its air
+ * is laid on when `loadSurface` has read it. On the walk test's Body screen the air's optics queued behind 57 other
+ * kernel reads, so a globe that waited for its air waited 8 s (CI: past 30 s) with its own tiles in hand.
+ */
+export function loadGround(ctx: ViewContext, system: string, address: string): Promise<Surface | string> {
+  const key = keyOf(ctx.session, system, address);
+  const hit = cache.get(key) ?? groundKept.get(key);
+  if (hit) return Promise.resolve(hit);
+  const on = groundPending.get(key);
+  if (on) return on;
+  const p = (async (): Promise<Surface | string> => {
+    const r = await ctx.session.surfaceTiles(system, address);
+    if (!r.ok) return r.message;
+    const kind = (r as { kind?: unknown }).kind;
+    // Bare ground in its measured colour where the kernel weathers it (renderer ground-optics.ts, VP3 part 5), then
+    // stained by what the kernel says coats it (TRUE4, stain-look.ts), as System True draws it.
+    const record = (r as { record?: unknown }).record;
+    const tiles = stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session)), await readStains(ctx.session, record));
+    const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: null, ...(typeof kind === "string" ? { kind } : {}) };
+    groundKept.set(key, v);
+    return v;
+  })().finally(() => groundPending.delete(key));
+  groundPending.set(key, p);
+  return p;
+}
+
+/** The surface of one body with its air: from the cache, else built once on its ground (concurrent asks share the build). A string is the kernel's refusal. */
 export function loadSurface(ctx: ViewContext, system: string, address: string): Promise<Surface | string> {
   const key = keyOf(ctx.session, system, address);
   const hit = cache.get(key);
@@ -31,8 +67,8 @@ export function loadSurface(ctx: ViewContext, system: string, address: string): 
   const on = pending.get(key);
   if (on) return on;
   const p = (async (): Promise<Surface | string> => {
-    const r = await ctx.session.surfaceTiles(system, address);
-    if (!r.ok) return r.message;
+    const ground = await loadGround(ctx, system, address);
+    if (typeof ground === "string") return ground;
     // The air the atmosphere pass draws: the kernel's surface pressure, temperature, gravity and gas mix.
     const rs = await ctx.session.resolvedSystem(system);
     const surf = rs.ok ? (rs.result.surfaces.find((x) => x.address === address) as Parameters<typeof airFactsOf>[1]) : undefined;
@@ -43,13 +79,9 @@ export function loadSurface(ctx: ViewContext, system: string, address: string): 
       const ao = await ctx.session.readAirOptics([req.air]);
       facts.optics = ao.ok && ao.airs[0] ? airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req) : null;
     }
-    const kind = (r as { kind?: unknown }).kind;
-    // Bare ground in its measured colour where the kernel weathers it (renderer ground-optics.ts, VP3 part 5), then
-    // stained by what the kernel says coats it (TRUE4, stain-look.ts), as System True draws it.
-    const record = (r as { record?: unknown }).record;
-    const tiles = stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session)), await readStains(ctx.session, record));
-    const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: facts, ...(typeof kind === "string" ? { kind } : {}) };
+    const v: Surface = { ...ground, air: facts };
     cache.set(key, v);
+    groundKept.delete(key);
     return v;
   })().finally(() => pending.delete(key));
   pending.set(key, p);
