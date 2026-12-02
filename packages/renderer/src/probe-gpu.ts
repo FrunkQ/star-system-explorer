@@ -7,6 +7,7 @@
 import { BufferGeometry, DataTexture, Mesh, OrthographicCamera, PerspectiveCamera, PlaneGeometry, RGBAFormat, RenderTarget, Scene, SphereGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { Fn, Loop, dot, float, max, normalView, sin, texture, uv, vec2, vec3, vec4 } from "three/tsl";
+import { inTime } from "./gpu-time.ts";
 import { factorsFrom, PROBE_SIDE, probeKey, type Capabilities, type ProbeResult, type ProbeScene } from "./probe.ts";
 
 type Nav = Navigator & { gpu?: { requestAdapter(): Promise<GpuAdapterLike | null> }; deviceMemory?: number; connection?: { saveData?: boolean } };
@@ -24,7 +25,8 @@ export async function readCapabilities(): Promise<Capabilities> {
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const base = { memory_gb: typeof nav.deviceMemory === "number" ? nav.deviceMemory : null, screen_px: screenPx, pixel_ratio: ratio, reduced_motion: reduced, save_data: !!nav.connection?.saveData };
   try {
-    const a = await nav.gpu?.requestAdapter();
+    // Bounded (device.ts GPU_START_MS): an adapter request that never answers reads as no WebGPU.
+    const a = nav.gpu ? await inTime(nav.gpu.requestAdapter()) : null;
     if (a) {
       const i = a.info ?? {};
       const adapter = [i.vendor, i.architecture, i.device, i.description].filter(Boolean).join(" ");
