@@ -8,5 +8,5 @@ Only the owner thread edits this file. One row per package, updated in the same 
 |---|---|---|
 | KR0 the probe in the PF readout | already there: the PF readout records each kernel op's own time and reply size (`ui-contract/src/perf.ts`) | none |
 | KR1 quick wins | the session keeps plain system reads per state, so Play and the clock no longer re-read the whole system; the phone photograph reuses the live view's surface and sizes the still to the device's measured speed. Done in this package. Still to do from the plan's list: batch weather, Play asks positions only, detail by screen size | packages/KR1.md |
-| KR2 the kept-results store (design) | thread "Design the kept-results store" | none yet |
+| KR2 the kept-results store (design) | a finished design, not built yet: Alex 2 Dec, speed tuning waits until the physics and render are fuller, low-hanging fruit first. Design file: `handover/design/SSE4-kept-results-design.md` (lands with the first code that uses it) | none yet |
 | KR3 to KR7 | not started; see the plan | none |

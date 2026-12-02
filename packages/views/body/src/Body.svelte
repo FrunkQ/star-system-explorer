@@ -537,9 +537,21 @@
   const stamp = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
   async function takePhoto() {
     const s = subject;
-    if (!s || !has || shooting) return;
-    shooting = "Starting…";
+    if (!s || shooting) return;
     shotNote = null;
+    // Pressed before the world's ground has arrived (a first visit on a slow device): wait for it rather than drop
+    // the press, which left the button looking ready and nothing happening.
+    if (!has) {
+      shooting = "Waiting for the ground…";
+      const until = performance.now() + 60_000;
+      while (!has && subject === s && performance.now() < until) await new Promise((r) => setTimeout(r, 100));
+      if (!has || subject !== s) {
+        shooting = null;
+        shotNote = subject === s ? "No postcard: the world's ground did not arrive in a minute. Try again in a moment." : null;
+        return;
+      }
+    }
+    shooting = "Starting…";
     try {
       const o = runOpts;
       const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
