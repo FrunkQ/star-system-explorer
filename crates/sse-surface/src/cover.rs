@@ -626,14 +626,22 @@ pub struct Layers {
     /// of each season, per band of the climate, m.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub frost_m: Vec<Vec<f64>>,
-    /// PQ15: depth of lying snow or frost that hides the ground, m.
+    /// PQ15c: the share of ground lying snow or frost hides (block
+    /// `sse.surface.snow_cover_fraction`), read off the block at even depths
+    /// from 0 to `cover_top_m` (the depth past which it hides all but a
+    /// thousandth), so a sample interpolates the block's own curve.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cover_share: Vec<f64>,
     #[serde(default)]
-    pub cover_depth_m: f64,
+    pub cover_top_m: f64,
     /// PQ15: the phase of the year the ground is drawn at (0 = northern
     /// spring), set per request from the date; the annual mean when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub year_phase: Option<f64>,
 }
+
+/// Depths at which a world reads its snow cover share off the block (PQ15c).
+const COVER_STEPS: usize = 256;
 
 fn from_lat_lon(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
     let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
@@ -936,6 +944,21 @@ pub fn layers(
         }
     }
     let max_relief_m = s.impacts.volcanism.shield_height_m * (sse_core::sheet::G0 / g);
+    // PQ15c: the share of ground hidden by lying snow or frost, read off its
+    // block once per world at even depths up to where it hides all but a
+    // thousandth (found by doubling), for samples to interpolate.
+    let share = |d: f64| {
+        sse_physics::run("sse.surface.snow_cover_fraction", &[d])
+            .map(|o| o[0])
+            .unwrap_or(0.0)
+    };
+    let mut cover_top_m = 1e-4;
+    while share(cover_top_m) < 0.999 && cover_top_m < 1e3 {
+        cover_top_m *= 2.0;
+    }
+    let cover_share: Vec<f64> = (0..=COVER_STEPS)
+        .map(|k| share(cover_top_m * k as f64 / COVER_STEPS as f64))
+        .collect();
     let mut ly = Layers {
         address: env.address.to_string(),
         epoch_myr: epoch,
@@ -968,7 +991,8 @@ pub fn layers(
         air_land,
         snow,
         frost_m,
-        cover_depth_m: s.climate.water.cover_depth_m,
+        cover_share,
+        cover_top_m,
         year_phase: None,
     };
     // Built layer by rule.
@@ -1330,6 +1354,9 @@ pub(crate) struct TileLayer {
 /// One sample's S7 values.
 pub(crate) struct SampleLayer {
     pub cover: u8,
+    /// PQ15c: share of the ground hidden by lying snow or frost, 0 to 255
+    /// (0 where none lies or none is worked out).
+    pub snow: u8,
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
@@ -1404,6 +1431,19 @@ impl Layers {
 
     /// PQ15: depth of the air's frost (W8) at a latitude (radians) on the
     /// drawn date, m: between the ends of the seasons either side.
+    /// PQ15c: the share of ground hidden by snow or frost `depth_m` deep (block
+    /// `sse.surface.snow_cover_fraction`, read at even depths).
+    pub fn cover_share_at(&self, depth_m: f64) -> f64 {
+        let n = self.cover_share.len();
+        if n < 2 || depth_m <= 0.0 {
+            return 0.0;
+        }
+        let x = (depth_m / self.cover_top_m * (n - 1) as f64).min((n - 1) as f64);
+        let i = (x as usize).min(n - 2);
+        let a = x - i as f64;
+        self.cover_share[i] + (self.cover_share[i + 1] - self.cover_share[i]) * a
+    }
+
     pub fn frost_depth_at(&self, lat: f64) -> f64 {
         let (Some(p), false) = (self.year_phase, self.frost_m.is_empty()) else {
             return 0.0;
@@ -1500,6 +1540,7 @@ impl Layers {
         rk: f64,
     ) -> SampleLayer {
         let mut cov = cover;
+        let mut snow = 0.0f64;
         let wet = self.wetness(v);
         let lat = m::asin(v[2].clamp(-1.0, 1.0));
         if self.solid && MATERIALS[material as usize] != "ice" && self.climate.water {
@@ -1516,8 +1557,11 @@ impl Layers {
                     let white = if water && self.snow.is_some() && self.year_phase.is_some() {
                         // At a date, land is white where snow lies on it: the
                         // season's snow and melt carried round the year, so a
-                        // glacier is snow that outlasts the summer.
-                        self.snow_depth_at(v, h, land, wet) >= self.cover_depth_m
+                        // glacier is snow that outlasts the summer. It hides
+                        // the ground by its depth (PQ15c), white past half.
+                        let f = self.cover_share_at(self.snow_depth_at(v, h, land, wet));
+                        snow = f;
+                        f >= 0.5
                     } else {
                         // The year's mean picture: the old temperature limits.
                         let limit = if water {
@@ -1534,13 +1578,14 @@ impl Layers {
                 _ => {}
             }
         }
-        // PQ15: the air's own frost (W8), on any ground it settles on.
-        if self.solid
-            && COVERS[cov as usize] == "none"
-            && self.frost_depth_at(lat) >= self.cover_depth_m
-            && self.cover_depth_m > 0.0
-        {
-            cov = 4;
+        // PQ15: the air's own frost (W8), on any ground it settles on, hiding
+        // it by its depth (PQ15c), white past half.
+        if self.solid && COVERS[cov as usize] == "none" {
+            let f = self.cover_share_at(self.frost_depth_at(lat));
+            snow = snow.max(f);
+            if f >= 0.5 {
+                cov = 4;
+            }
         }
         for f in &t.floods {
             if h < f.level_m && angle(f.dir, v) * rk <= f.radius_km {
@@ -1586,8 +1631,13 @@ impl Layers {
         };
         let ch = |x: u8| (m::round(x as f64 * k).clamp(0.0, 255.0)) as u32;
         let colour = (ch(base[0]) << 16) | (ch(base[1]) << 8) | ch(base[2]);
+        // A flood (lava, a sea) buries what lay on the ground.
+        if COVERS[cov as usize] != "none" && COVERS[cov as usize] != "ice" {
+            snow = 0.0;
+        }
         SampleLayer {
             cover: cov,
+            snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,
             wet: m::round(wet.clamp(0.0, 1.0) * 255.0) as u8,
             deposit,
             structure,

@@ -32,6 +32,7 @@
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
   import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { yearOf } from "./ground-season.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -57,24 +58,28 @@
   let loading = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
+  // Which world `got` is (so a new season of the same world keeps the old picture until the new one is built).
+  let gotFor = "";
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
+    // The campaign's clock moving tells the kernel, then bumps the revision: the ground is asked again, and is read
+    // again only if the season it draws has changed (PQ15b, ground-season.ts).
+    void ws.revision;
     const g = ++gen;
-    got = null;
     failed = null;
+    const at = sub ? `${sys}|${sub.address}` : "";
+    if (at !== gotFor) got = null;
+    gotFor = at;
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
-    if (hit) {
-      got = hit;
-      return;
-    }
-    loading = true;
-    void loadSurface(ctx, sys, sub.address).then((v) => {
+    if (hit) got = hit;
+    loading = !untrack(() => got);
+    void loadSurface(ctx, sys, sub.address, yearOf(untrack(() => scene.subjects), sub.address)).then((v) => {
       if (g !== gen) return;
       loading = false;
       if (typeof v === "string") failed = v;
-      else got = v;
+      else if (v !== got) got = v;
     });
   });
 

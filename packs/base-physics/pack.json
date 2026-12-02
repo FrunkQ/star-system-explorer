@@ -10956,6 +10956,20 @@
         "range": null
       },
       {
+        "description": "depth of snow or of an air's frost lying on the ground (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lying_depth",
+        "range": null
+      },
+      {
         "description": "how weathered bare ground is, 0 fresh to 1 fully mature",
         "dim": [
           0,
@@ -11009,6 +11023,20 @@
           0
         ],
         "id": "surface.rust_strength",
+        "range": null
+      },
+      {
+        "description": "share of the ground hidden by lying snow or frost, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.snow_cover_fraction",
         "range": null
       },
       {
