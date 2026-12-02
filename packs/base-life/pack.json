@@ -2164,6 +2164,27 @@
      "start_sulfate_share": 0.0,
      "start_gypsum_share": 0.0
     },
+    "crust": {
+     "upper_g": 2.44e+24,
+     "lower_g": 1.75e+25,
+     "iron_share": 0.07,
+     "iron_g_mol": 55.845,
+     "ratio_start": 0.111,
+     "ratio_now": 0.25,
+     "log_fo2_start": -15.8,
+     "log_fo2_now": -14.2,
+     "fit_low": -3.0,
+     "fit_high": 2.0,
+     "upper_turnover_myr": 400.0,
+     "metamorphic_km": 0.256,
+     "carbon_fluid_mol_yr": 20000000000000.0,
+     "volcanic_mol_yr": 1500000000000.0,
+     "q_ref_mol_yr": 3000000000000.0,
+     "h2_saturated": [0.058, 1.75, 0.012, 2.44, 0.072, 0.85, -2.3, -2.1, -1.3, -1.1],
+     "h2_low_graphite": [0.383, 1.59, 0.025, 2.79, 0.187, 0.87, -2.3, -2.1, -1.3, -1.1],
+     "ch4_saturated": [14.08, 1.23, 0.06, 5.02, 0.194, 1.36, -1.5, -1.3, -0.4, 0.0],
+     "ch4_low_graphite": [1.323, 2.06, 0.015, 4.19, 0.263, 0.76, -2.0, -1.8, -1.0, -0.7]
+    },
     "sources": [
      "Oxygen as a balance of sources (organic burial, hydrogen escape) and sinks (reducing gases, oxidative weathering): Catling and Claire 2005, https://doi.org/10.1016/j.epsl.2005.06.013",
      "Hydrogen escape and methane in the Archean irreversibly oxidise the Earth: Catling, Zahnle and McKay 2001, https://doi.org/10.1126/science.1061976",
@@ -2176,7 +2197,9 @@
      "Fire does not spread below about 16% O2 and rises steeply from 19 to 22%: Belcher et al. 2010, https://doi.org/10.1038/ngeo923",
      "Aerobic decomposition lowers organic burial efficiency as O2 rises: Betts and Holland 1991, Global and Planetary Change 5, 5-18, https://doi.org/10.1016/0921-8181(91)90123-E; used as COPSE reloaded's f(O2) = 2.1276 exp(-0.755 O2/O2_0) at every oxygen level (Lenton et al. 2018 eq. 35), so an anoxic sea buries about twice today's share (L2-feed, 27 Nov 2026)",
      "Hydrogen escape at the diffusion limit 2.5e13 f_T cm^-2 s^-1 over the world's area (block sse.atmosphere.diffusion_limited_escape; Catling, Zahnle and McKay 2001, https://doi.org/10.1126/science.1061976), with f_T = 2 f_CH4: H2 itself is not yet in the air box",
-     "F3 sulfur cycle: COPSE's sulfate, pyrite and gypsum reservoirs and their burial and weathering forms with the Bergman 2004 values (k_mpsb = k21 = 0.53e12, k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12; S0 4e19, PYR0 1.8e20, GYP0 2e20 mol; O2 changes by 2 per sulfur between sulfate and pyrite; no sulfur degassing, so the volcanic reducing gases are not counted twice): Bergman, Lenton and Watson 2004, https://doi.org/10.2475/ajs.304.5.397, as code in PALEOtoolkit's PALEOcopse.jl (ModelBergman2004.jl, read 27 Nov 2026). Earth's crustal sulfur starts as pyrite (a young crust is reduced; the Archean sea held little sulfate) and every extensive number scales with the world's area; calcium and carbonate weathering are held at today's (docs/fudges.md F3)"
+     "F3 sulfur cycle: COPSE's sulfate, pyrite and gypsum reservoirs and their burial and weathering forms with the Bergman 2004 values (k_mpsb = k21 = 0.53e12, k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12; S0 4e19, PYR0 1.8e20, GYP0 2e20 mol; O2 changes by 2 per sulfur between sulfate and pyrite; no sulfur degassing, so the volcanic reducing gases are not counted twice): Bergman, Lenton and Watson 2004, https://doi.org/10.2475/ajs.304.5.397, as code in PALEOtoolkit's PALEOcopse.jl (ModelBergman2004.jl, read 27 Nov 2026). Earth's crustal sulfur starts as pyrite (a young crust is reduced; the Archean sea held little sulfate) and every extensive number scales with the world's area; calcium and carbonate weathering are held at today's (docs/fudges.md F3)",
+     "F2 redox half: the crust as two boxes of reductant counted as ferrous iron (upper 2.44e24 g above the weathering horizon, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and 0.25 today; upper crust turnover 400 Myr; buried carbon reduces the upper crust, oxidative weathering oxidises it, metamorphic gases oxidise the lower), the crust's oxygen fugacity from its iron (eq. 27, pinned by the paper's worked values -15.8 and -14.2 and its reading of today's crust as QFM), the metamorphic H2/CO2 and CH4/CO2 fits of Table 1, metamorphic reductants km Q F_C/(1 + χCH4)(χH2 + χCH4) with the untuned km 0.256 and F_C 20 Tmol a year (eqs 29, 30), volcanic reductants 1.5 Tmol a year today: Claire, Catling and Zahnle 2006, https://doi.org/10.1111/j.1472-4669.2006.00084.x. Q is the world's heat against today's Earth (its reducing gases over 3 Tmol a year); Sack et al. 1980 Table 3, which would add the rock's composition and temperature to eq. 27, is not yet read (docs/fudges.md F2)",
+     "Volcanic reducing gases today 0.33 to 1.6 Tmol O2-equivalent a year (H2, CO and H2S, Table 1), about three times that in the Archean: Zahnle, Claire and Catling 2006, https://doi.org/10.1111/j.1472-4669.2006.00085.x"
     ]
    }
   }

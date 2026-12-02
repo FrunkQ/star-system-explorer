@@ -2839,6 +2839,76 @@
         "range": null
       },
       {
+        "description": "CH4/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "reductant carried from the upper crust into the lower a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.exchange",
+        "range": null
+      },
+      {
+        "description": "share of the crust's iron that is ferrous",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ferrous_share",
+        "range": null
+      },
+      {
+        "description": "the crust's oxygen fugacity against the QFM buffer, log units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.fo2_vs_qfm",
+        "range": null
+      },
+      {
         "description": "gypsum in the rocks against today's",
         "dim": [
           0,
@@ -2853,6 +2923,76 @@
         "range": null
       },
       {
+        "description": "H2/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "iron in the lower crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the lower crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_reductant",
+        "range": null
+      },
+      {
+        "description": "a reduced gas against CO2 in metamorphic fluid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.metamorphic_gas_ratio",
+        "range": null
+      },
+      {
         "description": "pyrite in the rocks against today's",
         "dim": [
           0,
@@ -2864,6 +3004,48 @@
           0
         ],
         "id": "crust.pyrite_rel",
+        "range": null
+      },
+      {
+        "description": "iron in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the upper crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant",
+        "range": null
+      },
+      {
+        "description": "time to turn the upper crust over",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.upper_turnover",
         "range": null
       },
       {
@@ -5135,6 +5317,20 @@
           0
         ],
         "id": "interior.dynamo_shell_thickness",
+        "range": null
+      },
+      {
+        "description": "the interior's heat against today's Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.heat_rel_earth",
         "range": null
       },
       {
@@ -8835,6 +9031,20 @@
         "range": null
       },
       {
+        "description": "reducing gases out of the metamorphosed crust a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.metamorphic_reductants",
+        "range": null
+      },
+      {
         "description": "organic carbon buried a year, and the O2 it leaves behind",
         "dim": [
           0,
@@ -8986,6 +9196,20 @@
           0
         ],
         "id": "redox.reservoir_supply",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of volcanoes a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.volcanic_reductants",
         "range": null
       },
       {

@@ -1205,6 +1205,766 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.redox.crust_fo2",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "ferrous_share",
+     "letter": "x"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "fo2_vs_qfm",
+     "letter": "dq"
+    }
+   ],
+   "params": [
+    {
+     "param": "ratio_start",
+     "letter": "r0",
+     "default": 0.111,
+     "range": [
+      0.01,
+      1.0
+     ],
+     "description": "Fe3+/Fe2+ of fresh mantle rock, MORB (Claire et al. 2006: 0.111)"
+    },
+    {
+     "param": "ratio_now",
+     "letter": "r1",
+     "default": 0.25,
+     "range": [
+      0.01,
+      2.0
+     ],
+     "description": "Fe3+/Fe2+ of today's crust, read as QFM (Claire et al. 2006: about 0.25)"
+    },
+    {
+     "param": "log_fo2_start",
+     "letter": "l0",
+     "default": -15.8,
+     "range": [
+      -40.0,
+      0.0
+     ],
+     "description": "eq. 27's log fO2 at the starting ratio (-15.8)"
+    },
+    {
+     "param": "log_fo2_now",
+     "letter": "l1",
+     "default": -14.2,
+     "range": [
+      -40.0,
+      0.0
+     ],
+     "description": "eq. 27's log fO2 at today's ratio (-14.2)"
+    },
+    {
+     "param": "fit_low",
+     "letter": "lo",
+     "default": -3.0,
+     "range": [
+      -10.0,
+      0.0
+     ],
+     "description": "lowest ΔfO2 the gas fits cover (-3)"
+    },
+    {
+     "param": "fit_high",
+     "letter": "hi",
+     "default": 2.0,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "highest ΔfO2 the gas fits cover (+2)"
+    }
+   ],
+   "references": [
+    "Claire, M. W., Catling, D. C. and Zahnle, K. J. 2006, Biogeochemical modelling of the rise in atmospheric oxygen, Geobiology 4, 239-269: crustal boxes (eq. 25, upper crust 2.44e24 g, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and about 0.25 today, upper-crust turnover about 400 Myr); oxygen fugacity from the iron (eq. 27; log fO2 -15.8 at 0.111 and -14.2 at 0.25); QFM (eq. 28); metamorphic gas ratios fitted against ΔfO2 (Table 1); metamorphic reductants km Q F_C,NV,NOW/(1 + χCH4)(χH2 + χCH4) with F_C,NV,NOW 20 Tmol a year and km 0.256 untuned (eqs 29, 30, Table 1); volcanic reductants 1.5 Tmol a year today (Table 1). doi:10.1111/j.1472-4669.2006.00084.x",
+    "Sack, R. O., Carmichael, I. S. E., Rivers, M. and Ghiorso, M. S. 1980, Contributions to Mineralogy and Petrology 75, 369: ferric-ferrous equilibria in silicate liquids, the form of Claire et al.'s eq. 27. doi:10.1007/BF00374721"
+   ],
+   "shown": "ΔfO2 = (l1 - l0) log(R/R1) / log(R1/R0), R = Fe3+/Fe2+",
+   "equation": {
+    "name": "Rusty rock breathes out less hydrogen",
+    "formula": "rr = (1 - x) / x\nd = (l1 - l0) * ln(rr / r1) / ln(r1 / r0)\ndq = clamp(d, lo, hi)",
+    "inputs": {
+     "x": {
+      "kind": "crust.ferrous_share",
+      "unit": "1",
+      "name": "share of the crust's iron that is ferrous",
+      "valid": [
+       1e-06,
+       1.0
+      ]
+     },
+     "r0": {
+      "kind": "model.crust_ratio_start",
+      "unit": "1",
+      "name": "starting ferric/ferrous ratio"
+     },
+     "r1": {
+      "kind": "model.crust_ratio_now",
+      "unit": "1",
+      "name": "today's ferric/ferrous ratio"
+     },
+     "l0": {
+      "kind": "model.crust_log_fo2_start",
+      "unit": "1",
+      "name": "log fO2 at the start"
+     },
+     "l1": {
+      "kind": "model.crust_log_fo2_now",
+      "unit": "1",
+      "name": "log fO2 today"
+     },
+     "lo": {
+      "kind": "model.fo2_fit_low",
+      "unit": "1",
+      "name": "lowest ΔfO2 fitted"
+     },
+     "hi": {
+      "kind": "model.fo2_fit_high",
+      "unit": "1",
+      "name": "highest ΔfO2 fitted"
+     }
+    },
+    "outputs": {
+     "dq": {
+      "kind": "crust.fo2_vs_qfm",
+      "unit": "1",
+      "name": "the crust's oxygen fugacity against QFM, log units"
+     }
+    },
+    "source": {
+     "text": "Claire, Catling and Zahnle 2006, Geobiology 4, 239",
+     "doi": "10.1111/j.1472-4669.2006.00084.x",
+     "where": "eq. 27 and section 5.1.2a"
+    },
+    "explain": {
+     "curious": "The deep crust's iron is mostly the reduced kind when it first comes out of the mantle. Over billions of years it rusts, and rusted rock gives off gases with less hydrogen in them when it is cooked deep underground.",
+     "science": "Eq. 27 (Sack et al. 1980) is linear in log(Fe3+/Fe2+) for a fixed rock and temperature; the paper's own values (log fO2 -15.8 at the MORB ratio 0.111, -14.2 at today's 0.25) fix its slope, and its reading of today's crust as QFM fixes the zero. Clamped to -3..+2, the range the gas fits cover."
+    },
+    "examples": [
+     {
+      "x": 0.9000900090009001,
+      "r0": 0.111,
+      "r1": 0.25,
+      "l0": -15.8,
+      "l1": -14.2,
+      "lo": -3.0,
+      "hi": 2.0,
+      "dq": -1.6000000000000012
+     },
+     {
+      "x": 0.8,
+      "r0": 0.111,
+      "r1": 0.25,
+      "l0": -15.8,
+      "l1": -14.2,
+      "lo": -3.0,
+      "hi": 2.0,
+      "dq": -4.3756364999920615e-16
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.metamorphic_gas_ratio",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "fo2_vs_qfm",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ratio",
+     "letter": "y"
+    }
+   ],
+   "params": [
+    {
+     "param": "c_a1",
+     "letter": "a1",
+     "default": 0.058,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "first fit's size (Claire et al. 2006 Table 1, χH2 graphite-saturated: 0.058)"
+    },
+    {
+     "param": "c_k1",
+     "letter": "k1",
+     "default": 1.75,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "first fit's fall per log unit (Claire et al. 2006 Table 1, χH2 graphite-saturated: 1.75)"
+    },
+    {
+     "param": "c_a2",
+     "letter": "a2",
+     "default": 0.012,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "second fit's size (Claire et al. 2006 Table 1, χH2 graphite-saturated: 0.012)"
+    },
+    {
+     "param": "c_k2",
+     "letter": "k2",
+     "default": 2.44,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "second fit's fall (Claire et al. 2006 Table 1, χH2 graphite-saturated: 2.44)"
+    },
+    {
+     "param": "c_a3",
+     "letter": "a3",
+     "default": 0.072,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "third fit's size (Claire et al. 2006 Table 1, χH2 graphite-saturated: 0.072)"
+    },
+    {
+     "param": "c_k3",
+     "letter": "k3",
+     "default": 0.85,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "third fit's fall (Claire et al. 2006 Table 1, χH2 graphite-saturated: 0.85)"
+    },
+    {
+     "param": "c_p1",
+     "letter": "p1",
+     "default": -2.3,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "first join starts (Claire et al. 2006 Table 1, χH2 graphite-saturated: -2.3)"
+    },
+    {
+     "param": "c_q1",
+     "letter": "q1",
+     "default": -2.1,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "first join ends (Claire et al. 2006 Table 1, χH2 graphite-saturated: -2.1)"
+    },
+    {
+     "param": "c_p2",
+     "letter": "p2",
+     "default": -1.3,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "second join starts (Claire et al. 2006 Table 1, χH2 graphite-saturated: -1.3)"
+    },
+    {
+     "param": "c_q2",
+     "letter": "q2",
+     "default": -1.1,
+     "range": [
+      -10.0,
+      100.0
+     ],
+     "description": "second join ends (Claire et al. 2006 Table 1, χH2 graphite-saturated: -1.1)"
+    }
+   ],
+   "references": [
+    "Claire, M. W., Catling, D. C. and Zahnle, K. J. 2006, Biogeochemical modelling of the rise in atmospheric oxygen, Geobiology 4, 239-269: crustal boxes (eq. 25, upper crust 2.44e24 g, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and about 0.25 today, upper-crust turnover about 400 Myr); oxygen fugacity from the iron (eq. 27; log fO2 -15.8 at 0.111 and -14.2 at 0.25); QFM (eq. 28); metamorphic gas ratios fitted against ΔfO2 (Table 1); metamorphic reductants km Q F_C,NV,NOW/(1 + χCH4)(χH2 + χCH4) with F_C,NV,NOW 20 Tmol a year and km 0.256 untuned (eqs 29, 30, Table 1); volcanic reductants 1.5 Tmol a year today (Table 1). doi:10.1111/j.1472-4669.2006.00084.x"
+   ],
+   "shown": "y = A_i exp(-k_i ΔfO2), three fits joined linearly",
+   "equation": {
+    "name": "Cooked rock's gas",
+    "formula": "ya = a1 * exp(-k1 * d)\nyb = a2 * exp(-k2 * d)\nyc = a3 * exp(-k3 * d)\nw1 = clamp((d - p1) / (q1 - p1), 0, 1)\nw2 = clamp((d - p2) / (q2 - p2), 0, 1)\ny = ya * (1 - w1) + yb * w1 * (1 - w2) + yc * w2",
+    "inputs": {
+     "d": {
+      "kind": "crust.fo2_vs_qfm",
+      "unit": "1",
+      "name": "the crust's oxygen fugacity against QFM, log units",
+      "valid": [
+       -3.0,
+       2.0
+      ]
+     },
+     "a1": {
+      "kind": "model.gas_fit_a1",
+      "unit": "1",
+      "name": "first fit's size"
+     },
+     "k1": {
+      "kind": "model.gas_fit_k1",
+      "unit": "1",
+      "name": "first fit's fall per log unit"
+     },
+     "a2": {
+      "kind": "model.gas_fit_a2",
+      "unit": "1",
+      "name": "second fit's size"
+     },
+     "k2": {
+      "kind": "model.gas_fit_k2",
+      "unit": "1",
+      "name": "second fit's fall"
+     },
+     "a3": {
+      "kind": "model.gas_fit_a3",
+      "unit": "1",
+      "name": "third fit's size"
+     },
+     "k3": {
+      "kind": "model.gas_fit_k3",
+      "unit": "1",
+      "name": "third fit's fall"
+     },
+     "p1": {
+      "kind": "model.gas_fit_p1",
+      "unit": "1",
+      "name": "first join starts"
+     },
+     "q1": {
+      "kind": "model.gas_fit_q1",
+      "unit": "1",
+      "name": "first join ends"
+     },
+     "p2": {
+      "kind": "model.gas_fit_p2",
+      "unit": "1",
+      "name": "second join starts"
+     },
+     "q2": {
+      "kind": "model.gas_fit_q2",
+      "unit": "1",
+      "name": "second join ends"
+     }
+    },
+    "outputs": {
+     "y": {
+      "kind": "crust.metamorphic_gas_ratio",
+      "unit": "1",
+      "name": "a reduced gas against CO2 in metamorphic fluid"
+     }
+    },
+    "source": {
+     "text": "Claire, Catling and Zahnle 2006, Geobiology 4, 239",
+     "doi": "10.1111/j.1472-4669.2006.00084.x",
+     "where": "Table 1, χH2 and χCH4 fits"
+    },
+    "explain": {
+     "curious": "When rock is heated deep in the crust it gives off fluid. In reduced rock that fluid is rich in hydrogen and methane; in oxidised rock it is mostly carbon dioxide and water.",
+     "science": "Claire et al.'s fits to C-O-H fluid speciation (Perple_X, weighted 75% high-grade metamorphism) against ΔfO2: three exponentials joined by linear blends. The defaults are H2/CO2 for graphite-saturated rock; the other three sets (H2 low-graphite, CH4 both) are the same block with Table 1's numbers, kept in the life pack."
+    },
+    "examples": [
+     {
+      "d": -2.6,
+      "a1": 0.058,
+      "k1": 1.75,
+      "a2": 0.012,
+      "k2": 2.44,
+      "a3": 0.072,
+      "k3": 0.85,
+      "p1": -2.3,
+      "q1": -2.1,
+      "p2": -1.3,
+      "q2": -1.1,
+      "y": 5.488679682265596
+     },
+     {
+      "d": -1.6,
+      "a1": 0.058,
+      "k1": 1.75,
+      "a2": 0.012,
+      "k2": 2.44,
+      "a3": 0.072,
+      "k3": 0.85,
+      "p1": -2.3,
+      "q1": -2.1,
+      "p2": -1.3,
+      "q2": -1.1,
+      "y": 0.5952054557883837
+     },
+     {
+      "d": 0.0,
+      "a1": 0.058,
+      "k1": 1.75,
+      "a2": 0.012,
+      "k2": 2.44,
+      "a3": 0.072,
+      "k3": 0.85,
+      "p1": -2.3,
+      "q1": -2.1,
+      "p2": -1.3,
+      "q2": -1.1,
+      "y": 0.072
+     },
+     {
+      "d": 1.0,
+      "a1": 0.058,
+      "k1": 1.75,
+      "a2": 0.012,
+      "k2": 2.44,
+      "a3": 0.072,
+      "k3": 0.85,
+      "p1": -2.3,
+      "q1": -2.1,
+      "p2": -1.3,
+      "q2": -1.1,
+      "y": 0.03077387510030832
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.metamorphic_reductants",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat",
+     "letter": "q"
+    },
+    {
+     "port": "h2_saturated",
+     "letter": "hc"
+    },
+    {
+     "port": "h2_low_graphite",
+     "letter": "hn"
+    },
+    {
+     "port": "ch4_saturated",
+     "letter": "cc"
+    },
+    {
+     "port": "ch4_low_graphite",
+     "letter": "cn"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reductants",
+     "letter": "fm"
+    }
+   ],
+   "params": [
+    {
+     "param": "strength",
+     "letter": "km",
+     "default": 0.256,
+     "range": [
+      0.0,
+      2.0
+     ],
+     "description": "km, untuned: 0.256 gives today's 1.5 Tmol a year at QFM (Claire et al. 2006 Table 1; the paper tunes it to 0.34-0.43 to place the oxygen rise at 2.4 Ga, which is not used here)"
+    },
+    {
+     "param": "carbon_fluid_now",
+     "letter": "fc",
+     "default": 633761.756280579,
+     "range": [
+      0.0,
+      31688087.81402895
+     ],
+     "description": "non-volcanic carbon degassing today, mol C a year (Claire et al. 2006 after Morner and Etiope 2002: 20 Tmol)"
+    }
+   ],
+   "references": [
+    "Claire, M. W., Catling, D. C. and Zahnle, K. J. 2006, Biogeochemical modelling of the rise in atmospheric oxygen, Geobiology 4, 239-269: crustal boxes (eq. 25, upper crust 2.44e24 g, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and about 0.25 today, upper-crust turnover about 400 Myr); oxygen fugacity from the iron (eq. 27; log fO2 -15.8 at 0.111 and -14.2 at 0.25); QFM (eq. 28); metamorphic gas ratios fitted against ΔfO2 (Table 1); metamorphic reductants km Q F_C,NV,NOW/(1 + χCH4)(χH2 + χCH4) with F_C,NV,NOW 20 Tmol a year and km 0.256 untuned (eqs 29, 30, Table 1); volcanic reductants 1.5 Tmol a year today (Table 1). doi:10.1111/j.1472-4669.2006.00084.x"
+   ],
+   "shown": "F_M = km Q F_C/(1 + χCH4) (χH2 + χCH4)",
+   "equation": {
+    "name": "The crust breathes out hydrogen",
+    "formula": "xh = (hc + hn) / 2\nxc = (cc + cn) / 2\nfm = km * q * fc / (1 + xc) * (xh + xc)",
+    "inputs": {
+     "q": {
+      "kind": "interior.heat_rel_earth",
+      "unit": "1",
+      "name": "the interior's heat against today's Earth",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "hc": {
+      "kind": "crust.h2_ratio_saturated",
+      "unit": "1",
+      "name": "H2/CO2, graphite-saturated rock"
+     },
+     "hn": {
+      "kind": "crust.h2_ratio_low_graphite",
+      "unit": "1",
+      "name": "H2/CO2, low-graphite rock"
+     },
+     "cc": {
+      "kind": "crust.ch4_ratio_saturated",
+      "unit": "1",
+      "name": "CH4/CO2, graphite-saturated rock"
+     },
+     "cn": {
+      "kind": "crust.ch4_ratio_low_graphite",
+      "unit": "1",
+      "name": "CH4/CO2, low-graphite rock"
+     },
+     "km": {
+      "kind": "model.metamorphic_strength",
+      "unit": "1",
+      "name": "metamorphic strength"
+     },
+     "fc": {
+      "kind": "model.carbon_fluid_now",
+      "unit": "mol s-1",
+      "name": "carbon fluids today"
+     }
+    },
+    "outputs": {
+     "fm": {
+      "kind": "redox.metamorphic_reductants",
+      "unit": "mol yr-1",
+      "name": "reducing gases out of the metamorphosed crust a year, O2-equivalent"
+     }
+    },
+    "source": {
+     "text": "Claire, Catling and Zahnle 2006, Geobiology 4, 239",
+     "doi": "10.1111/j.1472-4669.2006.00084.x",
+     "where": "eqs 29 and 30, Table 1"
+    },
+    "explain": {
+     "curious": "Carbon-bearing fluid seeps out of rock that is heated and squeezed deep in the crust. The more reduced the rock, the more of that fluid is hydrogen and methane, which take oxygen out of the air. A hotter young planet cooks more rock.",
+     "science": "Metamorphic reductant flux, eqs 29-30: the carbon-bearing fluid flux F_C,NV,NOW times the heat Q, split between CO2 and CH4 by χCH4, with H2 riding on the CO2 by χH2; each χ is the mean of the graphite-saturated and low-graphite fits. km 0.256 (untuned) gives 1.5 Tmol a year at QFM today."
+    },
+    "examples": [
+     {
+      "q": 1.0,
+      "hc": 0.072,
+      "hn": 0.187,
+      "cc": 0.194,
+      "cn": 0.263,
+      "km": 0.256,
+      "fc": 633761.756280579,
+      "fm": 1492030932030.9321
+     },
+     {
+      "q": 2.0,
+      "hc": 0.5952054557883837,
+      "hn": 2.1708537989061054,
+      "cc": 100.76140049770817,
+      "cn": 12.234929345837248,
+      "km": 0.256,
+      "fc": 633761.756280579,
+      "fm": 10308214757625.256
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.volcanic_reductants",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "heat",
+     "letter": "q"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reductants",
+     "letter": "fv"
+    }
+   ],
+   "params": [
+    {
+     "param": "today",
+     "letter": "fvn",
+     "default": 47532.13172104343,
+     "range": [
+      0.0,
+      3168808.781402895
+     ],
+     "description": "volcanic reductants today, mol O2-equivalent a year (Claire et al. 2006: 1.5 Tmol; Zahnle et al. 2006 Table 1: 0.33 to 1.6)"
+    }
+   ],
+   "references": [
+    "Claire, M. W., Catling, D. C. and Zahnle, K. J. 2006, Biogeochemical modelling of the rise in atmospheric oxygen, Geobiology 4, 239-269: crustal boxes (eq. 25, upper crust 2.44e24 g, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and about 0.25 today, upper-crust turnover about 400 Myr); oxygen fugacity from the iron (eq. 27; log fO2 -15.8 at 0.111 and -14.2 at 0.25); QFM (eq. 28); metamorphic gas ratios fitted against ΔfO2 (Table 1); metamorphic reductants km Q F_C,NV,NOW/(1 + χCH4)(χH2 + χCH4) with F_C,NV,NOW 20 Tmol a year and km 0.256 untuned (eqs 29, 30, Table 1); volcanic reductants 1.5 Tmol a year today (Table 1). doi:10.1111/j.1472-4669.2006.00084.x",
+    "Zahnle, K., Claire, M. and Catling, D. 2006, Geobiology 4, 271-283: volcanic H2, CO and H2S fluxes (Table 1), 0.33 to 1.6 Tmol O2-equivalent a year for the modern Earth, about three times that in the Archean. doi:10.1111/j.1472-4669.2006.00085.x"
+   ],
+   "shown": "F_V = F_V,now Q",
+   "equation": {
+    "name": "Volcanoes breathe out hydrogen",
+    "formula": "fv = fvn * q",
+    "inputs": {
+     "q": {
+      "kind": "interior.heat_rel_earth",
+      "unit": "1",
+      "name": "the interior's heat against today's Earth",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "fvn": {
+      "kind": "model.volcanic_reductants_now",
+      "unit": "mol s-1",
+      "name": "volcanic reductants today"
+     }
+    },
+    "outputs": {
+     "fv": {
+      "kind": "redox.volcanic_reductants",
+      "unit": "mol yr-1",
+      "name": "reducing gases out of volcanoes a year, O2-equivalent"
+     }
+    },
+    "source": {
+     "text": "Claire, Catling and Zahnle 2006, Geobiology 4, 239",
+     "doi": "10.1111/j.1472-4669.2006.00084.x",
+     "where": "Table 1, F_V"
+    },
+    "explain": {
+     "curious": "Volcanoes give off a little hydrogen, carbon monoxide and hydrogen sulfide with their steam and carbon dioxide. A hotter young planet has more volcanoes.",
+     "science": "Volcanic reductants scale with the heat Q from today's 1.5 Tmol O2-equivalent a year. The paper's extra √Q (its 'maximum allowable mantle redox evolution', which it calls a numerical convenience) is left out: the mantle's own redox is held."
+    },
+    "examples": [
+     {
+      "q": 1.0,
+      "fvn": 47532.13172104343,
+      "fv": 1500000000000.0
+     },
+     {
+      "q": 2.5,
+      "fvn": 47532.13172104343,
+      "fv": 3750000000000.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.crust_exchange",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "upper",
+     "letter": "u"
+    },
+    {
+     "port": "lower",
+     "letter": "l"
+    },
+    {
+     "port": "upper_iron",
+     "letter": "fu"
+    },
+    {
+     "port": "lower_iron",
+     "letter": "fl"
+    },
+    {
+     "port": "turnover",
+     "letter": "tau"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "exchange",
+     "letter": "ex"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Claire, M. W., Catling, D. C. and Zahnle, K. J. 2006, Biogeochemical modelling of the rise in atmospheric oxygen, Geobiology 4, 239-269: crustal boxes (eq. 25, upper crust 2.44e24 g, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and about 0.25 today, upper-crust turnover about 400 Myr); oxygen fugacity from the iron (eq. 27; log fO2 -15.8 at 0.111 and -14.2 at 0.25); QFM (eq. 28); metamorphic gas ratios fitted against ΔfO2 (Table 1); metamorphic reductants km Q F_C,NV,NOW/(1 + χCH4)(χH2 + χCH4) with F_C,NV,NOW 20 Tmol a year and km 0.256 untuned (eqs 29, 30, Table 1); volcanic reductants 1.5 Tmol a year today (Table 1). doi:10.1111/j.1472-4669.2006.00084.x"
+   ],
+   "shown": "X = (u/F_U - l/F_L) F_U / τ_U",
+   "equation": {
+    "name": "The crust turns over",
+    "formula": "ex = (u / fu - l / fl) * fu / tau",
+    "inputs": {
+     "u": {
+      "kind": "crust.upper_reductant",
+      "unit": "mol",
+      "name": "reductant in the upper crust, as ferrous iron",
+      "valid": [
+       0.0,
+       1e+25
+      ]
+     },
+     "l": {
+      "kind": "crust.lower_reductant",
+      "unit": "mol",
+      "name": "reductant in the lower crust, as ferrous iron",
+      "valid": [
+       0.0,
+       1e+25
+      ]
+     },
+     "fu": {
+      "kind": "crust.upper_iron",
+      "unit": "mol",
+      "name": "iron in the upper crust"
+     },
+     "fl": {
+      "kind": "crust.lower_iron",
+      "unit": "mol",
+      "name": "iron in the lower crust"
+     },
+     "tau": {
+      "kind": "crust.upper_turnover",
+      "unit": "yr",
+      "name": "time to turn the upper crust over",
+      "valid": [
+       1.0,
+       100000000000.0
+      ]
+     }
+    },
+    "outputs": {
+     "ex": {
+      "kind": "crust.exchange",
+      "unit": "mol yr-1",
+      "name": "reductant carried from the upper crust into the lower a year"
+     }
+    },
+    "source": {
+     "text": "Claire, Catling and Zahnle 2006, Geobiology 4, 239",
+     "doi": "10.1111/j.1472-4669.2006.00084.x",
+     "where": "eq. 25"
+    },
+    "explain": {
+     "curious": "Weathering, burial and mountain building slowly carry the top few kilometres of crust down and bring deep rock up, mixing what the surface has buried into the deep crust.",
+     "science": "Eq. 25's mixing as one conserved rock flow: it turns the upper crust (above the 5 km weathering horizon) over in τ_U, about 400 Myr, carrying each box's reductant share; the lower crust then turns over in τ_U F_L/F_U, about 2.9 Gyr (the paper's 'about 4 Gyr')."
+    },
+    "examples": [
+     {
+      "u": 2.90554212552601e+21,
+      "l": 1.9742143432715554e+22,
+      "fu": 3.058465395290537e+21,
+      "fl": 2.1935714925239505e+22,
+      "tau": 400000000.0,
+      "ex": 382308174411.3166
+     }
+    ]
+   }
   }
  ]
 }

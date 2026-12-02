@@ -2228,4 +2228,61 @@ fn oxygen_blocks_match_the_air_box_sums() {
         2.5e13 * 1e-3 * area * 1e4 * yr / sse_core::sheet::N_A,
         "the diffusion limit",
     );
+    // F2, the redox half (Claire, Catling and Zahnle 2006).
+    let fit = |d: f64| run("sse.redox.metamorphic_gas_ratio", &[d])[0];
+    const H2C: [f64; 10] = [
+        0.058, 1.75, 0.012, 2.44, 0.072, 0.85, -2.3, -2.1, -1.3, -1.1,
+    ];
+    for x in [0.95, 0.9, 0.85, 0.8, 0.6] {
+        near(
+            run("sse.redox.crust_fo2", &[x])[0],
+            ox::crust_fo2(x, 0.111, 0.25, -15.8, -14.2, -3.0, 2.0),
+            "crust fO2",
+        );
+    }
+    // The paper's two worked values: MORB-like iron 1.6 log units under
+    // today's crust, which sits at QFM.
+    near(
+        ox::crust_fo2(1.0 / 1.111, 0.111, 0.25, -15.8, -14.2, -3.0, 2.0),
+        -1.6,
+        "MORB crust",
+    );
+    assert!(ox::crust_fo2(0.8, 0.111, 0.25, -15.8, -14.2, -3.0, 2.0).abs() < 1e-12);
+    for d in [-3.0, -2.2, -1.6, -1.2, 0.0, 1.0, 2.0] {
+        near(fit(d), ox::joined_exponentials(d, &H2C), "gas ratio");
+    }
+    // Table 1's representative values: χH2 is 0.308, 0.1296 and 0.054 at
+    // QFM-1, QFM and QFM+1 (the mean of the two fits).
+    const H2N: [f64; 10] = [
+        0.383, 1.59, 0.025, 2.79, 0.187, 0.87, -2.3, -2.1, -1.3, -1.1,
+    ];
+    let xh = |d: f64| (ox::joined_exponentials(d, &H2C) + ox::joined_exponentials(d, &H2N)) / 2.0;
+    assert!((xh(0.0) - 0.1296).abs() < 5e-4 && (xh(1.0) - 0.054).abs() < 1e-3);
+    assert!((xh(-1.0) - 0.308).abs() < 0.01, "χH2 at QFM-1 {}", xh(-1.0));
+    let (h, c) = ((0.072, 0.187), (0.194, 0.263));
+    for q in [1.0, 2.5] {
+        let got = run("sse.redox.metamorphic_reductants", &[q, h.0, h.1, c.0, c.1])[0] * yr;
+        near(
+            got,
+            ox::metamorphic_reductants(q, h, c, 0.256, 20e12),
+            "metamorphic reductants",
+        );
+        near(
+            run("sse.redox.volcanic_reductants", &[q])[0] * yr,
+            ox::volcanic_reductants(q, 1.5e12),
+            "volcanic reductants",
+        );
+    }
+    // km 0.256 is the untuned value: today's 1.5 Tmol a year at QFM.
+    let now = ox::metamorphic_reductants(1.0, h, c, 0.256, 20e12);
+    assert!((now - 1.5e12).abs() < 0.01e12, "F_M today {now}");
+    let (fu, fl) = (3.06e21, 2.19e22);
+    near(
+        run(
+            "sse.redox.crust_exchange",
+            &[0.95 * fu, 0.9 * fl, fu, fl, 4e8 * yr],
+        )[0] * yr,
+        ox::crust_exchange(0.95 * fu, 0.9 * fl, fu, fl, 4e8),
+        "crust exchange",
+    );
 }

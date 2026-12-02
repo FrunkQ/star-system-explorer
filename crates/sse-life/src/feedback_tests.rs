@@ -136,6 +136,8 @@ fn brief_whiffs_of_oxygen_do_not_count() {
         escape_mol_yr: 0.0,
         fire_factor: 1.0,
         sulfate_rel: 0.0,
+        crust_fo2: None,
+        metamorphic_mol_yr: 0.0,
     };
     let s: Vec<_> = (0..100)
         .map(|i| {
@@ -284,6 +286,7 @@ fn burial_follows_production_not_light() {
 fn reducing_gases_follow_the_given_ages() {
     let r = run_with("earth", "a", |p| {
         p.reductant_by_myr = vec![(0.0, 9.0e12), (2000.0, 4.0e12), (4000.0, 2.0e12)];
+        p.crust = None;
     });
     for x in &r.air.series {
         let want = if x.at_myr <= 2000.0 {
@@ -366,4 +369,47 @@ fn an_oxidising_crust_takes_oxygen_for_good() {
         off.air.series.last().unwrap().o2_fraction,
     );
     assert!(on_end < off_end, "{on_end} vs {off_end}");
+}
+
+/// F2: the crust's metamorphic gases follow its iron (Claire et al. 2006):
+/// today's crust, at QFM, breathes out 1.5 Tmol O2-equivalent a year;
+/// fresh mantle rock, 1.6 log units more reduced, about 3.4 times that.
+#[test]
+fn an_oxidised_crust_breathes_out_less() {
+    let cp = crate::feedback::CrustParams::default();
+    let now = cp.metamorphic(1.0, 1.0 / (1.0 + cp.ratio_now));
+    let start = cp.metamorphic(1.0, 1.0 / (1.0 + cp.ratio_start));
+    assert!((now - 1.5e12).abs() < 0.01e12, "today {now:e}");
+    assert!(start > 3.0 * now && start < 4.0 * now, "start {start:e}");
+    // Volcanic plus metamorphic is today's Earth's 3 Tmol a year at Q = 1.
+    assert!((cp.volcanic_mol_yr + now - cp.q_ref_mol_yr).abs() < 0.01e12);
+}
+
+/// F2: air and crust together change redox only by what leaves the planet
+/// (escape, unmet gas escaping) and what the mantle gives (volcanic gas):
+/// buried carbon, weathering and metamorphism move oxygen between them.
+#[test]
+fn the_crust_and_the_air_share_one_redox_budget() {
+    for s in ["a", "f"] {
+        let r = run("earth", s);
+        let man = {
+            let mut m = coupled_manifest("earth");
+            m.seed = s.into();
+            m
+        };
+        let start = crate::feedback::AirBox::new(man.air.clone());
+        let (c0, c1) = (start.crust.clone().unwrap(), r.air.crust.clone().unwrap());
+        let t = &r.air.totals;
+        let crust_gain = (c1.upper_mol + c1.lower_mol - c0.upper_mol - c0.lower_mol) / 4.0;
+        let lhs = r.air.o2_mol - crust_gain;
+        let rhs = t.escape + t.escape_to_crust + t.soil_store + t.pyrite_burial
+            - t.pyrite_weathering
+            - t.reductants
+            + t.metamorphic;
+        assert!(
+            (lhs - rhs).abs() <= 1e-6 * t.carbon_buried.max(man.air.pal_mol),
+            "seed {s}: {lhs:e} vs {rhs:e}"
+        );
+        assert!(t.metamorphic > 0.0);
+    }
 }

@@ -97,3 +97,55 @@ pub fn gypsum_burial(s: f64, k: f64) -> f64 {
 pub fn gypsum_weathering(g: f64, k: f64) -> f64 {
     k * g
 }
+
+/// F2, the redox half (Claire, Catling and Zahnle 2006): the crust's oxygen
+/// fugacity against the quartz-fayalite-magnetite buffer, in log units, from
+/// the share `x` of its iron that is ferrous. Eq. 27 is linear in
+/// log(Fe3+/Fe2+) at a fixed rock and temperature; its slope and offset are
+/// pinned by the paper's two worked values (ratio `r0` at log fO2 `l0`,
+/// `r1` at `l1`) and its reading that today's crust (`r1`) sits at QFM.
+/// Clamped to the range the gas fits cover, `lo` to `hi`.
+#[allow(clippy::too_many_arguments)]
+pub fn crust_fo2(x: f64, r0: f64, r1: f64, l0: f64, l1: f64, lo: f64, hi: f64) -> f64 {
+    let x = x.clamp(1.0e-6, 1.0 - 1.0e-6);
+    let rr = (1.0 - x) / x;
+    let d = (l1 - l0) * m::ln(rr / r1) / m::ln(r1 / r0);
+    d.clamp(lo, hi)
+}
+
+/// Three fitted exponentials `A exp(-k d)` joined by linear blends over
+/// `[p1, q1]` and `[p2, q2]` (Claire et al. 2006 Table 1, the metamorphic gas
+/// ratios against ΔfO2 `d`). `c` is (A1, k1, A2, k2, A3, k3, p1, q1, p2, q2).
+pub fn joined_exponentials(d: f64, c: &[f64; 10]) -> f64 {
+    let ya = c[0] * m::exp(-c[1] * d);
+    let yb = c[2] * m::exp(-c[3] * d);
+    let yc = c[4] * m::exp(-c[5] * d);
+    let w1 = ((d - c[6]) / (c[7] - c[6])).clamp(0.0, 1.0);
+    let w2 = ((d - c[8]) / (c[9] - c[8])).clamp(0.0, 1.0);
+    ya * (1.0 - w1) + yb * w1 * (1.0 - w2) + yc * w2
+}
+
+/// Reducing gases out of the metamorphosed crust, mol O2-equivalent a year
+/// (Claire et al. 2006 eqs 29 and 30): `km Q F_C/(1 + χCH4) (χH2 + χCH4)`,
+/// each χ the mean of the graphite-saturated and low-graphite fits.
+pub fn metamorphic_reductants(q: f64, h: (f64, f64), c: (f64, f64), km: f64, fc: f64) -> f64 {
+    let xh = (h.0 + h.1) / 2.0;
+    let xc = (c.0 + c.1) / 2.0;
+    km * q * fc / (1.0 + xc) * (xh + xc)
+}
+
+/// Volcanic reducing gases, mol O2-equivalent a year, following the
+/// interior's heat `q` (today's Earth 1).
+pub fn volcanic_reductants(q: f64, today: f64) -> f64 {
+    today * q
+}
+
+/// Crustal mixing, mol a year carried from the upper crust into the lower:
+/// one rock flow that turns the upper crust over in `tau` years and carries
+/// each box's reductant share (`u`/`fu`, `l`/`fl`), so it is conserved.
+pub fn crust_exchange(u: f64, l: f64, fu: f64, fl: f64, tau: f64) -> f64 {
+    if fu <= 0.0 || fl <= 0.0 || tau <= 0.0 {
+        return 0.0;
+    }
+    (u / fu - l / fl) * fu / tau
+}

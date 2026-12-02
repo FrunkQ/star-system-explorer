@@ -39,6 +39,11 @@ pub const AIR_BLOCKS: &[&str] = &[
     "sse.redox.pyrite_weathering",
     "sse.redox.gypsum_burial",
     "sse.redox.gypsum_weathering",
+    "sse.redox.crust_fo2",
+    "sse.redox.metamorphic_gas_ratio",
+    "sse.redox.metamorphic_reductants",
+    "sse.redox.volcanic_reductants",
+    "sse.redox.crust_exchange",
 ];
 
 /// F3: the sulfur cycle (COPSE, Bergman et al. 2004, the low-sulfur set with
@@ -106,6 +111,126 @@ impl Sulfur {
     }
 }
 
+/// F2, the redox half (Claire, Catling and Zahnle 2006): the planet's
+/// reducing gases split into volcanic ones, which follow the interior's heat,
+/// and metamorphic ones, whose hydrogen and methane follow how oxidised the
+/// deep crust is. The crust is two boxes of reductant counted as ferrous
+/// iron: buried carbon reduces the upper crust, oxidative weathering and
+/// hydrogen escape beyond the air's reducing gases oxidise it, the crust
+/// turns over between the two, and the gases metamorphism drives out of
+/// the lower crust oxidise it (eq. 25).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CrustParams {
+    /// Upper (above the weathering horizon) and lower crust, g; iron's mass
+    /// share; iron's molar mass, g/mol.
+    pub upper_g: f64,
+    pub lower_g: f64,
+    pub iron_share: f64,
+    pub iron_g_mol: f64,
+    /// Fe3+/Fe2+ at the start (fresh mantle rock) and today, with eq. 27's
+    /// log fO2 at each; today's crust is read as QFM.
+    pub ratio_start: f64,
+    pub ratio_now: f64,
+    pub log_fo2_start: f64,
+    pub log_fo2_now: f64,
+    /// The ΔfO2 range the gas fits cover.
+    pub fit_low: f64,
+    pub fit_high: f64,
+    /// Upper crust turnover, Myr.
+    pub upper_turnover_myr: f64,
+    /// Metamorphic strength km (untuned) and today's carbon fluid flux, mol
+    /// C a year; today's volcanic reductants, mol O2-equivalent a year.
+    pub metamorphic_km: f64,
+    pub carbon_fluid_mol_yr: f64,
+    pub volcanic_mol_yr: f64,
+    /// Today's Earth's whole reducing-gas flux, mol O2-equivalent a year:
+    /// the heat Q is the world's `reductant_by_myr` over this (both scale
+    /// with heat), so Q is 1 for today's Earth.
+    pub q_ref_mol_yr: f64,
+    /// Gas-ratio fits (A1, k1, A2, k2, A3, k3, p1, q1, p2, q2):
+    /// H2/CO2 graphite-saturated and low-graphite, CH4/CO2 the same.
+    pub h2_saturated: [f64; 10],
+    pub h2_low_graphite: [f64; 10],
+    pub ch4_saturated: [f64; 10],
+    pub ch4_low_graphite: [f64; 10],
+}
+
+impl Default for CrustParams {
+    fn default() -> Self {
+        CrustParams {
+            upper_g: 2.44e24,
+            lower_g: 1.75e25,
+            iron_share: 0.07,
+            iron_g_mol: 55.845,
+            ratio_start: 0.111,
+            ratio_now: 0.25,
+            log_fo2_start: -15.8,
+            log_fo2_now: -14.2,
+            fit_low: -3.0,
+            fit_high: 2.0,
+            upper_turnover_myr: 400.0,
+            metamorphic_km: 0.256,
+            carbon_fluid_mol_yr: 20.0e12,
+            volcanic_mol_yr: 1.5e12,
+            q_ref_mol_yr: 3.0e12,
+            h2_saturated: [
+                0.058, 1.75, 0.012, 2.44, 0.072, 0.85, -2.3, -2.1, -1.3, -1.1,
+            ],
+            h2_low_graphite: [
+                0.383, 1.59, 0.025, 2.79, 0.187, 0.87, -2.3, -2.1, -1.3, -1.1,
+            ],
+            ch4_saturated: [14.08, 1.23, 0.06, 5.02, 0.194, 1.36, -1.5, -1.3, -0.4, 0.0],
+            ch4_low_graphite: [
+                1.323, 2.06, 0.015, 4.19, 0.263, 0.76, -2.0, -1.8, -1.0, -0.7,
+            ],
+        }
+    }
+}
+
+impl CrustParams {
+    /// Iron in the upper and lower crust, mol, for a world `area_rel` Earths.
+    pub fn iron_mol(&self, area_rel: f64) -> (f64, f64) {
+        let per = self.iron_share / self.iron_g_mol * area_rel;
+        (self.upper_g * per, self.lower_g * per)
+    }
+
+    /// The deep crust's ΔfO2 (log units against QFM) at ferrous share `x`.
+    pub fn fo2(&self, x: f64) -> f64 {
+        ox::crust_fo2(
+            x,
+            self.ratio_start,
+            self.ratio_now,
+            self.log_fo2_start,
+            self.log_fo2_now,
+            self.fit_low,
+            self.fit_high,
+        )
+    }
+
+    /// Metamorphic reductants, mol O2-equivalent a year, at heat `q` and
+    /// lower-crust ferrous share `x`.
+    pub fn metamorphic(&self, q: f64, x: f64) -> f64 {
+        let d = self.fo2(x);
+        let h = (
+            ox::joined_exponentials(d, &self.h2_saturated),
+            ox::joined_exponentials(d, &self.h2_low_graphite),
+        );
+        let c = (
+            ox::joined_exponentials(d, &self.ch4_saturated),
+            ox::joined_exponentials(d, &self.ch4_low_graphite),
+        );
+        ox::metamorphic_reductants(q, h, c, self.metamorphic_km, self.carbon_fluid_mol_yr)
+    }
+}
+
+/// F2: the crust's reductant, as moles of ferrous iron.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
+pub struct Crust {
+    pub upper_mol: f64,
+    pub lower_mol: f64,
+}
+
 /// Settings (`provides.other.life_feedback`), per world.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
@@ -169,6 +294,10 @@ pub struct AirParams {
     /// F3: the sulfur cycle, when set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sulfur: Option<SulfurParams>,
+    /// F2: the crust and its metamorphic gases, when set; then the reducing
+    /// gases are volcanic plus metamorphic, and `reductant_by_myr` gives only the heat.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crust: Option<CrustParams>,
     pub sources: Vec<String>,
 }
 
@@ -200,6 +329,7 @@ impl Default for AirParams {
             decomposer_b: 0.755,
             soil: None,
             sulfur: Some(SulfurParams::default()),
+            crust: Some(CrustParams::default()),
             sources: vec![],
         }
     }
@@ -214,7 +344,8 @@ pub struct Ledger {
     pub reductants: f64,
     pub weathering: f64,
     pub change: f64,
-    /// Reducing gas the oxygen could not meet (it stays in ocean and crust).
+    /// Reducing gas the oxygen could not meet. Without the crust it is
+    /// left in ocean and crust; with it (F2) it escapes as hydrogen.
     pub reductant_unmet: f64,
     /// Escape beyond the reducing gases: it oxidises the crust, not the air.
     pub escape_to_crust: f64,
@@ -237,6 +368,11 @@ pub struct Ledger {
     pub pyrite_burial: f64,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub pyrite_weathering: f64,
+    /// F2: of the reducing gases this step, the metamorphic part (the rest
+    /// is volcanic); information only, it is inside `reductants` and
+    /// `reductant_unmet`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub metamorphic: f64,
 }
 
 fn is_zero(x: &f64) -> bool {
@@ -268,6 +404,12 @@ pub struct AirPoint {
     /// F3: the sea's sulfate against today's (0 without the sulfur cycle).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub sulfate_rel: f64,
+    /// F2: the deep crust's oxygen fugacity against QFM (log units) and the
+    /// metamorphic part of `reductant_mol_yr`, when the crust is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crust_fo2: Option<f64>,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub metamorphic_mol_yr: f64,
 }
 
 fn one() -> f64 {
@@ -293,6 +435,9 @@ pub struct AirBox {
     /// F3: the sulfur held, when the sulfur cycle is on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sulfur: Option<Sulfur>,
+    /// F2: the crust's reductant, when the crust is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crust: Option<Crust>,
 }
 
 impl AirBox {
@@ -307,8 +452,18 @@ impl AirBox {
                 pyrite_mol: (all - sulfate - gypsum).max(0.0),
             }
         });
+        // The crust starts as fresh mantle rock: Fe3+/Fe2+ at `ratio_start`.
+        let crust = p.crust.as_ref().map(|cp| {
+            let (fu, fl) = cp.iron_mol(p.area_rel);
+            let x = 1.0 / (1.0 + cp.ratio_start);
+            Crust {
+                upper_mol: fu * x,
+                lower_mol: fl * x,
+            }
+        });
         AirBox {
             sulfur,
+            crust,
             p,
             o2_mol: 0.0,
             ch4_mol: 0.0,
@@ -363,6 +518,51 @@ impl AirBox {
         self.p.reductant_mol_yr
             * sse_core::math::exp((self.p.reductant_ref_myr - t_myr) / self.p.reductant_tau_myr)
     }
+
+    /// The planet's reducing gases at `t_myr`, mol O2-equivalent a year, and
+    /// of them the metamorphic part. With the crust on (F2) they are the
+    /// volcanic gases at the heat Q plus the metamorphic gases at Q and the
+    /// deep crust's redox; without it, the heat-scaled whole.
+    pub fn reducing_gases(&self, t_myr: f64) -> (f64, f64) {
+        let whole = self.reductants_at(t_myr);
+        let (Some(cp), Some(c)) = (self.p.crust.as_ref(), self.crust.as_ref()) else {
+            return (whole, 0.0);
+        };
+        let q = if cp.q_ref_mol_yr > 0.0 {
+            whole / cp.q_ref_mol_yr
+        } else {
+            0.0
+        };
+        let (_, fl) = cp.iron_mol(self.p.area_rel);
+        let x = if fl > 0.0 { c.lower_mol / fl } else { 0.0 };
+        let fm = cp.metamorphic(q, x);
+        (ox::volcanic_reductants(q, cp.volcanic_mol_yr) + fm, fm)
+    }
+
+    /// F2: the crust after a step with ledger `l`, metamorphic gases `fm`
+    /// (mol O2-equivalent a year) and step `dt` years. Four ferrous iron
+    /// per O2 (4FeO + O2 = 2Fe2O3, Claire et al. 2006 eq. 26).
+    fn crust_after(&self, l: &Ledger, fm: f64, dt: f64) -> Option<Crust> {
+        let (cp, c) = (self.p.crust.as_ref()?, self.crust.as_ref()?);
+        let (fu, fl) = cp.iron_mol(self.p.area_rel);
+        let ex = ox::crust_exchange(
+            c.upper_mol,
+            c.lower_mol,
+            fu,
+            fl,
+            cp.upper_turnover_myr * YR_PER_MYR,
+        ) * dt;
+        // Reducing gas the air could not meet is hydrogen in the air, which
+        // escapes at the diffusion limit within some 30 thousand years (the
+        // escape block over Earth's air), far inside a step: it does not
+        // come back to the rocks, so the crust it left stays oxidised.
+        let upper = c.upper_mol + 4.0 * (l.carbon_buried - l.weathering - l.escape_to_crust) - ex;
+        let lower = c.lower_mol + ex - 4.0 * fm * dt;
+        Some(Crust {
+            upper_mol: upper.max(0.0),
+            lower_mol: lower.clamp(0.0, fl),
+        })
+    }
 }
 
 /// One step's outcome for a given end-of-step O2 guess.
@@ -371,6 +571,7 @@ struct Trial {
     ch4_mol: f64,
     ledger: Ledger,
     demand: f64,
+    metamorphic: f64,
     sulfur: Option<Sulfur>,
 }
 
@@ -419,7 +620,8 @@ impl AirBox {
         let suppressed = (bury(oxygenic, 1.0) - burial).max(0.0);
         // Hydrogen lost to space oxidises the planet: it cancels reducing
         // gases but never makes free O2 beyond them (the rest oxidises the crust).
-        let demand = self.reductants_at(fl.at_myr) * dt;
+        let (gases, metamorphic) = self.reducing_gases(fl.at_myr);
+        let demand = gases * dt;
         let escape_all = k_esc * ch4_mol * dt;
         let escape = escape_all.min(demand);
         // Soil can only take back the O2 there is (E4).
@@ -432,6 +634,7 @@ impl AirBox {
         let mut l = Ledger {
             pyrite_burial,
             pyrite_weathering,
+            metamorphic: metamorphic * dt,
             soil_store,
             burial,
             escape,
@@ -459,6 +662,7 @@ impl AirBox {
             ch4_mol,
             ledger: l,
             demand,
+            metamorphic,
             sulfur,
         }
     }
@@ -574,6 +778,7 @@ impl Boundary for AirBox {
         self.o2_mol = t.o2_mol;
         self.ch4_mol = t.ch4_mol;
         self.sulfur = t.sulfur.clone();
+        self.crust = self.crust_after(&l, t.metamorphic, dt);
         self.worst_residual = self.worst_residual.max(l.residual().abs());
         for (tot, v) in [
             (&mut self.totals.burial, l.burial),
@@ -589,6 +794,7 @@ impl Boundary for AirBox {
             (&mut self.totals.soil_store, l.soil_store),
             (&mut self.totals.pyrite_burial, l.pyrite_burial),
             (&mut self.totals.pyrite_weathering, l.pyrite_weathering),
+            (&mut self.totals.metamorphic, l.metamorphic),
         ] {
             *tot += v;
         }
@@ -648,6 +854,14 @@ impl Boundary for AirBox {
                 }
                 _ => 0.0,
             },
+            crust_fo2: match (&self.crust, &self.p.crust) {
+                (Some(c), Some(cp)) => {
+                    let (_, fl) = cp.iron_mol(self.p.area_rel);
+                    Some(cp.fo2(if fl > 0.0 { c.lower_mol / fl } else { 0.0 }))
+                }
+                _ => None,
+            },
+            metamorphic_mol_yr: t.metamorphic,
         });
         [
             ("o2_fraction".to_string(), f),
