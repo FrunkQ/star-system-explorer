@@ -32,10 +32,11 @@ test("a system read asked after a world's ground is answered before it; the grou
       return raw(req);
     };
     const ground = s.surfaceTiles(sys, world.address);
-    const first = s.resolvedSystem(sys);
+    // Dated reads, so the session's kept read of today (KR1) does not answer them without asking the kernel.
+    const first = s.resolvedSystem(sys, 1e6);
     // A second system read, asked while the first runs and the ground waits: it goes ahead of the ground too.
     await new Promise((r) => setTimeout(r, 30));
-    const second = s.resolvedSystem(sys);
+    const second = s.resolvedSystem(sys, 2e6);
     const [t] = await Promise.all([ground, first, second]);
     assert.deepEqual(sent, ["system", "system", "ground", "ground"], "both system reads go ahead of the ground");
     assert.ok(t.ok);
