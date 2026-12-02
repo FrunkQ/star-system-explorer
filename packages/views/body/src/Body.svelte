@@ -32,6 +32,7 @@
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { seasonal, yearOf } from "./ground-season.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -57,29 +58,46 @@
   let loading = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
+  // Which world `got` is (so a new season of the same world keeps the old picture until the new one is built), and the
+  // surface it was last given: `got` is only set again when the picture really changed, so asking again on a revision
+  // (a moved clock, a "Go there") never rebuilds the globe or loses its camera.
+  let gotFor = "";
+  let shown: Surface | null = null;
+  const show = (v: Surface | null) => {
+    if (v === shown) return;
+    shown = v;
+    got = v;
+  };
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
+    // The campaign's clock moving tells the kernel, then bumps the revision: the ground is asked again, and is read
+    // again only if the season it draws has changed (PQ15b, ground-season.ts).
+    void ws.revision;
     const g = ++gen;
-    got = null;
     failed = null;
+    const at = sub ? `${sys}|${sub.address}` : "";
+    if (at !== gotFor) show(null);
+    gotFor = at;
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
-    if (hit) got = hit;
-    if (hit && airRead(ctx, sys, sub.address)) return;
+    if (hit) show(hit);
+    // A world whose air is read and whose ground has nothing seasonal on it is final; any other is asked again.
+    if (hit && airRead(ctx, sys, sub.address) && !seasonal(hit.tiles)) return;
+    const year = yearOf(untrack(() => scene.subjects), sub.address);
     // The globe draws from the world's own ground as soon as it is read; its air is laid on after (surface.ts).
-    loading = !hit;
+    loading = !shown;
     if (!hit)
-      void loadGround(ctx, sys, sub.address).then((v) => {
+      void loadGround(ctx, sys, sub.address, year).then((v) => {
         if (g !== gen || typeof v === "string" || got) return;
         loading = false;
-        got = v;
+        show(v);
       });
-    void loadSurface(ctx, sys, sub.address).then((v) => {
+    void loadSurface(ctx, sys, sub.address, year).then((v) => {
       if (g !== gen) return;
       loading = false;
       if (typeof v === "string") failed = v;
-      else got = v;
+      else show(v);
     });
   });
 
@@ -454,6 +472,7 @@
     // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
     // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
     // first frame echoed the runtime's own start camera back over the aimed one. The view goes first, then the globe.
+    // The globe handover also runs only when the picture changes (PQ15b), so it may never run again for this runtime.
     untrack(() => {
       sentLons = [...sentLons.slice(-15), lon];
       r.setView(lon, lat);
