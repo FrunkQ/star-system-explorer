@@ -12,7 +12,8 @@ import { startFinish, type Finish } from "./finish.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
-import { BAKE_BUDGET, faceSize } from "./texture-ladder.ts";
+import { BAKE_BUDGET, faceSize, levelFor } from "./texture-ladder.ts";
+import { noteGroundWant } from "./ground-wants.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
@@ -620,6 +621,15 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           m.scale.set(it.radius * s.equator, it.radius * s.equator, it.radius * s.pole);
         }
         scene.add(m);
+        // PQ0: what ground this world wants at its size on screen, and which way it is seen from, in its own frame
+        // (the face pictures turn with the mesh), for the finer-ground reader.
+        // A lit world with no faces yet is noted too (have -1), so its first face is read in order of size.
+        const fc = surfaceMat ? it.surface?.texture.faces : undefined;
+        if (lit && !it.mesh && dist > 0) {
+          const t = new Vector3(-it.rel[0] / dist, -it.rel[1] / dist, -it.rel[2] / dist).applyQuaternion(m.quaternion.clone().invert());
+          const have = fc ? Math.max(0, ...fc.faces.map((f) => f?.level ?? 0)) : -1;
+          noteGroundWant({ id: it.id, disc_px, level: levelFor(faceSize(disc_px, ladderTier)), have, toward: [t.x, t.y, t.z], at: performance.now() });
+        }
         // A hot world's own light: a second skin added over the globe (hot-glow.ts).
         if (o.light && it.glow && Math.max(...it.glow) > 0) {
           const gm = new Mesh(globe, glowMat(it.glow));

@@ -92,13 +92,13 @@
     },
     {
       "id": "world.finer-tiles",
-      "where": "packages/renderer/src/texture-ladder.ts composeFaces",
+      "where": "packages/renderer/src/texture-ladder.ts composeFaces; packages/views/body/src/finer-tiles.ts wantFiner",
       "kinds": ["coarse"],
       "moves_with": ["camera"],
       "numbers": ["the kernel's surface tiles at each read depth"],
       "proper": "the face composed from the finest tiles read",
       "register": { "file": "docs/fudges/0260-light-rendering-and-sound-1-fudges/0460.md", "row": "`renderer/src/texture-ladder.ts` `composeFaces`" },
-      "said": null,
+      "said": "Focussing on <world>: the finer ground is being read. (system view's note, PQ0)",
       "moves_onto_schedule": "FL6"
     }
   ],

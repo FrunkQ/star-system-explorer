@@ -27,3 +27,5 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | RS3b the Sol today pack's 79 placeholder stretches given elements or drawn as a stated join (note section 10B) | proposed | spaceflight pack thread |
 
 1 Dec 2026: Alex on the flight film and HUD mock-up, 19:17: "Looks good... It's coming together", and 19:19: "Push to be created. Once done", read by the coordinator as build once the end-to-end design (section 8D) is on main, which it is (PR 887). Build order for one flight end to end: TV2, TV10; TV14; TV15 (then TV19, TV16); TV20; TV7 then TV6; TV11 or TV12, then TV13. Builder threads are named by the coordinator.
+
+1 Dec 22:38, Alex: question 24 yes, as one shared place-picker component, also used for the GM's move of a construct anywhere. The picture inside a giant on a dive waits on track FH (From here: FH1 to FH3, FH8, FH9), which has no builder; the dive's course and figures do not wait.
