@@ -687,6 +687,36 @@ impl Ctx<'_> {
             .sum::<f64>()
     }
 
+    /// The tidal heat given at a date (HF4c.1): a measured heat where one is
+    /// given, plus any past span covering it. The world's own response adds
+    /// to the spans in the history.
+    fn tidal_given_at(&self, t_gyr: f64) -> f64 {
+        self.b.tidal_w_m2.unwrap_or(0.0)
+            + self
+                .b
+                .tidal_history
+                .iter()
+                .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
+                .map(|x| x.w_m2)
+                .sum::<f64>()
+    }
+
+    /// The tide's heat at a date per unit of the world's Im k2, W/m² (HF4c.1):
+    /// the orbit's stretch then (a lone moon's rounding off, HF6.2).
+    fn tide_load_at(&self, t_gyr: f64) -> f64 {
+        let Some(o) = &self.b.orbit else { return 0.0 };
+        let unit = Tide {
+            k2: 1.0,
+            q: 1.0,
+            ..self.s.tide.clone()
+        };
+        let birth = tidal_flux(self.b, o, &unit);
+        match self.rounding {
+            Some((_, tau)) => rounded_heat(birth, t_gyr, tau),
+            None => birth,
+        }
+    }
+
     /// Index of the first rule that holds at `t`.
     fn rule_at(&self, t_gyr: f64) -> usize {
         let q = self.quantities(t_gyr);
@@ -912,9 +942,41 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         core: None,
         tide_orbit: b.tide_orbit.clone(),
     };
-    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_at(t));
-    env.core = core::core_history(&s.core, b, &env, &heat);
+    // HF4c.1: the history heats the world by its own tidal response at each
+    // step's state; a measured heat, where given, heats it instead, and past
+    // spans add to either.
+    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_given_at(t));
+    let load = |t: f64| cx.tide_load_at(t);
+    let tide = b.orbit.as_ref().map(|o| core::TideLoad {
+        load: &load,
+        omega: mean_motion(b, o),
+        given: b.tidal_w_m2.is_some(),
+    });
+    env.core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    // The heat its own response gave now is the world's tidal heat (the
+    // given heat where one is given): what plumes, ice and the rest read.
+    if let Some(now) = env.core.as_ref().and_then(|c| c.steps.last()) {
+        if b.tidal_w_m2.is_none() {
+            env.tidal_w_m2 = now.heat_tidal;
+        }
+        if let Some(t) = env.tide_orbit.as_mut() {
+            let area = 4.0 * m::PI * r * r;
+            t.model_heat_w = now.tidal_own * area;
+            if b.tidal_w_m2.is_none() {
+                t.heat_w = now.heat_tidal * area;
+            }
+        }
+    }
     env
+}
+
+/// The orbit's mean motion, rad/s: the frequency a locked moon is flexed at.
+fn mean_motion(b: &Body, o: &Orbit) -> f64 {
+    let a = o.a_au * AU_M;
+    if a <= 0.0 {
+        return 0.0;
+    }
+    m::sqrt(G * (o.host_msun * M_SUN_KG + b.mass_earth * M_EARTH_KG) / (a * a * a))
 }
 
 fn span(cx: &Ctx, regime: &str, from: f64, to: f64) -> RegimeSpan {

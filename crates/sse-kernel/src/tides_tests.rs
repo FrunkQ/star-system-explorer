@@ -166,12 +166,47 @@ fn a_lone_moons_heat_dies_away_as_its_orbit_rounds_off() {
     assert!(tau < 0.01, "Callisto close in rounds off in {tau} Gyr");
     let e_now = t["eccentricity_now"].as_f64().expect("rounded off");
     assert!(e_now < 1e-6, "Callisto's stretch now {e_now}");
-    let (heat, birth) = (
-        t["heat_w"].as_f64().unwrap(),
-        t["model_heat_w"].as_f64().unwrap(),
-    );
-    assert!(birth > 0.0 && heat < 1e-9 * birth, "heat {heat} of {birth}");
+    // On its birth stretch so close in it would make far more than Io's
+    // 1e14 W; rounded off, almost nothing.
+    let heat = t["heat_w"].as_f64().unwrap();
+    assert!(heat < 1e3, "Callisto's tidal heat now {heat} W");
     // The surface reads the same: nearly no tidal heat now.
     let w = s["Callisto"]["tidal_w_m2"].as_f64().unwrap();
     assert!(w < 1e-12, "Callisto's tidal heat now {w} W/m2");
+}
+
+/// HF4c.1 (melt design 4.1, 4.2a): each world's thermal history heats it by
+/// its own tidal response at each step's state, not one shared k2/Q. Small,
+/// cold Mimas flexes almost not at all, so it no longer outheats Enceladus
+/// (161 GW from the shared response before). The Moon's own response
+/// (nothing about its heat was fitted) lands near its measured k2/Q of
+/// about 6e-4 (lunar laser ranging: k2 0.024, Q 38; Williams et al. 2014).
+#[test]
+fn each_world_is_heated_by_its_own_tidal_response() {
+    let s = surfaces();
+    let now = |n: &str| {
+        s[n]["core"]["steps"]
+            .as_array()
+            .and_then(|v| v.last())
+            .cloned()
+            .unwrap_or_else(|| panic!("{n} has no thermal history"))
+    };
+    let mimas = s["Mimas"]["tide_orbit"]["heat_w"].as_f64().unwrap();
+    let enceladus = s["Enceladus"]["tide_orbit"]["heat_w"].as_f64().unwrap();
+    assert!(mimas < 1e9, "Mimas's tidal heat {mimas} W");
+    assert!(
+        mimas < enceladus,
+        "Mimas {mimas} W, Enceladus {enceladus} W"
+    );
+    let k = now("Moon")["im_k2"].as_f64().unwrap();
+    assert!(k > 2e-4 && k < 2e-3, "the Moon's own Im k2 {k}");
+    // Io's measured heat still heats it; its own response is shown beside
+    // it, and is far lower (the orbit's doing, melt design 4.3).
+    let io = now("Io");
+    assert!((io["heat_tidal"].as_f64().unwrap() - 2.24).abs() < 1e-9);
+    let own = io["tidal_own"].as_f64().unwrap();
+    assert!(
+        own > 0.0 && own < 2.24,
+        "Io's own response gives {own} W/m2"
+    );
 }
