@@ -556,11 +556,19 @@ impl AirBox {
         // escapes at the diffusion limit within some 30 thousand years (the
         // escape block over Earth's air), far inside a step: it does not
         // come back to the rocks, so the crust it left stays oxidised.
-        let upper = c.upper_mol + 4.0 * (l.carbon_buried - l.weathering - l.escape_to_crust) - ex;
+        // Escape beyond the reducing gases (`escape_to_crust`) is not
+        // charged to the crust: the methane's hydrogen came from those same
+        // gases (CO2 + 4H2 to CH4 through anoxygenic life and methanogens),
+        // so more escape than supply is life's flux outrunning its donors,
+        // not a second oxidant.
+        let upper = c.upper_mol + 4.0 * (l.carbon_buried - l.weathering) - ex;
         let lower = c.lower_mol + ex - 4.0 * fm * dt;
         Some(Crust {
             upper_mol: upper.max(0.0),
-            lower_mol: lower.clamp(0.0, fl),
+            // Reductant past the iron's all-ferrous point is graphite and
+            // other reduced carbon: kept, so the budget closes; the fO2
+            // reads it as fully reduced.
+            lower_mol: lower.max(0.0),
         })
     }
 }

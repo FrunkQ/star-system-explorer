@@ -402,9 +402,7 @@ fn the_crust_and_the_air_share_one_redox_budget() {
         let t = &r.air.totals;
         let crust_gain = (c1.upper_mol + c1.lower_mol - c0.upper_mol - c0.lower_mol) / 4.0;
         let lhs = r.air.o2_mol - crust_gain;
-        let rhs = t.escape + t.escape_to_crust + t.soil_store + t.pyrite_burial
-            - t.pyrite_weathering
-            - t.reductants
+        let rhs = t.escape + t.soil_store + t.pyrite_burial - t.pyrite_weathering - t.reductants
             + t.metamorphic;
         assert!(
             (lhs - rhs).abs() <= 1e-6 * t.carbon_buried.max(man.air.pal_mol),
