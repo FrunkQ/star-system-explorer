@@ -975,6 +975,8 @@ pub struct CarryTable {
     pub read_ages_days: Vec<f64>,
     pub read_weights: Vec<f64>,
     pub old_weight: f64,
+    /// The clock's rolling rate, campaign days per second of screen time (JB6, design 12.4).
+    pub roll_days_per_second: f64,
 }
 
 /// The step of [`CarryTable::u_m_s`], degrees.
@@ -1050,6 +1052,7 @@ impl<'a> Carrier<'a> {
             read_ages_days: ages.iter().map(|x| x / DAY_S).collect(),
             read_weights: weights,
             old_weight: old,
+            roll_days_per_second: crate::mixing::roll_days_per_second(self.gs, c, self.l),
         }
     }
 }

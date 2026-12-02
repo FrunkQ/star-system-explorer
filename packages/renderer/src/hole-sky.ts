@@ -1,20 +1,15 @@
-// The sky behind a black hole, as the light-path stage looks it up (XO4, design 3.1 item 1): the kernel's stars
-// (`sky_from_here`) laid into two pictures in the camera's frame, a fine patch round the hole's direction and the whole
-// sky coarsely, each star's light spread over its texel as radiance. Lensing keeps surface brightness, so the shader
-// reading radiance through the bent ray gives the smeared arcs and the Einstein ring their true brightness, with no
-// rule of its own. Units as VP2 (stars-behind.ts): flux as a share of the Sun's at 1 au, so π · share / Ω is 1 for a
-// star filling Ω as brightly as a white surface in the Sun's light.
-import { constant } from "../../ui-contract/src/index.ts";
-import { starTint } from "./stars-behind.ts";
+// The sky behind a black hole, as the light-path stage looks it up (XO4, design 3.1 item 1): the sky store's stars
+// (Y5b, one copy for every view) laid into two pictures in the camera's frame, a fine patch round the hole's direction
+// and the whole sky coarsely, each star's light spread over its texel as radiance. Lensing keeps surface brightness,
+// so the shader reading radiance through the bent ray gives the smeared arcs and the Einstein ring their true
+// brightness, with no rule of its own. Units as VP2 (stars-behind.ts `seenLights`): light as a share of the Sun's from
+// 1 au, from the kernel's magnitudes, so π · share / Ω is 1 for a star filling Ω as brightly as a white surface in the
+// Sun's light.
 import type { HoleSky } from "./gpu-light-path.ts";
+import type { SeenLight } from "./stars-behind.ts";
 
-export interface HoleSkyStar {
-  /** Galactic unit direction. */
-  dir: [number, number, number];
-  luminosity_lsun: number;
-  distance_pc: number;
-  teff_k: number;
-}
+/** A star behind the hole: galactic unit direction and its light per channel (stars-behind.ts `seenLights`). */
+export type HoleSkyStar = SeenLight;
 
 type V3 = [number, number, number];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -65,16 +60,7 @@ function splat(out: Float32Array, w: number, h: number, fx: number, fy: number, 
   }
 }
 
-/** Each star's flux as a share of the Sun's at 1 au, per channel by its colour (as VP2's `starsBehind`). */
-function shares(stars: readonly HoleSkyStar[]): { d: V3; s: V3 }[] {
-  const auPerPc = constant("pc") / constant("au");
-  return stars.map((x) => {
-    const dd = x.distance_pc * auPerPc;
-    const f = dd > 0 ? x.luminosity_lsun / (dd * dd) : 0;
-    const c = starTint(x.teff_k);
-    return { d: x.dir, s: [f * c[0], f * c[1], f * c[2]] };
-  });
-}
+const shares = (stars: readonly HoleSkyStar[]): { d: V3; s: V3 }[] => stars.map((x) => ({ d: x.dir, s: x.share }));
 
 /**
  * The two pictures: a patch `size` texels square spanning ±`half` (tangent of the angle off the hole's direction),

@@ -119,7 +119,7 @@ pub fn orbit_days(b: &Body) -> Option<(f64, bool)> {
 
 /// The spreading law in force: the block `sse.climate.insolation`, handed
 /// to the light door.
-pub(crate) fn law_in_force(l_w: f64, d_m: f64) -> Option<f64> {
+pub fn law_in_force(l_w: f64, d_m: f64) -> Option<f64> {
     block("sse.climate.insolation", &[l_w, d_m])
 }
 

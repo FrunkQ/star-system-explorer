@@ -27,8 +27,8 @@ Only the owner thread edits this file. Logs are in `handover/packages/`. Files: 
 | JB1 (design `design/SSE4-jet-barriers-design.md`): jets that hold a giant's eddies. Blocks `sse.weather.jet_vorticity_step` and `sse.weather.barrier_hold` (Dritschel and McIntyre 2008); `sse-weather/src/barriers.rs`; the kernel's carrying tapers each held eddy's stream function across the cores; cores and holds on the flow and carry tables | done (PR 873) | packages/JB1.md |
 | JB2: the same taper in the renderer's carrying (`stirred-carry.ts`) and on the GPU (`stirred-gpu.ts`, `stirred-pack.ts` five texels an eddy) | done (PR 873) | packages/JB1.md |
 | JB3: stir horizon, real ages and the mixed face. Blocks `sse.weather.stir_horizon` and `sse.weather.eddy_mixing`; `sse-weather/src/mixing.rs`, weather `want: "mixing"`; the carry table gives the horizon, read ages and shares; `packages/renderer/src/mixed-face.ts` held to the kernel by `tests/fixtures/weather/mixing.json` | done (this PR); not yet shown in True | packages/JB3.md |
-| JB4: the quick still (one path per pixel to the horizon, on the GPU and its twin) | building (thread "Speed up the traced giant clouds") | |
-| JB6 (design section 12): the shader folds, moving with the campaign clock, raced against JB4 on AC-ProArt (Alex 1 Dec: "Try them against each other") | next | |
+| JB4: the quick still (one path per pixel to the horizon, on the GPU and its twin) | done (PR 896, thread "Speed up the traced giant clouds") | |
+| JB6 (design section 12): the folds by eddies acting in turn, processor and GPU (`stirred-folds.ts`, `stirred-folds-gpu.ts`, `stirred-folds-runner.ts`), in True with `?stir=folds`; the rolling rate on the carry table | built; check 5, the side-by-side on AC-ProArt and running with the clock to come | packages/JB6.md |
 | JB5: stirring on where the bar is met | waits on JB4 or JB6 and Alex's look | |
 | WS5: the stirred face on the GPU, off the clock; PR 646's winding and curls off where it runs | after WS5a | packages/WS5.md |
 | WS5b: a stirred still on low-power devices, built unasked, cached in memory only (Alex, 27 Nov) | after WS5 | |
