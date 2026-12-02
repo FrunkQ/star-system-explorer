@@ -1,0 +1,368 @@
+<!--
+  Going down into a world with no ground ("From here" FH8, first cut): the standing view afloat at any depth in a
+  giant's air, drawn from the kernel's column (weather op, want "from_here"). The sounding line at the right is the
+  column to scale in pressure, with each deck at its true top and base and the named levels the kernel found; drag
+  the handle, press a level, or step with ▲ ▼, and the eye sinks or climbs through every level between (seen, never
+  jumped: FH design 6, Alex 25 Nov). The speed is a readable one and marked as sped up; under reduced motion it is a
+  plain step. Exposure: Long exposure (default) or As lit (the screen's white is Earth's noon). Look about by
+  dragging the picture.
+-->
+<script lang="ts">
+  import { onDestroy, untrack } from "svelte";
+  import { readFromHere, skyTable, drawInside, levelAt, lightHere, lightWords, deckAround, sunDirection, type FromHere, type SkyTable } from "../../../renderer/src/index.ts";
+  import { say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
+
+  let { session, system, body, label, day, first, sunRadius = 0.001 }: { session: ViewSession; system: string; body: string; label: string; day: number; first?: unknown; sunRadius?: number } = $props();
+
+  let fh = $state<FromHere | null>(null);
+  let failed = $state<string | null>(null);
+  let lat = $state(5);
+  let readLat = $state(5);
+  let gen = 0;
+  $effect(() => {
+    const sys = system;
+    const b = body;
+    const d = day;
+    const la = readLat;
+    const g = ++gen;
+    fh = null;
+    failed = null;
+    // The column the Surface view read to learn there is no ground (latitude 5°) is used as it is.
+    const given = untrack(() => first);
+    const ask = given !== undefined && la === 5 && gen === 1 ? Promise.resolve({ ok: true as const, data: given }) : session.weather({ want: "from_here", system: sys, body: b, day: d, lat: la, lon: 0 });
+    void ask.then((r) => {
+      if (g !== gen) return;
+      if (!r.ok) return void (failed = r.message);
+      const f = readFromHere(r.data);
+      if (!f) return void (failed = "The kernel's column came back incomplete.");
+      fh = f;
+      // Start just above the top deck, where the view first means something.
+      untrack(() => {
+        const top = f.named.find((n) => n.id === "deck-top");
+        if (station === null) station = top ? top.p_bar * 0.6 : 0.3;
+      });
+    });
+  });
+
+  // ── The station and the flown descent ─────────────────────────────────────────────────────
+  let station = $state<number | null>(null);
+  let target = $state<number | null>(null);
+  let flying = $state(false);
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Sped up: about a second and a half for every tenfold change of pressure. */
+  const DECADE_S = 1.5;
+  let raf = 0;
+  let lastT = 0;
+  function flyTo(p: number) {
+    if (!fh) return;
+    const lo = fh.levels[0]!.p_bar;
+    const q = Math.min(Math.max(p, lo), fh.ends_bar);
+    if (reduced || station === null) {
+      station = q;
+      return;
+    }
+    target = q;
+    if (!flying) {
+      flying = true;
+      lastT = performance.now();
+      raf = requestAnimationFrame(step);
+    }
+  }
+  function step(now: number) {
+    if (station === null || target === null) return void (flying = false);
+    const dt = Math.min(0.1, (now - lastT) / 1000);
+    lastT = now;
+    const ls = Math.log10(station);
+    const lt = Math.log10(target);
+    const move = dt / DECADE_S;
+    const next = Math.abs(lt - ls) <= move ? lt : ls + Math.sign(lt - ls) * move;
+    station = 10 ** next;
+    if (next === lt) {
+      flying = false;
+      target = null;
+      return;
+    }
+    raf = requestAnimationFrame(step);
+  }
+  onDestroy(() => cancelAnimationFrame(raf));
+
+  const named = $derived(fh ? fh.named.filter((n) => n.id !== "top") : []);
+  function stepLevel(dir: 1 | -1) {
+    if (!fh || station === null) return;
+    const here = target ?? station;
+    const stops = named.map((n) => n.p_bar).filter((p) => p <= fh!.ends_bar);
+    const next = dir > 0 ? stops.find((p) => p > here * 1.001) : [...stops].reverse().find((p) => p < here * 0.999);
+    if (next !== undefined) flyTo(next);
+  }
+
+  // ── Sun, exposure, looking about ──────────────────────────────────────────────────────────
+  /** Hour angle of the star, degrees (0 local noon). */
+  let hour = $state(-30);
+  let exposure = $state<"long" | "as-lit">("long");
+  let yaw = $state(0);
+  let pitch = $state(0.25);
+  const sun = $derived(sunDirection(readLat, hour, 0));
+  const mu0 = $derived(Math.max(0, sun[2]));
+
+  // ── Drawing ───────────────────────────────────────────────────────────────────────────────
+  let canvas = $state<HTMLCanvasElement | undefined>();
+  let table: SkyTable | null = null;
+  let drawQueued = false;
+  $effect(() => {
+    const f = fh;
+    const p = station;
+    const m = mu0;
+    void [yaw, pitch, exposure, sun, flying];
+    if (!f || p === null || !canvas) return;
+    if (drawQueued) return;
+    drawQueued = true;
+    requestAnimationFrame(() => {
+      drawQueued = false;
+      const c = canvas;
+      if (!c || !fh || station === null) return;
+      const moving = flying;
+      const w = moving ? 320 : 640;
+      const h = moving ? 180 : 360;
+      if (!table || table.p_bar !== station || table.mu0 !== m) table = skyTable(fh, station, m);
+      c.width = w;
+      c.height = h;
+      const ctx2 = c.getContext("2d");
+      if (!ctx2) return;
+      const img = ctx2.createImageData(w, h);
+      drawInside(fh, table, { yaw, pitch, fov: 1.15, sun, sun_radius: sunRadius, exposure }, w, h, img.data);
+      ctx2.putImageData(img, 0, 0);
+      void p;
+    });
+  });
+  let dragging: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  function down(e: PointerEvent) {
+    dragging = { x: e.clientX, y: e.clientY, yaw, pitch };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+  function move(e: PointerEvent) {
+    if (!dragging || !canvas) return;
+    const k = 1.15 / canvas.clientHeight;
+    yaw = dragging.yaw - (e.clientX - dragging.x) * k;
+    pitch = Math.max(-1.45, Math.min(1.45, dragging.pitch + (e.clientY - dragging.y) * k));
+  }
+  function up() {
+    dragging = null;
+  }
+
+  // ── The sounding line ─────────────────────────────────────────────────────────────────────
+  const LINE_H = 360;
+  const yOf = (p: number) => {
+    if (!fh) return 0;
+    const lo = Math.log10(fh.levels[0]!.p_bar);
+    const hi = Math.log10(fh.levels[fh.levels.length - 1]!.p_bar);
+    return 8 + ((Math.log10(p) - lo) / (hi - lo)) * (LINE_H - 16);
+  };
+  /** Where each named level's words go: at its tick, pushed apart so no two overlap (a deck's top and base are close). */
+  const LABEL_GAP = 11;
+  const labelY = $derived.by(() => {
+    const ys = named.map((n) => yOf(n.p_bar));
+    for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i]!, ys[i - 1]! + LABEL_GAP);
+    const last = LINE_H - 4;
+    if (ys.length && ys[ys.length - 1]! > last) {
+      ys[ys.length - 1] = last;
+      for (let i = ys.length - 2; i >= 0; i--) ys[i] = Math.min(ys[i]!, ys[i + 1]! - LABEL_GAP);
+    }
+    return ys;
+  });
+  const pOf = (y: number) => {
+    if (!fh) return 1;
+    const lo = Math.log10(fh.levels[0]!.p_bar);
+    const hi = Math.log10(fh.levels[fh.levels.length - 1]!.p_bar);
+    return 10 ** (lo + ((y - 8) / (LINE_H - 16)) * (hi - lo));
+  };
+  let lineDrag = false;
+  function lineAt(e: PointerEvent, svg: SVGSVGElement) {
+    const r = svg.getBoundingClientRect();
+    const y = ((e.clientY - r.top) / r.height) * LINE_H;
+    // Dragging moves the eye through every level between, at the speed of the drag.
+    if (fh) station = Math.min(Math.max(pOf(y), fh.levels[0]!.p_bar), fh.ends_bar);
+  }
+
+  // ── Words ─────────────────────────────────────────────────────────────────────────────────
+  const here = $derived(fh && station !== null ? levelAt(fh, station) : null);
+  const inDeck = $derived(fh && station !== null ? deckAround(fh, station) : null);
+  const light = $derived(fh && station !== null ? lightHere(fh, station, mu0) : 0);
+  const fmtP = (p: number) => sayNumber(p, 3);
+  const fmtZ = (z: number) => say(z, "length", { class: "planet", what: "height" }).text;
+  const fmtT = (t: number) => `${say(t, "temperature", { class: "planet" }, { reading: "kelvin" }).text} (${say(t, "temperature", { class: "planet" }, { reading: "celsius" }).text})`;
+  const beyondMeasured = $derived(fh && station !== null && fh.stretched_bar !== null && station > fh.stretched_bar);
+</script>
+
+<div class="godown" data-godown data-station={station ?? ""} data-exposure={exposure} data-flying={flying || undefined}>
+  {#if failed}
+    <p class="quiet" data-godown-failed>{failed}</p>
+  {:else if !fh || station === null}
+    <p class="quiet">Reading the air of {label} from top to bottom…</p>
+  {:else}
+    <div class="stage">
+      <div class="view">
+        <canvas bind:this={canvas} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} aria-label="The view from {fmtP(station)} bar inside {label}; drag to look about" data-godown-canvas></canvas>
+        <div class="hud">
+          <p data-godown-depth><strong>{fmtP(station)} bar</strong> · {here ? fmtT(here.t_k) : ""} · {here ? fmtZ(here.z_m) : ""} from the 1 bar level</p>
+          <p data-godown-light>{mu0 > 0 ? lightWords(light) : "Night: only the air's own glow"}{inDeck ? ` · inside the ${inDeck.condensate} cloud` : ""}</p>
+          {#if flying}<p class="sped" data-godown-sped>Sinking, sped up</p>{/if}
+          {#if beyondMeasured}<p class="mark" title={fh.stretched_why.join("; ")} data-godown-stretched>Below measured data</p>{/if}
+        </div>
+      </div>
+      <div class="line">
+        <button type="button" onclick={() => stepLevel(-1)} aria-label="Up to the level above" data-godown-up>▲</button>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <svg viewBox="0 0 180 {LINE_H}" role="slider" tabindex="0" aria-label="Depth" aria-valuemin={fh.levels[0]!.p_bar} aria-valuemax={fh.ends_bar} aria-valuenow={station}
+          onpointerdown={(e) => { lineDrag = true; (e.currentTarget as Element).setPointerCapture(e.pointerId); lineAt(e, e.currentTarget as SVGSVGElement); }}
+          onpointermove={(e) => lineDrag && lineAt(e, e.currentTarget as SVGSVGElement)}
+          onpointerup={() => (lineDrag = false)}
+          onkeydown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); stepLevel(1); } if (e.key === "ArrowUp") { e.preventDefault(); stepLevel(-1); } }}
+          data-sounding-line>
+          <defs>
+            <pattern id="deck-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" class="hatch" /></pattern>
+          </defs>
+          <line x1="20" x2="20" y1={yOf(fh.levels[0]!.p_bar)} y2={yOf(fh.ends_bar)} class="axis" />
+          {#each fh.decks.filter((d) => !d.haze) as d (d.condensate + d.top_bar)}
+            <rect x="10" width="20" y={yOf(d.top_bar)} height={Math.max(2, yOf(d.base_bar) - yOf(d.top_bar))} fill="url(#deck-hatch)" class="deck"><title>{d.condensate} cloud, {fmtP(d.top_bar)} to {fmtP(d.base_bar)} bar</title></rect>
+          {/each}
+          {#each named as n, i (n.id + n.p_bar)}
+            <g class="tick" class:end={n.id === "checked-ends"} role="button" tabindex="-1" onpointerdown={(e) => e.stopPropagation()} onclick={() => flyTo(n.p_bar)} onkeydown={() => {}} data-level={n.id}>
+              <line x1="14" x2="26" y1={yOf(n.p_bar)} y2={yOf(n.p_bar)} />
+              <polyline points="26,{yOf(n.p_bar)} 30,{labelY[i]} 31,{labelY[i]}" class="leader" />
+              <text x="32" y={(labelY[i] ?? 0) + 3}>{n.label}</text>
+              <title>{n.why}</title>
+            </g>
+          {/each}
+          <circle cx="20" cy={yOf(station)} r="6" class="handle" data-handle />
+        </svg>
+        <button type="button" onclick={() => stepLevel(1)} aria-label="Down to the level below" data-godown-down>▼</button>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="seg" role="group" aria-label="Exposure">
+        <button type="button" aria-pressed={exposure === "long"} onclick={() => (exposure = "long")} data-exposure-stop="long">Long exposure</button>
+        <button type="button" aria-pressed={exposure === "as-lit"} onclick={() => (exposure = "as-lit")} data-exposure-stop="as-lit">As lit</button>
+      </span>
+      <label>Time of day <input type="range" min="-180" max="180" step="5" bind:value={hour} data-godown-hour /> {Math.abs(hour) < 3 ? "noon" : `${sayNumber(Math.abs(hour) / 15, 2)} h ${hour < 0 ? "before" : "after"} noon`}</label>
+      <label>Latitude <input type="range" min="-80" max="80" step="5" bind:value={lat} onchange={() => (readLat = lat)} data-godown-lat /> {lat}°</label>
+    </div>
+    <p class="quiet ends">{fh.ends_why}.</p>
+    {#if fh.said.length}
+      <details class="said"><summary>What the kernel stood in for</summary><ul>{#each fh.said as s (s)}<li>{s}</li>{/each}</ul></details>
+    {/if}
+  {/if}
+</div>
+
+<style>
+  .godown {
+    display: grid;
+    gap: var(--sse-space-2, 8px);
+  }
+  .stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 170px;
+    gap: var(--sse-space-2, 8px);
+    align-items: start;
+  }
+  @media (max-width: 640px) {
+    .stage {
+      grid-template-columns: minmax(0, 1fr) 120px;
+    }
+  }
+  .view {
+    position: relative;
+    line-height: 0;
+  }
+  .view canvas {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    cursor: grab;
+    touch-action: none;
+    background: var(--sse-ink);
+  }
+  .hud {
+    position: absolute;
+    left: 8px;
+    top: 8px;
+    line-height: 1.3;
+    color: var(--sse-ink);
+    background: color-mix(in srgb, var(--sse-ground) 70%, transparent);
+    padding: 4px 8px;
+    font-size: 0.85rem;
+    pointer-events: none;
+  }
+  .hud p {
+    margin: 0 0 2px;
+  }
+  .sped,
+  .mark {
+    font-style: italic;
+    opacity: 0.85;
+  }
+  .line {
+    display: grid;
+    gap: 4px;
+    justify-items: stretch;
+  }
+  .line svg {
+    width: 100%;
+    height: auto;
+    touch-action: none;
+    cursor: ns-resize;
+    font-size: 9px;
+  }
+  .axis {
+    stroke: var(--sse-ink);
+    stroke-width: 1.5;
+  }
+  .hatch {
+    stroke: var(--sse-ink);
+    stroke-width: 1.4;
+    opacity: 0.55;
+  }
+  .deck {
+    stroke: var(--sse-ink);
+    stroke-width: 0.6;
+  }
+  .tick {
+    cursor: pointer;
+  }
+  .tick line {
+    stroke: var(--sse-ink);
+  }
+  .tick text {
+    fill: var(--sse-ink);
+  }
+  .tick .leader {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 0.5;
+  }
+  .tick.end line {
+    stroke-dasharray: 2 2;
+  }
+  .handle {
+    fill: var(--sse-accent);
+    stroke: var(--sse-ink);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sse-space-3, 12px);
+    align-items: center;
+  }
+  .seg button[aria-pressed="true"] {
+    font-weight: 600;
+    text-decoration: underline;
+  }
+  .quiet {
+    opacity: 0.75;
+    margin: 0;
+  }
+  .ends {
+    font-size: 0.85rem;
+  }
+  .said {
+    font-size: 0.85rem;
+  }
+</style>

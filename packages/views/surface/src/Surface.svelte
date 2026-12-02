@@ -28,6 +28,7 @@
   import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
+  import GoDown from "./GoDown.svelte";
 
   let { ctx, scene, params, follow }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext } = $props();
 
@@ -58,6 +59,13 @@
   let landmarks = $state<Landmark[]>([]);
   let world = $state<World | null>(null);
   let failed = $state<string | null>(null);
+  /** A world with no ground: the view goes down into its air instead of landing. */
+  /** Days since the campaign began, as the weather counts its clock. */
+  function campaignDay(): number {
+    const w = ctx!.workspace;
+    return (w.now_yr - (w.campaign_epoch_yr ?? w.now_yr)) * 365.25;
+  }
+  let inside = $state<{ system: string; body: string; label: string; day: number; first: Json } | null>(null);
   let gen = 0;
   $effect(() => {
     const sub = subject;
@@ -69,6 +77,7 @@
     landmarks = [];
     world = null;
     failed = null;
+    inside = null;
     if (!sub || sub.kind === "star") return;
     if (!reads) return void (failed = "This screen cannot read the ground (it runs no kernel of its own).");
     const key = `${sys}|${sub.address}`;
@@ -76,6 +85,13 @@
       const hit = globes.get(key);
       const t = hit ? { ok: true as const, tiles: hit } : await reads.surfaceTiles(sys, sub.address);
       if (g !== gen) return;
+      // No ground under the air (a giant's outermost layer is its cloud deck): go down into it instead ("From here").
+      if (!watching && (!t.ok || !t.tiles.length || ("kind" in t && t.kind === "cloud-deck"))) {
+        const day = campaignDay();
+        const probe = await ctx!.session.weather({ want: "from_here", system: sys, body: sub.address, day, lat: 5, lon: 0 });
+        if (g !== gen) return;
+        if (probe.ok) return void (inside = { system: sys, body: sub.address, label: sub.label, day, first: probe.data });
+      }
       if (!t.ok) return void (failed = t.message);
       if (!t.tiles.length) return void (failed = `${sub.label} has no surface the kernel has built`);
       // Bare ground in its measured colour from the data sheet, softened (natural outlines), then stained by what the
@@ -276,7 +292,7 @@
     if (watching || !s || !sub) return;
     const w = ctx!.workspace;
     const t_s = w.now_yr * constant("yr_julian");
-    const day = (w.now_yr - (w.campaign_epoch_yr ?? w.now_yr)) * 365.25;
+    const day = campaignDay();
     void ctx!.session.weather({ want: "report", system: sys, body: sub.address, lat: s.lat, lon: s.lon, day }).then((r) => {
       if (g === seaGen && r.ok) seaRead = landingSeaOf(r.data, t_s);
     });
@@ -969,6 +985,8 @@
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
     <p class="quiet">Choose a world to land on.</p>
+  {:else if inside}
+    <GoDown session={ctx!.session} system={inside.system} body={inside.body} label={inside.label} day={inside.day} first={inside.first} />
   {:else if failed}
     <p class="quiet" data-surface-failed>{failed}</p>
   {:else if !tiles}

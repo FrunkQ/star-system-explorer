@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `crates/sse-light/src/descent.rs` (FH2, the light down a giant's column) | Two streams (light up and light down) through flat layers, each layer's diffuse reflectance and transmission from the slab block; the star's beam is taken in as diffuse light by the layers and taken out again at each level, so the scattered light is that of a sun overhead. | Fast enough to read a whole column of about 80 layers at 81 wavelengths in a second, so a dragged handle never waits on the kernel. | A many-stream or Monte Carlo solution with the beam kept apart through every layer (Toon et al. 1989 form with a direct-beam source), and spherical shells near sunset; for stills. | open |

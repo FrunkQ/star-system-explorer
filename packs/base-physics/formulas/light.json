@@ -1918,6 +1918,306 @@
    }
   },
   {
+   "id": "sse.light.layer_glow",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reflectance",
+     "letter": "R"
+    },
+    {
+     "port": "transmission",
+     "letter": "T"
+    },
+    {
+     "port": "black_body_radiance",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "glow",
+     "letter": "E"
+    }
+   ],
+   "checks": [
+    {
+     "port": "reflectance",
+     "min": 0,
+     "max": 1,
+     "says": "reflectance must lie between 0 and 1, got {}"
+    },
+    {
+     "port": "transmission",
+     "min": 0,
+     "max": 1,
+     "says": "transmission must lie between 0 and 1, got {}"
+    },
+    {
+     "port": "black_body_radiance",
+     "min": 0,
+     "finite": true,
+     "says": "black-body radiance must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Kirchhoff's law for a layer in local thermodynamic equilibrium: what it absorbs of diffuse light, 1 - R - T, is its emissivity, and it sends out that share of a black body's flux, pi B, from each face (Bohren, C. F. and Clothiaux, E. E. 2006, Fundamentals of Atmospheric Radiation, Wiley-VCH). doi:10.1002/9783527618620"
+   ],
+   "shown": "E = (1 − R − T) π B",
+   "equation": {
+    "name": "Light a layer sends out from each face by its own heat",
+    "formula": "E = max(1 - R - T, 0) * pi * B",
+    "inputs": {
+     "R": {
+      "kind": "slab.reflectance",
+      "unit": "1",
+      "name": "share of diffuse light the layer sends back",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "T": {
+      "kind": "slab.transmission",
+      "unit": "1",
+      "name": "share of diffuse light the layer lets through",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "B": {
+      "kind": "light.spectral_radiance",
+      "unit": "W m-3",
+      "name": "a black body's radiance at the layer's temperature, per metre of wavelength"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "light.spectral_flux",
+      "unit": "W m-3",
+      "name": "the layer's own light out of each face, per metre of wavelength",
+      "valid": [
+       0.0,
+       1e+30
+      ]
+     }
+    },
+    "source": {
+     "text": "Kirchhoff's law: emissivity equals absorptivity, here for diffuse light through a slab",
+     "where": "Bohren, C. F. and Clothiaux, E. E. 2006, Fundamentals of Atmospheric Radiation, Wiley-VCH, ch. 2 and 5",
+     "doi": "10.1002/9783527618620"
+    },
+    "explain": {
+     "curious": "Hot gas glows only at the colours it can swallow: a layer that lets everything through, or sends it all back, gives off no light of its own.",
+     "science": "For an isothermal layer the diffuse absorptance 1 − R − T is its emissivity; it emits (1 − R − T) π B(λ, T) from each face. With the two-stream R and T this is the glow term of the descent's adding method (FH2)."
+    },
+    "examples": [
+     {
+      "R": 0.2,
+      "T": 0.5,
+      "B": 1000.0,
+      "E": 942.4777960769379
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.light.beam_through",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    },
+    {
+     "port": "star_height_cosine",
+     "letter": "cz"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "share",
+     "letter": "S"
+    }
+   ],
+   "checks": [
+    {
+     "port": "optical_depth",
+     "min": 0,
+     "finite": true,
+     "says": "optical depth must be zero or more, got {}"
+    },
+    {
+     "port": "star_height_cosine",
+     "min": 1e-06,
+     "max": 1,
+     "says": "the star must stand above the horizon (cosine 0 to 1), got {}"
+    }
+   ],
+   "references": [
+    "Beer-Lambert law for a collimated beam through a plane-parallel layer, slanted by 1/mu0 (Bohren, C. F. and Clothiaux, E. E. 2006, Fundamentals of Atmospheric Radiation, Wiley-VCH). doi:10.1002/9783527618620"
+   ],
+   "shown": "S = e^(−τ/μ₀)",
+   "equation": {
+    "name": "Share of a star's beam that comes straight through a layer",
+    "formula": "S = exp(-tau / cz)",
+    "inputs": {
+     "tau": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "optical depth of the layer straight down"
+     },
+     "cz": {
+      "kind": "light.cosine_zenith",
+      "unit": "1",
+      "name": "cosine of the star's angle from straight up",
+      "valid": [
+       1e-06,
+       1.0
+      ]
+     }
+    },
+    "outputs": {
+     "S": {
+      "kind": "light.transmittance",
+      "unit": "1",
+      "name": "share of the beam that comes through unscattered",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "Beer-Lambert law along a slanted path through flat layers",
+     "where": "Bohren, C. F. and Clothiaux, E. E. 2006, Fundamentals of Atmospheric Radiation, Wiley-VCH, ch. 2 and 5",
+     "doi": "10.1002/9783527618620"
+    },
+    "explain": {
+     "curious": "Why the sun dims and vanishes as you sink: each layer lets a share of its beam straight through, and the shares multiply.",
+     "science": "Direct-beam transmittance exp(−τ/μ₀) of a plane-parallel layer; the descent keeps the beam apart from the scattered light so the star's disc is drawn as it is."
+    },
+    "examples": [
+     {
+      "tau": 0.5,
+      "cz": 1.0,
+      "S": 0.6065306597126334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.light.seen_in_the_dark",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "sunlight_share",
+     "letter": "F"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "illuminance",
+     "letter": "E"
+    },
+    {
+     "port": "seen",
+     "letter": "seen"
+    }
+   ],
+   "models": {
+    "sun_lux": {
+     "value": 136700.0,
+     "grade": "measured",
+     "source": "Johnson, F. S. 1954, The solar constant, J. Meteorol. 11, 431 (abstract): the solar illuminance constant is 13.67 lumens per square centimetre. doi:10.1175/1520-0469(1954)011<0431:TSC>2.0.CO;2"
+    },
+    "dark_lux": {
+     "value": 1.5e-05,
+     "grade": "derived",
+     "source": "Dey, A., Zele, A. J. et al. 2020, Vision Research 179, 75, Table 3 (full text): full-field scotopic threshold 10^6.34 quanta cm^-2 s^-1 at the cornea at 499 nm after 30 min in the dark; at 3.98e-19 J a quantum that is 8.7e-9 W m^-2, about 1.5e-5 lux by the scotopic efficacy 1700 lm/W. doi:10.1016/j.visres.2020.11.010"
+    }
+   },
+   "checks": [
+    {
+     "port": "sunlight_share",
+     "min": 0,
+     "finite": true,
+     "says": "light must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Johnson, F. S. 1954, The solar constant, J. Meteorol. 11, 431. doi:10.1175/1520-0469(1954)011<0431:TSC>2.0.CO;2",
+    "Dey, A., Zele, A. J., Feigl, B. and Adhikari, P. 2020, Threshold vision under full-field stimulation: revisiting the minimum number of quanta necessary to evoke a visual sensation, Vision Research 179, 75. doi:10.1016/j.visres.2020.11.010"
+   ],
+   "shown": "E = F × E☉;  seen when E ≥ E_dark",
+   "equation": {
+    "name": "Whether light all round can be told from dark by a settled eye",
+    "formula": "E = F * sun_lux\nseen = if E >= dark_lux then 1 else 0",
+    "inputs": {
+     "F": {
+      "kind": "light.sunlight_share",
+      "unit": "1",
+      "name": "light on the eye, as a share of the Sun's at the top of Earth's air, weighted by the day eye"
+     },
+     "sun_lux": {
+      "kind": "model.solar_illuminance",
+      "unit": "cd m-2",
+      "name": "the Sun's light at 1 au outside the air"
+     },
+     "dark_lux": {
+      "kind": "model.dark_threshold",
+      "unit": "cd m-2",
+      "name": "the least light all round a settled eye tells from dark"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "light.illuminance",
+      "unit": "cd m-2",
+      "name": "light on the eye",
+      "valid": [
+       0.0,
+       1000000000000.0
+      ]
+     },
+     "seen": {
+      "kind": "light.seen",
+      "unit": "1",
+      "name": "1 when the light can be told from dark",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "The solar illuminance constant (Johnson 1954) and the full-field threshold of a dark-adapted eye (Dey et al. 2020)",
+     "where": "Johnson 1954 abstract; Dey et al. 2020 Table 3",
+     "doi": "10.1016/j.visres.2020.11.010"
+    },
+    "explain": {
+     "curious": "Sinking into a giant, the daylight fades until even an eye that has waited half an hour in the dark sees nothing: that depth is last light.",
+     "science": "Converts a share of 1 au sunlight to lux and compares it with the full-field scotopic threshold; the descent's Last light and First glow levels read it. Day-eye weighting is used for both until the night eye's curve is on the sheet (fudge register)."
+    },
+    "examples": [
+     {
+      "F": 1e-09,
+      "E": 0.0001367,
+      "seen": 1.0
+     },
+     {
+      "F": 1e-11,
+      "E": 1.367e-06,
+      "seen": 0.0
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.light.disc_shift",
    "version": "1.0.0",
    "cost": "trivial",

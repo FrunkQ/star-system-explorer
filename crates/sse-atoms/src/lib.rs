@@ -972,6 +972,12 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    ("light.spectral_radiance", "light at one wavelength from each point of a surface into each direction, per unit of solid angle"),
+    ("light.cosine_zenith", "cosine of the star's angle from straight up: 1 overhead, 0 on the horizon"),
+    ("light.transmittance", "share of a beam of light that comes straight through a layer"),
+    ("light.sunlight_share", "light on a surface as a share of full sunlight at Earth"),
+    ("light.illuminance", "light on a surface as the eye weighs it"),
+    ("light.seen", "1 if a dark-adapted eye sees the light, 0 if not"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

@@ -39,16 +39,28 @@ enum Key {
     Haze(String, [f64; 3], f64),
 }
 
-pub(crate) fn colour_cells(
+/// What is the same for every cell of one world: the eye, the star's light,
+/// what one molecule of the air does to light and the air's shape. Shared by
+/// the colour from above and the light down the column ("From here").
+pub(crate) struct Prepared {
+    pub eye: sse_light::table::Eye,
+    pub wl: Vec<f64>,
+    /// The star's light at the eye's wavelengths (black body, any scale).
+    pub light: Vec<f64>,
+    pub t_light_k: f64,
+    pub gas: GasLight,
+    pub shape: AirShape,
+    /// The air's gases the data sheet holds absorption rows for, and how much.
+    pub gas_optics: Vec<sse_light::gas::GasOptics>,
+    pub amounts: Vec<sse_light::gas::Amount>,
+}
+
+pub(crate) fn prepare(
     c: &Conditions,
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
-    cells: &[Cell],
-) -> Result<Coloured, String> {
-    if c.solid_surface {
-        return Err("a cell's colour from above is worked out for a world with no ground under its air (a giant); a world with ground is drawn over its ground".into());
-    }
-    let mut said = vec![];
+    said: &mut Vec<String>,
+) -> Result<Prepared, String> {
     let model = sse_light::emit::Model::base();
     let table = &model.table;
     let eye = table.eye.as_ref().ok_or("the light table has no eye")?;
@@ -79,7 +91,7 @@ pub(crate) fn colour_cells(
         );
     }
     if total < 0.98 {
-        note(&mut said, format!("{:.1}% of the air is gases the light table has no scattering for; the rest stands in for it", 100.0 * (1.0 - total)));
+        note(said, format!("{:.1}% of the air is gases the light table has no scattering for; the rest stands in for it", 100.0 * (1.0 - total)));
     }
     for s in &mut shares {
         s.fraction /= total;
@@ -107,7 +119,7 @@ pub(crate) fn colour_cells(
                     number_density_m3: *x,
                 });
             }
-            Err(e) => note(&mut said, format!("{g}: read as clear ({e})")),
+            Err(e) => note(said, format!("{g}: read as clear ({e})")),
         }
     }
     let absorb_m2 = if amounts.is_empty() {
@@ -118,13 +130,13 @@ pub(crate) fn colour_cells(
             layers: vec![sse_light::gas::Layer {
                 t_k: c.t_surface_k,
                 path_m: 1.0,
-                gases: amounts,
+                gases: amounts.clone(),
             }],
             path_factor: 1.0,
         };
         let p = sse_light::gas::pass(&unit, &gas_optics, &wl, &light, sheet)?;
         for s in p.not_looked_up.iter().chain(&p.outside_measured) {
-            note(&mut said, s.clone());
+            note(said, s.clone());
         }
         p.optical_depth
     };
@@ -143,14 +155,73 @@ pub(crate) fn colour_cells(
                 .ok_or("the data sheet has no N_A")?,
         gravity_m_s2: c.gravity_m_s2,
     };
+    Ok(Prepared {
+        eye: eye.clone(),
+        wl,
+        light,
+        t_light_k: t_light,
+        gas,
+        shape,
+        gas_optics,
+        amounts,
+    })
+}
 
-    // The materials, each read once.
-    let mut keys: Vec<Key> = vec![];
-    let mut materials: Vec<Material> = vec![];
-    let mut index_of = |key: Key, said: &mut Vec<String>| -> Result<usize, String> {
-        if let Some(i) = keys.iter().position(|k| *k == key) {
+/// The materials of one world's decks and hazes, each read once.
+pub(crate) struct Book {
+    keys: Vec<Key>,
+    pub materials: Vec<Material>,
+    wl: Vec<f64>,
+}
+
+impl Book {
+    pub fn new(wl: &[f64]) -> Self {
+        Book {
+            keys: vec![],
+            materials: vec![],
+            wl: wl.to_vec(),
+        }
+    }
+
+    /// A deck's material: its condensate from the sheet at its particles' radius.
+    pub fn deck(
+        &mut self,
+        sheet: &sse_reference::Reference,
+        name: &str,
+        radius_um: f64,
+        said: &mut Vec<String>,
+    ) -> Result<usize, String> {
+        self.index(sheet, Key::Deck(name.to_string(), radius_um), said)
+    }
+
+    /// A haze's material, from its colour.
+    pub fn haze(
+        &mut self,
+        sheet: &sse_reference::Reference,
+        kind: &str,
+        colour: [f64; 3],
+        radius_um: f64,
+        said: &mut Vec<String>,
+    ) -> Result<usize, String> {
+        self.index(sheet, Key::Haze(kind.to_string(), colour, radius_um), said)
+    }
+
+    pub fn has_chromophore(&self) -> bool {
+        self.keys
+            .iter()
+            .any(|k| matches!(k, Key::Haze(kind, _, _) if kind == "chromophore"))
+    }
+
+    fn index(
+        &mut self,
+        sheet: &sse_reference::Reference,
+        key: Key,
+        said: &mut Vec<String>,
+    ) -> Result<usize, String> {
+        if let Some(i) = self.keys.iter().position(|k| *k == key) {
             return Ok(i);
         }
+        let wl = &self.wl;
         let (mat, stretched) = match &key {
             Key::Deck(name, radius_um) => {
                 let optics = match substance_named(sheet, name) {
@@ -161,7 +232,7 @@ pub(crate) fn colour_cells(
                     note(said, format!("{name}: the data sheet gives no colour or index for it, so it is drawn white"));
                     Optics::Colour([1.0, 1.0, 1.0])
                 });
-                let m = Material::new(&optics, CLOUD_G, 550.0, 0.0, &wl)?;
+                let m = Material::new(&optics, CLOUD_G, 550.0, 0.0, wl)?;
                 if let Optics::Colour(_) = optics {
                     note(said, format!("{name}: drawn from its condensed colour (no measured index on the sheet yet)"));
                 }
@@ -173,16 +244,30 @@ pub(crate) fn colour_cells(
                 } else {
                     (550.0, 0.0)
                 };
-                Material::new(&Optics::Colour(*colour), HAZE_G, at, ang, &wl)?
+                Material::new(&Optics::Colour(*colour), HAZE_G, at, ang, wl)?
             }
         };
         if stretched {
             note(said, "a material's index table does not cover all of visible light, so the nearest measured value is used beyond it".into());
         }
-        keys.push(key);
-        materials.push(mat);
-        Ok(materials.len() - 1)
-    };
+        self.keys.push(key);
+        self.materials.push(mat);
+        Ok(self.materials.len() - 1)
+    }
+}
+
+pub(crate) fn colour_cells(
+    c: &Conditions,
+    sheet: &sse_reference::Reference,
+    light_t_k: Option<f64>,
+    cells: &[Cell],
+) -> Result<Coloured, String> {
+    if c.solid_surface {
+        return Err("a cell's colour from above is worked out for a world with no ground under its air (a giant); a world with ground is drawn over its ground".into());
+    }
+    let mut said = vec![];
+    let prep = prepare(c, sheet, light_t_k, &mut said)?;
+    let mut book = Book::new(&prep.wl);
     let mut cell_decks = vec![];
     let mut cell_hazes = vec![];
     for cell in cells {
@@ -192,10 +277,7 @@ pub(crate) fn colour_cells(
             .iter()
             .filter(|l| !l.condensate.is_empty() && l.cloud_cover > 0.0 && l.optical_depth > 0.0)
         {
-            let material = index_of(
-                Key::Deck(l.condensate.clone(), l.particle_radius_um),
-                &mut said,
-            )?;
+            let material = book.deck(sheet, &l.condensate, l.particle_radius_um, &mut said)?;
             decks.push(Deck {
                 material,
                 cover: l.cloud_cover,
@@ -205,10 +287,7 @@ pub(crate) fn colour_cells(
         }
         let mut hazes = vec![];
         for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
-            let material = index_of(
-                Key::Haze(a.kind.clone(), a.colour, a.particle_radius_um),
-                &mut said,
-            )?;
+            let material = book.haze(sheet, &a.kind, a.colour, a.particle_radius_um, &mut said)?;
             hazes.push(Haze {
                 material,
                 optical_depth: a.optical_depth,
@@ -217,14 +296,10 @@ pub(crate) fn colour_cells(
         cell_decks.push(decks);
         cell_hazes.push(hazes);
     }
-    if materials
-        .iter()
-        .zip(&keys)
-        .any(|(_, k)| matches!(k, Key::Haze(kind, _, _) if kind == "chromophore"))
-    {
+    if book.has_chromophore() {
         note(&mut said, "The red chromophore is drawn from its colour, its depth carried from 1 µm to the visible as the stand-in has it, until the sheet holds its optics".into());
     }
-    let mut painter = Painter::new(eye, &light, shape, gas, materials)?;
+    let mut painter = Painter::new(&prep.eye, &prep.light, prep.shape, prep.gas, book.materials)?;
     let mut seen = Vec::with_capacity(cells.len());
     for (d, h) in cell_decks.iter().zip(&cell_hazes) {
         seen.push(painter.seen_rgb(d, h)?);
