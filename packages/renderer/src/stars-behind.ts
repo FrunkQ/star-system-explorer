@@ -83,13 +83,17 @@ export function starsBehind(sky: KeptSky, frame: Frame | null = sky.frame): { di
  * shows at once. `weight` is absent once every step has settled, and `settled` says so, so a view stops redrawing;
  * `version` changes only when a weight has moved.
  */
-export function adaptingWeights(sky: KeptSky, now_ms: number, from_ms = -Infinity): { weight?: Float32Array; version: string; settled: boolean } {
-  const w = sky.steps.map((s) => (s.at_ms <= from_ms ? 1 : eyeAdapts(now_ms - s.at_ms)));
-  const settled = w.every((x) => x >= 1);
-  if (settled) return { version: "", settled };
+export function adaptingWeights(sky: KeptSky, now_ms: number, from_ms = -Infinity): { weight?: Float32Array; version: string; settled: boolean; dome: number } {
+  const fade = (at: number) => (at <= from_ms ? 1 : eyeAdapts(now_ms - at));
+  const w = sky.steps.map((s) => fade(s.at_ms));
+  // Y5d: the dome eases in from when its glow arrived, after the stars, so the band comes last (its galaxies, about a
+  // thousandth of its light, join it unfaded).
+  const dome = sky.glow ? fade(sky.glow.at_ms) : 0;
+  const settled = w.every((x) => x >= 1) && (!sky.glow || dome >= 1);
+  if (w.every((x) => x >= 1)) return { version: "", settled, dome };
   const weight = new Float32Array(sky.points.n);
   for (let i = 0; i < weight.length; i++) weight[i] = w[stepOf(sky.steps, i)] ?? 1;
-  return { weight, version: w.map((x) => Math.round(x * 64)).join(","), settled };
+  return { weight, version: w.map((x) => Math.round(x * 64)).join(","), settled, dome };
 }
 
 /** The brightest a star's pixel may be at a long exposure, as a share of white. */
