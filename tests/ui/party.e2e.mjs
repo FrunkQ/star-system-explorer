@@ -110,7 +110,20 @@ try {
   console.log(`dangers with the game's task: ${dangers}`);
   if (dangers) await ins.locator("[data-game-difficulty]").first().scrollIntoViewIfNeeded();
   await shot(gm, "x3h-at-world-traveller");
+  // Fly commits the plan (TV10): nothing moves at the press; the clock carries Beowulf, and Cancel says what it does now.
   await ins.locator("[data-next]").click();
+  const flightPanel = ins.locator("[data-flight]");
+  await flightPanel.waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("[data-flight-words]").innerText(), /^(Waiting at Earth for the window: leaves for Mars|On its way to Mars)/);
+  assert.match(await ins.locator("[data-cancel-does]").innerText(), /^Cancel now: /);
+  await ins.locator("[data-logged]").waitFor({ timeout: 15000 });
+  await shot(gm, "tv10-flight-committed");
+  await pl.waitForFunction(() => /Aboard Beowulf, (at Earth|on its way to Mars)/.test(document.querySelector("header [data-party-ship]")?.textContent ?? ""), null, { timeout: 15000 });
+  // Skip to arrival is a jump of the campaign's clock: the ship arrives, and fuel comes off at the arrival burn.
+  while (await ins.locator("[data-skip]").count()) {
+    await ins.locator("[data-skip]").click();
+    await gm.waitForTimeout(400);
+  }
   await ins.locator("[data-land-here]").waitFor({ timeout: 15000 });
   assert.match(await ins.locator("[data-arrived]").innerText(), /Beowulf is at Mars/);
   // The flight goes into Beowulf's flight log on the record (V8 flight log).
@@ -178,7 +191,8 @@ try {
   if ((await beowulf.getAttribute("aria-pressed")) !== "true") await beowulf.click();
   await desk.locator("[data-log-toggle]").click();
   const flew = desk.locator("[data-log] [data-log-what=flight]", { hasText: "Flew Earth to Mars" });
-  await flew.waitFor({ timeout: 15000 });
+  // The kernel first catches up with the months the clock was skipped through (the campaign's now moves the universe).
+  await flew.waitFor({ timeout: 60000 });
   assert.match(await flew.innerText(), /planned/);
   assert.ok((await desk.locator("[data-log] li").allInnerTexts()).some((l) => /voyage to Mars/.test(l)), "the tanks' draw-down is in the log");
   // The jump between the stars is a line of its own, named by the stars, not "elsewhere".

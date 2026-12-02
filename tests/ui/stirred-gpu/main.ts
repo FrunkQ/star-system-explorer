@@ -13,13 +13,27 @@ const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
   return (Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])) * a) / 1000;
 };
 
+/**
+ * A table as JB3's kernel gives it: the stir horizon nine tenths of the way back to the table's start, and the cloud
+ * read at the middles of three equal slices of it, each weighed by its share of e^(−a/τ), the rest old.
+ */
+function withHorizon(t: CarryTable): CarryTable {
+  const ah = 0.9 * (t.day - t.day0);
+  const tau = t.renewal_days;
+  const ages = [1, 3, 5].map((x) => (x / 6) * ah);
+  const weights = [0, 1, 2].map((s) => Math.exp(-((s * ah) / 3) / tau) - Math.exp(-(((s + 1) * ah) / 3) / tau));
+  return { ...t, stir_horizon_days: ah, read_ages_days: ages, read_weights: weights, old_weight: Math.exp(-ah / tau) };
+}
+
 (async () => {
   const out: Out = {};
   try {
     const r = new WebGPURenderer({ canvas: document.getElementById("c") as HTMLCanvasElement, forceWebGL: location.search.includes("gl") });
     await r.init();
     out.backend = (r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
-    const t = (fixture as unknown as { neptune: { table: CarryTable } }).neptune.table;
+    const t0Table = (fixture as unknown as { neptune: { table: CarryTable } }).neptune.table;
+    // With ?horizon, the table as the kernel gives it from JB3: one path back to the stir horizon, read at three ages.
+    const t: CarryTable = location.search.includes("horizon") ? withHorizon(t0Table) : t0Table;
     // An 8 × 8 patch round the kernel's patch: 64 cells, as the design's check asks.
     const n = 8;
     const places = new Float32Array(n * n * 2);
@@ -49,24 +63,28 @@ const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
       w.__done = { backend: out.backend, cells: [], ms: 0 };
       return;
     }
+    if (location.search.includes("horizon")) {
+      // First another giant's table on the same renderer: the shader is kept between stills and refilled, so anything
+      // left over from Saturn would put Neptune's cells in the wrong places below.
+      const saturn = (fixture as unknown as { saturn: { table: CarryTable } }).saturn.table;
+      await carryOnGpu(r, packCarry(saturn), places, n, n, { budgetMs: 8 });
+    }
     const t0 = performance.now();
-    let draws = 0;
     const gpu = await carryOnGpu(r, packed, places, n, n, {
-      // In batches with a wait between, as the product runs (stirred-runner.ts).
+      // In batches paced on the GPU's done signal, as the product runs (stirred-runner.ts).
       budgetMs: 8,
-      each: async () => {
-        draws++;
-        if (draws % 200 === 0) console.log(`draw ${draws} at ${((performance.now() - t0) / 1000).toFixed(1)} s`);
-      },
+      steps: Number(new URLSearchParams(location.search).get("steps") ?? 1),
+      stats: (s) => console.log(`${s.draws} draws in ${s.batches} batches, legs ${s.steps.join("+")}, built in ${(s.compileMs / 1000).toFixed(1)} s`),
     });
     out.ms = performance.now() - t0;
     const c = new Carrier(t);
     out.cells = [];
+    const m = packed.reads * 2;
     for (let k = 0; k < n * n; k++) {
       const s = sourcePlaces(c, places[k * 2]!, places[k * 2 + 1]!);
-      const g = Array.from(gpu.subarray(k * 4, k * 4 + 4));
-      const cpu = [s.places[0][0], s.places[0][1], s.places[1][0], s.places[1][1]];
-      out.cells.push({ k, gpu: g, cpu, km: [km(t.radius_m, g[0]!, g[1]!, cpu[0]!, cpu[1]!), km(t.radius_m, g[2]!, g[3]!, cpu[2]!, cpu[3]!)] });
+      const g = Array.from(gpu.subarray(k * m, (k + 1) * m));
+      const cpu = s.places.flat();
+      out.cells.push({ k, gpu: g, cpu, km: s.places.map((q, r) => km(t.radius_m, g[r * 2]!, g[r * 2 + 1]!, q[0], q[1])) });
     }
   } catch (e) {
     out.error = String((e as Error).stack ?? e);

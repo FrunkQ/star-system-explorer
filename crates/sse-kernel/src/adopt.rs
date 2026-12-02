@@ -1410,10 +1410,7 @@ pub(crate) fn worlds_at(
     let present_s = match (at_s, now_s) {
         (None, None) if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
             .spec
-            .map(|sp| {
-                m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN)
-                    as i64
-            }),
+            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
     };
     let at_s = at_s.or(now_s).or(present_s).unwrap_or(i64::MAX);
@@ -1494,6 +1491,18 @@ pub(crate) fn worlds_at(
         at_s,
         shift_gyr,
         measured_myr,
+    })
+}
+
+/// PQ15: the date a picture's season is read at: the asked date, else the
+/// system's own present (its birth year plus its age), so ground is drawn
+/// in a season even when no date is asked.
+pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
+    if at_s != i64::MAX {
+        return Some(at_s);
+    }
+    spec.map(|sp| {
+        m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN) as i64
     })
 }
 
@@ -1590,6 +1599,36 @@ pub const ORBIT_CACHE_SIZE: usize = 8;
 /// Recent Orbit-level atlases by key, newest last.
 pub(crate) type OrbitCache = Vec<(String, sse_surface::atlas::Atlas)>;
 
+/// Surface envelopes kept by the world they were built from (PQ0). An
+/// envelope is a pure function of the world and the fixed scenario settings,
+/// so an equal world gives the same envelope: kept, the tile reads that follow
+/// one another do not rebuild every world's (0.3 s on the sample Sol).
+pub(crate) type EnvelopeCache = Vec<(sse_surface::Body, sse_surface::SurfaceEnvelope)>;
+/// Worlds whose envelopes are kept (a few systems' worth).
+pub const ENVELOPE_CACHE_SIZE: usize = 128;
+
+/// Every world's envelope, from the cache where the same world was seen.
+fn envelopes_of(
+    cache: &mut EnvelopeCache,
+    s: &sse_surface::SurfaceSettings,
+    bodies: &[sse_surface::Body],
+) -> Vec<sse_surface::SurfaceEnvelope> {
+    bodies
+        .iter()
+        .map(|b| match cache.iter().position(|(k, _)| k == b) {
+            Some(i) => cache[i].1.clone(),
+            None => {
+                let e = sse_surface::envelope(s, b);
+                if cache.len() >= ENVELOPE_CACHE_SIZE {
+                    cache.remove(0);
+                }
+                cache.push((b.clone(), e.clone()));
+                e
+            }
+        })
+        .collect()
+}
+
 /// The Orbit atlas of one world from the cache, or worked out and kept.
 /// The Orbit atlas cache's key: the world, seed and epoch, and the survey
 /// options that change it (SOL5's measured air, SW1's star distance).
@@ -1646,7 +1685,7 @@ fn orbit_atlas<'c>(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
-) -> Result<&'c sse_surface::atlas::Atlas, String> {
+) -> Result<&'c mut sse_surface::atlas::Atlas, String> {
     let key = orbit_cache_key(env, seed, epoch_gyr, opts);
     match cache.iter().position(|(k, _)| *k == key) {
         Some(i) => {
@@ -1661,7 +1700,8 @@ fn orbit_atlas<'c>(
             cache.push((key, a));
         }
     }
-    Ok(&cache[cache.len() - 1].1)
+    let last = cache.len() - 1;
+    Ok(&mut cache[last].1)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1699,14 +1739,87 @@ pub(crate) fn star_class(
     ))
 }
 
+/// What a tile read needs besides the world itself (`resolved_system`).
+struct TileAt<'a> {
+    s: &'a sse_surface::SurfaceSettings,
+    seed: &'a Seed,
+    facts: &'a Facts,
+    bodies: &'a [sse_surface::Body],
+    envelopes: &'a [sse_surface::SurfaceEnvelope],
+    shift_gyr: f64,
+    /// PQ15: each world's mean anomaly in the orbit that makes its year.
+    year_ma: &'a BTreeMap<Address, f64>,
+}
+
+impl TileAt<'_> {
+    /// One tile of `found` (the world at the tile's address and its
+    /// envelope), from the orbit-detail atlas (S16: the coarse plate run,
+    /// the same world a survey later refines; reused while it is in the
+    /// cache), or why it cannot be read.
+    fn tile(
+        &self,
+        tr: &TileRequest,
+        found: Option<(&sse_surface::Body, &sse_surface::SurfaceEnvelope)>,
+        orbits: &mut OrbitCache,
+    ) -> Result<serde_json::Value, String> {
+        let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
+            .ok_or_else(|| "bad tile key".to_string())?;
+        let (b, env) = found.ok_or_else(|| "no surface body at that address".to_string())?;
+        let opts = orbit_opts(self.facts, self.bodies, self.envelopes, b, self.seed);
+        let atlas = orbit_atlas(
+            orbits,
+            self.s,
+            b,
+            env,
+            self.seed,
+            (b.age_gyr + self.shift_gyr).max(0.0),
+            &opts,
+        )?;
+        atlas.set_year_mean_anomaly(self.year_ma.get(&b.address).copied());
+        match atlas.tile(key, sse_surface::SurveyState::Surveyed) {
+            Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
+            Err(r) => Err(format!("{r:?}")),
+        }
+    }
+}
+
+/// PQ15: each world's phase of the year at the asked date (or the system's
+/// present), so snow, frost and sea ice are drawn for that season; nothing
+/// when no tile is asked.
+fn year_phases(
+    facts: &Facts,
+    system: &Address,
+    at_s: i64,
+    spec: Option<&SystemSpec>,
+    tiles: &[TileRequest],
+    seed: &Seed,
+) -> BTreeMap<Address, f64> {
+    match season_date(at_s, spec) {
+        Some(t) if !tiles.is_empty() => {
+            crate::orbits::year_mean_anomalies(facts, system, t, Some(seed))
+        }
+        _ => BTreeMap::new(),
+    }
+}
+
+fn refusal(tr: &TileRequest, why: String) -> serde_json::Value {
+    serde_json::json!({
+        "body": tr.body, "face": tr.face, "level": tr.level, "x": tr.x, "y": tr.y,
+        "why": why,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn resolved_system(
     ch: &Chronicle,
     seed: &Seed,
     system: &Address,
     at_s: Option<i64>,
     tiles: &[TileRequest],
+    tiles_only: bool,
     run: Option<&SystemRun>,
     orbits: &mut OrbitCache,
+    env_cache: &mut EnvelopeCache,
 ) -> Result<Resolved, Response> {
     if tiles.len() > MAX_TILES {
         return Err(err(
@@ -1724,10 +1837,56 @@ pub(crate) fn resolved_system(
         shift_gyr,
         measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
-    let envelopes: Vec<sse_surface::SurfaceEnvelope> = bodies
-        .iter()
-        .map(|b| sse_surface::envelope(&s, b))
-        .collect();
+    let season_spec = spec.clone();
+    // PQ0: a read for tiles alone answers with the tiles and refusals only.
+    // The full answer below also builds every world's facts and surface
+    // record (about 7 MB of reply on the sample Sol) before its first tile.
+    // The tiles are the same either way: a tile reads the world's envelope,
+    // its siblings' (fresh ice from plumes), its catalogued gases and its
+    // distance from the star, all built here exactly as below.
+    let envelopes = envelopes_of(env_cache, &s, &bodies);
+    if tiles_only {
+        if shift_gyr != 0.0 && source != "formation" {
+            if let (Some(sp), Some(then)) = (&spec, measured_myr) {
+                aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
+            }
+        }
+        let year_ma = year_phases(&facts, system, at_s, spec.as_ref(), tiles, seed);
+        let mut out_tiles = vec![];
+        let mut refused = vec![];
+        for tr in tiles {
+            let found = bodies
+                .iter()
+                .zip(&envelopes)
+                .find(|(b, _)| b.address.to_string() == tr.body);
+            let at = TileAt {
+                s: &s,
+                seed,
+                facts: &facts,
+                bodies: &bodies,
+                envelopes: &envelopes,
+                shift_gyr,
+                year_ma: &year_ma,
+            };
+            match at.tile(tr, found, orbits) {
+                Ok(tile) => out_tiles.push(tile),
+                Err(why) => refused.push(refusal(tr, why)),
+            }
+        }
+        return Ok(Resolved {
+            evidence: serde_json::Value::Null,
+            source: source.into(),
+            at_s: (at_s != i64::MAX).then_some(at_s),
+            facts: serde_json::Value::Object(Default::default()),
+            spec: None,
+            birth_s: None,
+            surfaces: vec![],
+            tiles: out_tiles,
+            refused,
+            clouds: vec![],
+            dust: None,
+        });
+    }
     // MF2: every world with an iron core publishes its field facts from the
     // ledger, unless the record already holds them.
     for (b, e) in bodies.iter().zip(&envelopes) {
@@ -1798,43 +1957,26 @@ pub(crate) fn resolved_system(
     }
     let mut out_tiles = vec![];
     let mut refused = vec![];
+    // PQ15: each world's phase of the year on the asked date, so snow, frost
+    // and sea ice are drawn for that season.
+    let year_ma = year_phases(&facts, system, at_s, season_spec.as_ref(), tiles, seed);
     for tr in tiles {
-        let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y);
         let found = bodies
             .iter()
             .zip(&envelopes)
             .find(|(b, _)| b.address.to_string() == tr.body);
-        let reason = match (key, found) {
-            (None, _) => Some("bad tile key".to_string()),
-            (_, None) => Some("no surface body at that address".to_string()),
-            (Some(key), Some((b, env))) => {
-                // Orbit detail (S16): the coarse plate run, the same world a
-                // survey later refines; reused while it is in the cache.
-                let opts = orbit_opts(&facts, &bodies, &envelopes, b, seed);
-                let atlas = orbit_atlas(
-                    orbits,
-                    &s,
-                    b,
-                    env,
-                    seed,
-                    (b.age_gyr + shift_gyr).max(0.0),
-                    &opts,
-                );
-                match atlas.map(|a| a.tile(key, sse_surface::SurveyState::Surveyed)) {
-                    Ok(Ok(tile)) => {
-                        out_tiles.push(serde_json::to_value(&tile).expect("plain data"));
-                        None
-                    }
-                    Ok(Err(r)) => Some(format!("{r:?}")),
-                    Err(e) => Some(e),
-                }
-            }
+        let at = TileAt {
+            s: &s,
+            seed,
+            facts: &facts,
+            bodies: &bodies,
+            envelopes: &envelopes,
+            shift_gyr,
+            year_ma: &year_ma,
         };
-        if let Some(why) = reason {
-            refused.push(serde_json::json!({
-                "body": tr.body, "face": tr.face, "level": tr.level, "x": tr.x, "y": tr.y,
-                "why": why,
-            }));
+        match at.tile(tr, found, orbits) {
+            Ok(tile) => out_tiles.push(tile),
+            Err(why) => refused.push(refusal(tr, why)),
         }
     }
     let evidence = evidence_of(ch, system, at_s);

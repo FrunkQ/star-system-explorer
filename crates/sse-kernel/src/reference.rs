@@ -178,6 +178,7 @@ impl Kernel {
             system: SYSTEM.into(),
             at_s: None,
             branch: None,
+            tiles_only: None,
             tiles: Some(
                 tiles
                     .iter()

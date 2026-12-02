@@ -10844,6 +10844,20 @@
         "range": null
       },
       {
+        "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_mass_reach",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -11418,6 +11432,20 @@
         "range": null
       },
       {
+        "description": "how many times a length must halve to go from a band's width to one pixel of the picture",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.doublings",
+        "range": null
+      },
+      {
         "description": "how fast rising heat mixes the air up and down (m²/s)",
         "dim": [
           2,
@@ -11443,6 +11471,20 @@
           0
         ],
         "id": "weather.eddy_power",
+        "range": null
+      },
+      {
+        "description": "share of a band's area that one size of eddy covers",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_share",
         "range": null
       },
       {
@@ -11502,6 +11544,20 @@
         "range": null
       },
       {
+        "description": "how much the jets in reach let an eddy's cloud through: 1 none held, 0 a fully held jet",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.jet_taper",
+        "range": null
+      },
+      {
         "description": "pressure at the base of a giant's weather layer, where its eddies are fed (Pa)",
         "dim": [
           -1,
@@ -11513,6 +11569,20 @@
           0
         ],
         "id": "weather.layer_pressure",
+        "range": null
+      },
+      {
+        "description": "how fast a giant's eddies spread cloud north and south (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.meridional_mixing",
         "range": null
       },
       {
@@ -11558,6 +11628,20 @@
         "range": null
       },
       {
+        "description": "how strongly a band's wind changes across it, the size of its own vorticity (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.shear",
+        "range": null
+      },
+      {
         "description": "the sine of a latitude",
         "dim": [
           0,
@@ -11569,6 +11653,34 @@
           0
         ],
         "id": "weather.sine_latitude",
+        "range": null
+      },
+      {
+        "description": "the age beyond which a giant's cloud is stirred finer than its picture shows (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.stir_horizon",
+        "range": null
+      },
+      {
+        "description": "how fast a giant's eddies stretch its cloud, as a rate (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.strain_rate",
         "range": null
       },
       {
