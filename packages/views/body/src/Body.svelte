@@ -23,7 +23,8 @@
   import { BODY_CONTROLS, GLOBE_LAT } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
-  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus, type GlobeStars } from "../../../renderer/src/index.ts";
+  import { watchGlobeStars } from "./globe-stars.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import Cutaway from "../../cutaway/src/Cutaway.svelte";
   import StarDisc from "./StarDisc.svelte";
@@ -255,6 +256,15 @@
     );
   });
   const lump = $derived(lumpOf && lumpOf.address === subject?.address ? lumpOf.shape : null);
+  // Y5c: the sky's stars behind the globe in True, from the one sky store (globe-stars.ts), turning with the world.
+  let globeStars = $state.raw<GlobeStars | null>(null);
+  $effect(() => {
+    const sys = scene.system;
+    const s = subject;
+    const long = shownView.exposure !== "eye";
+    if (shownView.style !== "true" || !s || s.kind === "star") return void (globeStars = null);
+    return untrack(() => watchGlobeStars(ctx.session, sys, s, long, (g) => (globeStars = g)));
+  });
   const runOpts = $derived({
     registry: draft?.ok ? [...registry.filter((r) => r.id !== draft.doc.id), draft.doc] : registry,
     library: LIBRARY,
@@ -269,6 +279,7 @@
     air: got?.air ?? null,
     aurora,
     shape: lump,
+    stars: globeStars,
   });
   // Time lapse (R6): the kernel's surface_frames for this world, played on the same globe. `lapse` is the API the
   // chart room's timeline (BodyTimeline) drives; it is reactive, so a scrubber follows changes made anywhere.

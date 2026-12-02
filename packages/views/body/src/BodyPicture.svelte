@@ -10,6 +10,7 @@
   import { untrack } from "svelte";
   import type { Globe, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
   import { LIBRARY, loadAurora, mountGlobe, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
+  import { watchGlobeStars } from "./globe-stars.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
@@ -112,6 +113,13 @@
       r.dispose();
       run = null;
     };
+  });
+  // Y5c: the sky's stars behind the globe, from the one sky store (globe-stars.ts), in a long exposure as True's default.
+  $effect(() => {
+    const s = scene.subjects.find((x) => x.address === address);
+    const sys = scene.system;
+    if (show !== "globe" || !s || kind === "star" || !host || !has) return;
+    return untrack(() => watchGlobeStars(ctx.session, sys, s, true, (g) => run?.update({ stars: g })));
   });
   $effect(() => {
     const d = decks;

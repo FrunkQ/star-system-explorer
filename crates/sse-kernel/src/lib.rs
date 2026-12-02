@@ -8873,8 +8873,18 @@ impl Kernel {
                 galaxy_light,
                 min_halo_msun,
                 galaxy_reach_mpc,
+                points,
             } => {
                 let u = self.universe()?;
+                // Y5b: the system's frame in the galaxy with the drawing form, the same frame
+                // `resolved_system` and the Window give, so every view turns the stars alike.
+                let system_frame = match (points, observer.as_deref()) {
+                    (Some(true), Some(a)) => match a.parse::<Address>() {
+                        Ok(addr) => frame::drawn(&u.seed, &addr)?.json(),
+                        Err(_) => serde_json::Value::Null,
+                    },
+                    _ => serde_json::Value::Null,
+                };
                 let pins =
                     cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
                 let elapsed = clock::elapsed_myr(&u.chronicle);
@@ -8904,10 +8914,15 @@ impl Kernel {
                                 galaxy_light: galaxy_light.unwrap_or(true),
                                 min_halo_msun: min_halo_msun.unwrap_or(0.0),
                                 galaxy_reach_mpc,
+                                points: points.unwrap_or(false),
                             },
                         )
                     },
                 )?;
+                let mut sky = sky;
+                if points == Some(true) {
+                    sky["system_frame"] = system_frame;
+                }
                 Response::Sky { sky }
             }
             Request::SkyGlow {

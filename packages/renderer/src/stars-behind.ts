@@ -1,19 +1,16 @@
-// The sky's stars behind a True view (VP2, visual polish design 5.2): the kernel's sky from the system
-// (`sky_from_here`, galactic directions, luminosity and distance per star) turned into the system's own frame, each
-// star's flux taken as a share of the flux that lights the exposure's white surface. True is exposed so a white
-// surface under the Sun's light at 1 au reads white (the "solar constant" exposure); at that exposure most stars are far
-// too faint to show beside a sunlit world, which is real (question 9). A long exposure lifts them and says it is a
-// composite (`longGain`).
-import { constant, thermalColour } from "../../ui-contract/src/index.ts";
+// The sky's stars behind a True view (VP2, visual polish design 5.2; Y5c, sky backdrop design section 3 item 2): the
+// one conversion from the sky store's stars (ui-contract sky-store.ts) to light a picture can draw. Each star's light is
+// its V magnitude from the kernel, through its own dust, taken against the Sun's from 1 au in V (`sun_mag`, the same
+// kernel sum): a share of the light that makes a white surface read white in True (the "solar constant" exposure). Its
+// colour is its B − V, so a reddened star is drawn red. No light is worked out here: the system's True, the globe,
+// Land, the Window and the black hole all draw these same numbers, so one star is equally bright in each by
+// construction (test/stars-behind.test.ts). At that exposure most stars are far too faint to show beside a sunlit
+// world, which is real (question 9); a long exposure lifts them and says it is a composite (`longGain`).
+import { eyeAdapts, shareOfSun, stepOf, thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
 import { toSystem, type SystemFrame } from "./sky.ts";
 
-export interface SkyStar {
-  /** Galactic unit direction. */
-  dir: [number, number, number];
-  luminosity_lsun: number;
-  distance_pc: number;
-  teff_k: number;
-}
+type V3 = [number, number, number];
+type Frame = Pick<SystemFrame, "to_galactic">;
 
 const decode = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
@@ -24,23 +21,75 @@ export function starTint(teff_k: number): [number, number, number] {
   return [h[0]! / s, h[1]! / s, h[2]! / s];
 }
 
+/** A star seen: its galactic direction and its light per colour channel as a share of the Sun's from 1 au. */
+export interface SeenLight {
+  dir: V3;
+  share: V3;
+}
+
+/** The stars' light, worked once per kept sky (each step is a new kept sky). */
+const lit = new WeakMap<KeptSky, { dirs: Float32Array; share: Float32Array }>();
+
 /**
- * The stars in the system's frame, with each one's flux over the reference: (L / L_sun) / (d / au)², per channel by
- * its colour. Bolometric, as the night sky on the ground (fudge register).
+ * Every kept star's galactic direction and light: share = 10^(−0.4 (V − V_sun)), tinted by the temperature its B − V
+ * reads as (a colour index, so dust's reddening shows). Brightest first, as the store keeps them.
  */
-export function starsBehind(stars: readonly SkyStar[], frame: Pick<SystemFrame, "to_galactic">): { dirs: Float32Array; share: Float32Array } {
-  const dirs = new Float32Array(stars.length * 3);
-  const share = new Float32Array(stars.length * 3);
-  const auPerPc = constant("pc") / constant("au");
-  stars.forEach((s, i) => {
-    const v = toSystem(frame as SystemFrame, s.dir);
-    dirs.set(v, i * 3);
-    const d = s.distance_pc * auPerPc;
-    const f = d > 0 ? s.luminosity_lsun / (d * d) : 0;
-    const c = starTint(s.teff_k);
-    share.set([f * c[0], f * c[1], f * c[2]], i * 3);
-  });
+export function skyLight(sky: KeptSky): { dirs: Float32Array; share: Float32Array } {
+  const hit = lit.get(sky);
+  if (hit) return hit;
+  const p = sky.points;
+  const V = p.mag["V"];
+  const B = p.mag["B"];
+  const vSun = sky.sun_mag["V"] ?? -26.7;
+  const share = new Float32Array(p.n * 3);
+  for (let i = 0; i < p.n; i++) {
+    const f = V ? shareOfSun(V[i]!, vSun) : 0;
+    const bv = B && V ? B[i]! - V[i]! : 0.65;
+    const c = starTint(tempFromBV(bv));
+    share[i * 3] = f * c[0];
+    share[i * 3 + 1] = f * c[1];
+    share[i * 3 + 2] = f * c[2];
+  }
+  const out = { dirs: p.dir, share };
+  lit.set(sky, out);
+  return out;
+}
+
+/** The kept stars as a list (the black hole's and Land's form). */
+export function seenLights(sky: KeptSky): SeenLight[] {
+  const { dirs, share } = skyLight(sky);
+  const out: SeenLight[] = [];
+  for (let i = 0; i < sky.points.n; i++) out.push({ dir: [dirs[i * 3]!, dirs[i * 3 + 1]!, dirs[i * 3 + 2]!], share: [share[i * 3]!, share[i * 3 + 1]!, share[i * 3 + 2]!] });
+  return out;
+}
+
+const SQUARE: Frame = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
+
+/**
+ * The stars in the system's frame (the store's own frame for the system, else laid square on it: fudge register),
+ * with each one's light as a share of the exposure's white, per channel.
+ */
+export function starsBehind(sky: KeptSky, frame: Frame | null = sky.frame): { dirs: Float32Array; share: Float32Array } {
+  const { dirs: g, share } = skyLight(sky);
+  const f = (frame ?? SQUARE) as SystemFrame;
+  const dirs = new Float32Array(g.length);
+  for (let i = 0; i < g.length; i += 3) dirs.set(toSystem(f, [g[i]!, g[i + 1]!, g[i + 2]!]), i);
   return { dirs, share };
+}
+
+/**
+ * Each star's weight as the eye adapts (ui-contract settle.ts `eyeAdapts`): the stars of each step fade up from when
+ * that step arrived, brightest first. A step that arrived before `from_ms` (the view opened on a place already kept)
+ * shows at once. `weight` is absent once every step has settled, and `settled` says so, so a view stops redrawing;
+ * `version` changes only when a weight has moved.
+ */
+export function adaptingWeights(sky: KeptSky, now_ms: number, from_ms = -Infinity): { weight?: Float32Array; version: string; settled: boolean } {
+  const w = sky.steps.map((s) => (s.at_ms <= from_ms ? 1 : eyeAdapts(now_ms - s.at_ms)));
+  const settled = w.every((x) => x >= 1);
+  if (settled) return { version: "", settled };
+  const weight = new Float32Array(sky.points.n);
+  for (let i = 0; i < weight.length; i++) weight[i] = w[stepOf(sky.steps, i)] ?? 1;
+  return { weight, version: w.map((x) => Math.round(x * 64)).join(","), settled };
 }
 
 /**

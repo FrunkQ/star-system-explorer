@@ -38,6 +38,75 @@ pub(crate) struct Ask<'a> {
     pub min_halo_msun: f64,
     /// GZ15b: how far out to list galaxies (Mpc).
     pub galaxy_reach_mpc: Option<f64>,
+    /// Y5b: the stars as columns for drawing (`points`), with `sun_mag`.
+    pub points: bool,
+}
+
+/// A number kept to `k` decimal places, for the drawing form's columns
+/// (a direction to 1e-6 is a fifth of an arcsecond; a magnitude to 1e-4).
+fn keep(x: f64, k: f64) -> f64 {
+    (x * k).round() / k
+}
+
+/// Y5b: the stars as columns, one number a star in each: what a picture of
+/// the sky needs and its card reads, without the per-star field names.
+fn columns(stars: &[(f64, serde_json::Value)], bands: &[&sse_light::Passband]) -> serde_json::Value {
+    let col = |f: &dyn Fn(&serde_json::Value) -> serde_json::Value| {
+        serde_json::Value::Array(stars.iter().map(|s| f(&s.1)).collect())
+    };
+    let num = |v: &serde_json::Value, k: f64| serde_json::json!(keep(v.as_f64().unwrap_or(0.0), k));
+    let dir = serde_json::Value::Array(
+        stars
+            .iter()
+            .flat_map(|s| (0..3).map(move |i| num(&s.1["dir"][i], 1e6)))
+            .collect(),
+    );
+    let mags: serde_json::Map<String, serde_json::Value> = bands
+        .iter()
+        .enumerate()
+        .map(|(i, b)| {
+            (
+                b.id.clone(),
+                col(&|s| num(&s["magnitudes"][i]["m_vega"], 1e4)),
+            )
+        })
+        .collect();
+    serde_json::json!({
+        "n": stars.len(),
+        "address": col(&|s| s["address"].clone()),
+        "dir": dir,
+        "distance_pc": col(&|s| num(&s["distance_pc"], 1e4)),
+        "light_time_yr": col(&|s| num(&s["light_time_yr"], 1e2)),
+        "teff_k": col(&|s| num(&s["teff_k"], 1.0)),
+        "luminosity_lsun": col(&|s| s["luminosity_lsun"].clone()),
+        "double": col(&|s| serde_json::json!(s["double"].as_bool().unwrap_or(false))),
+        "pinned": col(&|s| serde_json::json!(s["pinned"].as_bool().unwrap_or(false))),
+        "mag": mags,
+    })
+}
+
+/// Y5b: the Sun's photosphere seen from 1 au in each band, Vega magnitudes:
+/// the light that makes a white surface read white in True, against which
+/// a picture takes each star's share. The same blackbody sum the stars get.
+fn sun_mags(bands: &[&sse_light::Passband]) -> serde_json::Value {
+    use sse_core::quantity::consts::{AU, R_SUN};
+    let t = sse_core::sheet::T_SUN;
+    let dil = (R_SUN / AU) * (R_SUN / AU);
+    let p = photometry_of(
+        |lam| m::PI * sse_light::planck(lam, t) * dil,
+        &Sight {
+            distance_m: AU,
+            a_v: 0.0,
+            r_v: 3.1,
+        },
+        bands,
+    );
+    serde_json::Value::Object(
+        p.magnitudes
+            .iter()
+            .map(|g| (g.band.clone(), serde_json::json!(keep(g.m_vega, 1e4))))
+            .collect(),
+    )
 }
 
 fn unit(v: [f64; 3]) -> [f64; 3] {
@@ -352,6 +421,26 @@ pub(crate) fn sky_from_here(
     } else {
         ask.limit_mag
     };
+    if ask.points {
+        return Ok(serde_json::json!({
+            "galaxy": st.galaxy.to_string(),
+            "observer": {"address": obs_addr, "xyz_pc": obs},
+            "t_myr": t,
+            "frame": frame,
+            "limit_mag": ask.limit_mag,
+            "band": ask.band,
+            "bands": bands.iter().map(|b| b.id.clone()).collect::<Vec<_>>(),
+            "cone": ask.cone,
+            "points": columns(&stars, &bands),
+            "sun_mag": sun_mags(&bands),
+            "counts": counts,
+            "galaxies": galaxies,
+            "galaxy_walk": galaxy_walk,
+            "truncated": truncated,
+            "kept_to_mag": kept_to_mag,
+            "conventions": "points: one entry a star in each column, brightest first in the limit band; dir is a galactic unit vector, three numbers a star (x toward l 0, b 0; z the north galactic pole); mag holds Vega magnitudes per band; sun_mag is the Sun's photosphere from 1 au in each band; positions are where each star was when its light left",
+        }));
+    }
     Ok(serde_json::json!({
         "galaxy": st.galaxy.to_string(),
         "observer": {"address": obs_addr, "xyz_pc": obs},
