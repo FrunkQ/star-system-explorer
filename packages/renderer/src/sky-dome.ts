@@ -38,13 +38,54 @@ export interface SkyDome {
 
 /**
  * A long exposure's gain for the dome: enough that the brightest hundredth of the sky (the band's core) reaches
- * `DOME_LONG_WHITE` of white (a tenth: the poles, 1.5 to 3 magnitudes fainter, stay near black), never below the stars' own gain. A camera choice like the stars' (`longGain`): a
+ * `DOME_LONG_WHITE` of white, never below the stars' own gain. A camera choice like the stars' (`longGain`): a
  * photograph that shows the Milky Way saturates every naked-eye star, so the band gets its own exposure in the
  * composite, as a stacked sky photograph does. As the eye sees (gain 1) the band is as faint as it really is.
+ * 0.04 since Alex's look on 2 Dec ("drop the glow a bit, at least where brightest"; it was 0.1, and with the even
+ * haze left in, the whole sky read grey-brown and the stars were hard to see).
  */
-export const DOME_LONG_WHITE = 0.1;
+export const DOME_LONG_WHITE = 0.04;
 export function domeGain(d: Pick<SkyDome, "bright">, starGain: number): number {
   return d.bright > 0 ? Math.max(starGain, DOME_LONG_WHITE / d.bright) : starGain;
+}
+
+/** The share of the sky, by solid angle, whose level a long exposure takes as its black: the darkest tenth. */
+export const DOME_SKY_FLOOR = 0.1;
+const longDomes = new WeakMap<object, SkyDome>();
+/**
+ * The dome a long exposure draws: the sky's even level taken off first, as a sky photograph subtracts its background,
+ * so the band and the galaxies stand on black and the stars show between them. Each colour's level is the one the
+ * darkest `DOME_SKY_FLOOR` of the sky reaches. Presentation only (fudge row "The sky's dome behind True"): as the eye
+ * sees, the whole glow is drawn.
+ */
+export function longDome<D extends Pick<SkyDome, "key" | "width" | "height" | "data" | "bright">>(d: D): D {
+  const kept = longDomes.get(d);
+  if (kept) return kept as unknown as D;
+  const { width: w, height: h } = d;
+  const floor = [0, 1, 2].map((c) => level(d.data, w, h, c, DOME_SKY_FLOOR));
+  const data = new Float32Array(d.data.length);
+  for (let o = 0; o < data.length; o += 4) {
+    data[o] = Math.max(0, d.data[o]! - floor[0]!);
+    data[o + 1] = Math.max(0, d.data[o + 1]! - floor[1]!);
+    data[o + 2] = Math.max(0, d.data[o + 2]! - floor[2]!);
+    data[o + 3] = 1;
+  }
+  const out = { ...d, key: `${d.key}|long`, data, bright: brightest(data, w, h) };
+  longDomes.set(d, out as unknown as SkyDome);
+  return out;
+}
+
+/** The level one colour channel reaches over the darkest `share` of the sky, by solid angle. */
+function level(data: Float32Array, w: number, h: number, c: number, share: number): number {
+  const v: [number, number][] = [];
+  for (let j = 0; j < h; j++) {
+    const sr = texelSr(j, w, h);
+    for (let i = 0; i < w; i++) v.push([data[(j * w + i) * 4 + c]!, sr]);
+  }
+  v.sort((a, b) => a[0] - b[0]);
+  let sr = 0;
+  for (const [x, s] of v) if ((sr += s) >= 4 * Math.PI * share) return x;
+  return 0;
 }
 
 /** A texel's direction in the drawing's frame, as three.js's SphereGeometry places u and v. */
