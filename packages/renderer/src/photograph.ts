@@ -13,6 +13,7 @@ import { drawCanvas } from "./canvas.ts";
 import { air as airOf, type AirFacts } from "./atmosphere.ts";
 import { airRender, type GlobeRunOptions } from "./runtime.ts";
 import { exposeAurora } from "./aurora.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 
 export interface PhotoOptions {
   registry: readonly RecipeDoc[];
@@ -79,7 +80,7 @@ export async function photograph(o: PhotoOptions): Promise<Photo> {
         const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
         const air = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
         const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-        const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? 6), o.aurora.flux_w_m2 ?? constant("S_sun"), Number(auPass.lift_target ?? 0.6)) : null;
+        const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? constant("S_sun"), Number(auPass.lift_target ?? 0.6)) : null;
         const most = Math.max(1, Math.min(64, Math.round(o.frames)));
         const budget = o.budget_ms ?? 6000;
         let n = 0;
