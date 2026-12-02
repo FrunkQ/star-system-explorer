@@ -30,7 +30,8 @@
     busy = false;
     const g = ++gen;
     // Only a new world restarts the wait: the card's kind and tab are read, not followed.
-    if (kept && !airRead(ctx, scene.system, address)) void build();
+    // Ground in hand but no air yet: lay the air on. Untracked, or this effect would follow the `got` build() sets.
+    if (kept && !airRead(ctx, scene.system, address)) untrack(() => void build());
     if (kept || untrack(() => kind === "star" || show === "disc" || show === "x-ray")) return;
     const t = setTimeout(() => {
       if (g === gen && !got && !busy) void build();
