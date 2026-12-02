@@ -1685,8 +1685,20 @@ impl Layers {
                 break;
             }
         }
-        let al = if COVERS[cov as usize] == "ice" {
-            albedo.max(self.ice_albedo)
+        // A flood (lava, a sea) buries what lay on the ground.
+        if COVERS[cov as usize] != "none" && COVERS[cov as usize] != "ice" {
+            snow = 0.0;
+        }
+        // PQ15d: lying snow or frost hides its share of the ground, so the
+        // place reflects that share as the snow and the rest as the ground
+        // (areal mixing), at the share the tile carries: the albedo runs
+        // smoothly through the edge rather than jumping at half cover.
+        let shown = m::round(snow.clamp(0.0, 1.0) * 255.0) / 255.0;
+        let clean = albedo.max(self.ice_albedo);
+        let al = if shown > 0.0 {
+            albedo + (clean - albedo) * shown
+        } else if COVERS[cov as usize] == "ice" {
+            clean
         } else {
             albedo
         };
@@ -1703,10 +1715,6 @@ impl Layers {
         };
         let ch = |x: u8| (m::round(x as f64 * k).clamp(0.0, 255.0)) as u32;
         let colour = (ch(base[0]) << 16) | (ch(base[1]) << 8) | ch(base[2]);
-        // A flood (lava, a sea) buries what lay on the ground.
-        if COVERS[cov as usize] != "none" && COVERS[cov as usize] != "ice" {
-            snow = 0.0;
-        }
         SampleLayer {
             cover: cov,
             snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,
