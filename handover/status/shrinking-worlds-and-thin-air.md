@@ -12,9 +12,9 @@ Ruled: thin air (B) is Orac's second test, the "paper never built by hand", with
 
 | Package | State |
 |---|---|
-| TX0 read the sources, data sheet rows | accepted, not started; no figure in the design is scored on the citations list yet |
+| TX0 read the sources, data sheet rows | done in its PR (the TX3 builder, 1 Dec 2026). 28 of the design's 29 sources read through Consensus and scored confirmed on the citations list (Rider-Stokes et al. 2025 not found there, left for the picture track). Sheet rows (`scripts/shrink_rows.py`): liquid iron expansivity (Kamiya et al. 2021), the inner core freezing density step (PREM via Cao and Romanowicz 2004), thrust fault displacement-to-length ratio (Watters et al. 2000) and dip (Broquet and Andrews-Hanna 2026), sodium's photon- and electron-stimulated desorption cross-sections (Yakshinskiy and Madey 2000) and binding energy in feldspar (Killen et al. 2022). Still owed: sputter yields per mineral (tables, for the table block) and the metals' ionisation lifetimes (Huebner and Mukherjee 2015 tables not reachable from the cloud). Two notes for TX4 from the reading: electron-stimulated desorption is negligible at Mercury (Killen et al. 2025), and Earth's Dungey cycle is several hours, not the design's "about an hour" (Slavin et al. 2021) |
 | TX1 radius history, TX2 shell strain ledger and faults (replaces the S6 scarp rule) | accepted, not started; needs HF4b.2 and HF7.1 on main |
-| TX3 system dust fact (meteoroid flux by distance) | accepted, not started |
+| TX3 system dust fact (meteoroid flux by distance) | built, PR 871 (package log `handover/packages/TX3-system-dust.md`): `resolved_system.dust` and each world's `body.meteoroid_mass_flux` and `body.meteoroid_speed`; Earth's infall 36.5 t/day against 43 ± 14 measured |
 | TX4 thin air frame and sodium by hand | accepted, not started; needs ER3, the table block, TX0, TX3 |
 | TX5 Orac adds the other gases from papers | accepted, not started; needs TX4, ND5 |
 | TX6 bubble under gusts and rain onto ground | accepted, not started |
