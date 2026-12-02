@@ -1914,6 +1914,92 @@ fn snow_and_frost_follow_the_date() {
     }
 }
 
+/// PQ15d: Mars's frost cap thins into its ground smoothly. A place under
+/// frost reflects ground and frost mixed by the share the frost hides, so its
+/// albedo has no jump where that share crosses half and the cover turns to
+/// ice (it jumped from the ground's 0.3 to the ice's 0.6 there, which drew
+/// the cap's edge as a staircase one sample to a step). Run with the albedo
+/// taken from the cover class alone it goes red.
+#[test]
+fn frost_edge_mixes_ground_and_frost() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let now = r["at_s"]
+        .as_i64()
+        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let facts = r["facts"].as_object().unwrap().clone();
+    let (mars, _) = facts.iter().find(|(_, f)| f["name"] == "Mars").unwrap();
+    // [snow share 0-255, albedo] of each northern sample.
+    let read = |k: &mut crate::Kernel, day: f64| -> Vec<[f64; 2]> {
+        let mut tiles = vec![];
+        for face in 0..6 {
+            for x in 0..2 {
+                for y in 0..2 {
+                    tiles.push(serde_json::json!({"body":mars,"face":face,"level":1,"x":x,"y":y}));
+                }
+            }
+        }
+        let at = now + (day * 86400.0) as i64;
+        let t = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"at_s":at}),
+        );
+        let mut out = vec![];
+        for tile in t["tiles"].as_array().unwrap() {
+            let key = &tile["key"];
+            let face = key["face"].as_u64().unwrap() as u8;
+            let (x, y) = (key["x"].as_u64().unwrap(), key["y"].as_u64().unwrap());
+            let s = tile["samples"].as_u64().unwrap();
+            let total = (s * 2) as f64;
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    let u = -1.0 + 2.0 * ((x * s + i) as f64 + 0.5) / total;
+                    let v = -1.0 + 2.0 * ((y * s + j) as f64 + 0.5) / total;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let la = sse_core::math::asin(d[2]).to_degrees();
+                    if la < 0.0 {
+                        continue;
+                    }
+                    out.push([
+                        tile["snow"][idx].as_u64().unwrap_or(0) as f64,
+                        tile["albedo"][idx].as_u64().unwrap() as f64 / 1000.0,
+                    ]);
+                }
+            }
+        }
+        out
+    };
+    // The date in Mars's year with the most ground partly under frost.
+    let edge = |v: &[[f64; 2]]| v.iter().filter(|x| x[0] > 0.0 && x[0] < 255.0).count();
+    let samples = (0..4)
+        .map(|q| read(&mut k, q as f64 * 686.98 / 4.0))
+        .max_by_key(|v| edge(v))
+        .unwrap();
+    assert!(edge(&samples) > 1000, "Mars's frost has an edge to read");
+    // No jump in albedo where the share crosses half (the cover turns to ice
+    // there): just under against just over.
+    let mean = |lo: f64, hi: f64| {
+        let v: Vec<f64> = samples
+            .iter()
+            .filter(|x| x[0] >= lo && x[0] < hi)
+            .map(|x| x[1])
+            .collect();
+        (v.iter().sum::<f64>() / v.len().max(1) as f64, v.len())
+    };
+    let (under, nu) = mean(112.0, 128.0);
+    let (over, no) = mean(128.0, 144.0);
+    eprintln!("albedo either side of half cover: {under:.3} ({nu}) and {over:.3} ({no})");
+    assert!(nu > 0 && no > 0, "samples either side of half cover");
+    assert!(
+        (over - under).abs() < 0.05,
+        "albedo jumps at half cover: {under:.3} to {over:.3}"
+    );
+}
+
 /// P2: each giant's colour seen from above, worked out layer by layer from
 /// its own gas mix, decks and hazes. The ice giants come out bluer than
 /// the gas giants, whose chromophore warms them.
