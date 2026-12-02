@@ -11,13 +11,13 @@ without LTO, a 4-core cloud machine; the kernel's orbit atlas cache cold for eac
 
 | | Before (main d2403749) | After |
 |---|---|---|
-| All 38 worlds | 136 s | 40 s |
-| Moon | 5.2 s | 1.4 s |
-| Mars | 5.0 s | 1.6 s |
-| Europa | 5.4 s | 1.0 s |
-| Venus | 5.7 s | 1.4 s |
+| All 38 worlds | 136 s | 37 s |
+| Moon | 5.2 s | 1.2 s |
+| Mars | 5.0 s | 1.4 s |
+| Europa | 5.4 s | 0.9 s |
+| Venus | 5.7 s | 1.5 s |
 | Jupiter | 2.1 s | 0.5 s |
-| Phobos | 2.0 s | 0.7 s |
+| Phobos | 2.0 s | 0.6 s |
 
 By instruction count (callgrind, which is steadier than the clock here), Mars's tile ask went from 26.1 to about 7
 billion instructions. A second ask of the same world, with its orbit atlas kept, takes about 0.6 to 0.7 s.
