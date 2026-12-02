@@ -8,34 +8,13 @@
 //! of a typed one. State decides: a field, a spin and gas inside the field.
 
 use super::*;
-use sse_atoms::plasma as pl;
 
-/// The ledger's cited rows and transport time (blocks `sse.plasma.*`).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
-pub struct PlasmaSettings {
-    pub e_low_j: f64,
-    pub share_low: f64,
-    pub life_low_s: f64,
-    pub e_high_j: f64,
-    pub share_high: f64,
-    pub life_high_s: f64,
-    pub transport_s: f64,
-}
-
-impl Default for PlasmaSettings {
-    fn default() -> Self {
-        let ev = crate::constant("e");
-        PlasmaSettings {
-            e_low_j: pl::ANCHOR_LOW_EV * ev,
-            share_low: pl::SHARE_LOW,
-            life_low_s: pl::LIFETIME_LOW_S,
-            e_high_j: pl::ANCHOR_HIGH_EV * ev,
-            share_high: pl::SHARE_HIGH,
-            life_high_s: pl::LIFETIME_HIGH_S,
-            transport_s: pl::TRANSPORT_S,
-        }
-    }
+/// One plasma block in force (ER2): its outputs in port order. The cited
+/// rows (anchors, shares, lifetimes, transport time) are the blocks' own
+/// settings, so an edit to `packs/base-physics/formulas/plasma.json` or a
+/// universe's settings reaches the ledger.
+fn run_block(id: &str, inputs: &[f64]) -> Vec<f64> {
+    crate::glow::run(id, inputs).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// One moon's gas, as the ledger takes it in.
@@ -68,13 +47,11 @@ pub struct PlasmaDisc {
 
 pub(crate) fn disc_of(
     b: &Body,
-    set: &Settings,
     reach: f64,
     why: &mut Vec<String>,
     stand_ins: &mut Vec<String>,
     used: &mut Vec<&'static str>,
 ) -> Option<PlasmaDisc> {
-    let ps = &set.plasma;
     if b.moment_a_m2 <= 0.0 || b.spin_period_s <= 0.0 || b.gm_m3_s2 <= 0.0 || reach <= b.radius_m {
         return None;
     }
@@ -87,10 +64,18 @@ pub(crate) fn disc_of(
         {
             continue;
         }
-        let v = pl::pickup_speed(b.spin_period_s, mo.orbit_m, b.gm_m3_s2);
-        let e = pl::pickup_energy(mo.ion_mass_u * crate::constant("m_u"), v);
-        let share = pl::ionised_share(e, ps.e_low_j, ps.share_low, ps.e_high_j, ps.share_high);
-        let life = pl::gas_lifetime(e, ps.e_low_j, ps.life_low_s, ps.e_high_j, ps.life_high_s);
+        let pick = run_block(
+            "sse.plasma.pickup",
+            &[
+                b.spin_period_s,
+                mo.orbit_m,
+                b.gm_m3_s2,
+                mo.ion_mass_u * crate::constant("m_u"),
+            ],
+        );
+        let (v, e) = (pick[0], pick[1]);
+        let share = run_block("sse.plasma.ionised_share", &[e])[0].clamp(0.0, 1.0);
+        let life = run_block("sse.plasma.gas_lifetime", &[e])[0];
         sources.push(PlasmaSource {
             moon: mo.address.clone(),
             orbit_m: mo.orbit_m,
@@ -117,11 +102,13 @@ pub(crate) fn disc_of(
     let mut disc_kg = 0.0;
     let mut energy = 0.0;
     for s in &sources {
-        let (mass, e) = pl::disc(s.plasma_kg_s, ps.transport_s, s.corotation_m_s);
-        disc_kg += mass;
-        energy += e;
+        let out = run_block("sse.plasma.disc", &[s.plasma_kg_s, s.corotation_m_s]);
+        disc_kg += out[0];
+        energy += out[1];
     }
     let rate: f64 = sources.iter().map(|s| s.plasma_kg_s).sum();
+    // The transport time is the disc block's setting: mass over rate.
+    let transport_s = if rate > 0.0 { disc_kg / rate } else { 0.0 };
     let neutral: f64 = sources.iter().map(|s| s.neutral_kg).sum();
     let r = b.radius_m;
     for s in &sources {
@@ -140,7 +127,7 @@ pub(crate) fn disc_of(
     why.push(format!(
         "Plasma: {:.0} kg/s works outward over about {:.0} days, so the spinning disc holds about {:.2} million tonnes with {:.1e} J of rotation; about {:.2} million tonnes of neutral gas share its orbits.",
         rate,
-        ps.transport_s / DAY,
+        transport_s / DAY,
         disc_kg / 1e9,
         energy,
         neutral / 1e9
@@ -152,6 +139,6 @@ pub(crate) fn disc_of(
         disc_kg,
         rotation_energy_j: energy,
         neutral_kg: neutral,
-        transport_s: ps.transport_s,
+        transport_s,
     })
 }

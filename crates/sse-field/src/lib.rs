@@ -28,7 +28,7 @@ pub use belts::{
     energy_bands, BeltDose, BeltGap, BeltSettings, BeltShell, Belts, EnergyBand, ShieldData,
 };
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
-pub use plasma::{PlasmaDisc, PlasmaSettings, PlasmaSource};
+pub use plasma::{PlasmaDisc, PlasmaSource};
 pub use sol::{solar_system, MeasuredField, SolField, WindField};
 pub use sse_atoms::belts::Electron;
 
@@ -183,8 +183,6 @@ pub struct Settings {
     pub belts: BeltSettings,
     /// MF9 part 2b: the energy of the electrons each driver rains in.
     pub aurora: AuroraSettings,
-    /// PL1: the plasma ledger's cited rows.
-    pub plasma: PlasmaSettings,
     /// Electron mass, charge and ε₀, read from the master data sheet by the
     /// caller; without them no belts are computed.
     #[serde(skip)]
@@ -206,7 +204,6 @@ impl Default for Settings {
             muon_share: 0.0045,
             belts: BeltSettings::default(),
             aurora: AuroraSettings::default(),
-            plasma: PlasmaSettings::default(),
             electron: None,
         }
     }
@@ -603,7 +600,7 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
     }
     // PL1: the moons' gas fills a plasma disc; its rate, not a typed one,
     // drives the spin oval and the belts' spectrum.
-    let plasma = plasma::disc_of(b, set, own_reach, &mut why, &mut stand_ins, &mut used);
+    let plasma = plasma::disc_of(b, own_reach, &mut why, &mut stand_ins, &mut used);
     let with_disc;
     let b = match &plasma {
         Some(d) => {
