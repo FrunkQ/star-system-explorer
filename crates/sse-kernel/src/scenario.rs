@@ -24,3 +24,8 @@ pub(crate) const MOTION_TABLES: [&str; 9] = [
 /// Which way the Earth faces: ERA, precession, obliquity, Delta T.
 pub(crate) const EARTH_ORIENTATION: &str =
     include_str!("../../../packs/base-sol/motion/earth-orientation.json");
+
+/// Which way each catalogued world faces: published rotation elements
+/// (`sse.spin-elements/1`; a body's `spin.model` is `iau-wgccre:<id>`).
+pub(crate) const SPIN_ELEMENTS: &str =
+    include_str!("../../../packs/base-sol/motion/iau-wgccre.json");

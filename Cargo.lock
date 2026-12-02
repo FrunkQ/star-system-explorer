@@ -978,7 +978,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-flow",
  "sse-formation",
+ "sse-physics",
  "sse-reference",
 ]
 

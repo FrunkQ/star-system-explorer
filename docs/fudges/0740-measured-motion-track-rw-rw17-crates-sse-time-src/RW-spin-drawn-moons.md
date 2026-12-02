@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| RW-spin-drawn-moons | `crates/sse-kernel/src/orbits.rs` `axes_at` | A locked moon whose place is drawn, not measured (every moon but ours), faces its host where the host is drawn, by the lock, not by its published rotation elements | Its place round its planet is a keyed draw until its motion series exists (RW-other-moons); a dated face on an invented place would turn it away from its planet | Measured series for the moons (RW-other-moons); the published elements then take over with no change of code | Stand-in until the moons are measured |
