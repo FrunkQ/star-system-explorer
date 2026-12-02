@@ -58,8 +58,16 @@
   let loading = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
-  // Which world `got` is (so a new season of the same world keeps the old picture until the new one is built).
+  // Which world `got` is (so a new season of the same world keeps the old picture until the new one is built), and the
+  // surface it was last given: `got` is only set again when the picture really changed, so asking again on a revision
+  // (a moved clock, a "Go there") never rebuilds the globe or loses its camera.
   let gotFor = "";
+  let shown: Surface | null = null;
+  const show = (v: Surface | null) => {
+    if (v === shown) return;
+    shown = v;
+    got = v;
+  };
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
@@ -69,17 +77,17 @@
     const g = ++gen;
     failed = null;
     const at = sub ? `${sys}|${sub.address}` : "";
-    if (at !== gotFor) got = null;
+    if (at !== gotFor) show(null);
     gotFor = at;
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
-    if (hit) got = hit;
-    loading = !untrack(() => got);
+    if (hit) show(hit);
+    loading = !shown;
     void loadSurface(ctx, sys, sub.address, yearOf(untrack(() => scene.subjects), sub.address)).then((v) => {
       if (g !== gen) return;
       loading = false;
       if (typeof v === "string") failed = v;
-      else if (v !== got) got = v;
+      else show(v);
     });
   });
 
