@@ -8,6 +8,7 @@ import { CustomBlending, DataTexture, DataUtils, FrontSide, HalfFloatType, Linea
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Fn, Loop, clamp, dot, exp, float, length, max, min, normalize, positionWorld, select, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { hazeExt, MS_N, TRANS_H, TRANS_W, type AirLuts, type AirShape } from "./air-luts.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 
 function lutTexture(data: Float32Array, w: number, h: number): DataTexture {
   const half = new Uint16Array(data.length);
@@ -37,7 +38,7 @@ export function makeAirShell(shape: AirShape, luts: AirLuts, steps = 16): AirShe
   const uC = uniform(new Vector3());
   const uR = uniform(1);
   const uL = uniform(new Vector3(0, 0, 1));
-  const uSun = uniform(3);
+  const uSun = uniform(STAR_LIGHT);
   const uBeta = uniform(new Vector3(...shape.beta));
   const uH = uniform(shape.scale_height);
   // PQ4: the weather's haze in the same shell (air-luts.ts): its extinction at the ground, each colour's share it

@@ -1850,6 +1850,9 @@ fn snow_and_frost_follow_the_date() {
         .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
     let facts = r["facts"].as_object().unwrap().clone();
     // By 2° band of the north: [sea, frozen sea, land, white land] samples.
+    // PQ15c: ground samples where lying snow or frost hides only part of the
+    // ground (0 < snow < 255), per world: the edge fades rather than ends.
+    let fading = std::cell::RefCell::new(std::collections::BTreeMap::<String, usize>::new());
     let mut look = |name: &str, day: f64| -> Vec<[f64; 4]> {
         let (a, _) = facts.iter().find(|(_, f)| f["name"] == name).unwrap();
         let mut tiles = vec![];
@@ -1886,6 +1889,10 @@ fn snow_and_frost_follow_the_date() {
                     let cov = tile["cover"][idx].as_u64().unwrap();
                     let sea = cov == 1 || tile["elevation_dm"][idx].as_i64().unwrap() < 0;
                     let white = (cov == 4) as u8 as f64;
+                    let part = tile["snow"][idx].as_u64().is_some_and(|v| v > 0 && v < 255);
+                    if part && !sea {
+                        *fading.borrow_mut().entry(name.to_string()).or_default() += 1;
+                    }
                     if sea {
                         b[0] += 1.0;
                         b[1] += white;
@@ -1932,6 +1939,14 @@ fn snow_and_frost_follow_the_date() {
     let high = mars.iter().cloned().fold(0.0, f64::max);
     assert!(low < 60.0, "Mars's northern cap never grows: {mars:?}");
     assert!(high > 75.0, "Mars's northern cap never shrinks: {mars:?}");
+    let fading = fading.borrow();
+    eprintln!("ground partly hidden by snow or frost, samples: {fading:?}");
+    for w in ["Earth", "Mars"] {
+        assert!(
+            fading.get(w).copied().unwrap_or(0) > 0,
+            "{w}'s snow or frost ends at a hard line: {fading:?}"
+        );
+    }
 }
 
 /// P2: each giant's colour seen from above, worked out layer by layer from
