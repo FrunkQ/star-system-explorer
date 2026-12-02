@@ -265,6 +265,10 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
   const cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   cam.position.z = 0.5;
   const was = renderer.getRenderTarget();
+  const cleared = renderer.autoClear;
+  // Each band is its own render pass. WebGPU clears the whole target at the start of a pass, scissor or not, so with
+  // clearing left on every band wipes the ones before it and the places read (0, 0) (seen on AC-ProArt: a plain disc).
+  renderer.autoClear = false;
   const gl = !!(renderer.backend as { isWebGLBackend?: boolean }).isWebGLBackend;
   const out: Float32Array[] = [];
   try {
@@ -295,6 +299,7 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
     }
     return out;
   } finally {
+    renderer.autoClear = cleared;
     renderer.setRenderTarget(was);
     for (const m of prog.materials) m.dispose();
     rt.dispose();

@@ -1,0 +1,223 @@
+// The sky's dome (Y5d, sky backdrop design section 3 item 3): everything too faint or too wide to be a point, baked
+// once per place into one small picture that every True view draws behind the stars. Two kernel facts go in: the glow
+// of every star fainter than the sky's limit (`sky_glow` at the same place and limit, so no star's light is counted
+// twice) and the galaxies (`sky_from_here` with `galaxies`), each spread over its own half-light size, tilt and
+// position angle. Light is taken exactly as the stars' is (stars-behind.ts): a share of the Sun's light from 1 au in V,
+// tinted by B − V, so a texel's value is radiance as a share of a white surface's (π · share per steradian), the same
+// units as a star's pixel (π · share / Ω_pixel). The texture is an equirectangular map laid out as three.js's
+// SphereGeometry lays its UVs, so a sphere drawn round the eye shows each texel in its own direction.
+//
+// Soft is right here (design section 3): the facts are in the lists, the dome is how they look. The galaxies' spread
+// below a texel's size is presentation; their light is kept whole.
+import { SKY_BLUE, SKY_EYE, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
+import { glowSample, toSystem, toGalactic, type SystemFrame } from "./sky.ts";
+import { starTint } from "./stars-behind.ts";
+
+type V3 = [number, number, number];
+type Frame = Pick<SystemFrame, "to_galactic">;
+
+const SQUARE: Frame = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
+/** Square arcseconds in a steradian. */
+const ARCSEC2_PER_SR = (180 / Math.PI) ** 2 * 3600 ** 2;
+
+/** The dome's width in texels: 512 by 256, 0.7 degrees a texel (1 MB on the GPU in half floats; the band is soft). */
+export const DOME_WIDTH = 512;
+
+export interface SkyDome {
+  key: string;
+  width: number;
+  height: number;
+  /** RGBA, row 0 at the bottom (v = 0): linear radiance as a share of a white surface's. */
+  data: Float32Array;
+  /** The light baked in, as a share of the Sun's from 1 au in V: the glow's and the galaxies'. */
+  glow_share: number;
+  galaxy_share: number;
+  /** The radiance the brightest hundredth of the sky reaches (mean of the channels): what a long exposure lifts. */
+  bright: number;
+}
+
+/**
+ * A long exposure's gain for the dome: enough that the brightest hundredth of the sky (the band's core) reaches
+ * `DOME_LONG_WHITE` of white (a tenth: the poles, 1.5 to 3 magnitudes fainter, stay near black), never below the stars' own gain. A camera choice like the stars' (`longGain`): a
+ * photograph that shows the Milky Way saturates every naked-eye star, so the band gets its own exposure in the
+ * composite, as a stacked sky photograph does. As the eye sees (gain 1) the band is as faint as it really is.
+ */
+export const DOME_LONG_WHITE = 0.1;
+export function domeGain(d: Pick<SkyDome, "bright">, starGain: number): number {
+  return d.bright > 0 ? Math.max(starGain, DOME_LONG_WHITE / d.bright) : starGain;
+}
+
+/** A texel's direction in the drawing's frame, as three.js's SphereGeometry places u and v. */
+export function domeDir(u: number, v: number): V3 {
+  const phi = u * 2 * Math.PI;
+  const theta = (1 - v) * Math.PI;
+  return [-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)];
+}
+
+/** The solid angle of a texel in row `j` of a `w` by `h` dome. */
+export function texelSr(j: number, w: number, h: number): number {
+  const t0 = (1 - j / h) * Math.PI;
+  const t1 = (1 - (j + 1) / h) * Math.PI;
+  return (2 * Math.PI * (Math.cos(t1) - Math.cos(t0))) / w;
+}
+
+const tints = new Map<number, [number, number, number]>();
+/** A B − V colour index's tint (stars-behind.ts `starTint`), cached at 0.01 steps. */
+function tintOf(bv: number): [number, number, number] {
+  const q = Math.round(Math.max(-0.4, Math.min(2.5, bv)) * 100);
+  let t = tints.get(q);
+  if (!t) tints.set(q, (t = starTint(tempFromBV(q / 100))));
+  return t;
+}
+
+const domes = new WeakMap<KeptSky, Map<string, SkyDome>>();
+
+/**
+ * The dome for a kept sky that has its glow (and, when they have arrived, its galaxies), in a frame, `width` texels
+ * round. Baked once per kept sky, frame and size.
+ */
+export function skyDome(sky: KeptSky, frame: Frame | null = sky.frame, width: number = DOME_WIDTH): SkyDome | null {
+  const glow = sky.glow;
+  if (!glow) return null;
+  const f = (frame ?? SQUARE) as SystemFrame;
+  const fkey = `${width}|${f.to_galactic.flat().join(",")}`;
+  let byFrame = domes.get(sky);
+  const hit = byFrame?.get(fkey);
+  if (hit) return hit;
+  const w = width;
+  const h = width / 2;
+  const vSun = sky.sun_mag[SKY_EYE];
+  const bSun = sky.sun_mag[SKY_BLUE] ?? vSun;
+  if (vSun === undefined || bSun === undefined) return null;
+  const data = new Float32Array(w * h * 4);
+  // The glow as radiance (share of white) per HEALPix pixel, in V and B.
+  const toRad = (mu: number, sun: number) => Math.PI * 10 ** (-0.4 * (mu - sun)) * ARCSEC2_PER_SR;
+  const gv = glow.mag_arcsec2[SKY_EYE];
+  const gb = glow.mag_arcsec2[SKY_BLUE];
+  let glowShare = 0;
+  if (gv) {
+    const lv = Float32Array.from(gv, (m) => toRad(m, vSun));
+    const lb = gb ? Float32Array.from(gb, (m) => toRad(m, bSun)) : null;
+    for (let j = 0; j < h; j++) {
+      const sr = texelSr(j, w, h);
+      for (let i = 0; i < w; i++) {
+        const g = toGalactic(f, domeDir((i + 0.5) / w, (j + 0.5) / h));
+        const v = glowSample(glow.nside, lv, g);
+        const b = lb ? glowSample(glow.nside, lb, g) : v;
+        const t = tintOf(b > 0 && v > 0 ? -2.5 * Math.log10(b / v) + (bSun - vSun) : 0.65);
+        const o = (j * w + i) * 4;
+        data[o] = v * t[0];
+        data[o + 1] = v * t[1];
+        data[o + 2] = v * t[2];
+        data[o + 3] = 1;
+        glowShare += (v * sr) / Math.PI;
+      }
+    }
+  }
+  const galaxyShare = sky.galaxies ? splatGalaxies(sky, f, data, w, h, vSun) : 0;
+  const dome: SkyDome = { key: `${sky.key}|${sky.galaxies ? "g" : "-"}|${fkey}`, width: w, height: h, data, glow_share: glowShare, galaxy_share: galaxyShare, bright: brightest(data, w, h) };
+  if (!byFrame) domes.set(sky, (byFrame = new Map()));
+  byFrame.set(fkey, dome);
+  return dome;
+}
+
+/**
+ * Each galaxy spread as an elliptical Gaussian with its half-light radius (σ = r½ / 1.177 on the long axis, times the
+ * axis ratio on the short), at its position angle from galactic north toward increasing l, never narrower than about
+ * a texel, and normalised over the texels it lands on so its light is kept whole. Returns the light added.
+ */
+function splatGalaxies(sky: KeptSky, f: SystemFrame, data: Float32Array, w: number, h: number, vSun: number): number {
+  const g = sky.galaxies!;
+  const V = g.mag[SKY_EYE];
+  const B = g.mag[SKY_BLUE];
+  if (!V) return 0;
+  const texel = Math.PI / h;
+  let total = 0;
+  const cells: number[] = [];
+  const weights: number[] = [];
+  for (let n = 0; n < g.n; n++) {
+    const share = 10 ** (-0.4 * (V[n]! - vSun));
+    if (!(share > 0)) continue;
+    const bv = B ? B[n]! - V[n]! : 0.65;
+    const tint = tintOf(bv);
+    const dg: V3 = [g.dir[n * 3]!, g.dir[n * 3 + 1]!, g.dir[n * 3 + 2]!];
+    // The galaxy's long and short axes on the sky, in galactic terms, then in the drawing's frame.
+    const north = tangent(dg, [0, 0, 1]) ?? tangent(dg, [1, 0, 0])!;
+    const east = cross(north, dg);
+    const pa = (g.position_angle_deg[n]! * Math.PI) / 180;
+    const major = toSystem(f, add(scale(north, Math.cos(pa)), scale(east, Math.sin(pa))));
+    const minor = toSystem(f, add(scale(north, -Math.sin(pa)), scale(east, Math.cos(pa))));
+    const d = toSystem(f, dg);
+    const rHalf = (g.half_light_arcmin[n]! / 60) * (Math.PI / 180);
+    const sa = Math.max(rHalf / 1.177, 0.6 * texel);
+    const sb = Math.max((rHalf * Math.max(0.05, g.axis_ratio[n]!)) / 1.177, 0.6 * texel);
+    const reach = 3.5 * Math.max(sa, sb);
+    const theta = Math.acos(Math.max(-1, Math.min(1, d[1])));
+    const phi = Math.atan2(d[2], -d[0]);
+    const j0 = Math.max(0, Math.floor(((Math.PI - theta - reach) / Math.PI) * h));
+    const j1 = Math.min(h - 1, Math.floor(((Math.PI - theta + reach) / Math.PI) * h));
+    const sinT = Math.sin(theta);
+    const wide = sinT < reach * 1.5 ? w : Math.ceil(((reach / sinT) / (2 * Math.PI)) * w) * 2 + 2;
+    const ic = Math.floor((((phi / (2 * Math.PI)) % 1) + 1) % 1 * w);
+    cells.length = 0;
+    weights.length = 0;
+    let sum = 0;
+    for (let j = j0; j <= j1; j++) {
+      const sr = texelSr(j, w, h);
+      for (let k = 0; k < Math.min(wide, w); k++) {
+        const i = wide >= w ? k : (((ic - (wide >> 1) + k) % w) + w) % w;
+        const t = domeDir((i + 0.5) / w, (j + 0.5) / h);
+        const along = dot(t, d);
+        if (along <= 0) continue;
+        const x = dot(t, major) / along;
+        const y = dot(t, minor) / along;
+        const q = Math.exp(-0.5 * ((x * x) / (sa * sa) + (y * y) / (sb * sb)));
+        if (q < 1e-4) continue;
+        cells.push(j * w + i);
+        weights.push(q * sr);
+        sum += q * sr;
+      }
+    }
+    if (sum <= 0) continue;
+    for (let c = 0; c < cells.length; c++) {
+      // Radiance: π · share spread over the solid angle its weights cover.
+      const row = Math.floor(cells[c]! / w);
+      const rad = (Math.PI * share * weights[c]!) / sum / texelSr(row, w, h);
+      const o = cells[c]! * 4;
+      data[o] = data[o]! + rad * tint[0];
+      data[o + 1] = data[o + 1]! + rad * tint[1];
+      data[o + 2] = data[o + 2]! + rad * tint[2];
+      data[o + 3] = 1;
+    }
+    total += share;
+  }
+  return total;
+}
+
+/** The radiance that the brightest hundredth of the sky, by solid angle, reaches. */
+function brightest(data: Float32Array, w: number, h: number): number {
+  const lum: [number, number][] = [];
+  for (let j = 0; j < h; j++) {
+    const sr = texelSr(j, w, h);
+    for (let i = 0; i < w; i++) {
+      const o = (j * w + i) * 4;
+      lum.push([(data[o]! + data[o + 1]! + data[o + 2]!) / 3, sr]);
+    }
+  }
+  lum.sort((a, b) => b[0] - a[0]);
+  let sr = 0;
+  for (const [l, s] of lum) if ((sr += s) >= (4 * Math.PI) / 100) return l;
+  return 0;
+}
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const scale = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** `up`'s part across `d`, unit length (null when `up` lies along `d`). */
+function tangent(d: V3, up: V3): V3 | null {
+  const k = dot(up, d);
+  const t: V3 = [up[0] - k * d[0], up[1] - k * d[1], up[2] - k * d[2]];
+  const n = Math.hypot(t[0], t[1], t[2]);
+  return n > 1e-9 ? scale(t, 1 / n) : null;
+}

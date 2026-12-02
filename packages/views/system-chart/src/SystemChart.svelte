@@ -41,7 +41,7 @@
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import type { KernelRing } from "../../../renderer/src/index.ts";
-  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, adaptingWeights, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
+  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { dropFiner, finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, groundDepthNow, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
@@ -460,7 +460,7 @@
     if (!looksTrue || ctx.workspace.held) return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
-      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo });
+      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo, dome: true });
     });
   });
   $effect(() => {
@@ -475,10 +475,13 @@
     return () => cancelAnimationFrame(raf);
   });
   const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}`, ...starsBehind(keptSky) } : null);
+  // Y5d: the band and the galaxies behind the stars, baked once per kept sky (sky-dome.ts).
+  const skyDomeNow = $derived(keptSky ? skyDome(keptSky) : null);
   const skyBehind = $derived.by(() => {
     if (!skyBase || !keptSky) return null;
     const w = adaptingWeights(keptSky, skyNow, skyOpened);
-    return w.weight ? { ...skyBase, weight: w.weight, version: w.version } : skyBase;
+    const dome = skyDomeNow ? { dome: skyDomeNow, dome_weight: w.dome } : {};
+    return w.weight ? { ...skyBase, ...dome, weight: w.weight, version: w.version } : { ...skyBase, ...dome };
   });
   let surfaces = $state<Map<string, TrueTexture>>(new Map());
   // Each world's plume facts from the same read (its surface record), for plumes above the limb.
