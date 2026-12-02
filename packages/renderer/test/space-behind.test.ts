@@ -58,3 +58,37 @@ test("as the eye sees (no long exposure) a first-magnitude star is far fainter t
   const mid = (32 * 65 + 32) * 4;
   assert.ok(long.data[mid]! > eye.data[mid]!, `${long.data[mid]} > ${eye.data[mid]}`);
 });
+
+test("a tilted world's sky is turned by its own axes: its behind is found in its own frame", () => {
+  // A world tipped 90 degrees: its pole along the system's x, its longitude 0 along the system's z.
+  const axes = [[0, 0, 1], [1, 0, 0]] as const;
+  const ey = [0, 1, 0]; // z × x
+  const v = viewRotation(0, 0);
+  const [bx, by, bz] = v.toWorld(0, 0, -1); // behind, in the world's own frame
+  const sys: [number, number, number] = [bx * axes[0][0] + by * ey[0]! + bz * axes[1][0], bx * axes[0][1] + by * ey[1]! + bz * axes[1][1], bx * axes[0][2] + by * ey[2]! + bz * axes[1][2]];
+  const o = img(65);
+  assert.equal(paintSpaceBehind(o, sky([sys]), 0, 0, { axes }), 1);
+  assert.deepEqual(lit(o), [32 * 65 + 32]);
+  // Without the axes the same star is somewhere else (or out of the picture).
+  const flat = img(65);
+  paintSpaceBehind(flat, sky([sys]), 0, 0);
+  assert.notDeepEqual(lit(flat), [32 * 65 + 32]);
+});
+
+test("with the kept sky's glow, the band lies behind the stars at the long exposure; the eye sees it black", () => {
+  const nside = 4;
+  const npix = 12 * nside * nside;
+  const glow = { nside, mag_arcsec2: { V: new Float32Array(npix).fill(21), B: new Float32Array(npix).fill(21.6) }, at_ms: 0 };
+  // A bright half of the sky (pixels 0..npix/2 in ring order are the north) over a fainter rest, so the long dome's
+  // level taken off leaves the bright half showing.
+  for (let p = 0; p < npix / 2; p++) ((glow.mag_arcsec2.V[p] = 19), (glow.mag_arcsec2.B[p] = 19.6));
+  const s = { ...sky([[0, 0, 1]], 3), glow };
+  const long = img(64);
+  const eye = img(64);
+  // Seen from below the south pole, the camera looks past the world into the bright north.
+  paintSpaceBehind(long, s, 0, -60);
+  paintSpaceBehind(eye, s, 0, -60, { long: false });
+  const sum = (o: ReturnType<typeof img>) => o.data.reduce((a, x, i) => (i % 4 === 3 ? a : a + x), 0);
+  assert.ok(sum(long) > 1000, `the band shows at the long exposure (${sum(long)})`);
+  assert.ok(sum(eye) < sum(long) / 10, "as the eye sees beside a sunlit world, it hardly shows");
+});

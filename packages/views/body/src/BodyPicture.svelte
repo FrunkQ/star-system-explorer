@@ -220,7 +220,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
     <div class="space-box" style:width="{size}px" style:height="{size}px">
     <!-- The true-colour globe in black space with the sky's stars, turning with it (Alex, 2 Dec). -->
-    <SpaceBehind {ctx} system={scene.system} {lon} {lat} {size} />
+    <SpaceBehind {ctx} system={scene.system} {lon} {lat} {size} axes={scene.subjects.find((b) => b.address === address)?.orbit?.axes ?? null} />
     <div
       class="globe"
       bind:this={host}
