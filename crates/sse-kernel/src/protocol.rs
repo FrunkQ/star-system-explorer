@@ -861,6 +861,21 @@ pub enum Request {
         #[ts(optional)]
         feh: Option<f64>,
     },
+    /// The lines round one star (world histories design 2E, the system
+    /// edit screen's strip): where its present light gives each of
+    /// formation's condensation temperatures (rock, soot, water, CO2, CO),
+    /// and the liquid-water zone's two edges. `luminosity_w` and `teff_k`
+    /// are the star's now. Read-only, no system, no events. `offered` is
+    /// a `water_zone` block the caller offers for a stack that has none
+    /// (the shell offers the base climate pack's, as it offers the base
+    /// atlas and names); a stacked pack's block always wins over it.
+    StarZones {
+        luminosity_w: f64,
+        teff_k: f64,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        offered: Option<serde_json::Value>,
+    },
     /// Fog of war from sensors (RK14, Atomic Rockets plan section 17), the
     /// sums: each seat gives `seat`, its instruments (`sensors`, or `fit`
     /// `{tech, hull_length_m}` for the free default set), optionally `own`
@@ -3305,6 +3320,7 @@ impl Request {
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
             Request::DescribeStar { .. } => "describe_star",
+            Request::StarZones { .. } => "star_zones",
             Request::FormationRecord { .. } => "formation_record",
             Request::Detect { .. } => "detect",
             Request::Adopt { .. } => "adopt",
@@ -3596,6 +3612,11 @@ pub fn ops() -> Vec<OpInfo> {
             "describe_star",
             Cost::Trivial,
             "one star's life line: closed-form fits",
+        ),
+        o(
+            "star_zones",
+            Cost::Trivial,
+            "seven distances, each a fixed bisection through two formula blocks and the light door",
         ),
         o(
             "fog_of_war",
@@ -4452,6 +4473,13 @@ pub enum Response {
     StarDescribed {
         #[ts(type = "unknown")]
         star: serde_json::Value,
+    },
+    /// `star_zones`: `{lines: [{key, name, temperature_k, au}], water_zone:
+    /// {inner_au, outer_au, inner, outer, teff_fitted, outside_fits},
+    /// notes, references}` (`zones.rs`).
+    ZonesRead {
+        #[ts(type = "unknown")]
+        zones: serde_json::Value,
     },
     /// `fog_of_war`: each of `seats` is `{seat, sensors, noticed_to_m?,
     /// marks}` with `sse_sense::fog::Mark`.

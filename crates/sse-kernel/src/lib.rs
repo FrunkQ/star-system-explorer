@@ -156,6 +156,9 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+mod zones;
+#[cfg(test)]
+mod zones_tests;
 
 use protocol::*;
 use sse_chronicle::{
@@ -749,6 +752,9 @@ pub struct Kernel {
     next_job: u32,
     /// `provides.other.time` from the stack, if any pack provides it.
     time: Option<sse_time::epoch::TimeSettings>,
+    /// `provides.other.water_zone` from the stack, if any pack provides it
+    /// (`star_zones`; the base climate pack's otherwise).
+    water_zone: Option<serde_json::Value>,
     /// Recent `survey_surface` results.
     surveys: survey::Cache,
     /// W7c part 2a: land and coasts by latitude read for the weather op,
@@ -1303,6 +1309,7 @@ impl Kernel {
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
+            water_zone: None,
         }
     }
 
@@ -4214,6 +4221,7 @@ impl Kernel {
                         self.observe = observe;
                         self.codes = codes;
                         self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                        self.water_zone = zones::from_packs(&ms);
                         r
                     }
                 }
@@ -4920,6 +4928,18 @@ impl Kernel {
                     .map_err(|e| err("bad_star", e.0))?;
                 Response::StarDescribed {
                     star: serde_json::to_value(d).expect("plain data"),
+                }
+            }
+            Request::StarZones {
+                luminosity_w,
+                teff_k,
+                offered,
+            } => {
+                let settings = zones::settings(self.water_zone.as_ref().or(offered.as_ref()))
+                    .map_err(|e| err("bad_pack", e))?;
+                Response::ZonesRead {
+                    zones: zones::star_zones(luminosity_w, teff_k, settings.as_ref())
+                        .map_err(|e| err("bad_star", e))?,
                 }
             }
             Request::EffectAtRange { asks } => {

@@ -185,6 +185,8 @@ export type { FileKind, Sniffed, ExplorersListing, ExplorersFetched } from "./op
 // Add here (V3 gap 2): what this orbit would make, from formation runs, or anything, marked impossible.
 export { formsHere, anythingClip, clipAt, freeOrbit, moonRecipes, GIANT_MASS_EARTH, worldKinds } from "./add-here.ts";
 export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
+export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
+export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";

@@ -284,6 +284,12 @@ export interface ViewSession {
    * only, no system, no events; the star chooser (ED6) reads its strips from it.
    */
   describeStar?(mass_msun: number, age_yr: number, feh?: number): Promise<{ ok: true; star: import("./star-chooser.ts").StarDescription } | { ok: false; code: string; message: string }>;
+  /**
+   * The lines round one star from its light now (kernel `star_zones`, world histories design 2E): formation's
+   * condensation lines placed in today's light, and the liquid-water zone's edges. Read only; the system edit screen's
+   * strip draws them.
+   */
+  starZones?(luminosity_w: number, teff_k: number, offered?: unknown): Promise<{ ok: true; zones: import("./system-strip.ts").StarZones } | { ok: false; code: string; message: string }>;
   classifyPreview?(ask: ClassifyAsk): Promise<{ ok: true; result: ClassifyPreview } | { ok: false; code: string; message: string }>;
   /** The story finder (U8, kernel `sift`): sifters over the campaign, hits with evidence. GM only. */
   sift(ask: import("./story.ts").SiftAsk): Promise<{ ok: true; result: import("./story.ts").SiftResult } | { ok: false; code: string; message: string }>;
@@ -1021,6 +1027,11 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the story finder reads the whole campaign, so it runs on the game master's machine" };
     const r = await this.#call({ op: "sift", ...ask });
     return r.type === "sifted" ? { ok: true, result: r as unknown as import("./story.ts").SiftResult } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async starZones(luminosity_w: number, teff_k: number, offered?: unknown): Promise<{ ok: true; zones: import("./system-strip.ts").StarZones } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "star_zones", luminosity_w, teff_k, ...(offered !== undefined ? { offered } : {}) });
+    return r.type === "zones_read" ? { ok: true, zones: r.zones as import("./system-strip.ts").StarZones } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async describeStar(mass_msun: number, age_yr: number, feh?: number): Promise<{ ok: true; star: import("./star-chooser.ts").StarDescription } | { ok: false; code: string; message: string }> {
