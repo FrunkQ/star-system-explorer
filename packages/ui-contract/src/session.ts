@@ -41,6 +41,8 @@ export interface WeatherAsk {
   n?: number;
   lat?: number;
   lon?: number;
+  /** A world given as conditions alone (a lab giant), in place of `system` and `body`. */
+  conditions?: Json;
 }
 
 export interface PackCalendar {
@@ -271,6 +273,12 @@ export interface ViewSession {
    */
   classSample?(classes: readonly string[], extra?: readonly PackDoc[]): Promise<{ ok: true; result: ClassSampled } | { ok: false; code: string; message: string }>;
   /**
+   * The giant lab's worlds (kernel `lab_giants`, parity P4): giants made from dials alone (a mix, a temperature at a
+   * depth, an age) on a base giant from the weather's worlds, each as the conditions `weather` takes. Read only; nothing
+   * in the universe moves.
+   */
+  labGiants?(cells: readonly LabCellAsk[], o?: { base?: string; base_age_myr?: number }): Promise<{ ok: true; result: LabGiants } | { ok: false; code: string; message: string }>;
+  /**
    * One star read off the life line formation draws (kernel `describe_star`, K18): mass, age from birth and [Fe/H] in;
    * the phase now with its temperature, luminosity and radius, each phase's ages, the remnant and the mass walls. Read
    * only, no system, no events; the star chooser (ED6) reads its strips from it.
@@ -371,6 +379,8 @@ export interface ViewSession {
   hazardMap(ask: { fixture?: string; body?: string; asks?: Json[]; ship?: Json; line?: "equator" | "poles" }): Promise<{ ok: true; maps: Json[] } | { ok: false; code: string; message: string }>;
   /** XO2 to XO4: light near a mass (kernel `read_light_paths`): per body the bender, sizes, feed and the disc as its viewer sees it; `table` adds the bend table (fetch it once, keyed by its hash). */
   readLightPaths(ask: { fixture?: string; bodies?: Json[]; table?: boolean }): Promise<{ ok: true; paths: Json[]; bend_table?: Json } | { ok: false; code: string; message: string }>;
+  /** Each body's light (O2, read_light): its spectrum and power in every sheet band, from conditions, never a kind. */
+  readLight(ask: { fixture?: string; bodies?: Json[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SV2: who knows a thing, or one fact on it (kernel `known_to`): per audience its landmark, rung and exceptions. GM only. */
   knownTo(address: string, field?: string, at_s?: bigint): Promise<{ ok: true; value: import("./known.ts").KnownTo } | { ok: false; code: string; message: string }>;
   /** NM6: every name a thing has, by layer (kernel `read_names`); a player seat sees only the layers its view discloses. */
@@ -379,6 +389,8 @@ export interface ViewSession {
   nameSample(ask: import("./names.ts").SampleAsk): Promise<{ ok: true; value: import("./names.ts").NameSample } | { ok: false; code: string; message: string }>;
   /** MP10: the master data sheet as the stack has it (kernel `read_matter`): the listing, a table's ids, or one row with sources and readers. Read only. */
   readMatter(ask: { table?: string; id?: string }): Promise<{ ok: true; value: Json } | { ok: false; code: string; message: string }>;
+  /** MP17: the phase of a substance at a pressure and temperature (kernel `phase_at`), with why. Read only. */
+  phaseAt(ask: { substance: string; p_pa: number; t_k: number }): Promise<{ ok: true; phase: string; why: string } | { ok: false; code: string; message: string }>;
   /** ER11a: a table baked from the physics in force (kernel `bake`, format `sse.table/1`), sized by the quality tier. Read only. */
   bake(ask: { table: string; subject?: Json; tier?: string }): Promise<{ ok: true; table: import("./table.ts").Table; kept: boolean } | { ok: false; code: string; message: string }>;
   kernelVersion(): Promise<string>;
@@ -459,6 +471,40 @@ export interface ClassSample {
   limiting?: { axis: string; why: string } | null;
   /** False when the world has no ground to draw yet. */
   surface: boolean;
+}
+
+/** One cell of a giant lab row, as asked (kernel `lab_giants`). */
+export interface LabCellAsk {
+  label: string;
+  /** The mix by volume, by the sheet's gas ids (`h2`, `ch4`); made to sum to one. */
+  gases: Record<string, number>;
+  /** Its temperature at `at_bar` (default 1 bar), K. */
+  t_k?: number;
+  at_bar?: number;
+  /** Its age, Myr: the base's own heat scaled by the cooling law. */
+  age_myr?: number;
+  /** Its own heat, W/m², in place of the base's. */
+  own_heat_w_m2?: number;
+}
+
+/** One lab giant made (kernel `lab_giants`). */
+export interface LabGiant {
+  label: string;
+  /** The weather conditions to ask `weather` with. */
+  conditions: Json;
+  /** Its temperature at 1 bar and its emission temperature, K. */
+  t_k: number;
+  teff_k: number;
+  /** The star's temperature it is lit by, K (null when the stack has no data sheet). */
+  star_t_k: number | null;
+  decks: { condensate: string; gases: string[]; base_bar: number; top_bar: number; optical_depth: number; from_mix: boolean; why: string }[];
+  said: string[];
+}
+
+export interface LabGiants {
+  base: string;
+  cells: LabGiant[];
+  refused: { n: number; label: string; why: string }[];
 }
 
 export interface ClassSampled {
@@ -856,7 +902,8 @@ export class Session implements ViewSession {
 
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
-    const r = await this.#call({ op: "resolved_system", system, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })) });
+    // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
+    const r = await this.#call({ op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })) });
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: { face: number; level: number; x: number; y: number; why: string }[] };
     return { ok: true, tiles: x.tiles ?? [], refused: x.refused ?? [] };
@@ -981,6 +1028,11 @@ export class Session implements ViewSession {
     return r.type === "star_described" ? { ok: true, star: r.star as import("./star-chooser.ts").StarDescription } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async labGiants(cells: readonly LabCellAsk[], o: { base?: string; base_age_myr?: number } = {}): Promise<{ ok: true; result: LabGiants } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "lab_giants", ...o, cells: cells as unknown as Json[] } as Json);
+    return r.type === "lab_giants" ? { ok: true, result: r as unknown as LabGiants } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
   async classSample(classes: readonly string[], extra: readonly PackDoc[] = []): Promise<{ ok: true; result: ClassSampled } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a class's sample world is made on a what-if branch, on the game master's machine" };
     const stack = this.#packs();
@@ -1074,6 +1126,12 @@ export class Session implements ViewSession {
     return r.type === "hazard_maps" ? { ok: true, maps: (r as unknown as { maps: Json[] }).maps } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
+  async readLight(ask: { fixture?: string; bodies?: Json[] }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "read_light", ...ask } as Json);
+    if (r.type !== "light_read") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return { ok: true, bodies: (r as unknown as { bodies: Json[] }).bodies };
+  }
+
   async readLightPaths(ask: { fixture?: string; bodies?: Json[]; table?: boolean }): Promise<{ ok: true; paths: Json[]; bend_table?: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_light_paths", ...ask } as Json);
     if (r.type !== "light_paths_read") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
@@ -1101,6 +1159,12 @@ export class Session implements ViewSession {
   async readMatter(ask: { table?: string; id?: string }): Promise<{ ok: true; value: Json } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_matter", ...ask } as Json);
     return r.type === "matter" ? { ok: true, value: (r as unknown as { value: Json }).value } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async phaseAt(ask: { substance: string; p_pa: number; t_k: number }): Promise<{ ok: true; phase: string; why: string } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "phase_at", ...ask } as Json);
+    const v = (r as unknown as { value?: { phase?: string; why?: string } }).value;
+    return r.type === "matter" && typeof v?.phase === "string" ? { ok: true, phase: v.phase, why: String(v.why ?? "") } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async bake(ask: { table: string; subject?: Json; tier?: string }): Promise<{ ok: true; table: import("./table.ts").Table; kept: boolean } | { ok: false; code: string; message: string }> {

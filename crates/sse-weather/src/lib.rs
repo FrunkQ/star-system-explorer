@@ -7,6 +7,7 @@
 //! - [`rules`]: the rule-based block, `sse.weather.rules`.
 
 pub mod aerosols;
+pub mod barriers;
 pub mod circulation;
 pub mod conditions;
 pub mod contract;
@@ -14,6 +15,7 @@ pub mod eddies;
 pub mod formations;
 pub mod giants;
 pub mod hooks;
+pub mod mixing;
 pub mod rules;
 pub mod scenario;
 pub mod settings;

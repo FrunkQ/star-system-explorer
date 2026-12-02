@@ -129,7 +129,7 @@ export { curveDrop, decoration, descentTrack, floorFromRefusal, groundColours, g
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";
-export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunDirection, sunTransmittance } from "./surface-sky.ts";
+export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
 export type { SurfaceFrame, SurfaceGpu, SurfaceMesh } from "./gpu-surface.ts";
 export type { LanderPose, LanderShip } from "./surface-lander.ts";
 
@@ -150,8 +150,8 @@ export { meanColour, ringsAssumed, trueLook } from "./true-body.ts";
 export { trueStill, trueTurn, type TrueStill, type TrueTurn } from "./true-still.ts";
 export type { TrueBody, TrueLook } from "./true-body.ts";
 // Hot things glow in Visible and plumes above the limb (third audit R10 to R12, track TRUE).
-export { drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
-export type { HotGlow } from "./hot-glow.ts";
+export { daylightDilution, daylightFlux, drawnGlow, GLOW_FLOOR, hotGlow } from "./hot-glow.ts";
+export type { Daylight, HotGlow } from "./hot-glow.ts";
 export { plumeBrightness, plumeFacts, plumeGrains, plumeNote } from "./plumes.ts";
 export type { PlumeFacts } from "./plumes.ts";
 // Lava tube openings cut into the ground at a landing site (third audit, TRUE6).
@@ -166,6 +166,7 @@ export type { StainFact, StainHue, StainReader } from "./stain-look.ts";
 export { figureRadius, meanRadius, smallBodyColour, smallBodyMesh, smallBodyShape } from "./small-body.ts";
 export { COMET_REFERENCES, comaPicture, cometNote, cometTails, hexLinear, ionColour, isActive, linearCss, showing, tailGrains } from "./comet.ts";
 export type { CometActivity } from "./comet.ts";
+export { loadSystemAurorae, type AuroraSystemReader } from "./true-aurora.ts";
 export type { SmallFigure, SmallLobe, SmallMesh } from "./small-body.ts";
 // The stars over a landing site and the eye's adaptation (night-sky.ts).
 export { ADAPT_RANGE, adaptedExposure, starsOverSite } from "./night-sky.ts";

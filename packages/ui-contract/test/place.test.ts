@@ -1,7 +1,7 @@
 // The place line (U24): the ladder of scales, the trail back down, recent places and deep links.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextTrail, parsePlaceHash, placeHash, placeSteps, readRecent, rememberPlace, type Place } from "../src/place.ts";
+import { LOCAL_GALAXY_SCREEN, isLocalGalaxy, nextTrail, parsePlaceHash, placeHash, placeSteps, readRecent, rememberPlace, type Place } from "../src/place.ts";
 
 const names = { system: "Kestrel", world: "Tarn" };
 const sys: Place = { scale: "system", system: "" };
@@ -10,8 +10,8 @@ const galaxy: Place = { scale: "galaxy", system: "" };
 
 test("the line runs from the cosmic web down to the place in view", () => {
   const s = placeSteps(tarn, null, names);
-  assert.deepEqual(s.map((x) => x.label), ["Cosmic web", "Galaxies nearby", "Galaxy", "Kestrel", "Tarn"]);
-  assert.deepEqual(s.map((x) => x.current), [false, false, false, false, true]);
+  assert.deepEqual(s.map((x) => x.label), ["Cosmic web", "Galaxies nearby", "Whole galaxy", "Local galaxy", "Kestrel", "Tarn"]);
+  assert.deepEqual(s.map((x) => x.current), [false, false, false, false, false, true]);
   assert.ok(s.every((x) => !x.below));
 });
 
@@ -19,9 +19,9 @@ test("going up keeps the way back down on the line", () => {
   const trail = nextTrail(nextTrail(null, tarn), galaxy);
   assert.deepEqual(trail, tarn);
   const s = placeSteps(galaxy, trail, names);
-  assert.deepEqual(s.map((x) => x.label), ["Cosmic web", "Galaxies nearby", "Galaxy", "Kestrel", "Tarn"]);
-  assert.deepEqual(s.filter((x) => x.below).map((x) => x.label), ["Kestrel", "Tarn"]);
-  assert.equal(s.find((x) => x.current)!.label, "Galaxy");
+  assert.deepEqual(s.map((x) => x.label), ["Cosmic web", "Galaxies nearby", "Whole galaxy", "Local galaxy", "Kestrel", "Tarn"]);
+  assert.deepEqual(s.filter((x) => x.below).map((x) => x.label), ["Local galaxy", "Kestrel", "Tarn"]);
+  assert.equal(s.find((x) => x.current)!.label, "Whole galaxy");
   assert.deepEqual(s.at(-1)!.place, { scale: "world", system: "", world: tarn.world });
 });
 
@@ -31,7 +31,26 @@ test("going down, or to another system, starts a new trail", () => {
   assert.deepEqual(nextTrail(tarn, moon), moon);
   const other: Place = { scale: "galaxy", system: "u:kestrel/sys:@seed" };
   assert.deepEqual(nextTrail(tarn, other), other);
-  assert.deepEqual(placeSteps(other, tarn, { system: "Seed" }).map((x) => x.label), ["Cosmic web", "Galaxies nearby", "Galaxy"]);
+  assert.deepEqual(placeSteps(other, tarn, { system: "Seed" }).map((x) => x.label), ["Cosmic web", "Galaxies nearby", "Whole galaxy", "Local galaxy"]);
+});
+
+test("the Local galaxy sits between the whole galaxy and the system, on the galaxy's Local galaxy screen", () => {
+  const local: Place = { scale: "galaxy", system: "", screen: LOCAL_GALAXY_SCREEN };
+  assert.ok(isLocalGalaxy(local) && !isLocalGalaxy(galaxy) && !isLocalGalaxy(sys));
+  const s = placeSteps(local, tarn, names);
+  assert.deepEqual(s.map((x) => [x.label, x.current, x.below]), [
+    ["Cosmic web", false, false],
+    ["Galaxies nearby", false, false],
+    ["Whole galaxy", false, false],
+    ["Local galaxy", true, false],
+    ["Kestrel", false, true],
+    ["Tarn", false, true],
+  ]);
+  assert.deepEqual(s[3]!.place, local);
+  assert.equal(s[2]!.place.screen, undefined, "the whole galaxy opens on its own first instrument");
+  assert.deepEqual(parsePlaceHash(placeHash(local)), local);
+  // Above the galaxy nothing says which local galaxy: the step is not drawn.
+  assert.ok(!placeSteps({ scale: "web", system: "" }, null, names).some((x) => x.local));
 });
 
 test("recent places: newest first, no repeats, at most six", () => {
@@ -60,7 +79,7 @@ test("above a system, a place is one of that scale's own (a cell, a galaxy), nam
   for (const p of [cell, halo, { ...halo, screen: "galaxy" }]) assert.deepEqual(parsePlaceHash(placeHash(p)), p);
   assert.equal(placeHash(cell), `#chart/cluster//${encodeURIComponent("cell:0.0.0")}`);
   const s = placeSteps(halo, null, { system: "Kestrel", above: { cluster: { id: "cell:0.0.0", name: "Cell 0 · 0 · 0" }, galaxy: { id: halo.id!, name: "Halo 3, cell 0.0.0" } } });
-  assert.deepEqual(s.map((x) => x.label), ["Cosmic web", "Cell 0 · 0 · 0", "Halo 3, cell 0.0.0"]);
+  assert.deepEqual(s.map((x) => x.label), ["Cosmic web", "Cell 0 · 0 · 0", "Halo 3, cell 0.0.0", "Local galaxy"]);
   assert.deepEqual(s[1]!.place, cell);
   assert.ok(!rememberPlace([cell], { ...cell, id: "cell:1.0.0" }).every((p) => p.id === "cell:0.0.0"));
   assert.equal(rememberPlace([cell], { ...cell, id: "cell:1.0.0" }).length, 2);

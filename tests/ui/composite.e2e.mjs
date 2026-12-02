@@ -40,16 +40,14 @@ try {
   };
   const band = vc.getByRole("group", { name: "Lens", exact: true });
 
-  // The flat chart: Composite listed, quiet, with why.
+  // The flat chart: no Lens, so no Composite (the Lens is True's alone, Alex 1 Dec 2026).
   await openFold();
-  const comp = band.getByRole("button", { name: "Composite" });
-  assert.equal(await comp.count(), 1, "Composite is the band switch's last entry");
-  assert.ok(await comp.isDisabled(), "the flat chart paints one band");
-  assert.match((await comp.getAttribute("title")) ?? "", /3D or True/);
+  assert.equal(await band.count(), 0, "the chart has no Lens");
 
-  // 3D: one press shows the Observatory mix and its tick list.
-  await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "3D" }).click();
+  // True: Composite is the Lens's last entry; one press shows the Observatory mix and its tick list.
+  await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
   await openFold();
+  assert.equal(await band.getByRole("button", { name: "Composite" }).count(), 1, "Composite is the Lens's last entry");
   await band.getByRole("button", { name: "Composite" }).click();
   await gm.waitForSelector("[data-composite-stack]");
   assert.equal(await vc.getAttribute("data-band"), "composite");
@@ -57,7 +55,7 @@ try {
   assert.equal(await gm.locator("[data-composite-stack] .layer").count(), 4);
   assert.match(await vc.locator("[data-composite-legend]").innerText(), /^Composite: X-ray violet · Visible actual · Infrared red · Radio orange/);
   assert.equal(await vc.locator("[data-composite-legend]").getAttribute("data-mapped"), "yes");
-  await shot(gm, "composite-1-system-3d-observatory");
+  await shot(gm, "composite-1-system-true-observatory");
 
   // Untick radio: its layer goes.
   await vc.locator('[data-tick="radio"]').click();
@@ -66,8 +64,7 @@ try {
   await openFold();
   await vc.locator('[data-preset="hot-and-cold"]').click();
   await gm.waitForFunction(() => document.querySelector("[data-composite-stack]")?.getAttribute("data-layers") === "xray infrared");
-  // True: the same mix.
-  await vc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
+  // True draws it dark, as a picture.
   await gm.waitForSelector("[data-composite-stack].dark");
   await shot(gm, "composite-2-system-true-hot-and-cold");
 
@@ -77,7 +74,7 @@ try {
   await gm.waitForSelector("[data-composite-stack]");
   assert.equal(await gm.locator("[data-composite-stack]").getAttribute("data-layers"), "xray infrared");
 
-  // Galaxy chart: the same choice, in 3D.
+  // Galaxy chart: the same choice, in True.
   await go(gm, "galaxy");
   await gm.waitForSelector("[data-galaxy-3d]", { timeout: 20000 });
   await gm.waitForSelector("[data-composite-stack]", { timeout: 20000 });
@@ -98,7 +95,7 @@ try {
   await p.goto(root + "#chart");
   await ready(p);
   const pvc = p.locator(".viewbar [data-view-controls]");
-  await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "3D" }).click();
+  await pvc.getByRole("group", { name: "View style" }).getByRole("button", { name: "True" }).click();
   await pvc.locator("[data-view-more]").click();
   await pvc.getByRole("group", { name: "Lens", exact: true }).getByRole("button", { name: "Composite" }).click();
   await p.waitForSelector("[data-composite-stack]");

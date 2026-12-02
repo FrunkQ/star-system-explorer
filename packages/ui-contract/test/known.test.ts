@@ -30,7 +30,7 @@ test("one press reveals, a press on an open eye hides", () => {
   assert.equal(pressedLandmark("known"), "gm_only");
 });
 
-test("eyes show on Build and Run once secrecy matters, never on Explore", () => {
+test("eyes show on Edit and Play once secrecy matters, never on Explore", () => {
   const plainTarn: KnownTo = { ...tarn, audiences: tarn.audiences.map((a) => ({ ...a, exceptions: [] })) };
   assert.equal(secrecyRelevant(plainTarn, false), false, "all known and not shared: nothing to show");
   assert.equal(secrecyRelevant(plainTarn, true), true, "shared");

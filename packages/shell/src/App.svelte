@@ -5,8 +5,9 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
+  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
+  import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
@@ -34,7 +35,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -244,6 +245,16 @@
     if (first && !scalesOf(SCREENS[ws.screen] ?? {}).includes(scale)) ws.screen = first;
   }
 
+  /** FC1: each ask to frame something is new, so the same step pressed twice is two asks. */
+  let frameAsks = 0;
+  /** FC1: a body pressed on the place line's trail or picked from a level or Find: at a system, select it and frame it
+   * in the view in front (design 4.8: "the picker frames what you pick, in the view you are in"); elsewhere, go to it. */
+  function pickBody(v: string) {
+    if (railScale !== "system") return goTo(v);
+    if (v === "@system") ws.select(null);
+    else ws.select(v);
+    ws.frameAsk = { id: v, ...(v === "@system" ? { step: "system" as const } : {}), n: ++frameAsks };
+  }
   function goTo(v: string) {
     if (v === "@system") return toSystem();
     if (v) toWorld(v);
@@ -814,7 +825,7 @@
     const st = s?.stack();
     return allLenses(mine, st ? [...st.base, ...st.added] : [], st ? observeOf(st.base)?.setup : undefined, share?.state.plan);
   });
-  // On Run, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
+  // On Play, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
   const lensChoices = $derived(partShows("see-as", desk, "every-lens") ? lenses : tableLenses(lenses));
   const lens = $derived(lensChoices.find((l) => l.id === lensId) ?? lensChoices.find((l) => l.id === deskLensDefault(desk)) ?? lenses.find((l) => l.id === defaultLens(session?.device()?.tier))!);
   $effect(() => {
@@ -848,7 +859,7 @@
     void ws.revision;
     const l = lens;
     const s = session;
-    // Pencil and ink (track SV): on the Build and Run desks the GM's chart always knows what the table knows, so an
+    // Pencil and ink (track SV): on the Edit and Play desks the GM's chart always knows what the table knows, so an
     // unknown body is drawn in pencil whatever the lens; a player lens looks through its own audience.
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
@@ -879,7 +890,13 @@
   // N1: the sound bed for the frame in view (off until the GM turns it on; never touches the session).
   // The lens (LN1) paints the marks: the one chosen, whatever this style shows (a mark is a chart's, and a composite or
   // a field paints none). Presentation only, on this device.
-  const markLens = $derived(chosenLens(ws.view));
+  // The lens paints only in True (Alex, 1 Dec 2026): a chart, 3D or Wireframe keeps its own marks.
+  // In True the chart's own colours are not a picture: nothing chosen yet shows as the eye, as the view controls say.
+  const markLens = $derived.by(() => {
+    if (ws.view?.style !== "true") return viewLensById(SYMBOLS_LENS)!;
+    const l = chosenLens(ws.view);
+    return l.mode === "symbols" ? viewLensById(EYE_LENS)! : l;
+  });
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
   let aheadAt = $state(0);
@@ -1034,15 +1051,15 @@
     if (share?.state.link) share.setClock(campaignYr);
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
-  // campaign shifted to another system's present); play and the Run desk's clock set its rate.
+  // campaign shifted to another system's present); play and the Play desk's clock set its rate.
   $effect(() => ws.followClock?.());
   // Physics changes over thousands of years, not hours: scenes re-derive when the viewed time moves by a kyr or more,
   // so stepping and playing through days does not call the kernel's derivations at every frame.
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
-  // The Run desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
+  // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
-  /** The Run desk's clock moved the campaign to this second (whole seconds, TP3b). */
+  /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
   }
@@ -1313,6 +1330,11 @@
         if (railScale === p.scale) openings++;
       }
       toScale(p.scale);
+      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
+      if (p.scale === "galaxy" && !p.screen && ws.screen === LOCAL_GALAXY_SCREEN) {
+        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
+        if (first) ws.screen = first;
+      }
     }
     if (p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale)) ws.screen = p.screen;
     // A landing site in the link (Voyages' "Land here"): the Land screen picks it up once it has read the world.
@@ -1320,11 +1342,13 @@
   }
   /** Up one scale, from above the system (Esc); at a world, up to its system. */
   function upAStep() {
+    // From the Local galaxy, up is the whole galaxy.
+    if (isLocalGalaxy(place)) return goPlace({ scale: "galaxy", system: place!.system, ...(place!.id ? { id: place!.id } : {}) });
     const i = placeRank(railScale as PlaceScale);
     if (i > 0 && railScale !== "system") toScale(PLACE_SCALES[i - 1]!);
   }
   const recentElsewhere = $derived(place ? recent.filter((r) => !samePlace(r, place)) : recent);
-  // Fill the screen (TM9a, three desks design question 11): on the Run desk F leaves the picture alone, full screen when
+  // Fill the screen (TM9a, three desks design question 11): on the Play desk F leaves the picture alone, full screen when
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
@@ -1499,6 +1523,38 @@
     ws.screen = "system";
     showSystem(SOL);
   }
+  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri and Kepler-16 as measured, entered
+  // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
+  // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", kepler_16: "Kepler-16" } as const;
+  async function openStarter(id: keyof typeof STARTER_TITLES) {
+    const s = session;
+    if (!s) return;
+    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+    const title = STARTER_TITLES[id];
+    if (!adoptedSystems.some((x) => x.system === address)) {
+      whatNote = `Entering ${title} from its catalogue…`;
+      entering = true;
+      try {
+        const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
+        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+        for (const b of solBatches(sheet, address, title).batches) {
+          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+          if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
+        }
+      } catch (e) {
+        return void (whatNote = `Could not open ${title}: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        entering = false;
+      }
+      adoptedSystems = [...adoptedSystems, { system: address, title }];
+      whatNote = `${title}, as measured.`;
+    }
+    railScale = "system";
+    ws.screen = "system";
+    showSystem(address);
+  }
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
@@ -1563,6 +1619,7 @@
     void first.then(tick).then(() => {
       if ("door" in a) {
         if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
+        else if (a.door === "starter" && "starter" in a) void openStarter(a.starter);
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
@@ -1745,7 +1802,7 @@
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
-  // clipboard; Paste reads one on the Build desk, shows where it would land, and places it as one change (the kernel's
+  // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
   let clipDialog: HTMLDialogElement | undefined = $state();
@@ -1759,7 +1816,7 @@
     return c ? { text: c.text, words: c.words, left: c.left } : null;
   }
   function copiedNote(c: { words: string; left: string[] }) {
-    clipNote = `Copied ${c.words}. Paste it on the Build desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
+    clipNote = `Copied ${c.words}. Paste it on the Edit desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
   }
   async function copyBody() {
     const c = copyText();
@@ -1795,7 +1852,7 @@
     void withdrawBodies(session!, ws, { roots: [a], words: c.words }).then((r) => {
       if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
       ws.select(null);
-      clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+      clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
     });
   }
   function onpaste(e: ClipboardEvent) {
@@ -1821,8 +1878,8 @@
   }
   function pasteText(text: string) {
     const r = readClip(text);
-    if (desk === "explore") return void (clipNote = "Paste works on the Build desk. Press E to switch to Build.");
-    if (desk === "run") return void (clipNote = "On the Run desk only ships and stations from stock can be pasted. Press E to paste on the Build desk.");
+    if (desk === "explore") return void (clipNote = "Paste works on the Edit desk. Press E to switch to Edit.");
+    if (desk === "run") return void (clipNote = "On the Play desk only ships and stations from stock can be pasted. Press E to paste on the Edit desk.");
     if (!r.ok) return void (clipNote = r.why);
     const sel = scene.subjects.find((x) => x.address === ws.selection);
     const primary = primaryOf(scene);
@@ -1943,7 +2000,7 @@
     const r = await withdrawBodies(session, ws, { roots: [a], words: c.words });
     if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
     ws.select(null);
-    clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+    clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
   }
 
   // The menu on any object (V3 gap 38): right-click, or press and hold, on anything carrying `data-address`. Its items
@@ -2068,6 +2125,10 @@
       },
       b: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
       f: () => canFill && setFilled(!filled),
+      // FC1: "." frames the selection in the view in front and steps its ladder, as pressing it again would (Blender's
+      // "frame selected" key); "/" opens Find on the place line.
+      ".": () => ws.selection && (ws.frameAsk = { id: ws.selection, n: ++frameAsks }),
+      "/": () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
       "?": () => openHelp("keys"),
       // Esc clears the selection, then goes up a step.
       Escape: () => (filled ? setFilled(false) : ws.selection ? ws.select(null) : railScale === "world" || railScale === "workshop" ? toSystem() : upAStep()),
@@ -2114,6 +2175,11 @@
       {toScale}
       switchSystem={(sys) => (showSystem(sys), toSystem())}
       stepper={partShows("stepper", desk)}
+      framing={ws.framing ?? null}
+      onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
+      {pickBody}
+      postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) goBookmark(b); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
@@ -2181,7 +2247,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <!-- How (2.2): every way of looking at the place in view, in words, built from the screens' own rail entries. On the
-         Run desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
+         Play desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
     {#snippet railNav(inMenu: boolean)}
       <Rail
         {railScale}
@@ -2235,10 +2301,10 @@
       {#if partShows("ruler", desk)}
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
-        <!-- The Run desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
+        <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
         <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
       {/if}
-      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Run only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
+      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
         {#if partShows("ruler", desk) || ws.branch}<span class="whatif" data-branch={ws.branch?.id}>
           {#if ws.branch}
@@ -2266,6 +2332,7 @@
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
     {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
     {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" onclick={() => downloadText(setAsideText() ?? "", "sse4-set-aside-campaign.json")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if session && ws.party?.flight}<FlightFollower {session} {ws} subjects={scene.subjects} />{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
@@ -2640,7 +2707,7 @@
     grid-template-columns: 172px minmax(0, 1fr);
     min-height: 0;
   }
-  /* The Run desk's rail is folded into the view controls: the picture gets the width. */
+  /* The Play desk's rail is folded into the view controls: the picture gets the width. */
   .middle[data-rail-folded] {
     grid-template-columns: minmax(0, 1fr);
   }

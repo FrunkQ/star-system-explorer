@@ -55,9 +55,9 @@
     typeAdd?: () => void;
     cutBody: () => void;
     openKeys: () => void;
-    /** Tools another section adds after Redo (the Run desk's Bookmarks, PB2b), so the stage imports nothing of theirs. */
+    /** Tools another section adds after Redo (the Play desk's Bookmarks, PB2b), so the stage imports nothing of theirs. */
     extraTools?: Snippet;
-    /** At the head of the view controls: the Run desk's folded rail (three desks design 3.1). */
+    /** At the head of the view controls: the Play desk's folded rail (three desks design 3.1). */
     viewLead?: Snippet;
   } = $props();
 

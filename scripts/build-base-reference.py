@@ -46,6 +46,8 @@ import band_rows  # noqa: E402
 import photo_rows  # noqa: E402
 import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
+import dust_rows  # noqa: E402
+import shrink_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -86,6 +88,7 @@ SOURCES = {
     "nubase2020": ("Kondev, F. G., Wang, M., Huang, W. J., Naimi, S. and Audi, G. 2021, Chinese Phys. C 45, 030001: the NUBASE2020 evaluation of nuclear physics properties", "10.1088/1674-1137/abddae", None, "verified"),
     "ruedas2017": ("Ruedas, T. 2017, Geochem. Geophys. Geosyst. 18, 3530: radioactive heat production of six geologically important nuclides", "10.1002/2017GC006997", None, "verified"),
     "kita2013": ("Kita, N. T. et al. 2013, Meteoritics and Planetary Science 48, 1383: 26Al-26Mg isotope systematics of the first solids in the early solar system", "10.1111/maps.12141", None, "verified"),
+    "lewis1969": ("Lewis, J. S. 1969, Icarus 10, 365: the clouds of Jupiter and the NH3-H2O and NH3-H2S systems (the NH4SH equilibrium constant)", "10.1016/0019-1035(69)90091-8", None, "unverified"),
     "nist-webbook": ("NIST Chemistry WebBook, NIST Standard Reference Database 69 (phase-change data and thermochemistry per substance)", None, "https://webbook.nist.gov/chemistry/", "textbook"),
     "pdg-gas": ("Particle Data Group, Atomic and Nuclear Properties of Materials: gas refractive indices (n-1) at 0 °C, 1 atm, 589.3 nm, from Kaye and Laby", None, "https://pdg.lbl.gov/2023/AtomicNuclearProperties/explain_gas.html", "verified"),
     "kaye-laby": ("Kaye and Laby, Tables of Physical and Chemical Constants, section 2.5.7 refractive index of gases (online edition, NPL; now offline)", None, "https://pdg.lbl.gov/2023/AtomicNuclearProperties/explain_gas.html", "unverified"),
@@ -697,7 +700,32 @@ SUBSTANCES = [
               optical={**gas_optics(3.38e-4, [1.0, 0.0, 0.0], "kaye-laby", "unverified", *KING_ONE), "condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored")},
               chemical={"states": {"gas": gibbs(-137.15, -110.53, T)}},
               cosmochemical={"ice_line_k": val(20.0, "K", "oberg2011", "unverified")}),
-    substance("h2s", {"h": 2, "s": 1}, "hydrogen sulfide", chemical={"states": {"dissolved": gibbs(-27.87, -39.7, T)}}),
+    # P1 (giants' decks from the mix): hydrogen sulfide as a volatile, so its ice can make a cloud. The
+    # solid's curve is Clausius-Clapeyron from the triple point with Giauque and Blue's sublimation heat
+    # (25.4 kJ/mol from 164 to 187 K, as NIST lists it); Clark et al. 1951 find 22.5 kJ/mol near 135 K, so
+    # the curve is a little steep below about 150 K (docs/fudges.md, giants' decks from the mix).
+    substance("h2s", {"h": 2, "s": 1}, "hydrogen sulfide",
+              phases={
+                  "triple_point_k": val(187.66, "K", NIST, "unverified", note="Goodwin 1983 as NIST lists it (Giauque and Blue 1936: 187.61 K)"),
+                  "triple_point_pa": val(23200.0, "Pa", NIST, "unverified", note="0.232 bar, Goodwin 1983 as NIST lists it"),
+                  "latent_vaporisation": val(19.5 / 0.034081 * 1000.0, "J kg-1", NIST, "unverified", at_k=200.0, note="19.5 kJ/mol, Dykyj et al. 1999 as NIST lists it"),
+                  "latent_sublimation": val(25.4 / 0.034081 * 1000.0, "J kg-1", NIST, "unverified", at_k=175.0, note="25.4 kJ/mol, Giauque and Blue 1936 as NIST lists it"),
+                  "density_solid": val(1120.0, "kg m-3", "fudge-register", "unverified", note="from memory; not read"),
+                  "vapour_pressure": {"fit": "clausius-clapeyron", "coeffs": [23200.0, 187.66, 25400.0], "valid_k": [164.0, 187.66], "src": NIST, "check": "unverified",
+                                      "note": "anchored at the triple point with Giauque and Blue's 25.4 kJ/mol (their data 164 to 187 K); below 164 K an extrapolation"},
+              },
+              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")},
+              chemical={"states": {"dissolved": gibbs(-27.87, -39.7, T)}}),
+    # P1: a cloud that is not one gas freezing but two reacting into a solid, NH3 + H2S -> NH4SH(s). It forms
+    # where the two partial pressures' product passes the equilibrium constant, log10 K[atm^2] = A - B / T
+    # (Lewis 1969, valid about 180 to 300 K per Carlson et al. 1987).
+    substance("nh4sh", {"n": 1, "h": 5, "s": 1}, "ammonium hydrosulfide",
+              phases={
+                  "density_solid": val(1170.0, "kg m-3", "fudge-register", "unverified", note="from memory; not read"),
+                  "condenses_from": {"gases": ["nh3", "h2s"], "fit": "log10-kp-atm2", "coeffs": [14.82, 4705.0], "valid_k": [180.0, 300.0], "src": "lewis1969", "check": "unverified",
+                                     "note": "log10(p_NH3 p_H2S / atm^2) = 14.82 - 4705 / T at equilibrium with the solid; the same as Atreya et al. 1999's ln K = 34.150 - 10834 / T"},
+              },
+              optical={"condensed_colour_rgb": val([0.97, 0.97, 0.97], "1", "fudge-register", "authored", note="NH4SH ice (the giants' middle cloud) is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet")}),
     substance("h+", {"h": 1}, "hydrogen ion", charge=1, chemical={"states": {"dissolved": gibbs(0.0, 0.0, "convention")}}),
     substance("hco3-", {"h": 1, "c": 1, "o": 3}, "bicarbonate", charge=-1, chemical={"states": {"dissolved": gibbs(-586.85, -691.99, T)}}),
     substance("hs-", {"h": 1, "s": 1}, "bisulfide", charge=-1, chemical={"states": {"dissolved": gibbs(12.05, -17.6, T)}}),
@@ -925,6 +953,16 @@ for _k, _v in melt_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 melt_rows.apply(MIXTURES, val)
+# TX3: the grains of a system's drifting dust (scripts/dust_rows.py).
+for _k, _v in dust_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+dust_rows.apply(MIXTURES, val)
+# TX0: shrinking worlds and thin air from the ground (scripts/shrink_rows.py).
+for _k, _v in shrink_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+shrink_rows.apply(MIXTURES, SUBSTANCES, val)
 # Lifetimes of gases in sunlight, for the ice ground and the comets (scripts/photo_rows.py).
 for _k, _v in photo_rows.SOURCES.items():
     assert _k not in SOURCES, _k

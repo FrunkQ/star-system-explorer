@@ -30,6 +30,11 @@ export interface WeatherCell {
   temp_offset_k: number;
   lightning_km2_yr: number;
   aerosols: { kind: string; optical_depth: number; colour: [number, number, number] }[];
+  /**
+   * A giant's cell seen from above, asked with `colour: true`: linear sRGB as a reflectance, 0 to 1, worked out by the
+   * kernel layer by layer from the gas mix, the decks and the hazes (picture quality P2). Drawn as given.
+   */
+  seen_rgb?: [number, number, number];
 }
 
 export interface WeatherTile {

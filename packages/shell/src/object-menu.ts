@@ -33,15 +33,17 @@ export function objectAt(t: EventTarget | null): HTMLElement | null {
  */
 export function watchObjectMenu(root: HTMLElement | Window, open: (ask: ObjectMenuAsk, from: Element | null) => void): () => void {
   let hold: { id: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null = null;
-  // After a hold opened the menu, the touch's own click and the browser's late contextmenu are swallowed.
-  let heldUntil = 0;
+  // After a hold opened the menu, the touch's own click and the browser's late contextmenu are swallowed. Timed on the
+  // page's own monotonic clock, never the device's date: with the date before 1970, Date.now() is below 0 and every
+  // click on the page was swallowed (the Solar System never opened on a 1968 date).
+  let heldUntil = -Infinity;
   const cancel = () => {
     if (hold) clearTimeout(hold.timer);
     hold = null;
   };
   const oncontext = (e: Event) => {
     const m = e as MouseEvent;
-    if (Date.now() < heldUntil) return void m.preventDefault();
+    if (performance.now() < heldUntil) return void m.preventDefault();
     if (m.defaultPrevented || m.shiftKey) return;
     const el = objectAt(m.target);
     const address = el?.dataset.address;
@@ -63,7 +65,7 @@ export function watchObjectMenu(root: HTMLElement | Window, open: (ask: ObjectMe
       y: p.clientY,
       timer: setTimeout(() => {
         hold = null;
-        heldUntil = Date.now() + 700;
+        heldUntil = performance.now() + 700;
         open({ address, x: p.clientX, y: p.clientY }, el);
       }, HOLD_MS),
     };
@@ -73,7 +75,7 @@ export function watchObjectMenu(root: HTMLElement | Window, open: (ask: ObjectMe
     if (hold && p.pointerId === hold.id && Math.hypot(p.clientX - hold.x, p.clientY - hold.y) > HOLD_SLOP_PX) cancel();
   };
   const onclick = (e: Event) => {
-    if (Date.now() < heldUntil) (e.preventDefault(), e.stopPropagation());
+    if (performance.now() < heldUntil) (e.preventDefault(), e.stopPropagation());
   };
   const onask = (e: Event) => {
     const d = (e as CustomEvent<ObjectMenuAsk>).detail;

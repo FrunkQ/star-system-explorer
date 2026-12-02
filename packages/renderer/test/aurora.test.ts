@@ -209,3 +209,34 @@ test("kernel lines in words: the kernel's name when given, else matter and wavel
   assert.equal(lineName({ line: "x", name: "[O I] 557.7 nm (green aurora, airglow)" }), "[O I] 557.7 nm");
   assert.equal(lineName({ line: "unknown-line" }), "unknown-line");
 });
+
+// PQ2b: the wind's oval is an offset circle, brighter at midnight (kernel block sse.glow.oval_night_side).
+test("the wind's oval sits toward midnight and is three times brighter there than at noon, its power kept", async () => {
+  const { ringShare } = await import("../src/aurora.ts");
+  const read = structuredClone(W("earth-handed").read);
+  for (const o of read.aurora!.ovals) Object.assign(o, { night_shift_deg: 4.8, midnight_bias: 0.5 });
+  const p = planAurora(read, W("earth-handed").world);
+  assert.ok(p.layers.every((l) => Math.abs((l.night_shift_rad! * 180) / Math.PI - 4.8) < 1e-9 && l.midnight_bias === 0.5), "every line carries the kernel's night side");
+  assert.match(p.note, /toward midnight/);
+  assert.match(p.note, /3 times brighter at midnight/);
+  // The star on +x, the magnetic axis on z: midnight is −x. A layer at 20° from its centre, 6° wide.
+  const layer = { colatitude_rad: (20 * Math.PI) / 180, width_rad: (6 * Math.PI) / 180, diffuse: false, night_shift_rad: (4.8 * Math.PI) / 180, midnight_bias: 0.5 };
+  const at = (colatDeg: number, lonDeg: number) => {
+    const c = (colatDeg * Math.PI) / 180;
+    const l = (lonDeg * Math.PI) / 180;
+    return [Math.sin(c) * Math.cos(l), Math.sin(c) * Math.sin(l), Math.cos(c)];
+  };
+  const share = (c: number, l: number) => ringShare(layer, [0, 0, 1], [1, 0, 0], at(c, l));
+  // Brightest ring on the night side at 20 + 4.8° from the pole, on the day side at 20 − 4.8°.
+  assert.ok(Math.abs(share(24.8, 180) - 1.5) < 1e-9, `midnight peak ${share(24.8, 180)}`);
+  assert.ok(Math.abs(share(15.2, 0) - 0.5) < 1e-9, `noon peak ${share(15.2, 0)}`);
+  assert.ok(share(20, 180) < share(24.8, 180), "the night ring is moved equatorward");
+  // The south oval is the same shape round the other pole.
+  assert.ok(Math.abs(ringShare(layer, [0, 0, 1], [1, 0, 0], at(180 - 24.8, 180)) - 1.5) < 1e-9);
+  // No night side given: the old even ring round the pole.
+  assert.ok(Math.abs(ringShare({ ...layer, night_shift_rad: 0, midnight_bias: 0 }, [0, 0, 1], [1, 0, 0], at(20, 180)) - 1) < 1e-12);
+  // Power kept: 1 + b cos φ averages to one round the ring.
+  let sum = 0;
+  for (let k = 0; k < 360; k++) sum += 1 + 0.5 * Math.cos((k * Math.PI) / 180);
+  assert.ok(Math.abs(sum / 360 - 1) < 1e-12);
+});

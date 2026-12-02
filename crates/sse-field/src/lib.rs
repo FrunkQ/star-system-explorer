@@ -23,7 +23,9 @@ use sse_flow::Reference;
 mod belts;
 pub mod glow;
 mod sol;
-pub use belts::{BeltDose, BeltGap, BeltSettings, BeltShell, Belts, ShieldData};
+pub use belts::{
+    energy_bands, BeltDose, BeltGap, BeltSettings, BeltShell, Belts, EnergyBand, ShieldData,
+};
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
 pub use sol::{solar_system, MeasuredField, SolField, WindField};
 pub use sse_atoms::belts::Electron;
@@ -247,6 +249,15 @@ pub struct Oval {
     pub edges_deg: [f64; 2],
     /// Full width, degrees of latitude.
     pub width_deg: f64,
+    /// A wind oval's centre, moved from the magnetic pole toward midnight,
+    /// degrees (block `sse.glow.oval_night_side`; the star's wind stretches
+    /// the field into a tail on the night side). Absent for a spin oval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub night_shift_deg: Option<f64>,
+    /// A wind oval's power by magnetic local time φ (0 at midnight) goes as
+    /// 1 + b cos φ: this is b (same block). Absent for a spin oval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub midnight_bias: Option<f64>,
     /// Its power, lines, heights and colour (absent without a power).
     #[serde(flatten, default, skip_serializing_if = "Option::is_none")]
     pub glow: Option<Glow>,
@@ -748,6 +759,13 @@ fn aurora_of(
             },
         });
     }
+    // The night side (offset circle): where the oval's middle sits toward
+    // midnight and how much brighter it is there, through the block in force.
+    used.push("sse.glow.oval_night_side");
+    let mid = 0.5 * (we[0] + we[1]);
+    let night = glow::run("sse.glow.oval_night_side", &[mid * m::PI / 180.0])?;
+    let (night_shift, bias) = (deg(night[0]), night[1]);
+    why.push(format!("The star's wind stretches the field into a tail on the night side, so the oval's centre sits about {:.1}° toward midnight and it shines brightest there.", night_shift));
     ovals.push(Oval {
         driver: "wind".into(),
         maps_to_m: nose,
@@ -756,6 +774,8 @@ fn aurora_of(
         spin_latitude_range_deg: spin_range(lat),
         edges_deg: we,
         width_deg: we[1] - we[0],
+        night_shift_deg: Some(night_shift),
+        midnight_bias: Some(bias),
         glow: wind_glow,
     });
     if b.plasma_source_kg_s > 0.0 && b.pedersen_conductance_s > 0.0 {
@@ -804,6 +824,8 @@ fn aurora_of(
                 spin_latitude_range_deg: spin_range(l),
                 edges_deg: se,
                 width_deg: se[1] - se[0],
+                night_shift_deg: None,
+                midnight_bias: None,
                 glow: spin_glow,
             });
         }

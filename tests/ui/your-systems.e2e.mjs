@@ -108,8 +108,8 @@ try {
     await gm.evaluate(() => (location.hash = "#chart/galaxy~systems"));
     await ys.locator("[data-home-cell]").waitFor({ timeout: 30000 });
 
-    // Pencil and ink (SV3): on the Build desk each system is drawn by what the table knows of it.
-    await gm.getByRole("button", { name: "Build", exact: true }).first().click();
+    // Pencil and ink (SV3): on the Edit desk each system is drawn by what the table knows of it.
+    await gm.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Edit", exact: true }).click();
     // The pens are drawn once the table's knowledge is read, which on a loaded runner can take longer than any fixed
     // pause: wait for every placed system to have one, then check.
     await gm

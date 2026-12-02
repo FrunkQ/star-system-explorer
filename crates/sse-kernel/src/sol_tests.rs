@@ -86,6 +86,45 @@ fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
         .unwrap_or_else(|| panic!("no surface for {name}: {r}"))
 }
 
+/// PQ0: a read for tiles alone gives the very tiles of the full answer (and
+/// the same refusals), without the facts and surface records, and faster.
+#[test]
+fn tiles_alone_are_the_full_answers_tiles() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let moon = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Moon")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles = serde_json::json!([
+        {"body":moon,"face":0,"level":1,"x":1,"y":0},
+        {"body":moon,"face":3,"level":0,"x":0,"y":0},
+        {"body":moon,"face":9,"level":0,"x":0,"y":0},
+        {"body":"u:home/sys:sol/body:99","face":0,"level":0,"x":0,"y":0}
+    ]);
+    let full = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+    );
+    let alone = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    assert_eq!(alone["type"], "system_resolved", "{alone}");
+    assert_eq!(full["tiles"].as_array().unwrap().len(), 2);
+    assert_eq!(alone["tiles"], full["tiles"]);
+    assert_eq!(alone["refused"], full["refused"]);
+    assert_eq!(alone["refused"].as_array().unwrap().len(), 2);
+    assert!(alone["surfaces"].as_array().unwrap().is_empty());
+    assert!(alone["facts"].as_object().unwrap().is_empty());
+}
+
 /// base-sol as it ships: measured air, temperature and water reach the
 /// chain, which then gives the planets we know. Plates and a field on Earth;
 /// a still lid and no field on Venus and Mars.
@@ -1637,5 +1676,133 @@ fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
             today.3.to_bits()
         ),
         "back at the measured date, the catalogue to the bit"
+    );
+}
+
+/// PQ12 (picture quality plan): old open ice keeps its brightness where
+/// fresh ice settles on it. Enceladus's plumes snow back over it and feed a
+/// ring that Saturn's inner moons sweep up, so they stay near clean ice;
+/// Callisto and the Uranian moons have nothing settling and keep their
+/// dark lag. One rule, read from plumes and orbits, no world named in the
+/// physics. Absolute bounds, not ratios. Prints the kernel's mean albedo of
+/// bare ground against the catalogue's geometric albedo (the package log's
+/// table). Reads the Orbit atlas tiles the pictures read.
+#[test]
+fn fresh_ice_keeps_icy_ground_bright() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let mut mean = |name: &str| -> Option<(f64, Option<f64>, f64)> {
+        let (a, f) = facts.iter().find(|(_, f)| f["name"] == name)?;
+        let tiles: Vec<serde_json::Value> = (0..6)
+            .map(|face| serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}))
+            .collect();
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        let (mut al, mut n) = (0.0, 0.0);
+        for tile in t["tiles"].as_array()? {
+            for (i, x) in tile["albedo"].as_array().unwrap().iter().enumerate() {
+                if tile["cover"][i] != 0 {
+                    continue;
+                }
+                al += x.as_f64().unwrap() / 1000.0;
+                n += 1.0;
+            }
+        }
+        let fresh = t["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == a.as_str())
+            .and_then(|s| s["fresh_ice"]["kg_m2_s"].as_f64())
+            .unwrap_or(0.0);
+        (n > 0.0).then(|| (al / n, f["body.albedo_geometric"].as_f64(), fresh))
+    };
+    let mut rows = vec![
+        "| World | Kernel mean albedo | Measured geometric albedo | Fresh ice, mm per kyr |"
+            .to_string(),
+    ];
+    let mut got = std::collections::BTreeMap::new();
+    for w in [
+        "Europa",
+        "Ganymede",
+        "Callisto",
+        "Mimas",
+        "Enceladus",
+        "Tethys",
+        "Dione",
+        "Rhea",
+        "Iapetus",
+        "Miranda",
+        "Ariel",
+        "Umbriel",
+        "Titania",
+        "Oberon",
+        "Triton",
+        "Pluto",
+        "Charon",
+    ] {
+        let Some((al, g, f)) = mean(w) else { continue };
+        rows.push(format!(
+            "| {w} | {al:.3} | {} | {:.3} |",
+            g.map_or("none".to_string(), |x| format!("{x:.2}")),
+            f / 930.0 * 1.0e6 * sse_core::sheet::YR_JULIAN * 1000.0
+        ));
+        got.insert(w, al);
+    }
+    println!("{}", rows.join("\n"));
+    assert!(got["Enceladus"] > 0.8, "{}", rows.join("\n"));
+    assert!(got["Callisto"] < 0.3, "{}", rows.join("\n"));
+    // Nothing feeds a ring round Uranus: its moons keep their lag.
+    assert!(got["Umbriel"] < 0.35, "{}", rows.join("\n"));
+    // The E ring reaches Tethys; by Iapetus it is gone.
+    assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
+    assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
+}
+
+/// P2: each giant's colour seen from above, worked out layer by layer from
+/// its own gas mix, decks and hazes. The ice giants come out bluer than
+/// the gas giants, whose chromophore warms them.
+#[test]
+fn giants_colours_come_from_their_gas_mix() {
+    let mut k = open_sol(&[]);
+    let mut mean = |name: &str| -> [f64; 3] {
+        let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+        let w = send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8}),
+        );
+        let cells = w["data"]["cells"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{w:.600}"));
+        let mut s = [0.0; 3];
+        for c in cells {
+            let v = c["seen_rgb"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{c:.400}"));
+            for k in 0..3 {
+                s[k] += v[k].as_f64().unwrap() / cells.len() as f64;
+            }
+        }
+        eprintln!("{name} {s:?} said {}", w["data"]["colour_said"]);
+        s
+    };
+    let jupiter = mean("Jupiter");
+    let saturn = mean("Saturn");
+    let uranus = mean("Uranus");
+    let neptune = mean("Neptune");
+    let blue = |c: [f64; 3]| c[2] / c[0].max(1e-9);
+    assert!(
+        blue(uranus) > 1.0 && blue(neptune) > 1.0,
+        "ice giants are blue: {uranus:?} {neptune:?}"
+    );
+    assert!(
+        blue(jupiter) < 1.0 && blue(saturn) < 1.0,
+        "gas giants are warm: {jupiter:?} {saturn:?}"
     );
 }

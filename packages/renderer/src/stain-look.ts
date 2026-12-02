@@ -14,9 +14,12 @@ import type { SurfaceTile } from "../../ui-contract/src/index.ts";
 import { sampleColour } from "../../ui-contract/src/index.ts";
 
 /**
- * A stain's grain size, µm: stains are fine coatings, settled haze and dust, not coarse rock (Mars's airborne dust has
- * an effective radius near 1.5 µm, Wolff et al. 2006, JGR 111, E12S17; tholin haze grains are smaller still). Until the
- * kernel gives a grain size per stain (fudge register).
+ * A stain's grain size, µm, for a row whose optics are intrinsic (a film's or crystal's n and k): stains are fine
+ * coatings, settled haze and dust, not coarse rock (Mars's airborne dust has an effective radius near 1.5 µm, Wolff et
+ * al. 2006, JGR 111, E12S17; tholin haze grains are smaller still). Until the kernel gives a grain size per stain
+ * (fudge register). A row whose k was retrieved from a powder's reflectance carries its own grain size (`grain_um`,
+ * PQ6) and is drawn at that: its k reproduces the measured powder only there (Martikainen et al. 2023 retrieved the
+ * Mars simulants' k on 35 to 42 µm grains; drawn at 1.5 µm the same k gave a near-white, colourless stain).
  */
 export const STAIN_GRAIN_UM = 1.5;
 
@@ -74,7 +77,7 @@ export function stainHue(f: StainFact, row: unknown, star_k = constant("T_sun"))
   }
   const t = indexTableOf(row);
   if (!t) return null;
-  const c = seenColour(t, STAIN_GRAIN_UM, star_k).rgb;
+  const c = seenColour(t, t.grain_um ?? STAIN_GRAIN_UM, star_k).rgb;
   const y = lum(c);
   if (!(y > 0)) return null;
   return { kind: f.kind, material_id: f.material_id, share, hue: [c[0] / y, c[1] / y, c[2] / y], from: "refractive index" };
@@ -174,5 +177,5 @@ export function stainNote(name: string, facts: readonly StainFact[], drawn: read
     const h = drawn.find((x) => x.material_id === f.material_id);
     return `${f.kind.replace(/-/g, " ")} ${Math.round(f.share * 100)}%${h ? (h.from === "reflectance" ? " (its measured reflectance)" : "") : " (not drawn: no optics on the sheet yet)"}`;
   });
-  return `${name}'s ground: ${parts.join(", ")}; colours from the data sheet's measured optics.`;
+  return `${name ? `${name}'s` : "Its"} ground: ${parts.join(", ")}; colours from the data sheet's measured optics.`;
 }

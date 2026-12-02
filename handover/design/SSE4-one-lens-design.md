@@ -120,6 +120,36 @@ note makes it the only path.
 
 ## 3. The proposal
 
+### 3.0 Amendment, 1 Dec 2026: the Lens is a True control (Alex)
+
+Alex, 1 Dec 2026, 10:13 to 10:18 UTC: "The visible lenses only make sense on real. The 3D and chart-based things are
+just illustrative"; "true is the only one that should even have teh lens option,. But when True is sleected teh lens
+option should be there. Takiong a phoro in wireframe will not havethem etc - one unified simple system"; "also all
+postcards/photos/bookmarks ARE saved with their universe file"; on raised relief, "the enhanced relief could be a lens
+options", "its like long explosure". Ruling row `decisions/0020-rulings-during-the-build/2026-12-01-lens-in-true-only.md`.
+Where this section and the rest of the design differ, this section wins.
+
+- **Where the Lens shows.** In True, in every place True can be chosen, the Lens control is there, with Exposure and
+  Relief beside it. In Chart, 3D and Wireframe (all its looks: lines, vector, flat, flat lit) it is hidden, not greyed.
+  Those views are illustrative: they keep their own look (the chart's own colours, plain 3D, the wireframe looks) and
+  the words round them carry the details. The lens chosen in True is kept and comes back when True does.
+- **Section 3.6 narrows.** The ladder (marks, whole body, mapped, full) is for True only: every True view draws every
+  lens at least as each body one brightness in that band, and says so on the lens line. Rule 6 (Wireframe takes a lens)
+  is withdrawn. The flat chart keeps painting its marks by its own colours, not by a lens.
+- **Relief, the twin of Exposure.** A lens setting `relief: true | raised` with an amount (how many times slopes are
+  steepened for shading only; heights never change); left out means true. True slopes are the default everywhere.
+  Raised is said on the lens line with its amount, is presentation only (one fudge row), and travels with the view
+  choice, a postcard and a seat's filter. Every True picture of a world reads it when shading (world pictures design,
+  package WP4). Built with Exposure in LN3.
+- **Mag** (Alex, 1 Dec 2026 13:20, "A"): the magnetic field is a diagram, not a light, so it is a standalone Field
+  switch (Off, On) on every view, True included, and not a lens. A Mag lens kept from before reads as the field on.
+- **Stops** (the amount of section 3.7) sits beside Exposure in True: two stops either way, said on the lens line.
+  **Relief** shows only in a True view that shades worlds by it (`ViewControlsSpec.relief`), so the control never
+  promises what the picture does not do; the views turn it on as world pictures package WP4 reaches them.
+- **Postcards.** A postcard taken in True carries the lens, exposure and relief with its framing, place and date; one
+  taken outside True carries no lens and shows the illustrative view as it stands. Postcards, and so bookmarks, are
+  saved inside their universe file.
+
 ### 3.1 Words
 
 "Lens" becomes the one word for **how a picture is seen**: which light, mapped to which colours, exposed how. It is

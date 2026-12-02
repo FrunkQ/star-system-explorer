@@ -371,9 +371,14 @@ MOTION_SRC = {"vsop87a": "bretagnon-francou1988", "elpmpp02": "chapront-francou2
 # Universe seconds count TT; J2000.0 (2000 January 1, 12:00 TT) is at this second, the anchor the Sol today pack's
 # calendar uses (its 1 January 2000 00:00 is 43,200 s earlier).
 J2000_S = 63115200000
-# Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by
-# (packs/base-sol/motion/earth-orientation.json: the Earth rotation angle, GMST, precession and Delta T).
+# Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by. Earth turns by
+# packs/base-sol/motion/earth-orientation.json (the Earth rotation angle, GMST, precession and Delta T); every other
+# world the table holds by its published rotation elements (packs/base-sol/motion/iau-wgccre.json, "iau-wgccre:<id>").
+SPIN_ELEMENTS = os.path.join(ROOT, "packs", "base-sol", "motion", "iau-wgccre.json")
 SPIN = {"earth": "earth-orientation"}
+SPIN.update({b["id"]: "iau-wgccre:" + b["id"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]
+             if b["id"] != "earth"})
+SPIN_SRC = {b["id"]: b["src"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 MOTION_SOURCES = [
     {"id": "iers2010", "text": "Petit, G. and Luzum, B. (eds.) 2010, IERS Conventions (2010), IERS Technical Note 36, chapter 5: the Earth rotation angle and Greenwich mean sidereal time",
      "status": "unverified", "url": "https://iers-conventions.obspm.fr/"},
@@ -392,10 +397,16 @@ def motion_facts(pid):
     m = MOTION[pid]
     out = {"orbit.motion": val(m, "model", MOTION_SRC[m.split(".")[0]],
                                note="where it is comes from this published series inside its span (packs/base-sol/motion/%s.json)" % m)}
-    if pid in SPIN:
-        out["spin.model"] = val(SPIN[pid], "model", "iers2010",
-                                note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % SPIN[pid])
     return out
+
+
+def spin_facts(pid):
+    if pid not in SPIN:
+        return {}
+    mid = SPIN[pid]
+    table = mid.split(":")[0]
+    return {"spin.model": val(mid, "model", "iers2010" if table == "earth-orientation" else SPIN_SRC[pid],
+                              note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % table)}
 
 
 def interior_facts(pid):
@@ -430,7 +441,11 @@ def build():
     sun["values"].update(sun_frame())
     sun["values"]["time.j2000_s"] = val(J2000_S, "s", "sse-sol-clock", note="the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
-    sources = sorted(SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + sol_extra.SOURCES, key=lambda s: s["id"])
+    for b in bodies:
+        b["values"].update(spin_facts(b["id"]))
+    spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
+                    for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
+    sources = sorted(SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
@@ -459,7 +474,8 @@ def validate(pack):
                 assert k.rsplit(".", 1)[1] in subs, "%s %s: not a substance on the sheet" % (b["id"], k)
                 assert 0.0 < v["v"] <= 1.0, (b["id"], k)
             if v["unit"] == "model":
-                assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", v["v"] + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
+                table = v["v"].split(":")[0]
+                assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", table + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
                 continue
             if v["unit"] == "substance":
                 assert v["v"] in subs, "%s %s: %s is not a substance on the sheet" % (b["id"], k, v["v"])

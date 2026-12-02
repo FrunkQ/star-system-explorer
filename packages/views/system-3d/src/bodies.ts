@@ -24,6 +24,9 @@ export interface Body3D {
   radius_m?: number | null;
   /** Its surface temperature, kelvin (a star's own), for True's infrared; null or absent when not known. */
   t_k?: number | null;
+  /** Its own output, W (a star's luminosity), and its Bond albedo, when on record: what the light model is given (LN2). */
+  luminosity_w?: number;
+  bond_albedo?: number;
   /** Its rings (a belt whose host is this world), edges from its centre in metres; tau and albedo when known. */
   rings?: Ring3D[];
   /** Its axial tilt, radians, when known: the rings lie in its equator. */
@@ -69,7 +72,7 @@ export function fromSystemScene(scene: SystemScene, mark: (s: SceneSubject) => M
     .filter((s) => s === star || s.orbit)
     .map((s) => {
       const rings = scene.subjects.filter((r) => r.ring && r.parent === s.address).map((r) => ({ name: r.label, ...r.ring! }));
-      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
+      return { id: s.address, parent: s === star ? null : (s.parent ?? star?.address ?? null), name: s.label, a_m: s.orbit ? s.orbit.a_au * KM_PER_AU * 1000 : null, phase_deg: s.orbit?.phase_deg ?? 0, phase_known: true, ...(s.orbit?.r_m ? { r_m: s.orbit.r_m } : {}), ...(s.orbit?.v_m_s ? { v_m_s: s.orbit.v_m_s } : {}), ...(s.orbit?.period_s && s.orbit.at_s !== undefined ? { period_s: s.orbit.period_s, phase_at_s: s.orbit.at_s } : {}), mark: mark(s), radius_m: radiusOf(s), t_k: tempOf(s), ...lightOf(s), ...(rings.length ? { rings } : {}), ...(s.tilt_rad !== undefined ? { tilt_rad: s.tilt_rad } : {}), ...(s.orbit?.axes ? { axes: s.orbit.axes } : {}), ...massOf(s), ...j2Of(s) };
     });
 }
 
@@ -83,6 +86,17 @@ function massOf(s: SceneSubject): { mass_kg?: number } {
   if (me !== null) return { mass_kg: me * constant("M_earth") };
   const ms = v("mass_sun");
   return ms !== null ? { mass_kg: ms * constant("M_sun") } : {};
+}
+
+/** A subject's own luminosity (Sun luminosities on record) and Bond albedo, when known: given to read_light, never worked out here. */
+function lightOf(s: SceneSubject): { luminosity_w?: number; bond_albedo?: number } {
+  const v = (field: string) => {
+    const f = s.facts.find((x) => x.field === field);
+    return typeof f?.value === "number" && f.value >= 0 ? f.value : null;
+  };
+  const l = v("luminosity_sun");
+  const a = v("albedo");
+  return { ...(l !== null && l > 0 ? { luminosity_w: l * constant("L_sun") } : {}), ...(a !== null && a <= 1 ? { bond_albedo: a } : {}) };
 }
 
 /** A world's J2 (its oblateness in its gravity), when on record. */

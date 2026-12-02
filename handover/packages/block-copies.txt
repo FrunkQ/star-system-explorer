@@ -57,7 +57,6 @@ sse.interior.inertia_two_layer crates/sse-atoms/src/inertia.rs
 sse.interior.inertia_two_layer crates/sse-kernel/src/adopt.rs
 sse.light.auroral_radio_power crates/sse-field/src/lib.rs
 sse.light.cyclotron_frequency crates/sse-field/src/lib.rs
-sse.light.effective_temperature crates/sse-field/src/lib.rs
 sse.light.magnetopause_radius crates/sse-atoms/src/field.rs
 sse.light.magnetopause_radius crates/sse-field/src/lib.rs
 sse.light.reflected_area crates/sse-field/src/lib.rs

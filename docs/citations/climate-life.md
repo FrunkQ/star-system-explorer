@@ -141,6 +141,25 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `AdviceParams.escape_flux` | Hunten 1973, J. Atmos. Sci. 30, 1481, doi:10.1175/1520-0469(1973)030<1481:TEOLGF>2.0.CO;2; the 2.5e13 f of Catling and Kasting 2017 | diffusion-limited escape about 2.5e13 H2 molecules per cm² per s per unit mixing ratio on Earth | unverified (memory) | consistent with box H's corrected 6.7e15 mol a year per unit mixing ratio (2.5e13 × Earth's area × a year) |
 | `AdviceParams.carbon_per_hydrogen` | Hirschmann and Dasgupta 2009, Chemical Geology 262, 4, doi:10.1016/j.chemgeo.2009.02.008 | the bulk silicate Earth's C/H by mass 0.99 ± 0.42, used only when a world has no formation run | unverified (memory) | as above |
 
+## AIR-PASTE. What a pasted air needs (`packages/ui-contract/src/air.ts`, parity audit P4, row A8)
+| Where | Reference as written (short) | Relied on (number/relation as used in code) | Status | What was checked |
+|---|---|---|---|---|
+| air.ts `TOP_PA` | Robinson and Catling 2014, Nature Geoscience 7, 12, doi:10.1038/ngeo2020 | A tropopause near 0.1 bar in thick atmospheres (Earth, Titan, the giants), used as the top of the weather where a pasted gas is asked whether it condenses | unverified (already cited by base-surface for the same 0.1 bar; not re-read here) | The figure as base-surface uses it; the skin temperature T_eff/2^(1/4) beside it is the textbook grey-air limit (fudge AIR-PASTE-1) |
+
+## PQ13. Giant storms and their red (`crates/sse-weather/src/giants.rs`, `packs/base-weather`, `packs/base-reference`)
+
+| Where | Reference as written (short) | Relied on | Status | What was checked |
+|---|---|---|---|---|
+| `weather_giants.ovals` size | Simon et al. 2018, AJ 155, 151, doi 10.3847/1538-3881/aaae01 | Great Red Spot about 16,300 km long in 2017, shrinking in length and width | verified | abstract read through Consensus (shrink rates 0.194 and 0.048 degrees a year); the 16,300 km and aspect 1.36 are from a secondary summary of the same Hubble record, not re-read in the paper |
+| `weather_giants.ovals` size | Simon et al. 2024, Planet. Sci. J., doi 10.3847/psj/ad71d1 | the Great Red Spot is still larger than its latitude band, the jets deflecting round it | verified | full-text excerpt read through Consensus |
+| `weather_giants.ovals.min_rossby` | Mitchell et al. 1981, JGR 86, 8751, doi 10.1029/JA086iA10p08751 | vortex Rossby numbers 0.45 (Great Red Spot) and 0.33 (white oval BC) | verified | full-text excerpt read through Consensus (section on vorticity, Table 3) |
+| `chromophore.held_tau_1um`, `held_fill_years` | Anguiano-Arteaga et al. 2026, Icarus, doi 10.1016/j.icarus.2026.117008 | GRS chromophore column about 25 ug/cm2, optical depth 2.15 at 900 nm (their benchmark from Anguiano-Arteaga et al. 2021); build-up no faster than about 7 years, reference run settling after about 11 | verified | full text read through Consensus (sections 2.3 and 3, Table 2) |
+| `chromophore.held_tau_1um` | Anguiano-Arteaga et al. 2021, JGR Planets, doi 10.1029/2021je006996 | the 900 nm optical depth, as quoted by the 2026 paper | unverified | not read directly |
+| `h2s`, `nh4sh` condensed colour | West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026; Loeffler et al. 2016 | the giants' predicted condensates are white in visible light; NH4SH colours only after irradiation | unverified | read only as quoted in Anguiano-Arteaga et al. 2026 |
+| `sse.light.add_layer` (P2) | Liu and Weng 2006, J. Atmos. Sci. 63, 3459, doi 10.1175/jas3808.1 | the adding method for diffuse layers, R = R1 + T1^2 R2 / (1 - R1 R2) | verified | abstract read through Consensus |
+| `sse.light.gas_column_between` (P2) | Catling and Kasting 2017, CUP, doi 10.1017/9781139020558 | hydrostatic isothermal air: the column between two heights is the pressure difference over m g | unverified | standard result; the book's chapter not read (only the publisher's blurb is in Consensus) |
+| `sse_light::column` asymmetry 0.85 and 0.7 (P2) | Hansen and Travis 1974, Space Sci. Rev. 16, 527, doi 10.1007/BF00168069 | asymmetry of cloud droplets about 0.85, haze about 0.7 | unverified | as the renderer's weather layer cites it; not re-read |
+
 ## Counts
 
 | | count |

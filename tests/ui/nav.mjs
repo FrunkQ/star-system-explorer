@@ -19,7 +19,7 @@ export async function go(page, id) {
     }
     throw new Error(`no way up to ${id}`);
   }
-  // On the Run desk the rail is folded to one button at the head of the view controls (three desks design 3.1): open it
+  // On the Play desk the rail is folded to one button at the head of the view controls (three desks design 3.1): open it
   // before each press. Its Workshop door is in More.
   const unfold = async () => {
     const fold = page.locator("[data-rail-fold]").first();
@@ -57,7 +57,7 @@ export async function more(page, name) {
   await page.getByRole("group", { name: "More" }).getByRole("button", { name }).click();
 }
 
-/** Choose a desk: "Explore" (look), "Build" (change) or "Run" (the table). A fresh browser opens on Explore. */
+/** Choose a desk: "Explore" (look), "Edit" (change) or "Play" (the table). A fresh browser opens on Explore. */
 export async function desk(page, name) {
   const b = page.getByRole("group", { name: "Desk" }).getByRole("button", { name, exact: true });
   if ((await b.getAttribute("aria-pressed")) !== "true") await b.click();
@@ -78,8 +78,8 @@ export async function depth(page, name) {
 }
 
 /**
- * Press one option of the view controls by its switch and name: `view(page, "Lens", "Mag")`, `view(page, "HUD", "Off")`.
- * HUD and Lens are folded into the "Show" chip; it is opened when needed, and a choice closes it.
+ * Press one option of the view controls by its switch and name: `view(page, "Field", "On")`, `view(page, "HUD", "Off")`.
+ * HUD, Field and (in True) Lens are folded into the "Show" chip; it is opened when needed, and a choice closes it.
  */
 export async function view(page, group, option, scope = page.locator(".viewbar [data-view-controls], [data-view-controls]").first()) {
   let g = scope.getByRole("group", { name: group, exact: true });
