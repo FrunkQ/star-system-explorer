@@ -179,6 +179,7 @@ impl Kernel {
             at_s: None,
             branch: None,
             tiles_only: None,
+            packed: None,
             tiles: Some(
                 tiles
                     .iter()

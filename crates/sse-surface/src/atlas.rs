@@ -930,14 +930,20 @@ impl Atlas {
 
     /// Height at a direction carrying `octaves` detail octaves, metres.
     pub fn height(&self, d: [f64; 3], octaves: u32) -> (f64, crate::sketch::Point) {
-        let mut p = self.model.at(d);
-        if let Some(ps) = &self.plates {
+        // The plate history sets all three of the sketch's values, so a
+        // plate world never works the sketch out (KR5).
+        let p = if let Some(ps) = &self.plates {
             let (h, _) = ps.at(d);
             let [a_lo, a_hi] = self.model.def().albedo;
-            p.height_m = h;
-            p.liquid = ps.oceans && h < 0.0;
-            p.albedo = if p.liquid { a_lo } else { a_hi };
-        }
+            let liquid = ps.oceans && h < 0.0;
+            crate::sketch::Point {
+                height_m: h,
+                albedo: if liquid { a_lo } else { a_hi },
+                liquid,
+            }
+        } else {
+            self.model.at(d)
+        };
         let mut h = p.height_m;
         if self.model.style != "bands" {
             for k in 0..octaves {
@@ -1188,6 +1194,98 @@ impl Atlas {
         tf
     }
 
+    /// KR5 test hook: every sample of a tile (border included) gets the same
+    /// crater height and youngest crater, bit for bit, from its block's list
+    /// as from all the tile's craters. Returns (crater visits made, skipped).
+    #[cfg(test)]
+    pub(crate) fn check_crater_blocks(&self, key: TileKey) -> (usize, usize) {
+        let s = self.settings.tile_samples as i64;
+        let total = s as f64 * (1u64 << key.level) as f64;
+        let feats = self.tile_features(key);
+        let blocks = feats.crater_blocks(key, s);
+        let rk = self.radius_m / 1000.0;
+        let (mut made, mut skipped) = (0, 0);
+        for j in -1..=s {
+            for i in -1..=s {
+                let u = -1.0 + 2.0 * ((key.x as i64 * s + i) as f64 + 0.5) / total;
+                let v = -1.0 + 2.0 * ((key.y as i64 * s + j) as f64 + 0.5) / total;
+                let d = direction(key.face, u, v);
+                let near = blocks.at((i + 1) as usize, (j + 1) as usize);
+                let (a, b) = (feats.height(d, rk), feats.height_of(near, d, rk));
+                assert_eq!(a.to_bits(), b.to_bits(), "height at {i},{j}: {a} vs {b}");
+                let (a, b) = (
+                    feats.youngest_crater_at(d, rk),
+                    feats.youngest_crater_of(near, d, rk),
+                );
+                assert_eq!(
+                    a.map(f64::to_bits),
+                    b.map(f64::to_bits),
+                    "youngest at {i},{j}"
+                );
+                made += near.len();
+                skipped += feats.craters.len() - near.len();
+            }
+        }
+        (made, skipped)
+    }
+
+    /// KR5 test hook: every sample of a tile (border included) gets the same
+    /// landform relief (from a start of -0.0 and of 1.25 m, bit for bit) and
+    /// the same landforms covering it from its block's lists as from all the
+    /// tile's. Returns (landform visits made, skipped).
+    #[cfg(test)]
+    pub(crate) fn check_landform_blocks(&self, key: TileKey) -> (usize, usize) {
+        let s = self.settings.tile_samples as i64;
+        let total = s as f64 * (1u64 << key.level) as f64;
+        let mut tags = vec![];
+        let lands = self.tile_landforms(key, &mut tags);
+        let rk = self.radius_m / 1000.0;
+        let blocks = |ls: &[crate::regimes::Landform]| {
+            let cuts: Vec<f64> = ls
+                .iter()
+                .map(|l| crate::regimes::landform_reach_cos(l, rk))
+                .collect();
+            near_blocks(key, s, ls.len(), |k| (ls[k].dir, cuts[k]))
+        };
+        let (rb, gb) = (blocks(&lands.relief), blocks(&lands.regions));
+        let (mut made, mut skipped) = (0, 0);
+        for j in -1..=s {
+            for i in -1..=s {
+                let u = -1.0 + 2.0 * ((key.x as i64 * s + i) as f64 + 0.5) / total;
+                let v = -1.0 + 2.0 * ((key.y as i64 * s + j) as f64 + 0.5) / total;
+                let d = direction(key.face, u, v);
+                let near = rb.at((i + 1) as usize, (j + 1) as usize);
+                for h0 in [-0.0, 1.25] {
+                    let mut a = h0;
+                    for l in &lands.relief {
+                        a += crate::regimes::landform_height(l, d, rk).0;
+                    }
+                    let mut b = h0;
+                    for &k in near {
+                        b += crate::regimes::landform_height(&lands.relief[k as usize], d, rk).0;
+                    }
+                    if near.len() < lands.relief.len() {
+                        b += 0.0;
+                    }
+                    assert_eq!(a.to_bits(), b.to_bits(), "relief at {i},{j}: {a} vs {b}");
+                }
+                let all: Vec<usize> = (0..lands.regions.len())
+                    .filter(|&k| crate::regimes::landform_height(&lands.regions[k], d, rk).1)
+                    .collect();
+                let gn = gb.at((i + 1) as usize, (j + 1) as usize);
+                let some: Vec<usize> = gn
+                    .iter()
+                    .map(|&k| k as usize)
+                    .filter(|&k| crate::regimes::landform_height(&lands.regions[k], d, rk).1)
+                    .collect();
+                assert_eq!(all, some, "regions at {i},{j}");
+                made += near.len() + gn.len();
+                skipped += lands.relief.len() + lands.regions.len() - near.len() - gn.len();
+            }
+        }
+        (made, skipped)
+    }
+
     /// Build a tile regardless of disclosure (the GM's own machine, tests).
     pub fn build(&self, key: TileKey) -> Tile {
         let s = self.settings.tile_samples as i64;
@@ -1196,8 +1294,19 @@ impl Atlas {
         let oct = self.octaves_at(key.level);
         let mut feats = self.tile_features(key);
         let lands = self.tile_landforms(key, &mut feats.tags);
+        let blocks = feats.crater_blocks(key, s);
         let rk = self.radius_m / 1000.0;
+        let land_reach = |ls: &[crate::regimes::Landform]| {
+            let cuts: Vec<f64> = ls
+                .iter()
+                .map(|l| crate::regimes::landform_reach_cos(l, rk))
+                .collect();
+            near_blocks(key, s, ls.len(), |k| (ls[k].dir, cuts[k]))
+        };
+        let relief_blocks = land_reach(&lands.relief);
+        let region_blocks = land_reach(&lands.regions);
         let deck = self.regime_layer.as_ref().and_then(|r| r.clouds.as_ref());
+        let storms = deck.map_or(vec![], |c| c.storm_reach(rk));
         let tl = self.layers.as_ref().map(|ly| {
             let (centre, half) = self.centre_half(key);
             ly.near_tile(centre, half, rk, &mut feats.tags)
@@ -1213,12 +1322,19 @@ impl Atlas {
                 let v = -1.0 + 2.0 * ((key.y as i64 * s + j) as f64 + 0.5) / total;
                 let d = direction(key.face, u, v);
                 let (mut h, mut p) = self.height(d, oct);
-                h += feats.height(d, rk);
-                for l in &lands.relief {
-                    h += crate::regimes::landform_height(l, d, rk).0;
+                h += feats.height_of(blocks.at((i + 1) as usize, (j + 1) as usize), d, rk);
+                // Only the landforms that can reach this block (KR5): the
+                // rest add +0.0, which matters only to a -0.0 sum, so one
+                // +0.0 is added for them at the end.
+                let near = relief_blocks.at((i + 1) as usize, (j + 1) as usize);
+                for &k in near {
+                    h += crate::regimes::landform_height(&lands.relief[k as usize], d, rk).0;
+                }
+                if near.len() < lands.relief.len() {
+                    h += 0.0;
                 }
                 if let Some(c) = deck {
-                    let (al, ch) = c.at(d, rk);
+                    let (al, ch) = c.at_with(d, rk, &storms);
                     p.albedo = al;
                     h += ch;
                 }
@@ -1249,6 +1365,10 @@ impl Atlas {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
         };
+        // KR5: the last ice-lag and maturity answers, with their inputs' bits.
+        let mut lag_last: Option<([u64; 4], f64)> = None;
+        let mut wx_last: Option<(u64, f64)> = None;
+        let mut wf_last: Option<(u64, [f64; 3])> = None;
         let mut k = 0;
         for j in 0..s as usize {
             for i in 0..s as usize {
@@ -1315,7 +1435,8 @@ impl Atlas {
                     _ => a,
                 };
                 age.push(m::round(a) as u32);
-                for l in &lands.regions {
+                for &k in region_blocks.at(i + 1, j + 1) {
+                    let l = &lands.regions[k as usize];
                     if crate::regimes::landform_height(l, dirs[c], rk).1 {
                         if let Some(mi) = l
                             .material
@@ -1379,7 +1500,7 @@ impl Atlas {
                 // surface age and the youngest crater whose ejecta cover it.
                 let open_myr = || {
                     feats
-                        .youngest_crater_at(dirs[c], rk)
+                        .youngest_crater_of(blocks.at(i + 1, j + 1), dirs[c], rk)
                         .map(|t| (self.epoch_myr as f64 - t).max(0.0))
                         .map_or(*age.last().expect("pushed") as f64, |x| {
                             x.min(*age.last().expect("pushed") as f64)
@@ -1391,22 +1512,51 @@ impl Atlas {
                     // IG1: old open ice gathers a dark lag of dust and rock,
                     // buried where fresh ice settles on it (PQ12).
                     let go = crate::ice_ground::ground_optics();
-                    al = sse_physics::run(
-                        "sse.surface.ice_dust_lag",
-                        &[
-                            open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN,
-                            al,
-                            go.dust,
-                            self.fresh_ice_kg_m2_s,
-                        ],
-                    )
-                    .expect("the lag block runs")[1];
+                    let ins = [
+                        open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN,
+                        al,
+                        go.dust,
+                        self.fresh_ice_kg_m2_s,
+                    ];
+                    // Neighbouring samples mostly share their inputs (the same
+                    // ground age and optics); the block is a pure function, so
+                    // the last answer is reused when every input bit matches (KR5).
+                    let bits = ins.map(f64::to_bits);
+                    al = match lag_last {
+                        Some((b, out)) if b == bits => out,
+                        _ => {
+                            let out = sse_physics::run("sse.surface.ice_dust_lag", &ins)
+                                .expect("the lag block runs")[1];
+                            lag_last = Some((bits, out));
+                            out
+                        }
+                    };
                 }
                 if let Some(wx) = &self.weathering {
                     // SW1: bare ground matures with the time it has lain open.
                     let bare = bare_now && !ice_now;
-                    let mt = if bare { wx.maturity(open_myr()) } else { 0.0 };
-                    let f = wx.factors(mt);
+                    let mt = if bare {
+                        // As for the lag: the last answer for the same open time.
+                        let open = open_myr();
+                        match wx_last {
+                            Some((b, out)) if b == open.to_bits() => out,
+                            _ => {
+                                let out = wx.maturity(open);
+                                wx_last = Some((open.to_bits(), out));
+                                out
+                            }
+                        }
+                    } else {
+                        0.0
+                    };
+                    let f = match wf_last {
+                        Some((b, out)) if b == mt.to_bits() => out,
+                        _ => {
+                            let out = wx.factors(mt);
+                            wf_last = Some((mt.to_bits(), out));
+                            out
+                        }
+                    };
                     al *= f[1];
                     if let Some(cl) = colour.last_mut() {
                         let ch = |x: u32, k: f64| m::round(x as f64 * k).clamp(0.0, 255.0) as u32;
@@ -1423,32 +1573,45 @@ impl Atlas {
         if snow.iter().all(|x| *x == 0) {
             snow.clear();
         }
-        let hash = if self.layers.is_some() && !snow.is_empty() {
-            ContentHash::of(&(
-                (&elevation_dm, &material, &cover, &slope, &age, &albedo),
-                (&flow, &wetness, &deposit, &structure, &colour),
-                &snow,
-            ))
-        } else if self.layers.is_some() {
-            ContentHash::of(&(
-                (&elevation_dm, &material, &cover, &slope, &age, &albedo),
-                (&flow, &wetness, &deposit, &structure, &colour),
-            ))
-        } else if flow.is_empty() {
-            ContentHash::of(&(&elevation_dm, &material, &cover, &slope, &age, &albedo))
-        } else {
-            ContentHash::of(&(
-                &elevation_dm,
-                &material,
-                &cover,
-                &slope,
-                &age,
-                &albedo,
-                &flow,
-            ))
-        }
-        .expect("hash")
-        .hex();
+        // The tile's hash: canonical CBOR of its channels as nested tuples,
+        // written in one pass (KR5; test `tile_hashes_stream_as_tuples`).
+        let hash = {
+            use sse_core::cbor::stream::{array_head, int_array};
+            let mut b = Vec::with_capacity(cnt * 16);
+            let six = |b: &mut Vec<u8>| {
+                int_array(b, &elevation_dm);
+                int_array(b, &material);
+                int_array(b, &cover);
+                int_array(b, &slope);
+                int_array(b, &age);
+                int_array(b, &albedo);
+            };
+            let five = |b: &mut Vec<u8>| {
+                array_head(b, 5);
+                int_array(b, &flow);
+                int_array(b, &wetness);
+                int_array(b, &deposit);
+                int_array(b, &structure);
+                int_array(b, &colour);
+            };
+            if self.layers.is_some() {
+                array_head(&mut b, if snow.is_empty() { 2 } else { 3 });
+                array_head(&mut b, 6);
+                six(&mut b);
+                five(&mut b);
+                if !snow.is_empty() {
+                    int_array(&mut b, &snow);
+                }
+            } else if flow.is_empty() {
+                array_head(&mut b, 6);
+                six(&mut b);
+            } else {
+                array_head(&mut b, 7);
+                six(&mut b);
+                int_array(&mut b, &flow);
+            }
+            ContentHash::of_bytes(&b).hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -1498,6 +1661,78 @@ struct TileLandforms {
     regions: Vec<crate::regimes::Landform>,
 }
 
+/// Samples on a side of one block of [`near_blocks`].
+const NEAR_BLOCK: usize = 16;
+
+/// Per block of a tile's samples, the features that can touch it.
+struct NearBlocks {
+    nb: usize,
+    lists: Vec<Vec<u32>>,
+}
+
+impl NearBlocks {
+    /// The list for the sample at border-grid index (gi, gj).
+    fn at(&self, gi: usize, gj: usize) -> &[u32] {
+        &self.lists[(gj / NEAR_BLOCK) * self.nb + gi / NEAR_BLOCK]
+    }
+}
+
+/// KR5: for each block of `NEAR_BLOCK` × `NEAR_BLOCK` samples of a tile
+/// (border included), which of `n` features can touch it, ascending. Feature
+/// `k` gives its centre and the cosine below which it adds nothing (a dot
+/// product with its centre under that, and it is certainly zero there). A
+/// feature is left out of a block only when every point of the block lies
+/// below that cosine, with a margin far above rounding, so leaving it out
+/// changes no bit; a sample then visits a few features instead of all the
+/// tile's.
+fn near_blocks(
+    key: TileKey,
+    s: i64,
+    n: usize,
+    feature: impl Fn(usize) -> ([f64; 3], f64),
+) -> NearBlocks {
+    let g = (s + 2) as usize;
+    let nb = g.div_ceil(NEAR_BLOCK);
+    let total = s as f64 * (1u64 << key.level) as f64;
+    // The u (or v) of the sample at border-grid index `gi` (0 is the -1 border).
+    let at = |o: u32, gi: usize| -1.0 + 2.0 * ((o as i64 * s + gi as i64 - 1) as f64 + 0.5) / total;
+    let feats: Vec<([f64; 3], f64)> = (0..n).map(feature).collect();
+    let mut lists = Vec::with_capacity(nb * nb);
+    for bj in 0..nb {
+        for bi in 0..nb {
+            let (i0, i1) = (bi * NEAR_BLOCK, ((bi + 1) * NEAR_BLOCK).min(g) - 1);
+            let (j0, j1) = (bj * NEAR_BLOCK, ((bj + 1) * NEAR_BLOCK).min(g) - 1);
+            let (u0, u1, v0, v1) = (at(key.x, i0), at(key.x, i1), at(key.y, j0), at(key.y, j1));
+            let centre = direction(key.face, 0.5 * (u0 + u1), 0.5 * (v0 + v1));
+            // Constant u (or v) is a great circle under the tangent warp, so
+            // the block is a geodesic quadrilateral, farthest at a corner.
+            let cos_rho = [(u0, v0), (u1, v0), (u0, v1), (u1, v1)]
+                .iter()
+                .map(|&(u, v)| crate::sketch::dot(direction(key.face, u, v), centre))
+                .fold(1.0f64, f64::min)
+                - 1e-9;
+            let sin_rho = m::sqrt((1.0 - cos_rho * cos_rho).max(0.0));
+            let near: Vec<u32> = (0..n)
+                .filter(|&k| {
+                    let (dir, cut) = feats[k];
+                    let c = crate::sketch::dot(dir, centre);
+                    // The largest dot product any point of the block has
+                    // with the feature's centre: cos(θ − ρ), or 1 inside.
+                    let best = if c >= cos_rho {
+                        1.0
+                    } else {
+                        c * cos_rho + m::sqrt((1.0 - c * c).max(0.0)) * sin_rho
+                    };
+                    best >= cut - 1e-9
+                })
+                .map(|k| k as u32)
+                .collect();
+            lists.push(near);
+        }
+    }
+    NearBlocks { nb, lists }
+}
+
 /// Features that can touch one tile (gathered once per tile build).
 #[derive(Default)]
 struct TileFeatures {
@@ -1524,8 +1759,46 @@ impl TileFeatures {
         h
     }
 
+    /// [`Self::height`] over only the listed craters (ascending): the ones
+    /// left out are past their reach here and would add exactly nothing,
+    /// and the sum adds the rest in the same order (KR5).
+    fn height_of(&self, near: &[u32], d: [f64; 3], radius_km: f64) -> f64 {
+        let mut h = 0.0;
+        for &i in near {
+            let i = i as usize;
+            h +=
+                crate::impacts::crater_height_within(&self.craters[i], d, radius_km, self.reach[i]);
+        }
+        for s in &self.shields {
+            h += crate::impacts::shield_height(s, d, radius_km);
+        }
+        h
+    }
+
+    /// [`Self::youngest_crater_at`] over only the listed craters.
+    fn youngest_crater_of(&self, near: &[u32], d: [f64; 3], radius_km: f64) -> Option<f64> {
+        near.iter()
+            .map(|&i| (&self.craters[i as usize], &self.reach[i as usize]))
+            .filter(|(c, reach)| {
+                let cd = crate::sketch::dot(c.dir, d);
+                cd >= **reach && m::acos(cd.clamp(-1.0, 1.0)) * radius_km < 1.1 * c.d_km
+            })
+            .map(|(c, _)| c.formed_myr)
+            .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
+    }
+
+    /// KR5: per block of a tile's samples, the craters whose reach can touch
+    /// it (see [`near_blocks`]).
+    fn crater_blocks(&self, key: TileKey, s: i64) -> NearBlocks {
+        near_blocks(key, s, self.craters.len(), |k| {
+            (self.craters[k].dir, self.reach[k])
+        })
+    }
+
     /// SW1: when the youngest crater whose bowl or continuous ejecta (out to
-    /// 2.2 crater radii) covers the point formed, Myr since the world formed.
+    /// 2.2 crater radii) covers the point formed, Myr since the world formed
+    /// (the reference [`Self::youngest_crater_of`] is checked against).
+    #[cfg(test)]
     fn youngest_crater_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
         self.craters
             .iter()
