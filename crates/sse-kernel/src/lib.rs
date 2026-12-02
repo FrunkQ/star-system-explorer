@@ -3953,7 +3953,7 @@ impl Kernel {
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
     ) -> Result<Response, Response> {
-        self.resolved_system_tiles(system, at_s, tiles, branch, false)
+        self.resolved_system_tiles(system, at_s, tiles, branch, adopt::TileAsk::default())
     }
 
     /// `resolved_system_op`, or with `tiles_only` the tiles alone (PQ0).
@@ -3963,7 +3963,7 @@ impl Kernel {
         at_s: Option<i64>,
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
-        tiles_only: bool,
+        ask: adopt::TileAsk,
     ) -> Result<Response, Response> {
         let a: Address = system
             .parse()
@@ -4001,7 +4001,7 @@ impl Kernel {
             &a,
             at_s,
             tiles.as_deref().unwrap_or(&[]),
-            tiles_only,
+            ask,
             u.runs.get(&system),
             &mut u.orbits,
             &mut u.envelopes,
@@ -5320,12 +5320,16 @@ impl Kernel {
                 tiles,
                 branch,
                 tiles_only,
+                packed,
             } => self.resolved_system_tiles(
                 system,
                 at_s,
                 tiles,
                 branch,
-                tiles_only.unwrap_or(false),
+                adopt::TileAsk {
+                    only: tiles_only.unwrap_or(false),
+                    packed: packed.unwrap_or(false),
+                },
             )?,
             Request::PlanRoute {
                 fixture,
