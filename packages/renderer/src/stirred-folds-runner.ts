@@ -97,7 +97,7 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     }
     const ms = performance.now() - t0;
     foldTimes.set(key, { ms, where, width: tex.width, height: tex.height });
-    console.info(`folds ${key}: ${ms.toFixed(0)} ms on the ${where} at ${tex.width}x${tex.height}`);
+    console.info(`folds ${key}: ${Math.round(ms)} ms on the ${where} at ${tex.width}x${tex.height}`);
     kept.set(key, tex);
     while (kept.size > KEPT) kept.delete(kept.keys().next().value!);
     return tex;
