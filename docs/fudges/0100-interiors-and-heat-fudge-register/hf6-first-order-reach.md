@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-kernel/src/tides.rs `FIRST_ORDER_REACH` = 1 per cent, scaled by e^((p−q−1)/2) for higher orders (HF6.1) | Moons are held in step when their period ratio is within this of p:q | Real sets sit up to 0.8 per cent off their ratio (Europa and Ganymede) because the host's flattening turns their orbits; Dione and Rhea, 1 per cent off 5:3, are not held. A label read off the orbits | Sets found from the moons' history by the march (HF6.3), with each resonance's width including the host's J2 precession (Murray and Dermott 1999 section 8.8) | Stand-in (HF6.1; published only) |

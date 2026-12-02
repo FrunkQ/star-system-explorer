@@ -109,6 +109,127 @@ fn field(bs: &[Blob], v: [f64; 3]) -> f64 {
     f
 }
 
+/// [`field`] over only the listed bumps (ascending, so the sum adds in the
+/// same order and every bit matches).
+#[inline(always)]
+fn field_of(bs: &[Blob], idx: &[u16], v: [f64; 3]) -> f64 {
+    let mut f = 0.0;
+    for &i in idx {
+        let b = &bs[i as usize];
+        let x = (1.0 - dot(v, b.c)) / b.w;
+        if x < 20.0 {
+            f += b.amp * m::exp(-x);
+        }
+    }
+    f
+}
+
+/// Cells per cube-face edge of the bump index.
+const INDEX_N: usize = 16;
+
+/// KR5: which mid and fine bumps can reach each patch of the sphere, so a
+/// sample visits about a tenth of them instead of all 320. A bump is left
+/// out of a patch only when it lies more than twenty widths (plus a safety
+/// margin far above rounding) from every point of the patch, where
+/// [`field`] adds nothing for it, so the sums are bit for bit the same.
+/// The 16 broad bumps reach everywhere and stay global.
+#[derive(Clone, Debug, Default)]
+struct BumpIndex {
+    /// Per cell, per octave (1 and 2): `start..end` into `ids`.
+    span: Vec<[(u32, u32); 2]>,
+    ids: Vec<u16>,
+}
+
+/// The cube face (0..6) and cell of a direction (gnomonic: cell edges are
+/// great circles).
+#[inline(always)]
+fn index_cell(v: [f64; 3]) -> usize {
+    let (ax, ay, az) = (v[0].abs(), v[1].abs(), v[2].abs());
+    let (face, a, b) = if ax >= ay && ax >= az {
+        (if v[0] >= 0.0 { 0 } else { 1 }, v[1] / ax, v[2] / ax)
+    } else if ay >= az {
+        (if v[1] >= 0.0 { 2 } else { 3 }, v[0] / ay, v[2] / ay)
+    } else {
+        (if v[2] >= 0.0 { 4 } else { 5 }, v[0] / az, v[1] / az)
+    };
+    let n = INDEX_N as f64;
+    let cell = |t: f64| {
+        let k = ((t + 1.0) * 0.5 * n) as i64;
+        k.clamp(0, INDEX_N as i64 - 1) as usize
+    };
+    (face * INDEX_N + cell(a)) * INDEX_N + cell(b)
+}
+
+/// The direction of face coordinates (a, b) in [-1, 1] (as [`index_cell`]).
+fn index_dir(face: usize, a: f64, b: f64) -> [f64; 3] {
+    let s = if face.is_multiple_of(2) { 1.0 } else { -1.0 };
+    let d = match face / 2 {
+        0 => [s, a, b],
+        1 => [a, s, b],
+        _ => [a, b, s],
+    };
+    let l = m::sqrt(dot(d, d));
+    [d[0] / l, d[1] / l, d[2] / l]
+}
+
+impl BumpIndex {
+    fn new(blobs: &[Vec<Blob>]) -> Self {
+        let n = INDEX_N;
+        let mut span = Vec::with_capacity(6 * n * n);
+        let mut ids = vec![];
+        for face in 0..6 {
+            for i in 0..n {
+                for j in 0..n {
+                    let t = |k: usize| -1.0 + 2.0 * k as f64 / n as f64;
+                    let corners = [
+                        index_dir(face, t(i), t(j)),
+                        index_dir(face, t(i + 1), t(j)),
+                        index_dir(face, t(i), t(j + 1)),
+                        index_dir(face, t(i + 1), t(j + 1)),
+                    ];
+                    let centre = index_dir(face, 0.5 * (t(i) + t(i + 1)), 0.5 * (t(j) + t(j + 1)));
+                    // The patch's angular radius about its centre (a geodesic
+                    // quadrilateral this small is farthest at a corner), widened.
+                    let cos_rho = corners
+                        .iter()
+                        .map(|c| dot(*c, centre))
+                        .fold(1.0f64, f64::min)
+                        - 1e-6;
+                    let sin_rho = m::sqrt((1.0 - cos_rho * cos_rho).max(0.0));
+                    let mut cell = [(0u32, 0u32); 2];
+                    for (o, sp) in cell.iter_mut().enumerate() {
+                        let start = ids.len() as u32;
+                        for (k, b) in blobs[o + 1].iter().enumerate() {
+                            // Largest dot product any point of the patch can
+                            // have with the bump centre: cos(θ − ρ), or 1 inside.
+                            let c = dot(b.c, centre);
+                            let best = if c >= cos_rho {
+                                1.0
+                            } else {
+                                let s = m::sqrt((1.0 - c * c).max(0.0));
+                                (c * cos_rho + s * sin_rho).min(1.0)
+                            };
+                            // The bump adds where (1 − dot) / w < 20.
+                            if (1.0 - best) / b.w < 20.0 + 1e-6 {
+                                ids.push(k as u16);
+                            }
+                        }
+                        *sp = (start, ids.len() as u32);
+                    }
+                    span.push(cell);
+                }
+            }
+        }
+        BumpIndex { span, ids }
+    }
+
+    #[inline(always)]
+    fn of(&self, cell: usize, octave: usize) -> &[u16] {
+        let (a, b) = self.span[cell][octave];
+        &self.ids[a as usize..b as usize]
+    }
+}
+
 /// Area-weighted mean and standard deviation.
 fn moments(x: &[f64], w: &[f64]) -> (f64, f64) {
     let sw: f64 = w.iter().sum();
@@ -166,6 +287,7 @@ pub struct SketchModel {
     pub style: String,
     def: RegimeDef,
     blobs: Vec<Vec<Blob>>,
+    index: BumpIndex,
     norms: Norms,
     relief: f64,
     locked: bool,
@@ -223,6 +345,7 @@ impl SketchModel {
                 def.relief_m * gscale
             },
             def,
+            index: BumpIndex::new(&bs),
             blobs: bs,
             norms: Norms([(0.0, 1.0); 5]),
             locked: env.locked,
@@ -292,9 +415,10 @@ impl SketchModel {
 
     fn fields(&self, v: [f64; 3]) -> Fields {
         let n = &self.norms.0;
+        let cell = index_cell(v);
         let low = (field(&self.blobs[0], v) - n[0].0) / n[0].1;
-        let mid = (field(&self.blobs[1], v) - n[1].0) / n[1].1;
-        let fine = (field(&self.blobs[2], v) - n[2].0) / n[2].1;
+        let mid = (field_of(&self.blobs[1], self.index.of(cell, 0), v) - n[1].0) / n[1].1;
+        let fine = (field_of(&self.blobs[2], self.index.of(cell, 1), v) - n[2].0) / n[2].1;
         let full = (low + 0.5 * mid + 0.25 * fine - n[3].0) / n[3].1;
         let detail = (mid + 0.5 * fine - n[4].0) / n[4].1;
         Fields {
@@ -320,6 +444,13 @@ impl SketchModel {
 
     /// Height (smooth part), albedo and liquid at a unit direction.
     pub fn at(&self, v: [f64; 3]) -> Point {
+        if self.style == "bands" {
+            // A giant's bands read only the mid octave (KR5: the rest unworked).
+            let n = &self.norms.0;
+            let mid =
+                (field_of(&self.blobs[1], self.index.of(index_cell(v), 0), v) - n[1].0) / n[1].1;
+            return self.bands_at(v, mid);
+        }
         let f = self.fields(v);
         let [a_lo, a_hi] = self.def.albedo;
         let r = self.relief;
@@ -372,12 +503,8 @@ impl SketchModel {
                 false,
             ),
             "bands" => {
-                let b = m::cos(2.0 * self.bands * lat);
-                (
-                    0.0,
-                    (lerp(a_lo, a_hi, 0.5 + 0.45 * b) + 0.02 * f.mid).clamp(0.0, 1.0),
-                    false,
-                )
+                let p = self.bands_at(v, f.mid);
+                (p.height_m, p.albedo, p.liquid)
             }
             _ => (0.0, 0.5 * (a_lo + a_hi), false),
         };
@@ -385,6 +512,18 @@ impl SketchModel {
             height_m: h,
             albedo,
             liquid,
+        }
+    }
+
+    /// The "bands" grammar at a direction, from its mid octave.
+    fn bands_at(&self, v: [f64; 3], mid: f64) -> Point {
+        let [a_lo, a_hi] = self.def.albedo;
+        let lat = m::asin(v[2].clamp(-1.0, 1.0));
+        let b = m::cos(2.0 * self.bands * lat);
+        Point {
+            height_m: 0.0,
+            albedo: (lerp(a_lo, a_hi, 0.5 + 0.45 * b) + 0.02 * mid).clamp(0.0, 1.0),
+            liquid: false,
         }
     }
 
@@ -515,3 +654,7 @@ pub fn hemispheric_split(sk: &Sketch) -> f64 {
     }
     3.0 * m::sqrt(dot(dv, dv)) / sw
 }
+
+#[cfg(test)]
+#[path = "sketch_tests.rs"]
+mod tests;

@@ -559,9 +559,13 @@
   let skyNow = $state(0);
   $effect(() => {
     const sys = scene?.system;
+    // The sky waits behind the ground: nothing is asked of the kernel for it until the near ground is read, so a first
+    // visit's sky reads never hold up the landing (a place already kept shows at once).
+    const grounded = !!near;
     if (!sys || !ctx || look !== "true") return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      if (!grounded) return void (keptSky = skyStore.peek(ctx!.session, sys) ?? keptSky);
       return skyStore.read(ctx!.session, sys, (k) => void (scene?.system === sys && (keptSky = k)));
     });
   });

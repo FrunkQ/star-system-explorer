@@ -1267,6 +1267,17 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         tiles_only: Option<bool>,
+        /// KR5 (the kernel side of WP5): each tile's channels as packed
+        /// numbers instead of JSON arrays. The tile then carries no channel
+        /// arrays and a `packed` object instead: per channel, base64 of its
+        /// values little-endian at its width (`elevation_dm` and
+        /// `surface_age_myr` 4-byte signed and unsigned, `colour` 4-byte
+        /// unsigned, `slope_ddeg` and `albedo` 2-byte unsigned, the rest one
+        /// byte). The same numbers, about a fifth of the text, and no JSON
+        /// arrays to parse.
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
