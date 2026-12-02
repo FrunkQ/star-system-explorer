@@ -189,6 +189,14 @@ export interface ViewSession {
   readWorldStack(by: { body?: string; fixture?: string }): Promise<{ ok: true; result: WorldStackRead } | { ok: false; code: string; message: string }>;
   /** A world's six level-0 surface tiles (S1, at the GM's disclosure), through resolved_system. Heavy: about 8 MB and a second or more. With `branch`, the world as that what-if holds it (a class sample's). */
   surfaceTiles(system: string, body: string, branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }>;
+  /**
+   * How far a world's level-0 ground read has got (background pictures): `waiting` while it is queued behind other
+   * reads, `half` once the first three faces are in; undefined when no read of it is under way (kept, or never asked).
+   * Optional: a session that cannot say leaves it out, and the picture shows "Drawing" without steps.
+   */
+  groundStage?(system: string, body: string): "waiting" | "half" | undefined;
+  /** Keep at least this many worlds' level-0 ground (the background pictures' count, by device; never below GROUND_KEEP). Optional. */
+  keepGround?(worlds: number): void;
   /** A catalogued Solar System body's six level-0 tiles by its base-sol id (`mars`, `moon`, ...), with no campaign: for the size comparison and other reference views. Any seat may read it: these are public facts. */
   referenceTiles(body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string } | { ok: false; code: string; message: string }>;
   /** Tiles of a world at any level (S1, through resolved_system; at most 24 a call), with the kernel's refusals; GM only. The ground round a landing site (SL1). */
@@ -565,7 +573,9 @@ export type SurfaceAnswer = { ok: true; tiles: SurfaceTile[]; refused: Json[]; r
 /**
  * How many worlds' level-0 ground the session keeps (WP1): enough for the panel, Sizes and Land to find the worlds the
  * system view read last. About 14 MB a world as plain arrays, so about 110 MB at most: a starting figure until WP0
- * measures it and WP2 sets a byte budget by device.
+ * measures it and WP2 sets a byte budget by device. The shell raises it to the background pictures' count for the
+ * device (`keepGround`, views/body warm-worlds.ts): the card's kept pictures share these tiles' arrays, so a world
+ * warmed is held once, not twice.
  */
 export const GROUND_KEEP = 8;
 /**
@@ -612,6 +622,10 @@ export class Session implements ViewSession {
    * record can change what a system read says without moving the state hash, so a kept read never outlives a write.
    */
   #era = 0;
+  /** Reads of a world's ground under way, by system and world, and how far each has got (`groundStage`). */
+  readonly #groundStages = new Map<string, "waiting" | "half">();
+  /** How many worlds' ground is kept (`keepGround`). */
+  #groundKeep = GROUND_KEEP;
   readonly seat: Readonly<Seat>;
   readonly universe: Readonly<{ id: string; seed: string; root: string }>;
 
@@ -961,7 +975,7 @@ export class Session implements ViewSession {
     const answer = this.#readGround(system, body, branch);
     this.#ground.delete(key);
     this.#ground.set(key, { state, answer });
-    while (this.#ground.size > GROUND_KEEP) this.#ground.delete(this.#ground.keys().next().value!);
+    while (this.#ground.size > this.#groundKeep) this.#ground.delete(this.#ground.keys().next().value!);
     // A refusal is not kept: the next ask tries again.
     void answer.then((r) => {
       if (!r.ok && this.#ground.get(key)?.answer === answer) this.#ground.delete(key);
@@ -974,7 +988,26 @@ export class Session implements ViewSession {
     return this.#ground.size;
   }
 
+  keepGround(worlds: number): void {
+    this.#groundKeep = Math.max(GROUND_KEEP, Math.floor(worlds));
+  }
+
+  groundStage(system: string, body: string): "waiting" | "half" | undefined {
+    return this.#groundStages.get(`${system}|${body}`);
+  }
+
   async #readGround(system: string, body: string, branch?: string): Promise<SurfaceAnswer> {
+    if (branch !== undefined) return this.#readGroundHalves(system, body, branch);
+    const at = `${system}|${body}`;
+    this.#groundStages.set(at, "waiting");
+    try {
+      return await this.#readGroundHalves(system, body, undefined, () => this.#groundStages.set(at, "half"));
+    } finally {
+      this.#groundStages.delete(at);
+    }
+  }
+
+  async #readGroundHalves(system: string, body: string, branch?: string, halfway?: () => void): Promise<SurfaceAnswer> {
     const on = branch !== undefined ? { branch } : {};
     // A picture read, in two halves behind every other read (`#picture`): a world whose ground must be built afresh
     // (after an edit, about 0.75 s a face natively) holds up a system read for half a world at most, never the whole.
@@ -987,6 +1020,7 @@ export class Session implements ViewSession {
     const x = first as unknown as { tiles?: SurfaceTile[]; refused?: Json[]; surfaces?: { address: string; regime_label?: string; kind?: string }[] };
     const tiles = [...(x.tiles ?? [])];
     const refused = [...(x.refused ?? [])];
+    halfway?.();
     const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), ...on }));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const y = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };

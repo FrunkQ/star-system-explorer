@@ -191,6 +191,16 @@ export function wantFiner(session: FinerReader, system: string, body: string, le
     .finally(() => (pumping = null));
 }
 
+/**
+ * A world still on screen but drawn too small for finer ground (its note wants level 0, so it is not among the
+ * ground wants): its on-screen ask is dropped. Without this an ask made while it was large (a fly-in) kept reading
+ * its deepest level after it shrank; on Alex's PC Mars at 40 px read 56 level-2 tiles (30 s, 135 MB).
+ */
+export function finerNotWanted(system: string, body: string): void {
+  const key = `${system}|${body}`;
+  if ((jobs.get(key)?.px ?? 0) > 0) jobs.delete(key);
+}
+
 /** The next tiles a job wants: the shallowest level not yet read on the side in view, nearest first; for a warm ask the whole globe. */
 export function nextTiles(key: string, level: number, toward: readonly number[], whole: boolean, max = FINER_BATCH): TileKey[] {
   const m = kept.get(key);
