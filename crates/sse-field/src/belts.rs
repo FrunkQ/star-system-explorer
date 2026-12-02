@@ -11,7 +11,6 @@
 
 use super::*;
 use sse_atoms::belts::{self as bl, Brems, Electron, Photons, Shape};
-const C: f64 = sse_core::sheet::C;
 
 const SHIELDING: &str = include_str!("../data/shielding.json");
 
@@ -328,7 +327,8 @@ pub(crate) fn belts_of(
         .map(|i| FILL_LO_KEV * m::pow(FILL_HI_KEV / FILL_LO_KEV, i as f64 / FILL_STEPS as f64))
         .collect();
     let refill_s = disc.map(|d| d.transport_s).unwrap_or(bs.refill_s);
-    let mc2 = q.mass_kg * C * C;
+    let c_light = crate::constant("c");
+    let mc2 = q.mass_kg * c_light * c_light;
     let s_si = bs.stopping_mev_cm2_g * 1e6 * q.charge_c * 1e-4 / 1e-3;
     let spin_rate = if b.spin_period_s > 0.0 {
         2.0 * m::PI / b.spin_period_s
@@ -353,7 +353,7 @@ pub(crate) fn belts_of(
         (
             e,
             pc,
-            C * m::sqrt(1.0 - 1.0 / (g * g)),
+            c_light * m::sqrt(1.0 - 1.0 / (g * g)),
             (g * g - 1.0) / g * mc2,
         )
     };
@@ -361,7 +361,7 @@ pub(crate) fn belts_of(
         let (_, pc, _, pv) = kin(e_kev);
         let a = mo.orbit_m;
         let l = a / r;
-        let gyro = pc / C / (q.charge_c * field(a));
+        let gyro = pc / c_light / (q.charge_c * field(a));
         let band = 2.0 * (mo.radius_m + gyro);
         let t_cross = (band / r) * (band / r) / (d0 * l * l * l);
         let kepler = m::sqrt(b.gm_m3_s2 / (a * a * a));

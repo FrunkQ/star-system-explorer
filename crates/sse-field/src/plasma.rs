@@ -25,7 +25,7 @@ pub struct PlasmaSettings {
 
 impl Default for PlasmaSettings {
     fn default() -> Self {
-        let ev = sse_core::sheet::E;
+        let ev = crate::constant("e");
         PlasmaSettings {
             e_low_j: pl::ANCHOR_LOW_EV * ev,
             share_low: pl::SHARE_LOW,
@@ -88,7 +88,7 @@ pub(crate) fn disc_of(
             continue;
         }
         let v = pl::pickup_speed(b.spin_period_s, mo.orbit_m, b.gm_m3_s2);
-        let e = pl::pickup_energy(mo.ion_mass_u * sse_core::sheet::M_U, v);
+        let e = pl::pickup_energy(mo.ion_mass_u * crate::constant("m_u"), v);
         let share = pl::ionised_share(e, ps.e_low_j, ps.share_low, ps.e_high_j, ps.share_high);
         let life = pl::gas_lifetime(e, ps.e_low_j, ps.life_low_s, ps.e_high_j, ps.life_high_s);
         sources.push(PlasmaSource {
@@ -97,7 +97,7 @@ pub(crate) fn disc_of(
             gas_kg_s: mo.gas_kg_s,
             ion_mass_u: mo.ion_mass_u,
             pickup_speed_m_s: v,
-            pickup_ev: e / sse_core::sheet::E,
+            pickup_ev: e / crate::constant("e"),
             ionised_share: share,
             plasma_kg_s: share * mo.gas_kg_s,
             gas_lifetime_s: life,

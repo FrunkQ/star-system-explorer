@@ -413,6 +413,17 @@ fn refs_of(ids: &[&str]) -> Vec<Reference> {
     out
 }
 
+/// A constant of the sheet in force (the shipped sheet outside a call).
+pub(crate) fn constant(id: &str) -> f64 {
+    static BASE: std::sync::OnceLock<sse_reference::Reference> = std::sync::OnceLock::new();
+    sse_physics::constant(id)
+        .or_else(|| {
+            BASE.get_or_init(sse_reference::Reference::base)
+                .constant(id)
+        })
+        .unwrap_or(f64::NAN)
+}
+
 fn radii(x: f64, r: f64) -> String {
     format!("{:.1} of its radii", x / r)
 }
