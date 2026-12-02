@@ -46,6 +46,8 @@
   import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
+  import { dropFiner } from "../../body/src/finer-tiles.ts";
+  import { campaignAt, seasonal, seasonKey, yearOf } from "../../body/src/ground-season.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -499,9 +501,17 @@
   /** First faces: `inView` while a world drawn on screen (or the chosen one) is still to read; `ahead` the worlds left for quiet. */
   let reading = $state<{ done: number; of: number; none: number; why: string; inView: boolean; ahead: number } | null>(null);
   let trueGen = 0;
+  // PQ15b: the season (ground-season.ts) each kept face was read for, and the worlds whose ground has something seasonal
+  // on it (ice, lying snow or frost). Once the campaign's now has moved into another of a world's seasons, only such a
+  // world's face is read again, its old face shown until then; a bare world keeps its face whatever the date. During
+  // Play the campaign's date reaches the kernel only when the clock rests, so nothing is rebuilt while it runs.
+  const trueSeasons = new Map<string, string>();
+  const trueSeasonal = new Set<string>();
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
+    // The campaign's clock moving tells the kernel, then bumps the revision.
+    void ctx.workspace.revision;
     const g = ++trueGen;
     // Held (the start sheet covers the stage, or a door is entering a system): no faces read for a system nobody can
     // see yet, so the door's own kernel calls are not queued behind them (AF3: the Solar System took 13.6 s to open in
@@ -514,6 +524,21 @@
     // `surfaces` here would make the effect depend on what it writes and run again without end (the tab froze on
     // choosing a world once one surface was kept, Alex 23 Nov).
     untrack(() => void (async () => {
+      const now = await campaignAt(ctx.session);
+      if (g !== trueGen) return;
+      const seasonOf = (address: string) => seasonKey(now, yearOf(scene.subjects, address));
+      for (const w of worlds) {
+        const key = `${sys}|${w.address}`;
+        const was = trueSeasons.get(key);
+        if (was === undefined || was === seasonOf(w.address)) continue;
+        if (!trueSeasonal.has(key)) {
+          trueSeasons.set(key, seasonOf(w.address));
+          continue;
+        }
+        trueSurfaces.delete(key), trueAirs.delete(key), truePlumes.delete(key), trueSaid.delete(key);
+        trueSeasons.delete(key), trueSeasonal.delete(key);
+        dropFiner(key);
+      }
       let none = 0;
       let noneWhy = "";
       let done = 0;
@@ -561,6 +586,7 @@
                 ? async (a: string, b: string) => {
                     const r = await ctx.session.surfaceTiles(a, b);
                     if (r.ok) record = r.record ?? null;
+                    if (r.ok && seasonal(r.tiles)) trueSeasonal.add(key);
                     return r;
                   }
                 : typeof (t as unknown as Record<string | symbol, unknown>)[p] === "function"
@@ -569,6 +595,7 @@
           });
           const f = await readTrueFace(reader, sys, s.address);
           trueSurfaces.set(key, typeof f === "string" ? f : f.tex);
+          trueSeasons.set(key, seasonOf(s.address));
           if (typeof f !== "string") trueSaid.set(key, f.said);
           // A giant's stirred still, when its GPU has built it (WS5): it takes the unstirred face's place.
           if (typeof f !== "string" && f.stirred) {

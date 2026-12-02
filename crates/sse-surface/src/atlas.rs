@@ -150,6 +150,11 @@ pub struct Tile {
     /// and `colour` already carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub maturity: Vec<u8>,
+    /// PQ15c: share of the ground hidden by lying snow or an air's frost, 0
+    /// to 255 (block `sse.surface.snow_cover_fraction`), so a picture fades
+    /// the ground into the snow by it. Empty where none lies.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub snow: Vec<u8>,
     /// Layers a later stage fills.
     pub pending: Vec<String>,
     pub hash: String,
@@ -1234,6 +1239,7 @@ impl Atlas {
         let mut albedo = Vec::with_capacity(cnt);
         let mut flow: Vec<u8> = vec![];
         let mut wetness: Vec<u8> = vec![];
+        let mut snow: Vec<u8> = vec![];
         let mut deposit: Vec<u8> = vec![];
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
@@ -1364,6 +1370,7 @@ impl Atlas {
                     *cov = sl.cover;
                     al = sl.albedo;
                     wetness.push(sl.wet);
+                    snow.push(sl.snow);
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
@@ -1412,7 +1419,17 @@ impl Atlas {
                 albedo.push(m::round(al.clamp(0.0, 1.0) * 1000.0) as u16);
             }
         }
-        let hash = if self.layers.is_some() {
+        // A tile with no snow lying keeps no snow channel (and its old hash).
+        if snow.iter().all(|x| *x == 0) {
+            snow.clear();
+        }
+        let hash = if self.layers.is_some() && !snow.is_empty() {
+            ContentHash::of(&(
+                (&elevation_dm, &material, &cover, &slope, &age, &albedo),
+                (&flow, &wetness, &deposit, &structure, &colour),
+                &snow,
+            ))
+        } else if self.layers.is_some() {
             ContentHash::of(&(
                 (&elevation_dm, &material, &cover, &slope, &age, &albedo),
                 (&flow, &wetness, &deposit, &structure, &colour),
@@ -1469,6 +1486,7 @@ impl Atlas {
             structure,
             colour,
             maturity,
+            snow,
             hash,
         }
     }

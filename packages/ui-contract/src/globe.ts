@@ -22,6 +22,8 @@ export interface SurfaceTile {
   hash: string;
   /** Space weathering of bare ground (kernel SW1), 0 fresh to 255 fully mature; absent where nothing from space reaches the ground. */
   maturity?: number[];
+  /** Share of the ground hidden by lying snow or an air's frost (kernel PQ15c), 0 to 255; absent where none lies. */
+  snow?: number[];
   /**
    * Presentation only, never from the kernel: bare ground's measured colour, sRGB 0..255 as r, g, b per sample, laid on
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
@@ -306,6 +308,19 @@ const MATERIAL_RGB: Record<string, V3> = {
   carbon: [52, 50, 48],
 };
 
+const ICE_RGB: V3 = [232, 240, 246];
+
+/** A sample's bare ground colour: its measured one where the renderer laid one on (`ground_rgb`), else its material's. */
+export function bareColour(t: SurfaceTile, i: number): V3 {
+  if (t.ground_rgb && t.ground_rgb[i * 3]! >= 0) return [t.ground_rgb[i * 3]!, t.ground_rgb[i * 3 + 1]!, t.ground_rgb[i * 3 + 2]!];
+  const elev = t.elevation_dm[i]! / 10;
+  const m = MATERIAL_RGB[MATERIALS[t.material[i]!] ?? "regolith"] ?? MATERIAL_RGB.regolith!;
+  const h = Math.min(1, Math.max(0, elev / 8000));
+  const a = Math.min(1, Math.max(0, t.albedo[i]! / 1000));
+  const k = 0.75 + 0.35 * h + 0.3 * (a - 0.3);
+  return [Math.min(255, m[0] * k), Math.min(255, m[1] * k), Math.min(255, m[2] * k)];
+}
+
 /**
  * A sample's colour, presentation only: water by depth, magma glowing,
  * hydrocarbon dark; bare ground by its measured colour where the renderer laid
@@ -314,21 +329,20 @@ const MATERIAL_RGB: Record<string, V3> = {
 export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   const elev = t.elevation_dm[i]! / 10;
   const cover = COVERS[t.cover[i]!] ?? "none";
+  // PQ15c: lying snow or frost hides the ground by the share the kernel works out from its depth (`snow`, Niu and Yang
+  // 2007), so a snowfield or a frost cap thins into the ground at its edge instead of ending at a line.
+  const snow = (t.snow?.[i] ?? 0) / 255;
   let c: V3;
   if (cover === "water") {
     const depth = Math.min(1, Math.max(0, -elev / 6000));
     c = [Math.round(70 - 50 * depth), Math.round(130 - 80 * depth), Math.round(170 - 60 * depth)];
   } else if (cover === "magma") c = [235, 110, 40];
   else if (cover === "hydrocarbon") c = [60, 46, 30];
-  else if (cover === "ice") c = [232, 240, 246];
-  else if (t.ground_rgb && t.ground_rgb[i * 3]! >= 0) c = [t.ground_rgb[i * 3]!, t.ground_rgb[i * 3 + 1]!, t.ground_rgb[i * 3 + 2]!];
-  else {
-    const m = MATERIAL_RGB[MATERIALS[t.material[i]!] ?? "regolith"] ?? MATERIAL_RGB.regolith!;
-    const h = Math.min(1, Math.max(0, elev / 8000));
-    const a = Math.min(1, Math.max(0, t.albedo[i]! / 1000));
-    const k = 0.75 + 0.35 * h + 0.3 * (a - 0.3);
-    c = [Math.min(255, m[0] * k), Math.min(255, m[1] * k), Math.min(255, m[2] * k)];
-  }
+  else if (snow > 0 && (cover === "ice" || cover === "none")) {
+    const g = bareColour(t, i);
+    c = [g[0] + (ICE_RGB[0] - g[0]) * snow, g[1] + (ICE_RGB[1] - g[1]) * snow, g[2] + (ICE_RGB[2] - g[2]) * snow];
+  } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
+  else c = bareColour(t, i);
   const g = cover === "magma" ? 1 : light;
   return [Math.round(c[0] * g), Math.round(c[1] * g), Math.round(c[2] * g)];
 }
