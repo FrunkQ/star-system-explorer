@@ -13,6 +13,9 @@ export interface Prepared {
   faces: ({ s: number; rgb: Uint8ClampedArray; normal: Float32Array; elev: Float32Array; cover: Uint8Array; albedo: Float32Array; tile: SurfaceTile } | null)[];
   lowest_m: number;
   highest_m: number;
+  /** The colouring and relief it was prepared with (`relief` re-tilts the normals for another exaggeration). */
+  colour?: string;
+  exaggeration?: number;
 }
 
 /** Hypsometric tint for bare ground, low to high (the height colouring). */
@@ -72,44 +75,69 @@ export function prepare(globe: Globe, colour: string, exaggeration: number): Pre
       cover[i] = t.cover[i]!;
       albedo[i] = (t.albedo[i] ?? 300) / 1000;
     }
-    const face = t.key.face;
-    const span = 2 / s;
     for (let j = 0; j < s; j++) {
       for (let i = 0; i < s; i++) {
         const k = j * s + i;
-        const u = -1 + (i + 0.5) * span;
-        const v = -1 + (j + 0.5) * span;
-        // Colour.
         let c: readonly number[];
         if (colour === "height" && cover[k] === 0) c = ramp((elev[k]! - lo) / Math.max(1, hi - lo));
         else c = sampleColour(t, k, 1);
         rgb[k * 3] = c[0]!;
         rgb[k * 3 + 1] = c[1]!;
         rgb[k * 3 + 2] = c[2]!;
-        // Shading normal: the radial direction, tilted against the slope.
-        const r = cubeDirection(face, u, v);
-        if (cover[k] !== 0) {
-          normal.set(r, k * 3);
-          continue;
-        }
-        const h = (ii: number, jj: number) => {
-          const q = Math.min(s - 1, Math.max(0, jj)) * s + Math.min(s - 1, Math.max(0, ii));
-          return cover[q] !== 0 ? elev[k]! : elev[q]!;
-        };
-        const i0 = Math.max(0, i - 1);
-        const i1 = Math.min(s - 1, i + 1);
-        const j0 = Math.max(0, j - 1);
-        const j1 = Math.min(s - 1, j + 1);
-        const gi = ((h(i1, j) - h(i0, j)) / ((i1 - i0) * t.spacing_m)) * exaggeration;
-        const gj = ((h(i, j1) - h(i, j0)) / ((j1 - j0) * t.spacing_m)) * exaggeration;
-        const ei = norm(sub(cubeDirection(face, Math.min(1, u + span / 2), v), cubeDirection(face, Math.max(-1, u - span / 2), v)));
-        const ej = norm(sub(cubeDirection(face, u, Math.min(1, v + span / 2)), cubeDirection(face, u, Math.max(-1, v - span / 2))));
-        normal.set(norm([r[0] - gi * ei[0]! - gj * ej[0]!, r[1] - gi * ei[1]! - gj * ej[1]!, r[2] - gi * ei[2]! - gj * ej[2]!]), k * 3);
       }
     }
+    shade(t, cover, elev, exaggeration, normal);
     return { s, rgb, normal, elev, cover, albedo, tile: t };
   });
-  return { globe, samples, faces, lowest_m: lo, highest_m: hi };
+  return { globe, samples, faces, lowest_m: lo, highest_m: hi, colour, exaggeration };
+}
+
+/**
+ * The same prepared surface with its relief exaggerated by another factor: colours, heights and covers are shared,
+ * only the shading normals are worked out again (KR1: a photograph reuses the live view's surface, whose relief
+ * may differ). Equal to `prepare(p.globe, p.colour, exaggeration)`.
+ */
+export function relief(p: Prepared, exaggeration: number): Prepared {
+  if (p.exaggeration === exaggeration) return p;
+  const faces = p.faces.map((f) => {
+    if (!f) return null;
+    const normal = new Float32Array(f.s * f.s * 3);
+    shade(f.tile, f.cover, f.elev, exaggeration, normal);
+    return { ...f, normal };
+  });
+  return { ...p, faces, exaggeration };
+}
+
+/** Shading normals for one face: the radial direction, tilted against the slope (water stays flat). */
+function shade(t: SurfaceTile, cover: Uint8Array, elev: Float32Array, exaggeration: number, normal: Float32Array): void {
+  const s = t.samples;
+  const face = t.key.face;
+  const span = 2 / s;
+  for (let j = 0; j < s; j++) {
+    for (let i = 0; i < s; i++) {
+      const k = j * s + i;
+      const u = -1 + (i + 0.5) * span;
+      const v = -1 + (j + 0.5) * span;
+      const r = cubeDirection(face, u, v);
+      if (cover[k] !== 0) {
+        normal.set(r, k * 3);
+        continue;
+      }
+      const h = (ii: number, jj: number) => {
+        const q = Math.min(s - 1, Math.max(0, jj)) * s + Math.min(s - 1, Math.max(0, ii));
+        return cover[q] !== 0 ? elev[k]! : elev[q]!;
+      };
+      const i0 = Math.max(0, i - 1);
+      const i1 = Math.min(s - 1, i + 1);
+      const j0 = Math.max(0, j - 1);
+      const j1 = Math.min(s - 1, j + 1);
+      const gi = ((h(i1, j) - h(i0, j)) / ((i1 - i0) * t.spacing_m)) * exaggeration;
+      const gj = ((h(i, j1) - h(i, j0)) / ((j1 - j0) * t.spacing_m)) * exaggeration;
+      const ei = norm(sub(cubeDirection(face, Math.min(1, u + span / 2), v), cubeDirection(face, Math.max(-1, u - span / 2), v)));
+      const ej = norm(sub(cubeDirection(face, u, Math.min(1, v + span / 2)), cubeDirection(face, u, Math.max(-1, v - span / 2))));
+      normal.set(norm([r[0] - gi * ei[0]! - gj * ej[0]!, r[1] - gi * ei[1]! - gj * ej[1]!, r[2] - gi * ei[2]! - gj * ej[2]!]), k * 3);
+    }
+  }
 }
 
 /** The sample a world direction falls in. */
