@@ -156,13 +156,20 @@ const pictureId = (t: TrueTexture): number => {
  * clock has come from the last's date toward the next's; each is rolled from its own date. With no time or no dated
  * picture, the decks as read.
  */
+/** How far a lone key (no next yet) is carried by its winds, seconds: a day. */
+const CARRY_ALONE_S = 86400;
+
 function decksNow(b: TrueBody): { next?: CloudDecks | null; time?: DeckTime } {
   const a = b.clouds?.decks;
   const t = b.cloudsAt_s;
   if (!a || t === undefined || a.at_s === undefined || !(b.radius_m && b.radius_m > 0)) return {};
   const n = b.cloudsNext && b.cloudsNext.at_s !== undefined && b.cloudsNext.at_s > a.at_s ? b.cloudsNext : null;
-  const share = n ? (t - a.at_s) / (n.at_s! - a.at_s) : 0;
-  return { next: n, time: { since_a_s: t - a.at_s, since_b_s: n ? t - n.at_s! : 0, b_share: share, radius_m: b.radius_m } };
+  const gap = n ? n.at_s! - a.at_s : CARRY_ALONE_S;
+  const share = n ? (t - a.at_s) / gap : 0;
+  // A key is carried no further than the gap between keys: while a fresh key is still being read, the picture waits
+  // rather than shearing the jets' rows apart over many days of wind.
+  const carry = (s: number) => Math.max(-gap, Math.min(gap, s));
+  return { next: n, time: { since_a_s: carry(t - a.at_s), since_b_s: n ? carry(t - n.at_s!) : 0, b_share: share, radius_m: b.radius_m } };
 }
 
 /** A body's face in True. */

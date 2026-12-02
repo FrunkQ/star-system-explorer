@@ -87,6 +87,7 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   const uSince = [uniform(0), uniform(0)];
   const uShare = uniform(0);
   const uRadius = uniform(1);
+  const uRows = uniform(d.height);
   const dir: N = normalize(positionLocal);
   // Latitude and the row it falls in (row 0 at the south, as the pictures are laid out).
   const z: N = dir.z.clamp(-1, 1);
@@ -98,7 +99,11 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
   const stackOf = (k: KeyTextures, since: N): [N, N] => {
     let s0: N = vec3(0, 0, 0);
     let sp: N = vec3(PROBE, PROBE, PROBE);
-    const u: N = textureNode(k.zonal, vec2(0.5, row));
+    // The rows' winds blended between neighbouring rows by hand (float textures need not filter), so the jets shear
+    // smoothly with latitude rather than in steps a row wide.
+    const rf: N = row.mul(uRows).sub(0.5).clamp(0, uRows.sub(1));
+    const r0: N = rf.floor();
+    const u: N = mix(textureNode(k.zonal, vec2(0.5, r0.add(0.5).div(uRows))), textureNode(k.zonal, vec2(0.5, r0.add(1.5).min(uRows.sub(0.5)).div(uRows))), rf.sub(r0));
     k.layers.forEach((t, i) => {
       // Eastward: the picture is read from upstream, turned back about the pole by the angle the wind has carried it.
       const th: N = channel(u, i).div(uRadius.mul(cosLat)).mul(since);
@@ -140,6 +145,7 @@ export function makeDeckMaterial(d: CloudDecks): DeckMaterial {
       if (b) load(keys[1]!, b);
       else uShare.value = 0;
       uFreq.value = a.freq;
+      uRows.value = a.height;
       a.offsets.forEach((o, k) => uOff[k]?.value.set(o[0], o[1], o[2]));
     },
     time(t) {

@@ -581,6 +581,7 @@
     const keys = new Map<number, CloudDecks | null | "reading">();
     let stopped = false;
     let busy = false;
+    let lastRead_ms = 0;
     const day = sheetConstant("day");
     const tick = () => {
       if (stopped) return;
@@ -591,21 +592,33 @@
       const T = clockAt(c, performance.now());
       const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
       const at = step ? Math.floor(T / step) * step : T;
-      const next = step ? at + step : null;
-      // One read at a time, the date shown first, then the next.
-      for (const w of next === null ? [at] : [at, next]) {
+      // Where a read lands: as far ahead as the clock runs while the last read took (a slow device reads further
+      // ahead rather than always arriving after the clock has passed its date).
+      const lead = step ? Math.max(1, Math.ceil((lastRead_ms / 1000) * c.rate / step)) : 0;
+      const want = step ? (lead > 1 ? [at + lead * step] : [at, at + step]) : [at];
+      for (const w of want) {
         if (busy || keys.has(w)) continue;
         busy = true;
         keys.set(w, "reading");
+        const t0 = performance.now();
         void readCloudDecks(session, sys, sel, Number(time.epoch_s) + w, w).then((d) => {
+          lastRead_ms = performance.now() - t0;
           keys.set(w, d);
           busy = false;
           tick();
         });
         break;
       }
-      const A = keys.get(at);
-      const B = next === null ? null : keys.get(next);
+      // The latest key at or before the clock, and the first after it.
+      let wa = -Infinity;
+      let wb = Infinity;
+      for (const [w, d] of keys) {
+        if (!d || d === "reading") continue;
+        if (w <= T && w > wa) wa = w;
+        if (w > T && w < wb) wb = w;
+      }
+      const A = keys.get(wa);
+      const B = step ? keys.get(wb) : null;
       if (A && A !== "reading") {
         const n = B && B !== "reading" ? B : null;
         if (a.clouds.decks !== A || (a.cloudsNext ?? null) !== n) {
@@ -614,8 +627,8 @@
           airs = new Map(untrack(() => airs)).set(sel, entry);
         }
       }
-      // Keys the clock has passed are let go (a few small pictures at most).
-      for (const w of [...keys.keys()]) if (w !== at && w !== next && keys.get(w) !== "reading") keys.delete(w);
+      // Keys the clock has passed are let go (a few small pictures at most); so are keys left behind by a jump back.
+      for (const w of [...keys.keys()]) if (keys.get(w) !== "reading" && (w < wa || (w > wb && !want.includes(w)) || (!step && w !== at))) keys.delete(w);
     };
     const timer = setInterval(tick, 250);
     untrack(tick);
