@@ -498,6 +498,14 @@
   let airs = $state<Map<string, TrueAir>>(new Map());
   /** First faces: `inView` while a world drawn on screen (or the chosen one) is still to read; `ahead` the worlds left for quiet. */
   let reading = $state<{ done: number; of: number; none: number; why: string; inView: boolean; ahead: number } | null>(null);
+  // The chosen world's own face has been read (or refused): a postcard of it, and the reference shots, wait for this,
+  // not for "some world read" (on 9222b168 Jupiter's postcard was taken grey on its stand-in while Hollow counted).
+  const chosenRead = $derived.by(() => {
+    void reading;
+    void surfaces;
+    const sel = ctx.workspace.selection;
+    return !sel || !scene.subjects.some((x) => x.address === sel && x.orbit && x.kind !== "star" && x.kind !== "belt") || trueSurfaces.has(`${scene.system}|${sel}`);
+  });
   let trueGen = 0;
   $effect(() => {
     const sys = scene.system;
@@ -777,8 +785,8 @@
       ? "Worlds are drawn plain: their surfaces are read on the GM's seat."
       : !reading
         ? ""
-        : reading.inView
-          ? `Reading the surfaces in view: ${reading.done} of ${reading.of} worlds read (a few seconds each).`
+        : reading.inView || !chosenRead
+          ? `Reading surfaces in view: ${reading.done} of ${reading.of} worlds (a few seconds each).`
           : reading.done < reading.of
             ? ""
             : reading.none
@@ -1000,7 +1008,7 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined}>
+<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
   {#if skyHit && keptSky && dims === "3d" && looksTrue}
     <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
   {/if}
