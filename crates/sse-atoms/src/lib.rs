@@ -29,6 +29,7 @@ pub mod mie;
 pub mod nebula;
 pub mod orbit;
 pub mod planet;
+pub mod plasma;
 pub mod reach;
 pub mod redox;
 pub mod remnant;
@@ -684,6 +685,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("belts.penetration_energy_mev", "least energy, MeV, an electron needs to cross a shield"),
     ("belts.electron_energy_mev", "kinetic energy of an electron, MeV"),
     ("belts.radiation_yield", "share of a stopping electron's energy given off as X-rays"),
+    // plasma ledger (PL1)
+    ("body.gravitational_parameter", "G times a body's mass"),
+    ("plasma.ion_mass", "mean mass of one ion of a moon's gas once broken up and ionised"),
+    ("plasma.pickup_speed", "speed of a new ion against the gas it came from, once the spinning field sweeps it up"),
+    ("plasma.pickup_energy", "energy one new ion gains when the spinning field sweeps it up"),
+    ("plasma.ionised_share", "share of a moon's gas that becomes plasma rather than leaving as fast neutral atoms"),
+    ("plasma.gas_lifetime", "how long a moon's neutral gas lasts in orbit before it is lost"),
+    ("plasma.corotation_speed", "speed of the spinning field's plasma at its source orbit"),
+    ("plasma.disc_mass", "mass of plasma held in a magnetosphere's spinning disc"),
+    ("plasma.rotation_energy", "energy of rotation of a magnetosphere's plasma disc"),
     ("belts.latitude_share", "share of a belt's equatorial dose left at a magnetic latitude along its field line"),
     ("constant.m_e", "electron mass, read from the master data sheet"),
     ("constant.e", "elementary charge, read from the master data sheet"),
