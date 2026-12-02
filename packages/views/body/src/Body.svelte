@@ -31,7 +31,7 @@
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
-  import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -65,11 +65,16 @@
     failed = null;
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
-    if (hit) {
-      got = hit;
-      return;
-    }
-    loading = true;
+    if (hit) got = hit;
+    if (hit && airRead(ctx, sys, sub.address)) return;
+    // The globe draws from the world's own ground as soon as it is read; its air is laid on after (surface.ts).
+    loading = !hit;
+    if (!hit)
+      void loadGround(ctx, sys, sub.address).then((v) => {
+        if (g !== gen || typeof v === "string" || got) return;
+        loading = false;
+        got = v;
+      });
     void loadSurface(ctx, sys, sub.address).then((v) => {
       if (g !== gen) return;
       loading = false;
