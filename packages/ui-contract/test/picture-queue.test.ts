@@ -26,9 +26,14 @@ test("a system read asked after a world's ground is answered before it; the grou
     // What the kernel is asked, in order: a ground half carries tiles.
     const sent: string[] = [];
     const raw = k.client.callRaw.bind(k.client);
-    k.client.callRaw = (req: string) => {
+    // The first system read is held in the kernel until the second is asked, so "while the first runs" holds however
+    // fast the kernel is (a 30 ms wait stopped being enough once the built-in packs were parsed once, PR 927).
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    k.client.callRaw = async (req: string) => {
       const q = JSON.parse(req) as { op: string; tiles?: unknown[] };
       if (q.op === "resolved_system") sent.push(q.tiles ? "ground" : "system");
+      if (q.op === "resolved_system" && !q.tiles && sent.length === 1) await held;
       return raw(req);
     };
     const ground = s.surfaceTiles(sys, world.address);
@@ -36,6 +41,8 @@ test("a system read asked after a world's ground is answered before it; the grou
     // A second system read, asked while the first runs and the ground waits: it goes ahead of the ground too.
     await new Promise((r) => setTimeout(r, 30));
     const second = s.resolvedSystem(sys);
+    await new Promise((r) => setTimeout(r, 30));
+    release();
     const [t] = await Promise.all([ground, first, second]);
     assert.deepEqual(sent, ["system", "system", "ground", "ground"], "both system reads go ahead of the ground");
     assert.ok(t.ok);
