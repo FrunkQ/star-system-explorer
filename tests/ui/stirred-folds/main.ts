@@ -38,7 +38,7 @@ const km = (a: number, la1: number, lo1: number, la2: number, lo2: number) => {
     const big = new URLSearchParams(location.search).get("size");
     const [width, height] = big ? big.split("x").map(Number) as [number, number] : [64, 32];
     out.size = [width, height];
-    const band = Number(new URLSearchParams(location.search).get("band") ?? (out.backend === "webgl2" ? 128 : 65536));
+    const band = Number(new URLSearchParams(location.search).get("band") ?? (out.backend === "webgl2" ? 128 : 512));
     const folds = new Folds(t);
     console.log(`folds: ${folds.ages.length} ages, table day ${t.day}, ${width}x${height}`);
     const places = facePlaces(width, height);
