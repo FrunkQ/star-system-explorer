@@ -11782,6 +11782,20 @@
         "range": null
       },
       {
+        "description": "the heat a moon's own tides made on the orbit it was born on",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.birth_heating_power",
+        "range": null
+      },
+      {
         "description": "how fast a moon or a set of moons moves out, (da/dt)/a",
         "dim": [
           0,

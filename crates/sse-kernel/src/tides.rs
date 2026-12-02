@@ -13,8 +13,14 @@
 //! - **A moon's own heat rounds off its orbit** if nothing holds it
 //!   (`sse.tides.eccentricity_damping`).
 //!
-//! Published beside the heat the moon makes (`Body::tide_orbit`). Nothing
-//! reads it for physics yet: HF6.2 rounds off lone moons, HF6.3 marches them.
+//! - **A lone moon rounds off** (HF6.2, design section 3.2): a moon held in
+//!   step with nothing, whose stretch was not measured and whose heat is not
+//!   given, was born on the orbit it has, and its heat dies away over its age
+//!   (`Body::tidal_rounding_gyr`, block `sse.tides.rounded_heat`). A measured
+//!   stretch is the fact as it stands.
+//!
+//! Published beside the heat the moon makes (`Body::tide_orbit`). HF6.3
+//! marches the moons through time.
 
 use crate::adopt::as_f64;
 use sse_core::cbor::Value;
@@ -42,6 +48,9 @@ struct Moon {
     a: f64,
     e: f64,
     retrograde: bool,
+    /// Its stretch was measured (the catalogue's, unedited) or its heat given:
+    /// the stretch then stands as it is.
+    fixed: bool,
     /// Its own tidal heat now, W (measured where known).
     heat: f64,
     /// Its tidal heat by the model, W (the shared response at its orbit).
@@ -90,6 +99,7 @@ fn in_step(inner: &Moon, outer: &Moon, host_mass: f64) -> bool {
 /// index in `bodies` with its host's address.
 pub(crate) fn tide_budgets(
     facts: &Facts,
+    catalogued: &Facts,
     bodies: &mut [sse_surface::Body],
     moons: &[(usize, Address)],
     age_myr: f64,
@@ -135,6 +145,12 @@ pub(crate) fn tide_budgets(
                 let radius = b.radius_earth * r_earth;
                 let model = sse_surface::tidal_flux(b, o, &s.tide);
                 let w_m2 = b.tidal_w_m2.unwrap_or(model);
+                let e_fact = r.get("orbit.eccentricity");
+                let measured_e = e_fact.is_some()
+                    && catalogued
+                        .get(&b.address)
+                        .and_then(|c| c.get("orbit.eccentricity"))
+                        == e_fact;
                 let area = 4.0 * m::PI * radius * radius;
                 Some(Moon {
                     index: i,
@@ -146,6 +162,7 @@ pub(crate) fn tide_budgets(
                         .get("orbit.inclination")
                         .and_then(as_f64)
                         .is_some_and(|x| x.abs() > m::PI / 2.0),
+                    fixed: measured_e || b.tidal_w_m2.is_some(),
                     heat: w_m2 * area,
                     model: model * area,
                 })
@@ -235,6 +252,22 @@ pub(crate) fn tide_budgets(
                     .map(|o| o[0] / gyr_s)
                 })
                 .flatten();
+            // A lone moon nothing holds and nothing measured rounds off over its
+            // age (HF6.2): its orbit's stretch is its birth stretch, and its
+            // heat and stretch now follow it down.
+            let age_gyr = bodies[mo.index].age_gyr;
+            let rounded = match rounding {
+                Some(tau) if alone && !mo.fixed && tau > 0.0 => Some(tau),
+                _ => None,
+            };
+            bodies[mo.index].tidal_rounding_gyr = rounded;
+            let (heat_now, e_now) = match rounded {
+                Some(tau) => (
+                    sse_surface::rounded_heat(mo.heat, age_gyr, tau),
+                    Some(mo.e * m::sqrt(sse_surface::rounded_heat(1.0, age_gyr, tau))),
+                ),
+                None => (mo.heat, None),
+            };
             bodies[mo.index].tide_orbit = Some(sse_surface::TideOrbit {
                 host_response: response.to_string(),
                 torque_n_m: t,
@@ -246,9 +279,10 @@ pub(crate) fn tide_budgets(
                     .collect(),
                 set_heat_w: set_heat,
                 host_feed_w: set_heat * share,
-                heat_w: mo.heat,
+                heat_w: heat_now,
                 model_heat_w: mo.model,
                 rounding_time_gyr: rounding,
+                eccentricity_now: e_now,
             });
         }
     }

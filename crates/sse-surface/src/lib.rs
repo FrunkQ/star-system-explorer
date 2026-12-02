@@ -310,6 +310,13 @@ pub struct Body {
     /// Tidal heat flow, W/m², when known (moons); otherwise computed from the orbit.
     #[serde(default)]
     pub tidal_w_m2: Option<f64>,
+    /// A lone moon's rounding time, Gyr (HF6.2): nothing holds its orbit
+    /// stretched, so `orbit.e` is its birth stretch and its own tidal heat
+    /// dies away as exp(−2t/τ) (block `sse.tides.rounded_heat`). Absent for
+    /// a moon held in step, one whose stretch was measured, and one whose
+    /// heat is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tidal_rounding_gyr: Option<f64>,
     #[serde(default)]
     pub orbit: Option<Orbit>,
     /// Spin-orbit locked; computed from the orbit when not given.
@@ -405,6 +412,11 @@ pub struct TideOrbit {
     /// Time for its orbit to round off by a factor e at that heat, if nothing
     /// held it, Gyr.
     pub rounding_time_gyr: Option<f64>,
+    /// A lone moon's stretch now, rounded off from its birth stretch over its
+    /// age (HF6.2). Absent for a moon held in step, one whose stretch was
+    /// measured, and one whose heat is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eccentricity_now: Option<f64>,
 }
 
 /// A body's makeup as mass shares of the whole (`makeup.metal`, `rock`,
@@ -510,6 +522,15 @@ pub fn lock_time_gyr(b: &Body, o: &Orbit, t: &Tide) -> f64 {
 
 /// Eccentricity tidal heating, W/m² of surface (Peale and Cassen form,
 /// synchronous rotation).
+/// A lone moon's own tidal heat at `t_gyr` from its heat on its birth orbit
+/// and its rounding time `tau_gyr` (block `sse.tides.rounded_heat`, HF6.2).
+pub fn rounded_heat(birth: f64, t_gyr: f64, tau_gyr: f64) -> f64 {
+    sse_physics::run("sse.tides.rounded_heat", &[birth, t_gyr.max(0.0), tau_gyr])
+        .ok()
+        .and_then(|o| o.first().copied())
+        .unwrap_or(birth)
+}
+
 pub fn tidal_flux(b: &Body, o: &Orbit, t: &Tide) -> f64 {
     let r = b.radius_earth * R_EARTH_M;
     let mh = o.host_msun * M_SUN_KG;
@@ -565,6 +586,9 @@ struct Ctx<'a> {
     start: WorldStart,
     fits: Option<Fits>,
     tidal: f64,
+    /// A lone moon's heat on its birth orbit and its rounding time, Gyr
+    /// (HF6.2): its heat then follows the orbit down.
+    rounding: Option<(f64, f64)>,
     locked: bool,
 }
 
@@ -647,16 +671,20 @@ impl Ctx<'_> {
         ])
     }
 
-    /// Tidal heat flow at a date: today's, plus any past span covering it.
+    /// Tidal heat flow at a date: today's, or a lone moon's on its rounding
+    /// orbit then (HF6.2), plus any past span covering it.
     fn tidal_at(&self, t_gyr: f64) -> f64 {
-        self.tidal
-            + self
-                .b
-                .tidal_history
-                .iter()
-                .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
-                .map(|x| x.w_m2)
-                .sum::<f64>()
+        let own = match self.rounding {
+            Some((birth, tau)) => rounded_heat(birth, t_gyr, tau),
+            None => self.tidal,
+        };
+        own + self
+            .b
+            .tidal_history
+            .iter()
+            .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
+            .map(|x| x.w_m2)
+            .sum::<f64>()
     }
 
     /// Index of the first rule that holds at `t`.
@@ -740,9 +768,14 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         Climate::Fixed { then: Some(an), .. } => Some(Fits::new(an.z)),
         Climate::Fixed { then: None, .. } => None,
     };
-    let tidal = match (&b.tidal_w_m2, &b.orbit) {
-        (Some(x), _) => *x,
-        (None, Some(o)) => tidal_flux(b, o, &s.tide),
+    let rounding = match (&b.tidal_w_m2, &b.orbit, b.tidal_rounding_gyr) {
+        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, &s.tide), tau)),
+        _ => None,
+    };
+    let tidal = match (&b.tidal_w_m2, &b.orbit, rounding) {
+        (Some(x), _, _) => *x,
+        (None, _, Some((birth, tau))) => rounded_heat(birth, b.age_gyr, tau),
+        (None, Some(o), None) => tidal_flux(b, o, &s.tide),
         _ => 0.0,
     };
     let locked = match (&b.locked, &b.orbit) {
@@ -756,6 +789,7 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         start: start_of(b),
         fits,
         tidal,
+        rounding,
         locked,
     }
 }
@@ -1003,6 +1037,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                         .collect(),
                 },
                 tidal_w_m2: None,
+                tidal_rounding_gyr: None,
                 orbit: Some(Orbit {
                     a_au: p.a_au,
                     e: p.e,
