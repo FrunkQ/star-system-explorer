@@ -18,3 +18,10 @@ Track KR (kept results), from the speed plan of 2 Dec 2026. Presentation and ses
 - `packages/ui-contract/test/picture-queue.test.ts`: now asks dated system reads, so they still reach the kernel and are seen to go ahead of the ground.
 - `packages/renderer/test/surface.test.ts`: `relief` equals a fresh `prepare` and shares the colours; `stillSide` by measured speed.
 - `tests/ui/render.e2e.mjs`: a photograph is as wide as its caption says, 512 to 1024 px (was a fixed 1024).
+
+## Second batch (2 Dec 2026)
+- **Ground read packed.** The session asks for a world's ground with `packed: true` (KR5's kernel side) and unpacks it with `unpackTile`: the same numbers, smaller replies (`packages/ui-contract/test/packed-ground.test.ts` checks the tiles against a plain read and that the replies are smaller).
+- **64 climates kept, not 8.** `CLIMATES_KEPT` in `crates/sse-kernel/src/lib.rs`. The key holds the world's whole conditions and date, so keeping more changes no answer; 8 was fewer than the Solar System's 42 worlds. No golden moved.
+- **The live globe holds still while a postcard is drawn** (`GlobeRun.hold`). On the Moto G4 emulation the postcard refined 8 to 9 frames in its budget instead of 3.
+- **A relief-only recipe change re-tilts the kept surface** instead of working the whole world out again on the page (`runtime.ts`, `relief`). The render check's phone postcard went from 16 to 17 s to 13.3 s on the cloud machine. About 7 s of that wall time is still the page busy before the press is handled; left there under Alex's low-hanging-fruit steer.
+- Left out: building the Orbit atlas at its rounded date. It changes answers (the grain question put to Alex), so it waits for his answer.
