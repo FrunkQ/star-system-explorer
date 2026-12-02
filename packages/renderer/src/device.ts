@@ -1,7 +1,6 @@
 // The device as the renderer sees it (VP4): its capabilities and measured speed, read once a page and shared by
 // every view; the visit's heat watch; the person's Quality choice. Views read placement from here through probe.ts
 // `place()`. Presentation only: nothing here reaches the kernel, and nothing is sent anywhere.
-export { GPU_START_MS, inTime } from "./gpu-time.ts";
 import { HeatWatch, loadProbe, loadQuality, probeKey, saveProbe, saveQuality, type Capabilities, type ProbeResult, type QualityChoice } from "./probe.ts";
 
 /** The device's capabilities and measured speed (VP4 probe.ts): read once a page, the speed cached on the device. */
@@ -11,7 +10,6 @@ export const speedListeners = new Set<() => void>();
 /** The heat watch is the visit's, not one view's: a hot device stays lowered on every view. */
 export const heat = new HeatWatch();
 let lastSpeed: ProbeResult | null = null;
-
 
 const storage = (): Storage | null => {
   try {

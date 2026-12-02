@@ -15,7 +15,7 @@ import { lightDir, narrate, prepare, type Prepared } from "./surface.ts";
 import type { GlobeGpu } from "./gpu-globe.ts";
 import { air as airOf, type Air, type AirFacts } from "./atmosphere.ts";
 import { place, type Placement, type ProbeResult } from "./probe.ts";
-import { deviceCaps, deviceSpeed, heat, inTime, quality, speedListeners, speedNow } from "./device.ts";
+import { deviceCaps, deviceSpeed, heat, quality, speedListeners, speedNow } from "./device.ts";
 import { REST_FRAMES, RestClock, RestLayer, type RestState } from "./still.ts";
 
 export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
@@ -245,15 +245,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     gpuProbe ??= (async () => {
       const c = document.createElement("canvas");
       const { createGlobeGpu } = await import("./gpu-globe.ts");
-      // Bounded (device.ts GPU_START_MS): a start-up that never answers draws on the canvas; a late answer moves every
-      // globe up (the speed listeners place each view again).
-      const g = await inTime(createGlobeGpu(c), undefined, (late) => {
-        const b = late?.backend ?? null;
-        late?.dispose();
-        if (!b) return;
-        gpuProbe = Promise.resolve(b);
-        for (const l of speedListeners) l();
-      });
+      const g = await createGlobeGpu(c);
       const b = g?.backend ?? null;
       g?.dispose();
       return b;
@@ -327,8 +319,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       switching = true;
       const c = canvas;
       void import("./gpu-globe.ts").then(async ({ createGlobeGpu }) => {
-        // Bounded as the probe is: a renderer that never starts counts as failed, so the canvas draws instead.
-        const g = await inTime(createGlobeGpu(c), undefined, (late) => late?.dispose());
+        const g = await createGlobeGpu(c);
         switching = false;
         if (disposed || canvas !== c) return g?.dispose();
         if (!g) {
