@@ -716,6 +716,7 @@ dependencies = [
  "sse-import-v3",
  "sse-life",
  "sse-light",
+ "sse-light-door",
  "sse-logic",
  "sse-names",
  "sse-nav",
