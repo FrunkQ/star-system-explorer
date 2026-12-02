@@ -125,6 +125,121 @@ fn tiles_alone_are_the_full_answers_tiles() {
     assert!(alone["facts"].as_object().unwrap().is_empty());
 }
 
+/// KR5: packed tiles carry the same numbers as plain ones, every channel of
+/// them, and nothing else changes. A new array channel on a tile fails here
+/// until `packed_tile` packs it.
+#[test]
+fn packed_tiles_carry_the_same_numbers() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let of = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let tiles = serde_json::json!([
+        {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
+        {"body":of("Earth"),"face":4,"level":1,"x":0,"y":1},
+        {"body":of("Mars"),"face":0,"level":0,"x":0,"y":0},
+        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0}
+    ]);
+    let plain = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    let packed = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true,"packed":true}),
+    );
+    let unb64 = |t: &str| -> Vec<u8> {
+        let val = |c: u8| match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => panic!("not base64: {c}"),
+        } as u32;
+        let mut out = vec![];
+        for q in t.as_bytes().chunks(4) {
+            let pad = q.iter().filter(|c| **c == b'=').count();
+            let n = q.iter().take(4 - pad).fold(0u32, |a, c| a << 6 | val(*c)) << (6 * pad);
+            out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
+        }
+        out
+    };
+    let (pt, kt) = (
+        plain["tiles"].as_array().unwrap(),
+        packed["tiles"].as_array().unwrap(),
+    );
+    assert_eq!(pt.len(), 4);
+    assert_eq!(pt.len(), kt.len());
+    let mut channels = std::collections::BTreeSet::new();
+    for (p, q) in pt.iter().zip(kt) {
+        let (p, q) = (p.as_object().unwrap(), q.as_object().unwrap());
+        let pk = q["packed"].as_object().unwrap();
+        for (key, v) in p {
+            if v.is_array() && v.as_array().unwrap().iter().all(|x| x.is_number()) && key != "tags"
+            {
+                let (_, width, signed) = crate::adopt::PACKED_CHANNELS
+                    .iter()
+                    .find(|c| c.0 == key)
+                    .unwrap_or_else(|| panic!("channel {key} is not packed"));
+                let bytes = unb64(pk[key].as_str().unwrap());
+                let got: Vec<i64> = bytes
+                    .chunks(*width)
+                    .map(|c| {
+                        let mut b = [0u8; 8];
+                        b[..*width].copy_from_slice(c);
+                        let u = u64::from_le_bytes(b);
+                        if *signed && c[width - 1] & 0x80 != 0 {
+                            (u | !0u64 << (8 * width)) as i64
+                        } else {
+                            u as i64
+                        }
+                    })
+                    .collect();
+                let want: Vec<i64> = v
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_i64().unwrap())
+                    .collect();
+                assert_eq!(got, want, "{key}");
+                assert!(!q.contains_key(key), "{key} sent twice");
+                channels.insert(key.clone());
+            } else {
+                assert_eq!(q.get(key), Some(v), "{key}");
+            }
+        }
+        // Nothing added but `packed`, and it holds only the plain tile's channels.
+        assert!(q.keys().all(|k| k == "packed" || p.contains_key(k)));
+        assert!(pk.keys().all(|k| p.contains_key(k)));
+    }
+    // Every channel seen at least once across these worlds, colour and snow included.
+    for c in [
+        "elevation_dm",
+        "material",
+        "colour",
+        "wetness",
+        "maturity",
+        "flow",
+    ] {
+        assert!(channels.contains(c), "{c} never seen: {channels:?}");
+    }
+    // Less text too (most values are one or two digits, so the gain is in
+    // the work: a few strings to decode instead of a million numbers to parse).
+    let (a, b) = (plain.to_string().len(), packed.to_string().len());
+    assert!(b * 5 < a * 4, "packed {b} against plain {a}");
+}
+
 /// base-sol as it ships: measured air, temperature and water reach the
 /// chain, which then gives the planets we know. Plates and a field on Earth;
 /// a still lid and no field on Venus and Mars.
