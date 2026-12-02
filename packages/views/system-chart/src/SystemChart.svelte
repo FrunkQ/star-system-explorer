@@ -34,7 +34,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, SKY_LIMIT, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -43,9 +43,12 @@
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import type { KernelRing } from "../../../renderer/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
-  import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
+  import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
+  import { dropFiner } from "../../body/src/finer-tiles.ts";
+  import { warmOrder, worldUses } from "../../body/src/warm-worlds.ts";
+  import { campaignAt, seasonal, seasonKey, yearOf } from "../../body/src/ground-season.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -459,14 +462,18 @@
   let keptSky = $state.raw<KeptSky | null>(null);
   let skyOpened = 0;
   let skyNow = $state(0);
-  const skyUpTo = $derived.by(() => (ctx.session.seat.authority === "gm" && (!reading || reading.inView) ? SKY_STEPS[0] : SKY_LIMIT));
+  // The sky waits behind the worlds in view: on the GM's seat nothing is asked of the kernel for it until their faces
+  // are read (the speed assessment, 2 Dec: a first visit's sky reads take about 33 s on the one kernel thread), then it
+  // fills in brightest first. A place already kept shows at once whatever is reading.
+  const skyWaits = $derived.by(() => ctx.session.seat.authority === "gm" && (!reading || reading.inView));
   $effect(() => {
     const sys = scene.system;
-    const upTo = skyUpTo;
+    const waits = skyWaits;
     if (!looksTrue || ctx.workspace.held) return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
-      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo, dome: true });
+      if (waits) return void (keptSky = skyStore.peek(ctx.session, sys) ?? keptSky);
+      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { dome: true });
     });
   });
   $effect(() => {
@@ -498,22 +505,56 @@
   let airs = $state<Map<string, TrueAir>>(new Map());
   /** First faces: `inView` while a world drawn on screen (or the chosen one) is still to read; `ahead` the worlds left for quiet. */
   let reading = $state<{ done: number; of: number; none: number; why: string; inView: boolean; ahead: number } | null>(null);
+  // The chosen world's own face has been read (or refused): a postcard of it, and the reference shots, wait for this,
+  // not for "some world read" (on 9222b168 Jupiter's postcard was taken grey on its stand-in while Hollow counted).
+  const chosenRead = $derived.by(() => {
+    void reading;
+    void surfaces;
+    const sel = ctx.workspace.selection;
+    return !sel || !scene.subjects.some((x) => x.address === sel && x.orbit && x.kind !== "star" && x.kind !== "belt") || trueSurfaces.has(`${scene.system}|${sel}`);
+  });
   let trueGen = 0;
+  // PQ15b: the season (ground-season.ts) each kept face was read for, and the worlds whose ground has something seasonal
+  // on it (ice, lying snow or frost). Once the campaign's now has moved into another of a world's seasons, only such a
+  // world's face is read again, its old face shown until then; a bare world keeps its face whatever the date. During
+  // Play the campaign's date reaches the kernel only when the clock rests, so nothing is rebuilt while it runs.
+  const trueSeasons = new Map<string, string>();
+  const trueSeasonal = new Set<string>();
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
+    // The campaign's clock moving tells the kernel, then bumps the revision.
+    void ctx.workspace.revision;
     const g = ++trueGen;
     // Held (the start sheet covers the stage, or a door is entering a system): no faces read for a system nobody can
     // see yet, so the door's own kernel calls are not queued behind them (AF3: the Solar System took 13.6 s to open in
     // True on a Radeon 890M, 0.27 s on Chart, while the hidden base system's faces were read).
     if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held) return void (reading = null);
     const worlds = scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt");
-    const order = [...worlds.filter((s) => s.address === sel), ...worlds.filter((s) => s.address !== sel)];
+    // The chosen world first, then the most chosen, then planets nearest the star (views/body warm-worlds.ts): the
+    // same order the background pictures use, so worlds off screen come in most used first.
+    const ordered = warmOrder(scene.subjects, sys, sel, worldUses());
+    const order = [...ordered.filter((s) => worlds.includes(s)), ...worlds.filter((s) => !ordered.includes(s))];
     keepSystem(sys);
     // The reader runs untracked: worlds already kept are put in `surfaces` without waiting, so a tracked read of
     // `surfaces` here would make the effect depend on what it writes and run again without end (the tab froze on
     // choosing a world once one surface was kept, Alex 23 Nov).
     untrack(() => void (async () => {
+      const now = await campaignAt(ctx.session);
+      if (g !== trueGen) return;
+      const seasonOf = (address: string) => seasonKey(now, yearOf(scene.subjects, address));
+      for (const w of worlds) {
+        const key = `${sys}|${w.address}`;
+        const was = trueSeasons.get(key);
+        if (was === undefined || was === seasonOf(w.address)) continue;
+        if (!trueSeasonal.has(key)) {
+          trueSeasons.set(key, seasonOf(w.address));
+          continue;
+        }
+        trueSurfaces.delete(key), trueAirs.delete(key), truePlumes.delete(key), trueSaid.delete(key);
+        trueSeasons.delete(key), trueSeasonal.delete(key);
+        dropFiner(key);
+      }
       let none = 0;
       let noneWhy = "";
       let done = 0;
@@ -561,6 +602,7 @@
                 ? async (a: string, b: string) => {
                     const r = await ctx.session.surfaceTiles(a, b);
                     if (r.ok) record = r.record ?? null;
+                    if (r.ok && seasonal(r.tiles)) trueSeasonal.add(key);
                     return r;
                   }
                 : typeof (t as unknown as Record<string | symbol, unknown>)[p] === "function"
@@ -569,6 +611,7 @@
           });
           const f = await readTrueFace(reader, sys, s.address);
           trueSurfaces.set(key, typeof f === "string" ? f : f.tex);
+          trueSeasons.set(key, seasonOf(s.address));
           if (typeof f !== "string") trueSaid.set(key, f.said);
           // A giant's stirred still, when its GPU has built it (WS5): it takes the unstirred face's place.
           if (typeof f !== "string" && f.stirred) {
@@ -645,7 +688,12 @@
         if (readLevel(w.level, w.disc_px) > w.have) busy.push(w.id);
         wantFiner(ctx.session, sys, w.id, w.level, w.toward, w.disc_px, (fine) => laidFiner(sys, w.id, fine));
       }
-      for (const address of addresses) if (!seen.has(address) && hasFaces(address)) wantFiner(ctx.session, sys, address, WARM_LEVEL, [1, 0, 0], 0, (fine) => laidFiner(sys, address, fine));
+      for (const address of addresses) {
+        if (seen.has(address)) continue;
+        // Drawn, but too small for finer ground: drop any ask made while it was larger; off screen: warmed when idle.
+        if (drawnSize(address) > 0) finerNotWanted(sys, address);
+        else if (hasFaces(address)) wantFiner(ctx.session, sys, address, WARM_LEVEL, [1, 0, 0], 0, (fine) => laidFiner(sys, address, fine));
+      }
       if (busy.join() !== focussing.join()) focussing = busy;
     };
     untrack(tick);
@@ -777,8 +825,8 @@
       ? "Worlds are drawn plain: their surfaces are read on the GM's seat."
       : !reading
         ? ""
-        : reading.inView
-          ? `Reading the surfaces in view: ${reading.done} of ${reading.of} worlds read (a few seconds each).`
+        : reading.inView || !chosenRead
+          ? `Reading surfaces in view: ${reading.done} of ${reading.of} worlds (a few seconds each).`
           : reading.done < reading.of
             ? ""
             : reading.none
@@ -1000,13 +1048,13 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined}>
+<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
   {#if skyHit && keptSky && dims === "3d" && looksTrue}
     <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
   {/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} onsky={(hit) => (skyHit = hit)} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

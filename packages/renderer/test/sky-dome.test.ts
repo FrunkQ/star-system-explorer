@@ -2,7 +2,7 @@
 // the stars, with no light lost or counted twice, the band on the galactic plane and each galaxy where it is seen.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DOME_LONG_WHITE, domeDir, domeGain, skyDome, texelSr } from "../src/sky-dome.ts";
+import { DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, skyDome, texelSr } from "../src/sky-dome.ts";
 import { pix2angRing } from "../src/sky.ts";
 import { adaptingWeights, galaxiesBehind } from "../src/stars-behind.ts";
 import { EYE_FADE_MS, readGalaxies, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
@@ -120,13 +120,39 @@ test("the store reads the dome once, after the stars: the glow at the same place
   assert.deepEqual(asks, ["stars 4", "stars 6.5"]);
 });
 
-test("a long exposure lifts the band's core to a tenth of white, never below the stars' gain", () => {
+test("a long exposure lifts the band's core to its share of white, never below the stars' gain", () => {
   const d = skyDome(sky(glowOf((b) => 20 + 6 * Math.abs(b))), null, 128)!;
   assert.ok(d.bright > 0);
   const g = domeGain(d, 1);
   assert.ok(Math.abs(d.bright * g - DOME_LONG_WHITE) < 1e-12);
   assert.equal(domeGain(d, 10 * g), 10 * g);
   assert.equal(domeGain({ bright: 0 }, 3), 3);
+});
+
+test("a long exposure takes the sky's even level off, so the darkest tenth is black and the band stands on it", () => {
+  const d = skyDome(sky(glowOf((b) => 22.6 + 1.8 * Math.abs(Math.sin(b)))), null, 128)!;
+  const l = longDome(d);
+  assert.equal(longDome(d), l, "worked once per dome");
+  assert.notEqual(l.key, d.key);
+  assert.equal(d.data.length, l.data.length);
+  // The flat glow sits on a floor (the pole, 1.8 mag below the plane, is a fifth of it); the long dome's floor is black.
+  let black = 0;
+  let all = 0;
+  let below = true;
+  for (let j = 0; j < l.height; j++) {
+    const sr = texelSr(j, l.width, l.height);
+    for (let i = 0; i < l.width; i++) {
+      const o = (j * l.width + i) * 4;
+      all += sr;
+      if (l.data[o]! === 0 && l.data[o + 1]! === 0 && l.data[o + 2]! === 0) black += sr;
+      for (let c = 0; c < 3; c++) below &&= l.data[o + c]! <= d.data[o + c]! && l.data[o + c]! >= 0;
+    }
+  }
+  assert.ok(below, "only light taken off, never added");
+  assert.ok(black / all >= DOME_SKY_FLOOR - 0.02, `the darkest tenth is black (${black / all})`);
+  assert.ok(l.bright > 0 && l.bright < d.bright, "the band's core still shows, lower");
+  // Its gain puts the band's core at DOME_LONG_WHITE as before.
+  assert.ok(Math.abs(l.bright * domeGain(l, 1) - DOME_LONG_WHITE) < 1e-12);
 });
 
 test("a press finds galaxies turned as the stars are, with their half-light size", () => {

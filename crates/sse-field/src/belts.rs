@@ -365,8 +365,7 @@ pub(crate) fn belts_of(
         let band = 2.0 * (mo.radius_m + gyro);
         let t_cross = (band / r) * (band / r) / (d0 * l * l * l);
         let kepler = m::sqrt(b.gm_m3_s2 / (a * a * a));
-        let drift = 3.0 * l * pv / (2.0 * q.charge_c * b0 * r * r);
-        let rel = (spin_rate - kepler - drift).abs();
+        let rel = (spin_rate - kepler + drift_rate(q, b0, r, l, pv, b.polarity)).abs();
         if rel <= 0.0 {
             return 1.0;
         }
@@ -690,4 +689,134 @@ pub fn energy_bands(
             }
         })
         .collect()
+}
+
+/// Angular speed, rad/s, at which an equatorial electron of momentum times
+/// speed `pv` (J) drifts round the planet at `l` planet radii, signed in the
+/// spin's sense: against the spin where the dipole points along it
+/// (`polarity` ≥ 0, Jupiter and Saturn), with it where reversed (Earth).
+/// ω = 3 L pv / (2 e B₀ R²), gradient and curvature drift in a dipole.
+pub(crate) fn drift_rate(q: &Electron, b0: f64, r: f64, l: f64, pv: f64, polarity: f64) -> f64 {
+    if b0 <= 0.0 || r <= 0.0 {
+        return 0.0;
+    }
+    let w = 3.0 * l * pv / (2.0 * q.charge_c * b0 * r * r);
+    if polarity < 0.0 {
+        w
+    } else {
+        -w
+    }
+}
+
+/// PL2 (plasma design 4.7): the belt's electrons onto one moon's ground,
+/// split by the face they strike. Slow electrons are carried past the moon
+/// by the spinning field and strike the trailing face; above the crossover
+/// energy their drift against the spin outruns the moon's lag and they
+/// strike the leading face.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MoonGround {
+    pub moon: String,
+    pub distance_m: f64,
+    /// Electron energy arriving, W/m², averaged over the globe, and over
+    /// each hemisphere centred on the trailing and the leading apex.
+    pub electrons_w_m2: f64,
+    pub electrons_trailing_w_m2: f64,
+    pub electrons_leading_w_m2: f64,
+    /// Electron energy, keV, whose drift keeps pace with the moon (0: none,
+    /// all go to one face).
+    pub crossover_kev: f64,
+    /// Hot ion energy arriving, W/m², likewise (PL2, from the hot ions).
+    #[serde(default)]
+    pub ions_w_m2: f64,
+    #[serde(default)]
+    pub ions_trailing_w_m2: f64,
+    #[serde(default)]
+    pub ions_leading_w_m2: f64,
+    /// A moon with its own field keeps the host's particles off its
+    /// equator: the latitude, degrees, below which its field lines close
+    /// (0: no field of its own), and the share of the ground so shielded.
+    /// The energies above are already globe means after the shield; the
+    /// open polar caps get them divided by (1 - shielded_share).
+    #[serde(default)]
+    pub shield_latitude_deg: f64,
+    #[serde(default)]
+    pub shielded_share: f64,
+    /// Cold disc ions landing on the trailing hemisphere, kg/m²/s, their
+    /// mean mass (u) and the disc's density there, kg/m³ (design 4.9: Io's
+    /// sulphur onto Europa).
+    #[serde(default)]
+    pub cold_ions_trailing_kg_m2_s: f64,
+    #[serde(default)]
+    pub cold_ion_mass_u: f64,
+    #[serde(default)]
+    pub cold_density_kg_m3: f64,
+}
+
+/// Electrons onto each moon inside `belts` (needs the planet's mass for
+/// the moons' orbital speeds and its spin).
+pub(crate) fn moon_grounds(
+    b: &Body,
+    bs: &BeltSettings,
+    belts: &Belts,
+    q: &Electron,
+) -> Vec<MoonGround> {
+    let r = b.radius_m;
+    if b.spin_period_s <= 0.0 || b.gm_m3_s2 <= 0.0 || b.moment_a_m2 <= 0.0 {
+        return vec![];
+    }
+    let spin_rate = 2.0 * m::PI / b.spin_period_s;
+    let b0 = MU0 * b.moment_a_m2 / (4.0 * m::PI * r * r * r);
+    let mc2 = q.mass_kg * crate::constant("c") * crate::constant("c");
+    let pv_of = |e_kev: f64| {
+        let g = 1.0 + e_kev * 1e3 * q.charge_c / mc2;
+        (g * g - 1.0) / g * mc2
+    };
+    let kev_m2 = 1e3 * q.charge_c * 1e4;
+    let edges = &belts.fill_grid_kev;
+    let mut out = vec![];
+    for mo in &b.moons {
+        let a = mo.orbit_m;
+        if a <= belts.inner_m || a >= belts.outer_m || edges.len() < 2 {
+            continue;
+        }
+        let l = a / r;
+        let lag = spin_rate - m::sqrt(b.gm_m3_s2 / (a * a * a));
+        let rel = |e_kev: f64| lag + drift_rate(q, b0, r, l, pv_of(e_kev), b.polarity);
+        let bands = energy_bands(belts, bs, a, edges, 0.0);
+        let (mut trail, mut lead) = (0.0, 0.0);
+        for band in &bands {
+            let mid = m::sqrt(band.from_kev * band.to_kev);
+            let w = band.incident_kev_cm2_s * kev_m2;
+            if rel(mid) >= 0.0 {
+                trail += w;
+            } else {
+                lead += w;
+            }
+        }
+        // The crossover, by halving in log energy, where the sign changes.
+        let (mut lo, mut hi) = (1.0_f64, 1e7_f64);
+        let crossover = if rel(lo) * rel(hi) < 0.0 {
+            for _ in 0..60 {
+                let mid = m::sqrt(lo * hi);
+                if rel(mid) * rel(lo) > 0.0 {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            m::sqrt(lo * hi)
+        } else {
+            0.0
+        };
+        out.push(MoonGround {
+            moon: mo.address.clone(),
+            distance_m: a,
+            electrons_w_m2: trail + lead,
+            electrons_trailing_w_m2: 2.0 * trail,
+            electrons_leading_w_m2: 2.0 * lead,
+            crossover_kev: crossover,
+            ..MoonGround::default()
+        });
+    }
+    out
 }

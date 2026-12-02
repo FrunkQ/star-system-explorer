@@ -169,6 +169,7 @@ pub(crate) fn read_system(
             rings_outer_m: 0.0,
             gm_m3_s2: 0.0,
             radial_diffusion_d0_per_s: 0.0,
+            polarity: 0.0,
         };
         let mut r = sse_field::read(&body, &set).map_err(|e| err("bad_field", e))?;
         if field == "unresolved" {

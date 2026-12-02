@@ -9,7 +9,8 @@ import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { sceneFromResolved } from "../../ui-contract/src/make.ts";
 import type { Globe, SurfaceTile } from "../../ui-contract/src/globe.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
-import { fastFace, lightDir, lit, lookup, lookupFast, narrate, prepare, viewRotation } from "../src/surface.ts";
+import { fastFace, lightDir, lit, lookup, lookupFast, narrate, prepare, relief, viewRotation } from "../src/surface.ts";
+import { stillSide } from "../src/photograph.ts";
 
 const root = new URL("../../../", import.meta.url);
 const text = (p: string) => readFileSync(new URL(p, root), "utf8");
@@ -108,4 +109,25 @@ test("the per-pixel lookup finds the same sample as the plain one", () => {
     assert.equal(k, a.k);
     assert.equal(p.faces[fastFace], a.f);
   }
+});
+
+// KR1: a photograph reuses the live view's prepared surface and only re-tilts its normals for the still's relief.
+test("relief re-tilts a prepared surface exactly as preparing it afresh would", () => {
+  const live = prepare([rampTile()], "survey", 10.5);
+  const again = relief(live, 6);
+  const fresh = prepare([rampTile()], "survey", 6);
+  assert.deepEqual(Array.from(again.faces[0]!.normal), Array.from(fresh.faces[0]!.normal));
+  assert.equal(again.faces[0]!.rgb, live.faces[0]!.rgb, "colours shared, not worked out again");
+  assert.notDeepEqual(Array.from(again.faces[0]!.normal), Array.from(live.faces[0]!.normal));
+  assert.equal(relief(live, 10.5), live, "the same relief is the same surface");
+});
+
+test("a still's side follows the device's measured speed", () => {
+  const probe = (fill: number, march: number) => ({ schema: "sse.render-probe/1" as const, key: "", backend: "webgl2" as const, method: "readback" as const, scenes_ms: { fill, march, geometry: 1 }, factors: { fill: 1, march: 1, geometry: 1 }, steady: true });
+  assert.equal(stillSide(null), 1024, "not measured yet: the full side");
+  assert.equal(stillSide(probe(0.5, 1.5)), 1024, "a desktop GPU");
+  assert.equal(stillSide(probe(8, 12)), 1024, "a mid phone");
+  assert.equal(stillSide(probe(40, 46)), 512, "a software renderer on a throttled phone");
+  const mid = stillSide(probe(20, 20));
+  assert.ok(mid > 512 && mid < 1024 && mid % 64 === 0, `in between: ${mid}`);
 });

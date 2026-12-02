@@ -1058,6 +1058,8 @@ fn bodies_from_facts(
             },
         });
     let mut out = vec![];
+    // HF6.1: each moon's index in `out` and its host, for the tide budgets.
+    let mut moons: Vec<(usize, Address)> = vec![];
     let system: Address = spec.system.parse().expect("spec system address");
     for (a, r) in facts.iter().filter(|(a, _)| system.contains(a)) {
         if *a == star || r.contains_key("star.effective_temperature") {
@@ -1156,7 +1158,11 @@ fn bodies_from_facts(
             .and_then(as_f64)
             .unwrap_or(0.0)
             .max(0.0);
-        out.push(sse_surface::Body {
+        let measured_core = r
+            .get("interior.core_mass_fraction")
+            .and_then(as_f64)
+            .filter(|x| (0.0..=1.0).contains(x));
+        let mut body = sse_surface::Body {
             address: a.clone(),
             label: r
                 .get("v3.name")
@@ -1166,12 +1172,9 @@ fn bodies_from_facts(
             mass_earth,
             radius_earth: radius / R_EARTH,
             // A measured core share (catalogued or typed) wins; else K3's typed
-            // makeup sets the core and water shares inside; else Earth's.
-            core_mass_fraction: r
-                .get("interior.core_mass_fraction")
-                .and_then(as_f64)
-                .filter(|x| (0.0..=1.0).contains(x))
-                .unwrap_or_else(|| makeup_shares(r).map_or(0.32, |m| m.0)),
+            // makeup sets it, as the metal's share of the whole; else Earth's
+            // share of the rock (an icy moon's ice is taken off below).
+            core_mass_fraction: measured_core.unwrap_or_else(|| core_of_makeup(r).unwrap_or(0.32)),
             water_fraction: makeup_shares(r).map_or(0.0, |m| m.1),
             water_from_density: makeup_shares(r).is_none(),
             // A moon's sunlight is its planet's distance from the star (HV2c).
@@ -1202,7 +1205,13 @@ fn bodies_from_facts(
                 t_surface_k,
                 then: anchor.clone(),
             },
-            tidal_w_m2: None,
+            // A measured heat flow sets the moon's heat (Alex, 26 Nov 2026; melt
+            // design 4.4): Io's and Enceladus's are catalogued. The model's own
+            // figure stays beside it in the tide budget.
+            tidal_w_m2: r
+                .get("interior.heat_flow")
+                .and_then(as_f64)
+                .filter(|x| *x >= 0.0),
             orbit: Some(sse_surface::Orbit {
                 a_au: a_own / AU,
                 e,
@@ -1210,6 +1219,8 @@ fn bodies_from_facts(
             }),
             locked: None,
             tidal_history: vec![],
+            // HF6.1: filled once every world of the system is read (tide_budgets).
+            tide_orbit: None,
             spin_hours: r
                 .get("body.rotation_period")
                 .and_then(as_f64)
@@ -1259,9 +1270,38 @@ fn bodies_from_facts(
                     None
                 }
             },
-        });
+        };
+        // Earth's core share is of rock: a moon whose ice nothing typed is read
+        // off its density carries its core in the rock under the ice, so the
+        // core is that share of the rock alone (an icy moon half ice has half
+        // the core a rocky world of its mass would).
+        if measured_core.is_none() && makeup_shares(r).is_none() {
+            body.core_mass_fraction *= 1.0 - sse_surface::ice_ground::water_share(&body);
+        }
+        if host != star {
+            moons.push((out.len(), host.clone()));
+        }
+        out.push(body);
     }
+    crate::tides::tide_budgets(facts, &mut out, &moons, spec.age_myr, s);
     out
+}
+
+/// A typed makeup's metal as a share of the whole body (the core
+/// [`sse_surface::Body::core_mass_fraction`] carries), None when no makeup
+/// is typed. Earth's 0.32 of the solid part when the solid part has no
+/// metal share at all.
+fn core_of_makeup(r: &BTreeMap<String, Value>) -> Option<f64> {
+    let share = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x >= 0.0);
+    let (cmf_solid, _) = makeup_shares(r)?;
+    let v = |k: &str| share(k).unwrap_or(0.0);
+    let solid = v("makeup.metal") + v("makeup.rock") + v("makeup.carbon");
+    let total = solid + v("makeup.ice") + v("makeup.gas");
+    Some(if total > 0.0 {
+        (cmf_solid * solid / total).min(1.0)
+    } else {
+        cmf_solid
+    })
 }
 
 /// A star's luminosity, W, from its radius (m) and effective temperature
@@ -1764,6 +1804,119 @@ struct TileAt<'a> {
     shift_gyr: f64,
     /// PQ15: each world's mean anomaly in the orbit that makes its year.
     year_ma: &'a BTreeMap<Address, f64>,
+    /// KR5: channels as packed numbers (`packed_tile`).
+    packed: bool,
+}
+
+/// How a `resolved_system` read asks for its tiles.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct TileAsk {
+    /// PQ0: the tiles alone.
+    pub only: bool,
+    /// KR5: channels as packed numbers.
+    pub packed: bool,
+}
+
+/// Standard base64 (RFC 4648, with padding).
+fn base64(b: &[u8]) -> String {
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(b.len().div_ceil(3) * 4);
+    for c in b.chunks(3) {
+        let n = (c[0] as u32) << 16
+            | (*c.get(1).unwrap_or(&0) as u32) << 8
+            | *c.get(2).unwrap_or(&0) as u32;
+        out.push(A[(n >> 18) as usize & 63] as char);
+        out.push(A[(n >> 12) as usize & 63] as char);
+        out.push(if c.len() > 1 {
+            A[(n >> 6) as usize & 63] as char
+        } else {
+            '='
+        });
+        out.push(if c.len() > 2 {
+            A[n as usize & 63] as char
+        } else {
+            '='
+        });
+    }
+    out
+}
+
+/// The channels `packed_tile` packs, with each one's bytes per value and
+/// whether it is signed.
+pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
+    ("elevation_dm", 4, true),
+    ("material", 1, false),
+    ("cover", 1, false),
+    ("slope_ddeg", 2, false),
+    ("surface_age_myr", 4, false),
+    ("albedo", 2, false),
+    ("flow", 1, false),
+    ("wetness", 1, false),
+    ("deposit", 1, false),
+    ("structure", 1, false),
+    ("colour", 4, false),
+    ("maturity", 1, false),
+    ("snow", 1, false),
+];
+
+/// KR5: a tile with its channels as packed numbers (see the `packed` field
+/// of `resolved_system`): the channel arrays leave the JSON and a `packed`
+/// object carries each as base64 of its little-endian values. A channel
+/// the plain tile leaves out (empty) is left out here too.
+pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Value {
+    fn le<T: Copy, const N: usize>(xs: &[T], f: impl Fn(T) -> [u8; N]) -> String {
+        base64(&xs.iter().flat_map(|&x| f(x)).collect::<Vec<u8>>())
+    }
+    let t = &mut tile;
+    let chans: [(&str, String, bool); 13] = [
+        ("elevation_dm", le(&t.elevation_dm, i32::to_le_bytes), false),
+        ("material", base64(&t.material), false),
+        ("cover", base64(&t.cover), false),
+        ("slope_ddeg", le(&t.slope_ddeg, u16::to_le_bytes), false),
+        (
+            "surface_age_myr",
+            le(&t.surface_age_myr, u32::to_le_bytes),
+            false,
+        ),
+        ("albedo", le(&t.albedo, u16::to_le_bytes), false),
+        ("flow", base64(&t.flow), t.flow.is_empty()),
+        ("wetness", base64(&t.wetness), t.wetness.is_empty()),
+        ("deposit", base64(&t.deposit), t.deposit.is_empty()),
+        ("structure", base64(&t.structure), t.structure.is_empty()),
+        (
+            "colour",
+            le(&t.colour, u32::to_le_bytes),
+            t.colour.is_empty(),
+        ),
+        ("maturity", base64(&t.maturity), t.maturity.is_empty()),
+        ("snow", base64(&t.snow), t.snow.is_empty()),
+    ];
+    let mut packed = serde_json::Map::new();
+    for (k, v, empty) in chans {
+        if !empty {
+            packed.insert(k.to_string(), serde_json::Value::String(v));
+        }
+    }
+    for v in [&mut t.material, &mut t.cover, &mut t.flow, &mut t.wetness] {
+        *v = vec![];
+    }
+    for v in [
+        &mut t.deposit,
+        &mut t.structure,
+        &mut t.maturity,
+        &mut t.snow,
+    ] {
+        *v = vec![];
+    }
+    (t.elevation_dm, t.slope_ddeg, t.surface_age_myr) = (vec![], vec![], vec![]);
+    (t.albedo, t.colour) = (vec![], vec![]);
+    let mut v = serde_json::to_value(&tile).expect("plain data");
+    let o = v.as_object_mut().expect("a tile is an object");
+    for (k, _, _) in PACKED_CHANNELS {
+        o.remove(*k);
+    }
+    o.insert("packed".into(), serde_json::Value::Object(packed));
+    v
 }
 
 impl TileAt<'_> {
@@ -1792,6 +1945,7 @@ impl TileAt<'_> {
         )?;
         atlas.set_year_mean_anomaly(self.year_ma.get(&b.address).copied());
         match atlas.tile(key, sse_surface::SurveyState::Surveyed) {
+            Ok(tile) if self.packed => Ok(packed_tile(tile)),
             Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
             Err(r) => Err(format!("{r:?}")),
         }
@@ -1831,7 +1985,7 @@ pub(crate) fn resolved_system(
     system: &Address,
     at_s: Option<i64>,
     tiles: &[TileRequest],
-    tiles_only: bool,
+    ask: TileAsk,
     run: Option<&SystemRun>,
     orbits: &mut OrbitCache,
     env_cache: &mut EnvelopeCache,
@@ -1860,7 +2014,7 @@ pub(crate) fn resolved_system(
     // its siblings' (fresh ice from plumes), its catalogued gases and its
     // distance from the star, all built here exactly as below.
     let envelopes = envelopes_of(env_cache, &s, &bodies);
-    if tiles_only {
+    if ask.only {
         if shift_gyr != 0.0 && source != "formation" {
             if let (Some(sp), Some(then)) = (&spec, measured_myr) {
                 aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
@@ -1882,6 +2036,7 @@ pub(crate) fn resolved_system(
                 envelopes: &envelopes,
                 shift_gyr,
                 year_ma: &year_ma,
+                packed: ask.packed,
             };
             match at.tile(tr, found, orbits) {
                 Ok(tile) => out_tiles.push(tile),
@@ -1988,6 +2143,7 @@ pub(crate) fn resolved_system(
             envelopes: &envelopes,
             shift_gyr,
             year_ma: &year_ma,
+            packed: ask.packed,
         };
         match at.tile(tr, found, orbits) {
             Ok(tile) => out_tiles.push(tile),

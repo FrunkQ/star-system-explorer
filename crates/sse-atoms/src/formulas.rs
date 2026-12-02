@@ -156,6 +156,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/melt.json"),
     ),
     (
+        "tide-orbits",
+        include_str!("../../../packs/base-physics/formulas/tide-orbits.json"),
+    ),
+    (
         "ship",
         include_str!("../../../packs/base-physics/formulas/ship.json"),
     ),

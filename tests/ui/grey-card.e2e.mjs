@@ -1,6 +1,6 @@
 // A grey card in daylight (PQ18): a surface of reflectance 0.18 face-on to the star reads 0.18 before the tone map
-// (STAR_LIGHT / pi of it, three's Lambert: 0.173), plain and textured, and the finish shows it through AgX by default
-// and through PBR Neutral with ?tone=neutral (PQ18 b, held for Alex). Builds tests/ui/grey-card/ with Vite into a
+// (STAR_LIGHT / pi of it, three's Lambert: 0.173), plain and textured, and the finish shows it through PBR Neutral by
+// default (PQ18 b, Alex 2 Dec 2026) and through AgX with ?tone=classic. Builds tests/ui/grey-card/ with Vite into a
 // temporary folder and reads the ball's centre in headless Chromium (WebGL2). Usage: node tests/ui/grey-card.e2e.mjs
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
@@ -34,7 +34,7 @@ try {
     return page.evaluate(() => window.__done);
   };
   const out = await shoot("");
-  const neutralOut = await shoot("?tone=neutral");
+  const classicOut = await shoot("?tone=classic");
   await browser.close();
   if (out.error) throw new Error(out.error);
   const card = 0.1812 * (3 / Math.PI);
@@ -44,13 +44,13 @@ try {
     // An absolute bound: within 0.012 (one 8-bit step near 0.17 is about 0.004). Pi too bright would read 0.55.
     assert.ok(Math.abs(got - card) <= 0.012, `${k}: ${got} is not a grey card's ${card}`);
   }
-  if (neutralOut.error) throw new Error(neutralOut.error);
-  // The default is still AgX (held for Alex's before and after): it lifts the card to about 127.
-  console.log(`finished, classic: centre shows ${out.finished[1]} (AgX gives about 127)`);
-  assert.ok(Math.abs(out.finished[1] - 127) <= 4, `classic: ${out.finished[1]}, not AgX's 127`);
+  if (classicOut.error) throw new Error(classicOut.error);
   const want = toByte(neutral(card));
-  console.log(`finished, ?tone=neutral: centre shows ${neutralOut.finished[1]} (PBR Neutral gives ${want.toFixed(1)})`);
-  assert.ok(Math.abs(neutralOut.finished[1] - want) <= 3, `neutral: ${neutralOut.finished[1]}, not PBR Neutral's ${want.toFixed(1)}`);
+  console.log(`finished, default: centre shows ${out.finished[1]} (PBR Neutral gives ${want.toFixed(1)})`);
+  assert.ok(Math.abs(out.finished[1] - want) <= 3, `default: ${out.finished[1]}, not PBR Neutral's ${want.toFixed(1)}`);
+  // The old look on request: AgX lifts the card to about 127.
+  console.log(`finished, ?tone=classic: centre shows ${classicOut.finished[1]} (AgX gives about 127)`);
+  assert.ok(Math.abs(classicOut.finished[1] - 127) <= 4, `classic: ${classicOut.finished[1]}, not AgX's 127`);
 } finally {
   server.kill();
   rmSync(dir, { recursive: true, force: true });

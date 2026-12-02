@@ -249,9 +249,7 @@ pub struct SnowRules {
     pub freeze_k: f64,
     pub liquid_kg_m3: f64,
     pub year_days: f64,
-    /// Depth of lying snow that hides half the ground, m, and settled
-    /// snow's share of ice by volume.
-    pub cover_depth_m: f64,
+    /// Settled snow's share of its liquid's density.
     pub snow_settled_share: f64,
 }
 
@@ -266,7 +264,6 @@ pub fn snow_rules(cs: &ClimateSettings, cl: &Climate) -> Option<SnowRules> {
         freeze_k: liq.triple_k,
         liquid_kg_m3: liq.condensed_kg_m3,
         year_days: cl.conditions.year_days,
-        cover_depth_m: ws.cover_depth_m,
         snow_settled_share: ws.snow_settled_share,
     })
 }

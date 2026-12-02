@@ -24,3 +24,13 @@ on a star; the 8 px press on a real star wants a thirty-second look on a real sc
 ## Not done
 - Go there for a galaxy (no place to go yet), and a player's half of Y7.
 - A card for a star from the Window's own sky panel still uses its older words (it has its own press).
+
+## Follow-up: the sky waits behind the worlds (2 Dec, from the speed assessment)
+On Alex's PC a first visit's sky reads take about 33 s on the one kernel thread (stars 12.9 s, galaxies 13.3 s, glow
+6.4 s; `sse4/perf-probe/proart-2026-12-02.json`). The system view on the GM's seat now asks the kernel nothing for the
+sky until the worlds in view have their faces (`reading.inView`), and Land waits for its near ground; a place already
+kept shows at once. Seen in headless Chromium on Sol: the first sky ask came at 30.6 s, after every surface and weather
+read of the opening, then the steps as before. A kept web cache (`sse_cosmos::web::Cache` per world) was tried and
+measured: exact, but the galaxy read touches only 454 lattice values and a repeat read was 2.4 s with or without it,
+so it was not landed; the cold cost is building halo cells and growing galaxies, already kept per session, and saving
+the sky (KR3) is the fix for a first visit.

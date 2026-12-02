@@ -43,6 +43,16 @@ let keptSystem = "";
 /** Told when a world's finer tiles are given up (budget or a new system), so its picture goes back to level 0. */
 const dropListeners = new Set<(key: string) => void>();
 
+/**
+ * Forget a world's finer and deep tiles (keyed `${system}|${body}`), so they are read again: its ground has moved on to
+ * another season (ground-season.ts).
+ */
+export function dropFiner(key: string): void {
+  drop(key);
+  deep.delete(key);
+  for (const r of [...refused]) if (r.startsWith(`${key}|`)) refused.delete(r);
+}
+
 /** The finer tiles read so far for a world, in a stable order. */
 export function finerTiles(key: string): SurfaceTile[] {
   const m = kept.get(key);
@@ -179,6 +189,16 @@ export function wantFiner(session: FinerReader, system: string, body: string, le
   pumping ??= Promise.resolve()
     .then(pump)
     .finally(() => (pumping = null));
+}
+
+/**
+ * A world still on screen but drawn too small for finer ground (its note wants level 0, so it is not among the
+ * ground wants): its on-screen ask is dropped. Without this an ask made while it was large (a fly-in) kept reading
+ * its deepest level after it shrank; on Alex's PC Mars at 40 px read 56 level-2 tiles (30 s, 135 MB).
+ */
+export function finerNotWanted(system: string, body: string): void {
+  const key = `${system}|${body}`;
+  if ((jobs.get(key)?.px ?? 0) > 0) jobs.delete(key);
 }
 
 /** The next tiles a job wants: the shallowest level not yet read on the side in view, nearest first; for a warm ask the whole globe. */
