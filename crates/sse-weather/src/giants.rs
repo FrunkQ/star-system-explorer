@@ -398,6 +398,9 @@ pub struct Stirring {
     pub stir_reads: u32,
     /// The picture width the stir horizon is worked out for, pixels round the equator (JB3).
     pub stir_face_px: f64,
+    /// Seconds of screen time an eddy one deformation radius wide takes to turn once at the clock's rolling rate
+    /// (JB6, design 12.4).
+    pub roll_screen_s: f64,
     pub source: String,
 }
 

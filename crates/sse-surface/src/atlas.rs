@@ -640,6 +640,17 @@ impl Atlas {
         self
     }
 
+    /// PQ15: draw the ground at the date where the orbit that makes the
+    /// world's year has this mean anomaly (radians): snow, frost and sea ice
+    /// at that phase of the year. None draws the annual mean.
+    pub fn set_year_mean_anomaly(&mut self, mean_anomaly: Option<f64>) {
+        if let Some(ly) = self.layers.as_mut() {
+            ly.year_phase = mean_anomaly.map(|ma| {
+                sse_climate::ebm::year_phase_at(&ly.climate.world.climate.conditions, ma)
+            });
+        }
+    }
+
     pub fn layers(&self) -> Option<&crate::cover::Layers> {
         self.layers.as_deref()
     }
@@ -1116,6 +1127,7 @@ impl Atlas {
                 tf.tags.push(p.id.clone());
                 let mut p = p.clone();
                 p.cause.clear();
+                tf.plains_cut.push(p.reach_cos(rk));
                 tf.plains.push(p);
             }
         }
@@ -1476,6 +1488,9 @@ struct TileFeatures {
     reach: Vec<f64>,
     shields: Vec<crate::impacts::Shield>,
     plains: Vec<crate::impacts::Plains>,
+    /// Per plain, its `reach_cos` on this world (a dot product below it is
+    /// outside the flood).
+    plains_cut: Vec<f64>,
     tags: Vec<String>,
 }
 
@@ -1510,7 +1525,9 @@ impl TileFeatures {
     fn plains_at(&self, d: [f64; 3], radius_km: f64) -> Option<f64> {
         self.plains
             .iter()
-            .filter(|p| p.covers(d, radius_km))
+            .zip(&self.plains_cut)
+            .filter(|(p, cut)| p.covers_within(d, radius_km, **cut))
+            .map(|(p, _)| p)
             .map(|p| p.formed_myr)
             .fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.max(t))))
     }

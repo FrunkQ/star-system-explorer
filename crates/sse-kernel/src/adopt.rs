@@ -1187,6 +1187,17 @@ fn bodies_from_facts(
             r_process_rel: 1.0,
             age_gyr: spec.age_myr / 1000.0,
             magma_end_myr: 0.0,
+            // Formation's hand-off when the world came through it (HF7.0b);
+            // else the thermal history works it out (HF7.1).
+            mantle_water_kg: r
+                .get("interior.mantle_water")
+                .and_then(as_f64)
+                .filter(|x| *x >= 0.0),
+            // Formation's largest merger (HF7.2), when the world came through it.
+            giant_impact_share: r
+                .get("early.giant_impact_share")
+                .and_then(as_f64)
+                .filter(|x| *x >= 0.0),
             climate: sse_surface::Climate::Fixed {
                 t_surface_k,
                 then: anchor.clone(),
@@ -1222,7 +1233,11 @@ fn bodies_from_facts(
                         "authored".to_string()
                     }
                 }),
-            core_light_fraction: None,
+            // Measured light elements in the core, where the catalogue has them (HF7.2).
+            core_light_fraction: r
+                .get("interior.core_light_fraction")
+                .and_then(as_f64)
+                .filter(|x| (0.0..1.0).contains(x)),
             makeup: {
                 let share = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x >= 0.0);
                 let keys = [
@@ -1410,10 +1425,7 @@ pub(crate) fn worlds_at(
     let present_s = match (at_s, now_s) {
         (None, None) if moved => worlds_at(ch, system, Some(i64::MAX), run, s)?
             .spec
-            .map(|sp| {
-                m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN)
-                    as i64
-            }),
+            .and_then(|sp| season_date(i64::MAX, Some(&sp))),
         _ => None,
     };
     let at_s = at_s.or(now_s).or(present_s).unwrap_or(i64::MAX);
@@ -1494,6 +1506,18 @@ pub(crate) fn worlds_at(
         at_s,
         shift_gyr,
         measured_myr,
+    })
+}
+
+/// PQ15: the date a picture's season is read at: the asked date, else the
+/// system's own present (its birth year plus its age), so ground is drawn
+/// in a season even when no date is asked.
+pub(crate) fn season_date(at_s: i64, spec: Option<&SystemSpec>) -> Option<i64> {
+    if at_s != i64::MAX {
+        return Some(at_s);
+    }
+    spec.map(|sp| {
+        m::round((sp.birth_year as f64 + sp.age_myr * 1.0e6) * sse_core::sheet::YR_JULIAN) as i64
     })
 }
 
@@ -1676,7 +1700,7 @@ fn orbit_atlas<'c>(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
-) -> Result<&'c sse_surface::atlas::Atlas, String> {
+) -> Result<&'c mut sse_surface::atlas::Atlas, String> {
     let key = orbit_cache_key(env, seed, epoch_gyr, opts);
     match cache.iter().position(|(k, _)| *k == key) {
         Some(i) => {
@@ -1691,7 +1715,8 @@ fn orbit_atlas<'c>(
             cache.push((key, a));
         }
     }
-    Ok(&cache[cache.len() - 1].1)
+    let last = cache.len() - 1;
+    Ok(&mut cache[last].1)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1737,6 +1762,8 @@ struct TileAt<'a> {
     bodies: &'a [sse_surface::Body],
     envelopes: &'a [sse_surface::SurfaceEnvelope],
     shift_gyr: f64,
+    /// PQ15: each world's mean anomaly in the orbit that makes its year.
+    year_ma: &'a BTreeMap<Address, f64>,
 }
 
 impl TileAt<'_> {
@@ -1763,10 +1790,30 @@ impl TileAt<'_> {
             (b.age_gyr + self.shift_gyr).max(0.0),
             &opts,
         )?;
+        atlas.set_year_mean_anomaly(self.year_ma.get(&b.address).copied());
         match atlas.tile(key, sse_surface::SurveyState::Surveyed) {
             Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
             Err(r) => Err(format!("{r:?}")),
         }
+    }
+}
+
+/// PQ15: each world's phase of the year at the asked date (or the system's
+/// present), so snow, frost and sea ice are drawn for that season; nothing
+/// when no tile is asked.
+fn year_phases(
+    facts: &Facts,
+    system: &Address,
+    at_s: i64,
+    spec: Option<&SystemSpec>,
+    tiles: &[TileRequest],
+    seed: &Seed,
+) -> BTreeMap<Address, f64> {
+    match season_date(at_s, spec) {
+        Some(t) if !tiles.is_empty() => {
+            crate::orbits::year_mean_anomalies(facts, system, t, Some(seed))
+        }
+        _ => BTreeMap::new(),
     }
 }
 
@@ -1805,6 +1852,7 @@ pub(crate) fn resolved_system(
         shift_gyr,
         measured_myr,
     } = worlds_at(ch, system, at_s, run, &s)?;
+    let season_spec = spec.clone();
     // PQ0: a read for tiles alone answers with the tiles and refusals only.
     // The full answer below also builds every world's facts and surface
     // record (about 7 MB of reply on the sample Sol) before its first tile.
@@ -1818,6 +1866,7 @@ pub(crate) fn resolved_system(
                 aged_at(&mut facts, &bodies, sp, then, shift_gyr, &s);
             }
         }
+        let year_ma = year_phases(&facts, system, at_s, spec.as_ref(), tiles, seed);
         let mut out_tiles = vec![];
         let mut refused = vec![];
         for tr in tiles {
@@ -1832,6 +1881,7 @@ pub(crate) fn resolved_system(
                 bodies: &bodies,
                 envelopes: &envelopes,
                 shift_gyr,
+                year_ma: &year_ma,
             };
             match at.tile(tr, found, orbits) {
                 Ok(tile) => out_tiles.push(tile),
@@ -1922,6 +1972,9 @@ pub(crate) fn resolved_system(
     }
     let mut out_tiles = vec![];
     let mut refused = vec![];
+    // PQ15: each world's phase of the year on the asked date, so snow, frost
+    // and sea ice are drawn for that season.
+    let year_ma = year_phases(&facts, system, at_s, season_spec.as_ref(), tiles, seed);
     for tr in tiles {
         let found = bodies
             .iter()
@@ -1934,6 +1987,7 @@ pub(crate) fn resolved_system(
             bodies: &bodies,
             envelopes: &envelopes,
             shift_gyr,
+            year_ma: &year_ma,
         };
         match at.tile(tr, found, orbits) {
             Ok(tile) => out_tiles.push(tile),

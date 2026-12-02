@@ -1,0 +1,7 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics", "$pack:water-zone"]},
+ {"op": "star_zones", "luminosity_w": 3.828e26, "teff_k": 5772},
+ {"op": "star_zones", "luminosity_w": 7.656e24, "teff_k": 3300},
+ {"op": "star_zones", "luminosity_w": 3.828e23, "teff_k": 12000},
+ {"op": "star_zones", "luminosity_w": 0, "teff_k": 5772}
+]

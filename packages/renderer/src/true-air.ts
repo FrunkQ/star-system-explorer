@@ -805,6 +805,18 @@ export async function readGiantGas(k: FaceReader, system: string, body: string):
  */
 export const STIR_BY_DEFAULT = false;
 
+/**
+ * How a giant's stirred picture is made: off; the quick still traced along the winds (JB4); the folds by eddies acting
+ * in turn (JB6); or the mixed face alone (JB3). A page's address may ask for one (`?stir=folds`, for the side-by-side
+ * of the design's 12.7); otherwise the view's own choice, then the default.
+ */
+export type StirMode = "off" | "trace" | "folds" | "mixed";
+export function stirMode(asked?: boolean): StirMode {
+  const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("stir") : null;
+  if (q === "off" || q === "trace" || q === "folds" || q === "mixed") return q;
+  return (asked ?? STIR_BY_DEFAULT) ? "trace" : "off";
+}
+
 export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
@@ -846,7 +858,8 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const d = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
     return { ...giant, tex: d.tex, said: [...giant.said, ...d.said], ...(d.flow ? { flow: d.flow } : {}) };
   })() : giant;
-  const stir = !!detail && (opts.stir ?? STIR_BY_DEFAULT);
+  const mode = detail ? stirMode(opts.stir) : "off";
+  const stir = mode !== "off";
   // The mixed face (JB3, design SSE4-jet-barriers-design.md 5.4): the old cloud's share of the stirred picture, each
   // band flat in its own mean colour with a sharp edge where a jet holds, storms kept. It needs no GPU, so a stirred
   // giant shows it first on every device, and the stirred still settles in over it.
@@ -864,7 +877,21 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   }
   // The stirred still (WS5): the same face with no winding or curls, carried back along the kernel's winds on a GPU
   // of its own; the view shows the face above until it comes. Only where a page can make a GPU (never in node).
-  if (detail && stir && typeof document !== "undefined") {
+  if (detail && mode === "folds") {
+    // The folds (JB6): the face folded by its eddies acting in turn, on a GPU of its own or on the processor.
+    const width = opts.detail_px;
+    look.stirred = (async () => {
+      const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
+      const { keptFolds, foldFace } = await import("./stirred-folds-runner.ts");
+      const have = keptFolds(key);
+      if (have) return have;
+      const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
+      if (!ct.ok) return null;
+      const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });
+      return foldFace(key, src.tex, ct.data as CarryTable, mixed);
+    })().catch(() => null);
+  }
+  if (detail && mode === "trace" && typeof document !== "undefined") {
     const width = opts.detail_px;
     look.stirred = (async () => {
       const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;

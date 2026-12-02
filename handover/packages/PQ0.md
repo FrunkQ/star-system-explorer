@@ -93,3 +93,32 @@ ahead of the store, for the system view only, and is meant to be absorbed by it:
   400 MB budget for the system in view, released on a system change. On main before this PR they were never released
   (about 290 MB for each world ever chosen).
 - The tiles-only kernel read and the partial recompose in `withFiner` serve the store as they are.
+
+## Follow-up after the proof shoot (2 Dec)
+
+The shoot (one run, Chrome with WebGPU on a laptop iGPU, Quality Auto, main 6c914cb6; files on Alex's PC under
+`sse4-project-files/sse4/handover-screens/PQ0-screens/`, with `timings.md`):
+
+- Moon: sharp rims and shadows on the terminator once read to level 2, but it waited about 20 s in the first-face
+  queue on a fresh load. Callisto: Focussing only during the fly-in; craters show, soft-edged close up. Mercury: never
+  focussed, soft at 1 s and at 10 s. Readout: "Ground sharpened one step, not two: ... 7.4 s on this device."
+- The True note ran to 8,687 characters over the whole picture (every world's lines at once).
+
+Fixed here:
+
+- **First load** (coordinator, measured on Alex's PC by the postcards thread: about 2.5 minutes for all 42 of Sol
+  before the sky read starts). Measured in Node wasm over Sol's first six worlds: surface tiles 63% of the time (a full
+  system resolve and six level-0 tiles each), the `weather` reads 17%, repeated `resolved_system` reads for shape and
+  glint 11%. Now a world drawn 6 px or wider, or the chosen one, has its first face read at once, largest first; the
+  rest (off screen, specks) only when the page has been quiet 4 s with nothing on screen still reading
+  (`finer-tiles.ts` `mayReadAhead`), or when the camera brings them near. The sky's stars and the belt members wait
+  only for the worlds in view. A photograph waits for the worlds it shows (`data-true-in-view`).
+- **A world zoomed in on** (`FOCUS_PX` 300) reads one level deeper than its pixels want, up to level 2, even where the
+  measured depth holds other worlds at level 1 (not on Light, not where ground is kept coarse): zooming in earns the
+  step Mercury lacked.
+- **The True note** says only the chosen world's lines.
+- `scripts/serve.mjs` served 404 for "/" on Windows.
+
+Still open from the shoot: a thin seam arc across the close Moon (`moon-close-crop-seam.png`); at close range the
+terminator sits behind the body card. Making each tile cheaper in the kernel remains the larger lever (a level-0 tile
+costs about 0.9 s in Node wasm).

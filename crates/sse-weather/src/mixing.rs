@@ -87,6 +87,26 @@ pub fn doublings(l: &GiantLayout, a_m: f64, px: f64) -> f64 {
     (m::log2(wide / pixel)).max(0.0)
 }
 
+/// The clock's rolling rate for a giant, campaign days per second of screen time (JB6, design 12.4): the turn time
+/// of an eddy one deformation radius wide, 2π (L_d/2) / u, averaged over the bands, over `stirring.roll_screen_s`.
+pub fn roll_days_per_second(gs: &GiantSettings, c: &Conditions, l: &GiantLayout) -> f64 {
+    let eps = eddy_power(gs, c);
+    let (mut sum, mut n) = (0.0, 0.0);
+    for b in &bands(l) {
+        if let Some([lo, _]) = size_classes(gs, c, b).first() {
+            let u = eddy_speed(c, eps, *lo);
+            if u > 0.0 {
+                sum += 2.0 * m::PI * 0.5 * lo / u;
+                n += 1.0;
+            }
+        }
+    }
+    if n == 0.0 || gs.stirring.roll_screen_s <= 0.0 {
+        return 0.0;
+    }
+    sum / n / DAY_S / gs.stirring.roll_screen_s
+}
+
 /// The stir horizon, s (`sse.weather.stir_horizon`).
 pub fn stir_horizon(strain: f64, renewal: f64, doublings: f64) -> f64 {
     sse_physics::run(

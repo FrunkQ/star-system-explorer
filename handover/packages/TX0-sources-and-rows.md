@@ -28,7 +28,7 @@ Nothing reads them yet: TX1 (radius history), TX2 (faults) and TX4 (thin air) wi
 
 ## Not done, and why
 
-- **Ionisation lifetimes of the metals** (Na, K, Ca, Mg, Li, He, Al, Fe). The tables are in Huebner and Mukherjee 2015 (and PHIDRATES), which Consensus holds no text for; the PHIDRATES site serves only its front page to the cloud; Heays et al. 2017's Table 19 (solar field rates) lies past where its pages cut off. No number was invented. The sheet's three existing lifetimes (`photo_rows.py`, water, CO₂, CO) are still recalled, not read.
+- ~~Ionisation lifetimes~~: added later on 1 Dec 2026, once Alex uploaded Huebner and Mukherjee 2015 (accepted manuscript). Each element row in `scripts/photo_rows.py` (`IONISATION`) now carries `photoionisation.rate_1au_quiet` and `rate_1au_active` from Table 1 (pages 84 and 85) for H, He, Li, C, N, O, Ne, Na, Mg, Al, Si, S, Ar, K, Ca, Mn and Fe. The same tables verified the sheet's three recalled molecule lifetimes (water 8.29e4 s, CO₂ 4.95e5 s, CO 1.34e6 s summed over the quiet-Sun branches), which agree at two figures and are now marked verified.
 - **Sputter yields per mineral.** The papers give them as tables against ion and energy (SDTrimSP, SpuBase), which want the table block that TX4 already waits for. The binding energy is the material property behind them and is on the sheet.
 - **A deep-core expansivity.** Kamiya's number is at 1 bar; deep in a core the pressure makes it several times smaller. The radius history should take it through an equation of state, not a second constant.
 

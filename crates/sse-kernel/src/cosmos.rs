@@ -1752,6 +1752,66 @@ mod tests {
     }
 
     #[test]
+    fn the_sky_as_columns_is_the_same_stars_at_a_tenth_of_the_bytes() {
+        // Y5b: the drawing form (`points`) carries the same stars, in the
+        // same order, with the same magnitudes, as the object form; and the
+        // Sun from 1 au, the white every picture's stars are a share of
+        // (its temperature read off the sheet in force, so the sheet is loaded).
+        let mut k = Kernel::new();
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let sheet = std::fs::read_to_string(root.join("packs/base-reference/pack.json")).unwrap();
+        let r = k.handle_json(&format!(r#"{{"op":"load_stack","packs":[{sheet}]}}"#));
+        assert!(r.contains("stack_loaded"), "{}", &r[..r.len().min(300)]);
+        let r = k.handle_json(r#"{"op":"open_universe","id":"g3","seed":"g3"}"#);
+        assert!(r.contains("universe_opened"), "{r}");
+        let objects = r#"{"op":"sky_from_here","limit_mag":4,"bands":["B","V"],"galaxies":false}"#;
+        let columns = r#"{"op":"sky_from_here","limit_mag":4,"bands":["B","V"],"galaxies":false,"points":true}"#;
+        let a = ask(&mut k, objects);
+        let b = ask(&mut k, columns);
+        assert_eq!(b["type"], "sky", "{b}");
+        let stars = a["sky"]["stars"].as_array().unwrap();
+        let p = &b["sky"]["points"];
+        let n = p["n"].as_u64().unwrap() as usize;
+        assert!(n > 50, "{n}");
+        assert_eq!(n, stars.len());
+        assert!(b["sky"].get("stars").is_none());
+        assert_eq!(p["dir"].as_array().unwrap().len(), 3 * n);
+        for col in [
+            "address",
+            "distance_pc",
+            "light_time_yr",
+            "teff_k",
+            "luminosity_lsun",
+            "double",
+            "pinned",
+        ] {
+            assert_eq!(p[col].as_array().unwrap().len(), n, "{col}");
+        }
+        for (i, s) in stars.iter().enumerate() {
+            assert_eq!(p["address"][i], s["address"]);
+            for (j, band) in ["B", "V"].iter().enumerate() {
+                let m = s["magnitudes"][j]["m_vega"].as_f64().unwrap();
+                let c = p["mag"][*band][i].as_f64().unwrap();
+                assert!((m - c).abs() <= 5e-5, "{band} {m} {c}");
+            }
+            for d in 0..3 {
+                let x = s["dir"][d].as_f64().unwrap();
+                assert!((x - p["dir"][3 * i + d].as_f64().unwrap()).abs() <= 5e-7);
+            }
+        }
+        // The Sun's photosphere as a 5,772 K blackbody from 1 au: V is
+        // -26.76 measured (Willmer 2018); a blackbody lands within 0.15.
+        let v_sun = b["sky"]["sun_mag"]["V"].as_f64().unwrap();
+        assert!((v_sun + 26.76).abs() < 0.15, "{v_sun}");
+        assert!(b["sky"]["sun_mag"]["B"].as_f64().unwrap() > v_sun);
+        // No observer system, no system frame.
+        assert!(b["sky"]["system_frame"].is_null());
+        // About a tenth of the bytes.
+        let (la, lb) = (a.to_string().len(), b.to_string().len());
+        assert!(lb * 4 < la, "{lb} against {la}");
+    }
+
+    #[test]
     fn the_sky_is_the_same_twice_and_a_promoted_star_appears_once() {
         use sse_core::math as m;
         let mut k = open();

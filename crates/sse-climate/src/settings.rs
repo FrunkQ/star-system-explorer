@@ -530,7 +530,24 @@ pub struct WaterSettings {
     pub ddf_ice_mm: f64,
     /// Fu's ω (2.6 matches Budyko's curve, Zhang et al. 2004).
     pub fu_omega: f64,
+    /// PQ15: depth of lying snow or frost that hides half the ground, m
+    /// (Niu and Yang 2007's tanh(d / (2.5 z0 ρ/ρ_new)) at ρ = 250 kg/m³,
+    /// z0 = 0.01 m, ρ_new = 100 kg/m³: half cover at 0.034 m).
+    #[serde(default = "default_cover_depth_m")]
+    pub cover_depth_m: f64,
+    /// PQ15: settled snow's density over its condensate's (250 kg/m³ of
+    /// snow over 1000 of water), used for any condensate's frost.
+    #[serde(default = "default_snow_settled_share")]
+    pub snow_settled_share: f64,
     pub source: String,
+}
+
+fn default_cover_depth_m() -> f64 {
+    0.034
+}
+
+fn default_snow_settled_share() -> f64 {
+    0.25
 }
 
 /// Orbital forcing and ice ages (W9 part 2, `forcing.rs`).

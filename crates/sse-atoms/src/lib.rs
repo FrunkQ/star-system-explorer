@@ -25,11 +25,13 @@ pub mod ledger;
 pub mod light;
 pub mod magnetic;
 pub mod matter;
+pub mod melt;
 pub mod mie;
 pub mod nebula;
 pub mod orbit;
 pub mod oxygen;
 pub mod planet;
+pub mod plasma;
 pub mod reach;
 pub mod redox;
 pub mod remnant;
@@ -62,6 +64,7 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
         .chain(belts::atoms())
         .chain(chem::atoms())
         .chain(water::atoms())
+        .chain(melt::atoms())
         .collect()
 }
 
@@ -668,6 +671,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ring.reach", "a ring's density at an orbit against its peak where it is fed"),
     ("ring.swept_area", "the moons' cross-sections a ring meets, each times the ring's density at its orbit"),
     ("surface.ring_deposit_flux", "ring grains landing on a moon, per square metre each second"),
+    ("surface.air_mass_reach", "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath"),
     ("surface.wet_share", "share of the time ground had liquid water on it, 0 to 1"),
     ("surface.creep_diffusivity", "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)"),
     ("material.creep_diffusivity", "a ground's downslope creep under one process, as a topographic diffusivity (m² s⁻¹)"),
@@ -731,6 +735,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("belts.penetration_energy_mev", "least energy, MeV, an electron needs to cross a shield"),
     ("belts.electron_energy_mev", "kinetic energy of an electron, MeV"),
     ("belts.radiation_yield", "share of a stopping electron's energy given off as X-rays"),
+    // plasma ledger (PL1)
+    ("body.gravitational_parameter", "G times a body's mass"),
+    ("plasma.ion_mass", "mean mass of one ion of a moon's gas once broken up and ionised"),
+    ("plasma.pickup_speed", "speed of a new ion against the gas it came from, once the spinning field sweeps it up"),
+    ("plasma.pickup_energy", "energy one new ion gains when the spinning field sweeps it up"),
+    ("plasma.ionised_share", "share of a moon's gas that becomes plasma rather than leaving as fast neutral atoms"),
+    ("plasma.gas_lifetime", "how long a moon's neutral gas lasts in orbit before it is lost"),
+    ("plasma.corotation_speed", "speed of the spinning field's plasma at its source orbit"),
+    ("plasma.disc_mass", "mass of plasma held in a magnetosphere's spinning disc"),
+    ("plasma.rotation_energy", "energy of rotation of a magnetosphere's plasma disc"),
     ("belts.latitude_share", "share of a belt's equatorial dose left at a magnetic latitude along its field line"),
     ("constant.m_e", "electron mass, read from the master data sheet"),
     ("constant.e", "elementary charge, read from the master data sheet"),
@@ -991,6 +1005,15 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("heat.boundary_layer_temperature_drop", "temperature drop across the mantle's top boundary layer"),
     ("interior.convection_speed", "typical speed of the mantle's flow"),
     ("melt.zone_mean_fraction", "mean molten share across the melting zone"),
+    ("melt.zone_thickness", "thickness of the melting zone: every depth where the rock is partly molten"),
+    ("melt.zone_base_depth", "depth of the melting zone's base below the surface"),
+    ("melt.solidus_square_term", "the solidus's term in pressure squared (K per Pa²)"),
+    ("melt.solidus_slope_term", "the solidus's rise per unit pressure (K per Pa)"),
+    ("melt.solidus_surface_term", "the solidus at no pressure"),
+    ("melt.liquidus_square_term", "the liquidus's term in pressure squared (K per Pa²)"),
+    ("melt.liquidus_slope_term", "the liquidus's rise per unit pressure (K per Pa)"),
+    ("melt.liquidus_surface_term", "the liquidus at no pressure"),
+    ("melt.solidus_rise", "how far melting has raised the solidus of the rock left behind (depletion)"),
     ("melt.zone_volume", "volume of the melting zone under the lid"),
     ("melt.fertile_share", "share of the rock that can still melt (falls as basalt is taken)"),
     ("melt.production_rate", "melt made, volume per second"),
@@ -1014,6 +1037,34 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("early.desiccated", "1 when the world's magma ocean was inside the runaway limit and its steam escaped to space, else 0"),
     ("early.surface_water", "water a young world's magma ocean left in its air and oceans"),
     ("interior.mantle_water", "water held in the mantle's rock"),
+    ("early.giant_impact_share", "the largest share of a world's mass that one merger brought: a giant impact melts the mantle and heats the core"),
+    ("interior.mantle_water_share", "water in the mantle, mass fraction"),
+    ("melt.water_floor", "water content below which rock creeps as dry"),
+    ("melt.water_ref", "water content the reference viscosity is quoted at"),
+    ("melt.water_exponent", "how strongly water speeds creep (the power of the water content)"),
+    ("melt.water_creep_factor", "the rock's viscosity over its viscosity at the reference water"),
+    ("melt.water_lost", "water the melt took from the mantle in a step, mass fraction of the mantle"),
+    ("melt.water_concentration", "water in the melt, mass fraction"),
+    ("melt.freezing_pressure", "pressure where intrusions freeze"),
+    ("atmosphere.surface_pressure_total", "pressure on lava at the surface, air and any sea"),
+    ("melt.water_to_crust", "of the water lost, the part bound in the crust, mass fraction of the mantle"),
+    ("heat.plate_speed", "speed of the plates"),
+    ("melt.ridge_per_circumference", "spreading ridge length over the world's circumference"),
+    ("melt.hydrated_thickness", "depth seawater reaches into the crust"),
+    ("melt.crust_density", "density of the crust"),
+    ("melt.hydrated_water", "water in hydrated crust, mass fraction"),
+    ("melt.regassing_efficiency", "share of a sinking slab's water that survives into the deep mantle"),
+    ("melt.regassing_rate", "ocean water carried into the mantle per second"),
+    ("interior.cmb_pressure", "pressure at the top of the core"),
+    ("melt.liquidus_deep_t0", "the deep rock liquidus fit's temperature"),
+    ("melt.liquidus_deep_p0", "the deep rock liquidus fit's pressure scale"),
+    ("melt.liquidus_deep_c", "the deep rock liquidus fit's exponent"),
+    ("core.thermal_expansion", "the core alloy's thermal expansion"),
+    ("core.density", "the core's mean density"),
+    ("core.heat_capacity", "the core alloy's heat capacity"),
+    ("core.start_temperature", "the core's temperature at its top when the thermal history starts"),
+    ("interior.lower_mantle_temperature", "the mantle adiabat's temperature at the core's top"),
+    ("interior.boundary_stiffness", "the core-mantle boundary layer's viscosity over the upper mantle's"),
     ("melt.water_kept_share", "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)"),
     ("melt.water_solubility_ref", "water's solubility in the melt, mass fraction, at the reference pressure"),
     ("melt.water_solubility_pressure", "the reference steam pressure the solubility is quoted at"),

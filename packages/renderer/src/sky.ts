@@ -9,7 +9,7 @@
 // point of light spreads on a screen) is chosen here, and both are in the
 // fudge register.
 
-import { thermalColour, tempFromBV } from "../../ui-contract/src/index.ts";
+import { SKY_EYE, thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
 import { dirIndex } from "./timelapse.ts";
 
 export type V3 = [number, number, number];
@@ -134,6 +134,38 @@ export function readSky(sky: { band: string; limit_mag: number; stars: RawStar[]
       }
     : null;
   return { band: sky.band, limit_mag: sky.limit_mag, stars, truncated: !!sky.truncated, counts: sky.counts ?? [], glow: g };
+}
+
+/**
+ * A kept sky (the sky store, Y5b) as this file's Sky, cut to the stars that reach `limit_mag` in V, with the glow read
+ * at the same limit. Every view that draws a Sky draws the store's one copy.
+ */
+export function readKeptSky(k: KeptSky, limit_mag: number, glow?: Parameters<typeof readSky>[1]): Sky {
+  const p = k.points;
+  const V = p.mag[SKY_EYE];
+  const stars: RawStar[] = [];
+  for (let i = 0; i < p.n; i++) {
+    const m = V ? V[i]! : 99;
+    if (m > limit_mag) continue;
+    const d = [p.dir[i * 3]!, p.dir[i * 3 + 1]!, p.dir[i * 3 + 2]!];
+    let l = (Math.atan2(d[1]!, d[0]!) * 180) / Math.PI;
+    if (l < 0) l += 360;
+    stars.push({
+      address: p.address[i]!,
+      dir: d,
+      l_deg: l,
+      b_deg: (Math.asin(Math.max(-1, Math.min(1, d[2]!))) * 180) / Math.PI,
+      mag: m,
+      teff_k: p.teff_k[i]!,
+      distance_pc: p.distance_pc[i]!,
+      light_time_yr: p.light_time_yr[i]!,
+      luminosity_lsun: p.luminosity_lsun[i]!,
+      class: 0,
+      double: !!p.double[i],
+      magnitudes: Object.entries(p.mag).map(([band, v]) => ({ band, m_vega: v[i]! })),
+    });
+  }
+  return readSky({ band: SKY_EYE, limit_mag, stars, truncated: k.truncated }, glow);
 }
 
 // ── HEALPix, RING order (Górski et al. 2005, ApJ 622, 759, section 4) ─────────

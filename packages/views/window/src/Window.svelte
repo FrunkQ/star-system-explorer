@@ -8,9 +8,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import SkyBeyond from "./SkyBeyond.svelte";
-  import { drawSky, readSky, systemView, SKY_POINTS_MAX, type Sky } from "../../../renderer/src/index.ts";
+  import { drawSky, readKeptSky, systemView, SKY_POINTS_MAX, type Sky } from "../../../renderer/src/index.ts";
   import { WINDOW_CONTROLS } from "./controls.ts";
-  import { DEFAULT_VIEW, viewOptions, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, type Json, type Seen, type SystemScene, type ViewContext, type WindowView } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, SENSORS, YEAR_S, angleWords, camera, discPx, lightWords, magWords, navFromScene, pointPx, project, towards, unprojectCamera, type Json, type Seen, type SystemScene, type ViewContext, type WindowView } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // HUD (one set of controls, Alex 23 Nov): off draws the lights alone, without the ecliptic or names.
@@ -89,17 +89,20 @@
       const g = ++skyGen;
       skyLoading = true;
       skyError = null;
+      // The stars from the one sky store (Y5b), shared with True, Land and the panel; the glow at the same limit.
       void (async () => {
-        const ask = { limit_mag: lim, band: "V", bands: ["B", "V"] };
-        let st = await ctx.session.skyFromHere({ ...ask, observer: scene.system });
-        if (!st.ok) st = await ctx.session.skyFromHere(ask);
+        let kept: KeptSky;
+        try {
+          kept = await skyStore.until(ctx.session, scene.system, lim);
+        } catch (e) {
+          if (g === skyGen) ((skyLoading = false), (skyError = (e as Error).message));
+          return;
+        }
         if (g !== skyGen) return;
-        if (!st.ok) return void ((skyLoading = false), (skyError = st.message));
-        const xyz = (st.sky as { observer?: { xyz_pc?: [number, number, number] } }).observer?.xyz_pc;
-        const gl = await ctx.session.skyGlow({ ...ask, nside: 16, ...(xyz ? { position_pc: xyz } : {}) });
+        const gl = await ctx.session.skyGlow({ limit_mag: lim, band: "V", bands: ["B", "V"], nside: 16, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}) });
         if (g !== skyGen) return;
         skyLoading = false;
-        const s2 = readSky(st.sky as never, gl.ok ? (gl.glow as never) : null);
+        const s2 = readKeptSky(kept, lim, gl.ok ? (gl.glow as never) : null);
         skyCache.set(key, s2);
         sky = s2;
       })();

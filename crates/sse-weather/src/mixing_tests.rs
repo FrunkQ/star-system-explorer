@@ -193,3 +193,20 @@ fn jb3_the_renderers_reference_is_current() {
         "tests/fixtures/weather/mixing.json is stale: run SSE_BLESS=1 cargo test -p sse-weather jb3_the_renderers_reference_is_current"
     );
 }
+
+#[test]
+fn jb6_the_rolling_rate_is_a_day_or_so_a_second() {
+    let gs = base_settings();
+    let mut out = vec![];
+    for name in ["Jupiter", "Saturn", "Neptune"] {
+        let c = world(name);
+        let l = layout(&gs, &c);
+        let r = roll_days_per_second(&gs, &c, &l);
+        eprintln!("{name}: {r:.3} days a second");
+        out.push(r);
+    }
+    // Absolute: the design's hand sums are half a day to a day and a half a second; within a factor of four.
+    for r in &out {
+        assert!((0.12..=6.0).contains(r), "{r}");
+    }
+}

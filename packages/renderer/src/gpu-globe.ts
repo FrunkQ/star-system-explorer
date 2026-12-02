@@ -9,7 +9,7 @@
 // the star through the air (Kasten and Young 1989 air mass for the sun's
 // transmittance at the ground), adds the atmosphere pass (gpu-air.ts) and
 // tone-maps the result.
-import { ACESFilmicToneMapping, BufferAttribute, BufferGeometry, LineSegments, LinearSRGBColorSpace, Matrix4, Mesh, NoToneMapping, OrthographicCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, ACESFilmicToneMapping, LineSegments, LinearSRGBColorSpace, Matrix4, Mesh, NeutralToneMapping, NoToneMapping, OrthographicCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { acos, attribute, clamp, dot, exp, float, max, normalView, normalize, pow, positionWorld, select, uniform, vec3, vec4, vertexColor } from "three/tsl";
 import { makeAirMaterial, type AirRender } from "./gpu-air.ts";
@@ -18,6 +18,7 @@ import type { AuroraDraw } from "./aurora.ts";
 import { cubeDirection } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
+import { STAR_LIGHT, toneChoice } from "./star-light.ts";
 
 export interface GlobeGpu {
   readonly backend: "webgpu" | "webgl2";
@@ -42,6 +43,7 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
     return null;
   }
   renderer.outputColorSpace = LinearSRGBColorSpace;
+  const tone = toneChoice();
   renderer.setClearColor(0x000000, 0);
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   const scene = new Scene();
@@ -210,9 +212,10 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
       uL.value.set(L[0], L[1], L[2]);
       const isPhysical = relief.lighting === "physical";
       const atm = plan.passes.find((x) => x.pass === "atmosphere")?.params;
-      const sun = num(atm?.sun, 6);
+      const sun = num(atm?.sun, STAR_LIGHT);
       mesh!.material = isPhysical ? physical : material;
-      renderer.toneMapping = isPhysical ? ACESFilmicToneMapping : NoToneMapping;
+      // Switched to PBR Neutral, the same tone map as the system view (finish.ts), so the panel and the map agree (PQ18).
+      renderer.toneMapping = !isPhysical ? NoToneMapping : tone === "neutral" ? NeutralToneMapping : ACESFilmicToneMapping;
       renderer.toneMappingExposure = num(atm?.exposure, 1);
       renderer.outputColorSpace = isPhysical ? SRGBColorSpace : LinearSRGBColorSpace;
       if (air) {

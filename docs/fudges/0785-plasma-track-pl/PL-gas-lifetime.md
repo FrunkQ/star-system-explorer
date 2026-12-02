@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| PL-gas-lifetime | `packs/base-physics/formulas/plasma.json` `sse.plasma.gas_lifetime` | How long a moon's neutral gas lasts is read against pickup energy between two anchors (5.0e6 s, 58 days, at 60 eV; 5.6e4 s, 0.65 days, at 370 eV), log-log, held flat outside | Neutral mass over supply: 1 Mt over 200 kg/s at Saturn, 70 kt over 1250 kg/s at Jupiter (Bagenal and Delamere 2011) | Loss by electron impact, charge exchange and photo-ionisation from the disc's density and temperature | Open |

@@ -59,11 +59,14 @@ fn the_physics_hash_is_the_same_on_every_load() {
 /// ER2: a fresh kernel with `packs`, a universe and one adopted system; the
 /// field read of that system, and the adopt answer.
 fn field_read_with(packs: &[&str]) -> (serde_json::Value, serde_json::Value) {
+    field_read_of(packs.iter().map(|p| pack(p)).collect())
+}
+
+fn field_read_of(packs: Vec<serde_json::Value>) -> (serde_json::Value, serde_json::Value) {
     let mut k = crate::Kernel::new();
     let mut send = |v: serde_json::Value| -> serde_json::Value {
         serde_json::from_str(&k.handle_json(&v.to_string())).unwrap()
     };
-    let packs: Vec<serde_json::Value> = packs.iter().map(|p| pack(p)).collect();
     let r = send(serde_json::json!({"op": "load_stack", "packs": packs}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}));
@@ -86,10 +89,19 @@ fn a_block_edit_in_a_pack_reaches_the_ops_behind_it() {
     let (base, base_adopt) = field_read_with(&WITH_PHYSICS);
     let mut edited = WITH_PHYSICS.to_vec();
     edited.push("tests/fixtures/packs/block-edit-wind-and-heat.json");
-    let (fast, fast_adopt) = field_read_with(&edited);
+    let (_, fast_adopt) = field_read_with(&edited);
     // The field read stands on the stellar wind block: doubling the wind's
     // speed quadruples its pressure, and a field-held bubble's nose shrinks
     // as the pressure to the minus one sixth, 2^(-1/3) (Chapman and Ferraro).
+    // Read with the wind edit alone: the heat edit changes a rocky world's
+    // thermal history and so its dynamo's moment, which moves the nose too.
+    let mut wind_only = pack("tests/fixtures/packs/block-edit-wind-and-heat.json");
+    let blocks = wind_only["provides"]["blocks"].as_array_mut().unwrap();
+    blocks.retain(|b| b["id"] == "sse.light.stellar_wind");
+    assert_eq!(blocks.len(), 1);
+    let mut packs: Vec<serde_json::Value> = WITH_PHYSICS.iter().map(|p| pack(p)).collect();
+    packs.push(wind_only);
+    let (fast, _) = field_read_of(packs);
     let (b, f) = (
         base["bodies"].as_array().unwrap(),
         fast["bodies"].as_array().unwrap(),
