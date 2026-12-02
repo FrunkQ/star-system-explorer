@@ -9,7 +9,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { Globe, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, loadAurora, mountGlobe, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
+  import { LIBRARY, loadAurora, mountGlobe, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
@@ -103,7 +103,7 @@
   $effect(() => {
     const h = host;
     if (!h || !has) return;
-    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: 0.5, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null), aurora: untrack(() => aurora) }, () => {});
+    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: TRUE_RELIEF, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null), aurora: untrack(() => aurora) }, () => {});
     r.setGlobe(untrack(() => globe));
     const d0 = untrack(() => decks);
     if (d0) r.setFace({ tex: d0.tex, ...(d0.flow ? { flow: d0.flow } : {}) });

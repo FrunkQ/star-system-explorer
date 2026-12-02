@@ -23,7 +23,7 @@
   import { BODY_CONTROLS, GLOBE_LAT } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
-  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import Cutaway from "../../cutaway/src/Cutaway.svelte";
   import StarDisc from "./StarDisc.svelte";
@@ -260,7 +260,8 @@
     library: LIBRARY,
     recipe: draft?.ok ? draft.doc.id : (ovRecipe ?? styleRecipe),
     tier: (ovTier ?? String(params.tier ?? "auto")) as GlobeRunOptions["tier"],
-    knobs: { relief: Number(params.relief ?? 0.5), detail: Number(params.detail ?? 0.5) },
+    // One relief rule (WP4): True draws true slopes unless the person turns relief up; the survey styles keep their raised default.
+    knobs: { relief: Number(params.relief ?? ((ovRecipe ?? styleRecipe) === "true-colour" ? TRUE_RELIEF : 0.5)), detail: Number(params.detail ?? 0.5) },
     budget_ms: Number(params.budget_ms ?? 33.3),
     governor: params.governor !== false,
     spin: ovSpin ?? params.spin === true,

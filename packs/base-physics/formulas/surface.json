@@ -1340,6 +1340,89 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.air_mass_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_speed_10m",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "air_mass_reach",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "air_mass_time",
+     "letter": "tau",
+     "default": 216000.0,
+     "range": [
+      21600.0,
+      1728000.0
+     ],
+     "description": "time air near the ground takes to take on the temperature of new ground beneath it, s: 2.5 days. Cold continental air crossing a warmer sea is most transformed within 2 to 3 days of meeting it (Kanno et al. 2026, 39 Januaries of trajectories over the northwest Pacific). A model value read off Earth's air"
+    }
+   ],
+   "references": [
+    "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
+    "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
+   ],
+   "shown": "L = |u| τ",
+   "equation": {
+    "name": "How far the wind carries air before the ground below remakes it",
+    "formula": "L = abs(u) * tau",
+    "inputs": {
+     "u": {
+      "kind": "weather.wind_speed_10m",
+      "unit": "m/s",
+      "name": "prevailing wind near the ground"
+     },
+     "tau": {
+      "kind": "model.air_mass_time",
+      "unit": "s",
+      "name": "time the ground takes to remake the air"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "surface.air_mass_reach",
+      "unit": "m",
+      "name": "distance downwind over which air takes on the ground's temperature"
+     }
+    },
+    "source": {
+     "text": "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852",
+     "doi": "10.1175/JCLI-D-13-00021.1",
+     "where": "a place's temperature mixes its land and ocean end members by how long its air has been over each"
+    },
+    "explain": {
+     "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. That is why west coasts in the westerlies are mild and east coasts are bitter.",
+     "science": "Air carried by the band's prevailing wind relaxes to the ground beneath with one e-folding time; the share of a place's air that has come over land weights the climate's land and sea temperatures there. One time for every world."
+    },
+    "examples": [
+     {
+      "u": 10.0,
+      "tau": 216000.0,
+      "L": 2160000.0
+     },
+     {
+      "u": -5.0,
+      "tau": 216000.0,
+      "L": 1080000.0
+     },
+     {
+      "u": 0.0,
+      "tau": 216000.0,
+      "L": 0.0
+     }
+    ]
+   }
   }
  ]
 }

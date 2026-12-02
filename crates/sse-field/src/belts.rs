@@ -432,3 +432,93 @@ pub(crate) fn belts_of(
         orbits,
     })
 }
+
+/// PL0 (plasma design section 7): the belt's electron energy falling on a
+/// moon at one orbit, by energy band. Measurement only, nothing reads it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EnergyBand {
+    pub from_kev: f64,
+    pub to_kev: f64,
+    /// Energy arriving, keV per cm² per second, averaged over the globe.
+    pub incident_kev_cm2_s: f64,
+    /// The part of it left in the top `column_kg_m2` of the ground.
+    pub in_layer_kev_cm2_s: f64,
+}
+
+/// Electron energy onto a sphere at `distance_m` inside `belts`, globally
+/// averaged (a quarter of the omnidirectional energy flux), split at
+/// `edges_kev`, with the share stopped in the top `column_kg_m2` (Katz and
+/// Penfold range, continuous slowing down).
+pub fn energy_bands(
+    belts: &Belts,
+    bs: &BeltSettings,
+    distance_m: f64,
+    edges_kev: &[f64],
+    column_kg_m2: f64,
+) -> Vec<EnergyBand> {
+    let shape = Shape {
+        index: bs.index,
+        break_kev: belts.break_kev,
+        break_index: belts.break_index,
+        anisotropy: bs.anisotropy,
+    };
+    let inside = distance_m > belts.inner_m && distance_m < belts.outer_m;
+    // The belt's flux above 1 MeV at this orbit, as the read gives it.
+    let c = if inside {
+        belts
+            .orbits
+            .iter()
+            .find(|o| (o.distance_m - distance_m).abs() < 1.0)
+            .map(|o| o.flux_above_1mev_cm2_s)
+            .unwrap_or(0.0)
+    } else {
+        0.0
+    };
+    let omni = {
+        let n = 180;
+        let mut s = 0.0;
+        for i in 0..n {
+            let a = (i as f64 + 0.5) / n as f64 * m::PI;
+            s += m::pow(m::sin(a), 2.0 * bs.anisotropy) * m::sin(a);
+        }
+        2.0 * m::PI * s * m::PI / n as f64
+    };
+    let log_int = |lo: f64, hi: f64, f: &dyn Fn(f64) -> f64| {
+        let n = 400;
+        let ln = m::ln(hi / lo);
+        let mut s = 0.0;
+        for i in 0..n {
+            let e = lo * m::exp(ln * (i as f64 + 0.5) / n as f64);
+            s += f(e) * e * ln / n as f64;
+        }
+        s
+    };
+    // `flux_above_1mev` is c times this; recover c.
+    let unit_above = omni * log_int(1e3, 1e5, &|e| shape.at(e));
+    let c = if unit_above > 0.0 {
+        c / unit_above
+    } else {
+        0.0
+    };
+    let deposit = |e_kev: f64| {
+        let e = e_kev / 1e3;
+        let r = bl::electron_range(e);
+        if r <= column_kg_m2 {
+            e_kev
+        } else {
+            e_kev - 1e3 * bl::penetration_energy(r - column_kg_m2)
+        }
+    };
+    edges_kev
+        .windows(2)
+        .map(|w| {
+            let per = |e: f64| c * omni * shape.at(e) / 4.0;
+            EnergyBand {
+                from_kev: w[0],
+                to_kev: w[1],
+                incident_kev_cm2_s: log_int(w[0], w[1], &|e| per(e) * e),
+                in_layer_kev_cm2_s: log_int(w[0], w[1], &|e| per(e) * deposit(e)),
+            }
+        })
+        .collect()
+}
