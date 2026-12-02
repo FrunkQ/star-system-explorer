@@ -92,10 +92,12 @@ pub fn takes(b: &Member, s: &Settings) -> Vec<Take> {
     let round = crate::round_km(&b.makeup, s);
     if b.structure.kind != "relaxed" && b.diameter_km > round {
         let p = 2.0 / 3.0 * m::PI * G * rho * rho * r * r;
+        // What it holds against its own weight over geological time (the
+        // same strength that sets the round size).
         let holds = if icy {
-            st.ice_compressive_pa
+            st.ice_yield_pa
         } else {
-            st.rock_compressive_pa
+            st.rock_yield_pa
         };
         out.push(Take {
             about: "shape".into(),
