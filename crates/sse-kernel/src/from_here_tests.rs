@@ -83,8 +83,8 @@ fn the_named_levels_come_from_the_column() {
     let d = jupiter();
     let named = d["named"].as_array().unwrap();
     let find = |id: &str| named.iter().find(|n| n["id"] == id).cloned();
-    // The shirt-sleeve level: where the air passes 20 °C (FH design: near 5 to 7 bar on Jupiter).
-    let s = find("shirt-sleeve").expect("a shirt-sleeve level");
+    // The 20 °C level: where the air passes 20 °C (FH design: near 5 to 7 bar on Jupiter).
+    let s = find("warm-20c").expect("a 20 °C level");
     assert!((4.0..10.0).contains(&f(&s["p_bar"])), "{s}");
     // Every deck the weather draws there has a top and a base on the line, the top above the base.
     let decks: Vec<&Value> = d["decks"]

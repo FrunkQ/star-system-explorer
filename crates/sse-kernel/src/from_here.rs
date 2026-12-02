@@ -13,7 +13,7 @@
 //!   particles, solved by wavelength with `sse_light::descent`: the star's
 //!   beam, the scattered light coming down, the light coming up from below,
 //!   and the glow of the gas and clouds by their own heat (Kirchhoff).
-//! - **Named levels and limits (FH3).** Deck tops and bases, the shirt-sleeve
+//! - **Named levels and limits (FH3).** Deck tops and bases, the 20 °C
 //!   level, last light, first glow, where measured data ends and where
 //!   checked physics ends, each with the result that put it there.
 //!
@@ -36,8 +36,10 @@ const BAR_PA: f64 = 1.0e5;
 const TOP_BAR: f64 = 1.0e-3;
 /// Layers a tenfold change of pressure is cut into.
 const PER_DECADE: f64 = 12.0;
-/// The shirt-sleeve level: where the air passes about 20 °C (FH design 6).
-const SHIRT_SLEEVE_C: f64 = 20.0;
+/// A level named by what it is, not by who could stand in it: where the air
+/// passes 20 °C, the warmth of Earth's surface (FH design 6; comfort is a
+/// species' own data, never the norm).
+const WARM_C: f64 = 20.0;
 /// The colour channels' centre wavelengths (red, green, blue), nm, as the
 /// colour sum's: per-metre optics are read there.
 const CHANNEL_NM: [f64; 3] = [650.0, 550.0, 460.0];
@@ -599,7 +601,7 @@ pub(crate) fn read(
             ),
         );
     }
-    let warm = sse_core::sheet::T0C + SHIRT_SLEEVE_C;
+    let warm = sse_core::sheet::T0C + WARM_C;
     if prof.t_at(TOP_BAR) < warm && prof.t_at(bottom) >= warm {
         // Where the air passes it, by halving in log pressure.
         let (mut lo, mut hi) = (TOP_BAR, bottom);
@@ -613,12 +615,12 @@ pub(crate) fn read(
         }
         let pb = m::sqrt(lo * hi);
         named.push(Named {
-            id: "shirt-sleeve".into(),
-            label: "Shirt-sleeve level".into(),
+            id: "warm-20c".into(),
+            label: format!("Air at {WARM_C:.0} °C"),
             p_bar: pb,
             z_m: z_between(pb),
             why: format!(
-                "The air passes about {SHIRT_SLEEVE_C:.0} °C here: warm enough to stand in, at {pb:.1} bar"
+                "The air passes {WARM_C:.0} °C here, the warmth of Earth's surface, at {pb:.1} bar"
             ),
         });
     }
