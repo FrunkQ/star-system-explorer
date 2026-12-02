@@ -1,10 +1,11 @@
 <!--
   A world's drawn pictures for the body card (Alex, 24 Nov: "same as a ship"): its surface as a flat map (2D) or a
-  turnable globe (3D), both from the same level-0 tiles the Body view draws (surface.ts), in true colour. The surface
-  takes about a second to build, so a click on a world never builds it on the click itself ("no heavy work for a
-  click"): a world already built shows at once, and any other builds itself once it has stayed chosen DWELL_MS
-  ("always a picture, no click to get it"; the same wait as the system view's finer tiles), or at once on a tap. The
-  globe wears the world's aurora as the Body screen's does (aurora.ts `loadAurora`). A star shows its disc (StarDisc).
+  turnable globe (3D), both from the same level-0 tiles the Body view draws (surface.ts), in true colour. Worlds'
+  pictures are built in the background, most used first (warm-worlds.ts), so a chosen world usually shows at once.
+  One not drawn yet is drawn straight away with no press (Alex, 2 Dec: "We dont want the click to make image - it
+  should be there... automagically"): its space shows a grey disc and how far the drawing has got until the globe
+  swaps in. The globe wears the world's aurora as the Body screen's does (aurora.ts `loadAurora`). A star shows its
+  disc (StarDisc).
 -->
 <script lang="ts">
   import { untrack } from "svelte";
@@ -20,8 +21,27 @@
   let busy = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
-  /** How long a world stays chosen before its surface builds by itself, ms. */
-  const DWELL_MS = 1200;
+  /**
+   * How long a world stays chosen before its picture is drawn, ms: just long enough that stepping through worlds with
+   * the keys does not queue a drawing for each one passed (a drawing once queued finishes and is kept).
+   */
+  const SETTLE_MS = 250;
+  /** How far the drawing has got, for the grey disc's bar: the session's own stage of the ground read. */
+  let stage = $state<"waiting" | "half" | "colour" | null>(null);
+  $effect(() => {
+    if (!busy || got) return void (stage = null);
+    const a = address;
+    const sys = scene.system;
+    const look = () => {
+      const s = ctx.session.groundStage?.(sys, a);
+      stage = s ?? (stage ? "colour" : null);
+    };
+    untrack(look);
+    const t = setInterval(look, 150);
+    return () => clearInterval(t);
+  });
+  const STAGE_WORDS = { waiting: "Waiting its turn", half: "Ground half built", colour: "Colouring the ground" } as const;
+  const STAGE_SHARE = { waiting: 0.12, half: 0.55, colour: 0.9 } as const;
   $effect(() => {
     void address;
     const kept = surfaceKept(ctx, scene.system, address) ?? null;
@@ -35,7 +55,7 @@
     if (kept || untrack(() => kind === "star" || show === "disc" || show === "x-ray")) return;
     const t = setTimeout(() => {
       if (g === gen && !got && !busy) void build();
-    }, DWELL_MS);
+    }, SETTLE_MS);
     return () => clearTimeout(t);
   });
   async function build() {
@@ -167,9 +187,12 @@
   {:else if failed}
     <p class="note">No surface to draw: {failed}</p>
   {:else if !got}
-    <button type="button" class="draw" class:round={show !== "map"} style:width="{show === 'map' ? size * 1.5 : size}px" style:height="{show === 'map' ? size * 0.75 : size}px" disabled={busy} onclick={build} data-draw-surface>
-      {busy ? `Building the surface of ${label}…` : `Draw ${label}'s surface`}<span class="muted">{busy ? "" : "about a second"}</span>
-    </button>
+    <!-- Not drawn yet: the grey disc stands in its place while the drawing runs, with how far it has got. -->
+    <div class="drawing" class:round={show !== "map"} style:width="{show === 'map' ? size * 1.5 : size}px" style:height="{show === 'map' ? size * 0.75 : size}px" role="status" aria-live="polite" data-drawing={stage ?? "starting"}>
+      <span>Drawing {label}</span>
+      <span class="muted">{stage ? STAGE_WORDS[stage] : "Starting"}</span>
+      <span class="bar" aria-hidden="true"><span style:width="{Math.round((stage ? STAGE_SHARE[stage] : 0.04) * 100)}%"></span></span>
+    </div>
   {:else if !has}
     <p class="note" data-no-surface>No surface for {label} yet: only the GM's own pictures.</p>
   {:else if show === "map"}
@@ -199,9 +222,11 @@
   .map { max-width: 100%; height: auto !important; aspect-ratio: 2 / 1; image-rendering: auto; border: 1px solid var(--sse-rule); }
   .globe { max-width: 100%; touch-action: none; cursor: grab; }
   .globe :global(canvas) { display: block; max-width: 100%; }
-  .draw { font: inherit; font-size: 13px; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--sse-rule); background: transparent; color: var(--sse-ink); cursor: pointer; }
-  .draw.round { border-radius: 50%; }
-  .draw[data-draw-surface]:disabled { cursor: progress; }
+  .drawing { font-size: 13px; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--sse-ink-muted) 38%, transparent), color-mix(in srgb, var(--sse-ink-muted) 14%, transparent) 70%); color: var(--sse-ink); cursor: progress; }
+  .drawing.round { border-radius: 50%; }
+  .bar { display: block; width: 50%; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--sse-ink-muted) 30%, transparent); overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--sse-ink); transition: width 0.4s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
   .muted, .note { color: var(--sse-ink-muted); font-size: 12px; }
   .note { margin: 0; }
 </style>

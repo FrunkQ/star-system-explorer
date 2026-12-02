@@ -47,6 +47,7 @@
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
   import { dropFiner } from "../../body/src/finer-tiles.ts";
+  import { warmOrder, worldUses } from "../../body/src/warm-worlds.ts";
   import { campaignAt, seasonal, seasonKey, yearOf } from "../../body/src/ground-season.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
@@ -518,7 +519,10 @@
     // True on a Radeon 890M, 0.27 s on Chart, while the hidden base system's faces were read).
     if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held) return void (reading = null);
     const worlds = scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt");
-    const order = [...worlds.filter((s) => s.address === sel), ...worlds.filter((s) => s.address !== sel)];
+    // The chosen world first, then the most chosen, then planets nearest the star (views/body warm-worlds.ts): the
+    // same order the background pictures use, so worlds off screen come in most used first.
+    const ordered = warmOrder(scene.subjects, sys, sel, worldUses());
+    const order = [...ordered.filter((s) => worlds.includes(s)), ...worlds.filter((s) => !ordered.includes(s))];
     keepSystem(sys);
     // The reader runs untracked: worlds already kept are put in `surfaces` without waiting, so a tracked read of
     // `surfaces` here would make the effect depend on what it writes and run again without end (the tab froze on
