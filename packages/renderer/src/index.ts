@@ -30,7 +30,7 @@ export type { RecipeDoc, RecipePass, PassSpec, PassCost, Knob, DegradeStep, Plan
 export { Governor, badge } from "./governor.ts";
 export type { Badge, GovernorOptions, GovernorMove } from "./governor.ts";
 export { LIBRARY } from "./passes.ts";
-export { mountGlobe, airRender, deviceReadout, measureAgain, passShares, quality, setQuality } from "./runtime.ts";
+export { mountGlobe, airRender, deviceReadout, measureAgain, passShares, quality, setQuality, TRUE_RELIEF } from "./runtime.ts";
 // VP4 part 2b, VP5: one quality controller per True view (placement, governor, heat, sharpen at rest).
 export { TrueRun, type TrueSettings, type TrueStatus } from "./true-run.ts";
 export { REST_FRAMES, RestClock, restJitter, type RestState } from "./still.ts";

@@ -76,13 +76,13 @@ pub(crate) fn surveyed<'c>(
         w.opts,
         w.settings,
     );
+    let year_ma = w.year_mean_anomaly;
     let key = serde_json::to_string(&(&seed, &body, epoch_gyr, quick, &opts)).expect("plain data");
     let moons = opts.moons.clone();
-    let sv = match cache.iter().position(|(k, _)| *k == key) {
+    match cache.iter().position(|(k, _)| *k == key) {
         Some(i) => {
             let hit = cache.remove(i);
             cache.push(hit);
-            &cache[cache.len() - 1].1
         }
         None => {
             let sv = survey_world(&s, &body, &seed, epoch_gyr, &opts)
@@ -91,9 +91,12 @@ pub(crate) fn surveyed<'c>(
                 cache.remove(0);
             }
             cache.push((key, sv));
-            &cache[cache.len() - 1].1
         }
     };
+    let last = cache.len() - 1;
+    // PQ15: the season is the date's, not the cache's.
+    cache[last].1.atlas.set_year_mean_anomaly(year_ma);
+    let sv = &cache[last].1;
     Ok((source, body, at_s, sv, moons))
 }
 
@@ -110,6 +113,9 @@ pub(crate) struct Resolved {
     /// SF1: the orbit track over the window that ends at the epoch (the
     /// survey's own track starts there), for dating past ice ages.
     pub track_before: Option<sse_climate::forcing::OrbitTrack>,
+    /// PQ15: the mean anomaly of the orbit that makes the world's year on
+    /// the date read, radians (none without a date).
+    pub year_mean_anomaly: Option<f64>,
 }
 
 pub(crate) fn resolve(
@@ -129,6 +135,7 @@ pub(crate) fn resolve(
         s.atlas.tile_samples = 32;
     }
     let mut track_before = None;
+    let mut year_mean_anomaly = None;
     let (source, body, seed, epoch_gyr, at_s): (String, Body, Seed, f64, Option<i64>) = match from {
         From::Fixture(name) => {
             let all = sse_surface::scenario::fixtures();
@@ -207,6 +214,12 @@ pub(crate) fn resolve(
                 -s.climate.forcing.window_yr,
             )
             .0;
+            if let Some(t) = crate::adopt::season_date(w.at_s, w.spec.as_ref()) {
+                year_mean_anomaly =
+                    crate::orbits::year_mean_anomalies(&w.facts, system, t, Some(seed))
+                        .get(&b.address)
+                        .copied();
+            }
             (
                 w.source.to_string(),
                 b,
@@ -225,6 +238,7 @@ pub(crate) fn resolve(
         opts,
         settings: s,
         track_before,
+        year_mean_anomaly,
     })
 }
 

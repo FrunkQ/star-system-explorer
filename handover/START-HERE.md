@@ -43,6 +43,15 @@ leave the browser.
 - **Fewer, larger PRs** (Alex, 1 Dec 21:16 UTC: "less PRs and they are slow"): each CI run takes one to two hours, so
   batch related work into one PR rather than many small ones, and let documents-only changes ride with the work they
   describe where possible.
+- **Documents are never their own PR** (Alex, 2 Dec 00:24 UTC: "documents being PRs - nah - just bundle them with the
+  first associated code - less PRs - less hassle"): a design, scope note or status write-up rides in the first PR
+  that carries code for it. A design with no code yet waits on its branch or in project files until then.
+- **No V4 backward compatibility** (Alex, 2 Dec 00:13 UTC: "v3 is our only backward compatibility issue and that will
+  just be an importer... there is no v4 backward compat"): no migration code or shims to keep older V4 universes,
+  campaigns or pack versions loading. The V3 importer is the only compatibility work.
+- **The kernel stays under 25 MiB** (2 Dec): Cloudflare serves no single file over 25 MiB, and a bigger kernel builds
+  green but never deploys (27 Nov to 2 Dec). `scripts/check-kernel-size.sh` runs in every kernel build: it warns from
+  23 MiB and fails above 25 MiB. Large data belongs in fetched pack files, not compiled into the kernel.
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
   with, or in its own new file or module where the crate allows. On 1 Dec four green PRs fell into conflict because each
   added its test at the very end of `crates/sse-kernel/src/sol_tests.rs`.
@@ -159,6 +168,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/shrinking-worlds-and-thin-air.md` | "Design Mercury's scarps and exosphere generally" (Fable, design only, 1 Dec 2026) | TX: a world's size change breaking its shell (scarps, rifts), surface-made thin air per gas (exospheres on to rock-vapour air), small magnetic bubbles under strong wind; accepted 1 Dec 2026, nothing built |
 | `status/air-ages.md` | "Design air that ages" (Fable, design only, 1 Dec 2026) | AG: each world's air as an amount per gas with dated sources and losses, marched on the heat history's grid, so the air at any date follows from the world's physics; parity audit package P6. PROPOSED, not accepted (design: `design/SSE4-air-that-ages-design.md`, questions in its section 15) |
 | `status/world-histories.md` | "Design hand-authored planet histories" (Fable, design only, 1 Dec 2026) | WH: writing a world's history by hand. A goal (a profile or a class, by a date, by someone), the gap per reading, a pack catalogue of tricks that are dated events, a fixed-rule planner that offers up to three routes and writes one as authored events, "never unless it formed differently" with ways out, and a class map. **Proposed, not accepted; nothing built.** Design `design/SSE4-world-histories-design.md` |
+| `status/system-edit.md` | "Build the system edit screen" (Opus, 2 Dec 2026) | WH build side: the system edit screen (strip with the star's lines, compact key, New world, star page on an HR diagram, constructs placeholder) and kernel `star_zones` |
 | `status/light-door.md` | "Build one shared light door" (opened 29 Nov 2026) | LD: one door for light at a place, per band, with slots for what is in the way and what is added; the standing rule "no new code works out starlight for itself" on a shrink-only ledger (`packages/LD-light-sites.txt`) |
 | `status/lenses.md` | "Unify the lens system" (Fable, design only, 29 Nov 2026) | LN: one lens (light, colours, exposure) as one record, list and control for every view; players' sensors as a filter; a photograph as the current view drawn again. ACCEPTED by Alex 30 Nov 2026 (design: `design/SSE4-one-lens-design.md`); builder thread "Build the one lens system" |
 | `status/free-camera.md` | "Design the free camera for Explore" (Fable, design only, 30 Nov 2026); FC1 builder "Build one-press framing and navigation" | FC: one camera record for every view, Orbit, Look around and Fly, a lens separate from distance, the framing ladder, camera actions on the object menu, the picker in a tidied place line. ACCEPTED by Alex 30 Nov 2026. Design `design/SSE4-free-camera-design.md` |

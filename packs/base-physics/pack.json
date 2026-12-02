@@ -2574,6 +2574,20 @@
         "range": null
       },
       {
+        "description": "G times a body's mass",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.gravitational_parameter",
+        "range": null
+      },
+      {
         "description": "Hill sphere radius at periapsis",
         "dim": [
           1,
@@ -8584,6 +8598,118 @@
         ]
       },
       {
+        "description": "speed of the spinning field's plasma at its source orbit",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.corotation_speed",
+        "range": null
+      },
+      {
+        "description": "mass of plasma held in a magnetosphere's spinning disc",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.disc_mass",
+        "range": null
+      },
+      {
+        "description": "how long a moon's neutral gas lasts in orbit before it is lost",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.gas_lifetime",
+        "range": null
+      },
+      {
+        "description": "mean mass of one ion of a moon's gas once broken up and ionised",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ion_mass",
+        "range": null
+      },
+      {
+        "description": "share of a moon's gas that becomes plasma rather than leaving as fast neutral atoms",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ionised_share",
+        "range": null
+      },
+      {
+        "description": "energy one new ion gains when the spinning field sweeps it up",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.pickup_energy",
+        "range": null
+      },
+      {
+        "description": "speed of a new ion against the gas it came from, once the spinning field sweeps it up",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.pickup_speed",
+        "range": null
+      },
+      {
+        "description": "energy of rotation of a magnetosphere's plasma disc",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.rotation_energy",
+        "range": null
+      },
+      {
         "description": "ice grains a world's plumes throw off faster than escape each second, feeding a ring",
         "dim": [
           0,
@@ -10841,6 +10967,20 @@
           0
         ],
         "id": "star.xray_luminosity",
+        "range": null
+      },
+      {
+        "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_mass_reach",
         "range": null
       },
       {
