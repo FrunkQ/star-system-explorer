@@ -8598,6 +8598,48 @@
         ]
       },
       {
+        "description": "target area for a fast ion to take an electron from a neutral atom",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.charge_exchange_cross_section",
+        "range": null
+      },
+      {
+        "description": "mass density of a magnetosphere's cold plasma disc at a place",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.cold_density",
+        "range": null
+      },
+      {
+        "description": "mass of cold disc ions landing per area per second, over a moon's trailing hemisphere",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.cold_ion_mass_flux",
+        "range": null
+      },
+      {
         "description": "speed of the spinning field's plasma at its source orbit",
         "dim": [
           1,
@@ -8626,6 +8668,20 @@
         "range": null
       },
       {
+        "description": "speed of the spinning plasma past a moon (corotation less orbit)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.flow_relative_speed",
+        "range": null
+      },
+      {
         "description": "how long a moon's neutral gas lasts in orbit before it is lost",
         "dim": [
           0,
@@ -8637,6 +8693,62 @@
           0
         ],
         "id": "plasma.gas_lifetime",
+        "range": null
+      },
+      {
+        "description": "energy held by a magnetosphere's hot (suprathermal) ions",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_energy",
+        "range": null
+      },
+      {
+        "description": "energy hot ions bring onto a surface from one side, per area",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_energy_flux",
+        "range": null
+      },
+      {
+        "description": "pressure of a magnetosphere's hot ions at a place",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_pressure",
+        "range": null
+      },
+      {
+        "description": "typical energy of one hot ion where it is",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_typical_energy",
         "range": null
       },
       {
@@ -8693,6 +8805,20 @@
           0
         ],
         "id": "plasma.pickup_speed",
+        "range": null
+      },
+      {
+        "description": "speed a plasma disc moves outward from its source at a place",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.radial_speed",
         "range": null
       },
       {
