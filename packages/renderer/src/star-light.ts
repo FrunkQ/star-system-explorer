@@ -8,14 +8,14 @@
 export const STAR_LIGHT = 3;
 
 /**
- * The tone map for True pictures (PQ18 b), behind a switch until Alex has seen a before and after of three worlds:
- * "neutral" is Khronos PBR Neutral for the system view and the Body globe alike (it keeps a surface's own colour below
- * its shoulder); "classic", the default for now, keeps AgX on the system view and ACES Filmic on the Body globe. Chosen
- * for a page by `?tone=neutral` (or `classic`) in its address, or by the `sse.tone` entry in this browser's storage; read
- * once, when a drawing starts. When the default flips, this switch and "classic" go.
+ * The tone map for True pictures (PQ18 b): "neutral", the default, is Khronos PBR Neutral for the system view and the
+ * Body globe alike (it keeps a surface's own colour below its shoulder). Alex chose it on 2 Dec 2026 after same-frame
+ * pairs of Uranus, Jupiter and Mars (project files sse4/handover-screens/PQ18-screens/). "classic" keeps the old look,
+ * AgX on the system view and ACES Filmic on the Body globe, for comparison. Chosen for a page by `?tone=classic` (or
+ * `neutral`) in its address, or by the `sse.tone` entry in this browser's storage; read once, when a drawing starts.
  */
 export type ToneChoice = "classic" | "neutral";
-export const TONE_DEFAULT: ToneChoice = "classic";
+export const TONE_DEFAULT: ToneChoice = "neutral";
 export function toneChoice(): ToneChoice {
   let v: string | null = null;
   try {

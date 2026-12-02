@@ -16,9 +16,9 @@ test("the Body globe's star is the system view's star", () => {
   assert.match(src("gpu.ts"), /sh\.set\(it\.rel, it\.radius, toStar, STAR_LIGHT\)/);
 });
 
-test("one tone map for the Body globe and the system view when switched on: PBR Neutral; classic stays the default until Alex has seen it", () => {
-  assert.equal(TONE_DEFAULT, "classic");
-  assert.equal(toneChoice(), "classic", "no address or storage entry: the default");
+test("one tone map for the Body globe and the system view: PBR Neutral by default (Alex, 2 Dec 2026); classic on request", () => {
+  assert.equal(TONE_DEFAULT, "neutral");
+  assert.equal(toneChoice(), "neutral", "no address or storage entry: the default");
   for (const f of ["finish.ts", "gpu-globe.ts"]) assert.match(src(f), /NeutralToneMapping/, f);
   assert.match(src("finish.ts"), /toneChoice\(\) === "neutral" \? NeutralToneMapping : AgXToneMapping/);
   assert.match(src("gpu-globe.ts"), /tone === "neutral" \? NeutralToneMapping : ACESFilmicToneMapping/);

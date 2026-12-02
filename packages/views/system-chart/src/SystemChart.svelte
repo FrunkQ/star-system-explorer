@@ -43,7 +43,7 @@
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import type { KernelRing } from "../../../renderer/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
-  import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
+  import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
   import { dropFiner } from "../../body/src/finer-tiles.ts";
@@ -505,6 +505,14 @@
   let airs = $state<Map<string, TrueAir>>(new Map());
   /** First faces: `inView` while a world drawn on screen (or the chosen one) is still to read; `ahead` the worlds left for quiet. */
   let reading = $state<{ done: number; of: number; none: number; why: string; inView: boolean; ahead: number } | null>(null);
+  // The chosen world's own face has been read (or refused): a postcard of it, and the reference shots, wait for this,
+  // not for "some world read" (on 9222b168 Jupiter's postcard was taken grey on its stand-in while Hollow counted).
+  const chosenRead = $derived.by(() => {
+    void reading;
+    void surfaces;
+    const sel = ctx.workspace.selection;
+    return !sel || !scene.subjects.some((x) => x.address === sel && x.orbit && x.kind !== "star" && x.kind !== "belt") || trueSurfaces.has(`${scene.system}|${sel}`);
+  });
   let trueGen = 0;
   // PQ15b: the season (ground-season.ts) each kept face was read for, and the worlds whose ground has something seasonal
   // on it (ice, lying snow or frost). Once the campaign's now has moved into another of a world's seasons, only such a
@@ -680,7 +688,12 @@
         if (readLevel(w.level, w.disc_px) > w.have) busy.push(w.id);
         wantFiner(ctx.session, sys, w.id, w.level, w.toward, w.disc_px, (fine) => laidFiner(sys, w.id, fine));
       }
-      for (const address of addresses) if (!seen.has(address) && hasFaces(address)) wantFiner(ctx.session, sys, address, WARM_LEVEL, [1, 0, 0], 0, (fine) => laidFiner(sys, address, fine));
+      for (const address of addresses) {
+        if (seen.has(address)) continue;
+        // Drawn, but too small for finer ground: drop any ask made while it was larger; off screen: warmed when idle.
+        if (drawnSize(address) > 0) finerNotWanted(sys, address);
+        else if (hasFaces(address)) wantFiner(ctx.session, sys, address, WARM_LEVEL, [1, 0, 0], 0, (fine) => laidFiner(sys, address, fine));
+      }
       if (busy.join() !== focussing.join()) focussing = busy;
     };
     untrack(tick);
@@ -812,8 +825,8 @@
       ? "Worlds are drawn plain: their surfaces are read on the GM's seat."
       : !reading
         ? ""
-        : reading.inView
-          ? `Reading the surfaces in view: ${reading.done} of ${reading.of} worlds read (a few seconds each).`
+        : reading.inView || !chosenRead
+          ? `Reading surfaces in view: ${reading.done} of ${reading.of} worlds (a few seconds each).`
           : reading.done < reading.of
             ? ""
             : reading.none
@@ -1035,7 +1048,7 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined}>
+<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
   {#if skyHit && keptSky && dims === "3d" && looksTrue}
     <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
   {/if}
