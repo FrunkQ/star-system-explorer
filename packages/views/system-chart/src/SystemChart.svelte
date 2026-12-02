@@ -34,7 +34,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, SKY_LIMIT, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import SkyCard from "./SkyCard.svelte";
@@ -462,14 +462,18 @@
   let keptSky = $state.raw<KeptSky | null>(null);
   let skyOpened = 0;
   let skyNow = $state(0);
-  const skyUpTo = $derived.by(() => (ctx.session.seat.authority === "gm" && (!reading || reading.inView) ? SKY_STEPS[0] : SKY_LIMIT));
+  // The sky waits behind the worlds in view: on the GM's seat nothing is asked of the kernel for it until their faces
+  // are read (the speed assessment, 2 Dec: a first visit's sky reads take about 33 s on the one kernel thread), then it
+  // fills in brightest first. A place already kept shows at once whatever is reading.
+  const skyWaits = $derived.by(() => ctx.session.seat.authority === "gm" && (!reading || reading.inView));
   $effect(() => {
     const sys = scene.system;
-    const upTo = skyUpTo;
+    const waits = skyWaits;
     if (!looksTrue || ctx.workspace.held) return;
     return untrack(() => {
       if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
-      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo, dome: true });
+      if (waits) return void (keptSky = skyStore.peek(ctx.session, sys) ?? keptSky);
+      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { dome: true });
     });
   });
   $effect(() => {
