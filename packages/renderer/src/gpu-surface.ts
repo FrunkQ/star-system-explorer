@@ -470,7 +470,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       uInk.value.set(ink.r, ink.g, ink.b);
       if (f.look !== lastLook) {
         lastLook = f.look;
-        // True's tone mapping is the shared finish's (AgX, finish.ts); the diagram looks are drawn straight.
+        // True's tone mapping is the shared finish's (PBR Neutral, finish.ts); the diagram looks are drawn straight.
         renderer.toneMapping = NoToneMapping;
         renderer.outputColorSpace = isTrue ? SRGBColorSpace : LinearSRGBColorSpace;
         for (const m of allMats()) m.needsUpdate = true;
@@ -507,7 +507,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       }
       lander.place(f.eye, f.look);
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
-      // the CIE curve), AgX and dither; the exposure is already in the materials (`uExp`).
+      // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
       if (isTrue) (finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, ...(f.quality ?? {}) });
       else renderer.render(scene, camera);
     },

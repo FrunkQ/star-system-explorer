@@ -312,6 +312,26 @@ impl Plains {
         )
     }
 
+    /// The cosine of the angle from the vent below which no direction is
+    /// covered, a hair low (1e-9) so a direction it rules out is one `covers`
+    /// rules out too: a dot product against it spares the arc cosine for the
+    /// many points far from a plain (the world-pictures build, 2 Dec 2026).
+    /// -2 (rules out nothing) where the reach goes round the world.
+    pub fn reach_cos(&self, world_km: f64) -> f64 {
+        let ang = self.max_reach_km() / world_km.max(1e-12);
+        if ang >= m::PI {
+            -2.0
+        } else {
+            m::cos(ang) - 1.0e-9
+        }
+    }
+
+    /// `covers`, after a quick test against `reach_cos(world_km)`: the same
+    /// answer, cheaper far from the plain.
+    pub fn covers_within(&self, v: [f64; 3], world_km: f64, reach_cos: f64) -> bool {
+        dot(self.dir, v) >= reach_cos && self.covers(v, world_km)
+    }
+
     /// Whether the flood covers the direction `v` on a world `world_km` in
     /// radius: inside its reach on that bearing (linear between bearings).
     pub fn covers(&self, v: [f64; 3], world_km: f64) -> bool {
@@ -532,6 +552,9 @@ pub struct CraterField {
     /// Plate crust birth per cell, and the grid, on plate worlds.
     crust: Option<(crate::plates::Grid, Vec<f64>)>,
     pub plains: Vec<Plains>,
+    /// Each plain's `reach_cos` on this world, set with `plains`; a list of
+    /// another length is ignored and every plain asked in full.
+    plains_cut: Vec<f64>,
 }
 
 fn unit_dir(d: &Draws, i: u64) -> [f64; 3] {
@@ -826,8 +849,10 @@ impl CraterField {
             }
         }
         let mut flooded = None;
-        for p in &self.plains {
-            if p.formed_myr > t && p.covers(v, self.radius_km) {
+        let cuts = self.plains_cut.len() == self.plains.len();
+        let cut = |i: usize| if cuts { self.plains_cut[i] } else { -2.0 };
+        for (i, p) in self.plains.iter().enumerate() {
+            if p.formed_myr > t && p.covers_within(v, self.radius_km, cut(i)) {
                 if d_km < self.s.volcanism.bury_d_km {
                     return Err("buried by lava plains");
                 }
@@ -1187,6 +1212,7 @@ pub fn impacts(
         creep: s.creep.clone(),
         crust,
         plains: vec![],
+        plains_cut: vec![],
     };
     // The listed size grows until the expected list fits `listed_max`, so the
     // list is never truncated (a truncated list would bias the statistics).
@@ -1282,6 +1308,11 @@ pub fn impacts(
         }
     }
     field.plains = f.plains.clone();
+    field.plains_cut = field
+        .plains
+        .iter()
+        .map(|p| p.reach_cos(radius_km))
+        .collect();
     for j in 0..n {
         let (dk, t, v, ua, ur) = draw(&field, j);
         match field.crater(format!("crater:{j}"), dk, t, v, ua, ur) {

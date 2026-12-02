@@ -145,6 +145,25 @@ fn sol_from_its_catalogue_alone() {
     assert_eq!(m["core"]["dynamo_now"], false, "{m}");
 }
 
+/// Catalogued Sol reads the measured fields of its planets (`sse_field::solar_system`).
+/// A catalogued system's spec is named by its address, so the match is on the address's
+/// `sys:sol`, as the renderer's aurora does.
+#[test]
+fn catalogued_sol_reads_its_measured_fields() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "read_field", "system": SOL}),
+    );
+    assert_eq!(r["type"], "field_read", "{r}");
+    let bodies = r["bodies"]
+        .as_array()
+        .or_else(|| r["worlds"].as_array())
+        .expect("bodies");
+    let earth = bodies.iter().find(|b| b["name"] == "Earth").expect("Earth");
+    assert_eq!(earth["glance"]["field"], "measured", "{earth}");
+}
+
 /// A world with no catalogued temperature (the Moon: NSSDCA prints only a
 /// range) sits at its equilibrium temperature from its own Bond albedo.
 #[test]
@@ -1238,8 +1257,19 @@ fn airless_ground_weathers_with_exposure_age() {
     let mercury = survey(&mut k, "Mercury");
     let w = &mercury["survey"]["weathering"];
     assert_eq!(w["active"], true, "{w}");
-    // Closer in, the wind is stronger, so Mercury's soil matures faster.
-    assert!(w["tau_myr"].as_f64().unwrap() < moon_tau, "{w}");
+    // Closer in, the wind is stronger, so Mercury's soil matures faster where
+    // the wind reaches it. HF7.2: Mercury's dynamo runs today (as measured),
+    // and the weathering reads its field as holding the whole wind off, so
+    // only micrometeorites weather it; the cusps that let wind down, and the
+    // stronger micrometeorite rain closer in, are not modelled yet.
+    if w["wind_reaches_ground"] == true {
+        assert!(w["tau_myr"].as_f64().unwrap() < moon_tau, "{w}");
+    } else {
+        assert!(
+            w["why"][0].as_str().unwrap().contains("magnetic field"),
+            "{w}"
+        );
+    }
 }
 
 /// The giants carry their measured 1 bar temperatures, so Saturn's top deck

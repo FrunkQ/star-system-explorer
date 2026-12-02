@@ -101,7 +101,6 @@ try {
       await gm.waitForTimeout(400);
       if (t === "text") {
         const words = await gm.locator("[data-narration]").innerText();
-        // The default "seen from" is tilted (30° N): the globe is told its view as soon as it mounts.
         assert.match(words, /^Earth \(sample\), the face centred on 30° N, 0° E: \d+% under water/);
         assert.equal(await gm.locator("[data-body] [data-tier] canvas").count(), 0, "words only: no canvas");
       } else {

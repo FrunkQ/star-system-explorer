@@ -28,6 +28,7 @@ export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
 export const TRUE_RELIEF = 0;
 import type { AirRender } from "./gpu-air.ts";
 import { exposeAurora, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 
 /** The Sun's light at 1 au, W/m² (Kopp and Lean 2011), when a world's own is not handed in. */
 const SOLAR_FLUX_1AU = constant("S_sun");
@@ -366,7 +367,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const airNow = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? 6), o.aurora.flux_w_m2 ?? SOLAR_FLUX_1AU, Number(auPass.lift_target ?? 0.6)) : null;
+    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? SOLAR_FLUX_1AU, Number(auPass.lift_target ?? 0.6)) : null;
     ensureSurface(want);
     const t0 = performance.now();
     let drew = false;

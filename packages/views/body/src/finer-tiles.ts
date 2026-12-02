@@ -106,14 +106,28 @@ export type GroundQuality = "auto" | "light" | "full" | "ultra";
  * The deepest level live views read, and whether the page may warm other worlds when idle: from the Quality choice
  * (render settings) and, on Auto, from this device's own measured reads, the second one counted.
  */
-export function groundDepth(q: GroundQuality, measured_ms: number | null): { level: number; warm: boolean; why: string } {
-  if (q === "light") return { level: 1, warm: false, why: "Quality is Light: worlds sharpen to 1 km-class ground, not the finest." };
-  if (q === "full" || q === "ultra") return { level: FINER_MAX_LEVEL, warm: true, why: `Quality is ${q === "full" ? "Full" : "Ultra"}: the finest ground for every world drawn large.` };
-  if (measured_ms === null) return { level: FINER_MAX_LEVEL, warm: true, why: "Finest ground for every world drawn large; this device's speed at reading ground is measured on the first two worlds." };
+export function groundDepth(q: GroundQuality, measured_ms: number | null): { level: number; warm: boolean; focus: boolean; why: string } {
+  if (q === "light") return { level: 1, warm: false, focus: false, why: "Quality is Light: worlds sharpen to 1 km-class ground, not the finest." };
+  if (q === "full" || q === "ultra") return { level: FINER_MAX_LEVEL, warm: true, focus: true, why: `Quality is ${q === "full" ? "Full" : "Ultra"}: the finest ground for every world drawn large.` };
+  if (measured_ms === null) return { level: FINER_MAX_LEVEL, warm: true, focus: true, why: "Finest ground for every world drawn large; this device's speed at reading ground is measured on the first two worlds." };
   const s = sayNumber(measured_ms / 1000, 3, { decimals: 1 });
-  if (measured_ms > TOO_SLOW_MS) return { level: 0, warm: false, why: `Ground kept coarse: reading the finer ground of one world's near side took ${s} s on this device.` };
-  if (measured_ms > SLOW_MS) return { level: 1, warm: false, why: `Ground sharpened one step, not two: the finer ground of one world's near side took ${s} s on this device.` };
-  return { level: FINER_MAX_LEVEL, warm: true, why: `Finest ground for every world drawn large (one world's near side took ${s} s here).` };
+  if (measured_ms > TOO_SLOW_MS) return { level: 0, warm: false, focus: false, why: `Ground kept coarse: reading the finer ground of one world's near side took ${s} s on this device.` };
+  if (measured_ms > SLOW_MS) return { level: 1, warm: false, focus: true, why: `Ground sharpened one step, not two, except for a world zoomed in on: the finer ground of one world's near side took ${s} s on this device.` };
+  return { level: FINER_MAX_LEVEL, warm: true, focus: true, why: `Finest ground for every world drawn large (one world's near side took ${s} s here).` };
+}
+
+/**
+ * A world zoomed in on (Alex: "Focussing"): drawn at least this wide (pixels), it reads one level deeper than its pixels
+ * alone want, up to the finest, even where the measured depth holds other worlds back (not on Light, not where ground
+ * is kept coarse). The PQ0 shoot (2 Dec, a laptop iGPU): Mercury at a third of the screen stayed soft at level 1 once
+ * the device was measured slow, while the Moon read to level 2 showed crisp rims.
+ */
+export const FOCUS_PX = 300;
+
+/** The level a world is read to: its pixels' `level` within the depth in force, a world in focus one deeper, a world warmed ahead WARM_LEVEL. */
+export function readLevel(level: number, px: number): number {
+  if (px >= FOCUS_PX && depth.focus) return Math.min(level + 1, FINER_MAX_LEVEL);
+  return Math.min(level, FINER_MAX_LEVEL, px > 0 ? depth.level : WARM_LEVEL);
 }
 
 /** The measured time that counts: the second world's, once two have been timed (the first carries start-up work). */
@@ -164,7 +178,7 @@ export function wantFiner(session: FinerReader, system: string, body: string, le
   keepSystem(system);
   const key = `${system}|${body}`;
   const was = jobs.get(key);
-  const lv = Math.min(level, FINER_MAX_LEVEL, px > 0 ? depth.level : WARM_LEVEL);
+  const lv = readLevel(level, px);
   if (lv <= 0) return void jobs.delete(key);
   if (px > 0 && !cache.has(key)) cache.keep({ key, bytes: 0, warm: false, level: null });
   else cache.onScreen(key, px > 0);
@@ -195,6 +209,15 @@ export function nextTiles(key: string, level: number, toward: readonly number[],
 const idle = (now: number) => now - lastInput >= IDLE_MS;
 /** Warming allowed now: idle, the depth allows it, and the device is not held back (warmPlan's rules). */
 const mayWarm = (now: number) => idle(now) && depth.warm && !(host.hot || host.data_saver || host.memory_over);
+
+/**
+ * May a world off screen (or a speck) have its first face read now? Only on the same terms as warming (quiet for
+ * IDLE_MS, the depth allows it, the device not held back) and with no world on screen waiting for finer ground, so
+ * the worlds in view, and any other kernel read, never queue behind a world nobody is looking at.
+ */
+export function mayReadAhead(now = performance.now()): boolean {
+  return mayWarm(now) && ![...jobs.values()].some((j) => j.px > 0);
+}
 
 function pick(now: number): Job | null {
   let best: Job | null = null;

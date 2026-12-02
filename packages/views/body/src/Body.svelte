@@ -31,8 +31,8 @@
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
-  import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
-  import { yearOf } from "./ground-season.ts";
+  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { seasonal, yearOf } from "./ground-season.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -82,8 +82,18 @@
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
     if (hit) show(hit);
+    // A world whose air is read and whose ground has nothing seasonal on it is final; any other is asked again.
+    if (hit && airRead(ctx, sys, sub.address) && !seasonal(hit.tiles)) return;
+    const year = yearOf(untrack(() => scene.subjects), sub.address);
+    // The globe draws from the world's own ground as soon as it is read; its air is laid on after (surface.ts).
     loading = !shown;
-    void loadSurface(ctx, sys, sub.address, yearOf(untrack(() => scene.subjects), sub.address)).then((v) => {
+    if (!hit)
+      void loadGround(ctx, sys, sub.address, year).then((v) => {
+        if (g !== gen || typeof v === "string" || got) return;
+        loading = false;
+        show(v);
+      });
+    void loadSurface(ctx, sys, sub.address, year).then((v) => {
       if (g !== gen) return;
       loading = false;
       if (typeof v === "string") failed = v;
@@ -458,14 +468,15 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
-    // The globe already read goes on at once, after the view it is turned to (so its first status echoes that turn,
-    // not the runtime's default): the effect that hands the globe over may have run before this runtime existed (it
-    // runs only when the picture changes, PQ15b), and would leave the runtime with nothing to draw.
+    // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
+    // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
+    // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
+    // first frame echoed the runtime's own start camera back over the aimed one. The view goes first, then the globe.
+    // The globe handover also runs only when the picture changes (PQ15b), so it may never run again for this runtime.
     untrack(() => {
-      if (!has) return;
       sentLons = [...sentLons.slice(-15), lon];
       r.setView(lon, lat);
-      r.setGlobe(globe);
+      if (has) r.setGlobe(globe);
     });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);

@@ -560,6 +560,15 @@ export const REPLAY = Symbol("sse.session.replay");
 export const GRANT_VIEWS = Symbol("sse.session.grant-views");
 export type AppliedListener = (intent: Intent, result: Extract<IntentResult, { status: "applied" }>) => void;
 
+/** A world's level-0 ground as the kernel answers it (`surfaceTiles`). */
+export type SurfaceAnswer = { ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string };
+/**
+ * How many worlds' level-0 ground the session keeps (WP1): enough for the panel, Sizes and Land to find the worlds the
+ * system view read last. About 14 MB a world as plain arrays, so about 110 MB at most: a starting figure until WP0
+ * measures it and WP2 sets a byte budget by device.
+ */
+export const GROUND_KEEP = 8;
+
 export class Session implements ViewSession {
   readonly #client: KernelClient;
   /** A second kernel with no universe open, for trials: loading a candidate stack there chronicles nothing. */
@@ -577,6 +586,14 @@ export class Session implements ViewSession {
   #stackHash = "";
   /** Requests run one after another, so a trial's temporary stack is never seen by another call. */
   #queue: Promise<unknown> = Promise.resolve();
+  /**
+   * World pictures, step one (WP1, world-pictures design): each world's level-0 ground as the kernel last answered it,
+   * keyed by branch, system and world and filed under the state it was read from (the kernel's state hash and the pack
+   * stack's), so the system view, the panel globe, Sizes and Land share one read of a world instead of each asking
+   * again. Concurrent asks share the read in flight. A changed universe (any edit, a new date, a new stack) gives a
+   * new hash, so an old answer is never handed out. The most recently asked GROUND_KEEP worlds are kept.
+   */
+  readonly #ground = new Map<string, { state: string; answer: Promise<SurfaceAnswer> }>();
   readonly seat: Readonly<Seat>;
   readonly universe: Readonly<{ id: string; seed: string; root: string }>;
 
@@ -614,6 +631,27 @@ export class Session implements ViewSession {
   #serial<T>(f: () => Promise<T>): Promise<T> {
     const next = this.#queue.then(f, f);
     this.#queue = next.catch(() => undefined);
+    return next;
+  }
+
+  #pictures: Promise<unknown> = Promise.resolve();
+  /**
+   * Run a picture read (a world's ground tiles) behind every other request: it waits until nothing else is queued,
+   * then takes its turn; a request made while it runs waits for that one read only. Picture reads keep their own order.
+   * Clicks, edits and the system reads that show them so never queue behind a world's pictures (world-pictures design,
+   * "the kernel queue": one queue for all picture asks, behind clicks and edits, never in front).
+   */
+  #picture<T>(f: () => Promise<T>): Promise<T> {
+    const run = async () => {
+      for (;;) {
+        const q = this.#queue;
+        await q;
+        if (q === this.#queue) break;
+      }
+      return this.#serial(f);
+    };
+    const next = this.#pictures.then(run, run);
+    this.#pictures = next.catch(() => undefined);
     return next;
   }
 
@@ -888,16 +926,55 @@ export class Session implements ViewSession {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
 
-  async surfaceTiles(system: string, body: string, branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }> {
+  async surfaceTiles(system: string, body: string, branch?: string): Promise<SurfaceAnswer> {
     if (branch !== undefined ? this.seat.authority !== "gm" : !this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
-    const tiles = [0, 1, 2, 3, 4, 5].map((face) => ({ body, face, level: 0, x: 0, y: 0 }));
-    const r = await this.#call({ op: "resolved_system", system, tiles, ...(branch !== undefined ? { branch } : {}) });
+    const state = `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
+    const key = `${branch ?? ""}|${system}|${body}`;
+    const hit = this.#ground.get(key);
+    if (hit && hit.state === state) {
+      // Most recently asked last, so the oldest asked goes first.
+      this.#ground.delete(key);
+      this.#ground.set(key, hit);
+      return hit.answer;
+    }
+    const answer = this.#readGround(system, body, branch);
+    this.#ground.delete(key);
+    this.#ground.set(key, { state, answer });
+    while (this.#ground.size > GROUND_KEEP) this.#ground.delete(this.#ground.keys().next().value!);
+    // A refusal is not kept: the next ask tries again.
+    void answer.then((r) => {
+      if (!r.ok && this.#ground.get(key)?.answer === answer) this.#ground.delete(key);
+    });
+    return answer;
+  }
+
+  /** How many worlds' level-0 ground the session holds now (tests and the performance readout). */
+  get groundKept(): number {
+    return this.#ground.size;
+  }
+
+  async #readGround(system: string, body: string, branch?: string): Promise<SurfaceAnswer> {
+    const on = branch !== undefined ? { branch } : {};
+    // A picture read, in two halves behind every other read (`#picture`): a world whose ground must be built afresh
+    // (after an edit, about 0.75 s a face natively) holds up a system read for half a world at most, never the whole.
+    // The first half comes with the system answer, for the world's surface record; the second is tiles alone (the
+    // full answer's tiles byte for byte, kernel test `tiles_alone_are_the_full_answers_tiles`). Halves, not single
+    // faces: each ask carries a system resolve of its own (about 0.1 s natively).
+    const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0 });
+    const first = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), ...on }));
+    if (first.type !== "system_resolved") return { ok: false, code: String(first.code ?? "unexpected"), message: String(first.message ?? JSON.stringify(first)) };
+    const x = first as unknown as { tiles?: SurfaceTile[]; refused?: Json[]; surfaces?: { address: string; regime_label?: string; kind?: string }[] };
+    const tiles = [...(x.tiles ?? [])];
+    const refused = [...(x.refused ?? [])];
+    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), ...on }));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const x = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[]; surfaces?: { address: string; regime_label?: string; kind?: string }[] };
+    const y = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
+    tiles.push(...(y.tiles ?? []));
+    refused.push(...(y.refused ?? []));
     const record = x.surfaces?.find((s2) => s2.address === body);
     // The world's whole surface record rides along (its plumes, for True: renderer plumes.ts). Its `kind` is the outermost
     // layer (solid, ice-shell, ocean, lava, cloud-deck, small-body): a cloud deck has no ground to draw.
-    return { ok: true, tiles: x.tiles ?? [], refused: x.refused ?? [], regime: record?.regime_label, ...(record ? { record: record as unknown as Json } : {}), ...(record?.kind ? { kind: record.kind } : {}) };
+    return { ok: true, tiles, refused, regime: record?.regime_label, ...(record ? { record: record as unknown as Json } : {}), ...(record?.kind ? { kind: record.kind } : {}) };
   }
 
   async referenceTiles(body: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string } | { ok: false; code: string; message: string }> {
@@ -911,7 +988,7 @@ export class Session implements ViewSession {
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
-    const r = await this.#call({ op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })) });
+    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })) }));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: { face: number; level: number; x: number; y: number; why: string }[] };
     return { ok: true, tiles: x.tiles ?? [], refused: x.refused ?? [] };

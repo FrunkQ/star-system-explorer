@@ -295,6 +295,17 @@ pub struct Body {
     /// Magma ocean solidified, Myr after the world formed.
     #[serde(default)]
     pub magma_end_myr: f64,
+    /// Water left in the mantle when its magma ocean froze, kg (formation's
+    /// `interior.mantle_water`, HF7.0b). Absent for a world from facts: the
+    /// thermal history then works it out from its bulk water (HF7.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mantle_water_kg: Option<f64>,
+    /// The largest share of the world's mass one merger brought (formation's
+    /// `early.giant_impact_share`, or a catalogued world's known impact):
+    /// a giant impact melts the mantle and heats the core (HF7.2). Absent
+    /// when none is recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub giant_impact_share: Option<f64>,
     pub climate: Climate,
     /// Tidal heat flow, W/m², when known (moons); otherwise computed from the orbit.
     #[serde(default)]
@@ -486,6 +497,7 @@ fn start_of(b: &Body) -> WorldStart {
         // A world from facts has no formation ledger for its mantle's water
         // yet (HF7.1 reads one from catalogue values).
         mantle_water_kg: 0.0,
+        giant_impact_share: 0.0,
         co2_bar: 0.0,
         early_insolation: 1.0,
         // A world from facts has no formation ledger: its mantle's redox
@@ -705,7 +717,39 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
     }
 }
 
+/// A world's envelope, worked out once for the physics in force and kept
+/// (Alex's "draw once": never work a world out twice). Asking for the same
+/// world with the same settings gives the kept answer; the oldest kept world
+/// is dropped past [`ENVELOPES_KEPT`]. An edit to the physics starts afresh.
 pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+    let key = serde_json::to_string(&(s, b)).expect("serialisable");
+    let kept = sse_physics::memo("sse-surface.envelopes", || {
+        std::sync::Mutex::new((
+            std::collections::BTreeMap::<String, SurfaceEnvelope>::new(),
+            std::collections::VecDeque::<String>::new(),
+        ))
+    });
+    if let Some(e) = kept.lock().expect("envelopes lock").0.get(&key) {
+        return e.clone();
+    }
+    let e = envelope_fresh(s, b);
+    let mut k = kept.lock().expect("envelopes lock");
+    if k.0.insert(key.clone(), e.clone()).is_none() {
+        k.1.push_back(key);
+        while k.1.len() > ENVELOPES_KEPT {
+            if let Some(old) = k.1.pop_front() {
+                k.0.remove(&old);
+            }
+        }
+    }
+    e
+}
+
+/// How many worlds' envelopes are kept for the physics in force.
+pub const ENVELOPES_KEPT: usize = 256;
+
+/// A world's envelope worked out now, never from the kept ones.
+pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
     let cx = ctx_of(s, b);
     // Sample dates: 0, the magma ocean's end, then every step to the present.
     let age = b.age_gyr.max(0.0);
@@ -894,6 +938,8 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 r_process_rel: inh.r_process_rel,
                 age_gyr: ((now_myr - p.formed_myr) / 1000.0).max(0.0),
                 magma_end_myr: (w.magma_ocean_end_myr - p.formed_myr).max(0.0),
+                mantle_water_kg: Some(w.mantle_water_kg),
+                giant_impact_share: Some(w.giant_impact_share),
                 climate: Climate::Star {
                     life: Box::new(star.life.clone()),
                     z: inh.z,

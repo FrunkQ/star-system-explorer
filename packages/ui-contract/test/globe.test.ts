@@ -51,6 +51,16 @@ test("adopted Earth reads back as six tiles, mostly under water; Tarn has none; 
     assert.ok(earth, "Earth in the resolved system");
     const t = await s.surfaceTiles(sys, earth.address);
     assert.ok(t.ok, JSON.stringify(t).slice(0, 300));
+    // WP1: asked again in the same state, the same answer, read once; after an edit the world is read afresh.
+    const again = await Promise.all([s.surfaceTiles(sys, earth.address), s.surfaceTiles(sys, earth.address)]);
+    assert.ok(again.every((x) => x === t), "one read of a world while the universe is unchanged");
+    assert.equal(s.groundKept, 1);
+    const moved = await s.send({ kind: "set_value", address: earth.address, field: "a_au", value: 1.01, at_yr: 0 });
+    assert.equal(moved.status, "applied");
+    const after = await s.surfaceTiles(sys, earth.address);
+    assert.notEqual(after, t, "an edited universe reads the world again");
+    const back = await s.send({ kind: "set_value", address: earth.address, field: "a_au", value: 1, at_yr: 0 });
+    assert.equal(back.status, "applied");
     assert.equal(t.tiles.length, 6);
     assert.ok(t.regime, "the surface regime is named");
     const globe: Globe = [0, 1, 2, 3, 4, 5].map((f) => t.tiles.find((x) => x.key.face === f));

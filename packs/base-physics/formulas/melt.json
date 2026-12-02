@@ -361,7 +361,7 @@
   },
   {
    "id": "sse.heat.lid_conduction_with_burial",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "cost": "trivial",
    "inputs": [
     {
@@ -427,7 +427,7 @@
    "shown": "Pe = v D/κ;  q_top = k ΔT/D · Pe/(e^Pe − 1) + h/2;  q_base = k ΔT/D · Pe e^Pe/(e^Pe − 1) − h/2",
    "equation": {
     "name": "Heat a world's lid conducts, when lava may be burying it",
-    "formula": "Pe = v * D / kap\nfs = if Pe > 0 then Pe / expm1(Pe) else 1\nq0 = k * (Tl - Ts) / D\nqs = q0 * fs + h / 2\nqb = q0 * fs * exp(Pe) - h / 2",
+    "formula": "Pe = v * D / kap\nfb = if Pe > 0 then Pe / (0 - expm1(0 - Pe)) else 1\nfs = fb * exp(0 - Pe)\nq0 = k * (Tl - Ts) / D\nqs = q0 * fs + h / 2\nqb = q0 * fb - h / 2",
     "inputs": {
      "k": {
       "kind": "interior.thermal_conductivity",
@@ -506,7 +506,7 @@
       "h": 0.005,
       "v": 2e-11,
       "kap": 1e-06,
-      "qs": 0.014520554963174321,
+      "qs": 0.014520554963174323,
       "qb": 0.08632055496317431
      }
     ]
@@ -1859,6 +1859,754 @@
       "Rh": 70000000.0,
       "a": 421700000.0,
       "P": 107870576931873.23
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.melt.water_creep",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "water",
+     "letter": "C"
+    },
+    {
+     "port": "floor",
+     "letter": "Cf"
+    },
+    {
+     "port": "reference",
+     "letter": "Cr"
+    },
+    {
+     "port": "exponent",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "factor",
+     "letter": "f"
+    }
+   ],
+   "constants": {},
+   "params": [],
+   "positive": [
+    {
+     "port": "reference",
+     "says": "water content the reference viscosity is quoted at"
+    }
+   ],
+   "references": [
+    "Hirth, G. and Kohlstedt, D. 2003, in Inside the Subduction Factory, AGU Geophysical Monograph 138, 83: rheology of the upper mantle and the mantle wedge (strain rate rises as water to the power r, r about 1 to 1.2). doi:10.1029/138GM06"
+   ],
+   "shown": "f_η = (max(C, C_floor) / C_ref)^(−r)",
+   "equation": {
+    "name": "How much stiffer rock is for the water it lacks",
+    "formula": "f = (max(C, Cf) / Cr) ^ (0 - r)",
+    "inputs": {
+     "C": {
+      "kind": "interior.mantle_water_share",
+      "unit": "1",
+      "name": "water in the mantle, mass fraction"
+     },
+     "Cf": {
+      "kind": "melt.water_floor",
+      "unit": "1",
+      "name": "water content below which rock creeps as dry"
+     },
+     "Cr": {
+      "kind": "melt.water_ref",
+      "unit": "1",
+      "name": "water content the reference viscosity is quoted at"
+     },
+     "r": {
+      "kind": "melt.water_exponent",
+      "unit": "1",
+      "name": "how strongly water speeds creep"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "melt.water_creep_factor",
+      "unit": "1",
+      "name": "the rock's viscosity over its viscosity at the reference water"
+     }
+    },
+    "source": {
+     "text": "Hirth, G. and Kohlstedt, D. 2003, AGU Geophysical Monograph 138, 83",
+     "doi": "10.1029/138GM06",
+     "where": "creep rate proportional to water content to the power r (about 1 in diffusion creep, 1.2 in dislocation creep; Karato and Jung 2003)"
+    },
+    "explain": {
+     "curious": "Water makes rock flow. A mantle with half the water of Earth's is a little over twice as stiff, and a bone-dry one many times stiffer, so its heat leaks out more slowly.",
+     "science": "Viscosity scales as water content to the power −r about a reference content, with a floor below which the rock creeps as dry. This replaces one typed factor of 100 for every dry world (HF7.1)."
+    },
+    "examples": [
+     {
+      "C": 3e-05,
+      "Cf": 1e-05,
+      "Cr": 0.000125,
+      "r": 1.2,
+      "f": 5.543020821379107
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.melt.water_kept",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "lost",
+     "letter": "lost"
+    },
+    {
+     "port": "production",
+     "letter": "made"
+    },
+    {
+     "port": "intruded",
+     "letter": "Pi"
+    },
+    {
+     "port": "erupted",
+     "letter": "Pe"
+    },
+    {
+     "port": "concentration",
+     "letter": "c"
+    },
+    {
+     "port": "solubility",
+     "letter": "a"
+    },
+    {
+     "port": "exponent",
+     "letter": "b"
+    },
+    {
+     "port": "freezing_pressure",
+     "letter": "pf"
+    },
+    {
+     "port": "surface_pressure",
+     "letter": "ps"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "to_crust",
+     "letter": "w"
+    }
+   ],
+   "constants": {},
+   "params": [
+    {
+     "param": "solubility_pressure_unit",
+     "letter": "p1",
+     "default": 1.0,
+     "range": [
+      1.0,
+      1.0
+     ],
+     "description": "the solubility law x = a p^b takes p in pascals (Lebrun et al. 2013)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "production",
+     "says": "melt made, volume per second"
+    }
+   ],
+   "references": [
+    "Lebrun, T. et al. 2013, JGR Planets 118, 1155: thermal evolution of an early magma ocean in interaction with the atmosphere (water's solubility in melt, after Carroll and Holloway 1994). doi:10.1002/jgre.20068"
+   ],
+   "shown": "W_crust = (W_lost / Π) (Π_intruded min(1, a (p_freeze/p₁)^b / c) + Π_erupted min(1, a (p_surface/p₁)^b / c))",
+   "equation": {
+    "name": "How much of the melt's water stays bound in the crust",
+    "formula": "ki = if c > 0 then min(a * (pf / p1) ^ b / c, 1) else 1\nke = if c > 0 then min(a * (ps / p1) ^ b / c, 1) else 1\nw = lost / made * (Pi * ki + Pe * ke)",
+    "inputs": {
+     "lost": {
+      "kind": "melt.water_lost",
+      "unit": "1",
+      "name": "water the melt took from the mantle this step, mass fraction of the mantle"
+     },
+     "made": {
+      "kind": "melt.production_rate",
+      "unit": "m3 s-1",
+      "name": "melt made, volume per second"
+     },
+     "Pi": {
+      "kind": "melt.intruded_rate",
+      "unit": "m3 s-1",
+      "name": "melt frozen inside the lid, volume per second"
+     },
+     "Pe": {
+      "kind": "melt.erupted_rate",
+      "unit": "m3 s-1",
+      "name": "melt erupted at the surface, volume per second"
+     },
+     "c": {
+      "kind": "melt.water_concentration",
+      "unit": "1",
+      "name": "water in the melt, mass fraction"
+     },
+     "a": {
+      "kind": "melt.water_solubility_ref",
+      "unit": "1",
+      "name": "water's solubility coefficient, mass fraction per Pa^b"
+     },
+     "b": {
+      "kind": "melt.water_solubility_exponent",
+      "unit": "1",
+      "name": "water's solubility exponent"
+     },
+     "pf": {
+      "kind": "melt.freezing_pressure",
+      "unit": "Pa",
+      "name": "pressure where intrusions freeze"
+     },
+     "ps": {
+      "kind": "atmosphere.surface_pressure_total",
+      "unit": "Pa",
+      "name": "pressure on lava at the surface, air and any sea"
+     },
+     "p1": {
+      "kind": "model.solubility_pressure_unit",
+      "unit": "Pa",
+      "name": "the pressure unit the solubility law is quoted in"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "melt.water_to_crust",
+      "unit": "1",
+      "name": "of the water lost, the part bound in the crust, mass fraction of the mantle"
+     }
+    },
+    "source": {
+     "text": "Lebrun, T. et al. 2013, JGR Planets 118, 1155",
+     "doi": "10.1002/jgre.20068",
+     "where": "water's solubility x = a p^b (after Carroll and Holloway 1994): each share of the melt keeps what it can dissolve at the pressure where it freezes; the rest goes to the air"
+    },
+    "explain": {
+     "curious": "Magma holds water like a fizzy drink holds gas. Melt that freezes deep, under the weight of the lid, keeps most of its water locked in the crust; lava that erupts under a thin air lets most of it go as steam. Under a deep ocean even lava keeps a good share.",
+     "science": "Of the water the melt took from the mantle, intrusions keep min(1, a p_freeze^b / c) of it and erupted lava min(1, a p_surface^b / c), c the melt's water concentration; the rest is degassed to the air (HF7.1)."
+    },
+    "examples": [
+     {
+      "lost": 1e-09,
+      "made": 10.0,
+      "Pi": 8.0,
+      "Pe": 2.0,
+      "c": 0.005,
+      "a": 6.8e-08,
+      "b": 0.7,
+      "pf": 1000000000.0,
+      "ps": 30000000.0,
+      "w": 1e-09
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.melt.regassing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "plate_speed",
+     "letter": "u"
+    },
+    {
+     "port": "ridge_share",
+     "letter": "L"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "hydrated_thickness",
+     "letter": "h"
+    },
+    {
+     "port": "crust_density",
+     "letter": "rho"
+    },
+    {
+     "port": "hydrated_water",
+     "letter": "w"
+    },
+    {
+     "port": "efficiency",
+     "letter": "e"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rate",
+     "letter": "q"
+    }
+   ],
+   "constants": {},
+   "params": [],
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius of the world"
+    }
+   ],
+   "references": [
+    "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27: water cycling between ocean and mantle (regassing by hydrated oceanic crust at spreading ridges). doi:10.1088/0004-637X/781/1/27",
+    "Cerpa, N. G., Arcay, D. and Padron-Navarta, J. A. 2022, Nature Geoscience 15, 423: sea-level stability over geological time owing to limited deep subduction of hydrated mantle. doi:10.1038/s41561-022-00924-3"
+   ],
+   "shown": "Ẇ = u L 2πR h ρ w ε",
+   "equation": {
+    "name": "How much ocean water sinking plates carry into the mantle",
+    "formula": "q = u * L * 2 * pi * R * h * rho * w * e",
+    "inputs": {
+     "u": {
+      "kind": "heat.plate_speed",
+      "unit": "m s-1",
+      "name": "speed of the plates"
+     },
+     "L": {
+      "kind": "melt.ridge_per_circumference",
+      "unit": "1",
+      "name": "spreading ridge length over the world's circumference"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "h": {
+      "kind": "melt.hydrated_thickness",
+      "unit": "m",
+      "name": "depth seawater reaches into the crust"
+     },
+     "rho": {
+      "kind": "melt.crust_density",
+      "unit": "kg m-3",
+      "name": "density of the crust"
+     },
+     "w": {
+      "kind": "melt.hydrated_water",
+      "unit": "1",
+      "name": "water in hydrated crust, mass fraction"
+     },
+     "e": {
+      "kind": "melt.regassing_efficiency",
+      "unit": "1",
+      "name": "share of the slab's water that survives into the deep mantle"
+     }
+    },
+    "outputs": {
+     "q": {
+      "kind": "melt.regassing_rate",
+      "unit": "kg s-1",
+      "name": "ocean water carried into the mantle per second"
+     }
+    },
+    "source": {
+     "text": "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27",
+     "doi": "10.1088/0004-637X/781/1/27",
+     "where": "regassing as plate speed times ridge length times hydrated layer times its water times the share surviving; efficiency 10 to 20 per cent (Cerpa et al. 2022)"
+    },
+    "explain": {
+     "curious": "Plates take the sea back down. The seafloor soaks up water in its cracks, and when it sinks some of that water goes deep into the mantle instead of boiling back out of volcanoes.",
+     "science": "Ridge length times plate speed is the area of seafloor made, and so subducted, per second; its hydrated layer's water times the share that survives dehydration is the water returned (HF7.1)."
+    },
+    "examples": [
+     {
+      "u": 1.5e-09,
+      "L": 1.5,
+      "R": 6000000.0,
+      "h": 3000.0,
+      "rho": 2900.0,
+      "w": 0.05,
+      "e": 0.1,
+      "q": 3689.8005716412117
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.core.start_temperature",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cmb_pressure",
+     "letter": "P"
+    },
+    {
+     "port": "giant_share",
+     "letter": "g"
+    },
+    {
+     "port": "liquidus_t0",
+     "letter": "T0"
+    },
+    {
+     "port": "liquidus_p0",
+     "letter": "P0"
+    },
+    {
+     "port": "liquidus_c",
+     "letter": "c"
+    },
+    {
+     "port": "alpha",
+     "letter": "a"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "heat_capacity",
+     "letter": "cp"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "start_temperature",
+     "letter": "T"
+    }
+   ],
+   "constants": {},
+   "params": [
+    {
+     "param": "equilibration_share",
+     "letter": "f",
+     "default": 0.7,
+     "range": [
+      0.3,
+      1.0
+     ],
+     "description": "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.70 to 0.73)"
+    },
+    {
+     "param": "giant_impact_share_min",
+     "letter": "gmin",
+     "default": 0.1,
+     "range": [
+      0.01,
+      0.5
+     ],
+     "description": "merger share from which an impact melts the whole mantle (Kong et al. 2026)"
+    },
+    {
+     "param": "impact_superheat",
+     "letter": "dT",
+     "default": 500.0,
+     "range": [
+      0.0,
+      3000.0
+     ],
+     "description": "core's excess over the mantle liquidus after a giant impact, K (Zhou et al. 2024)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "liquidus_p0",
+     "says": "the deep liquidus fit's pressure scale"
+    },
+    {
+     "port": "liquidus_c",
+     "says": "the deep liquidus fit's exponent"
+    },
+    {
+     "port": "density",
+     "says": "the core's mean density"
+    },
+    {
+     "port": "heat_capacity",
+     "says": "the core alloy's heat capacity"
+    }
+   ],
+   "references": [
+    "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 70 to 73 per cent of the core-mantle boundary's pressure). doi:10.1016/j.icarus.2014.10.015",
+    "Zhou, Y., Driscoll, P. E., Zhang, M., Reinhardt, C. and Meier, T. 2024, JGR Planets 129, e2023JE008163: a scaling relation for core heating by giant impacts (the canonical Moon-forming impact leaves the core about 500 K hotter than the mantle). doi:10.1029/2023JE008163",
+    "Kong, Z. et al. 2026, Astronomy and Astrophysics: coupling dynamical accretion and chemical differentiation for Earth and Mars (impacts bringing 10 per cent or more of the mass melt a global magma ocean). doi:10.1051/0004-6361/202659434"
+   ],
+   "shown": "T_c0 = T_liq(P_cmb) + ΔT_impact if a giant impact melted the mantle (γ ≥ γ_min), else T_liq(f P_cmb) exp(α (P_cmb − f P_cmb) / (ρ c_p))",
+   "equation": {
+    "name": "How hot a world's core starts",
+    "formula": "pe = f * P\nTl = T0 * (P / P0 + 1) ^ (1 / c)\nTe = T0 * (pe / P0 + 1) ^ (1 / c) * exp(a * (P - pe) / (rho * cp))\nT = if g >= gmin then Tl + dT else Te",
+    "inputs": {
+     "P": {
+      "kind": "interior.cmb_pressure",
+      "unit": "Pa",
+      "name": "pressure at the top of the core"
+     },
+     "g": {
+      "kind": "early.giant_impact_share",
+      "unit": "1",
+      "name": "the largest share of the world's mass one merger brought"
+     },
+     "T0": {
+      "kind": "melt.liquidus_deep_t0",
+      "unit": "K",
+      "name": "the deep liquidus fit's temperature"
+     },
+     "P0": {
+      "kind": "melt.liquidus_deep_p0",
+      "unit": "Pa",
+      "name": "the deep liquidus fit's pressure scale"
+     },
+     "c": {
+      "kind": "melt.liquidus_deep_c",
+      "unit": "1",
+      "name": "the deep liquidus fit's exponent"
+     },
+     "a": {
+      "kind": "core.thermal_expansion",
+      "unit": "K-1",
+      "name": "the core alloy's thermal expansion"
+     },
+     "rho": {
+      "kind": "core.density",
+      "unit": "kg m-3",
+      "name": "the core's mean density"
+     },
+     "cp": {
+      "kind": "core.heat_capacity",
+      "unit": "J kg-1 K-1",
+      "name": "the core alloy's heat capacity"
+     },
+     "f": {
+      "kind": "model.equilibration_share",
+      "unit": "1",
+      "name": "share of the core-mantle boundary's pressure where metal last met molten rock"
+     },
+     "gmin": {
+      "kind": "model.giant_impact_share_min",
+      "unit": "1",
+      "name": "the merger share from which an impact melts the whole mantle"
+     },
+     "dT": {
+      "kind": "model.impact_superheat",
+      "unit": "K",
+      "name": "how much hotter than the mantle's liquidus a giant impact leaves the core"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "core.start_temperature",
+      "unit": "K",
+      "name": "the core's temperature at its top when the march starts"
+     }
+    },
+    "source": {
+     "text": "Rubie, D. C. et al. 2015, Icarus 248, 89; Zhou, Y. et al. 2024, JGR Planets 129, e2023JE008163",
+     "doi": "10.1016/j.icarus.2014.10.015",
+     "where": "metal ponds and equilibrates with the magma ocean at about 0.7 of the core-mantle boundary's pressure, on the silicate liquidus; a giant impact melts the whole mantle and leaves the core about 500 K above it; a merger bringing 10 per cent of the mass counts as giant (Kong et al. 2026)"
+    },
+    "explain": {
+     "curious": "A core starts as hot as the way it was made. Iron rains through a deep sea of molten rock and settles at its floor, as hot as the rock there can be and still melt; it warms a little more as it sinks the rest of the way. A giant collision, like the one that made our Moon, melts the whole mantle and leaves the core hotter still. A small world that never had one, like Mars, starts with a cooler core.",
+     "science": "Without a giant impact the metal last equilibrated at f P_cmb on the silicate liquidus (Rubie et al. 2015) and warmed on its own adiabat sinking to the core. With one (largest merger share γ ≥ 0.1, Kong et al. 2026) the mantle was wholly molten and the core sits at the liquidus at its top plus the impact's excess (Zhou et al. 2024). Replaces a typed 400 K superheat for every world (HF7.2)."
+    },
+    "examples": [
+     {
+      "P": 142000000000.0,
+      "g": 0.11,
+      "T0": 1940.0,
+      "P0": 29000000000.0,
+      "c": 1.9,
+      "a": 1.25e-05,
+      "rho": 11000.0,
+      "cp": 840.0,
+      "T": 5436.05151863428
+     },
+     {
+      "P": 19000000000.0,
+      "g": 0.0,
+      "T0": 1940.0,
+      "P0": 29000000000.0,
+      "c": 1.9,
+      "a": 1.25e-05,
+      "rho": 7000.0,
+      "cp": 840.0,
+      "T": 2395.243578153724
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.core.boundary_stiffness",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cmb_pressure",
+     "letter": "P"
+    },
+    {
+     "port": "lower_mantle_temperature",
+     "letter": "T"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "stiffness",
+     "letter": "f"
+    }
+   ],
+   "constants": {},
+   "params": [
+    {
+     "param": "bridgmanite_from",
+     "letter": "pb",
+     "default": 24000000000.0,
+     "range": [
+      1000000000.0,
+      100000000000.0
+     ],
+     "description": "pressure bridgmanite appears from, Pa (Ito and Takahashi 1989)"
+    },
+    {
+     "param": "lower_mantle_factor",
+     "letter": "F",
+     "default": 100.0,
+     "range": [
+      1.0,
+      10000.0
+     ],
+     "description": "boundary layer over upper mantle viscosity under post-perovskite (Driscoll and Bercovici 2014)"
+    },
+    {
+     "param": "ppv_pressure",
+     "letter": "p0",
+     "default": 125000000000.0,
+     "range": [
+      100000000000.0,
+      150000000000.0
+     ],
+     "description": "post-perovskite transition pressure at t0, Pa (Oganov and Ono 2004)"
+    },
+    {
+     "param": "ppv_temperature",
+     "letter": "t0",
+     "default": 2500.0,
+     "range": [
+      1000.0,
+      5000.0
+     ],
+     "description": "temperature of p0, K"
+    },
+    {
+     "param": "ppv_slope",
+     "letter": "sl",
+     "default": 9600000.0,
+     "range": [
+      0.0,
+      20000000.0
+     ],
+     "description": "Clapeyron slope, Pa/K (Oganov and Ono 2004)"
+    },
+    {
+     "param": "ppv_weakening",
+     "letter": "W",
+     "default": 100.0,
+     "range": [
+      1.0,
+      10000.0
+     ],
+     "description": "post-perovskite's weakness over bridgmanite (Ammann et al. 2010; Dannberg et al. 2023)"
+    }
+   ],
+   "positive": [],
+   "references": [
+    "Ammann, M. W., Brodholt, J. P., Wookey, J. and Dobson, D. P. 2010, Nature 465, 462: first-principles constraints on diffusion in lower-mantle minerals and a weak D'' layer. doi:10.1038/nature09052",
+    "Oganov, A. R. and Ono, S. 2004, Nature 430, 445: theoretical and experimental evidence for a post-perovskite phase of MgSiO3 in Earth's D'' layer (Clapeyron slope about 9.6 MPa/K). doi:10.1038/nature02701",
+    "Dannberg, J., Chotalia, K. and Gassmoller, R. 2023, Communications Earth and Environment 4, 476: how lowermost mantle viscosity controls the chemical structure of Earth's deep interior (post-perovskite 1 to 4 orders of magnitude weaker; 10 to 100 times is moderately weak). doi:10.1038/s43247-023-01153-1",
+    "Ito, E. and Takahashi, E. 1989, JGR 94, 10637: postspinel transformations in the system Mg2SiO4-Fe2SiO4 (bridgmanite from about 24 GPa). doi:10.1029/JB094iB08p10637",
+    "Driscoll, P. and Bercovici, D. 2014, Physics of the Earth and Planetary Interiors 236, 36: on the thermal and magnetic histories of Earth and Venus. doi:10.1016/j.pepi.2014.08.004"
+   ],
+   "shown": "f = 1 if P_cmb ≤ P_brg; F if P_cmb > P_ppv(T); F W otherwise;  P_ppv = p0 + s (T − t0)",
+   "equation": {
+    "name": "How stiff the rock above a core is",
+    "formula": "pp = p0 + sl * (T - t0)\nf = if P <= pb then 1 else (if P > pp then F else F * W)",
+    "inputs": {
+     "P": {
+      "kind": "interior.cmb_pressure",
+      "unit": "Pa",
+      "name": "pressure at the top of the core"
+     },
+     "T": {
+      "kind": "interior.lower_mantle_temperature",
+      "unit": "K",
+      "name": "the mantle adiabat's temperature at the core's top"
+     },
+     "pb": {
+      "kind": "model.bridgmanite_from",
+      "unit": "Pa",
+      "name": "pressure from which the deep mantle's stiff bridgmanite appears"
+     },
+     "F": {
+      "kind": "model.lower_mantle_factor",
+      "unit": "1",
+      "name": "boundary layer over upper mantle viscosity with weak post-perovskite"
+     },
+     "p0": {
+      "kind": "model.ppv_pressure",
+      "unit": "Pa",
+      "name": "post-perovskite transition pressure at t0"
+     },
+     "t0": {
+      "kind": "model.ppv_temperature",
+      "unit": "K",
+      "name": "temperature the transition pressure is quoted at"
+     },
+     "sl": {
+      "kind": "model.ppv_slope",
+      "unit": "Pa K-1",
+      "name": "Clapeyron slope of the post-perovskite transition"
+     },
+     "W": {
+      "kind": "model.ppv_weakening",
+      "unit": "1",
+      "name": "how much weaker post-perovskite is than bridgmanite"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "interior.boundary_stiffness",
+      "unit": "1",
+      "name": "the core-mantle boundary layer's viscosity over the upper mantle's"
+     }
+    },
+    "source": {
+     "text": "Ammann, M. W. et al. 2010, Nature 465, 462; Oganov, A. R. and Ono, S. 2004, Nature 430, 445",
+     "doi": "10.1038/nature09052",
+     "where": "weak post-perovskite in D'' (one to four orders of magnitude weaker; Dannberg et al. 2023), forming above about 125 GPa at 2500 K with a slope of 9.6 MPa/K; bridgmanite from about 24 GPa (Ito and Takahashi 1989); F from Driscoll and Bercovici 2014"
+    },
+    "explain": {
+     "curious": "How fast a core loses heat depends on the rock touching it. Mars is too small for the deep mantle's stiff minerals to form, so the rock above its core is as soft as the rest. Earth's core sits under a layer of a soft mineral that only forms at the very highest pressures. Venus is a little smaller, its core's top sits below that pressure, and the rock there stays stiff: its core keeps its heat.",
+     "science": "The boundary layer's viscosity over the upper mantle's: 1 where the core-mantle boundary lies shallower than bridgmanite's appearance, F (Driscoll and Bercovici 2014, Earth's D'') where post-perovskite is stable at the boundary layer's top, and F W where bridgmanite stays bridgmanite (HF7.2). W = 100 is the upper end of Dannberg et al.'s moderately weak range; Venus's guard is sensitive to it (fudge register)."
+    },
+    "examples": [
+     {
+      "P": 142000000000.0,
+      "T": 2400.0,
+      "f": 100.0
+     },
+     {
+      "P": 116000000000.0,
+      "T": 2800.0,
+      "f": 10000.0
+     },
+     {
+      "P": 19000000000.0,
+      "T": 2100.0,
+      "f": 1.0
      }
     ]
    }
