@@ -43,6 +43,15 @@ leave the browser.
 - **Fewer, larger PRs** (Alex, 1 Dec 21:16 UTC: "less PRs and they are slow"): each CI run takes one to two hours, so
   batch related work into one PR rather than many small ones, and let documents-only changes ride with the work they
   describe where possible.
+- **Documents are never their own PR** (Alex, 2 Dec 00:24 UTC: "documents being PRs - nah - just bundle them with the
+  first associated code - less PRs - less hassle"): a design, scope note or status write-up rides in the first PR
+  that carries code for it. A design with no code yet waits on its branch or in project files until then.
+- **No V4 backward compatibility** (Alex, 2 Dec 00:13 UTC: "v3 is our only backward compatibility issue and that will
+  just be an importer... there is no v4 backward compat"): no migration code or shims to keep older V4 universes,
+  campaigns or pack versions loading. The V3 importer is the only compatibility work.
+- **The kernel stays under 25 MiB** (2 Dec): Cloudflare serves no single file over 25 MiB, and a bigger kernel builds
+  green but never deploys (27 Nov to 2 Dec). `scripts/check-kernel-size.sh` runs in every kernel build: it warns from
+  23 MiB and fails above 25 MiB. Large data belongs in fetched pack files, not compiled into the kernel.
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
   with, or in its own new file or module where the crate allows. On 1 Dec four green PRs fell into conflict because each
   added its test at the very end of `crates/sse-kernel/src/sol_tests.rs`.
