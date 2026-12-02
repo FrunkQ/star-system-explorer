@@ -758,9 +758,10 @@ fn dust_mantle_grid(
     }
     let ss = &s.climate.saltation;
     let step = 180.0 / nlat as f64;
-    let open_s = epoch_myr.max(0.0) * 1.0e6 * sse_core::sheet::YR_JULIAN;
+    let yr = crate::creep::YR_S;
+    let open_s = epoch_myr.max(0.0) * crate::creep::MYR_S;
     // Ten-minute winds a second (the gusts the saltation counts a year).
-    let per_s = ss.gusts_per_year / sse_core::sheet::YR_JULIAN;
+    let per_s = ss.gusts_per_year / yr;
     let mut out = vec![255u8; nlat * nlon];
     for i in 0..nlat {
         let la = -90.0 + (i as f64 + 0.5) * step;
