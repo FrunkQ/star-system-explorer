@@ -24,4 +24,10 @@ simple general system").
 | KR4 picture workers with no universe | not started | |
 | KR7 lines and grains for the rest | as each is built | |
 
+Timing (Alex, 2 Dec 2026 14:49 UTC, cmsg_01GfHXPYo5jriztTyorb19BHLotYPUCnFNMPQJfZJs9tLn): "all the speed is meaningless until we have the full physics and
+render running. No point in tuning something half built, so aim for low hanging fruit initially." So the store is a
+finished design and is **not built yet**. Low-hanging fixes that stand alone and need no store, offered to KR1: keep the
+halo walk between calls (F4), build the Orbit atlas at the date its key rounds to (F1), size the climate keep to the
+system and round its date (F3). A wait shown "in universe" (the navigation computer seen building routes) is fine.
+
 Known before building: four faults in today's keeps (design section 2, F1 to F4), read from the code and not yet run.
