@@ -2,7 +2,7 @@
 
 Written 2 Dec 2026 at Alex's request (1 Dec 23:53 UTC, looking at Callisto in True against black: "at some point we need that REAL starfield behind this.... so it is possible to see local stars and galaxies - we have a plan for creating new ones we have not explicitly created"). Status: **proposed**. It is a status report and a build order, not a new design: the design is the night sky note (`SSE4-night-sky-design.md`, accepted 21 Nov, track Y), and this note says where that stands, what is missing between it and a sky behind every world, and the smallest packages that close the gap. Where the two differ the night sky note wins, except section 3 here, which is new.
 
-Read from the code and the status files on main at `74a5fe27`. Nothing was run for this note; every timing is quoted from a package log and dated.
+Read from the code and the status files on main at `74a5fe27`. Timings in the tables are quoted from package logs and dated; section 2A was measured for this note on 2 Dec.
 
 ---
 
@@ -39,6 +39,21 @@ The stars in it are generated ones. Around Sol that means the right number of st
 | Stars behind the system's True, with Long exposure and Eye (VP2) | `stars-behind.ts`, `GpuStars` | stars only: no glow, no galaxies, no press |
 | The Window's "Stars behind" and its "Sky from here" panel with stars and glow (Y5 part 1) | `sky.ts`, `SkyBeyond.svelte` | its own canvas picture, limit 5 |
 | The night sky on Land, and behind a black hole | `night-sky.ts`, `hole-sky.ts` | each its own read |
+
+### 2A. Measured, 2 Dec 2026
+
+Native release build of the kernel on a 4-core cloud machine, universe `g3`, from the default place, bands B and V. A browser runs the same code as wasm and is slower; that is not measured here (Y5b does it).
+
+| Read | First | Again | Reply |
+|---|---|---|---|
+| Stars to magnitude 4 (282 stars) | 1.5 s | 0.6 s | 0.24 MB |
+| Stars to 5 (918) | 1.2 s | | 0.77 MB |
+| Stars to 6.5 (5,059), galaxies off | 4.0 s | 4.2 s | 4.2 MB |
+| Stars to 6.5 with galaxies, as the system's True asks today | 11.4 s | 5.5 s | 4.2 MB |
+| Glow, 768 pixels (nside 8) | 1.9 s | | 0.07 MB |
+| Glow, 12,288 pixels (nside 32) | 6.0 s | | 1.2 MB |
+
+What it says: the star walk is not kept (a second read costs the same 4 s); the galaxies are 7 s of the first 11 s and the system's True draws none of them; a reply carries about 830 bytes a star as JSON where the picture needs about 30.
 
 ### Missing
 1. **The globe draws no stars.** `packages/views/body` never asks for the sky (renderer status, VP2 row: "next the Body globe"). This is the likeliest black Alex saw.
