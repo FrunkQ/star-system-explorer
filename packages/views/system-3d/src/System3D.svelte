@@ -287,6 +287,9 @@
   let cameraSent = "";
   let aimedAt = $state("");
   $effect(() => {
+    // The centred world's axes now (x toward longitude 0, z its pole), for tools that read them on demand (the
+    // reference postcards, scripts/trailer/match-frame.mjs): a property on the chart, so a turning world writes nothing.
+    if (host) (host as HTMLElement & { axesNow?: () => unknown }).axesNow = () => untrack(() => centreBody?.axes ?? null);
     if (!oncamera) return;
     const e = centreBody && pan[0] === 0 && pan[1] === 0 ? orbitEye({ yaw, pitch, dist }, centreR) : null;
     const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI } : null;
@@ -1253,7 +1256,6 @@
   data-look={isTrue && using === "gpu" ? "true" : "plain"}
   data-scale={realScale ? "real" : "readable"}
   data-turned={bodies.filter((b) => b.axes).map((b) => `${b.name}:${Math.round((Math.atan2(b.axes![0][1], b.axes![0][0]) * 180) / Math.PI)}`).join(" ") || undefined}
-  data-axes={centreBody?.axes ? JSON.stringify(centreBody.axes.map((v) => v.map((n) => Math.round(n * 1e6) / 1e6))) : undefined}
   data-hud={overlay ? "on" : "off"}
   data-dist={Math.round(dist * 1000) / 1000}
   data-flying={tweening ? "yes" : undefined}
