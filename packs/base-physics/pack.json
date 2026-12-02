@@ -11516,6 +11516,48 @@
         "range": null
       },
       {
+        "description": "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_mantle_cover",
+        "range": null
+      },
+      {
+        "description": "mean depth of the dust settled on the ground between the wind's strippings (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_mantle_depth",
+        "range": null
+      },
+      {
+        "description": "how often the wind moves sand and strips settled dust from the ground, per second",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_strip_rate",
+        "range": null
+      },
+      {
         "description": "time bare ground has lain open to space since it was last renewed, by lava, ice or a crater's ejecta",
         "dim": [
           0,

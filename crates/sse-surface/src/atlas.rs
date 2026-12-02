@@ -155,6 +155,12 @@ pub struct Tile {
     /// the ground into the snow by it. Empty where none lies.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub snow: Vec<u8>,
+    /// PQ19: share of bare ground under a dust mantle, 0 to 255 (block
+    /// `sse.surface.dust_mantle`), so a picture lays the air's rust on the
+    /// dust and shows swept rock bare. Empty where every sample is fully
+    /// mantled or no mantle is worked out (no air): read as fully mantled.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dust: Vec<u8>,
     /// Layers a later stage fills.
     pub pending: Vec<String>,
     pub hash: String,
@@ -1240,6 +1246,7 @@ impl Atlas {
         let mut flow: Vec<u8> = vec![];
         let mut wetness: Vec<u8> = vec![];
         let mut snow: Vec<u8> = vec![];
+        let mut dust: Vec<u8> = vec![];
         let mut deposit: Vec<u8> = vec![];
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
@@ -1371,6 +1378,7 @@ impl Atlas {
                     al = sl.albedo;
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
+                    dust.push(sl.dust);
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
@@ -1423,7 +1431,18 @@ impl Atlas {
         if snow.iter().all(|x| *x == 0) {
             snow.clear();
         }
-        let hash = if self.layers.is_some() && !snow.is_empty() {
+        // A tile wholly under its dust mantle (or with none worked out)
+        // keeps no dust channel (and its old hash).
+        if dust.iter().all(|x| *x == 255) {
+            dust.clear();
+        }
+        let hash = if self.layers.is_some() && !dust.is_empty() {
+            ContentHash::of(&(
+                (&elevation_dm, &material, &cover, &slope, &age, &albedo),
+                (&flow, &wetness, &deposit, &structure, &colour),
+                (&snow, &dust),
+            ))
+        } else if self.layers.is_some() && !snow.is_empty() {
             ContentHash::of(&(
                 (&elevation_dm, &material, &cover, &slope, &age, &albedo),
                 (&flow, &wetness, &deposit, &structure, &colour),
@@ -1487,6 +1506,7 @@ impl Atlas {
             colour,
             maturity,
             snow,
+            dust,
             hash,
         }
     }

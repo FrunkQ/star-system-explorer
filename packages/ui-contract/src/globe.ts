@@ -25,6 +25,11 @@ export interface SurfaceTile {
   /** Share of the ground hidden by lying snow or an air's frost (kernel PQ15c), 0 to 255; absent where none lies. */
   snow?: number[];
   /**
+   * Share of bare ground under a dust mantle (kernel PQ19), 0 to 255; absent where the whole tile is mantled or no mantle
+   * is worked out (no air): read as fully mantled. A stain the air lays on the dust (rust) shows by it.
+   */
+  dust?: number[];
+  /**
    * Presentation only, never from the kernel: bare ground's measured colour, sRGB 0..255 as r, g, b per sample, laid on
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
    */
