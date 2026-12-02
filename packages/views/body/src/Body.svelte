@@ -445,6 +445,15 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
+    // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
+    // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
+    // first frame echoed the runtime's own start camera back over the aimed one. The view goes first, then the globe.
+    untrack(() => {
+      sentLons = [...sentLons.slice(-15), lon];
+      r.setView(lon, lat);
+      if (has) r.setGlobe(globe);
+    });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
     if (decks) r.setFace(faceOf(decks));
