@@ -61,6 +61,8 @@ async function walk(browser, vp) {
         heap: performance.memory?.usedJSHeapSize ?? null,
       }))
       .catch((x) => ({ unreadable: String(x) }));
+    const jpg = await page.screenshot({ type: "jpeg", quality: 40 }).catch(() => null);
+    if (jpg) console.error(`${vp}: screenshot (base64 jpeg) BEGIN\n${jpg.toString("base64")}\nEND`);
     console.error(`${vp}: the page when the wait timed out:\n${JSON.stringify(state, null, 1)}\nlast console lines:\n${said.join("\n")}`);
     throw e;
   };
@@ -174,8 +176,22 @@ async function walk(browser, vp) {
   assert.notEqual(await page.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "the edit is in the universe");
 
   // The world itself: back to Earth, then its globe, its field and a cut through it.
+  // Where Earth is, and what lies under its centre, just before and after the press (for a timeout's report).
+  const under = () =>
+    page.evaluate(() => {
+      const e = document.querySelector(".area-chart [role=button][aria-label^='Earth'] .hit") ?? document.querySelector(".area-chart [role=button][aria-label^='Earth']");
+      const r = e?.getBoundingClientRect();
+      if (!r) return "no Earth";
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[aria-label]");
+      return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} under: ${top?.getAttribute("aria-label")?.slice(0, 40)} selected: ${document.querySelector(".area-card section[aria-label]")?.getAttribute("aria-label")}`;
+    });
+  const before = await under();
   await tap(page.locator(".area-chart [role=button][aria-label^='Earth']").first());
-  await card("Earth").waitFor().catch(telling);
+  const after = await under();
+  await card("Earth").waitFor().catch(async (e) => {
+    console.error(`${vp}: Earth before the press ${before}; just after ${after}; now ${await under()}`);
+    return telling(e);
+  });
   await step("open the globe", async () => {
     await tap(page.getByRole("button", { name: "Open Earth ›" }));
     await page.locator("[data-body] [data-tier]").first().waitFor({ timeout: 30000 });
