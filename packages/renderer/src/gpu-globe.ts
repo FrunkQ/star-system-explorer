@@ -9,7 +9,7 @@
 // the star through the air (Kasten and Young 1989 air mass for the sun's
 // transmittance at the ground), adds the atmosphere pass (gpu-air.ts) and
 // tone-maps the result.
-import { ACESFilmicToneMapping, AdditiveBlending, BufferAttribute, BufferGeometry, Float32BufferAttribute, LineSegments, LinearSRGBColorSpace, Matrix4, Mesh, NoToneMapping, OrthographicCamera, PerspectiveCamera, Points, PointsMaterial, Scene, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
+import { ACESFilmicToneMapping, BufferAttribute, BufferGeometry, LineSegments, LinearSRGBColorSpace, Matrix4, Mesh, NoToneMapping, OrthographicCamera, Scene, SphereGeometry, SRGBColorSpace, Vector3 } from "three";
 import { LineBasicNodeMaterial, MeshBasicNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { acos, attribute, clamp, dot, exp, float, max, normalView, normalize, pow, positionWorld, select, uniform, vec3, vec4, vertexColor } from "three/tsl";
 import { makeAirMaterial, type AirRender } from "./gpu-air.ts";
@@ -18,9 +18,6 @@ import type { AuroraDraw } from "./aurora.ts";
 import { cubeDirection } from "../../ui-contract/src/index.ts";
 import { lightDir, lookup, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
-import type { GpuStars } from "./gpu.ts";
-import { LONG_CLIP } from "./gpu.ts";
-import { longGain } from "./stars-behind.ts";
 
 export interface GlobeGpu {
   readonly backend: "webgpu" | "webgl2";
@@ -31,24 +28,7 @@ export interface GlobeGpu {
    * globe's, and the tiles' relief kept as a tilt of the lump's own normals (RW16a). Null: a sphere.
    */
   setShape(shape: { key: string; at: (d: [number, number, number]) => number } | null): void;
-  /** True: the sky's stars behind the globe (Y5c); null, none. */
-  setStars(stars: GlobeStars | null): void;
   dispose(): void;
-}
-
-/**
- * The sky's stars behind a globe (Y5c): directions in the world's own frame (x toward longitude 0, z its north pole),
- * so they turn with the globe; light as a share of the exposure's white (stars-behind.ts). `long` lifts them as a long
- * exposure does (the nth brightest fills its pixel), as the system's True.
- */
-export type GlobeStars = GpuStars & { long?: boolean };
-
-/**
- * The view's height in angle: the globe seen from four radii (pose.ts `poseOfGlobe`, the postcard's camera), so its limb
- * stands at tan(asin(1/4)) of the view's half-height for each radius the view's half spans.
- */
-export function globeFovY(half: number): number {
-  return 2 * Math.atan(half * Math.tan(Math.asin(0.25)));
 }
 
 const num = (v: unknown, d: number) => (typeof v === "number" ? v : d);
@@ -65,18 +45,6 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
   renderer.setClearColor(0x000000, 0);
   const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   const scene = new Scene();
-  // The stars behind (Y5c): drawn first through a perspective camera at the globe's centre looking down −z (the ortho
-  // camera's own direction), turned by the same matrix as the globe, then the globe over them.
-  const starScene = new Scene();
-  const starGeom = new BufferGeometry();
-  const starMat = new PointsMaterial({ size: 1, sizeAttenuation: false, vertexColors: true, blending: AdditiveBlending, depthWrite: false, transparent: true });
-  const starPoints = new Points(starGeom, starMat);
-  starPoints.frustumCulled = false;
-  starPoints.matrixAutoUpdate = false;
-  starScene.add(starPoints);
-  const starCam = new PerspectiveCamera(30, 1, 0.1, 1000);
-  let stars: GlobeStars | null = null;
-  let starSig = "";
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   camera.position.set(0, 0, 3);
   camera.lookAt(0, 0, 0);
@@ -228,9 +196,6 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
     setShape(s) {
       shape = s;
     },
-    setStars(s) {
-      stars = s;
-    },
     draw(p, plan, lon, lat, full, air, jitter, aurora) {
       const relief = plan.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
       const grat = plan.passes.find((x) => x.pass === "graticule")?.params;
@@ -294,36 +259,7 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
       else if (camera.view?.enabled) camera.clearViewOffset();
       renderer.setPixelRatio(1);
       renderer.setSize(n, n, false);
-      if (stars && isPhysical) {
-        const fov = globeFovY(half);
-        const pixel = fov / n;
-        const gain = stars.long ? longGain(stars.share, pixel) : (stars.gain ?? 1);
-        const k = (Math.PI / (pixel * pixel)) * gain;
-        const sig = `${stars.key}|${k}|${stars.version ?? ""}`;
-        if (sig !== starSig) {
-          if (!starSig.startsWith(`${stars.key}|`)) {
-            const pos = new Float32Array(stars.dirs.length);
-            for (let i = 0; i < pos.length; i++) pos[i] = stars.dirs[i]! * 500;
-            starGeom.setAttribute("position", new Float32BufferAttribute(pos, 3));
-          }
-          const col = new Float32Array(stars.share.length);
-          const cap = gain > 1 ? LONG_CLIP : Infinity;
-          const wt = stars.weight;
-          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, stars.share[i]! * k) * (wt ? (wt[(i / 3) | 0] ?? 1) : 1);
-          starGeom.setAttribute("color", new Float32BufferAttribute(col, 3));
-          starSig = sig;
-        }
-        starPoints.matrix.copy(m);
-        starPoints.matrixWorldNeedsUpdate = true;
-        starCam.fov = (fov * 180) / Math.PI;
-        starCam.updateProjectionMatrix();
-        if (jitter) starCam.setViewOffset(n, n, jitter[0], jitter[1], n, n);
-        else if (starCam.view?.enabled) starCam.clearViewOffset();
-        renderer.render(starScene, starCam);
-        renderer.autoClear = false;
-        renderer.render(scene, camera);
-        renderer.autoClear = true;
-      } else renderer.render(scene, camera);
+      renderer.render(scene, camera);
     },
     dispose() {
       mesh?.geometry.dispose();
@@ -333,8 +269,6 @@ export async function createGlobeGpu(canvas: HTMLCanvasElement): Promise<GlobeGp
       airMat?.material.dispose();
       shell.geometry.dispose();
       lineMat.dispose();
-      starGeom.dispose();
-      starMat.dispose();
       auroraGpu?.dispose();
       renderer.dispose();
     },

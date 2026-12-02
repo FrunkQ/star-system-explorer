@@ -184,8 +184,8 @@ export interface GpuStars {
   version?: string;
 }
 
-/** The brightest a star's pixel may be at a long exposure, as a share of white. */
-export const LONG_CLIP = 4;
+import { LONG_CLIP } from "./stars-behind.ts";
+export { LONG_CLIP };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";

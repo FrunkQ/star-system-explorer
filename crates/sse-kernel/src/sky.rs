@@ -50,7 +50,10 @@ fn keep(x: f64, k: f64) -> f64 {
 
 /// Y5b: the stars as columns, one number a star in each: what a picture of
 /// the sky needs and its card reads, without the per-star field names.
-fn columns(stars: &[(f64, serde_json::Value)], bands: &[&sse_light::Passband]) -> serde_json::Value {
+fn columns(
+    stars: &[(f64, serde_json::Value)],
+    bands: &[&sse_light::Passband],
+) -> serde_json::Value {
     let col = |f: &dyn Fn(&serde_json::Value) -> serde_json::Value| {
         serde_json::Value::Array(stars.iter().map(|s| f(&s.1)).collect())
     };
@@ -90,7 +93,9 @@ fn columns(stars: &[(f64, serde_json::Value)], bands: &[&sse_light::Passband]) -
 /// a picture takes each star's share. The same blackbody sum the stars get.
 fn sun_mags(bands: &[&sse_light::Passband]) -> serde_json::Value {
     use sse_core::quantity::consts::{AU, R_SUN};
-    let t = sse_core::sheet::T_SUN;
+    let Some(t) = sse_physics::in_force().sheet().constant("T_sun") else {
+        return serde_json::json!({});
+    };
     let dil = (R_SUN / AU) * (R_SUN / AU);
     let p = photometry_of(
         |lam| m::PI * sse_light::planck(lam, t) * dil,

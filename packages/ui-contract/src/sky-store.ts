@@ -11,8 +11,11 @@
 
 import { countPictures, overPictureBudget } from "./picture-memory.ts";
 
+/** The band a star's light is taken in (the eye's), and the one its colour index is taken against. */
+export const SKY_EYE = "V";
+export const SKY_BLUE = "B";
 /** The bands every kept sky carries: B and V for the stars' colour and light, Ks for the Window's infrared. */
-export const SKY_BANDS = ["B", "V", "Ks"] as const;
+export const SKY_BANDS = [SKY_BLUE, SKY_EYE, "Ks"] as const;
 /** The steps a sky fills in, faintest limit last (Vega V magnitudes). 6.5 is the naked eye's limit (5,059 stars in g3). */
 export const SKY_STEPS = [4, 6.5] as const;
 /** The deepest sky the store reads: everything fainter is the glow's (`sky_glow` at the same limit). */
@@ -196,32 +199,40 @@ export class SkyStore {
       if (reached >= upTo) break;
       if (reached >= limit) continue;
       reached = limit;
-      const ask = { limit_mag: limit, band: "V", bands: [...SKY_BANDS], galaxies: false, points: true };
+      const ask = { limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
       const t0 = now();
-      let res = await r.skyFromHere(from === "system" ? { ...ask, observer } : ask);
-      // A system with no place in the galaxy yet: the Sun's sky, laid square on its frame (fudge register).
-      if (!res.ok && from === "system") ((from = "sun"), (res = await r.skyFromHere(ask)));
-      if (!res.ok) throw new Error(res.message);
-      const raw = res.sky as Raw;
-      const ms = now() - t0;
-      const points = readPoints(raw.points);
       const prev = this.#kept.get(key);
-      const at = now();
-      const kept: KeptSky = {
-        key,
-        observer,
-        from,
-        xyz_pc: raw.observer?.xyz_pc ?? null,
-        frame: raw.system_frame && Array.isArray(raw.system_frame.to_galactic) ? { to_galactic: raw.system_frame.to_galactic, ...(raw.system_frame.evidence ? { evidence: raw.system_frame.evidence } : {}) } : null,
-        points,
-        sun_mag: raw.sun_mag,
-        steps: [...(prev?.steps ?? []), { limit_mag: limit, n: points.n, at_ms: at }],
-        limit_mag: limit,
-        truncated: !!raw.truncated,
-        done: limit >= SKY_LIMIT,
-        bytes: bytesOf(points),
-        read_ms: [...(prev?.read_ms ?? []), Math.round(ms)],
-      };
+      let kept: KeptSky;
+      const res = from === "system" ? await r.skyFromHere({ ...ask, observer }) : null;
+      // A system with no place in the galaxy yet: the Sun's sky, laid square on its frame (fudge register). Every such
+      // system shares the one kept copy of the Sun's sky, read once.
+      if (res && !res.ok) from = "sun";
+      if (from === "sun" && observer !== null) {
+        const sun = await this.until(r, null, limit);
+        kept = { ...sun, key, observer, from, steps: [...(prev?.steps ?? []), { limit_mag: limit, n: sun.points.n, at_ms: now() }], limit_mag: sun.limit_mag, done: sun.limit_mag >= SKY_LIMIT, read_ms: [...(prev?.read_ms ?? []), Math.round(now() - t0)], bytes: 0 };
+      } else {
+        const got = res ?? (await r.skyFromHere(ask));
+        if (!got.ok) throw new Error(got.message);
+        const raw = got.sky as Raw;
+        const ms = now() - t0;
+        const points = readPoints(raw.points);
+        kept = {
+          key,
+          observer,
+          from,
+          xyz_pc: raw.observer?.xyz_pc ?? null,
+          frame: raw.system_frame && Array.isArray(raw.system_frame.to_galactic) ? { to_galactic: raw.system_frame.to_galactic, ...(raw.system_frame.evidence ? { evidence: raw.system_frame.evidence } : {}) } : null,
+          points,
+          sun_mag: raw.sun_mag,
+          steps: [...(prev?.steps ?? []), { limit_mag: limit, n: points.n, at_ms: now() }],
+          limit_mag: limit,
+          truncated: !!raw.truncated,
+          done: limit >= SKY_LIMIT,
+          bytes: bytesOf(points),
+          read_ms: [...(prev?.read_ms ?? []), Math.round(ms)],
+        };
+      }
+      reached = kept.limit_mag;
       this.#kept.delete(key);
       this.#kept.set(key, kept);
       while (this.#kept.size > SKY_PLACES || (this.#kept.size > 1 && overPictureBudget())) this.#kept.delete(this.#kept.keys().next().value!);

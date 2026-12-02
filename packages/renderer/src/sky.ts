@@ -9,7 +9,7 @@
 // point of light spreads on a screen) is chosen here, and both are in the
 // fudge register.
 
-import { thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
+import { SKY_EYE, thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
 import { dirIndex } from "./timelapse.ts";
 
 export type V3 = [number, number, number];
@@ -142,7 +142,7 @@ export function readSky(sky: { band: string; limit_mag: number; stars: RawStar[]
  */
 export function readKeptSky(k: KeptSky, limit_mag: number, glow?: Parameters<typeof readSky>[1]): Sky {
   const p = k.points;
-  const V = p.mag["V"];
+  const V = p.mag[SKY_EYE];
   const stars: RawStar[] = [];
   for (let i = 0; i < p.n; i++) {
     const m = V ? V[i]! : 99;
@@ -165,7 +165,7 @@ export function readKeptSky(k: KeptSky, limit_mag: number, glow?: Parameters<typ
       magnitudes: Object.entries(p.mag).map(([band, v]) => ({ band, m_vega: v[i]! })),
     });
   }
-  return readSky({ band: "V", limit_mag, stars, truncated: k.truncated }, glow);
+  return readSky({ band: SKY_EYE, limit_mag, stars, truncated: k.truncated }, glow);
 }
 
 // ── HEALPix, RING order (Górski et al. 2005, ApJ 622, 759, section 4) ─────────

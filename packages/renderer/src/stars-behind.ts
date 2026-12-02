@@ -6,7 +6,7 @@
 // Land, the Window and the black hole all draw these same numbers, so one star is equally bright in each by
 // construction (test/stars-behind.test.ts). At that exposure most stars are far too faint to show beside a sunlit
 // world, which is real (question 9); a long exposure lifts them and says it is a composite (`longGain`).
-import { eyeAdapts, shareOfSun, stepOf, thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
+import { SKY_BLUE, SKY_EYE, eyeAdapts, shareOfSun, stepOf, thermalColour, tempFromBV, type KeptSky } from "../../ui-contract/src/index.ts";
 import { toSystem, type SystemFrame } from "./sky.ts";
 
 type V3 = [number, number, number];
@@ -38,12 +38,12 @@ export function skyLight(sky: KeptSky): { dirs: Float32Array; share: Float32Arra
   const hit = lit.get(sky);
   if (hit) return hit;
   const p = sky.points;
-  const V = p.mag["V"];
-  const B = p.mag["B"];
-  const vSun = sky.sun_mag["V"] ?? -26.7;
+  const V = p.mag[SKY_EYE];
+  const B = p.mag[SKY_BLUE];
+  const vSun = sky.sun_mag[SKY_EYE];
   const share = new Float32Array(p.n * 3);
   for (let i = 0; i < p.n; i++) {
-    const f = V ? shareOfSun(V[i]!, vSun) : 0;
+    const f = V && vSun !== undefined ? shareOfSun(V[i]!, vSun) : 0;
     const bv = B && V ? B[i]! - V[i]! : 0.65;
     const c = starTint(tempFromBV(bv));
     share[i * 3] = f * c[0];
@@ -91,6 +91,9 @@ export function adaptingWeights(sky: KeptSky, now_ms: number, from_ms = -Infinit
   for (let i = 0; i < weight.length; i++) weight[i] = w[stepOf(sky.steps, i)] ?? 1;
   return { weight, version: w.map((x) => Math.round(x * 64)).join(","), settled };
 }
+
+/** The brightest a star's pixel may be at a long exposure, as a share of white. */
+export const LONG_CLIP = 4;
 
 /**
  * The gain a long exposure takes: enough that the `n`th brightest star fills its pixel to white (π · share / Ω_pixel

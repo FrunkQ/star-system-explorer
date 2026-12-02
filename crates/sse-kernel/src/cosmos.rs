@@ -1755,8 +1755,15 @@ mod tests {
     fn the_sky_as_columns_is_the_same_stars_at_a_tenth_of_the_bytes() {
         // Y5b: the drawing form (`points`) carries the same stars, in the
         // same order, with the same magnitudes, as the object form; and the
-        // Sun from 1 au, the white every picture's stars are a share of.
-        let mut k = open();
+        // Sun from 1 au, the white every picture's stars are a share of
+        // (its temperature read off the sheet in force, so the sheet is loaded).
+        let mut k = Kernel::new();
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let sheet = std::fs::read_to_string(root.join("packs/base-reference/pack.json")).unwrap();
+        let r = k.handle_json(&format!(r#"{{"op":"load_stack","packs":[{sheet}]}}"#));
+        assert!(r.contains("stack_loaded"), "{}", &r[..r.len().min(300)]);
+        let r = k.handle_json(r#"{"op":"open_universe","id":"g3","seed":"g3"}"#);
+        assert!(r.contains("universe_opened"), "{r}");
         let objects = r#"{"op":"sky_from_here","limit_mag":4,"bands":["B","V"],"galaxies":false}"#;
         let columns = r#"{"op":"sky_from_here","limit_mag":4,"bands":["B","V"],"galaxies":false,"points":true}"#;
         let a = ask(&mut k, objects);
@@ -1769,7 +1776,15 @@ mod tests {
         assert_eq!(n, stars.len());
         assert!(b["sky"].get("stars").is_none());
         assert_eq!(p["dir"].as_array().unwrap().len(), 3 * n);
-        for col in ["address", "distance_pc", "light_time_yr", "teff_k", "luminosity_lsun", "double", "pinned"] {
+        for col in [
+            "address",
+            "distance_pc",
+            "light_time_yr",
+            "teff_k",
+            "luminosity_lsun",
+            "double",
+            "pinned",
+        ] {
             assert_eq!(p[col].as_array().unwrap().len(), n, "{col}");
         }
         for (i, s) in stars.iter().enumerate() {
