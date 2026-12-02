@@ -3204,6 +3204,20 @@
         "range": null
       },
       {
+        "description": "old organic carbon carried into the mantle a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.carbon_subduction",
+        "range": null
+      },
+      {
         "description": "CH4/CO2 in metamorphic fluid from low-graphite rock",
         "dim": [
           0,
@@ -3372,6 +3386,48 @@
         "range": null
       },
       {
+        "description": "old organic carbon in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon",
+        "range": null
+      },
+      {
+        "description": "today's sedimentary organic carbon",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon_today",
+        "range": null
+      },
+      {
+        "description": "time today's subduction takes to carry down today's sedimentary carbon",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.subduction_time",
+        "range": null
+      },
+      {
         "description": "iron in the upper crust",
         "dim": [
           0,
@@ -3400,6 +3456,20 @@
         "range": null
       },
       {
+        "description": "the upper crust's ferrous iron as fresh rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant_start",
+        "range": null
+      },
+      {
         "description": "time to turn the upper crust over",
         "dim": [
           0,
@@ -3411,6 +3481,20 @@
           0
         ],
         "id": "crust.upper_turnover",
+        "range": null
+      },
+      {
+        "description": "old organic carbon to weather, against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.weatherable_carbon_rel",
         "range": null
       },
       {

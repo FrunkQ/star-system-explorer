@@ -2310,6 +2310,24 @@ fn oxygen_blocks_match_the_air_box_sums() {
         ox::crust_exchange(0.95 * fu, 0.9 * fl, fu, fl, 4e8),
         "crust exchange",
     );
+    // Daines, Mills and Lenton 2017: weathering scales with the old carbon.
+    let u0 = 0.9 * fu;
+    for c in [0.0, 1.25e21, 3.0e21] {
+        let u = u0 + 4.0 * c;
+        near(
+            run("sse.redox.weatherable_carbon", &[u, u0, 1.25e21])[0],
+            ox::weatherable_carbon(u, u0, 1.25e21),
+            "weatherable carbon",
+        );
+        near(
+            run("sse.redox.carbon_subduction", &[c, 2.7e9 * yr])[0] * yr,
+            ox::carbon_subduction(c, 2.7e9),
+            "carbon subduction",
+        );
+    }
+    // Plank and Malinverno 2026: 5.5 Mt C a year today.
+    let today = ox::carbon_subduction(1.25e21, 2.7e9) * 12.011 / 1e12;
+    assert!((today - 5.56).abs() < 0.1, "{today} Mt C a year");
 }
 
 /// PL1: the plasma ledger's compiled sums are their blocks' sums, and the

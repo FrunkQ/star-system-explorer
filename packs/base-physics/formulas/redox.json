@@ -1965,6 +1965,166 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.redox.weatherable_carbon",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "upper",
+     "letter": "u"
+    },
+    {
+     "port": "upper_start",
+     "letter": "u0"
+    },
+    {
+     "port": "carbon_today",
+     "letter": "c0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "carbon_rel",
+     "letter": "cr"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Daines, S. J., Mills, B. J. W. and Lenton, T. M. 2017, Atmospheric oxygen regulation at low Proterozoic levels by incomplete oxidative weathering of sedimentary organic carbon, Nature Communications 8, 14379: oxidative weathering is the tectonic supply of old organic carbon times how completely it is oxidised, close to pO2^0.5 overall; sedimentary rock is recycled by erosion about 3.5 times as fast as it is metamorphosed (Fig. 1a). doi:10.1038/ncomms14379",
+    "Bergman, N. M., Lenton, T. M. and Watson, A. J. 2004, COPSE: a new model of biogeochemical cycling over Phanerozoic time, American Journal of Science 304, 397: photorespiration 1.5 - 0.5 O2/O2_0 (eq. 4); oxidative weathering k (O/O0)^0.5; pyrite burial k_mpsb (S/S0)/(O/O0)(mocb/k2_mocb); pyrite weathering k21 (PYR/PYR0)(O/O0)^0.5; gypsum burial k_mgsb (S/S0)(Ca/Ca0); gypsum weathering k22 (GYP/GYP0) times the carbonate weathering factor; k_mpsb = k21 = 0.53e12 and k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12 mol C a year. doi:10.2475/ajs.304.5.397"
+   ],
+   "shown": "C/C0 = max(u - u0, 0) / 4 / C0",
+   "equation": {
+    "name": "Old carbon brought up to weather",
+    "formula": "cr = max(u - u0, 0 * u) / 4 / c0",
+    "inputs": {
+     "u": {
+      "kind": "crust.upper_reductant",
+      "unit": "mol",
+      "name": "reductant in the upper crust, as ferrous iron",
+      "valid": [
+       0.0,
+       1e+25
+      ]
+     },
+     "u0": {
+      "kind": "crust.upper_reductant_start",
+      "unit": "mol",
+      "name": "the upper crust's ferrous iron as fresh rock"
+     },
+     "c0": {
+      "kind": "crust.sediment_carbon_today",
+      "unit": "mol",
+      "name": "today's sedimentary organic carbon"
+     }
+    },
+    "outputs": {
+     "cr": {
+      "kind": "crust.weatherable_carbon_rel",
+      "unit": "1",
+      "name": "old organic carbon to weather, against today's"
+     }
+    },
+    "source": {
+     "text": "Daines, Mills and Lenton 2017, Nature Communications 8, 14379",
+     "doi": "10.1038/ncomms14379",
+     "where": "oxidative weathering as supply times completeness"
+    },
+    "explain": {
+     "curious": "Uplift brings old buried carbon to the surface, where the air can burn it. The more old carbon the rocks hold, the more there is to burn, so a world that has buried a lot of carbon takes more oxygen back.",
+     "science": "Oxidative weathering scales with the old organic carbon available (COPSE's C/C0): here the upper crust's reductant beyond its starting ferrous iron, four ferrous per carbon, over today's sedimentary carbon, 1.25e21 mol (Bergman et al. 2004; Des Marais 2001's 1.5e10 Mt)."
+    },
+    "examples": [
+     {
+      "u": 7.752894145176e+21,
+      "u0": 2.752894145176001e+21,
+      "c0": 1.25e+21,
+      "cr": 1.0
+     },
+     {
+      "u": 2.477604730658401e+21,
+      "u0": 2.752894145176001e+21,
+      "c0": 1.25e+21,
+      "cr": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.redox.carbon_subduction",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "carbon",
+     "letter": "c"
+    },
+    {
+     "port": "time",
+     "letter": "tau"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "subduction",
+     "letter": "sub"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Plank, T. and Malinverno, A. 2026, Flux and isotopic composition of sedimentary carbon subducting along the world's trenches, Geochemistry, Geophysics, Geosystems: 4.4 to 5.5 Mt of organic carbon subducted a year, which would carry down the surface's 1.5e10 Mt in 2.7 Gyr. doi:10.1029/2025gc012824",
+    "Derry, L. A. 2024, Closing the geologic carbon cycle, PNAS: sedimentary organic carbon subduction about 1.1 Tmol a year. doi:10.1073/pnas.2409333121"
+   ],
+   "shown": "F_sub = C / τ",
+   "equation": {
+    "name": "Old carbon goes down into the mantle",
+    "formula": "sub = c / tau",
+    "inputs": {
+     "c": {
+      "kind": "crust.sediment_carbon",
+      "unit": "mol",
+      "name": "old organic carbon in the upper crust",
+      "valid": [
+       0.0,
+       1e+24
+      ]
+     },
+     "tau": {
+      "kind": "crust.subduction_time",
+      "unit": "yr",
+      "name": "time today's subduction takes to carry down today's carbon",
+      "valid": [
+       1.0,
+       100000000000.0
+      ]
+     }
+    },
+    "outputs": {
+     "sub": {
+      "kind": "crust.carbon_subduction",
+      "unit": "mol yr-1",
+      "name": "old organic carbon carried into the mantle a year"
+     }
+    },
+    "source": {
+     "text": "Plank and Malinverno 2026, Geochemistry, Geophysics, Geosystems",
+     "doi": "10.1029/2025gc012824",
+     "where": "C-GLOSS organic carbon flux and the 2.7 Gyr inventory time"
+    },
+    "explain": {
+     "curious": "Where one plate dives under another it carries some sea-floor mud, and the old carbon in it, down into the mantle. It is the one way buried carbon leaves the surface for good, which lets the air keep the oxygen that burying it left behind.",
+     "science": "Sedimentary organic carbon subduction, first order in the carbon held: today's 4.4 to 5.5 Mt C a year against the surface's 1.5e10 Mt is a 2.7 Gyr time (Plank and Malinverno 2026; Derry 2024's 1.1 Tmol a year would make it about 1.1 Gyr)."
+    },
+    "examples": [
+     {
+      "c": 1.25e+21,
+      "tau": 2700000000.0,
+      "sub": 462962962962.96295
+     }
+    ]
+   }
   }
  ]
 }

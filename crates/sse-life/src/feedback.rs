@@ -44,6 +44,8 @@ pub const AIR_BLOCKS: &[&str] = &[
     "sse.redox.metamorphic_reductants",
     "sse.redox.volcanic_reductants",
     "sse.redox.crust_exchange",
+    "sse.redox.weatherable_carbon",
+    "sse.redox.carbon_subduction",
 ];
 
 /// F3: the sulfur cycle (COPSE, Bergman et al. 2004, the low-sulfur set with
@@ -137,7 +139,10 @@ pub struct CrustParams {
     /// The ΔfO2 range the gas fits cover.
     pub fit_low: f64,
     pub fit_high: f64,
-    /// Upper crust turnover, Myr.
+    /// Time for metamorphism to take up the upper crust, Myr: Claire et
+    /// al.'s 400 Myr erosional turnover times 4.5, since sedimentary rock is
+    /// recycled by erosion 3.5 times as fast as it is metamorphosed (Daines,
+    /// Mills and Lenton 2017, Fig. 1a).
     pub upper_turnover_myr: f64,
     /// Metamorphic strength km (untuned) and today's carbon fluid flux, mol
     /// C a year; today's volcanic reductants, mol O2-equivalent a year.
@@ -148,6 +153,13 @@ pub struct CrustParams {
     /// the heat Q is the world's `reductant_by_myr` over this (both scale
     /// with heat), so Q is 1 for today's Earth.
     pub q_ref_mol_yr: f64,
+    /// Today's sedimentary organic carbon, mol (COPSE's C0, Bergman et al.
+    /// 2004): oxidative weathering at today's air scales with the old carbon
+    /// the upper crust holds against this.
+    pub sediment_carbon_mol: f64,
+    /// Time today's subduction of sedimentary organic carbon takes to carry
+    /// down today's inventory, Myr (Plank and Malinverno 2026: 2.7 Gyr).
+    pub subduction_myr: f64,
     /// Gas-ratio fits (A1, k1, A2, k2, A3, k3, p1, q1, p2, q2):
     /// H2/CO2 graphite-saturated and low-graphite, CH4/CO2 the same.
     pub h2_saturated: [f64; 10],
@@ -169,11 +181,13 @@ impl Default for CrustParams {
             log_fo2_now: -14.2,
             fit_low: -3.0,
             fit_high: 2.0,
-            upper_turnover_myr: 400.0,
+            upper_turnover_myr: 1800.0,
             metamorphic_km: 0.256,
             carbon_fluid_mol_yr: 20.0e12,
             volcanic_mol_yr: 1.5e12,
             q_ref_mol_yr: 3.0e12,
+            sediment_carbon_mol: 1.25e21,
+            subduction_myr: 2700.0,
             h2_saturated: [
                 0.058, 1.75, 0.012, 2.44, 0.072, 0.85, -2.3, -2.1, -1.3, -1.1,
             ],
@@ -229,6 +243,9 @@ impl CrustParams {
 pub struct Crust {
     pub upper_mol: f64,
     pub lower_mol: f64,
+    /// Old organic carbon subducted into the mantle so far, mol (O2-equivalent).
+    #[serde(default)]
+    pub subducted_mol: f64,
 }
 
 /// Settings (`provides.other.life_feedback`), per world.
@@ -459,6 +476,7 @@ impl AirBox {
             Crust {
                 upper_mol: fu * x,
                 lower_mol: fl * x,
+                subducted_mol: 0.0,
             }
         });
         AirBox {
@@ -539,6 +557,20 @@ impl AirBox {
         (ox::volcanic_reductants(q, cp.volcanic_mol_yr) + fm, fm)
     }
 
+    /// The old organic carbon uplift brings up to weather, against today's
+    /// (1 without the crust): weathering is supply times completeness.
+    pub fn weatherable_carbon(&self) -> f64 {
+        let (Some(cp), Some(c)) = (self.p.crust.as_ref(), self.crust.as_ref()) else {
+            return 1.0;
+        };
+        let (fu, _) = cp.iron_mol(self.p.area_rel);
+        ox::weatherable_carbon(
+            c.upper_mol,
+            fu / (1.0 + cp.ratio_start),
+            cp.sediment_carbon_mol * self.p.area_rel,
+        )
+    }
+
     /// F2: the crust after a step with ledger `l`, metamorphic gases `fm`
     /// (mol O2-equivalent a year) and step `dt` years. Four ferrous iron
     /// per O2 (4FeO + O2 = 2Fe2O3, Claire et al. 2006 eq. 26).
@@ -561,7 +593,11 @@ impl AirBox {
         // gases (CO2 + 4H2 to CH4 through anoxygenic life and methanogens),
         // so more escape than supply is life's flux outrunning its donors,
         // not a second oxidant.
-        let upper = c.upper_mol + 4.0 * (l.carbon_buried - l.weathering) - ex;
+        // Old organic carbon goes down subduction zones (first order in the
+        // carbon the upper crust holds beyond its starting iron).
+        let carbon = (c.upper_mol - fu / (1.0 + cp.ratio_start)).max(0.0) / 4.0;
+        let sub = (ox::carbon_subduction(carbon, cp.subduction_myr * YR_PER_MYR) * dt).min(carbon);
+        let upper = c.upper_mol + 4.0 * (l.carbon_buried - l.weathering - sub) - ex;
         let lower = c.lower_mol + ex - 4.0 * fm * dt;
         Some(Crust {
             upper_mol: upper.max(0.0),
@@ -569,6 +605,7 @@ impl AirBox {
             // other reduced carbon: kept, so the budget closes; the fO2
             // reads it as fully reduced.
             lower_mol: lower.max(0.0),
+            subducted_mol: c.subducted_mol + sub,
         })
     }
 }
@@ -658,8 +695,12 @@ impl AirBox {
             0.0
         } else {
             // Weathering ~ sqrt(O2), taken at the step's end.
-            let (o2, weathered) =
-                ox::oxygen_after_weathering(avail - demand, p.weathering_pal_mol_yr, dt, p.pal_mol);
+            let (o2, weathered) = ox::oxygen_after_weathering(
+                avail - demand,
+                p.weathering_pal_mol_yr * self.weatherable_carbon(),
+                dt,
+                p.pal_mol,
+            );
             l.reductants = demand;
             l.weathering = weathered;
             o2

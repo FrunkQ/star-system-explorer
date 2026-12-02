@@ -400,7 +400,9 @@ fn the_crust_and_the_air_share_one_redox_budget() {
         let start = crate::feedback::AirBox::new(man.air.clone());
         let (c0, c1) = (start.crust.clone().unwrap(), r.air.crust.clone().unwrap());
         let t = &r.air.totals;
-        let crust_gain = (c1.upper_mol + c1.lower_mol - c0.upper_mol - c0.lower_mol) / 4.0;
+        // Carbon subducted left the surface: count it with the crust.
+        let crust_gain =
+            (c1.upper_mol + c1.lower_mol - c0.upper_mol - c0.lower_mol) / 4.0 + c1.subducted_mol;
         let lhs = r.air.o2_mol - crust_gain;
         let rhs = t.escape + t.soil_store + t.pyrite_burial - t.pyrite_weathering - t.reductants
             + t.metamorphic;
@@ -410,4 +412,24 @@ fn the_crust_and_the_air_share_one_redox_budget() {
         );
         assert!(t.metamorphic > 0.0);
     }
+}
+
+/// Daines, Mills and Lenton 2017: after the oxygen rise, buried carbon
+/// is weathered back as uplift brings it up, and some goes down into the
+/// mantle; without that exit it piles into the deep crust, its gases win,
+/// and the oxygen falls back.
+#[test]
+fn old_carbon_has_a_way_out() {
+    let on = run_with("earth", "c", |_| {});
+    let off = run_with("earth", "c", |p| {
+        if let Some(cp) = p.crust.as_mut() {
+            cp.subduction_myr = 1.0e12;
+        }
+    });
+    let end = |r: &CoupledRun| r.air.series.last().unwrap().o2_fraction;
+    assert!(end(&on) > 0.05, "with subduction {}", end(&on));
+    assert!(end(&off) < 0.01, "without {}", end(&off));
+    // Today's crust sits near QFM, as Claire et al. read it.
+    let fo2 = on.air.series.last().unwrap().crust_fo2.unwrap();
+    assert!(fo2.abs() < 1.0, "crust {fo2}");
 }

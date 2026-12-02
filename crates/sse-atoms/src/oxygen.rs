@@ -149,3 +149,28 @@ pub fn crust_exchange(u: f64, l: f64, fu: f64, fl: f64, tau: f64) -> f64 {
     }
     (u / fu - l / fl) * fu / tau
 }
+
+/// The old organic carbon uplift brings up to be weathered, against today's:
+/// the upper crust's reductant beyond its starting ferrous iron (mol Fe2+
+/// equivalents, four to each carbon) over today's sedimentary carbon `c0`
+/// (mol). Oxidative weathering scales with it (COPSE's C/C0; Daines, Mills
+/// and Lenton 2017: weathering is the supply of reduced matter times how
+/// completely the air oxidises it).
+pub fn weatherable_carbon(upper: f64, upper_start: f64, c0: f64) -> f64 {
+    if c0 <= 0.0 {
+        return 0.0;
+    }
+    (upper - upper_start).max(0.0) / 4.0 / c0
+}
+
+/// Old organic carbon carried down subduction zones into the mantle, mol a
+/// year: first order in the sedimentary carbon `c` (mol), with the time
+/// `tau` (years) today's flux takes to subduct today's inventory (Plank and
+/// Malinverno 2026: 5.5 Mt C a year against 1.5e10 Mt, 2.7 Gyr). The one
+/// way buried reductant leaves the planet's surface for good.
+pub fn carbon_subduction(c: f64, tau: f64) -> f64 {
+    if tau <= 0.0 {
+        return 0.0;
+    }
+    c.max(0.0) / tau
+}
