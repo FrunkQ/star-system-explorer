@@ -111,3 +111,16 @@ export function longGain(share: Float32Array, pixel_rad: number, n = 40): number
   const k = Math.PI / (pixel_rad * pixel_rad);
   return f > 0 ? Math.max(1, 1 / (k * f)) : 1;
 }
+
+/**
+ * Y5e: the kept galaxies in the system's frame, with each one's half-light radius in radians, for a press on the
+ * sky to find (the same turn as the stars').
+ */
+export function galaxiesBehind(sky: KeptSky, frame: Frame | null = sky.frame): { dirs: Float32Array; radius_rad: Float32Array } {
+  const g = sky.galaxies;
+  if (!g) return { dirs: new Float32Array(0), radius_rad: new Float32Array(0) };
+  const f = (frame ?? SQUARE) as SystemFrame;
+  const dirs = new Float32Array(g.dir.length);
+  for (let i = 0; i < g.dir.length; i += 3) dirs.set(toSystem(f, [g.dir[i]!, g.dir[i + 1]!, g.dir[i + 2]!]), i);
+  return { dirs, radius_rad: Float32Array.from(g.half_light_arcmin, (a) => (a * Math.PI) / (180 * 60)) };
+}

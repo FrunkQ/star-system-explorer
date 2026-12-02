@@ -47,6 +47,10 @@ export interface KeptGalaxies {
   half_light_arcmin: Float32Array;
   axis_ratio: Float32Array;
   position_angle_deg: Float32Array;
+  /** For its card (Y5e): how far, how long its light took, and its shape in words. */
+  distance_mpc: Float32Array;
+  lookback_myr: Float32Array;
+  morphology: string[];
   mag: Record<string, Float32Array>;
   at_ms: number;
 }
@@ -133,7 +137,7 @@ export function readPoints(p: Raw["points"]): SkyPoints {
   };
 }
 
-type RawGalaxy = { address: string; dir: number[]; half_light_arcmin?: number; axis_ratio?: number; position_angle_deg?: number; magnitudes?: { band: string; m_vega: number }[] };
+type RawGalaxy = { address: string; dir: number[]; half_light_arcmin?: number; axis_ratio?: number; position_angle_deg?: number; distance_mpc?: number; lookback_myr?: number; morphology?: unknown; magnitudes?: { band: string; m_vega: number }[] };
 
 /** The kernel's galaxy list as columns (only what the dome and a press need). */
 export function readGalaxies(list: RawGalaxy[], bands: readonly string[], at_ms: number): KeptGalaxies {
@@ -147,6 +151,9 @@ export function readGalaxies(list: RawGalaxy[], bands: readonly string[], at_ms:
     half_light_arcmin: Float32Array.from(list, (g) => g.half_light_arcmin ?? 0),
     axis_ratio: Float32Array.from(list, (g) => g.axis_ratio ?? 1),
     position_angle_deg: Float32Array.from(list, (g) => g.position_angle_deg ?? 0),
+    distance_mpc: Float32Array.from(list, (g) => g.distance_mpc ?? 0),
+    lookback_myr: Float32Array.from(list, (g) => g.lookback_myr ?? 0),
+    morphology: list.map((g) => (typeof g.morphology === "string" ? g.morphology : "")),
     mag,
     at_ms,
   };
@@ -164,7 +171,8 @@ function domeBytes(k: KeptSky): number {
   for (const v of Object.values(k.glow?.mag_arcsec2 ?? {})) b += v.byteLength;
   const g = k.galaxies;
   if (g) {
-    b += g.dir.byteLength + g.half_light_arcmin.byteLength * 3;
+    b += g.dir.byteLength + g.half_light_arcmin.byteLength * 5;
+    for (const m of g.morphology) b += m.length * 2 + 16;
     for (const v of Object.values(g.mag)) b += v.byteLength;
     for (const a of g.address) b += a.length * 2 + 16;
   }
