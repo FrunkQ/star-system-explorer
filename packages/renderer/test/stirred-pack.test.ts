@@ -59,8 +59,9 @@ test("JB3's tables: every band is read at the kernel's ages, and the legs betwee
   for (let b = 0; b < 2 * t.jets; b++) assert.deepEqual(Array.from(p.ages.subarray(b * 4, b * 4 + 3)), [2, 6, 10]);
   // Legs of 2, 4 and 4 days in the table's step.
   assert.deepEqual(legSteps(p), [2, 4, 4].map((d) => Math.ceil((d * DAY_S) / Math.min(t.dt_s, t.dt_poly_s))));
-  // Before JB3: the two generations, the second leg from the first's end.
-  const old = packCarry(t0);
+  // Before JB3 (a table without its ages): the two generations, the second leg from the first's end.
+  const { stir_horizon_days: _h, read_ages_days: _a, read_weights: _w, old_weight: _o, ...pre } = t0;
+  const old = packCarry(pre as CarryTable);
   assert.equal(old.reads, 2);
   assert.equal(mostSteps(old), Math.max(...legSteps(old)));
 });

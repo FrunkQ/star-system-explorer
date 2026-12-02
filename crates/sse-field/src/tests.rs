@@ -598,3 +598,69 @@ fn aurorae_shine_in_their_air_s_own_lines() {
     assert!(og.power_w > 0.0 && og.emissions.is_empty());
     assert!(r.stand_ins.iter().any(|s| s.contains("no upper air")));
 }
+
+/// PL0 (plasma design section 7): measure only. The belt's electron energy
+/// onto each large moon of Jupiter and Saturn, by band, beside Cooper et al.
+/// 2001 Table II (electrons above about 20 keV, keV/cm²/s; Ganymede's polar
+/// cap, as its equator is shielded by its own field) and Cooper et al. 2010
+/// (Mimas forty times below Europa). Run with `--nocapture` to read the
+/// table. The assertions only pin the measurement, not the physics: the
+/// bands add up, and the layer never holds more than arrives.
+#[test]
+fn pl0_belt_energy_onto_moons() {
+    let set = sheet();
+    let all = solar_system(&set, 1.672_621_923_69e-27).unwrap();
+    let edges = [20.0, 100.0, 1e3, 1e4, 1e5];
+    let measured = [
+        ("sol/europa", 6.2e10),
+        ("sol/ganymede", 3.4e9),
+        ("sol/callisto", 1.2e8),
+        ("sol/mimas", 6.2e10 / 40.0),
+    ];
+    let mut out = String::from(
+        "moon | 20-100 keV | 0.1-1 MeV | 1-10 MeV | 10-100 MeV | total | top 0.5 kg/m2 | measured | measured/total\n",
+    );
+    for planet in ["sol/jupiter", "sol/saturn"] {
+        let p = all.iter().find(|b| b.read.address == planet).unwrap();
+        let b = p.read.belts.as_ref().unwrap();
+        let r = b.shells[0].distance_m / b.shells[0].l;
+        for o in b.orbits.iter().filter(|o| o.moon.is_some()) {
+            let moon = o.moon.as_deref().unwrap();
+            let bands = energy_bands(b, &set.belts, o.distance_m, &edges, 0.5);
+            let total: f64 = bands.iter().map(|x| x.incident_kev_cm2_s).sum();
+            let layer: f64 = bands.iter().map(|x| x.in_layer_kev_cm2_s).sum();
+            for x in &bands {
+                assert!(x.in_layer_kev_cm2_s <= x.incident_kev_cm2_s * (1.0 + 1e-9));
+                assert!(x.incident_kev_cm2_s >= 0.0);
+            }
+            let whole = energy_bands(b, &set.belts, o.distance_m, &[20.0, 1e5], 0.5);
+            let t1 = whole[0].incident_kev_cm2_s;
+            assert!((total - t1).abs() <= 0.02 * t1.max(1e-30), "{total} {t1}");
+            let meas = measured.iter().find(|m| m.0 == moon).map(|m| m.1);
+            out += &format!(
+                "{moon} | {} | {total:.2e} | {layer:.2e} | {} | {}\n",
+                bands
+                    .iter()
+                    .map(|x| format!("{:.2e}", x.incident_kev_cm2_s))
+                    .collect::<Vec<_>>()
+                    .join(" | "),
+                meas.map(|v| format!("{v:.2e}")).unwrap_or("-".into()),
+                match meas {
+                    Some(v) if total > 0.0 => format!("{:.1}", v / total),
+                    Some(_) => "outside belt".into(),
+                    None => "-".into(),
+                },
+            );
+        }
+        out += &format!(
+            "  {planet}: belt {:.1} to {:.1} radii, source {} at {:.1}, break {} keV index {}\n",
+            b.inner_m / r,
+            b.outer_m / r,
+            b.source_set_by,
+            b.source_m / r,
+            b.break_kev,
+            b.break_index
+        );
+    }
+    println!("{out}");
+}
