@@ -7,7 +7,9 @@ import { composeStill, placesFor, stretchAt } from "../src/stirred-still.ts";
 import type { TrueTexture } from "../src/true-look.ts";
 
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/weather/carry.json", import.meta.url), "utf8")) as { neptune: { table: CarryTable } };
-const t = fx.neptune.table;
+// Read as a table from before JB3 (its two generations); `t3` below is the same table with JB3's ages.
+const { stir_horizon_days: _h, read_ages_days: _a, read_weights: _w, old_weight: _o, ...pre } = fx.neptune.table;
+const t = pre as CarryTable;
 const W = 64;
 const H = 32;
 
