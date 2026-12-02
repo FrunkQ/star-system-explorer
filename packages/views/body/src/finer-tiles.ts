@@ -43,6 +43,16 @@ let keptSystem = "";
 /** Told when a world's finer tiles are given up (budget or a new system), so its picture goes back to level 0. */
 const dropListeners = new Set<(key: string) => void>();
 
+/**
+ * Forget a world's finer and deep tiles (keyed `${system}|${body}`), so they are read again: its ground has moved on to
+ * another season (ground-season.ts).
+ */
+export function dropFiner(key: string): void {
+  drop(key);
+  deep.delete(key);
+  for (const r of [...refused]) if (r.startsWith(`${key}|`)) refused.delete(r);
+}
+
 /** The finer tiles read so far for a world, in a stable order. */
 export function finerTiles(key: string): SurfaceTile[] {
   const m = kept.get(key);

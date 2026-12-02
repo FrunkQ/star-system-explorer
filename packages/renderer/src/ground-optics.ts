@@ -6,7 +6,7 @@
 // Space weathering darkens and reddens soil (nanophase iron, Hapke 2001): blend in log space, so a mature fraction m
 // gives fresh^(1-m) * mature^m, the same as fresh * (mature/fresh)^m.
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { sampleColour, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
+import { bareColour, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
 import ROWS from "./ground-rows.json" with { type: "json" };
 import { GRAIN_UM, grainAlbedo, indexAt, indexTableOf, layerReflectance } from "./sheet-optics.ts";
 
@@ -145,9 +145,12 @@ function withRows(t: SurfaceTile, o: GroundOptics): SurfaceTile {
   const rgb = new Float32Array(n * 3).fill(NaN);
   let any = false;
   for (let i = 0; i < n; i++) {
-    if ((COVERS[t.cover[i]!] ?? "none") !== "none") continue;
+    // Bare ground, and the ground under snow or frost that does not hide it all (PQ15c: the picture fades between them).
+    const cover = COVERS[t.cover[i]!] ?? "none";
+    const under = cover === "ice" && (t.snow?.[i] ?? 0) > 0 && t.snow![i]! < 255;
+    if (cover !== "none" && !under) continue;
     const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
-    const hue = row ?? sampleColour(t, i, 1).map(dec);
+    const hue = row ?? bareColour(t, i).map((x) => dec(Math.round(x)));
     const r = groundAtAlbedo(hue, (t.albedo[i] ?? NaN) / 1000);
     if (!r) continue;
     rgb[i * 3] = enc(r[0]);
