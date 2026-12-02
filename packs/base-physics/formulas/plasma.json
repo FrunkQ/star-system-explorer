@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.plasma",
- "about": "PL1, the supply side of a magnetosphere's plasma ledger (plasma design sections 4.1 to 4.4): pickup, the ionised share and gas lifetime (cited rows with two anchors), and the disc.",
+ "about": "The plasma ledger (plasma design section 4): PL1 supply side (pickup, ionised share and gas lifetime with two anchors, the disc) and PL2 hot ions (their energy, typical energy, energy onto a surface, charge exchange) and the cold disc's ions onto trailing faces.",
  "atoms": [
   {
    "id": "sse.plasma.pickup",
@@ -441,6 +441,622 @@
       "tr": 3456000.0,
       "M": 1451520000.0,
       "E": 3.9930052725656084e+18
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.hot_energy",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rotation_energy",
+     "letter": "Er"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "hot_energy",
+     "letter": "Eh"
+    }
+   ],
+   "params": [
+    {
+     "param": "ratio",
+     "letter": "k",
+     "default": 2.0,
+     "range": [
+      0.5,
+      10.0
+     ],
+     "description": "energy of the hot ions over the disc's energy of rotation (1.9 at Jupiter, 2.0 at Saturn)"
+    }
+   ],
+   "references": [
+    "Bagenal, F. and Delamere, P. A. 2011, Flow of mass and energy in the magnetospheres of Jupiter and Saturn, J. Geophys. Res. 116, A05209: energetic ion energy 1.4e19 J at Jupiter and 1.6e17 J at Saturn against rotation energy 7.5e18 and 8e16 J (Table 5); the heating is not understood. doi:10.1029/2010JA016294"
+   ],
+   "shown": "E_hot = k E_rot",
+   "equation": {
+    "name": "Energy of a magnetosphere's hot ions",
+    "formula": "Eh = k * max(Er, 0)",
+    "inputs": {
+     "Er": {
+      "kind": "plasma.rotation_energy",
+      "unit": "J",
+      "name": "energy of the disc's rotation"
+     },
+     "k": {
+      "kind": "model.hot_energy_ratio",
+      "unit": "1",
+      "name": "hot ion energy over rotation energy"
+     }
+    },
+    "outputs": {
+     "Eh": {
+      "kind": "plasma.hot_energy",
+      "unit": "J",
+      "name": "energy held by the hot ions"
+     }
+    },
+    "source": {
+     "text": "Bagenal and Delamere 2011",
+     "doi": "10.1029/2010JA016294",
+     "where": "Table 5"
+    },
+    "explain": {
+     "curious": "Jupiter's fastest ions hold about twice the energy of its whole spinning plasma disc. Nobody yet knows what heats them.",
+     "science": "An observed ratio, not a cause: energetic ions hold 1.9 times the disc's rotation energy at Jupiter and 2.0 times at Saturn (Bagenal and Delamere 2011, Table 5). A cited row in the fudge register."
+    },
+    "examples": [
+     {
+      "Er": 5e+18,
+      "k": 2.0,
+      "Eh": 1e+19
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.hot_ion_energy",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "params": [
+    {
+     "param": "moment",
+     "letter": "mu",
+     "default": 3.1726269980198013e-07,
+     "range": [
+      1e-09,
+      0.0001
+     ],
+     "description": "hot ions' typical energy over the field strength, J/T (1 MeV at Europa's 505 nT)"
+    }
+   ],
+   "references": [
+    "Mauk, B. H. et al. 2004, Energetic ion characteristics and neutral gas interactions in Jupiter's magnetosphere, J. Geophys. Res. 109, A09S12: about 1 MeV is the characteristic energy of the energetic ions near Europa (after Mauk et al. 1996); hot plasma pressure overtakes the field's beyond about 15 RJ; all moments drop near Io and Europa, from charge exchange with their gas. doi:10.1029/2003JA010270",
+    "Kane, M. et al. 1999, Galileo Energetic Particles Detector measurements of hot ions in the neutral sheet region of Jupiter's magnetodisk, Geophys. Res. Lett. 26, 5: protons, oxygen and sulphur keep T/B constant (adiabatic) from 20 to 60 RJ. doi:10.1029/1998GL900267"
+   ],
+   "shown": "E = μ B",
+   "equation": {
+    "name": "Typical energy of a hot ion",
+    "formula": "E = mu * max(B, 0)",
+    "inputs": {
+     "B": {
+      "kind": "host.field_at_orbit",
+      "unit": "T",
+      "name": "field strength where the ions are"
+     },
+     "mu": {
+      "kind": "model.hot_magnetic_moment",
+      "unit": "J/T",
+      "name": "typical energy over field strength"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "plasma.hot_typical_energy",
+      "unit": "J",
+      "name": "typical energy of one hot ion"
+     }
+    },
+    "source": {
+     "text": "Mauk et al. 2004; Kane et al. 1999",
+     "doi": "10.1029/2003JA010270",
+     "where": "section 1 (characteristic energy about 1 MeV); Kane: T/B constant"
+    },
+    "explain": {
+     "curious": "Hot ions gain energy as they drift inward into a stronger field, like a gas squeezed: about a million electron volts near Europa, tens of thousands far out.",
+     "science": "The first adiabatic invariant: an ion's gyration energy over the field strength stays fixed as it is carried inward, so E = μ B. μ is one cited row, anchored at Europa (about 1 MeV, Mauk et al. 2004) and checked at Saturn."
+    },
+    "examples": [
+     {
+      "B": 5.05e-07,
+      "mu": 3.1726269980198013e-07,
+      "E": 1.6021766339999998e-13
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.hot_ion_flux",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "pressure",
+     "letter": "P"
+    },
+    {
+     "port": "energy",
+     "letter": "E"
+    },
+    {
+     "port": "heavy_mass",
+     "letter": "mh"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "flux",
+     "letter": "F"
+    }
+   ],
+   "constants": {
+    "m_p": "sheet/m_p"
+   },
+   "params": [
+    {
+     "param": "proton_share",
+     "letter": "fp",
+     "default": 0.71,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "share of the hot ions' energy carried by protons (71% at Europa)"
+    }
+   ],
+   "references": [
+    "Cooper, J. F. et al. 2001, Energetic ion and electron irradiation of the icy Galilean satellites, Icarus 149, 133: at Europa protons bring 1.2e10, oxygen 1.8e9 and sulphur 3.0e9 keV/cm2/s onto the ground (Table II), so protons carry about 71% of the ion energy. doi:10.1006/icar.2000.6498"
+   ],
+   "shown": "F = ⅜ P (f_p v_p + (1 − f_p) v_h)",
+   "equation": {
+    "name": "Energy hot ions bring onto a surface",
+    "formula": "vp = sqrt(2 * max(E, 0) / m_p)\nvh = sqrt(2 * max(E, 0) / mh)\nF = 3 / 8 * max(P, 0) * (fp * vp + (1 - fp) * vh)",
+    "inputs": {
+     "P": {
+      "kind": "plasma.hot_pressure",
+      "unit": "Pa",
+      "name": "pressure of the hot ions"
+     },
+     "E": {
+      "kind": "plasma.hot_typical_energy",
+      "unit": "J",
+      "name": "typical energy of one hot ion"
+     },
+     "m_p": {
+      "kind": "constant.m_p",
+      "unit": "kg",
+      "name": "proton mass"
+     },
+     "mh": {
+      "kind": "plasma.ion_mass",
+      "unit": "kg",
+      "name": "mean mass of the heavy ions"
+     },
+     "fp": {
+      "kind": "model.hot_proton_share",
+      "unit": "1",
+      "name": "protons' share of the hot ion energy"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "plasma.hot_energy_flux",
+      "unit": "W/m2",
+      "name": "energy arriving per area, one side"
+     }
+    },
+    "source": {
+     "text": "Cooper et al. 2001",
+     "doi": "10.1006/icar.2000.6498",
+     "where": "Table II"
+    },
+    "explain": {
+     "curious": "A moon soaks up energy from the hot ions around it as if it sat in a very thin, very hot gas.",
+     "science": "For an isotropic gas of particles at one speed, energy density is 3P/2 and the energy crossing a surface from one side is ¼ of energy density times speed: F = ⅜ P v. Protons and heavy ions at the same energy move at different speeds, weighted by the protons' share of the energy (a cited row, Cooper et al. 2001)."
+    },
+    "examples": [
+     {
+      "P": 5e-09,
+      "E": 1.6e-13,
+      "mh": 3.65318594652e-26,
+      "fp": 0.71,
+      "F": 0.020022778379602292
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.charge_exchange",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "light",
+     "letter": "sp"
+    },
+    {
+     "port": "heavy",
+     "letter": "sh"
+    }
+   ],
+   "params": [
+    {
+     "param": "unit_energy",
+     "letter": "Ek",
+     "default": 1.602176634e-16,
+     "range": [
+      1.602176634e-16,
+      1.602176634e-16
+     ],
+     "description": "the fits' energy unit, 1 keV in J"
+    },
+    {
+     "param": "unit_area",
+     "letter": "s0",
+     "default": 1e-20,
+     "range": [
+      1e-20,
+      1e-20
+     ],
+     "description": "the fits' area unit, 1e-16 cm2 in m2"
+    },
+    {
+     "param": "a1",
+     "letter": "a1",
+     "default": 2.91,
+     "range": [
+      2.91,
+      2.91
+     ],
+     "description": "H+ on O: first term's constant (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "a2",
+     "letter": "a2",
+     "default": 0.0886,
+     "range": [
+      0.0886,
+      0.0886
+     ],
+     "description": "H+ on O: first term's log slope (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "a3",
+     "letter": "a3",
+     "default": 50.9,
+     "range": [
+      50.9,
+      50.9
+     ],
+     "description": "H+ on O: first term's high-energy roll-off, keV (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "a4",
+     "letter": "a4",
+     "default": 4.73,
+     "range": [
+      4.73,
+      4.73
+     ],
+     "description": "H+ on O: second term's constant (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "a5",
+     "letter": "a5",
+     "default": -0.862,
+     "range": [
+      -0.862,
+      -0.862
+     ],
+     "description": "H+ on O: second term's log slope (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "a6",
+     "letter": "a6",
+     "default": 0.0306,
+     "range": [
+      0.0306,
+      0.0306
+     ],
+     "description": "H+ on O: second term's roll-off, keV (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "b1",
+     "letter": "b1",
+     "default": 4.07,
+     "range": [
+      4.07,
+      4.07
+     ],
+     "description": "O+ on O: constant (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "b2",
+     "letter": "b2",
+     "default": 0.269,
+     "range": [
+      0.269,
+      0.269
+     ],
+     "description": "O+ on O: log slope (Lindsay and Stebbings 2005, Table 1)"
+    },
+    {
+     "param": "b3",
+     "letter": "b3",
+     "default": 415.0,
+     "range": [
+      415.0,
+      415.0
+     ],
+     "description": "O+ on O: high-energy roll-off, keV (Lindsay and Stebbings 2005, Table 1)"
+    }
+   ],
+   "references": [
+    "Lindsay, B. G. and Stebbings, R. F. 2005, Charge transfer cross sections for energetic neutral atom data analysis, J. Geophys. Res. 110, A12213: recommended fits for H+ on O (0.002 to 100 keV) and O+ on O (0.04 to 380 keV), in units of 1e-16 cm2 with E in keV (Table 1). doi:10.1029/2005JA011298"
+   ],
+   "shown": "σ(E): Lindsay and Stebbings 2005 fits, H⁺ on O and O⁺ on O",
+   "equation": {
+    "name": "Charge exchange of hot ions on neutral oxygen",
+    "formula": "x = max(E / Ek, 1 / 32)\nL = ln(x)\nsp = s0 * ((a1 - a2 * L)^2 * (1 - exp(-a3 / x))^2 + (a4 - a5 * L) * (1 - exp(-a6 / x))^2)\nsh = s0 * (b1 - b2 * L)^2 * (1 - exp(-b3 / x))^(4 / 5)",
+    "inputs": {
+     "E": {
+      "kind": "plasma.hot_typical_energy",
+      "unit": "J",
+      "name": "energy of the ion"
+     },
+     "Ek": {
+      "kind": "model.energy_unit",
+      "unit": "J",
+      "name": "1 keV"
+     },
+     "s0": {
+      "kind": "model.area_unit",
+      "unit": "m2",
+      "name": "1e-16 cm²"
+     },
+     "a1": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "H+ on O: first term's constant"
+     },
+     "a2": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "H+ on O: first term's log slope"
+     },
+     "a3": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "H+ on O: first term's high-energy roll-off, keV"
+     },
+     "a4": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "H+ on O: second term's constant"
+     },
+     "a5": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "H+ on O: second term's log slope"
+     },
+     "a6": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "H+ on O: second term's roll-off, keV"
+     },
+     "b1": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "O+ on O: constant"
+     },
+     "b2": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "O+ on O: log slope"
+     },
+     "b3": {
+      "kind": "model.charge_exchange_fit",
+      "unit": "1",
+      "name": "O+ on O: high-energy roll-off, keV"
+     }
+    },
+    "outputs": {
+     "sp": {
+      "kind": "plasma.charge_exchange_cross_section",
+      "unit": "m2",
+      "name": "area for a proton to take an electron from an oxygen atom"
+     },
+     "sh": {
+      "kind": "plasma.charge_exchange_cross_section",
+      "unit": "m2",
+      "name": "area for an oxygen ion to take an electron from an oxygen atom"
+     }
+    },
+    "source": {
+     "text": "Lindsay and Stebbings 2005",
+     "doi": "10.1029/2005JA011298",
+     "where": "Table 1, H+-O and O+-O"
+    },
+    "explain": {
+     "curious": "A fast ion that passes close to a gas atom can steal its electron and fly off as a neutral atom, free of the field. Thick gas round a moon's orbit empties the belt of slow ions this way.",
+     "science": "Laboratory fits: for H⁺ on O, (a₁ − a₂ ln E)²(1 − e^(−a₃/E))² + (a₄ − a₅ ln E)(1 − e^(−a₆/E))², valid 0.002 to 100 keV; for O⁺ on O, (a₁ − a₂ ln E)²(1 − e^(−a₃/E))^0.8, valid to 380 keV; σ in 1e-16 cm², E in keV. Above those the fits' own fall is used (fudge row)."
+    },
+    "examples": [
+     {
+      "E": 8.010883169999999e-15,
+      "Ek": 1.602176634e-16,
+      "s0": 1e-20,
+      "sp": 2.680417169700532e-20,
+      "sh": 9.104496448731039e-20,
+      "a1": 2.91,
+      "a2": 0.0886,
+      "a3": 50.9,
+      "a4": 4.73,
+      "a5": -0.862,
+      "a6": 0.0306,
+      "b1": 4.07,
+      "b2": 0.269,
+      "b3": 415.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.plasma.cold_delivery",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rate",
+     "letter": "Q"
+    },
+    {
+     "port": "distance",
+     "letter": "x"
+    },
+    {
+     "port": "radial_speed",
+     "letter": "vr"
+    },
+    {
+     "port": "relative_speed",
+     "letter": "vrel"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "trailing_flux",
+     "letter": "Ft"
+    }
+   ],
+   "params": [
+    {
+     "param": "sheet_share",
+     "letter": "ks",
+     "default": 0.11,
+     "range": [
+      0.02,
+      0.5
+     ],
+     "description": "half-thickness of the cold plasma sheet over its distance from the planet (0.64 Jupiter radii at Io's 5.9)"
+    },
+    {
+     "param": "deflection",
+     "letter": "fd",
+     "default": 5.0,
+     "range": [
+      1.0,
+      20.0
+     ],
+     "description": "how many times the flow onto a moon is cut by being turned aside near it (5 at Europa, 3 at Ganymede)"
+    }
+   ],
+   "references": [
+    "Bagenal, F. and Delamere, P. A. 2011, Flow of mass and energy in the magnetospheres of Jupiter and Saturn, J. Geophys. Res. 116, A05209: the Io torus's scale height is 0.64 Jupiter radii at Io's orbit. doi:10.1029/2010JA016294",
+    "Cooper, J. F. et al. 2001, Energetic ion and electron irradiation of the icy Galilean satellites, Icarus 149, 133: the cold plasma's flux onto Europa is cut about five times and onto Ganymede about three times by the flow turning aside. doi:10.1006/icar.2000.6498"
+   ],
+   "shown": "ρ = Ṁ / (4π k_s x² v_r); F_trailing = ρ v_rel / (2 f_d)",
+   "equation": {
+    "name": "Cold disc ions onto a moon's trailing face",
+    "formula": "rho = max(Q, 0) / (4 * pi * ks * x * x * vr)\nFt = rho * max(vrel, 0) / (2 * fd)",
+    "inputs": {
+     "Q": {
+      "kind": "magnetosphere.plasma_source_rate",
+      "unit": "kg/s",
+      "name": "plasma flowing outward past this distance each second"
+     },
+     "x": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "distance from the planet"
+     },
+     "vr": {
+      "kind": "plasma.radial_speed",
+      "unit": "m/s",
+      "name": "speed the plasma moves outward there"
+     },
+     "vrel": {
+      "kind": "plasma.flow_relative_speed",
+      "unit": "m/s",
+      "name": "speed of the spinning plasma past the moon"
+     },
+     "ks": {
+      "kind": "model.cold_sheet_share",
+      "unit": "1",
+      "name": "cold sheet half-thickness over distance"
+     },
+     "fd": {
+      "kind": "model.flow_deflection",
+      "unit": "1",
+      "name": "cut from the flow turning aside"
+     }
+    },
+    "outputs": {
+     "rho": {
+      "kind": "plasma.cold_density",
+      "unit": "kg/m3",
+      "name": "mass density of the cold disc there"
+     },
+     "Ft": {
+      "kind": "plasma.cold_ion_mass_flux",
+      "unit": "kg m-2 s-1",
+      "name": "ion mass arriving per area, over the trailing hemisphere"
+     }
+    },
+    "source": {
+     "text": "Bagenal and Delamere 2011; Cooper et al. 2001",
+     "doi": "10.1006/icar.2000.6498",
+     "where": "torus scale height; flow deflection"
+    },
+    "explain": {
+     "curious": "Io's sulphur, carried round by Jupiter's spinning field, rains onto the back face of Europa and stains it dark.",
+     "science": "In a steady disc the plasma crossing each distance each second equals what the moons inside add: Ṁ = 4π k_s x² ρ v_r for a sheet of half-thickness k_s x. The spinning plasma overtakes the moon at v_rel and lands on the trailing hemisphere, whose area is twice the moon's cross-section, cut by the share turned aside (a cited row, Cooper et al. 2001)."
+    },
+    "examples": [
+     {
+      "Q": 700.0,
+      "x": 672000000.0,
+      "vr": 465.0,
+      "vrel": 76000.0,
+      "ks": 0.11,
+      "fd": 5.0,
+      "rho": 2.411592873639297e-18,
+      "Ft": 1.832810583965866e-14
      }
     ]
    }
