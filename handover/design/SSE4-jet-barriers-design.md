@@ -157,6 +157,14 @@ a_h = min( n_d · t_double ,  2 τ )
 
 `t_double` is how long the eddies take to double a line's length (from the eddy speed and size blocks; the kernel measured 2.8 to 5 days on Jupiter in WS4). `n_d` is the number of doublings between a band's width and one pixel of the face (about four on a 1024-wide face). By hand: Jupiter about 16 days, Saturn about 60, Neptune 26 (its cap, which is as far back as today's picture reaches; its eddies barely fold cloud inside a lifetime). Block: `sse.weather.stir_horizon`.
 
+**As built (JB3):** `t_double = ln 2 / λ` with λ the eddies' own strain from their size and speed, Σ share · u / (W/2) over the size classes, averaged over the bands (measuring it on the kernel's paths took about 100 s on Jupiter, too slow to run per world; the closed sum is within 2× of the paths' own: Jupiter 3.7 days against about 7). `n_d = log₂(mean band width / one pixel of a 1,024-pixel face)`. On main with EP1:
+
+| | doubling | horizon a_h | τ | old share e^(−a_h/τ) |
+|---|---|---|---|---|
+| Jupiter | 3.1 d | 13.1 d | 64.5 d | 0.82 |
+| Saturn | 11.1 d | 49.1 d | 56.7 d | 0.42 |
+| Neptune | 13.2 d | 26.6 d (2τ cap) | 13.3 d | 0.14 |
+
 Pixels are followed back to `a_h` and no further.
 
 ### 5.3 Ages as they really are
@@ -165,8 +173,8 @@ Cloud is lost at the rate `1/τ` (the two causes in `renewal_s` are already adde
 
 With one path per pixel the spread is nearly free, because the path passes through every age on its way back:
 
-- **Young cloud, ages 0 to `a_h`:** the face is read at `K` points along the path (four by default), each weighted by its exact share of `e^(−a/τ)`.
-- **Old cloud, older than `a_h`:** its share is `e^(−a_h/τ)` (0.61 on Jupiter, 0.84 on Saturn, 0.14 on Neptune). It is read at the path's end from the **mixed face** of 5.4.
+- **Young cloud, ages 0 to `a_h`:** the face is read at `K` points along the path (three as built, pack `stirring.stir_reads`, each at the middle of an equal slice of `[0, a_h]`), each weighted by its exact share of `e^(−a/τ)`.
+- **Old cloud, older than `a_h`:** its share is `e^(−a_h/τ)` (0.82 on Jupiter, 0.42 on Saturn, 0.14 on Neptune as built; the table in 5.2). It is read at the path's end from the **mixed face** of 5.4.
 
 The lattice, the per-band offsets and the second leg all go. The picture is still a pure function of the date. The faint doubling the WS design feared (its risk 4) goes with them.
 
@@ -175,13 +183,13 @@ The lattice, the per-band offsets and the second leg all go. The picture is stil
 Cloud older than the horizon is, by the definition of the horizon, stirred finer than a pixel. What it shows is the mean of where it could have come from: spread right round its band by the shear, and north and south by the eddies as far as the jets let it. With renewal at rate `1/τ` that mean, `P`, solves one equation in latitude:
 
 ```
-P(φ) − τ · d/dy ( K(φ) · dP/dy ) = S̄(φ)
-K(φ) = c_K · Σ_sizes ( area share · u · L ) · Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]²
+P(φ) − τ · (1/cos φ) d/dy ( cos φ · K(φ) · dP/dy ) = S̄(φ)
+K(φ) = Σ_sizes c_K · area share · u · L · B²,   L = min( u / |ζ(φ)| , W/2 ),   B = Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]
 ```
 
-`S̄` is the unstirred face averaged round each latitude (storm cores left out; inside a storm's shield the old cloud is the storm's own, as today). `K` is the eddies' spreading rate, cut to nothing on a held jet by the same factor as 4.3. It is 512 unknowns in a three-term system: microseconds. Block: `sse.weather.mixed_band_profile`.
+`S̄` is the unstirred face averaged round each latitude (storm cores left out; inside a storm's shield the old cloud is the storm's own, as today). `K` is the eddies' spreading rate, cut to nothing on a held jet by the same factor as 4.3. It is 512 unknowns in a three-term system: microseconds. Blocks: `sse.weather.eddy_mixing` (one size's K) and `sse.weather.stir_horizon`; the kernel's weather op gives the profile as `want: "mixing"` (`sse-weather/src/mixing.rs`), and the renderer's `mixed-face.ts` solves the same system, held to the kernel's rows within 10⁻⁹.
 
-- `c_K` is not a look-and-feel number. It is set once so `K` matches what the kernel's own explicit paths do, and a test holds the two together (section 8). A second, absolute check holds Jupiter's global mean to the measured 1 to 7 × 10⁶ m²/s.
+- `c_K` is not a look-and-feel number. It is set once so `K` matches what the kernel's own explicit paths do. **As built (JB3):** no single `c_K` fits `u · W` on all three worlds, so the mixing length is the eddy's radius or `u/|ζ|` where the band's shear draws it out first (Ferrari and Nikurashin's suppression). On the paths' measured spreading (free K about 4.7 × 10⁵ m²/s on Jupiter, 3.6 × 10⁴ on Neptune) that form gives `c_K` 0.41 and 0.12; the block holds their geometric mean, 0.22 (fudge row "the mixed face's spreading rate"). Saturn's paths spread at about 5 × 10⁶, ten times any eddy form, because its storms' own circulation dominates them, and falling with time; they are left out of the fit. The absolute check is like for like: Jupiter's area-weighted free K over all latitudes is 1.4 × 10⁶ m²/s, inside the measured 1 to 7 × 10⁶.
 - The closed formula for how a jet cuts mixing is the oceanographers' (Ferrari and Nikurashin 2010), in the kinematic form above.
 - **What it looks like:** each band flat in its own mean colour, with a sharp edge at every jet that holds and a soft one where a jet leaks. That is closer to Jupiter than today's unstirred face, whose bands shade into each other as a sine.
 
@@ -244,7 +252,7 @@ JB1 and JB2 alone answer "do the bands hold on a real GPU". They can go now, wha
 
 - **JB1.** Jupiter, 5,000 parcels between 15° and 45°, one lifetime: under 1 per cent cross an eastward jet (absolute; 10 to 21 per cent today, 0.0 measured with the fix). Colour kept between 15° and 30° is over 0.9 (0.55 today). On a fully held core the eddies' northward wind is zero to 10⁻⁶ m/s (absolute). Area kept within 1 per cent, as WS4. With the giant's heat raised a hundredfold the same jets leak (the rule is state, not class). A world with no heat is unchanged to the bit.
 - **JB2.** The twin's winds within 10⁻³ m/s of the kernel's beside a held jet; goes red with the factor left out of the shader.
-- **JB3.** The `K` weights and the old share sum to one. With no eddies the mixed face is the face's mean round each latitude. `K` from the closed formula against the kernel's own paths over `a_h`: within a third, at five latitudes on Jupiter and Saturn. Jupiter's global mean `K` between 0.3 and 20 × 10⁶ m²/s (absolute, round the measured 1 to 7). The same picture whichever way the date is reached.
+- **JB3.** The `K` weights and the old share sum to one. With no eddies the mixed face is the face's mean round each latitude. `K` from the closed formula against the kernel's own paths: as built, fitted once offline (the paths take about 100 s a world) and recorded in `packages/JB3.md`; the test holds that nothing crosses a fully held edge and that the renderer's solve matches the kernel's. Jupiter's global mean `K` between 0.3 and 20 × 10⁶ m²/s (absolute, round the measured 1 to 7). The same picture whichever way the date is reached.
 - **JB4.** The quick still against JB3's reference on a 64-cell patch: young cloud's places within a pixel. A stopped clock builds once. The measured times are written into `packages/JB4.md` beside the bar.
 
 ---

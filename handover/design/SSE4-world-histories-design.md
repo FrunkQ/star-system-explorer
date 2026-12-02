@@ -1,6 +1,6 @@
 # SSE4: writing a world's history by hand (track WH)
 
-Status: **proposed, not accepted. Nothing is built.** Design only, by the thread "Design hand-authored planet histories" (Fable), 1 Dec 2026. Asked for by Alex at 13:32 UTC the same day.
+Status: **passed to a builder by Alex, 1 Dec 2026 23:36 UTC** ("This is looking good - i think we can pass to a build agent"); builder thread "Build the system edit screen". Read section 2G first. The ten questions of section 17 are not answered; the builder works to their recommended answers and says so where one bites. Design by the thread "Design hand-authored planet histories" (Fable), asked for by Alex at 13:32 UTC the same day.
 
 Clickable mock-up: https://claude.ai/artifact/NCRpzYZhTp3F5Sk4pjuPaM (the file and two screens are in project files at `sse4/handover-screens/WH-mockup/`). Its numbers come from a small stand-in model inside the page and are illustrative. Its logic (the gap list, the planner, the routes, the "never" verdict, the class map) is the logic this note proposes, written out and working.
 
@@ -141,6 +141,19 @@ Alex: "'Human' is one of any races defined by the system - they are 'an alien' r
 - **"Who does the work"** in terraforming is likewise any people of the campaign at their level (section 2A), never assumed human.
 
 The mock-up (version 9) shows three species: Humans, and two invented for it, the Kell (cold, heavy-world people) and the Thol (methane-sea people).
+
+## 2G. For the builder (Alex, 1 Dec 2026 23:36 UTC)
+
+Alex: "This is looking good - i think we can pass to a build agent - this is the 'edit screen' at the system level. We will need something for constructs too - so placeholder that in the UI. tell the build agent to not slavishly follow this design but adapt to be fast and efficient and better in line with the existing UI. Remember a user can also DRAG a planet in orbit and hand type on the object - so this is good for initial population and adding new things and getting them close enough."
+
+What that means for the build:
+
+1. **What this is.** The edit screen at system level: the place to populate a system and add new things, and to get them close enough. It is not the fine editor. Dragging a world along its orbit and typing figures on the object already exist and stay the way to place and tune exactly; this screen hands over to them and never duplicates them.
+2. **Adapt, do not copy.** The mock-up shows the flow and the ideas, not the layout. Fit the existing interface (`handover/interface-style.md`, `handover/design/SSE4-top-level-ui-and-onboarding.md`, the Edit desk, the editing design's boxes and "Could be…", the existing diagrammatic system view and place line) and prefer what is fast and cheap over what the mock-up happens to draw. Where the app already has a piece (the system diagram, zone figures, the giant gallery of parity P4, requirement profiles, world pictures), use it; a second copy is a fault.
+3. **What to keep from the mock-up**, because Alex asked for each by name: guide first and inform after (2D); a picture for every kind and watching a route happen (2D); natural and built kept apart (2A, 2D); any liquid, any species (2D, 2F); the system strip that fills as things are added, with selection giving the other ways in (2E); the star on its own page with the HR diagram and age (2E); zone lines as ticks with a compact key that follows the current distance (2E); standing facts as tags, said once; dynamic minimalism throughout.
+4. **Constructs.** The strip has an "Add a construct" entry beside "Add a world". It is a placeholder: build the entry and an empty page that says so. Constructs (stations, habitats, ships left in orbit, megastructures) will be added the same way as worlds and will come from the megastructures design and add-by-hand (parity P5a); do not design them here.
+5. **Order.** Start with what needs nothing new from the kernel: the strip over an existing system, selection, zone ticks and key, New world from the catalogue with the distance slider (WH8), and the constructs placeholder. The star editor's first step (WH10) next. The goal sentence, routes and the planner (WH3, WH4, WH6) need the kernel asks of section 13 and wait for them; say what is missing, never fake a route. Paired stars wait on the generator growing them.
+6. **Numbers.** Every figure in the mock-up is from a stand-in model. Nothing in it is a source: durations, zone distances, class bands and the star's path on the diagram all come from the kernel and the packs.
 
 ## 3. What exists today, and what this adds
 
