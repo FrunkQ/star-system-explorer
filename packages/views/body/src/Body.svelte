@@ -458,6 +458,15 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    // The globe already read goes on at once, after the view it is turned to (so its first status echoes that turn,
+    // not the runtime's default): the effect that hands the globe over may have run before this runtime existed (it
+    // runs only when the picture changes, PQ15b), and would leave the runtime with nothing to draw.
+    untrack(() => {
+      if (!has) return;
+      sentLons = [...sentLons.slice(-15), lon];
+      r.setView(lon, lat);
+      r.setGlobe(globe);
+    });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
     if (decks) r.setFace(faceOf(decks));
