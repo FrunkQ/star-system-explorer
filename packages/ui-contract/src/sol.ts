@@ -86,7 +86,7 @@ export interface SolBatch {
  * value the sheet marks unverified (address#field), for the GM's honesty marks.
  */
 /** SI units the kernel's facts are held in: a value printed in one of these goes in as it is. */
-const SI_UNITS: ReadonlySet<string> = new Set(["1", "m", "kg", "s", "K", "W", "Pa", "m/s", "kg/m3", "rad"]);
+const SI_UNITS: ReadonlySet<string> = new Set(["1", "m", "kg", "s", "K", "W", "W/m2", "Pa", "m/s", "kg/m3", "rad"]);
 /**
  * A value as the kernel holds it, in SI. The sheet keeps each value in the unit it was printed in; the door converts
  * by that unit. Angles printed in degrees become radians (a matter of geometry, not a measured constant). A unit the
