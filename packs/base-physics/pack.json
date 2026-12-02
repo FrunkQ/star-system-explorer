@@ -10844,6 +10844,20 @@
         "range": null
       },
       {
+        "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_mass_reach",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
