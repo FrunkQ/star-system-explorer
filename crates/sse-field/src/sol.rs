@@ -106,6 +106,16 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
         text(w, "sun_rotation_src"),
         text(w, "spiral_src")
     );
+    // A moon's own dipole at its surface, from the measured fields.
+    let own_field = |id: &str| -> f64 {
+        measured["bodies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|b| b["id"] == id && b["field"] == "intrinsic dipole")
+            .and_then(|b| num(b, &["dipole_surface_equatorial_t"]))
+            .unwrap_or(0.0)
+    };
     let mut out = vec![];
     for m in measured["bodies"].as_array().ok_or("no measured bodies")? {
         let id = m["id"].as_str().unwrap_or_default();
@@ -129,6 +139,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                         radius_m: num(mo, &["radius_m"]).unwrap_or(0.0),
                         gas_kg_s: num(mo, &["gas_kg_s"]).unwrap_or(0.0),
                         ion_mass_u: num(mo, &["ion_mass_u"]).unwrap_or(0.0),
+                        surface_field_t: own_field(mo["id"].as_str().unwrap_or_default()),
                     })
                     .collect()
             })
@@ -146,6 +157,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                     radius_m: num(mb, &["values", "body.radius", "v"]).unwrap_or(0.0),
                     gas_kg_s: 0.0,
                     ion_mass_u: 0.0,
+                    surface_field_t: own_field(mid.as_str().unwrap_or_default()),
                 });
             }
         }
@@ -181,6 +193,7 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
             rings_outer_m: num(ex, &["rings_outer_m"]).unwrap_or(0.0),
             gm_m3_s2: num(sb, &["values", "body.mass", "v"]).unwrap_or(0.0) * crate::constant("G"),
             radial_diffusion_d0_per_s: num(ex, &["radial_diffusion_d0_per_s"]).unwrap_or(0.0),
+            polarity: pol,
         };
         let read = read(&body, set)?;
         let rr = num(m, &["reference_radius_m"]).unwrap_or(radius);

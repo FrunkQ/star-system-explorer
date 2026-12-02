@@ -181,6 +181,7 @@ def moon_row(name, pid, host, mass, r_km, a_km, e, inc, geo, bond, src):
     if bond is not None:
         values["body.albedo"] = val(bond, "1", src, note="Bond albedo")
     values.update(MOON_SURFACE.get(pid, {}))
+    values.update(tide_facts(pid))
     row = {"id": pid, "name": name, "kind": "moon", "host": host, "values": values}
     if pid in MOON_NOTES:
         row["note"] = MOON_NOTES[pid]
@@ -254,6 +255,7 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     values.update(surface_facts(pid, src))
     values.update(composition_facts(pid, src))
     values.update(interior_facts(pid))
+    values.update(tide_facts(pid))
     values.update(motion_facts(pid))
     if pid in NOTES:
         row["note"] = NOTES[pid]
@@ -362,6 +364,10 @@ INTERIOR_SOURCES = [
     {"id": "canup-asphaug2001", "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)", "status": "unverified", "doi": "10.1038/35089010"},
     {"id": "marchi2023", "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions", "status": "unverified", "doi": "10.1038/s41550-023-02037-2"},
     {"id": "bussmann2025", "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus", "status": "unverified", "doi": "10.1051/0004-6361/202555802"},
+    {"id": "lainey2009", "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)", "status": "unverified", "doi": "10.1038/nature08108"},
+    {"id": "lainey2017", "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)", "status": "verified", "doi": "10.1016/j.icarus.2016.07.014"},
+    {"id": "williams-boggs2016", "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)", "status": "unverified", "doi": "10.1007/s10569-016-9702-3"},
+    {"id": "howett2011", "text": "Howett, C. J. A., Spencer, J. R., Pearl, J. and Segura, M. 2011, JGR 116, E03003: High heat flow from Enceladus' south polar region measured using 10-600 cm-1 Cassini/CIRS data (15.8 +/- 3.1 GW from the south polar terrain)", "status": "verified", "doi": "10.1029/2010JE003718"},
 ]
 
 # The largest share of the world's mass one merger brought (HF7.2): from 0.1 a giant impact melted the whole mantle
@@ -370,6 +376,19 @@ INTERIOR_SOURCES = [
 # Light elements in the core, mass fraction (HF7.2): measured where seismology has seen the core. Without it the
 # thermal history takes 0.1, which makes Mars's core 8.5 g/cm3 and 1,630 km across against a measured 6.2 and 1,800.
 CORE_LIGHT = {"mars": (0.21, "irving2023", "a median 20 to 22 wt% S, O, C and H from the core's seismic density and speed")}
+# A host's tidal response at its moons' tides, k2/Q (HF6.1, block sse.tides.host_torque): measured from its moons'
+# motion. Earth's is today's, from the Moon's measured recession; its long-run mean is about a third (ocean basins
+# near resonance now), so it holds for today and not for the Moon's past.
+TIDAL_K2_OVER_Q = {"jupiter": (1.102e-5, "lainey2009", "from a century of the Galilean moons' positions"),
+                   "saturn": (1.59e-4, "lainey2017", "from Cassini and a century of the main moons' positions"),
+                   "earth": (0.025, "williams-boggs2016", "today's, at the Moon's tide: what its measured 3.82 cm/yr recession needs; the long-run mean is about a third")}
+# Measured heat a moon gives off, W/m2 of its whole surface (Alex, 26 Nov 2026: a measured heat flow sets the heat,
+# the model's own figure beside it). Io's is from its dissipation (Lainey et al. 2009), close to the 2.5 W/m2 of its
+# infrared emission; Enceladus's is the south polar terrain's 15.8 GW spread over the whole moon, a lower limit,
+# since its shell conducts more elsewhere (25 to 40 GW in shell models).
+HEAT_FLOW = {"io": (2.24, "lainey2009", "2.24 +/- 0.45 W/m2 from Io's tidal dissipation, close to its infrared emission"),
+             "enceladus": (15.8e9 / (4.0 * 3.141592653589793 * 252.1e3 ** 2), "howett2011",
+                           "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit")}
 GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
                 "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
@@ -420,6 +439,17 @@ def spin_facts(pid):
     table = mid.split(":")[0]
     return {"spin.model": val(mid, "model", "iers2010" if table == "earth-orientation" else SPIN_SRC[pid],
                               note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % table)}
+
+
+def tide_facts(pid):
+    out = {}
+    if pid in TIDAL_K2_OVER_Q:
+        t = TIDAL_K2_OVER_Q[pid]
+        out["interior.tidal_k2_over_q"] = val(t[0], "1", t[1], note=t[2], check="unverified")
+    if pid in HEAT_FLOW:
+        h = HEAT_FLOW[pid]
+        out["interior.heat_flow"] = val(h[0], "W/m2", h[1], note=h[2], check="unverified")
+    return out
 
 
 def interior_facts(pid):

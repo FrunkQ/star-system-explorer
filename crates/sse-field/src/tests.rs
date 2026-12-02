@@ -38,6 +38,7 @@ fn body(address: &str, r: f64, mom: f64, d_au: f64) -> Body {
         rings_outer_m: 0.0,
         gm_m3_s2: 0.0,
         radial_diffusion_d0_per_s: 0.0,
+        polarity: 0.0,
     }
 }
 
@@ -299,6 +300,7 @@ fn aurorae_follow_the_drivers() {
             radius_m: 0.0,
             gas_kg_s: 0.0,
             ion_mass_u: 0.0,
+            surface_field_t: 0.0,
         },
         MoonOrbit {
             address: "callisto".into(),
@@ -306,6 +308,7 @@ fn aurorae_follow_the_drivers() {
             radius_m: 0.0,
             gas_kg_s: 0.0,
             ion_mass_u: 0.0,
+            surface_field_t: 0.0,
         },
         MoonOrbit {
             address: "far".into(),
@@ -313,6 +316,7 @@ fn aurorae_follow_the_drivers() {
             radius_m: 0.0,
             gas_kg_s: 0.0,
             ion_mass_u: 0.0,
+            surface_field_t: 0.0,
         },
     ];
     let a = read(&j, &set).unwrap().aurora.unwrap();
@@ -451,6 +455,7 @@ fn jupiter_belts_and_moons() {
         radius_m: *rad,
         gas_kg_s: 0.0,
         ion_mass_u: 0.0,
+        surface_field_t: 0.0,
     })
     .collect();
     let b = read(&j, &set).unwrap().belts.unwrap();
@@ -807,6 +812,7 @@ fn moons_gate_the_belt_by_diffusion() {
         radius_m: *rad,
         gas_kg_s: *gas,
         ion_mass_u: 22.0,
+        surface_field_t: 0.0,
     })
     .collect();
     j.orbits_m = vec![7.5 * R_J];
@@ -838,4 +844,155 @@ fn moons_gate_the_belt_by_diffusion() {
         .orbits
         .iter()
         .all(|o| o.fill.is_empty() || o.fill.iter().all(|x| *x > 0.99)));
+}
+
+#[test]
+fn pl2_electrons_onto_moons_by_face() {
+    let set = sheet();
+    let all = solar_system(&set, 1.672_621_923_69e-27).unwrap();
+    let mut out = String::from("moon | globe W/m2 | trailing | leading | crossover MeV\n");
+    for planet in ["sol/jupiter", "sol/saturn"] {
+        let p = all.iter().find(|b| b.read.address == planet).unwrap();
+        for g in &p.read.moon_ground {
+            out += &format!(
+                "{} {:.3e} | {:.2e} | {:.2e} | {:.2e} | {:.2}\n",
+                g.moon,
+                g.distance_m,
+                g.electrons_w_m2,
+                g.electrons_trailing_w_m2,
+                g.electrons_leading_w_m2,
+                g.crossover_kev / 1e3
+            );
+            // The two hemispheres hold the globe's energy between them.
+            let sum = (g.electrons_trailing_w_m2 + g.electrons_leading_w_m2) / 2.0;
+            assert!((sum - g.electrons_w_m2).abs() <= 1e-9 * g.electrons_w_m2.max(1e-30));
+        }
+    }
+    println!("{out}");
+    let jup = all
+        .iter()
+        .find(|b| b.read.address == "sol/jupiter")
+        .unwrap();
+    let europa = jup
+        .read
+        .moon_ground
+        .iter()
+        .find(|g| g.moon == "sol/europa")
+        .unwrap();
+    // Electrons bombard mainly the trailing hemisphere (Cooper et al. 2001).
+    assert!(europa.electrons_trailing_w_m2 > 3.0 * europa.electrons_leading_w_m2);
+    // Drift keeps pace with Europa near 25 MeV (dipole sums; see the log).
+    assert!(
+        europa.crossover_kev > 1e4 && europa.crossover_kev < 6e4,
+        "{}",
+        europa.crossover_kev
+    );
+}
+
+#[test]
+fn pl2_hot_ions_onto_moons() {
+    let set = sheet();
+    let all = solar_system(&set, 1.672_621_923_69e-27).unwrap();
+    // Cooper et al. 2001 Table II, ions (protons + O + S), keV/cm²/s.
+    let kev = 1.602_176_634e-16 * 1e4;
+    let measured = [
+        ("sol/europa", (1.2e10 + 1.8e9 + 3.0e9) * kev),
+        ("sol/ganymede", (1.0e9 + 3.2e8 + 6.6e8) * kev),
+        ("sol/callisto", (2.3e7 + 2.6e7 + 5.2e7) * kev),
+    ];
+    let mut out = String::from(
+        "moon | nPa | beta | keV | survival | ions W/m2 | measured | trailing share\n",
+    );
+    for planet in ["sol/jupiter", "sol/saturn"] {
+        let p = all.iter().find(|b| b.read.address == planet).unwrap();
+        let h = p.read.hot.as_ref().unwrap();
+        out += &format!(
+            "{planet}: {:.2e} J, {:.2} nPa at 10 radii\n",
+            h.energy_j,
+            h.pressure_10_pa * 1e9
+        );
+        for m in &h.moons {
+            let meas = measured.iter().find(|x| x.0 == m.moon).map(|x| x.1);
+            out += &format!(
+                "{} | {:.3} | {:.3} | {:.0} | {:.3} | {:.2e} | {} | {:.2}\n",
+                m.moon,
+                m.pressure_pa * 1e9,
+                m.beta,
+                m.typical_kev,
+                m.survival,
+                m.ions_w_m2,
+                meas.map(|v| format!("{v:.2e}")).unwrap_or("-".into()),
+                m.ions_trailing_w_m2 / (2.0 * m.ions_w_m2.max(1e-300))
+            );
+        }
+    }
+    println!("{out}");
+    // Alex's bar: within a factor of three of each measured row.
+    let jup = all
+        .iter()
+        .find(|b| b.read.address == "sol/jupiter")
+        .unwrap();
+    for (moon, want) in measured {
+        let got = jup
+            .read
+            .hot
+            .as_ref()
+            .unwrap()
+            .moons
+            .iter()
+            .find(|m| m.moon == moon)
+            .unwrap();
+        within(got.ions_w_m2, want, 3.0, moon);
+    }
+    // Ions reach the moon ground record too, on the trailing face mostly.
+    let europa = jup
+        .read
+        .moon_ground
+        .iter()
+        .find(|g| g.moon == "sol/europa")
+        .unwrap();
+    assert!(europa.ions_trailing_w_m2 > europa.ions_leading_w_m2);
+    assert!(europa.electrons_w_m2 > 0.0 && europa.ions_w_m2 > 0.0);
+    assert_eq!(europa.shielded_share, 0.0);
+    // Ganymede's own field closes its lines below about 40° (Khurana et al.
+    // 2007): Cooper's figure above is its polar caps, the globe gets less.
+    let gan = jup
+        .read
+        .moon_ground
+        .iter()
+        .find(|g| g.moon == "sol/ganymede")
+        .unwrap();
+    println!(
+        "ganymede shield {:.1} deg, {:.2} shielded",
+        gan.shield_latitude_deg, gan.shielded_share
+    );
+    assert!(gan.shield_latitude_deg > 25.0 && gan.shield_latitude_deg < 55.0);
+    let cap = gan.ions_w_m2 / (1.0 - gan.shielded_share);
+    let hot_gan = jup
+        .read
+        .hot
+        .as_ref()
+        .unwrap()
+        .moons
+        .iter()
+        .find(|m| m.moon == "sol/ganymede")
+        .unwrap();
+    assert!((cap / hot_gan.ions_w_m2 - 1.0).abs() < 1e-9);
+    for g in jup.read.moon_ground.iter() {
+        println!(
+            "{} cold {:.2e} kg/m3, {:.0} u, {:.2e} kg/m2/s trailing",
+            g.moon, g.cold_density_kg_m3, g.cold_ion_mass_u, g.cold_ions_trailing_kg_m2_s
+        );
+    }
+    // Cold plasma at Europa: about 160 electrons per cm³ (Bagenal et al.
+    // 2015, Icarus 261, 1), so near 110 ions at 1.5 charges each; within 3.
+    let m_u = 1.660_539_066_6e-27;
+    let n = europa.cold_density_kg_m3 / (europa.cold_ion_mass_u * m_u) * 1e-6;
+    within(n, 110.0, 3.0, "cold ions at Europa per cm3");
+    assert!(europa.cold_ions_trailing_kg_m2_s > 0.0);
+    // Gas removes hot ions inward of Enceladus's ring (Paranicas et al. 2008).
+    let sat = all.iter().find(|b| b.read.address == "sol/saturn").unwrap();
+    let h = sat.read.hot.as_ref().unwrap();
+    let s = |m: &str| h.moons.iter().find(|x| x.moon == m).unwrap().survival;
+    assert!(s("sol/mimas") < 0.2 && s("sol/dione") > 0.9);
 }
