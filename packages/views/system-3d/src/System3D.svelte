@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
@@ -116,7 +116,7 @@
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing (turn, zoom and slide). */
     reframe?: number;
     /** True: the sky's stars from this system (stars-behind.ts), drawn behind everything (VP2). */
-    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string };
+    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string; dome?: { key: string; width: number; height: number; data: Float32Array; bright: number }; dome_weight?: number };
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
     /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
@@ -195,6 +195,10 @@
   const lay = $derived(realScale ? layoutReal(moving, centreId) : layout(moving, centreId));
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
+  /** The sky as the GPU draws it: the stars at their gain, and the dome at its own when the exposure is long (Y5d). */
+  function starsDrawn(s: NonNullable<typeof sky>, gain: number) {
+    return { ...s, gain, ...(s.dome ? { dome_gain: long ? domeGain(s.dome, gain) : gain } : {}) };
+  }
 
   // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's). Only on a change of selection: a
   // framing step that shows the body from its parent's frame (FC1) must not be pulled back by it.
@@ -999,7 +1003,7 @@
             ...(step ? { accumulate: step.k } : {}),
           },
           near: nearPlane,
-          ...(sky && trueBand === "visible" && !mag ? { stars: { ...sky, gain: long ? longGain(sky.share, cam.fovY / h) : 1 } } : {}),
+          ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, long ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         });
         // The GPU's own time where the device has timestamps (a frame late), else the work of asking for the frame.
         const ms = Math.max(performance.now() - t0, gpu.gpuMs ?? 0);
