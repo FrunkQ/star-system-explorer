@@ -2,7 +2,7 @@
 // system in view, and not asked for again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, onFinerDropped, resetFiner, wantFiner } from "../../packages/views/body/src/finer-tiles.ts";
+import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
 import { faceDirection } from "../../packages/renderer/src/texture-ladder.ts";
 import type { SurfaceTile } from "../../packages/ui-contract/src/index.ts";
 
@@ -187,4 +187,17 @@ test("laying finer tiles recomposes only the faces they touch, and the picture i
   }
   assert.equal(laid.faces!.faces[0], tex.faces.faces[0], "an untouched face is the same picture");
   assert.notEqual(laid.faces!.faces[2], tex.faces.faces[2]);
+});
+
+test("a world that shrinks on screen stops reading the deep ground it wanted while large", async () => {
+  resetFiner();
+  const f = fake();
+  const asked: number[] = [];
+  const counting = { async surfaceTilesAt(s: string, b: string, k: readonly { face: number; level: number; x: number; y: number }[]) { asked.push(...k.map((x) => x.level)); return f.session.surfaceTilesAt(s, b, k); } };
+  // Large during a fly-in: level 2 wanted. Then it shrinks to a few dozen pixels (its note wants level 0).
+  wantFiner(counting, "s", "mars", 2, [0, 0, 1], 1400, () => {});
+  finerNotWanted("s", "mars");
+  await drained();
+  assert.equal(asked.filter((l) => l === 2).length, 0, "no level-2 tile read once it is drawn small");
+  assert.equal(mayReadAhead(), true, "nothing on screen left waiting");
 });
