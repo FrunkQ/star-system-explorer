@@ -31,7 +31,7 @@
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
-  import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -65,11 +65,16 @@
     failed = null;
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
-    if (hit) {
-      got = hit;
-      return;
-    }
-    loading = true;
+    if (hit) got = hit;
+    if (hit && airRead(ctx, sys, sub.address)) return;
+    // The globe draws from the world's own ground as soon as it is read; its air is laid on after (surface.ts).
+    loading = !hit;
+    if (!hit)
+      void loadGround(ctx, sys, sub.address).then((v) => {
+        if (g !== gen || typeof v === "string" || got) return;
+        loading = false;
+        got = v;
+      });
     void loadSurface(ctx, sys, sub.address).then((v) => {
       if (g !== gen) return;
       loading = false;
@@ -445,6 +450,15 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
+    // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
+    // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
+    // first frame echoed the runtime's own start camera back over the aimed one. The view goes first, then the globe.
+    untrack(() => {
+      sentLons = [...sentLons.slice(-15), lon];
+      r.setView(lon, lat);
+      if (has) r.setGlobe(globe);
+    });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
     if (decks) r.setFace(faceOf(decks));
