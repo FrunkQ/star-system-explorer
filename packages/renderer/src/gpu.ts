@@ -2,7 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
-import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -183,6 +183,14 @@ export interface GpuStars {
    */
   weight?: Float32Array;
   version?: string;
+  /**
+   * Y5d: the dome behind the stars (sky-dome.ts): the glow and the galaxies as one equirectangular picture in the
+   * same units, drawn on a sphere round the eye at the stars' gain, times `dome_weight` while it eases in.
+   */
+  dome?: { key: string; width: number; height: number; data: Float32Array };
+  dome_weight?: number;
+  /** The dome's own gain at a long exposure (sky-dome.ts `domeGain`); absent, the stars' `gain`. */
+  dome_gain?: number;
 }
 
 import { LONG_CLIP } from "./stars-behind.ts";
@@ -239,6 +247,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   starPoints.renderOrder = -1;
   starPoints.frustumCulled = false;
   let starSig = "";
+  // The sky's dome (Y5d): one sphere, its texture replaced when the dome's key changes. Half floats hold the dome
+  // over its brightest texel; that scale rides on the material's colour with the gain.
+  const domeMat = new MeshBasicMaterial({ side: BackSide, depthWrite: false, depthTest: false });
+  const domeMesh = new Mesh(new SphereGeometry(8e3, 64, 32), domeMat);
+  domeMesh.renderOrder = -2;
+  domeMesh.frustumCulled = false;
+  let domeKey = "";
+  let domeScale = 0;
   const camera = new PerspectiveCamera(50, 1, 1e-3, 1e4);
   const flat = new OrthographicCamera(-1, 1, 1, -1, 1e-3, 1e4);
   const turned = new Matrix4();
@@ -770,6 +786,27 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           starSig = sig;
         }
         scene.add(starPoints);
+        const dome = o.stars.dome;
+        if (dome) {
+          if (dome.key !== domeKey) {
+            let max = 0;
+            for (let i = 0; i < dome.data.length; i++) if ((i & 3) !== 3 && dome.data[i]! > max) max = dome.data[i]!;
+            domeScale = max > 0 ? max : 1;
+            const half = new Uint16Array(dome.data.length);
+            for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat((i & 3) === 3 ? 1 : dome.data[i]! / domeScale);
+            const tex = new DataTexture(half, dome.width, dome.height, RGBAFormat, HalfFloatType);
+            tex.magFilter = LinearFilter;
+            tex.minFilter = LinearFilter;
+            tex.wrapS = RepeatWrapping;
+            tex.needsUpdate = true;
+            domeMat.map?.dispose();
+            domeMat.map = tex;
+            domeMat.needsUpdate = true;
+            domeKey = dome.key;
+          }
+          domeMat.color.setScalar(domeScale * (o.stars.dome_gain ?? o.stars.gain ?? 1) * (o.stars.dome_weight ?? 1));
+          scene.add(domeMesh);
+        }
       }
       const cam = o.ortho ? flat : camera;
       if (o.ortho) {
@@ -825,6 +862,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       finish?.dispose();
       starGeom.dispose();
       starMat.dispose();
+      domeMat.map?.dispose();
+      domeMat.dispose();
+      domeMesh.geometry.dispose();
       renderer.dispose();
     },
   };

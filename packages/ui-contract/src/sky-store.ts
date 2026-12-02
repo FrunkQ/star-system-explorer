@@ -22,6 +22,34 @@ export const SKY_STEPS = [4, 6.5] as const;
 export const SKY_LIMIT = SKY_STEPS[SKY_STEPS.length - 1]!;
 /** Places kept at once; the oldest shown is dropped first. */
 export const SKY_PLACES = 8;
+/**
+ * Y5d, the dome: the glow's HEALPix resolution (3,072 pixels of about 3.7 degrees, 5 s in wasm; nside 32 is 12.5 s
+ * and 1.1 MB), and the faintest galaxy listed (V; 136 galaxies in g3, read in about 3 s once the halo walk is warm).
+ * The band is soft at any scale; the galaxies to 10 carry about a thousandth of the glow's light (g3, from the Sun's
+ * place), so fainter ones are lost in it.
+ */
+export const SKY_GLOW_NSIDE = 16;
+export const SKY_GALAXY_LIMIT = 10;
+
+/** The glow of every star fainter than the sky's limit (kernel `sky_glow`), mag per square arcsecond per band. */
+export interface KeptGlow {
+  nside: number;
+  mag_arcsec2: Record<string, Float32Array>;
+  at_ms: number;
+}
+
+/** The galaxies seen from the place, brightest first (kernel `sky_from_here` with `galaxies`). */
+export interface KeptGalaxies {
+  n: number;
+  address: string[];
+  /** Galactic unit directions, three numbers a galaxy. */
+  dir: Float32Array;
+  half_light_arcmin: Float32Array;
+  axis_ratio: Float32Array;
+  position_angle_deg: Float32Array;
+  mag: Record<string, Float32Array>;
+  at_ms: number;
+}
 
 type M3 = [[number, number, number], [number, number, number], [number, number, number]];
 
@@ -67,12 +95,17 @@ export interface KeptSky {
   bytes: number;
   /** How long each step's read took, ms (the measurement readout). */
   read_ms: number[];
+  /** Y5d: the dome's two facts, once a view that draws the dome has asked (the band comes last). */
+  glow?: KeptGlow;
+  galaxies?: KeptGalaxies;
 }
 
 /** What the store needs of a session: its universe, to key by, and the kernel's sky read. */
 export interface SkyReader {
   readonly universe: Readonly<{ id: string; seed: string }>;
   skyFromHere(ask: Record<string, unknown>): Promise<{ ok: true; sky: unknown } | { ok: false; code: string; message: string }>;
+  /** The glow (Y3); a reader without it gets no dome. */
+  skyGlow?(ask: Record<string, unknown>): Promise<{ ok: true; glow: unknown } | { ok: false; code: string; message: string }>;
 }
 
 type Raw = {
@@ -100,10 +133,41 @@ export function readPoints(p: Raw["points"]): SkyPoints {
   };
 }
 
+type RawGalaxy = { address: string; dir: number[]; half_light_arcmin?: number; axis_ratio?: number; position_angle_deg?: number; magnitudes?: { band: string; m_vega: number }[] };
+
+/** The kernel's galaxy list as columns (only what the dome and a press need). */
+export function readGalaxies(list: RawGalaxy[], bands: readonly string[], at_ms: number): KeptGalaxies {
+  const n = list.length;
+  const mag: Record<string, Float32Array> = {};
+  for (const b of bands) mag[b] = Float32Array.from(list, (g) => g.magnitudes?.find((m) => m.band === b)?.m_vega ?? 99);
+  return {
+    n,
+    address: list.map((g) => g.address),
+    dir: Float32Array.from(list.flatMap((g) => [g.dir[0] ?? 0, g.dir[1] ?? 0, g.dir[2] ?? 0])),
+    half_light_arcmin: Float32Array.from(list, (g) => g.half_light_arcmin ?? 0),
+    axis_ratio: Float32Array.from(list, (g) => g.axis_ratio ?? 1),
+    position_angle_deg: Float32Array.from(list, (g) => g.position_angle_deg ?? 0),
+    mag,
+    at_ms,
+  };
+}
+
 function bytesOf(p: SkyPoints): number {
   let b = p.dir.byteLength + p.distance_pc.byteLength + p.light_time_yr.byteLength + p.teff_k.byteLength + p.luminosity_lsun.byteLength + p.double.byteLength + p.pinned.byteLength;
   for (const v of Object.values(p.mag)) b += v.byteLength;
   for (const a of p.address) b += a.length * 2 + 16;
+  return b;
+}
+
+function domeBytes(k: KeptSky): number {
+  let b = 0;
+  for (const v of Object.values(k.glow?.mag_arcsec2 ?? {})) b += v.byteLength;
+  const g = k.galaxies;
+  if (g) {
+    b += g.dir.byteLength + g.half_light_arcmin.byteLength * 3;
+    for (const v of Object.values(g.mag)) b += v.byteLength;
+    for (const a of g.address) b += a.length * 2 + 16;
+  }
   return b;
 }
 
@@ -134,7 +198,7 @@ export class SkyStore {
    * The sky from a system (or the Sun's place for null): `on` hears it now if any is kept, then again as each step
    * arrives. Reads only what is not kept yet, once for every view that asks. Returns the call that stops listening.
    */
-  read(r: SkyReader, observer: string | null, on: Listener, opts: { onError?: (message: string) => void; upTo?: number } = {}): () => void {
+  read(r: SkyReader, observer: string | null, on: Listener, opts: { onError?: (message: string) => void; upTo?: number; dome?: boolean } = {}): () => void {
     const key = SkyStore.key(r, observer);
     let set = this.#listeners.get(key);
     if (!set) this.#listeners.set(key, (set = new Set()));
@@ -144,7 +208,7 @@ export class SkyStore {
       this.#touch(key);
       on(hit);
     }
-    this.#want(r, observer, key, opts.upTo ?? SKY_LIMIT, opts.onError);
+    this.#want(r, observer, key, opts.upTo ?? SKY_LIMIT, !!opts.dome, opts.onError);
     return () => void set!.delete(on);
   }
 
@@ -159,16 +223,29 @@ export class SkyStore {
     });
   }
 
-  /** Read what is missing up to `upTo`, once: a read already going is waited for, then asked again. */
-  #want(r: SkyReader, observer: string | null, key: string, upTo: number, onError?: (message: string) => void): void {
+  /** Read what is missing up to `upTo` (and the dome, once the stars are whole), once: a read already going is waited for, then asked again. */
+  #want(r: SkyReader, observer: string | null, key: string, upTo: number, dome: boolean, onError?: (message: string) => void): void {
     const hit = this.#kept.get(key);
-    if (hit && hit.limit_mag >= upTo) return;
+    const domeDue = dome && upTo >= SKY_LIMIT && !!r.skyGlow && !hit?.galaxies;
+    if (hit && hit.limit_mag >= upTo && !domeDue) return;
     const busy = this.#reading.get(key);
-    if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, onError));
+    if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, dome, onError));
     const p = this.#fill(r, observer, key, upTo)
+      .then(() => (domeDue ? this.#fillDome(r, observer, key) : undefined))
       .catch((e: unknown) => onError?.(e instanceof Error ? e.message : String(e)))
       .finally(() => this.#reading.delete(key));
     this.#reading.set(key, p);
+  }
+
+  /** The sky from a place with its dome (glow, then galaxies). */
+  untilDome(r: SkyReader, observer: string | null): Promise<KeptSky> {
+    return new Promise((ok, no) => {
+      let done = false;
+      let stop: (() => void) | undefined;
+      const end = () => void ((done = true), stop?.());
+      stop = this.read(r, observer, (k) => void (!done && k.galaxies && (end(), ok(k))), { dome: true, onError: (m) => void (end(), no(new Error(m))) });
+      if (done) stop();
+    });
   }
 
   /** The bytes every kept sky holds. */
@@ -188,6 +265,45 @@ export class SkyStore {
     if (!s) return;
     this.#kept.delete(key);
     this.#kept.set(key, s);
+  }
+
+  /** Replace a place's kept sky, drop the oldest over the limits, and tell its listeners. */
+  #keep(key: string, kept: KeptSky): void {
+    this.#kept.delete(key);
+    this.#kept.set(key, kept);
+    while (this.#kept.size > SKY_PLACES || (this.#kept.size > 1 && overPictureBudget())) this.#kept.delete(this.#kept.keys().next().value!);
+    for (const l of this.#listeners.get(key) ?? []) l(kept);
+  }
+
+  /**
+   * Y5d: the dome's facts, after the stars: the glow of every star fainter than the limit at the same place, then the
+   * galaxies. A system seen from the Sun's place shares the Sun's dome, read once.
+   */
+  async #fillDome(r: SkyReader, observer: string | null, key: string): Promise<void> {
+    const have = this.#kept.get(key);
+    if (!have || have.galaxies || !r.skyGlow) return;
+    if (have.from === "sun" && observer !== null) {
+      const sun = await this.untilDome(r, null);
+      const now_ = this.#kept.get(key) ?? have;
+      return this.#keep(key, { ...now_, glow: sun.glow!, galaxies: sun.galaxies! });
+    }
+    const bands = [SKY_BLUE, SKY_EYE];
+    let kept = have;
+    if (!kept.glow) {
+      const g = await r.skyGlow({ ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE });
+      if (!g.ok) throw new Error(g.message);
+      const raw = g.glow as { nside: number; bands: { band: string; mag_arcsec2: number[] }[] };
+      const glow: KeptGlow = { nside: raw.nside, mag_arcsec2: Object.fromEntries(raw.bands.map((b) => [b.band, Float32Array.from(b.mag_arcsec2)])), at_ms: now() };
+      kept = { ...(this.#kept.get(key) ?? kept), glow };
+      kept.bytes = bytesOf(kept.points) + domeBytes(kept);
+      this.#keep(key, kept);
+    }
+    const s = await r.skyFromHere({ ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
+    if (!s.ok) throw new Error(s.message);
+    const list = ((s.sky as { galaxies?: RawGalaxy[] }).galaxies ?? []).filter((g) => Array.isArray(g.dir));
+    kept = { ...(this.#kept.get(key) ?? kept), galaxies: readGalaxies(list, bands, now()) };
+    kept.bytes = bytesOf(kept.points) + domeBytes(kept);
+    this.#keep(key, kept);
   }
 
   async #fill(r: SkyReader, observer: string | null, key: string, upTo: number): Promise<void> {
@@ -233,10 +349,7 @@ export class SkyStore {
         };
       }
       reached = kept.limit_mag;
-      this.#kept.delete(key);
-      this.#kept.set(key, kept);
-      while (this.#kept.size > SKY_PLACES || (this.#kept.size > 1 && overPictureBudget())) this.#kept.delete(this.#kept.keys().next().value!);
-      for (const l of this.#listeners.get(key) ?? []) l(kept);
+      this.#keep(key, kept);
     }
   }
 }
