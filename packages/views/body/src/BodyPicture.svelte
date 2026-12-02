@@ -8,8 +8,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Globe, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, loadAurora, mountGlobe, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
+  import { readShape, type Globe, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
@@ -102,6 +102,24 @@
     c.getContext("2d")?.putImageData(img, 0, 0);
   });
 
+  // A body below the round size wears its own lump, as the Body screen's globe and the Sizes view draw it (RW16a,
+  // kernel figure from its address); a round body stays a sphere. Before this the card drew every body round.
+  let lumpOf = $state<{ address: string; shape: ReturnType<typeof smallBodyShape> | null } | null>(null);
+  $effect(() => {
+    const a = address;
+    const sys = scene.system;
+    const sub = untrack(() => scene.subjects.find((x) => x.address === a));
+    if (!sub || untrack(() => lumpOf?.address === a)) return;
+    void readShape(ctx.session, sys, sub).then((f) => {
+      if (address === a) lumpOf = { address: a, shape: f ? smallBodyShape(f, a) : null };
+    });
+  });
+  const lump = $derived(lumpOf && lumpOf.address === address ? lumpOf.shape : null);
+  $effect(() => {
+    const shape = lump;
+    untrack(() => run)?.update({ shape });
+  });
+
   // The globe: one runtime per element, turned by drag or the arrow keys.
   let host = $state<HTMLElement | undefined>();
   let run: GlobeRun | null = null;
@@ -110,7 +128,7 @@
   $effect(() => {
     const h = host;
     if (!h || !has) return;
-    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: TRUE_RELIEF, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null), aurora: untrack(() => aurora) }, () => {});
+    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: TRUE_RELIEF, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null), aurora: untrack(() => aurora), shape: untrack(() => lump) }, () => {});
     r.setGlobe(untrack(() => globe));
     const d0 = untrack(() => decks);
     if (d0) r.setFace({ tex: d0.tex, ...(d0.flow ? { flow: d0.flow } : {}) });
