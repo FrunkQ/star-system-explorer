@@ -82,6 +82,8 @@ One rule: **a sky is read once per place and date, kept, and every view draws fr
    Exposure stays as it is (Long exposure by default, Eye honest) until LN6 hands it to the lens.
 4. **The map reads the same tree.** The Local galaxy map asks the same count tree by distance instead of by brightness, and pins come first in both. So a dot on the map and a point in the sky share an address, and a press on either opens the same card. Nothing in the store or the picture names a particular generated star, so when CC6 redraws the field, and later when real catalogues claim slots, the backdrop changes by itself with no code change.
 
+Fading in (Alex, 2 Dec: "the stars will effectively 'fade in' as you work brightest to lightest like eyes adjusting?"): yes. The store's steps arrive brightest first, and each step eases in through the visual flourish system instead of popping, so loading reads as an eye adjusting; the band comes last. It is presentation only, and it shares one adaptation rule with Land's night eye (`night-sky.ts`) rather than growing a second. A place already in the store shows its whole sky at once.
+
 Determinism: positions and brightness for a date are facts and come from the kernel on every device. The dome's fine texture, twinkle and point spread are presentation.
 
 ---
