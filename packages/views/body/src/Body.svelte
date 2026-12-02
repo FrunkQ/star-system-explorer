@@ -445,6 +445,10 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    // The globe this view already holds goes to the new runtime now: the setGlobe effect below reads `run` untracked, so
+    // when the globe was read before this element mounted (a fast kernel, a kept read), it ran once with no runtime and
+    // never again, and the globe never drew (PR 927 on CI: hidden globe, no tier, every run).
+    untrack(() => has && r.setGlobe(globe));
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
     if (decks) r.setFace(faceOf(decks));
