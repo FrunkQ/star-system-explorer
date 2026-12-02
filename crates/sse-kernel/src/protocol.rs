@@ -2849,6 +2849,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         galaxy_reach_mpc: Option<f64>,
+        /// Y5b: the stars as columns for drawing (default false): `points`
+        /// in place of `stars`, each column one number a star (address,
+        /// galactic direction, distance, light time, temperature, luminosity,
+        /// double or not, Vega magnitude per band), about a tenth of the
+        /// bytes; with `sun_mag`,
+        /// the Sun at 1 au in each band (the exposure's white), and
+        /// `system_frame` when the observer is a system.
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<bool>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:

@@ -116,7 +116,7 @@
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing (turn, zoom and slide). */
     reframe?: number;
     /** True: the sky's stars from this system (stars-behind.ts), drawn behind everything (VP2). */
-    sky?: { key: string; dirs: Float32Array; share: Float32Array };
+    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string };
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
     /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
@@ -287,6 +287,9 @@
   let cameraSent = "";
   let aimedAt = $state("");
   $effect(() => {
+    // The centred world's axes now (x toward longitude 0, z its pole), for tools that read them on demand (the
+    // reference postcards, scripts/trailer/match-frame.mjs): a property on the chart, so a turning world writes nothing.
+    if (host) (host as HTMLElement & { axesNow?: () => unknown }).axesNow = () => untrack(() => centreBody?.axes ?? null);
     if (!oncamera) return;
     const e = centreBody && pan[0] === 0 && pan[1] === 0 ? orbitEye({ yaw, pitch, dist }, centreR) : null;
     const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI } : null;

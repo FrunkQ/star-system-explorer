@@ -7,13 +7,18 @@ import { view } from "../../tests/ui/nav.mjs";
 // clock (the Solar System opens on the device's present). `fill` is the share of the frame's short side the world's
 // disc should span (default 0.8; the camera zooms until the drawn disc measures that);
 // `keys` turn the camera (arrows: 0.12 rad of yaw, 0.1 of pitch); `exposure` is the picture's ("Eye" or "Long exposure").
+// `face` is the point on the world under the camera in the photograph (planetocentric latitude and east longitude,
+// degrees, IAU frames): with the world turned by its date (PR 870) the card's camera is put there as a number, and the
+// light falls where the date puts it, so the picture tests the spin and the lighting together. `est` marks a face read
+// off the photograph rather than taken from a published sub-spacecraft point.
 export const SHOTS = [
   { id: "mercury-messenger", world: "Mercury", exposure: "Eye" },
   { id: "venus-mariner10", world: "Venus", date: "1974-02-06T00:00:00Z", exposure: "Eye" },
-  { id: "blue-marble", world: "Earth", date: "1972-12-07T10:39:00Z", exposure: "Eye" },
+  { id: "blue-marble", world: "Earth", date: "1972-12-07T10:39:00Z", exposure: "Eye", face: { lat: -25, lon: 40, est: true } },
   { id: "earthrise", world: "Moon", inside: "Earth", date: "1968-12-24T16:40:00Z", exposure: "Eye" },
   { id: "apollo11-earth-over-moon", world: "Moon", inside: "Earth", exposure: "Eye" },
-  { id: "mars-viking-global", world: "Mars", exposure: "Eye" },
+  { id: "mars-viking-global", world: "Mars", exposure: "Eye", face: { lat: -10, lon: -62, est: true } },
+  { id: "mars-2003-close-approach", world: "Mars", date: "2003-08-27T09:51:00Z", exposure: "Eye", face: { lat: -20, lon: -80, est: true } }, // the reference shows Tharsis and Valles Marineris, south cap at the foot
   { id: "phobos-hirise", world: "Phobos", inside: "Mars", exposure: "Eye" },
   { id: "ceres-dawn", world: "Ceres", exposure: "Eye" },
   { id: "vesta-dawn", world: "Vesta", exposure: "Eye" },
@@ -31,8 +36,21 @@ export const SHOTS = [
   { id: "miranda", world: "Miranda", inside: "Uranus", date: "1986-01-24T00:00:00Z", exposure: "Eye" },
   { id: "neptune-voyager", world: "Neptune", date: "1989-08-20T00:00:00Z", exposure: "Eye" },
   { id: "triton-voyager", world: "Triton", inside: "Neptune", date: "1989-08-25T00:00:00Z", exposure: "Eye" },
-  { id: "pluto-colour", world: "Pluto", date: "2015-07-14T11:00:00Z", exposure: "Eye" },
+  { id: "pluto-colour", world: "Pluto", date: "2015-07-14T11:00:00Z", exposure: "Eye", face: { lat: 20, lon: 180, est: true } },
 ];
+
+/** The camera direction for a face, in the drawing's space: `axes` is the chart's axesNow() for the centred world
+ * ([x toward longitude 0, z its north pole]). Null when the world has no spin model. */
+export function faceDir(axes, face) {
+  if (!axes || !face) return null;
+  const [x, z] = axes;
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  const [la, lo] = [(face.lat * Math.PI) / 180, (face.lon * Math.PI) / 180];
+  const [a, b, c] = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+  const d = [0, 1, 2].map((i) => a * x[i] + b * y[i] + c * z[i]);
+  const n = Math.hypot(...d);
+  return d.map((v) => v / n);
+}
 
 /** The device date a shot pins (ms): the photograph's, else a fixed present. */
 export const at = (s) => (s ? Date.parse(s) : Date.UTC(2026, 10, 26, 12, 0, 0));
@@ -50,14 +68,44 @@ async function settle(page) {
   await page.waitForTimeout(600);
 }
 
-/** Open the Solar System and frame shot `s` on `page` (its clock already pinned to `at(s.date)`); notes go on `rec`. */
-export async function openAndFrame(page, base, s, rec, opts = {}) {
+/** A device clock pinned to `ms` for every page of a browser context (as tests/ui/nav.mjs pinClock, per context). */
+export const clockScript = (ms) =>
+  `(() => { const R = Date; const off = ${ms} - R.now(); class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } } globalThis.Date = D; })();`;
+
+/** The shots grouped by the date they pin, in first-seen order: one page per date, so each world's surface is read once
+ * per run of that date and not again for every shot. */
+export function byDate(shots) {
+  const groups = new Map();
+  for (const s of shots) groups.set(s.date ?? "", [...(groups.get(s.date ?? "") ?? []), s]);
+  return [...groups.values()];
+}
+
+/** Open the Solar System on `page` (its clock already pinned) in System True with the HUD off. Once per page. */
+export async function openSol(page, base) {
   await page.goto(base);
   await page.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 60000 });
   await page.locator('[data-door="sol"]').click();
   await page.waitForSelector("[data-motion]", { timeout: 120000 });
   await view(page, "View style", "True");
   await page.waitForSelector(chart, { timeout: 30000 });
+  await view(page, "HUD", "Off");
+}
+
+/** Open the Solar System and frame shot `s` on `page` (its clock already pinned to `at(s.date)`); notes go on `rec`. */
+export async function openAndFrame(page, base, s, rec, opts = {}) {
+  await openSol(page, base);
+  return frameShot(page, s, rec, opts);
+}
+
+/** Frame shot `s` on a page where the Solar System is already open: back out to the star's frame (Escape steps out a
+ * frame at a time), then in to the world as openAndFrame does. */
+export async function frameShot(page, s, rec, opts = {}) {
+  await page.locator(chart).waitFor({ timeout: 30000 });
+  for (let i = 0; i < 4 && !/star:\d+$/.test((await page.locator(chart).getAttribute("data-frame")) ?? ""); i++) {
+    await page.locator(chart).focus();
+    await page.keyboard.press("Escape");
+    await settle(page);
+  }
   for (const step of s.inside ? [s.inside, s.world] : [s.world]) {
     const pin = await pinOf(page, step);
     await pin.waitFor({ timeout: 60000 });
@@ -67,7 +115,6 @@ export async function openAndFrame(page, base, s, rec, opts = {}) {
   // Chosen: the world's frame should be the one shown (a moon is entered through its planet).
   rec.frameOk = (await page.locator(chart).getAttribute("data-frame"))?.split("/").length === (s.inside ? 4 : 3);
   await view(page, "Exposure", s.exposure ?? "Eye").catch((e) => (rec.exposureNote = String(e.message).slice(0, 120)));
-  await view(page, "HUD", "Off");
   // The measure and the snap see the drawing alone: every overlay (the world's card, the notes, the controls)
   // hidden while they look, shown again for the zoom buttons.
   // Come in or out until the world's disc spans `fill` of the frame: the disc is measured on the canvas as the
@@ -122,5 +169,11 @@ export async function openAndFrame(page, base, s, rec, opts = {}) {
   await page.waitForFunction((c) => !/Reading surfaces/.test(document.querySelector(c)?.textContent ?? ""), chart, { timeout: 420000 }).catch(() => (rec.surfacesNote = "surfaces still reading"));
   await page.waitForTimeout(opts.settleMs ?? 3000);
   await page.waitForFunction((c) => /\|sharp\|/.test(document.querySelector(`${c} canvas.gpu`)?.getAttribute("data-quality") ?? ""), chart, { timeout: 30000 }).catch(() => (rec.sharpNote = "never sharp"));
-  if (opts.alone !== false) await alone(page);
+  // The world's own axes at the date, and the camera direction the photograph's face asks for (cards take it as their pose).
+  const axes = await page.locator(chart).evaluate((n) => n.axesNow?.() ?? null);
+  if (axes) rec.axes = axes;
+  if (s.face) rec.eyeDir = faceDir(rec.axes, s.face) ?? undefined;
+  if (s.face && !rec.eyeDir) rec.faceNote = "the world has no axes here, so the face could not be set";
+  // The overlays hidden for the snap; the caller removes the returned style tag before the next shot on the page.
+  return opts.alone !== false ? alone(page) : null;
 }
