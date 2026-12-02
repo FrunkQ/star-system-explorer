@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { glarePsf, glareProfile, glowReach, drawGlow, haloReachDeg, GLOW_REACH_DEG } from "../src/star-glow.ts";
+import { glarePsf, glareProfile, glowReach, drawGlow, flareGlow, haloReachDeg, GLOW_REACH_DEG, HALO_STRENGTH, FLARE_GLOW_MAX } from "../src/star-glow.ts";
 import { churningGranules, granuleBlur, limbLumps } from "../src/star-churn.ts";
 import { addEjections, ejectionShare, ejectionsAt, flareBoost, patchRadiusDeg, shownFlares, FLASHES_PER_SECOND_MAX } from "../src/star-events.ts";
 import { drawStar, granuleCount } from "../src/star.ts";
@@ -23,7 +23,7 @@ const sun = (over: Partial<LiveStar> = {}): LiveStar => ({
 });
 const flare = (at_s: number, energy_j: number, over: Partial<Flare> = {}): Flare => ({ at_s, rise_s: 30, decay_s: 300, peak_w: energy_j / 315, energy_j, ...over });
 
-test("the glow is the CIE glare equation: steep near the star, under white by 5째, a hundredth by 20째", () => {
+test("the glow is the CIE glare equation: steep near the star, under white by 5째; the halo draws a share of it, faint at its edge", () => {
   // CIE 146:2002 at 1째 for a 25-year-old, p = 0.5: 10 + (5 + 0.05)(1 + (25/62.5)^4) + 0.00125.
   const age = 1 + (25 / 62.5) ** 4;
   assert.ok(Math.abs(glarePsf(1) - (10 + 5.05 * age + 0.00125)) < 1e-9);
@@ -32,9 +32,18 @@ test("the glow is the CIE glare equation: steep near the star, under white by 5�
   for (let k = 1; k < p.length; k++) assert.ok(p[k]! <= p[k - 1]! + 1e-12, "falls away from the star");
   const white = glowReach(p, 1);
   assert.ok(white > 3 && white < 6, `outshines a lit white surface out to ${white}째`);
-  assert.ok(Math.PI * glarePsf(GLOW_REACH_DEG, undefined, false) < 0.06, "faint at the edge of the picture");
+  // The halo draws a share of the equation (HALO_STRENGTH, Alex 2 Dec): at the picture's edge it is faint.
+  assert.ok(HALO_STRENGTH * Math.PI * glarePsf(GLOW_REACH_DEG, undefined, false) < 0.03, "faint at the edge of the picture");
   // A flare that doubles the star's light pushes the glow further out.
   assert.ok(glowReach(p, 1, GLOW_REACH_DEG, 2) > white);
+});
+
+test("a flare from afar brightens the halo: none when quiet, more for a bigger flare, never past its cap", () => {
+  assert.equal(flareGlow(1), 1, "a quiet star's halo is its own");
+  const small = flareGlow(1 + 1e-5);
+  const big = flareGlow(1 + 1e-4);
+  assert.ok(small > 1 && big > small, `${small} ${big}`);
+  assert.equal(flareGlow(2), 1 + FLARE_GLOW_MAX);
 });
 
 test("the glow picture is clear over the disc, brightest at its edge, nothing at the square's edge", () => {
@@ -42,7 +51,7 @@ test("the glow picture is clear over the disc, brightest at its edge, nothing at
   drawGlow(o, { teff_k: 5772, disc_deg: 2 });
   const at = (x: number, y: number) => o.data[(y * 64 + x) * 4 + 3]!;
   assert.equal(at(32, 32), 0, "the disc is drawn by the face, not the glow");
-  assert.ok(at(32 + 4, 32) > at(32 + 16, 32), "brighter near the star");
+  assert.ok(at(32 + 8, 32) > at(32 + 20, 32), "brighter near the star");
   assert.equal(at(0, 0), 0);
   assert.ok(at(63, 32) < 8, "faded to almost nothing at the edge");
 });
@@ -55,7 +64,7 @@ test("seen large (the close-up) the halo reaches past the limb, so what stands o
   const rad = Math.PI / 180;
   assert.ok(Math.abs(Math.tan(reach * rad) / Math.tan(disc * rad) - 2.5) < 1e-9, `${reach}`);
   assert.ok(reach < 70);
-  // The 20-degree reach alone would end inside that disc: nothing over the limb could be drawn.
+  // The glare's own reach alone would end inside that disc: nothing over the limb could be drawn.
   assert.ok(GLOW_REACH_DEG < disc);
   // The glow picture keeps its disc clear at its true place on the plane, and glows just outside it.
   const n = 128;
