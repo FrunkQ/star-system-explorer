@@ -23,7 +23,9 @@ use sse_flow::Reference;
 mod belts;
 pub mod glow;
 mod sol;
-pub use belts::{BeltDose, BeltGap, BeltSettings, BeltShell, Belts, ShieldData};
+pub use belts::{
+    energy_bands, BeltDose, BeltGap, BeltSettings, BeltShell, Belts, EnergyBand, ShieldData,
+};
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
 pub use sol::{solar_system, MeasuredField, SolField, WindField};
 pub use sse_atoms::belts::Electron;

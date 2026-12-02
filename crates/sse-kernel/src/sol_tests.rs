@@ -1765,6 +1765,110 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
 }
 
+/// PQ15: snow, sea ice and frost follow the date. In the quarter of the
+/// year when Earth's northern sea ice reaches furthest, no land beside
+/// frozen sea is bare (the thin dark loops of the PQ2b shots were bare low
+/// land between the sea-ice and land-ice limits, because nothing laid
+/// seasonal snow on it); Mars's northern frost cap reaches far south in its
+/// winter and shrinks to the pole in summer. Run with the year phase left
+/// out (`set_year_mean_anomaly(None)`) both go red.
+#[test]
+fn snow_and_frost_follow_the_date() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    // Any year will do: the dates step through it by quarters.
+    let now = r["at_s"]
+        .as_i64()
+        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let facts = r["facts"].as_object().unwrap().clone();
+    // By 2° band of the north: [sea, frozen sea, land, white land] samples.
+    let mut look = |name: &str, day: f64| -> Vec<[f64; 4]> {
+        let (a, _) = facts.iter().find(|(_, f)| f["name"] == name).unwrap();
+        let mut tiles = vec![];
+        for face in 0..6 {
+            for x in 0..2 {
+                for y in 0..2 {
+                    tiles.push(serde_json::json!({"body":a,"face":face,"level":1,"x":x,"y":y}));
+                }
+            }
+        }
+        let at = now + (day * 86400.0) as i64;
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"at_s":at}),
+        );
+        let mut bands = vec![[0.0; 4]; 45];
+        for tile in t["tiles"].as_array().unwrap() {
+            let key = &tile["key"];
+            let face = key["face"].as_u64().unwrap() as u8;
+            let (x, y) = (key["x"].as_u64().unwrap(), key["y"].as_u64().unwrap());
+            let s = tile["samples"].as_u64().unwrap();
+            let total = (s * 2) as f64;
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    let u = -1.0 + 2.0 * ((x * s + i) as f64 + 0.5) / total;
+                    let v = -1.0 + 2.0 * ((y * s + j) as f64 + 0.5) / total;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let la = sse_core::math::asin(d[2]).to_degrees();
+                    if la < 0.0 {
+                        continue;
+                    }
+                    let b = &mut bands[((la / 2.0) as usize).min(44)];
+                    let cov = tile["cover"][idx].as_u64().unwrap();
+                    let sea = cov == 1 || tile["elevation_dm"][idx].as_i64().unwrap() < 0;
+                    let white = (cov == 4) as u8 as f64;
+                    if sea {
+                        b[0] += 1.0;
+                        b[1] += white;
+                    } else {
+                        b[2] += 1.0;
+                        b[3] += white;
+                    }
+                }
+            }
+        }
+        bands
+    };
+    // Bare land in the bands whose sea is mostly frozen, as a share of their
+    // land; and the lowest band with white ground.
+    let ring = |b: &[[f64; 4]]| {
+        let (bare, land) = b
+            .iter()
+            .filter(|x| x[0] > 0.0 && x[1] > 0.5 * x[0])
+            .fold((0.0, 0.0), |a, x| (a.0 + x[2] - x[3], a.1 + x[2]));
+        bare / land.max(1.0)
+    };
+    let frozen = |b: &[[f64; 4]]| b.iter().map(|x| x[1]).sum::<f64>();
+    let edge = |b: &[[f64; 4]]| {
+        b.iter()
+            .position(|x| x[1] + x[3] > 0.5 * (x[0] + x[2]))
+            .map(|i| 2.0 * i as f64)
+            .unwrap_or(90.0)
+    };
+    let quarters = |len: f64| (0..4).map(move |q| q as f64 * len / 4.0);
+    let earth: Vec<Vec<[f64; 4]>> = quarters(365.25).map(|d| look("Earth", d)).collect();
+    let winter = earth
+        .iter()
+        .max_by(|a, b| frozen(a).total_cmp(&frozen(b)))
+        .unwrap();
+    let rings: Vec<f64> = earth.iter().map(|b| ring(b)).collect();
+    let mars: Vec<f64> = quarters(686.98).map(|d| edge(&look("Mars", d))).collect();
+    eprintln!("Earth: bare land beside frozen sea by quarter {rings:?}");
+    eprintln!("Mars: lowest mostly white band by quarter {mars:?}");
+    assert!(
+        ring(winter) < 0.05,
+        "bare land beside frozen sea in winter: {rings:?}"
+    );
+    let low = mars.iter().cloned().fold(90.0, f64::min);
+    let high = mars.iter().cloned().fold(0.0, f64::max);
+    assert!(low < 60.0, "Mars's northern cap never grows: {mars:?}");
+    assert!(high > 75.0, "Mars's northern cap never shrinks: {mars:?}");
+}
+
 /// P2: each giant's colour seen from above, worked out layer by layer from
 /// its own gas mix, decks and hazes. The ice giants come out bluer than
 /// the gas giants, whose chromophore warms them.
