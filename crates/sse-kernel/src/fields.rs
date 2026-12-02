@@ -75,7 +75,10 @@ pub(crate) fn read_system(
         )
     })?;
     let set = crate::systems::field_settings(sheet);
-    let sol: Vec<sse_field::SolField> = if spec.name.eq_ignore_ascii_case("sol") {
+    // A catalogued system's spec is named by its address (`u:…/sys:sol`), as
+    // the renderer's aurora matches it; a bare "sol" is kept for hand specs.
+    let is_sol = spec.name.eq_ignore_ascii_case("sol") || spec.name.ends_with("/sys:sol");
+    let sol: Vec<sse_field::SolField> = if is_sol {
         sheet
             .constant("m_p")
             .and_then(|mp| sse_field::solar_system(&set, mp).ok())

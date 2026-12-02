@@ -203,7 +203,20 @@ fn a_young_lid_cools_as_a_half_space() {
     // surface heat falls as 1/√t, while the mantle under it loses only what
     // convection brings (heat_conducted − lid_cooling) and barely changes.
     // Under HF1 the surface lost the mantle's own flux and this fails.
-    let c = core_of("Mars");
+    // HF4b.2: started too cold to melt, so no lava buries or thins the lid
+    // and the lid's own rule is what is seen.
+    let b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Mars")
+        .expect("Mars")
+        .body;
+    let s = crate::core::CoreSettings {
+        t_mantle_start_k: 1300.0,
+        ..Default::default()
+    };
+    let env = crate::envelope(&settings(), &b);
+    let c = crate::core::core_history(&s, &b, &env, &|_| (0.02, 0.0)).expect("core");
+    assert!(c.steps.iter().take(40).all(|s| s.melt_made == 0.0));
     let t0 = c.steps[0].t_gyr;
     let at = |dt: f64| {
         c.steps
@@ -253,4 +266,91 @@ fn read_at_a_date_equals_the_line_read_there() {
     let f = (3.0 - p.t_gyr) / (q.t_gyr - p.t_gyr);
     let read = crate::core::CoreStep::between(p, q, f);
     assert_eq!(short.steps[n - 1], read);
+}
+
+/// HF4b.2 (melt design 3.8): every joule the march moves is accounted for.
+/// Over each world's whole life the change in the mantle's, lid's and core's
+/// stored heat (the retained melt's latent heat included) equals the heat
+/// made less the heat lost through the surface, to 1 part in a million of
+/// all the heat that passed. Absolute, not a ratio of two runs.
+#[test]
+fn energy_is_conserved_over_a_life() {
+    let mut checked = 0;
+    for f in fixtures() {
+        let mut core = None;
+        let kept = crate::core::energy_ledger::kept(|| {
+            core = crate::envelope_fresh(&settings(), &f.body).core;
+        });
+        if core.is_none() {
+            continue;
+        }
+        assert!(!kept.is_empty(), "{}: no steps kept", f.body.label);
+        let (mut gap, mut scale) = (0.0_f64, 0.0_f64);
+        for [stores, flows, s] in &kept {
+            gap += stores - flows;
+            scale += s;
+        }
+        assert!(scale > 0.0, "{}", f.body.label);
+        assert!(
+            gap.abs() <= 1e-6 * scale,
+            "{}: stored heat and the heat sum differ by {gap:.3e} J of {scale:.3e} J",
+            f.body.label
+        );
+        checked += 1;
+    }
+    assert!(checked >= 5, "{checked} worlds with a core");
+}
+
+/// A world that makes no heat and starts too cold to melt makes no melt.
+#[test]
+fn a_world_with_no_heat_makes_no_melt() {
+    let b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == "Mars")
+        .expect("Mars")
+        .body;
+    let s = crate::core::CoreSettings {
+        t_mantle_start_k: 1300.0,
+        ..Default::default()
+    };
+    let env = crate::envelope(&settings(), &b);
+    let c = crate::core::core_history(&s, &b, &env, &|_| (0.0, 0.0)).expect("core");
+    for st in &c.steps {
+        assert_eq!(st.melt_made, 0.0, "melt at {} Gyr", st.t_gyr);
+        assert_eq!(st.heat_erupted, 0.0);
+        assert_eq!(st.crust_km, 0.0);
+    }
+    assert!(c.events.iter().all(|e| e.kind != "melting-start"));
+}
+
+/// The crust is made of the mantle's basalt: never thicker than its lid,
+/// and never more than the melt the mantle has made.
+#[test]
+fn crust_never_exceeds_its_lid_or_the_melt_made() {
+    for w in ["Mars", "Moon", "Mercury", "Venus"] {
+        let c = core_of(w);
+        let mut made_km = 0.0;
+        for p in c.steps.windows(2) {
+            let (a, b) = (&p[0], &p[1]);
+            made_km += a.melt_made.max(b.melt_made) * (b.t_gyr - a.t_gyr) * 1000.0 / 1000.0;
+            assert!(
+                b.crust_km <= b.lid_km * (1.0 + 1e-9),
+                "{w} at {} Gyr: crust {} lid {}",
+                b.t_gyr,
+                b.crust_km,
+                b.lid_km
+            );
+            assert!(b.fertile > 0.0 && b.fertile <= 1.0, "{w}");
+            // HF7.1: water is ppm of the mantle's mass.
+            assert!(b.water >= 0.0 && b.water <= 1e6, "{w}");
+        }
+        let now = c.steps.last().expect("steps");
+        // Melt made is m of rock over the surface per Myr; the crust holds it
+        // at basalt's density (denser than the melt), so it is thinner.
+        assert!(
+            now.crust_km <= made_km * 1.0 + 1e-9,
+            "{w}: crust {} km from {made_km} km of melt",
+            now.crust_km
+        );
+    }
 }

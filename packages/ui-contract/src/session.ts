@@ -301,6 +301,8 @@ export interface ViewSession {
   setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }>;
   /** A system's star slot (GZ13, kernel `star_slot`). Read only; GM only. */
   starSlot(system: string): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }>;
+  /** Catalogue a drawn star (Y7a, kernel `promote_star`): its whole description written to the record, so no later change to the fill rules moves it. GM only. */
+  promoteStar(address: string): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
   /** "Move it" (GZ13, kernel `set_star_slot`): another drawn star as the system's slot, or null to look again as at adoption. GM only. */
   setStarSlot(system: string, star: string | null): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }>;
   /** What a system's slot has lived through (GZ13, kernel `site_history`). Read only; GM only. */
@@ -1283,6 +1285,12 @@ export class Session implements ViewSession {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master chooses the universe's home" };
     const r = await this.#call(halo ? { op: "set_home", halo } : { op: "set_home" });
     return r.type === "home_set" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async promoteStar(address: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a star is catalogued on the game master's machine" };
+    const r = await this.#call({ op: "promote_star", address });
+    return r.type === "star_promoted" ? { ok: true } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async starSlot(system: string): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }> {

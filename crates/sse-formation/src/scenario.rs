@@ -119,6 +119,7 @@ pub fn world(n: u64, mass: f64, a_au: f64, wet: f64, gas: f64) -> crate::early::
         formed_myr: 50.0,
         by_group: by,
         gas,
+        giant_share: 0.0,
     }
 }
 

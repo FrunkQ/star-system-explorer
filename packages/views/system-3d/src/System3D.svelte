@@ -54,6 +54,7 @@
     pencil,
     reframe = 0,
     sky,
+    onsky,
     long = false,
     ev = 0,
     onground,
@@ -116,7 +117,9 @@
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing (turn, zoom and slide). */
     reframe?: number;
     /** True: the sky's stars from this system (stars-behind.ts), drawn behind everything (VP2). */
-    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string; dome?: { key: string; width: number; height: number; data: Float32Array; bright: number }; dome_weight?: number };
+    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string; dome?: { key: string; width: number; height: number; data: Float32Array; bright: number }; dome_weight?: number; galaxies?: { dirs: Float32Array; radius_rad: Float32Array } };
+    /** Y5e: a press on a star or a galaxy in the sky behind True (its index in `sky`), where it was pressed. */
+    onsky?: (hit: { kind: "star" | "galaxy"; i: number; x: number; y: number }) => void;
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
     /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
@@ -1179,6 +1182,46 @@
     if (!still || e.type !== "pointerup") return;
     const id = nearestAt(e.clientX, e.clientY);
     if (id) press(id);
+    else if (onsky) {
+      const hit = skyAt(e.clientX, e.clientY);
+      if (hit) onsky(hit);
+    }
+  }
+  // Y5e: the sky's point or smudge under a press, when the sky is drawn: the brightest star within 8 px (the one a
+  // person sees there), else a galaxy whose half-light disc, or 10 px round it, holds the press.
+  function skyAt(clientX: number, clientY: number): { kind: "star" | "galaxy"; i: number; x: number; y: number } | null {
+    if (!host || !sky || !trueLook || trueBand !== "visible" || mag) return null;
+    const box = host.getBoundingClientRect();
+    const x = clientX - box.left;
+    const y = clientY - box.top;
+    const { f, r, u } = basis(cam.eye, cam.look);
+    const k = h / 2 / Math.tan(cam.fovY / 2);
+    const at = (d: Float32Array, i: number): { x: number; y: number } | null => {
+      const v: Vec3 = [d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!];
+      const z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
+      if (!(z > 0)) return null;
+      return { x: w / 2 + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: h / 2 - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
+    };
+    let star = -1;
+    let lit = 0;
+    for (let i = 0; i < sky.share.length / 3; i++) {
+      const p = at(sky.dirs, i);
+      if (!p || Math.hypot(p.x - x, p.y - y) > 8) continue;
+      const l = sky.share[i * 3]! + sky.share[i * 3 + 1]! + sky.share[i * 3 + 2]!;
+      if (l > lit) ((lit = l), (star = i));
+    }
+    if (star >= 0) return { kind: "star", i: star, x, y };
+    const g = sky.galaxies;
+    if (!g) return null;
+    let best = -1;
+    let near = Infinity;
+    for (let i = 0; i < g.radius_rad.length; i++) {
+      const p = at(g.dirs, i);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= Math.max(10, g.radius_rad[i]! * k) && d < near) ((near = d), (best = i));
+    }
+    return best >= 0 ? { kind: "galaxy", i: best, x, y } : null;
   }
   // The menu on any object (V3 gap 38): a right-click near a body on the canvas asks for that body's menu, as a
   // right-click on its pin does (the pin carries data-address, which the shell watches).
