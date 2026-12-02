@@ -224,6 +224,8 @@ export interface ViewContext {
   describe?(address: string): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
+  showSystem?(system: string): void;
   /** The catalogued Solar System (packs/base-sol, read once by the shell), for reference worlds; null where it cannot be read. */
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */

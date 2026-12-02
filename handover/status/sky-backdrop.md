@@ -12,6 +12,6 @@ Y5b built, the first half of Y5c (log `packages/Y5b.md`, merged in PR 925), and 
 | Y5b measure the sky reads, then one sky store that every view reads | built (log `packages/Y5b.md`); AC-ProArt and phone timings owed | nothing |
 | Y5c stars behind every True view (the globe, stills, postcards); flux from the kernel's band magnitudes, two TypeScript sums retired | half built: one conversion from the kernel's magnitudes, the fade, the system frame; system True, Land, Window, black hole on the store. The globe screens and postcards wait on Alex (they draw on paper, not black space) | Y5b |
 | Y5d the dome: the band, galaxies and nebulae in one shared picture | built for the band and galaxies (log `packages/Y5d.md`): an equirectangular dome in the stars' units, faded in last, its own gain at a long exposure; nebulae and Y3's vantage cache not yet | Y5b |
-| Y5e press a star or galaxy: card, Catalogue, Go there | after Y5d | Y5c |
+| Y5e press a star or galaxy: card, Catalogue, Go there | built (log `packages/Y5e.md`): the card in the system's True, Catalogue and Go there on the GM's seat; a galaxy has no Go there yet | Y5c |
 
 Held elsewhere and drawn into the same store when they land: GZ7 (Local stars, waits on CC6), RW11 and RW12 (real stars, wait on CC6), TF4, Y9, Y6, Y4 part 3.

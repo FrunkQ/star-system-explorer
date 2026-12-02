@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DOME_LONG_WHITE, domeDir, domeGain, skyDome, texelSr } from "../src/sky-dome.ts";
 import { pix2angRing } from "../src/sky.ts";
-import { adaptingWeights } from "../src/stars-behind.ts";
+import { adaptingWeights, galaxiesBehind } from "../src/stars-behind.ts";
 import { EYE_FADE_MS, readGalaxies, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
 
 const NSIDE = 8;
@@ -127,4 +127,12 @@ test("a long exposure lifts the band's core to a tenth of white, never below the
   assert.ok(Math.abs(d.bright * g - DOME_LONG_WHITE) < 1e-12);
   assert.equal(domeGain(d, 10 * g), 10 * g);
   assert.equal(domeGain({ bright: 0 }, 3), 3);
+});
+
+test("a press finds galaxies turned as the stars are, with their half-light size", () => {
+  const gal = readGalaxies([{ address: "g", dir: [0, 1, 0], half_light_arcmin: 60, magnitudes: [{ band: "V", m_vega: 5 }] }], ["V"], 0);
+  const s = { ...sky(glowOf(() => 22), gal), frame: { to_galactic: [[0, 1, 0], [-1, 0, 0], [0, 0, 1]] as [[number, number, number], [number, number, number], [number, number, number]] } };
+  const g = galaxiesBehind(s);
+  assert.deepEqual([...g.dirs].map((x) => Math.round(x) + 0), [-1, 0, 0]);
+  assert.ok(Math.abs(g.radius_rad[0]! - Math.PI / 180) < 1e-7);
 });
