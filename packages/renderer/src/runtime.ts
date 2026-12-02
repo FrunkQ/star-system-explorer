@@ -19,6 +19,13 @@ import { deviceCaps, deviceSpeed, heat, quality, speedListeners, speedNow } from
 import { REST_FRAMES, RestClock, RestLayer, type RestState } from "./still.ts";
 
 export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
+
+/**
+ * One relief rule (world-pictures design WP4, accepted by Alex 1 Dec 2026): every True picture of a world draws its
+ * slopes at their true size, so the panel globe, the Body globe, a player's orbit view and a postcard agree with the
+ * system view. The relief knob runs from 1x (0) to 20x (1); raised relief is a named lens choice, never the default.
+ */
+export const TRUE_RELIEF = 0;
 import type { AirRender } from "./gpu-air.ts";
 import { exposeAurora, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
 

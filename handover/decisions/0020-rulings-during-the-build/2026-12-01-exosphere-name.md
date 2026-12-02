@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 1 Dec 2026 | "Exosphere", not "thin air" (Alex 23:42 to 23:43 UTC, "thin air or exosphere?" then "yeah it a cool word", as relayed by the coordinator). The surface-made gas of mechanism B in the shrinking worlds design is called the exosphere in everything the app shows and in new notes, reports, block names and facts. Existing file names and design titles that say "thin air" are not renamed for this alone. | track TX (`handover/design/SSE4-shrinking-worlds-and-thin-air-design.md`), TX4 and TX5 onward, Orac's second test, the light suite's glow lines, every card and sifter text |

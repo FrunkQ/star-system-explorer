@@ -1,0 +1,11 @@
+{
+ "about": "Ready-made stars on the system edit screen's star page (world histories design 2E): a birth mass and a place in one phase of its life (0 its start, 1 its end; a remnant's phase has no end, so 'at' is a share of the time before it began, after it). The kernel's life line (describe_star) gives the phase's ages and the star itself: no age is typed here.",
+ "presets": [
+  { "label": "Sun-like, in its steady years", "mass_msun": 1.0, "phase": "main-sequence", "at": 0.45 },
+  { "label": "Red dwarf, ancient", "mass_msun": 0.3, "phase": "main-sequence", "at": 0.01 },
+  { "label": "Red giant at the end of its days", "mass_msun": 1.2, "phase": "giant", "at": 0.9 },
+  { "label": "Blue and short-lived", "mass_msun": 9.0, "phase": "main-sequence", "at": 0.5 },
+  { "label": "Newborn", "mass_msun": 1.0, "phase": "main-sequence", "at": 0.005 },
+  { "label": "White dwarf ember", "mass_msun": 1.1, "phase": "white-dwarf", "at": 0.1 }
+ ]
+}

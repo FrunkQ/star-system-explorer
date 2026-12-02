@@ -4,7 +4,7 @@
 // shows the stamp if it has one.
 import type { Globe, Postcard, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
 import { COMPOSITE, COMPOSITE_WORD, choiceBand, frontView, globeOfPose, sceneFromResolved, VIEW_BAND_WORDS, type PostcardView } from "../../../ui-contract/src/index.ts";
-import { LIBRARY, photograph, type Photo } from "../../../renderer/src/index.ts";
+import { LIBRARY, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
 import { layVisit } from "./visiting.ts";
@@ -75,6 +75,6 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   if (!globe.some((t) => t)) return { ok: false, why: "The kernel gave no surface for this world." };
   const { lon, lat } = globeOfPose(pose);
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
-  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: 0.5, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
+  const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
   return { ok: true, photo, lon, lat };
 }

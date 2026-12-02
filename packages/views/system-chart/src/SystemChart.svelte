@@ -34,14 +34,14 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, SKY_STEPS, SKY_LIMIT, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import type { KernelRing } from "../../../renderer/src/index.ts";
-  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
+  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, adaptingWeights, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { dropFiner, finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, groundDepthNow, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
@@ -446,29 +446,39 @@
   // True (V10a): each world's surface is read from its level-0 tiles (the Body globe's own, about 3 s a world in the
   // kernel), one at a time, the selected world first, and kept for this page. Only on the GM's seat, which reads tiles.
   const looksTrue = $derived(shownView.style === "true");
-  // True (VP2): the sky's stars from this system's place, read once per system and drawn behind everything; from the
-  // Sun's place, laid square on the system's frame, when the system has none yet (fudge register).
-  const SKY_LIMIT = 6.5;
-  const SQUARE = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [[number, number, number], [number, number, number], [number, number, number]] };
-  let skyBehind = $state<{ key: string; dirs: Float32Array; share: Float32Array } | null>(null);
+  // True (VP2, Y5b, Y5c): the sky's stars from this system's place, from the one sky store every view shares, drawn
+  // behind everything. The brightest few hundred come at once (a fraction of a second); the naked-eye sky follows once
+  // the worlds' faces are read, since they share the kernel and a world's face matters more than its fainter stars.
+  // Each step fades up as an eye adapts; a place already kept shows its whole sky at once.
+  let keptSky = $state.raw<KeptSky | null>(null);
+  let skyOpened = 0;
+  let skyNow = $state(0);
+  const skyUpTo = $derived.by(() => (ctx.session.seat.authority === "gm" && (!reading || reading.done < reading.of) ? SKY_STEPS[0] : SKY_LIMIT));
   $effect(() => {
     const sys = scene.system;
-    if (!looksTrue || skyBehind?.key === sys) return;
-    // The worlds' surfaces first: they share the kernel with the sky, and a world's face matters more than its stars.
-    if (ctx.session.seat.authority === "gm" && (!reading || reading.done < reading.of)) return;
-    untrack(() =>
-      void (async () => {
-        const ask = { limit_mag: SKY_LIMIT, band: "V", bands: ["B", "V"] };
-        let r = await ctx.session.skyFromHere({ ...ask, observer: sys });
-        if (!r.ok) r = await ctx.session.skyFromHere(ask);
-        const sky = r.ok ? (r.sky as { frame?: unknown; stars?: { dir: number[]; luminosity_lsun: number; distance_pc: number; teff_k?: number; components?: { teff_k: number }[] }[] }) : null;
-        if (!sky?.stars || scene.system !== sys) return;
-        const f = sky.frame as { to_galactic?: unknown } | null | undefined;
-        const frame = f && typeof f === "object" && Array.isArray(f.to_galactic) ? (f as typeof SQUARE) : SQUARE;
-        const stars = sky.stars.map((x) => ({ dir: [x.dir[0]!, x.dir[1]!, x.dir[2]!] as [number, number, number], luminosity_lsun: x.luminosity_lsun, distance_pc: x.distance_pc, teff_k: x.teff_k ?? x.components?.[0]?.teff_k ?? 5800 }));
-        skyBehind = { key: sys, ...starsBehind(stars, frame) };
-      })(),
-    );
+    const upTo = skyUpTo;
+    if (!looksTrue || ctx.workspace.held) return;
+    return untrack(() => {
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { upTo });
+    });
+  });
+  $effect(() => {
+    const s = keptSky;
+    if (!s || typeof requestAnimationFrame !== "function") return;
+    let raf = 0;
+    const tick = (t: number) => {
+      skyNow = t;
+      if (!adaptingWeights(s, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  });
+  const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}`, ...starsBehind(keptSky) } : null);
+  const skyBehind = $derived.by(() => {
+    if (!skyBase || !keptSky) return null;
+    const w = adaptingWeights(keptSky, skyNow, skyOpened);
+    return w.weight ? { ...skyBase, weight: w.weight, version: w.version } : skyBase;
   });
   let surfaces = $state<Map<string, TrueTexture>>(new Map());
   // Each world's plume facts from the same read (its surface record), for plumes above the limb.
