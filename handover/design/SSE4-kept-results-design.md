@@ -244,6 +244,28 @@ hash of the bytes)`. Reading one back is just another hit, and only an exact key
 - The hash of the bytes catches a damaged file. It does not stop someone planting a wrong sky in a file they share.
   See question 3.
 
+### 3.9 Waits by use, more than one detail, and warming (Alex's direction, 2 Dec 14:45 UTC)
+
+Alex, cmsg_01GfHXPYo5jriztTyorb19BHFvSdi8bHpTSPJhbiR7g9Fj: "Play" should feel immediate, a revisit should be fine,
+a first visit may resolve detail, "Create" may show progress or let the user watch it happen, the cache may be saved
+for a faster restart, and "Prime worlds" a GM marks could get far more maths with saved results. A direction, not
+decisions. The store already allows each of these; this section says how, so nobody builds a second mechanism.
+
+- **Play never waits on a stage.** The screen keeps drawing the result it holds until the next key's result has
+  arrived, then swaps. Missing work is asked for in the background (3.7); the clock does not stop for it.
+- **Revisits are hits.** In the session from the stores; after a restart from saved results (3.8), which is why
+  saving is part of the key and the packed form from the first package and not added later.
+- **Detail is a fact in the record.** The level, the sample count and any "more maths" setting are fields of the ask,
+  so one world can hold results at several details side by side, each under its own key. A rough result is a different
+  stage answer, not a worse copy of the fine one, and a screen may show the rough one while the fine one is worked out.
+- **Prime worlds** would be a mark on a world that its record builders read as a higher detail, and a `save` rule
+  that always keeps those results with the universe file. No change to the store.
+- **Warming.** `kept_keys` (3.6) lists what a system needs at a date; the shell hands the ones it does not hold to
+  the picture workers, worlds in view first, then the worlds the GM has opened most. The GM's usual ground is then
+  ready before the click.
+- **Create and setup** (ageing a system, growing one) are asked for on purpose and may take seconds with progress
+  shown. A long stage can report steps as it goes; what it reports is presentation and is not part of the kept result.
+
 ---
 
 ## 4. What it looks like in use
