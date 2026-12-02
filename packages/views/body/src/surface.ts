@@ -8,6 +8,26 @@ export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; 
 
 // One picture per world, with the season it was read for (PQ15b, ground-season.ts).
 const cache = new Map<string, { season: string; surface: Surface }>();
+/**
+ * How many worlds' pictures are kept (with air, and ground alone, each): the least recently shown dropped first (Alex,
+ * 1 Dec: "oldest visited world gets dumped"). Before 2 Dec 2026 nothing was ever dropped. The shell sets it from the
+ * background pictures' count for the device (warm-worlds.ts `warmCount`) with room for a few worlds visited besides.
+ */
+let surfaceKeep = 16;
+export function keepSurfaces(worlds: number): void {
+  surfaceKeep = Math.max(4, Math.floor(worlds));
+  trim(cache);
+  trim(groundKept);
+}
+/** Most recently shown last: a hit moves the world to the end, and the front is dropped past `surfaceKeep`. */
+function touch<V>(m: Map<string, V>, key: string, v: V): void {
+  m.delete(key);
+  m.set(key, v);
+  trim(m);
+}
+function trim<V>(m: Map<string, V>): void {
+  while (m.size > surfaceKeep) m.delete(m.keys().next().value!);
+}
 const pending = new Map<string, Promise<Surface | string>>();
 // Kept per kernel as well: a postcard's visit (shell postcards/visiting.ts) reads the same addresses on a kernel of its own.
 const kernels = new WeakMap<object, number>();
@@ -36,9 +56,10 @@ type Kept = { season: string; surface: Surface };
 const groundKept = new Map<string, Kept>();
 const groundPending = new Map<string, Promise<Surface | string>>();
 /** A kept picture still good for this season: the same season, or a world with nothing seasonal on its ground. */
-const fresh = (k: Kept | undefined, season: string): Surface | undefined => {
+const fresh = (k: Kept | undefined, season: string, m?: Map<string, Kept>, key?: string): Surface | undefined => {
   if (!k || (k.season !== season && seasonal(k.surface.tiles))) return undefined;
   k.season = season;
+  if (m && key !== undefined) touch(m, key, k);
   return k.surface;
 };
 
@@ -51,7 +72,7 @@ const fresh = (k: Kept | undefined, season: string): Surface | undefined => {
 export async function loadGround(ctx: ViewContext, system: string, address: string, year_s?: number): Promise<Surface | string> {
   const at = keyOf(ctx.session, system, address);
   const season = seasonKey(await campaignAt(ctx.session), year_s);
-  const hit = fresh(cache.get(at), season) ?? fresh(groundKept.get(at), season);
+  const hit = fresh(cache.get(at), season, cache, at) ?? fresh(groundKept.get(at), season, groundKept, at);
   if (hit) return hit;
   const key = `${at}|${season}`;
   const on = groundPending.get(key);
@@ -65,7 +86,7 @@ export async function loadGround(ctx: ViewContext, system: string, address: stri
     const record = (r as { record?: unknown }).record;
     const tiles = stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session)), await readStains(ctx.session, record));
     const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: null, ...(typeof kind === "string" ? { kind } : {}) };
-    groundKept.set(at, { season, surface: v });
+    touch(groundKept, at, { season, surface: v });
     return v;
   })().finally(() => groundPending.delete(key));
   groundPending.set(key, p);
@@ -80,7 +101,7 @@ export async function loadGround(ctx: ViewContext, system: string, address: stri
 export async function loadSurface(ctx: ViewContext, system: string, address: string, year_s?: number): Promise<Surface | string> {
   const at = keyOf(ctx.session, system, address);
   const season = seasonKey(await campaignAt(ctx.session), year_s);
-  const hit = fresh(cache.get(at), season);
+  const hit = fresh(cache.get(at), season, cache, at);
   if (hit) return hit;
   const key = `${at}|${season}`;
   const on = pending.get(key);
@@ -99,7 +120,7 @@ export async function loadSurface(ctx: ViewContext, system: string, address: str
       facts.optics = ao.ok && ao.airs[0] ? airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req) : null;
     }
     const v: Surface = { ...ground, air: facts };
-    cache.set(at, { season, surface: v });
+    touch(cache, at, { season, surface: v });
     groundKept.delete(at);
     return v;
   })().finally(() => pending.delete(key));

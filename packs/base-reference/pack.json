@@ -16897,6 +16897,13 @@
       "check": "unverified",
       "note": "chondritic and basaltic rock about 100 MPa; recalled, not read"
      },
+     "yield_strength": {
+      "v": 40000000.0,
+      "unit": "Pa",
+      "src": "slyuta1997",
+      "check": "authored",
+      "note": "what rock holds against its own weight over geological time, the middle of 16 to 60 MPa read from the shapes of Pallas and Ceres; sets the round size (sse-small round_km, fudge SB-round-mix)"
+     },
      "rubble_cohesion": {
       "v": 25.0,
       "unit": "Pa",
@@ -16979,6 +16986,13 @@
       "src": "fudge-register",
       "check": "unverified",
       "note": "cold water ice about 10 MPa; recalled, not read"
+     },
+     "yield_strength": {
+      "v": 1000000.0,
+      "unit": "Pa",
+      "src": "slyuta1997",
+      "check": "authored",
+      "note": "what ice holds against its own weight over geological time at about 70 K, the middle of 0.38 to 1.4 MPa read from the shapes of Mimas and Hyperion; colder ice is stronger (Proteus 1.62 MPa at 30 to 40 K), not yet weighed; sets the round size (sse-small round_km, fudge SB-round-mix)"
      }
     },
     {
@@ -21741,6 +21755,12 @@
      "text": "Astronomy and Astrophysics 694, A133 (2025), table B.5: [S II] effective collision strengths at 10,000 K and Einstein A, a fit to Tayal, S. S. and Zatsarinny, O. 2010, ApJS 188, 32 (doi:10.1088/0067-0049/188/1/32)",
      "status": "unverified",
      "doi": "10.1051/0004-6361/202451865"
+    },
+    {
+     "id": "slyuta1997",
+     "text": "Slyuta, E. N. and Voropaev, S. A. 1997, Icarus 129, 401: gravitational deformation in shaping asteroids and small satellites; the yield strength a body needs to keep a non-equilibrium figure, read from the shapes of bodies in the transition: icy Mimas and Hyperion 0.38 to 1.4 MPa at 70 K, Proteus 1.62 MPa at 30 to 40 K, Pallas and Ceres 16.0 to 60.2 MPa (abstract)",
+     "status": "verified",
+     "doi": "10.1006/icar.1997.5776"
     },
     {
      "id": "smc-inconel718",

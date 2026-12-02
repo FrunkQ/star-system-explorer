@@ -292,8 +292,8 @@ export const SOFT_GROUND_CELLS = 2;
 
 /**
  * Bare ground's colour softened over its neighbours (natural outlines' second half): square patches of ground colour
- * become gradients, as they look from a distance. Only bare samples are averaged, and only with bare samples, so a
- * coast or an ice edge stays where it is. Laid on as `ground_rgb` (presentation only); covers and every kernel value
+ * become gradients, as they look from a distance. Only ground samples (bare, or under snow that hides part of it) are
+ * averaged, and only with each other, so a coast or an ice edge stays where it is. Laid on as `ground_rgb` (presentation only); covers and every kernel value
  * are untouched. Fudge register: "Natural outlines".
  */
 export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): SurfaceTile {
@@ -303,10 +303,14 @@ export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): Surface
   const rgb = new Float32Array(n * 3);
   let any = false;
   for (let k = 0; k < n; k++) {
-    if ((COVERS[t.cover[k]!] ?? "none") !== "none") continue;
+    // Ground: bare, or showing through snow or frost that hides only part of it (PQ15c). Its own colour, before the
+    // snow is laid over it (sampleColour lays the snow on by its share, once).
+    const cover = COVERS[t.cover[k]!] ?? "none";
+    const snow = t.snow?.[k] ?? 0;
+    if (cover !== "none" && !(cover === "ice" && snow > 0 && snow < 255)) continue;
     bare[k] = 1;
     any = true;
-    const c = sampleColour(t, k, 1);
+    const c = bareColour(t, k);
     rgb[k * 3] = c[0];
     rgb[k * 3 + 1] = c[1];
     rgb[k * 3 + 2] = c[2];
