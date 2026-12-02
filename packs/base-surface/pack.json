@@ -458,6 +458,52 @@
      "fallen_run": 2.0,
      "window_max_km": 25.0
     },
+    "top_layer": {
+     "materials": [
+      {
+       "role": "ice",
+       "row": "water-ice-fine",
+       "density_kg_m3": {
+        "sheet": "mixtures/surface-ice",
+        "property": "density"
+       },
+       "grain_um": 70.0,
+       "why": "Fresh fine-grained water ice: the sheet's measured spectrum; the sheet's surface ice density; the grain size the spectrum was measured at."
+      },
+      {
+       "role": "dust",
+       "row": "lunar-soil-mature-mare",
+       "density_kg_m3": {
+        "sheet": "mixtures/interplanetary-dust",
+        "property": "density"
+       },
+       "grain_um": 50.0,
+       "why": "Dark dust from space and the rock left behind as ice wears away, drawn with a mature airless soil's measured spectrum; interplanetary dust's density from the sheet; regolith grains as the pictures use (fudge register: infalling dust is finer, sub-micron by Clark 2012)."
+      },
+      {
+       "role": "red",
+       "row": "titan-tholin",
+       "density_kg_m3": {
+        "sheet": "mixtures/titan-tholin",
+        "property": "density"
+       },
+       "grain_um": 1.0,
+       "why": "Organic residue reddened by radiation, drawn with a laboratory tholin's refractive index; the tholin row's density; fine grains as radiation leaves them (fudge register)."
+      },
+      {
+       "role": "dark",
+       "row": "lunar-soil-mature-mare",
+       "density_kg_m3": {
+        "sheet": "mixtures/titan-tholin",
+        "property": "density"
+       },
+       "grain_um": 1.0,
+       "why": "Dark carbon left when radiation strips the organics of hydrogen; the sheet has no amorphous carbon yet, so a mature dark soil's spectrum stands in, at the tholin row's density for the organics it came from (fudge register)."
+      }
+     ],
+     "snow_organic_share": 0.00025,
+     "snow_organic_why": "Organic matter in plume ice: 1 to 4 per cent of Enceladus's ice grains carry organics (Klenner et al. 2024) at about 1 per cent of their mass (Postberg et al. 2017), both read from abstracts; one ocean's spray stands for all (fudge register)."
+    },
     "impacts": {
      "mechanisms": {
       "chronology": "neukum-2001",

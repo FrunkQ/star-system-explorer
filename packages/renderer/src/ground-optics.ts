@@ -146,7 +146,10 @@ function withRows(t: SurfaceTile, o: GroundOptics): SurfaceTile {
   let any = false;
   for (let i = 0; i < n; i++) {
     if ((COVERS[t.cover[i]!] ?? "none") !== "none") continue;
-    const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
+    // PQ10a: open airless ice carries the kernel's own top-layer colour (what has landed on it and what radiation
+    // made of it), so its hue is the kernel's, not the clean-ice row's.
+    const top = t.top_rgb && (t.top_rgb[i * 3 + 1] ?? 0) > 0 ? [0, 1, 2].map((k) => t.top_rgb![i * 3 + k]! / 1000) : null;
+    const row = top ?? groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
     const hue = row ?? sampleColour(t, i, 1).map(dec);
     const r = groundAtAlbedo(hue, (t.albedo[i] ?? NaN) / 1000);
     if (!r) continue;

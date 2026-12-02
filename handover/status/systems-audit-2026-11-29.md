@@ -395,6 +395,23 @@ Also from writing the front page walks (GW2, `handover/packages/GW2.md`, 29 Nov)
   place of Mars's real features. Land works, but a visitor may take the names as real.
 - **Route cannot keep a course as a voyage**, so the "Plan a trip" walk stops at choosing a course.
 
+Also from building dirty ice (PQ10a, thread "Build dirty ice and coloured frosts", 1 Dec), with no owner yet:
+- **The belts carry only the fast electrons, not the energy that reaches a moon's ground.** MF7's belts are an E^-1
+  electron spectrum from 1 keV with a break near an MeV, filled to the Kennel-Petschek limit. Put through a moon's
+  top 0.5 kg/m² of ground (`sse_atoms::belts::layer_power`), Jupiter's measured field gives Io 0.012, Europa 0.003 and
+  Ganymede 0.0007 W/m²; Saturn's inner moons 0.00008. Measured: Europa about 8 × 10^10 keV cm^-2 s^-1, 0.13 W/m²,
+  Ganymede's and Callisto's equators 2 to 3 × 10^8 (Cooper et al. 2001, Icarus, abstract read); the energy
+  is mostly hot plasma (keV to tens of keV) and ions, which deposit in the top micrometres to millimetre (Paranicas
+  et al. 2002, GRL; Addison, Liuzzo and Simon 2023, JGR Space Physics, ions and electrons of the same order
+  at Europa; Nordheim et al. 2022, PSJ, ion pattern; Yoffe et al. 2026, ApJS, trailing face energy in the top
+  millimetre). Saturn: Mimas's electron energy flux is about 40 times below Europa's (Cooper et al. 2010, NTRS),
+  falling outward (Paranicas et al. 2011, PSS, doi:10.1016/j.pss.2011.02.012; 2014, Icarus,
+  doi:10.1016/j.icarus.2014.02.026); all read as abstracts only. Missing: a hot plasma and an ion
+  population per magnetosphere (from the moons' plasma source, which `sse_field::Body.plasma_source_kg_s` already
+  carries, and corotation), giving energy onto each moon's ground by face. Until then irradiated colours on icy
+  moons (PQ10a's organics, PQ10c's salt and sulphur) come out about 40 times too slow. Size: design-sized for any
+  system (a plasma model, not a constant); a Solar System-only measured table would be small but is the wrong shape.
+
 Content that can carry on safely meanwhile: anything inside one system's picture that is already backed by
 kernel numbers (giants, surfaces, weather, stars' faces), the Traveller pack's data, the spaceflight pack's logs and
 crews, citations from 1 Dec, and design notes.

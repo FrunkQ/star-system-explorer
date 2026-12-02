@@ -150,6 +150,11 @@ pub struct Tile {
     /// and `colour` already carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub maturity: Vec<u8>,
+    /// PQ10a: the top layer's reflectance at 650, 550 and 450 nm, thousandths,
+    /// three per sample (0, 0, 0 where the ground is not open airless ice).
+    /// `albedo` is its 550 nm value. Empty where no sample has one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub top_rgb: Vec<u16>,
     /// Layers a later stage fills.
     pub pending: Vec<String>,
     pub hash: String,
@@ -201,6 +206,8 @@ pub struct Atlas {
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
+    /// PQ10a: the top layer of open airless ice (None: PQ12's two-material lag).
+    top_layer: Option<Box<crate::top_layer::TopLayer>>,
 }
 
 /// S4's craters, plains and shields on an atlas.
@@ -409,6 +416,7 @@ impl Atlas {
             airless: false,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
+            top_layer: None,
         }
     }
 
@@ -569,6 +577,20 @@ impl Atlas {
     /// PQ12: fresh ice settling on the ground, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`).
     pub fn with_fresh_ice(mut self, kg_m2_s: Option<f64>) -> Self {
         self.fresh_ice_kg_m2_s = kg_m2_s.unwrap_or(0.0).max(0.0);
+        self
+    }
+
+    /// PQ10a: the top layer of open airless ice, from what lands on it (the
+    /// fresh ice set by [`Atlas::with_fresh_ice`], dust from space) and the
+    /// belts' electron power into it, W/m². Call after `with_fresh_ice`.
+    pub fn with_top_layer(
+        mut self,
+        s: &crate::top_layer::TopLayerSettings,
+        belt_w_m2: Option<f64>,
+    ) -> Self {
+        self.top_layer =
+            crate::top_layer::TopLayer::new(s, self.fresh_ice_kg_m2_s, belt_w_m2.unwrap_or(0.0))
+                .map(Box::new);
         self
     }
 
@@ -1226,6 +1248,7 @@ impl Atlas {
         let mut structure: Vec<u8> = vec![];
         let mut colour: Vec<u32> = vec![];
         let mut maturity: Vec<u8> = vec![];
+        let mut top_rgb: Vec<u16> = vec![];
         let style = self.model.style.as_str();
         let dist = |a: [f64; 3], b: [f64; 3]| {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -1368,7 +1391,22 @@ impl Atlas {
                 };
                 let bare_now = COVERS[*cover.last().expect("pushed") as usize] == "none";
                 let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
-                if bare_now && ice_now && self.airless {
+                let mut top = [0u16; 3];
+                if let (true, Some(tl)) = (
+                    bare_now && ice_now && self.airless,
+                    self.top_layer.as_deref(),
+                ) {
+                    // PQ10a: the top layer's colour, from what has landed on
+                    // the ice and what radiation made of it. Stains already on
+                    // the ice (S7) scale it as they scaled clean ice.
+                    let go = crate::ice_ground::ground_optics();
+                    let at = tl.at(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN);
+                    let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
+                    for (t, v) in top.iter_mut().zip(at.rgb) {
+                        *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;
+                    }
+                    al = (at.rgb[1] * k).clamp(0.0, 1.0);
+                } else if bare_now && ice_now && self.airless {
                     // IG1: old open ice gathers a dark lag of dust and rock,
                     // buried where fresh ice settles on it (PQ12).
                     let go = crate::ice_ground::ground_optics();
@@ -1398,6 +1436,7 @@ impl Atlas {
                     maturity.push(m::round(mt * 255.0) as u8);
                 }
                 albedo.push(m::round(al.clamp(0.0, 1.0) * 1000.0) as u16);
+                top_rgb.extend(top);
             }
         }
         let hash = if self.layers.is_some() {
@@ -1420,6 +1459,14 @@ impl Atlas {
         }
         .expect("hash")
         .hex();
+        if top_rgb.iter().all(|x| *x == 0) {
+            top_rgb.clear();
+        }
+        let hash = if top_rgb.is_empty() {
+            hash
+        } else {
+            ContentHash::of(&(&hash, &top_rgb)).expect("hash").hex()
+        };
         let mut pending: Vec<String> = vec![
             "flow and channels (S3)".into(),
             if self.impacts.is_some() {
@@ -1457,6 +1504,7 @@ impl Atlas {
             structure,
             colour,
             maturity,
+            top_rgb,
             hash,
         }
     }

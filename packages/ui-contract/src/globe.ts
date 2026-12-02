@@ -23,6 +23,11 @@ export interface SurfaceTile {
   /** Space weathering of bare ground (kernel SW1), 0 fresh to 255 fully mature; absent where nothing from space reaches the ground. */
   maturity?: number[];
   /**
+   * PQ10a: the kernel's top layer of open airless ice, reflectance at 650, 550 and 450 nm in thousandths, three per
+   * sample (0, 0, 0 where the ground is not open airless ice). Its 550 nm value is `albedo`.
+   */
+  top_rgb?: number[];
+  /**
    * Presentation only, never from the kernel: bare ground's measured colour, sRGB 0..255 as r, g, b per sample, laid on
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
    */

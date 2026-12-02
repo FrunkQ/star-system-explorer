@@ -2037,6 +2037,270 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.light.grain_albedo",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "index_real",
+     "letter": "n"
+    },
+    {
+     "port": "index_imaginary",
+     "letter": "k"
+    },
+    {
+     "port": "wavelength",
+     "letter": "lam"
+    },
+    {
+     "port": "grain_diameter",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "single_scattering_albedo",
+     "letter": "w"
+    }
+   ],
+   "checks": [
+    {
+     "port": "wavelength",
+     "min": 0,
+     "finite": true,
+     "says": "wavelength must be more than zero, got {}"
+    },
+    {
+     "port": "grain_diameter",
+     "min": 0,
+     "finite": true,
+     "says": "grain diameter must be zero or more, got {}"
+    },
+    {
+     "port": "index_imaginary",
+     "min": 0,
+     "finite": true,
+     "says": "the imaginary refractive index must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Hapke, B. 2012, Theory of Reflectance and Emittance Spectroscopy, 2nd ed., Cambridge University Press, eqs. 6.20 to 6.23 and 11.13: the equivalent slab model of a grain much larger than the wavelength. doi:10.1017/CBO9781139025683"
+   ],
+   "shown": "S_e = ((n−1)² + k²)/((n+1)² + k²) + 0.05, S_i = 1 − 4/(n(n+1)²), Θ = e^(−αD), D = ⅔(n² − (n²−1)^1.5/n) d, α = 4πk/λ; w = S_e + (1−S_e)(1−S_i)Θ/(1 − S_iΘ)",
+   "equation": {
+    "name": "How much light one grain of ground sends on rather than absorbs",
+    "formula": "se = ((n - 1) ^ 2 + k * k) / ((n + 1) ^ 2 + k * k) + 1 / 20\nsi = 1 - 4 / (n * (n + 1) ^ 2)\nD = 2 / 3 * (n * n - max(n * n - 1, 0) ^ (3 / 2) / n) * d\nth = exp(-(4 * pi * k / lam) * D)\nw = min(se + (1 - se) * (1 - si) * th / (1 - si * th), 1)",
+    "inputs": {
+     "n": {
+      "kind": "particle.index_real",
+      "unit": "1",
+      "name": "refractive index of the grain's material (real part)",
+      "valid": [
+       1.0,
+       4.0
+      ]
+     },
+     "k": {
+      "kind": "particle.index_imaginary",
+      "unit": "1",
+      "name": "how strongly the material absorbs (imaginary part)",
+      "valid": [
+       0.0,
+       10.0
+      ]
+     },
+     "lam": {
+      "kind": "particle.wavelength",
+      "unit": "m",
+      "name": "wavelength of the light"
+     },
+     "d": {
+      "kind": "surface.grain_diameter",
+      "unit": "m",
+      "name": "diameter of one grain"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "particle.single_scattering_albedo",
+      "unit": "1",
+      "name": "share of the light the grain meets that it sends on",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "Hapke, B. 2012, Theory of Reflectance and Emittance Spectroscopy, 2nd ed.",
+     "doi": "10.1017/CBO9781139025683",
+     "where": "equations 6.20 to 6.23 and 11.13"
+    },
+    "explain": {
+     "curious": "A grain of ice or dust reflects a little light at its surface and lets the rest in; how much comes out again depends on how far the light travels inside and how strongly the material absorbs. Big grains of a slightly coloured material are darker and more coloured than small ones.",
+     "science": "Hapke's equivalent slab: external and internal surface reflection from n and k, the light's mean path through a grain of diameter d, and absorption α = 4πk/λ along it, with no scatterers inside."
+    },
+    "examples": [
+     {
+      "n": 1.31,
+      "k": 1e-09,
+      "lam": 5.5e-07,
+      "d": 4e-05,
+      "w": 0.9999987560793395
+     },
+     {
+      "n": 1.65,
+      "k": 0.03,
+      "lam": 5.5e-07,
+      "d": 1e-06,
+      "w": 0.3661481550413788
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.light.albedo_from_reflectance",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reflectance",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "single_scattering_albedo",
+     "letter": "w"
+    }
+   ],
+   "references": [
+    "Hapke, B. 2012, Theory of Reflectance and Emittance Spectroscopy, 2nd ed., eq. 8.25: a thick layer's diffusive reflectance r₀ = (1 − γ)/(1 + γ), γ = √(1 − w), inverted. doi:10.1017/CBO9781139025683"
+   ],
+   "shown": "γ = (1 − R)/(1 + R), w = 1 − γ²",
+   "equation": {
+    "name": "The grains' albedo from a measured powder's reflectance",
+    "formula": "r = clamp(R, 0, 1)\ng = (1 - r) / (1 + r)\nw = 1 - g * g",
+    "inputs": {
+     "R": {
+      "kind": "material.reflectance",
+      "unit": "1",
+      "name": "measured reflectance of a thick layer of the powder (Look up)"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "particle.single_scattering_albedo",
+      "unit": "1",
+      "name": "share of the light one grain sends on",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "Hapke, B. 2012, Theory of Reflectance and Emittance Spectroscopy, 2nd ed.",
+     "doi": "10.1017/CBO9781139025683",
+     "where": "equation 8.25"
+    },
+    "explain": {
+     "curious": "A laboratory measures how bright a heap of powder is. Working backwards gives how much light each grain sends on, which is what is needed to mix that powder with others.",
+     "science": "Hapke's diffusive reflectance of a thick layer, r₀ = (1 − γ)/(1 + γ), γ = √(1 − w), solved for w. Reflectances at or above one (bright grains seen at some angles) are held at one."
+    },
+    "examples": [
+     {
+      "R": 0.057191,
+      "w": 0.2046825256060938
+     },
+     {
+      "R": 1.02,
+      "w": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.light.intimate_mix",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "weighted_albedo",
+     "letter": "W"
+    },
+    {
+     "port": "cross_section",
+     "letter": "N"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reflectance",
+     "letter": "R"
+    }
+   ],
+   "references": [
+    "Hapke, B. 2012, Theory of Reflectance and Emittance Spectroscopy, 2nd ed., eq. 10.7: grains in contact mix by cross-section; each material weighs its mass share over its density times its grain size. doi:10.1017/CBO9781139025683",
+    "Ciarniello, M. et al. 2011, Icarus: Rhea's spectrum fitted with about 0.4% tholin inside 38 µm ice grains."
+   ],
+   "shown": "w̄ = Σ (xᵢ/ρᵢdᵢ) wᵢ / Σ (xᵢ/ρᵢdᵢ), R = (1 − γ)/(1 + γ), γ = √(1 − w̄)",
+   "equation": {
+    "name": "The colour of grains mixed together",
+    "formula": "wm = if N <= 0 then 0 else clamp(W / N, 0, 1)\ng = sqrt(1 - wm)\nR = (1 - g) / (1 + g)",
+    "inputs": {
+     "W": {
+      "kind": "light.weighted_albedo",
+      "unit": "m2 kg-1",
+      "name": "sum over the materials of share over density times grain size, times its grains' albedo"
+     },
+     "N": {
+      "kind": "light.cross_section_weight",
+      "unit": "m2 kg-1",
+      "name": "sum over the materials of share over density times grain size"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "surface.ground_reflectance",
+      "unit": "1",
+      "name": "reflectance of the mixed layer",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "Hapke, B. 2012, Theory of Reflectance and Emittance Spectroscopy, 2nd ed.",
+     "doi": "10.1017/CBO9781139025683",
+     "where": "equations 8.25 and 10.7"
+    },
+    "explain": {
+     "curious": "Mix a pinch of soot into snow and the snow goes grey far faster than the soot's share would suggest, because light bounces between many grains and meets the dark ones again and again. A tenth of a percent of fine dark dust takes clean ice from nearly white to about four-fifths as bright.",
+     "science": "Grains in contact (an intimate mixture) scatter by cross-section, so the layer's single-scattering albedo is the mean of each material's w weighted by its share of the grain cross-section, x/(ρd) for mass share x, density ρ and grain size d; the layer's reflectance follows from Hapke's diffusive form. It is not linear in the shares: fine dark grains dominate."
+    },
+    "examples": [
+     {
+      "W": 1.0,
+      "N": 1.0,
+      "R": 1.0
+     },
+     {
+      "W": 0.2,
+      "N": 1.0,
+      "R": 0.05572809000084123
+     },
+     {
+      "W": 0.0,
+      "N": 0.0,
+      "R": 0.0
+     }
+    ]
+   }
   }
  ]
 }

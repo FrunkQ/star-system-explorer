@@ -190,6 +190,15 @@ pub(crate) fn resolve(
                 opts.fresh_ice_kg_m2_s =
                     crate::adopt::fresh_ice_of(&w.bodies, &envs, &b, seed).map(|x| x.kg_m2_s);
             }
+            // PQ10a: the belts' electron power into its top layer.
+            if opts.belt_w_m2.is_none() {
+                let envs: Vec<sse_surface::SurfaceEnvelope> = w
+                    .bodies
+                    .iter()
+                    .map(|x| sse_surface::envelope(&s, x))
+                    .collect();
+                opts.belt_w_m2 = crate::adopt::belt_w_of(&w.facts, &w.bodies, &envs, &b);
+            }
             // W9 part 2: the orbit's wobble from its siblings (T1), unless
             // the caller gave one.
             if opts.orbit_track.is_none() {

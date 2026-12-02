@@ -134,6 +134,11 @@ pub struct BeltDose {
     pub moon: Option<String>,
     pub flux_above_1mev_cm2_s: f64,
     pub dose_sv_h: Vec<f64>,
+    /// The belt's normalisation C at this orbit (per cm² s sr keV at 1 keV),
+    /// so the power its electrons put into a moon's ground can be read
+    /// ([`Belts::layer_power_w_m2`]).
+    #[serde(default)]
+    pub belt_c: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -151,6 +156,11 @@ pub struct Belts {
     pub source_set_by: String,
     pub break_kev: f64,
     pub break_index: f64,
+    /// Spectral index below the break, and S in sin^(2S) of pitch angle.
+    #[serde(default)]
+    pub index: f64,
+    #[serde(default)]
+    pub anisotropy: f64,
     pub shields_kg_m2: Vec<f64>,
     /// Electron energy, MeV, that crosses each shield.
     pub shield_cut_mev: Vec<f64>,
@@ -381,6 +391,7 @@ pub(crate) fn belts_of(
             moon,
             flux_above_1mev_cm2_s: c * above_1mev,
             dose_sv_h: dose(c),
+            belt_c: c,
         });
     }
     // The dose behind the second shield (1 g/cm² by default) picks the peak.
@@ -424,6 +435,8 @@ pub(crate) fn belts_of(
         source_set_by: source_by,
         break_kev: shape.break_kev,
         break_index: shape.break_index,
+        index: shape.index,
+        anisotropy: shape.anisotropy,
         shields_kg_m2: bs.shields_kg_m2.clone(),
         shield_cut_mev: cut,
         xray_share,
@@ -431,4 +444,26 @@ pub(crate) fn belts_of(
         gaps,
         orbits,
     })
+}
+
+impl Belts {
+    /// Power the belt's electrons put into the top `column_kg_m2` of a
+    /// moon's ground at `dose`, W/m² averaged over its surface (PQ10a):
+    /// `sse_atoms::belts::layer_power` on this belt's spectrum.
+    pub fn layer_power_w_m2(&self, dose: &BeltDose, column_kg_m2: f64) -> f64 {
+        let shape = Shape {
+            index: self.index,
+            break_kev: self.break_kev,
+            break_index: self.break_index,
+            anisotropy: self.anisotropy,
+        };
+        let n = 180;
+        let mut omni = 0.0;
+        for i in 0..n {
+            let a = (i as f64 + 0.5) / n as f64 * m::PI;
+            omni += m::pow(m::sin(a), 2.0 * shape.anisotropy) * m::sin(a);
+        }
+        omni *= 2.0 * m::PI * m::PI / n as f64;
+        bl::layer_power(dose.belt_c, &shape, omni, column_kg_m2)
+    }
 }

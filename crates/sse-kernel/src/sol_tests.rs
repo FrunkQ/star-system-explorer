@@ -1767,3 +1767,115 @@ fn giants_colours_come_from_their_gas_mix() {
         "gas giants are warm: {jupiter:?} {saturn:?}"
     );
 }
+
+/// PQ10a: the top layer of open airless ice, per world: what radiation has
+/// made of the organics its fresh ice carries, and the colour that gives.
+/// Printed for the eye; gated only where the physics holds today (the belts
+/// carry fast electrons only, and Saturn's ring is fed too strongly, HF6).
+#[test]
+fn top_layer_colours_icy_ground() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let surfaces = r["surfaces"].as_array().unwrap().clone();
+    let mut rows = vec![
+        "| World | Belts W/m² | Dust % | Red % | Dark % | R 650 | G 550 | B 450 | Tiles R/B |"
+            .to_string(),
+    ];
+    let mut got = std::collections::BTreeMap::new();
+    for w in [
+        "Europa",
+        "Ganymede",
+        "Callisto",
+        "Mimas",
+        "Enceladus",
+        "Tethys",
+        "Dione",
+        "Rhea",
+        "Iapetus",
+        "Miranda",
+        "Ariel",
+        "Umbriel",
+        "Titania",
+        "Oberon",
+        "Triton",
+        "Charon",
+    ] {
+        let Some((a, _)) = facts.iter().find(|(_, f)| f["name"] == w) else {
+            continue;
+        };
+        let Some(sf) = surfaces.iter().find(|s| s["address"] == a.as_str()) else {
+            continue;
+        };
+        let tiles: Vec<serde_json::Value> = (0..6)
+            .map(|face| serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}))
+            .collect();
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        let (mut rb, mut n) = ([0.0; 3], 0.0);
+        for tile in t["tiles"].as_array().unwrap() {
+            let Some(top) = tile["top_rgb"].as_array() else {
+                continue;
+            };
+            for c in top.chunks(3) {
+                if c[1].as_f64().unwrap_or(0.0) > 0.0 {
+                    for (x, v) in rb.iter_mut().zip(c) {
+                        *x += v.as_f64().unwrap() / 1000.0;
+                    }
+                    n += 1.0;
+                }
+            }
+        }
+        let tl = &sf["top_layer"];
+        let pct = |k: &str| {
+            tl["shares"][k]
+                .as_f64()
+                .map_or("-".into(), |x| format!("{:.3}", x * 100.0))
+        };
+        let rgb = |i: usize| {
+            tl["reflectance_650_550_450"][i]
+                .as_f64()
+                .unwrap_or(f64::NAN)
+        };
+        let tiles_rb = if n > 0.0 { rb[0] / rb[2] } else { f64::NAN };
+        rows.push(format!(
+            "| {w} | {} | {} | {} | {} | {:.3} | {:.3} | {:.3} | {:.3} |",
+            sf["radiation"]["belt_w_m2"]
+                .as_f64()
+                .map_or("-".into(), |x| format!("{x:.2e}")),
+            pct("dust"),
+            pct("red"),
+            pct("dark"),
+            rgb(0),
+            rgb(1),
+            rgb(2),
+            tiles_rb
+        ));
+        got.insert(w, (tl.clone(), n, tiles_rb));
+    }
+    let table = rows.join("\n");
+    println!("{table}");
+    // Every open-ice world's tiles carry the layer's colour.
+    for w in ["Europa", "Callisto", "Enceladus", "Rhea", "Umbriel"] {
+        assert!(
+            got[w].1 > 0.0,
+            "{w} has no top-layer colour on its tiles\n{table}"
+        );
+    }
+    // Jupiter's belts redden Europa's ice; Callisto lies outside them.
+    let red = |w: &str| {
+        got[w].0["shares"]["red"].as_f64().unwrap_or(0.0)
+            + got[w].0["shares"]["dark"].as_f64().unwrap_or(0.0)
+    };
+    assert!(red("Europa") > 0.0, "{table}");
+    assert_eq!(red("Callisto"), 0.0, "{table}");
+    assert!(
+        got["Europa"].2 > got["Callisto"].2 || got["Europa"].2 > 1.0,
+        "{table}"
+    );
+}
