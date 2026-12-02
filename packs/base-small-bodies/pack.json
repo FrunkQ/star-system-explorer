@@ -85,9 +85,8 @@
      "moon_separation_primary_radii": [3.0, 15.0]
     },
     "figure": {
-     "about": "Large bodies relax to the figure of a spinning fluid (Maclaurin, then Jacobi); small ones keep an irregular figure held by strength or friction. Round above roughly 600 km for rock and 400 km for ice.",
-     "round_km_rock": 600.0,
-     "round_km_icy": 400.0,
+     "about": "Large bodies relax to the figure of a spinning fluid (Maclaurin, then Jacobi); small ones keep an irregular figure held by strength. The lump a body's strength holds up against its own weight is at most Y / (2 P_c) of its radius (Johnson and McGetchin 1973), with P_c its centre pressure, so it shrinks as 1 / R^2. Yield strengths over geological time are the sheet's (formation-rock and formation-water yield_strength, from Slyuta and Voropaev 1997). A body is round once its strength holds no more than 10 per cent (planetary bodies have c/a between 0.9 and 1, small bodies 0.26 to 0.85, Slyuta and Voropaev 1997).",
+     "round_departure": 0.1,
      "elongation_b_over_a": [0.35, 0.95],
      "flattening_c_over_b": [0.6, 0.95],
      "top_shape_share_of_barrier": 0.85,
