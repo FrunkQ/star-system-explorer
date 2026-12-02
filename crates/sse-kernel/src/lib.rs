@@ -145,6 +145,9 @@ mod territory;
 mod territory_tests;
 #[cfg(test)]
 mod tf3_tests;
+mod tides;
+#[cfg(test)]
+mod tides_tests;
 mod tree;
 mod trust;
 #[cfg(test)]

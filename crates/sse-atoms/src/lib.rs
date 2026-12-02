@@ -1032,6 +1032,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // HF6.1: the orbit side of tidal heat (formulas/tide-orbits.json).
+    ("tides.host_spin_rate", "how fast the host turns against the moon's way round, rad/s (negative for a moon going backwards)"),
+    ("tides.host_torque", "the push of the host's tide on a moon's orbit, N m (outward when positive)"),
+    ("tides.torque_sum", "the host's push on all the moons of a set held in step, added up"),
+    ("tides.angular_momentum_sum", "the orbital angular momentum of the moons of a set held in step, added up"),
+    ("tides.power_sum", "each moon's push times its orbital rate, added up: the work the host's spin does on the set"),
+    ("tides.orbit_energy_rate_sum", "each moon's orbital angular momentum times its orbital rate, added up"),
+    ("tides.set_heat", "heat a set of moons held in step must shed to stay in step, paid for by the host's spin"),
+    ("tides.drift_rate", "how fast a moon or a set of moons moves out, (da/dt)/a"),
+    ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

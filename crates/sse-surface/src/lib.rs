@@ -365,6 +365,46 @@ pub struct Body {
     /// is shaded by.
     #[serde(default, skip_serializing_if = "sse_climate::shade::Shade::is_empty")]
     pub shade: sse_climate::shade::Shade,
+    /// HF6.1: what the moon's host and its partners in step can pay for its
+    /// tidal heat, worked out by the kernel from the whole system. Published
+    /// beside the heat the moon makes; nothing reads it for physics yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tide_orbit: Option<TideOrbit>,
+}
+
+/// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
+/// The host's tide pushes the moon outward (block `sse.tides.host_torque`, or
+/// `sse.tides.resonance_locking_torque` for a giant with no measured
+/// response); moons held in step share the heat their host's spin pays for
+/// (`sse.tides.locked_set_heat`); a moon's own heat rounds off its orbit
+/// (`sse.tides.eccentricity_damping`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct TideOrbit {
+    /// How the host's response was found: "measured" (a catalogued k2/Q),
+    /// "resonance locking" (a giant with none) or "shared" (the pack's one
+    /// response, for any other host).
+    pub host_response: String,
+    /// The host's tide on the moon's orbit, N m: outward when positive.
+    pub torque_n_m: f64,
+    /// Time for the moon (with its set, if held in step) to drift its own
+    /// distance, a / (da/dt), Gyr: negative when it falls inward.
+    pub drift_time_gyr: Option<f64>,
+    /// The moons it is held in step with: period ratios near a whole-number
+    /// ratio (a label read off the orbits, never a stored fact).
+    pub in_step_with: Vec<Address>,
+    /// The heat its whole set must shed to stay in step, W (0 alone).
+    pub set_heat_w: f64,
+    /// Its share of that heat, by its own heating against its partners', W:
+    /// the most its host can keep feeding it.
+    pub host_feed_w: f64,
+    /// The heat its own tides make now, W (its measured heat where known).
+    pub heat_w: f64,
+    /// The heat the model's own tides make at its orbit, W (the pack's shared
+    /// response), shown beside a measured heat.
+    pub model_heat_w: f64,
+    /// Time for its orbit to round off by a factor e at that heat, if nothing
+    /// held it, Gyr.
+    pub rounding_time_gyr: Option<f64>,
 }
 
 /// A body's makeup as mass shares of the whole (`makeup.metal`, `rock`,
@@ -447,6 +487,9 @@ pub struct SurfaceEnvelope {
     /// no solid interior).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core: Option<core::CoreHistory>,
+    /// HF6.1: the moon's tide budget, as the kernel worked it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tide_orbit: Option<TideOrbit>,
 }
 
 // ---------------------------------------------------------------- physics
@@ -833,6 +876,7 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         timeline,
         events,
         core: None,
+        tide_orbit: b.tide_orbit.clone(),
     };
     let heat = |t: f64| (cx.radiogenic(t), cx.tidal_at(t));
     env.core = core::core_history(&s.core, b, &env, &heat);
@@ -965,6 +1009,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                     host_msun: star.mass,
                 }),
                 locked: None,
+                tide_orbit: None,
                 tidal_history: vec![],
                 spin_hours: spin.map(|x| x.spin_hours),
                 obliquity_deg: spin.map(|x| x.obliquity_deg),
