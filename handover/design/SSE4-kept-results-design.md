@@ -1,8 +1,11 @@
 # SSE4: one kept-results store (track KR, package KR2)
 
 Design only. Written 2 Dec 2026 by the thread "Design the kept-results store" (Fable), from main at `d2403749`.
-Status: **proposed, waiting for Alex's answers in section 11.** It rides in the first code PR that builds it (no
-documents-only PRs).
+Status: **proposed, waiting for Alex's answers in section 11. A finished design, not built yet**: Alex, 2 Dec 14:49 UTC
+(cmsg_01GfHXPYo5jriztTyorb19BHLotYPUCnFNMPQJfZJs9tLn), "all the speed is meaningless until we have the full physics
+and render running. No point in tuning something half built, so aim for low hanging fruit initially." It rides in the
+first code PR that uses it (no documents-only PRs). Track status is kept by the speed plan's thread in
+`handover/status/kept-results.md`.
 
 Asked for by Alex, 2 Dec 2026: "we 'save the middle work' as 'done' and do it once if it will not change
 significantly again... attach a 'timeframe relevance' to it and only recalc if that threshold is passed... One simple
@@ -60,7 +63,7 @@ keeping leaves answers alone.
 | 8 | `bake::Cache` | tables baked for the renderer | id, subject JSON, size, physics hash | 24 | stage `bake.table` |
 | 9 | `Kernel.runs` | formation runs | system address | no limit | stage `formation.run` (KR7) |
 | 10 | `flights::Drawn` | solved flight logs | per system | no limit | later, with the flight track |
-| 11 | `sse_cosmos::web::Cache`, `remains::Cache`, `with_event_memo` | the halo walk and event trees | made new inside each call | one call | stages under `cosmos.*` (KR3) |
+| 11 | `sse_cosmos::web::Cache`, `remains::Cache`, `with_event_memo` | the halo walk and event trees | made new inside each call; halo cells and grown galaxies are kept per session | one call | stages under `cosmos.*` (KR3) |
 | 12 | `sse_chronicle::DerivedCache` | flow outputs by address, kind and input hash | already a hash of inputs | no limit | folded when next touched |
 | 13 | `sse_surface::atlas::TileCache` | nothing; it is not used | | | deleted |
 | 14 | Session ground keep (WP1, `session.ts`) | level-0 ground answers | system, body, branch, state | 8 worlds | the screen store, by kernel key |
@@ -68,7 +71,7 @@ keeping leaves answers alone.
 | 16 | `sky-store.ts` | stars, glow, galaxies from a place | place and date | 8 places | the screen store, by kernel key; saved (KR3) |
 | 17 | Weather keyframes (PR 920) | weather pictures a day apart | world and day | per world | the screen store, by kernel key |
 
-Four faults this survey turned up. Each is the kind of thing the store exists to stop.
+Three faults this survey turned up, and one it got wrong. Each is the kind of thing the store exists to stop.
 
 - **F1. The Orbit atlas can depend on what was asked first.** Its key rounds the date to the Myr, but the atlas is
   built at the unrounded date (`adopt.rs` `orbit_atlas`, `detail.rs` `orbit_key`). Two dates in the same Myr share
@@ -78,8 +81,10 @@ Four faults this survey turned up. Each is the kind of thing the store exists to
   screen keeps that picture for a twelfth of a year. The picture for a season is whichever day it was first drawn.
 - **F3. The climate keep misses whenever the clock moves.** Its key holds the raw date, so a new second is a new key.
   It is safe and nearly useless, and it holds 8 worlds where Sol has 42.
-- **F4. The halo walk is thrown away after every call.** Five call sites make a new `web::Cache`. This is most of the
-  18.8 s galaxy read.
+- **F4, withdrawn.** Five call sites make a new `web::Cache`, and this note first took that for most of the 18.8 s
+  galaxy read. Measured by the starfield thread, it is not: with one shared cache wiped, the repeat read is still 2.3
+  to 2.4 s, and the read touches only 454 lattice values. The cold cost is building halo cells and growing galaxies
+  the first time, which are already kept per session. What the store adds for the sky is saving across restarts.
 
 ---
 
@@ -361,7 +366,7 @@ One builder, kernel lane, in this order. Each is one PR or part of one; none is 
 
 | Package | What | Golden |
 |---|---|---|
-| **KR2a** | Crate `sse-kept`: `Stage`, `get`, `Snapped`, the ladder, the store with budget and the three settings, the readout counters, the `check` default for tests, the order-and-pressure test. First stage: `surface.envelope`, replacing keeps 2 and 3. This design and its status file ride here. | none |
+| **KR2a** | Crate `sse-kept`: `Stage`, `get`, `Snapped`, the ladder, the store with budget and the three settings, the readout counters, the `check` default for tests, the order-and-pressure test. First stage: `surface.envelope`, replacing keeps 2 and 3. | none |
 | **KR2b** | `surface.orbit_atlas`, `surface.survey`, `climate.orbit`, `climate.land`, `bake.table`; keeps 4 to 8 and 13 go. Grain rows and their error tests. The `on` run in CI. | core, small, on purpose (section 7) |
 | **KR2c** | `kept` on answers, `have` on asks, `kept_keys`; the screen store; keeps 14 to 17 move onto it; `ground-season.ts` goes. "Keep nothing" in More. | none |
 | **KR3** | `cosmos.*` and the sky stages; saving in IndexedDB and the universe file. | none |
@@ -429,4 +434,4 @@ KR2a is safe to merge on its own: with one stage declared, everything else behav
   (the orbit and envelope caches), `crates/sse-climate/src/climate.rs` (`Cache`, `key`), `crates/sse-kernel/src/pace.rs`
   and `packs/base-time/pack.json` (process declarations and `tau`), `packages/ui-contract/src/session.ts` (ground
   keep), `sky-store.ts`, `picture-memory.ts`, `packages/views/body/src/ground-season.ts`.
-- Status: `handover/status/kept-results.md`.
+- Status: `handover/status/kept-results.md`, kept by the speed plan's thread.
