@@ -8,13 +8,13 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { drawSky, narrateSky, pickStar, readSky, skyCamera, SKY_POINTS_MAX, type Sky, type SkyStar } from "../../../renderer/src/sky.ts";
-  import { DEFAULT_VIEW, viewOptions, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { drawSky, narrateSky, pickStar, readKeptSky, skyCamera, SKY_POINTS_MAX, type Sky, type SkyStar } from "../../../renderer/src/sky.ts";
+  import { DEFAULT_VIEW, viewOptions, skyStore, type KeptSky, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { WINDOW_CONTROLS } from "./controls.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
 
-  // The kernel's sky_from_here walk is slow toward the naked-eye limit for now; magnitude 5 keeps a first look quick.
+  // Magnitude 5 keeps the panel's chart legible; the store reads to 6.5 once for every view and this cuts it.
   const LIMIT = 5;
   const NSIDE = 16;
   // The sky's bands, read once: the view controls' Band (one set of controls) picks which is drawn.
@@ -47,18 +47,21 @@
     loading = true;
     error = null;
     const ask = { limit_mag: LIMIT, band: "V", bands: BANDS.map((b) => b.id) };
-    // From this system's own place when the kernel knows it; otherwise from the Sun's.
-    let st = await ctx.session.skyFromHere({ ...ask, observer: scene.system });
-    let place = "this system";
-    if (!st.ok) ((st = await ctx.session.skyFromHere(ask)), (place = "the Sun's place (this system has no place in the galaxy yet)"));
+    // From the one sky store (Y5b): this system's own place when the kernel knows it, otherwise the Sun's.
+    let kept: KeptSky;
+    try {
+      kept = await skyStore.until(ctx.session, scene.system, LIMIT);
+    } catch (e) {
+      if (g === gen) ((loading = false), (error = (e as Error).message));
+      return;
+    }
+    const place = kept.from === "system" ? "this system" : "the Sun's place (this system has no place in the galaxy yet)";
     if (g !== gen) return;
-    if (!st.ok) return void ((loading = false), (error = st.message));
-    const xyz = (st.sky as { observer?: { xyz_pc?: [number, number, number] } }).observer?.xyz_pc;
-    const gl = await ctx.session.skyGlow({ ...ask, nside: NSIDE, ...(xyz ? { position_pc: xyz } : {}) });
+    const gl = await ctx.session.skyGlow({ ...ask, nside: NSIDE, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}) });
     if (g !== gen) return;
     loading = false;
     try {
-      const s = readSky(st.sky as never, gl.ok ? (gl.glow as never) : null);
+      const s = readKeptSky(kept, LIMIT, gl.ok ? (gl.glow as never) : null);
       cache.set(key, s);
       sky = s;
       from = place;
