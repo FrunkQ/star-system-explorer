@@ -120,6 +120,10 @@ pub struct PairSettings {
     pub neutron_star_radius_km: f64,
     /// BX4: the share of rest energy a black hole's disc gives off.
     pub black_hole_efficiency: f64,
+    /// B3d: a neutron star's birth and size, for one a companion spins up.
+    /// The kernel passes the base-time pack's `time.neutron_star`.
+    #[serde(skip)]
+    pub neutron_star: crate::neutron_star::NeutronStarSettings,
 }
 
 impl Default for PairSettings {
@@ -147,6 +151,7 @@ impl Default for PairSettings {
             type_ia_msun: 1.38,
             neutron_star_radius_km: 12.0,
             black_hole_efficiency: 0.1,
+            neutron_star: crate::neutron_star::NeutronStarSettings::default(),
         }
     }
 }
@@ -240,6 +245,14 @@ pub struct Accretion {
     /// X-rays: the disc's light, W.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub luminosity_w: f64,
+    /// B3d: a fed neutron star's spin period now and the period the gas
+    /// pushes it towards, s, and its field, T, as the gas buries it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spin_period_s: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub equilibrium_period_s: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub field_t: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -309,6 +322,18 @@ struct Star {
     bare: Option<LifeLine>,
     /// BX2: its core has collapsed (its age is never before its line's end again).
     collapsed: bool,
+    /// B3d: a neutron star being spun up by its partner's gas.
+    recycle: Option<Recycle>,
+}
+
+/// B3d: a fed neutron star's spin and field.
+#[derive(Clone)]
+struct Recycle {
+    spinner: crate::neutron_star::Spinner,
+    period: f64,
+    /// The field when the feeding began, T.
+    field_before: f64,
+    accreted_kg: f64,
 }
 
 struct Now {
@@ -333,6 +358,7 @@ impl Star {
             built_at: mass,
             bare: None,
             collapsed: false,
+            recycle: None,
         })
     }
 
@@ -541,6 +567,18 @@ impl Star {
     }
 }
 
+/// What a donor can give, solar masses: its envelope over its core, or the
+/// whole of a brown dwarf, which is degenerate through and through with no
+/// core apart from itself (BX-reach: taking its "envelope" as nothing held it
+/// to 1e-8 solar masses a step, so a period-bounce feed ran out of steps).
+fn givable(mass: f64, n: &Now) -> f64 {
+    if n.phase == Phase::BrownDwarf {
+        mass
+    } else {
+        (mass - n.core).max(0.0)
+    }
+}
+
 /// BX3: a main-sequence star's convective envelope, solar masses: all of it
 /// below the lower braking mass, a share falling to none at the upper one
 /// (after Hurley, Pols and Tout 2000, `M_env,0`), none otherwise.
@@ -673,6 +711,9 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
         peak_luminosity_w: 0.0,
         decline_days: 0.0,
         luminosity_w: 0.0,
+        spin_period_s: 0.0,
+        equilibrium_period_s: 0.0,
+        field_t: 0.0,
     };
     if phase == Phase::WhiteDwarf {
         let (eta, regime) = bx::white_dwarf_burning(m_kg, rate, bx::WHITE_DWARF_BURNING);
@@ -712,6 +753,52 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
     (dm * out.kept_share, out)
 }
 
+/// B3d: a neutron star swallowing `kept` solar masses over `step` Myr is spun
+/// up by it and its field buried (`sse.remnant.field_burial`,
+/// `sse.remnant.magnetosphere`, `sse.remnant.accretion_spin_up`). It starts
+/// from its own birth and spin-down (`neutron_star::birth`) the first time it
+/// is fed. Its slowing between feeds is not yet carried.
+fn spin_up(
+    st: &mut Star,
+    t: f64,
+    kept: f64,
+    step: f64,
+    seed: &Seed,
+    set: &PairSettings,
+    acc: &mut Accretion,
+) -> Result<(), String> {
+    let run = sse_physics::run;
+    if st.recycle.is_none() {
+        let at: sse_core::Address = st.address.parse().map_err(|e| format!("address: {e:?}"))?;
+        let (sp, _, _) = crate::neutron_star::birth(&at, seed, st.mass, &set.neutron_star)?;
+        let since = (st.te(t) - st.line().t_end).max(0.0) * 1e6 * JULIAN_YEAR;
+        let now = sp.at(since)?;
+        st.recycle = Some(Recycle {
+            spinner: sp,
+            period: now.period,
+            field_before: now.field,
+            accreted_kg: 0.0,
+        });
+    }
+    let m_kg = st.mass * msun_kg();
+    let r = st.recycle.as_mut().expect("set above");
+    let dm = kept * msun_kg();
+    r.accreted_kg += dm;
+    let b = run("sse.remnant.field_burial", &[r.field_before, r.accreted_kg])?[0];
+    let rate = dm / (step * 1e6 * JULIAN_YEAR).max(1e-30);
+    if rate > 0.0 {
+        let mg = run("sse.remnant.magnetosphere", &[b, r.spinner.r, m_kg, rate])?;
+        r.period = run(
+            "sse.remnant.accretion_spin_up",
+            &[r.period, r.spinner.inertia, m_kg, mg[0], mg[1], dm],
+        )?[0];
+        acc.equilibrium_period_s = mg[1];
+    }
+    acc.spin_period_s = r.period;
+    acc.field_t = b;
+    Ok(())
+}
+
 /// BX4: the event kind and the words for what a compact accretor starts doing.
 fn accretion_words(acc: &Accretion, mass: f64, what: &str) -> (&'static str, String) {
     match acc.kind.as_str() {
@@ -730,8 +817,16 @@ fn accretion_words(acc: &Accretion, mass: f64, what: &str) -> (&'static str, Str
             acc.kept_share * 100.0
         )),
         _ => ("x_ray_binary", format!(
-            "Gas falling onto the {mass:.2} solar mass {what} heats a disc that shines in X-rays, at its brightest {:.1e} W (an X-ray binary), keeping {:.0} per cent of what it is given (Frank, King and Raine 2002).",
-            acc.luminosity_w, acc.kept_share * 100.0
+            "Gas falling onto the {mass:.2} solar mass {what} heats a disc that shines in X-rays, at its brightest {:.1e} W (an X-ray binary), keeping {:.0} per cent of what it is given (Frank, King and Raine 2002).{}",
+            acc.luminosity_w, acc.kept_share * 100.0,
+            if acc.spin_period_s > 0.0 {
+                format!(
+                    " The gas spins it up, to a period of {} ms then, towards {} ms, while burying its field to {:.1e} G (Ghosh and Lamb 1979; Shibazaki et al. 1989).",
+                    sig(acc.spin_period_s * 1e3), sig(acc.equilibrium_period_s * 1e3), acc.field_t * 1e4
+                )
+            } else {
+                String::new()
+            }
         )),
     }
 }
@@ -1189,7 +1284,7 @@ fn age_two(
                     } else {
                         over.min(s[di].thermal_rate(t1, false, set.thermal_share))
                     };
-                    let envelope = (md - nd.core).max(0.0);
+                    let envelope = givable(md, &nd);
                     let mut dm = (rate * step * 1e6).min(envelope);
                     // BX3: a dwarf fed to a compact star by the orbit's loss gives just
                     // what keeps it at its lobe: the gas lost from beside the accretor
@@ -1271,7 +1366,10 @@ fn age_two(
                         Phase::WhiteDwarf | Phase::NeutronStar | Phase::BlackHole
                     );
                     let take = if compact {
-                        let (kept, acc) = compact_takes(&s[ai], t1, dm, step, set);
+                        let (kept, mut acc) = compact_takes(&s[ai], t1, dm, step, set);
+                        if s[ai].now(t1).phase == Phase::NeutronStar {
+                            spin_up(&mut s[ai], t1, dm.min(kept), step, seed, set, &mut acc)?;
+                        }
                         accreting = Some(acc);
                         kept
                     } else if s[ai].remnant(t1) {
@@ -1312,6 +1410,9 @@ fn age_two(
                             ("peak_luminosity_w", acc.peak_luminosity_w),
                             ("decline_days", acc.decline_days),
                             ("luminosity_w", acc.luminosity_w),
+                            ("spin_period_s", acc.spin_period_s),
+                            ("equilibrium_period_s", acc.equilibrium_period_s),
+                            ("field_t", acc.field_t),
                         ] {
                             if v != 0.0 {
                                 numbers.insert(k.into(), v);
@@ -1433,7 +1534,7 @@ fn age_two(
         }) / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
         if let (Some(d), true) = (donor, rate_now > 0.0) {
-            let envelope = (s[d].mass - s[d].now(t1).core).max(1e-6);
+            let envelope = givable(s[d].mass, &s[d].now(t1)).max(1e-6);
             dt = dt.min(set.transfer_step * envelope / rate_now / 1e6);
         }
         if !merged && !apart && loss_rate > 0.0 {

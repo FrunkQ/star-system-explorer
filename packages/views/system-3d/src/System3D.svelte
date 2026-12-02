@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
@@ -54,6 +54,7 @@
     pencil,
     reframe = 0,
     sky,
+    onsky,
     long = false,
     ev = 0,
     onground,
@@ -88,7 +89,7 @@
     /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
     aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
-    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; sea?: { slope_variance: number; normal_reflectance: number } }>;
+    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: { slope_variance: number; normal_reflectance: number } }>;
     /** True look: the light each body's air bends into its shadow on another (renderer eclipse-read.ts `readUmbras`), by `umbraKey(caster, receiver)`; none, a black umbra. */
     umbras?: ReadonlyMap<string, [number, number, number]>;
     /** True look: the star's colour (its surface temperature's, as a CSS colour). */
@@ -116,7 +117,9 @@
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing (turn, zoom and slide). */
     reframe?: number;
     /** True: the sky's stars from this system (stars-behind.ts), drawn behind everything (VP2). */
-    sky?: { key: string; dirs: Float32Array; share: Float32Array };
+    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string; dome?: { key: string; width: number; height: number; data: Float32Array; bright: number }; dome_weight?: number; galaxies?: { dirs: Float32Array; radius_rad: Float32Array } };
+    /** Y5e: a press on a star or a galaxy in the sky behind True (its index in `sky`), where it was pressed. */
+    onsky?: (hit: { kind: "star" | "galaxy"; i: number; x: number; y: number }) => void;
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
     /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
@@ -195,6 +198,10 @@
   const lay = $derived(realScale ? layoutReal(moving, centreId) : layout(moving, centreId));
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
+  /** The sky as the GPU draws it: the stars at their gain, and the dome at its own when the exposure is long (Y5d). */
+  function starsDrawn(s: NonNullable<typeof sky>, gain: number) {
+    return { ...s, gain, ...(s.dome ? { dome_gain: long ? domeGain(s.dome, gain) : gain } : {}) };
+  }
 
   // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's). Only on a change of selection: a
   // framing step that shows the body from its parent's frame (FC1) must not be pulled back by it.
@@ -287,6 +294,9 @@
   let cameraSent = "";
   let aimedAt = $state("");
   $effect(() => {
+    // The centred world's axes now (x toward longitude 0, z its pole), for tools that read them on demand (the
+    // reference postcards, scripts/trailer/match-frame.mjs): a property on the chart, so a turning world writes nothing.
+    if (host) (host as HTMLElement & { axesNow?: () => unknown }).axesNow = () => untrack(() => centreBody?.axes ?? null);
     if (!oncamera) return;
     const e = centreBody && pan[0] === 0 && pan[1] === 0 ? orbitEye({ yaw, pitch, dist }, centreR) : null;
     const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI } : null;
@@ -545,6 +555,11 @@
   function spinFrame([x, z]: [[number, number, number], [number, number, number]]): [Vec3, Vec3, Vec3] {
     return [x, [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z];
   }
+  // A locked moon's long axis points at its host (P10b): the way to it from the moon, in the drawing's space.
+  const towardHost = (id: string, host: string): Vec3 => {
+    const [m, h] = [lay!.nodes.find((x) => x.id === id), lay!.nodes.find((x) => x.id === host)];
+    return m && h ? [h.local[0] - m.local[0], h.local[1] - m.local[1], h.local[2] - m.local[2]] : [1, 0, 0];
+  };
   const relOf = (id: string): Vec3 => {
     const n = lay!.nodes.find((x) => x.id === id)!;
     return [Math.fround(n.local[0] - cam.eye[0]), Math.fround(n.local[1] - cam.eye[1]), Math.fround(n.local[2] - cam.eye[2])];
@@ -947,7 +962,7 @@
             const pf = visible ? plumes.get(b.id) : undefined;
             const toLight = lightOf(b);
             const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
+            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
             const shade = emit === undefined && !isStar ? shadeOf(b) : null;
             return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           });
@@ -991,7 +1006,7 @@
             ...(step ? { accumulate: step.k } : {}),
           },
           near: nearPlane,
-          ...(sky && trueBand === "visible" && !mag ? { stars: { ...sky, gain: long ? longGain(sky.share, cam.fovY / h) : 1 } } : {}),
+          ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, long ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         });
         // The GPU's own time where the device has timestamps (a frame late), else the work of asking for the frame.
         const ms = Math.max(performance.now() - t0, gpu.gpuMs ?? 0);
@@ -1167,6 +1182,46 @@
     if (!still || e.type !== "pointerup") return;
     const id = nearestAt(e.clientX, e.clientY);
     if (id) press(id);
+    else if (onsky) {
+      const hit = skyAt(e.clientX, e.clientY);
+      if (hit) onsky(hit);
+    }
+  }
+  // Y5e: the sky's point or smudge under a press, when the sky is drawn: the brightest star within 8 px (the one a
+  // person sees there), else a galaxy whose half-light disc, or 10 px round it, holds the press.
+  function skyAt(clientX: number, clientY: number): { kind: "star" | "galaxy"; i: number; x: number; y: number } | null {
+    if (!host || !sky || !trueLook || trueBand !== "visible" || mag) return null;
+    const box = host.getBoundingClientRect();
+    const x = clientX - box.left;
+    const y = clientY - box.top;
+    const { f, r, u } = basis(cam.eye, cam.look);
+    const k = h / 2 / Math.tan(cam.fovY / 2);
+    const at = (d: Float32Array, i: number): { x: number; y: number } | null => {
+      const v: Vec3 = [d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!];
+      const z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
+      if (!(z > 0)) return null;
+      return { x: w / 2 + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: h / 2 - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
+    };
+    let star = -1;
+    let lit = 0;
+    for (let i = 0; i < sky.share.length / 3; i++) {
+      const p = at(sky.dirs, i);
+      if (!p || Math.hypot(p.x - x, p.y - y) > 8) continue;
+      const l = sky.share[i * 3]! + sky.share[i * 3 + 1]! + sky.share[i * 3 + 2]!;
+      if (l > lit) ((lit = l), (star = i));
+    }
+    if (star >= 0) return { kind: "star", i: star, x, y };
+    const g = sky.galaxies;
+    if (!g) return null;
+    let best = -1;
+    let near = Infinity;
+    for (let i = 0; i < g.radius_rad.length; i++) {
+      const p = at(g.dirs, i);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= Math.max(10, g.radius_rad[i]! * k) && d < near) ((near = d), (best = i));
+    }
+    return best >= 0 ? { kind: "galaxy", i: best, x, y } : null;
   }
   // The menu on any object (V3 gap 38): a right-click near a body on the canvas asks for that body's menu, as a
   // right-click on its pin does (the pin carries data-address, which the shell watches).

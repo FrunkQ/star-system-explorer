@@ -16,6 +16,7 @@ pub mod pair;
 pub mod scenario;
 pub mod secular;
 pub mod series;
+pub mod spin;
 pub mod star;
 pub mod white_dwarf;
 
@@ -33,6 +34,8 @@ mod neutron_star_tests;
 mod pair_tests;
 #[cfg(test)]
 mod series_tests;
+#[cfg(test)]
+mod spin_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

@@ -100,6 +100,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/chem.json"),
     ),
     (
+        "plasma",
+        include_str!("../../../packs/base-physics/formulas/plasma.json"),
+    ),
+    (
         "belts",
         include_str!("../../../packs/base-physics/formulas/belts.json"),
     ),
@@ -166,6 +170,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "remnant",
         include_str!("../../../packs/base-physics/formulas/remnant.json"),
+    ),
+    (
+        "dust",
+        include_str!("../../../packs/base-physics/formulas/dust.json"),
     ),
 ];
 

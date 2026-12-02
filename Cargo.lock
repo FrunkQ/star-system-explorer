@@ -716,6 +716,7 @@ dependencies = [
  "sse-import-v3",
  "sse-life",
  "sse-light",
+ "sse-light-door",
  "sse-logic",
  "sse-names",
  "sse-nav",
@@ -978,7 +979,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-flow",
  "sse-formation",
+ "sse-physics",
  "sse-reference",
 ]
 

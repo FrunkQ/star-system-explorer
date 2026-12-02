@@ -58,6 +58,10 @@ export interface TrueBody {
   ring_kernel?: KernelRing;
   /** How much its spin flattens it (true-shape.ts `readTrueShape`, TA6). */
   flatten?: number;
+  /** A locked moon's three semi-axes over its mean radius, x toward its host (true-shape.ts `readTrueShape`, P10b). */
+  stretch?: [number, number, number];
+  /** Toward its host in the drawing's space, for `stretch` when the view gives no spin frame. */
+  toward?: Vec3;
   /** Its aurora under the view's exposure (aurora.ts `exposeAurora`), drawn as shells round its pole. */
   aurora?: AuroraDraw | null;
   /** Its seas' glint, as the kernel works it out (weather op `glint`: slope variance and reflectance), when read. */
@@ -65,7 +69,7 @@ export interface TrueBody {
 }
 
 /** The GPU fields of a body's True face. */
-export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "pole" | "glint" | "aurora">;
+export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "stretch" | "toward" | "pole" | "glint" | "aurora">;
 
 // Whether a surface has any liquid ground, worked out once per picture.
 const wetSeen = new WeakMap<object, boolean>();
@@ -154,6 +158,11 @@ export function trueLook(b: TrueBody): TrueLook {
   // Liquid ground glints in its star's light (gpu-shade.ts): drawn on the face pictures, which carry where it is wet.
   if (!b.star && b.surface && hasLiquid(b.surface)) out.glint = { ...(b.sea?.slope_variance !== undefined ? { slope_variance: b.sea.slope_variance } : {}), ...(b.sea?.normal_reflectance !== undefined ? { normal_reflectance: b.sea.normal_reflectance } : {}) };
   if (!b.star && b.flatten && b.flatten > 0) ((out.flatten = b.flatten), (out.pole = b.pole));
+  if (!b.star && b.stretch && !b.figure) {
+    out.stretch = b.stretch;
+    out.pole = b.pole;
+    if (b.toward) out.toward = b.toward;
+  }
   if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds };
   if (!b.star && b.air) {
     const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;

@@ -704,3 +704,106 @@ fn a_driven_dwarf_never_comes_away_from_its_lobe() {
         );
     }
 }
+/// B3d: a neutron star its low-mass partner feeds after a common envelope
+/// is spun up to milliseconds while the gas buries its field: a recycled
+/// pulsar. Its spin never passes the period the gas pushes it towards, nor
+/// the orbit at its own surface.
+#[test]
+fn a_fed_neutron_star_is_recycled_to_milliseconds() {
+    let n = Node::Pair {
+        a: Box::new(Node::Star {
+            address: "u:t/sys:10/star:0".into(),
+            mass_msun: 15.0,
+        }),
+        b: Box::new(Node::Star {
+            address: "u:t/sys:10/star:1".into(),
+            mass_msun: 1.5,
+        }),
+        separation_au: 4.0,
+        eccentricity: 0.0,
+    };
+    let l = age_node(
+        &n,
+        sse_formation::hurley::Z_SUN,
+        13_700.0,
+        &[],
+        &star_set(),
+        &BinaryRules::default(),
+        &PairSettings::default(),
+        &sse_core::draw::Seed::from_text("sse4"),
+    )
+    .unwrap();
+    let fed: Vec<&Accretion> = l
+        .rows
+        .iter()
+        .filter_map(|r| r.accretion.as_ref())
+        .filter(|a| a.spin_period_s > 0.0)
+        .collect();
+    assert!(!fed.is_empty(), "{:?}", l.why);
+    let (first, last) = (fed[0], fed[fed.len() - 1]);
+    // Spun up from a slow old pulsar to a millisecond one; the field buried
+    // to the 1e8 to 1e10 G of the recycled pulsars.
+    assert!(last.spin_period_s < first.spin_period_s);
+    assert!(
+        last.spin_period_s > 5e-4 && last.spin_period_s < 0.03,
+        "{}",
+        last.spin_period_s
+    );
+    assert!(last.field_t > 1e3 && last.field_t < 1e6, "{}", last.field_t);
+    // Never faster than an orbit at its own surface (about half a
+    // millisecond for 12.4 km and 1.4 to 2 solar masses).
+    assert!(fed.iter().all(|a| a.spin_period_s > 4.5e-4));
+    let ev = l
+        .events
+        .iter()
+        .find(|e| e.kind == "x_ray_binary")
+        .expect("an X-ray binary event");
+    assert!(ev.numbers.contains_key("spin_period_s"));
+    assert!(ev.why.contains("spins it up"), "{}", ev.why);
+}
+
+/// BX-reach: a brown dwarf feeding a neutron star after the period bounce
+/// gives from its whole (degenerate) mass, so the feed runs to the end of
+/// the line instead of creeping at 1e-8 solar masses a step until the step
+/// limit stops it (it stopped at 11961 Myr before).
+#[test]
+fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
+    let n = Node::Pair {
+        a: Box::new(Node::Star {
+            address: "u:t/sys:7/star:0".into(),
+            mass_msun: 12.0,
+        }),
+        b: Box::new(Node::Star {
+            address: "u:t/sys:7/star:1".into(),
+            mass_msun: 1.2,
+        }),
+        separation_au: 3.0,
+        eccentricity: 0.0,
+    };
+    let l = age_node(
+        &n,
+        sse_formation::hurley::Z_SUN,
+        13_700.0,
+        &[],
+        &star_set(),
+        &BinaryRules::default(),
+        &PairSettings::default(),
+        &sse_core::draw::Seed::from_text("sse4"),
+    )
+    .unwrap();
+    assert!(
+        !l.why.iter().any(|w| w.contains("steps were needed")),
+        "{:?}",
+        l.why
+    );
+    let last = l.rows.last().unwrap();
+    assert_eq!(last.age_myr, 13_700.0);
+    let donor = last.b.as_ref().unwrap();
+    assert_eq!(donor.phase, "brown dwarf");
+    // Still giving, slowly, as gravitational waves shrink the orbit.
+    assert!(
+        donor.mass_msun < 0.032 && donor.mass_msun > 0.001,
+        "{}",
+        donor.mass_msun
+    );
+}

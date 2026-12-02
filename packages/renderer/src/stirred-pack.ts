@@ -3,7 +3,7 @@
 // The eddies are filed on a grid of 5° cells by bins of days, each row's longitude counted in a frame turning with
 // that row's own wind from each bin's start; a place sums its own cell's list (stirred-gpu.ts `eddySum`).
 
-import { bandOf, generations, wrap, zonalWind, type CarryTable } from "./stirred-carry.ts";
+import { bandOf, readsOf, wrap, zonalWind, type CarryTable } from "./stirred-carry.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 
 export const DEG = 180 / Math.PI;
@@ -58,9 +58,14 @@ export interface PackedCarry {
   /** The list's texture width: the narrowest of 2048, 4096, 8192, 16384 no taller than it is wide. */
   listW: number;
   bins: number;
-  /** Per band, [younger age, older age], days. */
+  /** Per band, the ages its cloud is read at, youngest first, days (`readsOf`; at most `MOST_READS`, unused slots 0). */
   ages: Float32Array;
+  /** How many ages each pixel is read at. */
+  reads: number;
 }
+
+/** The most ages a pixel is read at (the kernel's K, 3 by default; two generations before JB3). */
+export const MOST_READS = 4;
 
 const rowsOf = (n: number) => Math.max(1, Math.ceil(n / W));
 const padded = (n: number, per: number) => new Float32Array(W * rowsOf(n) * per);
@@ -141,26 +146,43 @@ export function packCarry(t: CarryTable): PackedCarry {
   const list = new Float32Array(listW * Math.max(1, Math.ceil(total / listW)));
   let at = 0;
   for (const l of lists) for (const x of l) list[at++] = x;
-  // The two generations' ages in each band on the picture's date.
+  // The ages each band's cloud is read at on the picture's date.
   const nb = 2 * Math.max(t.jets, 1);
-  const ages = padded(nb, 2);
+  const ages = padded(nb, 4);
+  let reads = 0;
   for (let b = 0; b < nb; b++) {
     // A latitude inside band b (bands as bandOf files them).
     const j = Math.max(t.jets, 1);
     const k = b % j;
     const lat = Math.asin((k + 0.5) / j) * DEG * (b < j ? 1 : -1);
-    const g = generations(t, lat);
     if (bandOf(t, lat) !== b) throw new Error(`band ${b} misfiled`);
-    ages.set([g[0][0], g[1][0]], b * 2);
+    const r = readsOf(t, lat).ages;
+    if (r.length > MOST_READS) throw new Error(`${r.length} read ages; the GPU reads at most ${MOST_READS}`);
+    if (reads && r.length !== reads) throw new Error("every band must be read at as many ages");
+    reads = r.length;
+    ages.set(r, b * 4);
   }
-  return { table: t, u, psiN, psiS, storms, stormCount: ns, eddies, grid, rates, list, listW, bins, ages };
+  return { table: t, u, psiN, psiS, storms, stormCount: ns, eddies, grid, rates, list, listW, bins, ages, reads };
 }
 
 
-/** The most steps any place takes in one leg (both legs are at most this). */
-export function mostSteps(p: PackedCarry): number {
+/**
+ * The most steps any place takes between each read age and the next (from today to the first, then on): each leg
+ * of a pixel's one path back, in the step of the place it started from (as `Carrier.back` takes it).
+ */
+export function legSteps(p: PackedCarry): number[] {
   const t = p.table;
-  let most = 0;
-  for (let b = 0; b < p.ages.length / 2 && b < 2 * Math.max(t.jets, 1); b++) most = Math.max(most, p.ages[b * 2]!, p.ages[b * 2 + 1]! - p.ages[b * 2]!);
-  return Math.ceil((most * DAY_S) / Math.min(t.dt_s, t.dt_poly_s));
+  const nb = Math.min(p.ages.length / 4, 2 * Math.max(t.jets, 1));
+  const out: number[] = [];
+  for (let k = 0; k < p.reads; k++) {
+    let most = 0;
+    for (let b = 0; b < nb; b++) most = Math.max(most, p.ages[b * 4 + k]! - (k ? p.ages[b * 4 + k - 1]! : 0));
+    out.push(Math.ceil((most * DAY_S) / Math.min(t.dt_s, t.dt_poly_s)));
+  }
+  return out;
+}
+
+/** The most steps any place takes in one leg. */
+export function mostSteps(p: PackedCarry): number {
+  return Math.max(0, ...legSteps(p));
 }

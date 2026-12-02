@@ -358,7 +358,20 @@ INTERIOR_SOURCES = [
     {"id": "konopliv1998", "text": "Konopliv, A. S. et al. 1998, Science 281, 1476: improved gravity field of the Moon from Lunar Prospector (C/MR^2 = 0.3932 +/- 0.0002)", "status": "unverified", "doi": "10.1126/science.281.5382.1476"},
     {"id": "staehler2021", "text": "Staehler, S. C. et al. 2021, Science 373, 443: seismic detection of the martian core (radius 1830 +/- 40 km)", "status": "unverified", "doi": "10.1126/science.abi7730"},
     {"id": "konopliv2011", "text": "Konopliv, A. S. et al. 2011, Icarus 211, 401: Mars high resolution gravity fields from MRO, Mars seasonal gravity and other dynamical parameters (C/MR^2 = 0.3644 +/- 0.0005)", "status": "unverified", "doi": "10.1016/j.icarus.2010.10.004"},
+    {"id": "irving2023", "text": "Irving, J. C. E. et al. 2023, PNAS 120, e2217090120: First observations of core-transiting seismic phases on Mars (core radius 1,780 to 1,810 km, density 6.2 to 6.3 g/cm3, a median 20 to 22 wt% light elements)", "status": "unverified", "doi": "10.1073/pnas.2217090120"},
+    {"id": "canup-asphaug2001", "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)", "status": "unverified", "doi": "10.1038/35089010"},
+    {"id": "marchi2023", "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions", "status": "unverified", "doi": "10.1038/s41550-023-02037-2"},
+    {"id": "bussmann2025", "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus", "status": "unverified", "doi": "10.1051/0004-6361/202555802"},
 ]
+
+# The largest share of the world's mass one merger brought (HF7.2): from 0.1 a giant impact melted the whole mantle
+# and the core started hotter (block sse.core.start_temperature). Earth's is the Moon-forming impact; Venus's is a
+# modelled history after Marchi et al. 2023 and Bussmann et al. 2025 (Alex, 1 Dec 2026), not a measurement.
+# Light elements in the core, mass fraction (HF7.2): measured where seismology has seen the core. Without it the
+# thermal history takes 0.1, which makes Mars's core 8.5 g/cm3 and 1,630 km across against a measured 6.2 and 1,800.
+CORE_LIGHT = {"mars": (0.21, "irving2023", "a median 20 to 22 wt% S, O, C and H from the core's seismic density and speed")}
+GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
+                "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
 
 # Giant planets' own heat (GH1, 1 Dec 2026): the heat welling up from inside, W/m2 averaged over the sphere, from
@@ -398,9 +411,14 @@ MOTION_SRC = {"vsop87a": "bretagnon-francou1988", "elpmpp02": "chapront-francou2
 # Universe seconds count TT; J2000.0 (2000 January 1, 12:00 TT) is at this second, the anchor the Sol today pack's
 # calendar uses (its 1 January 2000 00:00 is 43,200 s earlier).
 J2000_S = 63115200000
-# Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by
-# (packs/base-sol/motion/earth-orientation.json: the Earth rotation angle, GMST, precession and Delta T).
+# Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by. Earth turns by
+# packs/base-sol/motion/earth-orientation.json (the Earth rotation angle, GMST, precession and Delta T); every other
+# world the table holds by its published rotation elements (packs/base-sol/motion/iau-wgccre.json, "iau-wgccre:<id>").
+SPIN_ELEMENTS = os.path.join(ROOT, "packs", "base-sol", "motion", "iau-wgccre.json")
 SPIN = {"earth": "earth-orientation"}
+SPIN.update({b["id"]: "iau-wgccre:" + b["id"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]
+             if b["id"] != "earth"})
+SPIN_SRC = {b["id"]: b["src"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 MOTION_SOURCES = [
     {"id": "iers2010", "text": "Petit, G. and Luzum, B. (eds.) 2010, IERS Conventions (2010), IERS Technical Note 36, chapter 5: the Earth rotation angle and Greenwich mean sidereal time",
      "status": "unverified", "url": "https://iers-conventions.obspm.fr/"},
@@ -419,10 +437,16 @@ def motion_facts(pid):
     m = MOTION[pid]
     out = {"orbit.motion": val(m, "model", MOTION_SRC[m.split(".")[0]],
                                note="where it is comes from this published series inside its span (packs/base-sol/motion/%s.json)" % m)}
-    if pid in SPIN:
-        out["spin.model"] = val(SPIN[pid], "model", "iers2010",
-                                note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % SPIN[pid])
     return out
+
+
+def spin_facts(pid):
+    if pid not in SPIN:
+        return {}
+    mid = SPIN[pid]
+    table = mid.split(":")[0]
+    return {"spin.model": val(mid, "model", "iers2010" if table == "earth-orientation" else SPIN_SRC[pid],
+                              note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % table)}
 
 
 def interior_facts(pid):
@@ -436,6 +460,12 @@ def interior_facts(pid):
     if core is not None:
         out["interior.core_mass_fraction"] = val(core[0], "1", core[1], note=core[2], check="unverified")
     out["body.moment_of_inertia_factor"] = val(moi[0], "1", moi[1], note="C = I/(M R^2)", check="unverified")
+    if pid in CORE_LIGHT:
+        c = CORE_LIGHT[pid]
+        out["interior.core_light_fraction"] = val(c[0], "1", c[1], note=c[2], check="unverified")
+    if pid in GIANT_IMPACT:
+        g = GIANT_IMPACT[pid]
+        out["early.giant_impact_share"] = val(g[0], "1", g[1], note=g[2], check="unverified")
     return out
 
 
@@ -460,7 +490,11 @@ def build():
     sun["values"].update(sun_frame())
     sun["values"]["time.j2000_s"] = val(J2000_S, "s", "sse-sol-clock", note="the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
-    sources = sorted(SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + sol_extra.SOURCES, key=lambda s: s["id"])
+    for b in bodies:
+        b["values"].update(spin_facts(b["id"]))
+    spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
+                    for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
+    sources = sorted(SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
@@ -489,7 +523,8 @@ def validate(pack):
                 assert k.rsplit(".", 1)[1] in subs, "%s %s: not a substance on the sheet" % (b["id"], k)
                 assert 0.0 < v["v"] <= 1.0, (b["id"], k)
             if v["unit"] == "model":
-                assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", v["v"] + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
+                table = v["v"].split(":")[0]
+                assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", table + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
                 continue
             if v["unit"] == "substance":
                 assert v["v"] in subs, "%s %s: %s is not a substance on the sheet" % (b["id"], k, v["v"])

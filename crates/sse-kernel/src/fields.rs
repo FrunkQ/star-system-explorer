@@ -75,7 +75,10 @@ pub(crate) fn read_system(
         )
     })?;
     let set = crate::systems::field_settings(sheet);
-    let sol: Vec<sse_field::SolField> = if spec.name.eq_ignore_ascii_case("sol") {
+    // A catalogued system's spec is named by its address (`u:…/sys:sol`), as
+    // the renderer's aurora matches it; a bare "sol" is kept for hand specs.
+    let is_sol = spec.name.eq_ignore_ascii_case("sol") || spec.name.ends_with("/sys:sol");
+    let sol: Vec<sse_field::SolField> = if is_sol {
         sheet
             .constant("m_p")
             .and_then(|mp| sse_field::solar_system(&set, mp).ok())
@@ -164,6 +167,8 @@ pub(crate) fn read_system(
             // ovals carry a power and no lines until then (stand-in said).
             upper_air: None,
             rings_outer_m: 0.0,
+            gm_m3_s2: 0.0,
+            radial_diffusion_d0_per_s: 0.0,
         };
         let mut r = sse_field::read(&body, &set).map_err(|e| err("bad_field", e))?;
         if field == "unresolved" {

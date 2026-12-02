@@ -52,6 +52,8 @@ export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./clock.ts";
 export * from "./settle.ts";
+export * from "./sky-store.ts";
+export * from "./picture-memory.ts";
 export * from "./part-controls.ts";
 export { DESK_SCHEMA, DESK_WRITES, DESK_TIMES, SHIPPED_DESKS, SHELL_PARTS, DESK_LEVELS, DESK_MEMORY, isDesk, deskDoc, deskKeeps, deskTries, deskChanges, checkDesk, shows, checkDesks, deskWords, shellPart, partShows, deskMemoryKey, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor } from "./desk.ts";
 export type { DeskDoc, DeskWrites, DeskTime, OnDesks, ShellPart, DeskLevel, DeskMemory } from "./desk.ts";
@@ -86,7 +88,7 @@ export type { GroundCandidate, GroundSet } from "./grounds.ts";
 export { keepStamp, stampFor, stampOf } from "./postcard-stamps.ts";
 export { POSTCARD_SET_SCHEMA, postcardSetsOn, setPack } from "./postcard-sets.ts";
 export type { PostcardSet } from "./postcard-sets.ts";
-export { CAPTION_MAX, clipAsSystem, goesInOrigin, ORIGIN_NEVER, DEFAULT_MESSAGE, FROM_MAX, MESSAGE_EXPIRED, MESSAGE_MAX, NAME_MAX, POSTCARD_FILE_SUFFIX, POSTCARD_LINK_KEY, POSTCARD_MAX, POSTCARD_SCHEMA, POSTCARD_SITE, STAMP_SIDE, MIX_LINES, STILL_INSTRUMENTS, checkMessage, mixFrom, checkPostcard, clipThroughSeat, envelope, fixDate, forShop, goesWith, isPostcard, looksLikePostcard, makeMessage, packsNeeded, postcardBlocker, postcardFile, postcardHere, postcardId, postcardLink, postcardText, readPostcard, shopRefusal, withMessage } from "./postcard.ts";
+export { CAPTION_MAX, clipAsSystem, goesInOrigin, ORIGIN_NEVER, DEFAULT_MESSAGE, FROM_MAX, MESSAGE_EXPIRED, MESSAGE_MAX, NAME_MAX, POSTCARD_FILE_SUFFIX, POSTCARD_LINK_KEY, POSTCARD_MAX, POSTCARD_SCHEMA, POSTCARD_SITE, STAMP_SIDE, MIX_LINES, STILL_INSTRUMENTS, checkMessage, mixFrom, checkPostcard, clipThroughSeat, envelope, fixDate, forShop, frontView, goesWith, isPostcard, looksLikePostcard, makeMessage, packsNeeded, postcardBlocker, postcardFile, postcardHere, postcardId, postcardLink, postcardText, readPostcard, shopRefusal, withMessage } from "./postcard.ts";
 export type { MixEntry, PostcardReference, PostcardView, PackNamed, PackNeeded, PackState, Postcard, PostcardLink, PostcardMessage, PostcardOrigin, PostcardRead, PostcardWorld, SeatSees } from "./postcard.ts";
 export { PLAYBOOK_SCHEMA, addChapter, addPage, addPreset, addSection, destOf, emptyPlaybook, findPage, findPreset, fire, isUp, movePreset, movePresetToPage, nextId, pages, playbookFrom, presetWords, presetsInView, reveals, revealsOf, removePart, removePreset, rename, sayOf, showOf, updatePreset, wordsOnly } from "./playbook.ts";
 export type { Chapter, Page, Playbook, Preset, Section, Step } from "./playbook.ts";
@@ -135,6 +137,8 @@ export { flightLines, LOG_RANK, shipLog, writerWords } from "./constructs.ts";
 export type { ConstructTemplate, Created, KeptChange, ShipLogEntry, RecordRead } from "./constructs.ts";
 export { navShipOf, partyLander, voyageStart, voyageLogEntries, voyageFuelWrites, tanksWords, systemOfPlace, withPartyChoice, partyShipNow, PARTY_CHOICE } from "./party.ts";
 export type { PartyShip, FlightEntryAsk } from "./party.ts";
+export { legsOf, flightOf, flightNow, nextStopLeg, spanFromNow, stageWords, cancelWords, cancelWrites, pieceAt, fuelDue, writtenOf, placeAt } from "./flight.ts";
+export type { Flight, FlightLeg, FlightWritten, FlightEnd, FlightNow, Stage, Risk } from "./flight.ts";
 export { arrivalOffer, arrivalReveal } from "./arrival.ts";
 export type { ArrivalOffer } from "./arrival.ts";
 export type { CodeReading, CodesRead, MappedWorldRow, SectorMap, SectorFormat, SectorImportAsk, ImportedWorldRow, SectorImported, SectorExported, ProfileRolled, RolledStep } from "./sector.ts";
@@ -183,6 +187,8 @@ export type { FileKind, Sniffed, ExplorersListing, ExplorersFetched } from "./op
 // Add here (V3 gap 2): what this orbit would make, from formation runs, or anything, marked impossible.
 export { formsHere, anythingClip, clipAt, freeOrbit, moonRecipes, GIANT_MASS_EARTH, worldKinds } from "./add-here.ts";
 export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
+export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
+export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";

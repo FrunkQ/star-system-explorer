@@ -34,3 +34,15 @@ track's status file); keep the order rule below.
 | 10 | Background: the rest of the run-through, 922 tier 3 then 619 tier 4 papers (CR3 batches from batch 10), plus presentation-only sources such as Hovenier 1974 and Max and Becker 1995 | Every reference double-checked | citations (CR), in the last days before each reset |
 
 Counts are from `handover/citations/papers/` on 29 Nov 2026.
+
+Added 1 Dec 2026 (thread "Design dirty ice and coloured frosts"): the dirty ice design
+(`design/SSE4-dirty-ice-and-coloured-frosts-design.md`, package PQ10) used six searches, abstracts only. What is
+left is the optical and yield tables behind its section 6 rows (frost ices, irradiated salts, dark infall, dark
+carbon, radiation yields). They are work in transit under rule 1 for whichever of PQ10a to PQ10c is building, free
+routes first, and sit with item 9 until then.
+
+Added 1 Dec 2026 (thread "Design plasma radiation onto moons"): the plasma proposal
+(`design/SSE4-magnetospheric-plasma-design.md`, packages PL0 to PL3) used three searches and two full texts
+(Bagenal and Delamere 2011; Cooper and others 2001 to its Table II). What is left for PL0 and PL2: the tables of
+the Saturn papers (Paranicas 2008, 2011, 2014; Cooper 2010; Sergis 2010), a charge exchange cross-section, and a
+paper for Earth's ring current energy. Work in transit under rule 1, free routes first.
