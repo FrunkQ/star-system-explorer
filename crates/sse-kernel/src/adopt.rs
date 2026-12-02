@@ -1187,6 +1187,17 @@ fn bodies_from_facts(
             r_process_rel: 1.0,
             age_gyr: spec.age_myr / 1000.0,
             magma_end_myr: 0.0,
+            // Formation's hand-off when the world came through it (HF7.0b);
+            // else the thermal history works it out (HF7.1).
+            mantle_water_kg: r
+                .get("interior.mantle_water")
+                .and_then(as_f64)
+                .filter(|x| *x >= 0.0),
+            // Formation's largest merger (HF7.2), when the world came through it.
+            giant_impact_share: r
+                .get("early.giant_impact_share")
+                .and_then(as_f64)
+                .filter(|x| *x >= 0.0),
             climate: sse_surface::Climate::Fixed {
                 t_surface_k,
                 then: anchor.clone(),
@@ -1222,7 +1233,11 @@ fn bodies_from_facts(
                         "authored".to_string()
                     }
                 }),
-            core_light_fraction: None,
+            // Measured light elements in the core, where the catalogue has them (HF7.2).
+            core_light_fraction: r
+                .get("interior.core_light_fraction")
+                .and_then(as_f64)
+                .filter(|x| (0.0..1.0).contains(x)),
             makeup: {
                 let share = |k: &str| r.get(k).and_then(as_f64).filter(|x| *x >= 0.0);
                 let keys = [

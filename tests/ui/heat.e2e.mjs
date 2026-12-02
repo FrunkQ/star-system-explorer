@@ -108,10 +108,12 @@ try {
     assert.ok((await heat.locator("[data-heat-when]").innerText()).startsWith("Now"));
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading heat never changes the state hash");
 
-    // The Moon, under a lid: the known fault is said where it applies.
+    // The Moon, under a lid: its mantle melts now (HF4b.2), so the "held at a melting limit" fault is not said;
+    // the caveats that still apply are.
     const moon = await openHeat(gm, "Moon");
     await moon.locator("[data-heat-caveats] summary").click();
-    assert.equal(await moon.locator('[data-heat-caveat="lid-hot"]').count(), 1);
+    assert.equal(await moon.locator('[data-heat-caveat="lid-hot"]').count(), 0);
+    assert.equal(await moon.locator('[data-heat-caveat="readers-made"]').count(), 1);
     // A moon's sunlight is its planet's distance from the Sun (HV2c): about Earth's per square metre, on a smaller world.
     const moonWhy = await moon.locator("[data-heat-sun-why]").innerText();
     const moonSun = watts(moonWhy);
