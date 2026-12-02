@@ -2142,3 +2142,59 @@ fn hot_spot_mirror_matches_its_block() {
     }
     assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
 }
+
+/// PL1: the plasma ledger's compiled sums are their blocks' sums, and the
+/// cited rows hold their anchors (Io's 370 eV gives 0.42 and 0.65 days;
+/// Enceladus's 60 eV gives 0.27 and 58 days) and stay flat outside them.
+#[test]
+fn plasma_mirrors_match_their_blocks() {
+    use crate::plasma as pl;
+    let ev = sse_core::sheet::E;
+    // Io: Jupiter's spin and mass, Io's orbit, a 22 u ion.
+    let (p, a, gm, mi) = (
+        35730.0,
+        4.218e8,
+        1.266_865_34e17,
+        22.0 * sse_core::sheet::M_U,
+    );
+    let got = run("sse.plasma.pickup", &[p, a, gm, mi]);
+    let v = pl::pickup_speed(p, a, gm);
+    assert!((got[0] / v - 1.0).abs() <= 1e-12, "{got:?} {v}");
+    assert!((got[1] / pl::pickup_energy(mi, v) - 1.0).abs() <= 1e-12);
+    // Absolute: Delamere et al. 2007 give 57 km/s at Io.
+    assert!((55e3..=59e3).contains(&v), "{v}");
+    for e_ev in [10.0, 60.0, 150.0, 370.0, 2000.0] {
+        let e = e_ev * ev;
+        let s = run("sse.plasma.ionised_share", &[e])[0];
+        let want = pl::ionised_share(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::SHARE_LOW,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::SHARE_HIGH,
+        );
+        assert!((s - want).abs() <= 1e-12, "{e_ev} eV: {s} {want}");
+        let t = run("sse.plasma.gas_lifetime", &[e])[0];
+        let want = pl::gas_lifetime(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::LIFETIME_LOW_S,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::LIFETIME_HIGH_S,
+        );
+        assert!((t / want - 1.0).abs() <= 1e-12, "{e_ev} eV: {t} {want}");
+    }
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[10.0 * ev])[0],
+        pl::SHARE_LOW
+    );
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[2000.0 * ev])[0],
+        pl::SHARE_HIGH
+    );
+    let d = run("sse.plasma.disc", &[500.0, 7.4e4]);
+    let (m, e) = pl::disc(500.0, pl::TRANSPORT_S, 7.4e4);
+    assert!((d[0] / m - 1.0).abs() <= 1e-12 && (d[1] / e - 1.0).abs() <= 1e-12);
+    // Absolute: 500 kg/s for forty days is 1.73 million tonnes.
+    assert!((m - 1.728e9).abs() < 1e6, "{m}");
+}

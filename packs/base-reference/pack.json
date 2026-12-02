@@ -1752,6 +1752,20 @@
        "src": "mcdonough2003",
        "check": "unverified"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 7.26e-08,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.72e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -1794,6 +1808,20 @@
       "src": "lodders2003",
       "check": "unverified",
       "note": "no 50% condensation temperature: stays in the gas"
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 5.64e-08,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.68e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -1867,6 +1895,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 0.000197,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 0.000207,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2079,6 +2121,22 @@
        "check": "unverified",
        "note": "primitive mantle (pyrolite)"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 5.63e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance",
+       "note": "ground state C(3P)"
+      },
+      "rate_1au_active": {
+       "v": 1.26e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance",
+       "note": "ground state C(3P)"
+      }
      }
     },
     {
@@ -2157,6 +2215,20 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.31e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 5.9e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2212,6 +2284,22 @@
       "src": "palme-oneill2014",
       "check": "unverified",
       "note": "CI chondrite by mass; from Palme and O'Neill 2014 (pyrolite 0.3.9 CH_PalmeONeill2014.csv, one copy); neither copy of McDonough and Sun 1995 carries it"
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.44e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance",
+       "note": "ground state O(3P)"
+      },
+      "rate_1au_active": {
+       "v": 6.59e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance",
+       "note": "ground state O(3P)"
+      }
      }
     },
     {
@@ -2334,6 +2422,20 @@
        "note": "50% condensed from a gas of solar make-up at 1e-4 bar (Table 8)"
       },
       "note": "condenses only below any disc's temperature"
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 1.84e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 5.87e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2405,6 +2507,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 7.26e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 7.91e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2479,6 +2595,20 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 6.49e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.17e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2549,6 +2679,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 0.0012,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 0.0013,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2628,6 +2772,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.29e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 4.81e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2785,6 +2943,22 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 1.37e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance",
+       "note": "ground state S(3P)"
+      },
+      "rate_1au_active": {
+       "v": 3e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance",
+       "note": "ground state S(3P)"
+      }
      }
     },
     {
@@ -2912,6 +3086,20 @@
        "at_pa": 10.0,
        "note": "50% condensed from a gas of solar make-up at 1e-4 bar (Table 8)"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 3.42e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 7.74e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2982,6 +3170,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.7e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 2.79e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -3054,6 +3256,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 0.000305,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 0.000325,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -3431,6 +3647,20 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 5.76e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.17e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -3508,6 +3738,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 8.2e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.95e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -12340,8 +12584,7 @@
       "lifetime_1au": {
        "v": 83000.0,
        "unit": "s",
-       "src": "huebner1992",
-       "check": "unverified",
+       "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (mostly H2O to H + OH); about a day. The active Sun's is about half"
       }
@@ -12588,8 +12831,7 @@
       "lifetime_1au": {
        "v": 500000.0,
        "unit": "s",
-       "src": "huebner1992",
-       "check": "unverified",
+       "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (mostly CO2 to CO + O)"
       }
@@ -14446,8 +14688,7 @@
       "lifetime_1au": {
        "v": 1300000.0,
        "unit": "s",
-       "src": "huebner1992",
-       "check": "unverified",
+       "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (dissociation and ionisation to CO+)"
       }
@@ -20723,6 +20964,12 @@
      "text": "Huebner, W. F., Keady, J. J. and Lyon, S. P. 1992, Astrophysics and Space Science 195, 1: solar photo rates for planetary atmospheres and atmospheric pollutants (quiet- and active-Sun rate coefficients at 1 au for every photodissociation and photoionisation branch)",
      "status": "unverified",
      "doi": "10.1007/BF00644558"
+    },
+    {
+     "id": "huebner2015",
+     "text": "Huebner, W. F. and Mukherjee, J. 2015, Planetary and Space Science 106, 11: photoionization and photodissociation rates in solar and blackbody radiation fields (quiet- and active-Sun rate coefficients at 1 au, Tables 1 to 10; read in the accepted manuscript)",
+     "status": "verified",
+     "doi": "10.1016/j.pss.2014.11.022"
     },
     {
      "id": "hui2017",

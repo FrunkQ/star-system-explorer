@@ -1,17 +1,37 @@
-// The sky's stars behind True (VP2): fluxes against the solar-constant exposure, and the long exposure's gain.
+// The sky's stars behind True (VP2, Y5c): light from the kernel's band magnitudes against the Sun's from 1 au, one
+// conversion that every view draws, the eye's fade as each step arrives, and the long exposure's gain.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { longGain, starsBehind, starTint } from "../src/stars-behind.ts";
-import { constant } from "../../ui-contract/src/index.ts";
+import { adaptingWeights, longGain, seenLights, skyLight, starsBehind, starTint } from "../src/stars-behind.ts";
+import { starsOverSite } from "../src/night-sky.ts";
+import { holeSky, galactic, skyFrame } from "../src/hole-sky.ts";
+import { constant, EYE_FADE_MS, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
 
 const square = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [[number, number, number], [number, number, number], [number, number, number]] };
 
-test("a sun 1 au away has a share of one; at 1 pc, (au/pc)²", () => {
-  const au = constant("au") / constant("pc");
-  const { share } = starsBehind([{ dir: [0, 0, 1], luminosity_lsun: 1, distance_pc: au, teff_k: 5800 }, { dir: [1, 0, 0], luminosity_lsun: 1, distance_pc: 1, teff_k: 5800 }], square);
-  const mean = (i: number) => (share[i]! + share[i + 1]! + share[i + 2]!) / 3;
-  assert.ok(Math.abs(mean(0) - 1) < 1e-6);
-  assert.ok(Math.abs(mean(3) / (au * au) - 1) < 1e-6);
+/** A kept sky of invented stars (no generated star is named): `mags` V magnitudes, all B − V 0.65. */
+function kept(mags: number[], steps = [{ limit_mag: 6.5, n: mags.length, at_ms: 0 }], frame: KeptSky["frame"] = null): KeptSky {
+  const n = mags.length;
+  const points = readPoints({
+    n,
+    address: mags.map((_, i) => `test:${i}`),
+    dir: mags.flatMap((_, i) => [Math.cos(i), Math.sin(i), 0]),
+    distance_pc: mags.map(() => 10),
+    light_time_yr: mags.map(() => 32.6),
+    teff_k: mags.map(() => 5800),
+    luminosity_lsun: mags.map(() => 1),
+    double: mags.map(() => false),
+    pinned: mags.map(() => false),
+    mag: { V: mags, B: mags.map((m) => m + 0.65) },
+  });
+  return { key: "k", observer: "s", from: "system", xyz_pc: null, frame, points, sun_mag: { V: -26.76, B: -26.11 }, steps, limit_mag: 6.5, truncated: false, done: true, bytes: 0, read_ms: [] };
+}
+const mean = (s: Float32Array | number[], i: number) => (s[i]! + s[i + 1]! + s[i + 2]!) / 3;
+
+test("a star's light is 10^(−0.4 (V − V_sun)): five magnitudes is a hundred times", () => {
+  const { share } = skyLight(kept([0, 5]));
+  assert.ok(Math.abs(mean(share, 0) / 10 ** (-0.4 * 26.76) - 1) < 1e-4, `${mean(share, 0)}`);
+  assert.ok(Math.abs(mean(share, 0) / mean(share, 3) - 100) < 1e-2);
 });
 
 test("a star's tint keeps its light: the channels average to one", () => {
@@ -21,11 +41,93 @@ test("a star's tint keeps its light: the channels average to one", () => {
   }
 });
 
+test("one star is equally bright in the system's True, the globe's frame, Land and behind a black hole", () => {
+  const sky = kept([2.5]);
+  const sys = starsBehind(sky, square).share;
+  const lit = seenLights(sky)[0]!.share;
+  // Land under the Sun from 1 au: its light passes through unchanged.
+  const [site] = starsOverSite({ stars: seenLights(sky), frame: square, tilt_deg: 10, orbit_phase_deg: 0, sun_hour_deg: 0, lat_deg: 0, host_lsun: 1, orbit_m: constant("au") });
+  for (let c = 0; c < 3; c++) {
+    assert.equal(sys[c], lit[c]);
+    assert.ok(Math.abs(site!.light[c] - lit[c]) <= 1e-6 * lit[c]);
+  }
+  // Behind a black hole: radiance over the patch times its texel's solid angle gives back π times the same light.
+  const toward = galactic(0, 0);
+  const fr = skyFrame(toward);
+  const d = seenLights(sky)[0]!.dir;
+  const tilt = (d[0] * fr.right[0] + d[1] * fr.right[1] + d[2] * fr.right[2]) / -(d[0] * fr.back[0] + d[1] * fr.back[1] + d[2] * fr.back[2]);
+  const { sky: hs } = holeSky("t", d, seenLights(sky), [], { size: 64, half: 0.1 + Math.abs(tilt), wholeW: 8 });
+  const texel = (2 * (0.1 + Math.abs(tilt))) / 64;
+  let sum = 0;
+  for (let i = 0; i < hs.patch.data.length; i += 4) sum += hs.patch.data[i]! + hs.patch.data[i + 1]! + hs.patch.data[i + 2]!;
+  assert.ok(Math.abs((sum * texel * texel) / (Math.PI * (lit[0] + lit[1] + lit[2])) - 1) < 0.02);
+});
+
 test("directions are turned from galactic into the system's frame", () => {
   const turned = { to_galactic: [[0, 1, 0], [-1, 0, 0], [0, 0, 1]] as typeof square.to_galactic };
-  const { dirs } = starsBehind([{ dir: [0, 1, 0], luminosity_lsun: 1, distance_pc: 1, teff_k: 5800 }], turned);
-  // The system frame is the transpose: galactic +y is this frame's -x.
+  const sky = kept([3]);
+  sky.points.dir.set([0, 1, 0]);
+  const { dirs } = starsBehind(sky, turned);
+  // The system frame is the transpose: galactic +y is this frame's −x.
   assert.deepEqual([...dirs].map((x) => Math.round(x) + 0), [-1, 0, 0]);
+});
+
+test("each step fades up as the eye adapts, brightest first; a place already kept shows at once", () => {
+  const sky = kept([1, 2, 5, 6], [
+    { limit_mag: 4, n: 2, at_ms: 1000 },
+    { limit_mag: 6.5, n: 4, at_ms: 3000 },
+  ]);
+  const mid = adaptingWeights(sky, 3000 + EYE_FADE_MS / 2);
+  assert.equal(mid.settled, false);
+  assert.deepEqual([...mid.weight!].map((w) => Math.round(w * 100) / 100), [1, 1, 0.5, 0.5]);
+  const start = adaptingWeights(sky, 1000);
+  assert.deepEqual([...start.weight!], [0, 0, 0, 0]);
+  assert.equal(adaptingWeights(sky, 3000 + EYE_FADE_MS).settled, true);
+  // Opened after both steps were kept: no fade.
+  assert.equal(adaptingWeights(sky, 3100, 3050).settled, true);
+});
+
+test("the store reads each place once, brightest step first, for every view that asks", async () => {
+  const asks: Record<string, unknown>[] = [];
+  const reader: SkyReader = {
+    universe: { id: "u", seed: "s" },
+    async skyFromHere(ask) {
+      asks.push(ask);
+      const lim = Number(ask.limit_mag);
+      const mags = [1, 3, 5, 6].filter((m) => m <= lim);
+      const k = kept(mags);
+      return { ok: true, sky: { points: { n: mags.length, address: [...k.points.address], dir: [...k.points.dir], distance_pc: mags.map(() => 1), light_time_yr: mags.map(() => 1), teff_k: mags.map(() => 5800), luminosity_lsun: mags.map(() => 1), double: mags.map(() => false), pinned: mags.map(() => false), mag: { V: mags, B: mags } }, sun_mag: { V: -26.76 }, limit_mag: lim } };
+    },
+  };
+  const store = new SkyStore();
+  const heard: number[] = [];
+  const [a, b] = await Promise.all([store.until(reader, "sys", 6.5), store.until(reader, "sys", 5)]);
+  store.read(reader, "sys", (k) => heard.push(k.points.n));
+  assert.equal(a, b);
+  assert.deepEqual(asks.map((x) => x.limit_mag), [4, 6.5], "two reads in all, the brightest first");
+  assert.ok(asks.every((x) => x.galaxies === false && x.points === true));
+  assert.deepEqual(heard, [4], "a kept place is heard at once, whole");
+  assert.deepEqual(a.steps.map((s) => s.n), [2, 4]);
+});
+
+test("systems with no place in the galaxy share one read of the Sun's sky", async () => {
+  const asks: Record<string, unknown>[] = [];
+  const reader: SkyReader = {
+    universe: { id: "u", seed: "s" },
+    async skyFromHere(ask) {
+      asks.push(ask);
+      if (ask.observer) return { ok: false, code: "bad_address", message: "no place in the galaxy" };
+      const lim = Number(ask.limit_mag);
+      const mags = [1, 5].filter((m) => m <= lim);
+      return { ok: true, sky: { points: { n: mags.length, address: mags.map(String), dir: mags.flatMap(() => [1, 0, 0]), distance_pc: mags, light_time_yr: mags, teff_k: mags, luminosity_lsun: mags, double: mags.map(() => false), pinned: mags.map(() => false), mag: { V: mags } }, sun_mag: { V: -26.76 }, limit_mag: lim } };
+    },
+  };
+  const store = new SkyStore();
+  const a = await store.until(reader, "one", 6.5);
+  const b = await store.until(reader, "two", 6.5);
+  assert.equal(a.from, "sun");
+  assert.equal(b.points, a.points, "the same stars, kept once");
+  assert.deepEqual(asks.filter((x) => !x.observer).map((x) => x.limit_mag), [4, 6.5], "the Sun's sky read once, brightest step first");
 });
 
 test("the long exposure fills the nth brightest star's pixel to white, and never dims", () => {

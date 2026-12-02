@@ -176,10 +176,16 @@ export interface GpuStars {
   dirs: Float32Array;
   share: Float32Array;
   gain?: number;
+  /**
+   * Each star's weight while the eye adapts (Y5c, stars-behind.ts `adaptingWeights`), 0 to 1 a star; absent, all 1.
+   * `version` changes with it, so the colours are rewritten only when a weight has moved.
+   */
+  weight?: Float32Array;
+  version?: string;
 }
 
-/** The brightest a star's pixel may be at a long exposure, as a share of white. */
-export const LONG_CLIP = 4;
+import { LONG_CLIP } from "./stars-behind.ts";
+export { LONG_CLIP };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -745,7 +751,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
         const pixel = o.fovY / Math.max(1, o.height) / Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1));
         const k = (Math.PI / (pixel * pixel)) * (o.stars.gain ?? 1);
-        const sig = `${o.stars.key}|${k}`;
+        const sig = `${o.stars.key}|${k}|${o.stars.version ?? ""}`;
         if (sig !== starSig) {
           if (!starSig.startsWith(`${o.stars.key}|`)) {
             // Far out along each direction, inside the camera's far plane: behind every body, never in front.
@@ -757,7 +763,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           // A long exposure clips each star at a few times white, as a photograph's sensor fills: lifted, the nearest
           // bright stars would otherwise outshine the system's own star and glare over it.
           const cap = (o.stars.gain ?? 1) > 1 ? LONG_CLIP : Infinity;
-          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, o.stars.share[i]! * k);
+          const wt = o.stars.weight;
+          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, o.stars.share[i]! * k) * (wt ? (wt[(i / 3) | 0] ?? 1) : 1);
           starGeom.setAttribute("color", new Float32BufferAttribute(col, 3));
           starSig = sig;
         }

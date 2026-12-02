@@ -2588,6 +2588,20 @@
         "range": null
       },
       {
+        "description": "G times a body's mass",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.gravitational_parameter",
+        "range": null
+      },
+      {
         "description": "Hill sphere radius at periapsis",
         "dim": [
           1,
@@ -9102,6 +9116,118 @@
         ]
       },
       {
+        "description": "speed of the spinning field's plasma at its source orbit",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.corotation_speed",
+        "range": null
+      },
+      {
+        "description": "mass of plasma held in a magnetosphere's spinning disc",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.disc_mass",
+        "range": null
+      },
+      {
+        "description": "how long a moon's neutral gas lasts in orbit before it is lost",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.gas_lifetime",
+        "range": null
+      },
+      {
+        "description": "mean mass of one ion of a moon's gas once broken up and ionised",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ion_mass",
+        "range": null
+      },
+      {
+        "description": "share of a moon's gas that becomes plasma rather than leaving as fast neutral atoms",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ionised_share",
+        "range": null
+      },
+      {
+        "description": "energy one new ion gains when the spinning field sweeps it up",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.pickup_energy",
+        "range": null
+      },
+      {
+        "description": "speed of a new ion against the gas it came from, once the spinning field sweeps it up",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.pickup_speed",
+        "range": null
+      },
+      {
+        "description": "energy of rotation of a magnetosphere's plasma disc",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.rotation_energy",
+        "range": null
+      },
+      {
         "description": "ice grains a world's plumes throw off faster than escape each second, feeding a ring",
         "dim": [
           0,
@@ -11362,6 +11488,20 @@
         "range": null
       },
       {
+        "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_mass_reach",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -11936,6 +12076,20 @@
         "range": null
       },
       {
+        "description": "how many times a length must halve to go from a band's width to one pixel of the picture",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.doublings",
+        "range": null
+      },
+      {
         "description": "how fast rising heat mixes the air up and down (m²/s)",
         "dim": [
           2,
@@ -11961,6 +12115,20 @@
           0
         ],
         "id": "weather.eddy_power",
+        "range": null
+      },
+      {
+        "description": "share of a band's area that one size of eddy covers",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_share",
         "range": null
       },
       {
@@ -12020,6 +12188,20 @@
         "range": null
       },
       {
+        "description": "how much the jets in reach let an eddy's cloud through: 1 none held, 0 a fully held jet",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.jet_taper",
+        "range": null
+      },
+      {
         "description": "pressure at the base of a giant's weather layer, where its eddies are fed (Pa)",
         "dim": [
           -1,
@@ -12031,6 +12213,20 @@
           0
         ],
         "id": "weather.layer_pressure",
+        "range": null
+      },
+      {
+        "description": "how fast a giant's eddies spread cloud north and south (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.meridional_mixing",
         "range": null
       },
       {
@@ -12076,6 +12272,20 @@
         "range": null
       },
       {
+        "description": "how strongly a band's wind changes across it, the size of its own vorticity (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.shear",
+        "range": null
+      },
+      {
         "description": "the sine of a latitude",
         "dim": [
           0,
@@ -12087,6 +12297,34 @@
           0
         ],
         "id": "weather.sine_latitude",
+        "range": null
+      },
+      {
+        "description": "the age beyond which a giant's cloud is stirred finer than its picture shows (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.stir_horizon",
+        "range": null
+      },
+      {
+        "description": "how fast a giant's eddies stretch its cloud, as a rate (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.strain_rate",
         "range": null
       },
       {

@@ -52,6 +52,8 @@ export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./clock.ts";
 export * from "./settle.ts";
+export * from "./sky-store.ts";
+export * from "./picture-memory.ts";
 export * from "./part-controls.ts";
 export { DESK_SCHEMA, DESK_WRITES, DESK_TIMES, SHIPPED_DESKS, SHELL_PARTS, DESK_LEVELS, DESK_MEMORY, isDesk, deskDoc, deskKeeps, deskTries, deskChanges, checkDesk, shows, checkDesks, deskWords, shellPart, partShows, deskMemoryKey, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor } from "./desk.ts";
 export type { DeskDoc, DeskWrites, DeskTime, OnDesks, ShellPart, DeskLevel, DeskMemory } from "./desk.ts";
@@ -185,6 +187,8 @@ export type { FileKind, Sniffed, ExplorersListing, ExplorersFetched } from "./op
 // Add here (V3 gap 2): what this orbit would make, from formation runs, or anything, marked impossible.
 export { formsHere, anythingClip, clipAt, freeOrbit, moonRecipes, GIANT_MASS_EARTH, worldKinds } from "./add-here.ts";
 export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
+export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
+export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";
