@@ -45,6 +45,10 @@ async function walk(browser, vp) {
   const page = await (await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : { viewport: { width: 1440, height: 900 } })).newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // DEBUG (PR 927, removed before merge): what the page says while the globe step runs on CI.
+  const t0 = Date.now();
+  page.on("console", (m) => console.log(`[${vp} ${Date.now() - t0} ms] console.${m.type()}: ${m.text().slice(0, 400)}`));
+  page.on("pageerror", (e) => console.log(`[${vp} ${Date.now() - t0} ms] pageerror: ${e.message.slice(0, 400)}`));
   // Presses: trusted pointer presses, and a choice made from a list (a select's change).
   await page.addInitScript(() => {
     window.__presses = 0;
@@ -60,6 +64,7 @@ async function walk(browser, vp) {
   };
   const counted = [];
   async function step(name, fn) {
+    console.log(`[${vp} ${Date.now() - t0} ms] step: ${name}`);
     const before = await presses();
     await fn();
     const n = (await presses()) - before;
