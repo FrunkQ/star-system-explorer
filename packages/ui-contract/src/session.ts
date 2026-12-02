@@ -552,6 +552,15 @@ export const REPLAY = Symbol("sse.session.replay");
 export const GRANT_VIEWS = Symbol("sse.session.grant-views");
 export type AppliedListener = (intent: Intent, result: Extract<IntentResult, { status: "applied" }>) => void;
 
+/** A world's level-0 ground as the kernel answers it (`surfaceTiles`). */
+export type SurfaceAnswer = { ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string };
+/**
+ * How many worlds' level-0 ground the session keeps (WP1): enough for the panel, Sizes and Land to find the worlds the
+ * system view read last. About 14 MB a world as plain arrays, so about 110 MB at most: a starting figure until WP0
+ * measures it and WP2 sets a byte budget by device.
+ */
+export const GROUND_KEEP = 8;
+
 export class Session implements ViewSession {
   readonly #client: KernelClient;
   /** A second kernel with no universe open, for trials: loading a candidate stack there chronicles nothing. */
@@ -569,6 +578,14 @@ export class Session implements ViewSession {
   #stackHash = "";
   /** Requests run one after another, so a trial's temporary stack is never seen by another call. */
   #queue: Promise<unknown> = Promise.resolve();
+  /**
+   * World pictures, step one (WP1, world-pictures design): each world's level-0 ground as the kernel last answered it,
+   * keyed by branch, system and world and filed under the state it was read from (the kernel's state hash and the pack
+   * stack's), so the system view, the panel globe, Sizes and Land share one read of a world instead of each asking
+   * again. Concurrent asks share the read in flight. A changed universe (any edit, a new date, a new stack) gives a
+   * new hash, so an old answer is never handed out. The most recently asked GROUND_KEEP worlds are kept.
+   */
+  readonly #ground = new Map<string, { state: string; answer: Promise<SurfaceAnswer> }>();
   readonly seat: Readonly<Seat>;
   readonly universe: Readonly<{ id: string; seed: string; root: string }>;
 
@@ -880,8 +897,34 @@ export class Session implements ViewSession {
     return this.seat.authority === "gm" || (this.#landing !== null && this.#landing.system === system && this.#landing.body === body);
   }
 
-  async surfaceTiles(system: string, body: string, branch?: string): Promise<{ ok: true; tiles: SurfaceTile[]; refused: Json[]; regime?: string; record?: Json; kind?: string } | { ok: false; code: string; message: string }> {
+  async surfaceTiles(system: string, body: string, branch?: string): Promise<SurfaceAnswer> {
     if (branch !== undefined ? this.seat.authority !== "gm" : !this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
+    const state = `${this.#stackHash}|${branch !== undefined ? await this.branchStateHash(branch) : await this.stateHash()}`;
+    const key = `${branch ?? ""}|${system}|${body}`;
+    const hit = this.#ground.get(key);
+    if (hit && hit.state === state) {
+      // Most recently asked last, so the oldest asked goes first.
+      this.#ground.delete(key);
+      this.#ground.set(key, hit);
+      return hit.answer;
+    }
+    const answer = this.#readGround(system, body, branch);
+    this.#ground.delete(key);
+    this.#ground.set(key, { state, answer });
+    while (this.#ground.size > GROUND_KEEP) this.#ground.delete(this.#ground.keys().next().value!);
+    // A refusal is not kept: the next ask tries again.
+    void answer.then((r) => {
+      if (!r.ok && this.#ground.get(key)?.answer === answer) this.#ground.delete(key);
+    });
+    return answer;
+  }
+
+  /** How many worlds' level-0 ground the session holds now (tests and the performance readout). */
+  get groundKept(): number {
+    return this.#ground.size;
+  }
+
+  async #readGround(system: string, body: string, branch?: string): Promise<SurfaceAnswer> {
     const tiles = [0, 1, 2, 3, 4, 5].map((face) => ({ body, face, level: 0, x: 0, y: 0 }));
     const r = await this.#call({ op: "resolved_system", system, tiles, ...(branch !== undefined ? { branch } : {}) });
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
