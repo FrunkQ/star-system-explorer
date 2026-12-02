@@ -454,6 +454,11 @@ export class WarmCache {
     return this.#kept.has(key);
   }
 
+  /** Give up one kept picture (its subject left the view's world, PQ0). */
+  forget(key: string): void {
+    this.#kept.delete(key);
+  }
+
   /** Mark a kept picture as on screen (no longer warm) or back to warm. */
   onScreen(key: string, yes: boolean): void {
     const p = this.#kept.get(key);

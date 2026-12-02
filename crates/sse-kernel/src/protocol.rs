@@ -1246,6 +1246,12 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         branch: Option<String>,
+        /// PQ0: answer with the tiles (and refusals) alone: no facts,
+        /// evidence or surface records, and only the asked worlds' envelopes
+        /// built. The tiles are the same as in the full answer.
+        #[serde(default)]
+        #[ts(optional)]
+        tiles_only: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
