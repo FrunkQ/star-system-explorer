@@ -220,13 +220,14 @@ fn lying_snow_comes_and_goes_with_the_seasons() {
     let late_summer = water::snow_on_ground(&y, 0.6);
     assert!(late_winter > 0.05, "late winter: {late_winter} m");
     assert!(late_summer < 1.0e-6, "late summer: {late_summer} m");
-    // Snow that hides the ground: Niu and Yang's half-cover depth.
+    // Snow that hides the ground: past Niu and Yang's half-cover depth with
+    // their constants (block sse.surface.snow_cover_fraction), 0.034 m.
     let depth = water::lying_depth_m(
         r.snow_settled_share,
         late_winter * r.liquid_kg_m3,
         r.liquid_kg_m3,
     );
-    assert!(depth > r.cover_depth_m, "{depth} m deep");
+    assert!(depth > 0.034, "{depth} m deep");
     let warm = water::snow_year(&r, &vec![290.0; ns], &precip);
     assert!(water::snow_on_ground(&warm, 0.99) < 1.0e-9);
     let cold = water::snow_year(&r, &vec![240.0; ns], &precip);
