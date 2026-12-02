@@ -589,6 +589,9 @@
       const c = untrack(() => ctx.workspace.clock);
       const time = untrack(() => ctx.workspace.time);
       if (!a?.clouds?.decks || !c || !time) return;
+      // Until the clock first runs, the face read at the open is the kernel's picture: no second read of the same
+      // date (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture).
+      if (c.rate === 0 && !keys.size) return;
       const T = clockAt(c, performance.now());
       const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
       const at = step ? Math.floor(T / step) * step : T;
