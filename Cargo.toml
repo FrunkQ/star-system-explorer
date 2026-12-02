@@ -43,13 +43,14 @@ opt-level = 3
 lto = true
 codegen-units = 1
 
-# The browser kernel (scripts/build-wasm.sh, build-harness.sh): optimised for size, because Cloudflare serves no
-# single file over 25 MiB and at opt-level 3 the kernel reached 28.8 MiB (no deploy from 27 Nov to 1 Dec). Same
-# IEEE arithmetic, no fast-math, so every golden is unchanged; measured on the Node harness: 20.5 MB, about 7%
-# slower than opt-level 3 (26.8 MB). Native builds keep opt-level 3.
+# The browser kernel (scripts/build-wasm.sh, build-harness.sh), with wasm-bindgen's --remove-name-section: Cloudflare
+# serves no single file over 25 MiB, and at opt-level 3 the kernel reached 28.8 MiB (no deploy from 27 Nov to 1 Dec).
+# opt-level 2 is 25.6 MB (24.4 MiB) and as fast as 3 on the Node harness and the Land on a world walk; "s" is 20.5 MB
+# but about 10% slower, which took Mars's landmark survey past the walk test's 30 s wait. Same IEEE arithmetic, no
+# fast-math, so every golden is unchanged. The headroom is thin: the kernel needs shrinking (wasm-opt, or less code).
 [profile.wasm-release]
 inherits = "release"
-opt-level = "s"
+opt-level = 2
 
 # The formation suite's population tests run 10,000 systems; optimise it in
 # test builds too (same IEEE arithmetic, no fast-math, so results are unchanged).
