@@ -47,3 +47,25 @@ rows are the WP owner's (`status/world-pictures.md`); this package adds row WP7.
   speed track (WP5) so it lands once.
 - The Body screen's own "Building the surface..." line does not show stages yet.
 - The players' orbit view reads through the players' ground object and is not warmed.
+
+## Follow-up, 3 Dec: the walk's "cut it open" step
+
+Main's walk failed at "cut it open" (waiting 20 s for "Earth: cutaway") from PR 950 (Y5h) on. Timed on one core, the
+Body screen's black space read its whole sky on the kernel's one queue: stars to 4 and 6.5 (about 10 s each), then the
+glow (6 to 8 s) and the galaxies, each in its turn, so the cutaway's world stack waited behind about 30 s of sky. The
+step passed at 18 to 19.5 s on a good run, and missed the wait on a slow one.
+
+- The sky store's reads (stars, glow, galaxies) are pictures now: they ask with `behind: true`, and the session runs
+  them through its picture queue, behind every click and edit, like a world's ground. A press waits for one sky read at
+  most.
+- A place no view listens for any more reads no further step and no dome: a closed screen stops its sky, and the next
+  view that asks picks up from what is kept.
+- Measured after, one core, two runs: "cut it open" 7.5 s (was 18 to 19.5 s); whole walk green both times.
+- Checks: `packages/ui-contract/test/sky-behind.test.ts` (a behind read goes after a plain ask made later, and `behind`
+  never reaches the kernel) and the new stop case in `packages/renderer/test/sky-dome.test.ts`; both seen red with the
+  change removed.
+- Tests that hold a Node kernel (`packages/ui-contract/test/node-kernel.ts`, used by 78 test files): a worker holds the
+  test process open only while it owes an answer, so a test that throws while holding one fails at once instead of
+  leaving Node waiting until CI's 6-hour limit (small-shape.test.ts on PR 932). No test changes: a `finally` in each
+  would miss the next one written without it. Seen: a throwing probe hung past 30 s before, failed in 0.7 s after; a
+  first try with a file-wide `after` hook cancelled ship-abilities (its kernel starts inside `before`), so not that.
