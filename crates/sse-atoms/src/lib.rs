@@ -626,7 +626,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.air_mass_reach", "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath"),
     ("surface.lying_depth", "depth of snow or of an air's frost lying on the ground (m)"),
     ("surface.snow_cover_fraction", "share of the ground hidden by lying snow or frost, 0 to 1"),
-    ("surface.dust_strip_rate", "how often the wind moves sand and strips settled dust from the ground, per second"),
+    ("surface.dust_lift_ratio", "dust the wind lifts from a piece of ground, as a share of the dust that falls on it"),
     ("surface.dust_mantle_depth", "mean depth of the dust settled on the ground between the wind's strippings (m)"),
     ("surface.dust_mantle_cover", "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1"),
     ("surface.wet_share", "share of the time ground had liquid water on it, 0 to 1"),

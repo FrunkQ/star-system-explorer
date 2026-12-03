@@ -2214,9 +2214,10 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
     let share = dark / bare;
     let (ad, am) = (a_dark / dark.max(1e-9), a_dust / (bare - dark).max(1e-9));
     eprintln!("Mars: swept share of bare ground {share:.3}; albedo swept {ad:.3}, mantled {am:.3}");
-    // Measured: about a third of Mars is dark (the target in the PQ19 row);
-    // the band winds give less (package log). Absolute floors.
-    assert!(share > 0.05 && share < 0.6, "Mars's swept share {share}");
+    // Measured: about a third of Mars is dark (the target in the PQ19 row).
+    // PQ19b's seasons' winds and conserved dust give 34%; the annual band
+    // winds alone gave 10%. Absolute floors.
+    assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
     assert!(
         ad < am - 0.03,
         "swept rock {ad} is not darker than dust {am}"
