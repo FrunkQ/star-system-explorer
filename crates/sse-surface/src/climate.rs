@@ -209,13 +209,20 @@ pub fn conditions(
 /// how much richer formation made it than a typical giant of its mass), hydrogen and helium keeping their ratio in
 /// the rest. Shares are the deep air's, below the clouds. Returns the mix and a sentence on where it came from.
 pub fn giant_air(d: &sse_climate::settings::Defaults, b: &Body) -> (BTreeMap<String, f64>, String) {
-    giant_air_of(d, b.mass_earth * M_EARTH_KG, b.star_z, b.heavy_share)
+    giant_air_of(
+        &d.giant_gases,
+        &d.giant_gases_source,
+        b.mass_earth * M_EARTH_KG,
+        b.star_z,
+        b.heavy_share,
+    )
 }
 
 /// [`giant_air`] from the giant's mass, kg, its star's metal share (none: the Sun's) and its formed heavy share
 /// (none: typical for its mass).
 pub fn giant_air_of(
-    d: &sse_climate::settings::Defaults,
+    protosolar: &BTreeMap<String, f64>,
+    source: &str,
     mass_kg: f64,
     star_z: Option<f64>,
     heavy_share: Option<f64>,
@@ -226,7 +233,7 @@ pub fn giant_air_of(
     let typical = sse_atoms::matter::heavy_element_share(
         zs,
         mass_kg,
-        sse_core::sheet::M_JUP,
+        sse_physics::constant_or_shipped("M_jup").expect("the data sheet's M_jup"),
         sse_atoms::matter::GIANT_METAL_COEFFICIENT,
         sse_atoms::matter::GIANT_METAL_SLOPE,
     );
@@ -240,28 +247,25 @@ pub fn giant_air_of(
         .filter(|e| e.is_finite() && *e > 0.0);
     let Some(e) = e else {
         return (
-            d.giant_gases.clone(),
-            format!("air of the protosolar mix ({})", d.giant_gases_source),
+            protosolar.clone(),
+            format!("air of the protosolar mix ({source})"),
         );
     };
     let light = |g: &str| matches!(g, "h2" | "he" | "h");
-    let heavy: f64 = d
-        .giant_gases
+    let heavy: f64 = protosolar
         .iter()
         .filter(|(g, _)| !light(g))
         .map(|(_, x)| *x)
         .sum();
     // Heavy gases scaled, but never more than the whole air: at most nine tenths of it.
     let k = if heavy * e > 0.9 { 0.9 / heavy } else { e };
-    let rest: f64 = d
-        .giant_gases
+    let rest: f64 = protosolar
         .iter()
         .filter(|(g, _)| light(g))
         .map(|(_, x)| *x)
         .sum();
     let left = 1.0 - heavy * k;
-    let mix = d
-        .giant_gases
+    let mix = protosolar
         .iter()
         .map(|(g, x)| {
             let v = if light(g) {
@@ -278,7 +282,7 @@ pub fn giant_air_of(
         .collect();
     let said = format!(
         "the giant's own air: the protosolar mix ({}) with its heavy gases {k:.1} times richer, from the Solar System giants' trend with mass (Welbanks et al. 2019), its star's metals ({:.2} times the Sun's) and {}",
-        d.giant_gases_source,
+        source,
         zs / z_sun,
         match heavy_share {
             Some(z) => format!("formation's heavy share, {:.2}, against {typical:.2} for a typical giant of its mass (Thorngren et al. 2016)", z),

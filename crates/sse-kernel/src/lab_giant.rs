@@ -90,10 +90,29 @@ fn one(
         if !feh.is_finite() {
             return Err(format!("a star's metals must be a number, got {feh}"));
         }
-        let d = &sse_surface::scenario::settings().climate.defaults;
-        let mass_kg = base.gravity_m_s2 * base.radius_m * base.radius_m / sse_core::sheet::G;
+        // The protosolar mix in force (the stack's climate pack), as the climate's own giants read it.
+        // Else the shipped climate pack's, as the weather op falls back on its shipped rules.
+        let climate: serde_json::Value = sse_physics::settings("climate")
+            .and_then(|v| serde_json::to_value(v).ok())
+            .or_else(|| {
+                sse_climate::base_pack()
+                    .provides
+                    .other
+                    .get("climate")
+                    .and_then(|v| serde_json::to_value(v).ok())
+            })
+            .unwrap_or_default();
+        let protosolar: BTreeMap<String, f64> =
+            serde_json::from_value(climate["defaults"]["giant_gases"].clone())
+                .map_err(|e| format!("the climate pack's giant_gases: {e}"))?;
+        let source = climate["defaults"]["giant_gases_source"]
+            .as_str()
+            .unwrap_or("the climate pack");
+        let g_si = sse_physics::constant_or_shipped("G").ok_or("the data sheet has no G")?;
+        let mass_kg = base.gravity_m_s2 * base.radius_m * base.radius_m / g_si;
         let z = sse_formation::hurley::Z_SUN * m::pow(10.0, feh);
-        let (mix, why) = sse_surface::climate::giant_air_of(d, mass_kg, Some(z), None);
+        let (mix, why) =
+            sse_surface::climate::giant_air_of(&protosolar, source, mass_kg, Some(z), None);
         cell.gases = mix;
         said.push(format!("Its air is {why}."));
     }
