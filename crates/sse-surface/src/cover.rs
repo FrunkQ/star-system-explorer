@@ -320,23 +320,26 @@ impl ClimateModel {
     /// temperature mixes its land and ocean end members (McKinnon et al. 2013,
     /// doi:10.1175/JCLI-D-13-00021.1); a world without both columns reads its band.
     pub fn season_temps(&self, lat: f64, h_m: f64, land: Option<f64>) -> Vec<f64> {
+        (0..self.world.climate.seasons.len())
+            .map(|i| self.season_temp(i, lat, h_m, land))
+            .collect()
+    }
+
+    /// One season's entry of [`Self::season_temps`].
+    fn season_temp(&self, i: usize, lat: f64, h_m: f64, land: Option<f64>) -> f64 {
         let k = &self.world.climate;
         let la = lat.to_degrees();
         let cool = self.world.lapse_k_km * h_m.max(0.0) / 1000.0;
         let n = k.lat_deg.len();
-        k.seasons
-            .iter()
-            .map(|s| {
-                let t = match land {
-                    Some(c) if s.t_land_k.len() == n && s.t_sea_k.len() == n => {
-                        let ts = k.lerp(&s.t_sea_k, la);
-                        ts + c.clamp(0.0, 1.0) * (k.lerp(&s.t_land_k, la) - ts)
-                    }
-                    _ => k.lerp(&s.t_k, la),
-                };
-                t - cool
-            })
-            .collect()
+        let s = &k.seasons[i];
+        let t = match land {
+            Some(c) if s.t_land_k.len() == n && s.t_sea_k.len() == n => {
+                let ts = k.lerp(&s.t_sea_k, la);
+                ts + c.clamp(0.0, 1.0) * (k.lerp(&s.t_land_k, la) - ts)
+            }
+            _ => k.lerp(&s.t_k, la),
+        };
+        t - cool
     }
 
     /// PQ15: the temperature at a latitude (radians), height (m) and share
@@ -344,20 +347,24 @@ impl ClimateModel {
     /// k's state holds at (k + ½)/n, linear between), or the annual mean
     /// when no phase is given.
     pub fn t_local(&self, lat: f64, h_m: f64, land: Option<f64>, phase: Option<f64>) -> f64 {
-        let t = self.season_temps(lat, h_m, land);
-        let ns = t.len();
+        let ns = self.world.climate.seasons.len();
         if ns == 0 || land.is_none() && phase.is_none() {
             return self.t_at(lat, h_m);
         }
         match phase {
-            None => t.iter().sum::<f64>() / ns as f64,
+            None => self.season_temps(lat, h_m, land).iter().sum::<f64>() / ns as f64,
             Some(p) => {
                 let x = (p - m::floor(p)) * ns as f64 - 0.5;
                 let k0 = m::floor(x);
                 let f = x - k0;
                 let i0 = (k0 as i64).rem_euclid(ns as i64) as usize;
                 let i1 = (i0 + 1) % ns;
-                t[i0] + (t[i1] - t[i0]) * f
+                // Only the two seasons either side are read (KR5).
+                let (t0, t1) = (
+                    self.season_temp(i0, lat, h_m, land),
+                    self.season_temp(i1, lat, h_m, land),
+                );
+                t0 + (t1 - t0) * f
             }
         }
     }
@@ -1349,6 +1356,67 @@ pub(crate) struct TileLayer {
     pub floods: Vec<Flood>,
     pub deposits: Vec<Deposit>,
     pub built: Vec<Built>,
+    /// Per flood, deposit and built place, its [`Cap`] (KR5).
+    flood_caps: Vec<Cap>,
+    deposit_caps: Vec<Cap>,
+    built_caps: Vec<Cap>,
+}
+
+/// KR5: whether a direction lies within `r_km` of a centre, answered as
+/// `angle(centre, v) * rk <= r_km` answers it, bit for bit. Two cosines a
+/// hair either side of the edge settle almost every sample with one dot
+/// product; only a sample within that hair of the edge works the angle out.
+/// The hair (a billionth of the angle plus 1e-12 rad) is far above the
+/// rounding of `acos` and `cos`, so the quick answers are never wrong.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Cap {
+    dir: [f64; 3],
+    r_km: f64,
+    rk: f64,
+    /// Below this dot product: certainly outside.
+    out_below: f64,
+    /// Above this dot product: certainly inside.
+    in_above: f64,
+}
+
+impl Cap {
+    pub(crate) fn new(dir: [f64; 3], r_km: f64, rk: f64) -> Self {
+        let ang = r_km / rk;
+        let wide = ang * (1.0 + 1e-9) + 1e-12;
+        let narrow = ang * (1.0 - 1e-9) - 1e-12;
+        Cap {
+            dir,
+            r_km,
+            rk,
+            out_below: if wide.is_finite() && wide < m::PI {
+                m::cos(wide)
+            } else {
+                -2.0
+            },
+            in_above: if narrow.is_finite() && narrow > 0.0 {
+                m::cos(narrow)
+            } else {
+                2.0
+            },
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn cuts(&self) -> (f64, f64) {
+        (self.out_below, self.in_above)
+    }
+
+    #[inline(always)]
+    pub(crate) fn holds(&self, v: [f64; 3]) -> bool {
+        let d = dot(self.dir, v);
+        if d < self.out_below {
+            false
+        } else if d > self.in_above {
+            true
+        } else {
+            angle(self.dir, v) * self.rk <= self.r_km
+        }
+    }
 }
 
 /// One sample's S7 values.
@@ -1510,18 +1578,21 @@ impl Layers {
             if near(f.dir, f.radius_km) {
                 tags.push(f.id.clone());
                 t.floods.push(f.clone());
+                t.flood_caps.push(Cap::new(f.dir, f.radius_km, rk));
             }
         }
         for dp in &self.deposits {
             if near(dp.dir, dp.radius_km) {
                 tags.push(dp.id.clone());
                 t.deposits.push(dp.clone());
+                t.deposit_caps.push(Cap::new(dp.dir, dp.radius_km, rk));
             }
         }
         for b in &self.built {
             if near(b.dir, b.radius_km) {
                 tags.push(b.id.clone());
                 t.built.push(b.clone());
+                t.built_caps.push(Cap::new(b.dir, b.radius_km, rk));
             }
         }
         t
@@ -1587,14 +1658,15 @@ impl Layers {
                 cov = 4;
             }
         }
-        for f in &t.floods {
-            if h < f.level_m && angle(f.dir, v) * rk <= f.radius_km {
+        debug_assert!(t.flood_caps.iter().all(|c| c.rk == rk));
+        for (f, cap) in t.floods.iter().zip(&t.flood_caps) {
+            if h < f.level_m && cap.holds(v) {
                 cov = f.cover;
             }
         }
         let mut deposit = 0u8;
-        for dp in &t.deposits {
-            if angle(dp.dir, v) * rk <= dp.radius_km {
+        for (dp, cap) in t.deposits.iter().zip(&t.deposit_caps) {
+            if cap.holds(v) {
                 deposit = DEPOSITS.iter().position(|k| *k == dp.kind).unwrap_or(0) as u8;
                 break;
             }
@@ -1603,8 +1675,8 @@ impl Layers {
             deposit = self.cell_code(v);
         }
         let mut structure = 0u8;
-        for b in &t.built {
-            if angle(b.dir, v) * rk <= b.radius_km {
+        for (b, cap) in t.built.iter().zip(&t.built_caps) {
+            if cap.holds(v) {
                 structure = 1 + self
                     .built_kinds
                     .iter()
@@ -1613,8 +1685,20 @@ impl Layers {
                 break;
             }
         }
-        let al = if COVERS[cov as usize] == "ice" {
-            albedo.max(self.ice_albedo)
+        // A flood (lava, a sea) buries what lay on the ground.
+        if COVERS[cov as usize] != "none" && COVERS[cov as usize] != "ice" {
+            snow = 0.0;
+        }
+        // PQ15d: lying snow or frost hides its share of the ground, so the
+        // place reflects that share as the snow and the rest as the ground
+        // (areal mixing), at the share the tile carries: the albedo runs
+        // smoothly through the edge rather than jumping at half cover.
+        let shown = m::round(snow.clamp(0.0, 1.0) * 255.0) / 255.0;
+        let clean = albedo.max(self.ice_albedo);
+        let al = if shown > 0.0 {
+            albedo + (clean - albedo) * shown
+        } else if COVERS[cov as usize] == "ice" {
+            clean
         } else {
             albedo
         };
@@ -1631,10 +1715,6 @@ impl Layers {
         };
         let ch = |x: u8| (m::round(x as f64 * k).clamp(0.0, 255.0)) as u32;
         let colour = (ch(base[0]) << 16) | (ch(base[1]) << 8) | ch(base[2]);
-        // A flood (lava, a sea) buries what lay on the ground.
-        if COVERS[cov as usize] != "none" && COVERS[cov as usize] != "ice" {
-            snow = 0.0;
-        }
         SampleLayer {
             cover: cov,
             snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,

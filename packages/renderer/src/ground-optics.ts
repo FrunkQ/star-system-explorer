@@ -137,10 +137,36 @@ export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | nul
  */
 export function withGround(tiles: readonly SurfaceTile[], o: GroundOptics): SurfaceTile[] {
   // Then softened over its neighbours (natural outlines, ui-contract softenGround), so ground colour has no square patches.
-  return tiles.map((t) => softenGround(withRows(t, o)));
+  const clean = cleanSnowAlbedo(tiles);
+  return tiles.map((t) => softenGround(withRows(t, o, clean)));
 }
 
-function withRows(t: SurfaceTile, o: GroundOptics): SurfaceTile {
+/**
+ * The albedo of the world's snow where it hides all the ground: the kernel gives a fully hidden sample the clean
+ * snow's albedo (or its ground's, if that is brighter), so the darkest of them is the snow's own. Undefined where no
+ * sample on the world is fully hidden.
+ */
+export function cleanSnowAlbedo(tiles: readonly SurfaceTile[]): number | undefined {
+  let a = Infinity;
+  for (const t of tiles) {
+    if (!t.snow?.length) continue;
+    for (let i = 0; i < t.snow.length; i++) if (t.snow[i] === 255) a = Math.min(a, t.albedo[i]! / 1000);
+  }
+  return Number.isFinite(a) ? a : undefined;
+}
+
+/**
+ * The ground's own albedo under snow hiding `f` of it (PQ15d): the kernel's albedo for the place mixes the two by
+ * area, A = (1 - f) ground + f snow, with the snow never darker than its ground. With no fully hidden sample to read
+ * the snow's albedo from, the place's own albedo stands in (the ground drawn a little bright under thin snow).
+ */
+export function groundUnderSnow(a: number, f: number, clean: number | undefined): number {
+  if (clean === undefined || f <= 0 || a >= clean) return a;
+  if (f >= 1) return a;
+  return Math.max(0, (a - f * clean) / (1 - f));
+}
+
+function withRows(t: SurfaceTile, o: GroundOptics, clean?: number): SurfaceTile {
   const n = t.material.length;
   const rgb = new Float32Array(n * 3).fill(NaN);
   let any = false;
@@ -151,7 +177,10 @@ function withRows(t: SurfaceTile, o: GroundOptics): SurfaceTile {
     if (cover !== "none" && !under) continue;
     const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
     const hue = row ?? bareColour(t, i).map((x) => dec(Math.round(x)));
-    const r = groundAtAlbedo(hue, (t.albedo[i] ?? NaN) / 1000);
+    const a = (t.albedo[i] ?? NaN) / 1000;
+    // Under lying snow or frost the kernel's albedo is the place's, ground and snow mixed: the ground takes its own.
+    const f = (t.snow?.[i] ?? 0) / 255;
+    const r = groundAtAlbedo(hue, f > 0 ? groundUnderSnow(a, f, clean) : a);
     if (!r) continue;
     rgb[i * 3] = enc(r[0]);
     rgb[i * 3 + 1] = enc(r[1]);

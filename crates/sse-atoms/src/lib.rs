@@ -699,6 +699,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("plasma.corotation_speed", "speed of the spinning field's plasma at its source orbit"),
     ("plasma.disc_mass", "mass of plasma held in a magnetosphere's spinning disc"),
     ("plasma.rotation_energy", "energy of rotation of a magnetosphere's plasma disc"),
+    // plasma ledger (PL2): hot ions
+    ("plasma.hot_energy", "energy held by a magnetosphere's hot (suprathermal) ions"),
+    ("plasma.hot_typical_energy", "typical energy of one hot ion where it is"),
+    ("plasma.hot_pressure", "pressure of a magnetosphere's hot ions at a place"),
+    ("plasma.hot_energy_flux", "energy hot ions bring onto a surface from one side, per area"),
+    ("plasma.charge_exchange_cross_section", "target area for a fast ion to take an electron from a neutral atom"),
+    ("plasma.radial_speed", "speed a plasma disc moves outward from its source at a place"),
+    ("plasma.flow_relative_speed", "speed of the spinning plasma past a moon (corotation less orbit)"),
+    ("plasma.cold_density", "mass density of a magnetosphere's cold plasma disc at a place"),
+    ("plasma.cold_ion_mass_flux", "mass of cold disc ions landing per area per second, over a moon's trailing hemisphere"),
     ("belts.latitude_share", "share of a belt's equatorial dose left at a magnetic latitude along its field line"),
     ("constant.m_e", "electron mass, read from the master data sheet"),
     ("constant.e", "elementary charge, read from the master data sheet"),
@@ -1032,6 +1042,18 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // HF6.1: the orbit side of tidal heat (formulas/tide-orbits.json).
+    ("tides.host_spin_rate", "how fast the host turns against the moon's way round, rad/s (negative for a moon going backwards)"),
+    ("tides.host_torque", "the push of the host's tide on a moon's orbit, N m (outward when positive)"),
+    ("tides.torque_sum", "the host's push on all the moons of a set held in step, added up"),
+    ("tides.angular_momentum_sum", "the orbital angular momentum of the moons of a set held in step, added up"),
+    ("tides.power_sum", "each moon's push times its orbital rate, added up: the work the host's spin does on the set"),
+    ("tides.orbit_energy_rate_sum", "each moon's orbital angular momentum times its orbital rate, added up"),
+    ("tides.set_heat", "heat a set of moons held in step must shed to stay in step, paid for by the host's spin"),
+    ("tides.drift_rate", "how fast a moon or a set of moons moves out, (da/dt)/a"),
+    ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
+    // HF6.2: a lone moon's heat dies away as its orbit rounds off.
+    ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

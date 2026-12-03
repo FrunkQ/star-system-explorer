@@ -575,20 +575,18 @@ pub fn resolve_pinned(
         let cb = lerp(fs.flattening_c_over_b, d.unit(at::FLATTENING));
         (b, b * cb, "irregular")
     };
-    // A pinned structure is taken whole: pinned lumpy keeps no part of the
-    // fluid figure, pinned relaxed keeps all of it.
-    let shape_relaxed = match pinned {
-        Some("relaxed") => 1.0,
-        Some(_) => 0.0,
-        None => relaxed_strength,
+    // The body is the fluid figure its spin gives, plus as much of its
+    // irregular figure as its strength holds up against its own weight
+    // (`room_for_lumps`). A pinned structure is taken whole: pinned lumpy
+    // keeps all its irregular figure, pinned relaxed none of it.
+    let room = match pinned {
+        Some("relaxed") => 0.0,
+        Some(_) => f64::INFINITY,
+        None if kind_s == "relaxed" => 0.0,
+        None => room_for_lumps(d_guess_km, &makeup, s),
     };
-    let w = if kind_s == "relaxed" {
-        1.0
-    } else {
-        shape_relaxed
-    };
-    let ba = w * eq_b + (1.0 - w) * ir_b;
-    let ca = w * eq_c + (1.0 - w) * ir_c;
+    let ba = eq_b + (ir_b - eq_b).clamp(-room, room);
+    let ca = eq_c + (ir_c - eq_c).clamp(-room, room);
     let u_relief = pins
         .battered
         .filter(|b| b.is_finite())
@@ -598,7 +596,8 @@ pub fn resolve_pinned(
         "rubble-pile" | "ring-aggregate" => lerp(fs.relief_rubble, u_relief),
         "relaxed" => 0.0,
         _ => lerp(fs.relief_monolith, u_relief),
-    } * (1.0 - shape_relaxed);
+    }
+    .min(room);
     let ellipsoid = |r: f64, ba: f64, ca: f64| {
         let a = r / m::cbrt(ba * ca);
         [a, a * ba, a * ca]
@@ -647,7 +646,11 @@ pub fn resolve_pinned(
         } else {
             radius_m
         };
-        let name = if w > 0.5 { eq_name } else { ir_name };
+        let name = if room <= fs.round_departure {
+            eq_name
+        } else {
+            ir_name
+        };
         (name, ellipsoid(r_primary, ba, ca), vec![])
     };
     let figure = Figure {
@@ -949,13 +952,13 @@ pub fn nearest_cloud<'a>(clouds: &'a [Cloud], a_au: f64, kinds: &[&str]) -> Opti
         .min_by(|a, b| dist(a).total_cmp(&dist(b)))
 }
 
-/// The diameter at which a body of this makeup pulls itself round, km (the
-/// pack's rock and ice figures, carbon counted half icy). The mix is weighed
-/// by volume, not mass: how much a two-phase solid yields is set by the share
-/// of space the weak phase fills once it is the matrix (Handy 1994), so a
-/// moon half ice by mass but two thirds ice by volume (Enceladus) yields as
-/// ice.
-pub fn round_km(makeup: &Makeup, s: &Settings) -> f64 {
+/// The yield strength a body of this makeup holds over geological time, Pa,
+/// and its pore-free (grain) density, kg/m^3. The two phases are mixed by
+/// volume, geometrically (carbon counted half icy): how much a two-phase solid
+/// yields is set by the share of space the weak phase fills once it is the
+/// matrix (Handy 1994), so a moon half ice by mass but two thirds ice by
+/// volume (Enceladus) yields nearly as ice (fudge SB-round-mix).
+fn yield_and_grain(makeup: &Makeup, s: &Settings) -> (f64, f64) {
     let [rm, rr, rc, ri] = s.makeup.grain_density_kg_m3;
     let v = |x: f64, rho: f64| if rho > 0.0 { x.max(0.0) / rho } else { 0.0 };
     let (vm, vr, vc, vi) = (
@@ -965,18 +968,53 @@ pub fn round_km(makeup: &Makeup, s: &Settings) -> f64 {
         v(makeup.ice, ri),
     );
     let total = vm + vr + vc + vi;
-    // No grain densities (a bare Settings in a unit test): fall back to mass shares.
-    let (ice, carbon) = if total > 0.0 {
-        (vi / total, vc / total)
+    let mass =
+        makeup.metal.max(0.0) + makeup.rock.max(0.0) + makeup.carbon.max(0.0) + makeup.ice.max(0.0);
+    // No grain densities (a bare Settings in a unit test): fall back to mass
+    // shares and the rock's grain.
+    let (ice, carbon, grain) = if total > 0.0 {
+        (vi / total, vc / total, mass / total)
     } else {
-        (makeup.ice, makeup.carbon)
+        (makeup.ice, makeup.carbon, rr.max(1.0))
     };
-    s.figure.round_km_rock + (s.figure.round_km_icy - s.figure.round_km_rock) * (ice + carbon * 0.5)
+    let weak = (ice + 0.5 * carbon).clamp(0.0, 1.0);
+    let st = &s.strength;
+    let y = m::exp(
+        (1.0 - weak) * m::ln(st.rock_yield_pa.max(1.0)) + weak * m::ln(st.ice_yield_pa.max(1.0)),
+    );
+    (y, grain.max(1.0))
 }
 
-/// How strongly (0 to 1) a body of diameter `d_km` has relaxed to a fluid figure.
+/// The diameter at which a body of this makeup pulls itself round, km: where
+/// the lump its strength can hold against its own weight shrinks to the
+/// departure that marks a planetary figure (`room_for_lumps`).
+pub fn round_km(makeup: &Makeup, s: &Settings) -> f64 {
+    let (y, rho) = yield_and_grain(makeup, s);
+    // room = Y / (2 P_c), P_c = (2 pi / 3) G rho^2 R^2; solved for R at room = round_departure.
+    let p_round = y / (2.0 * s.figure.round_departure.max(1e-6));
+    let g = if s.rings.g > 0.0 { s.rings.g } else { G };
+    let r_m = m::sqrt(p_round / (2.0 / 3.0 * m::PI * g * rho * rho));
+    2.0 * r_m / 1000.0
+}
+
+/// How far (as a share of its radius) a body of diameter `d_km` can stand from
+/// the figure of a spinning fluid: the most its material's strength holds up
+/// against its own weight. Relief of height h on a body of radius R presses
+/// its base at about rho g h, and rho g R is twice the centre pressure P_c =
+/// (2 pi / 3) G rho^2 R^2, so h / R is at most Y / (2 P_c)
+/// (Johnson and McGetchin 1973). It falls as 1 / R^2: a pebble holds any shape, a moon
+/// past the round size only a few per cent.
+pub fn room_for_lumps(d_km: f64, makeup: &Makeup, s: &Settings) -> f64 {
+    let ratio = round_km(makeup, s) / d_km.max(1e-6);
+    s.figure.round_departure * ratio * ratio
+}
+
+/// How strongly (0 to 1) a body of diameter `d_km` has relaxed to a fluid
+/// figure: one half at the round size, from the same strength-against-weight
+/// sum as `room_for_lumps`.
 pub fn relaxed_strength_of(d_km: f64, makeup: &Makeup, s: &Settings) -> f64 {
-    1.0 / (1.0 + m::pow(round_km(makeup, s) / d_km.max(1e-6), 4.0))
+    let room = room_for_lumps(d_km, makeup, s);
+    1.0 / (1.0 + room / s.figure.round_departure.max(1e-6))
 }
 
 /// A one-member field for a body designed where the system has no cloud to

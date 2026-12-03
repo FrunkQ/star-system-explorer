@@ -1,7 +1,8 @@
 // Pictures on the body card (Alex, 24 Nov: "same as a ship"), against the built shell (scripts/build-shell.sh first).
 // Usage: node tests/ui/body-pictures.e2e.mjs [--screens <dir>].
-// A world's card offers its Globe and Map; a click on the world builds nothing at once, but a world kept chosen a
-// moment builds itself with no press (Alex: "always a picture, no click to get it"), then the globe draws and the flat
+// A world's card offers its Globe and Map; a world not drawn yet is drawn straight away with no press, its space a grey
+// disc saying how far the drawing has got (Alex, 2 Dec: "We dont want the click to make image - it should be there...
+// automagically"; no "Draw" button any more), then the globe draws and the flat
 // map shows the same ground (Earth, from the sample V3 save; Tarn, a fixture world, says it has no surface yet). A star shows its disc, in visible light or X-rays. On the Edit desk the GM adds
 // an own picture: the card opens on it from then on, on every desk, and no picture.* field shows among the facts.
 // On a phone the picture fits the card.
@@ -49,17 +50,18 @@ try {
   const body = (n) => gm.locator(`.area-chart .body[aria-label^="${n}"]`).first();
   const pic = gm.locator(".area-card section.picture").first();
 
-  // A fixture world: Globe and Map are offered, nothing is built by the click itself, and with no press it soon says
-  // there is no surface yet.
+  // A fixture world: Globe and Map are offered, there is no button to press, and with no press it soon says there is no
+  // surface yet.
   await body("Tarn").locator(".hit").click();
   await pic.waitFor({ timeout: 20000 });
   assert.equal(await pic.getAttribute("data-picture"), "globe", "a world opens on its globe");
   assert.deepEqual(await pic.locator("[data-show]").evaluateAll((b) => b.map((x) => x.textContent.trim())), ["Globe", "Map"]);
-  assert.equal(await pic.locator("[data-no-surface], [data-built='yes']").count(), 0, "the click itself builds nothing");
+  assert.equal(await pic.locator("button[data-draw-surface]").count(), 0, "no button to draw the picture: it draws itself");
   await shot(gm, "1-world-card-before");
   await pic.locator("[data-no-surface]").waitFor({ timeout: 20000 });
 
-  // A real world (Earth, sample save): kept chosen, it builds itself and the globe draws, with no press.
+  // A real world (Earth, sample save): it draws itself and the globe swaps in, with no press. While it draws, the
+  // grey disc says so (unless the background pictures had already drawn it).
   await more(gm, "Make a system");
   const dlg = gm.getByRole("dialog", { name: "Make a system" });
   await dlg.getByRole("tab", { name: "Import a V3 save" }).click();
