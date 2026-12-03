@@ -388,9 +388,41 @@
   );
   // What lies over the chart (the view controls, tools, card, key and zoom: anything marked data-chart-overlay), in the
   // chart's own pixels, measured after each layout change: no name or scale figure is put underneath.
+  // A press in progress holds the chart still: overlays measured meanwhile (the "Moons of" button a choice brings, on a
+  // phone) would move the system under the finger between the tap and the click the browser makes from it, and that
+  // click then landed on another world's name (the walk on one core, 2 Dec 2026: a tap on Earth chose Uranus). The
+  // measure waits until the press has ended in its click (or been let go without one), then runs.
+  let pressing = false;
+  let measureHeld = false;
+  $effect(() => {
+    let lift: ReturnType<typeof setTimeout> | undefined;
+    const end = () => {
+      clearTimeout(lift);
+      if (!pressing) return;
+      pressing = false;
+      if (measureHeld) (measureHeld = false), measureOverlays();
+    };
+    const down = () => (clearTimeout(lift), (pressing = true));
+    // A press that never becomes a click (a drag, a press let go elsewhere) ends a moment after it is let go.
+    const up = () => (clearTimeout(lift), (lift = setTimeout(end, 350)));
+    const clicked = () => setTimeout(end, 0);
+    const opts = { capture: true, passive: true };
+    addEventListener("pointerdown", down, opts);
+    addEventListener("pointerup", up, opts);
+    addEventListener("pointercancel", end, opts);
+    addEventListener("click", clicked, opts);
+    return () => {
+      clearTimeout(lift);
+      removeEventListener("pointerdown", down, opts);
+      removeEventListener("pointerup", up, opts);
+      removeEventListener("pointercancel", end, opts);
+      removeEventListener("click", clicked, opts);
+    };
+  });
   function measureOverlays() {
     const svg = svgEl;
     if (!svg) return;
+    if (pressing) return void (measureHeld = true);
     const sb = svg.getBoundingClientRect();
     const root = svg.closest(".stage") ?? svg.parentElement ?? document;
     overlays = [...root.querySelectorAll("[data-chart-overlay]")]
