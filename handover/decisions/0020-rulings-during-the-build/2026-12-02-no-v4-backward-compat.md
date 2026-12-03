@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 2 Dec 2026 | No V4 backward compatibility (Alex 00:13 UTC: "v3 is our only backward compatibility issue and that will just be an importer... there is no v4 backward compat"). (1) Older V4 universe files, campaigns and packs need not keep loading: no migration code, no compatibility shims, no paths that keep old pack versions working. (2) The V3 importer is the only compatibility work. (3) Built-in packs carry a version and the app loads the current one; a universe file may record the pack versions it was made with, for honesty, but nothing has to stay loadable against them. | Every track; no work goes into migrating V4 data or keeping old pack versions loadable |

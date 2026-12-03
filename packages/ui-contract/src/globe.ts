@@ -22,11 +22,69 @@ export interface SurfaceTile {
   hash: string;
   /** Space weathering of bare ground (kernel SW1), 0 fresh to 255 fully mature; absent where nothing from space reaches the ground. */
   maturity?: number[];
+  /** Share of the ground hidden by lying snow or an air's frost (kernel PQ15c), 0 to 255; absent where none lies. */
+  snow?: number[];
+  /**
+   * Share of bare ground under a dust mantle (kernel PQ19), 0 to 255; absent where the whole tile is mantled or no mantle
+   * is worked out (no air): read as fully mantled. A stain the air lays on the dust (rust) shows by it.
+   */
+  dust?: number[];
   /**
    * Presentation only, never from the kernel: bare ground's measured colour, sRGB 0..255 as r, g, b per sample, laid on
    * by the renderer from the data sheet's reflectance rows and `maturity` (renderer ground-optics.ts). NaN where not known.
    */
   ground_rgb?: Float32Array | number[];
+}
+
+/**
+ * Each channel of a packed tile (`resolved_system` with `packed: true`, kernel KR5): bytes per value and whether signed,
+ * as the kernel's `PACKED_CHANNELS` (crates/sse-kernel/src/adopt.rs).
+ */
+const PACKED_CHANNELS: Readonly<Record<string, readonly [1 | 2 | 4, boolean]>> = {
+  elevation_dm: [4, true],
+  material: [1, false],
+  cover: [1, false],
+  slope_ddeg: [2, false],
+  surface_age_myr: [4, false],
+  albedo: [2, false],
+  flow: [1, false],
+  wetness: [1, false],
+  deposit: [1, false],
+  structure: [1, false],
+  colour: [4, false],
+  maturity: [1, false],
+  snow: [1, false],
+  dust: [1, false],
+};
+
+/**
+ * A tile as the kernel sends it, packed or plain, as the plain tile: a packed tile's `packed` object (each channel as
+ * base64 of its little-endian values) becomes the same number arrays a plain tile carries. Unknown channels are refused
+ * rather than dropped, so a kernel that packs a new channel fails loudly here.
+ */
+export function unpackTile(raw: Record<string, unknown>): SurfaceTile {
+  const packed = raw.packed as Record<string, string> | undefined;
+  if (!packed) return raw as unknown as SurfaceTile;
+  const out: Record<string, unknown> = { ...raw };
+  delete out.packed;
+  for (const [key, text] of Object.entries(packed)) {
+    const spec = PACKED_CHANNELS[key];
+    if (!spec) throw new Error(`packed tile channel ${key} is not known`);
+    const bin = atob(text);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const [width, signed] = spec;
+    const view = new DataView(bytes.buffer);
+    const n = bytes.length / width;
+    const values = new Array<number>(n);
+    for (let i = 0; i < n; i++) {
+      const at = i * width;
+      values[i] =
+        width === 1 ? view.getUint8(at) : width === 2 ? view.getUint16(at, true) : signed ? view.getInt32(at, true) : view.getUint32(at, true);
+    }
+    out[key] = values;
+  }
+  return out as unknown as SurfaceTile;
 }
 
 /** The kernel's names for the material and cover codes (atlas.rs MATERIALS and COVERS). */
@@ -240,8 +298,8 @@ export const SOFT_GROUND_CELLS = 2;
 
 /**
  * Bare ground's colour softened over its neighbours (natural outlines' second half): square patches of ground colour
- * become gradients, as they look from a distance. Only bare samples are averaged, and only with bare samples, so a
- * coast or an ice edge stays where it is. Laid on as `ground_rgb` (presentation only); covers and every kernel value
+ * become gradients, as they look from a distance. Only ground samples (bare, or under snow that hides part of it) are
+ * averaged, and only with each other, so a coast or an ice edge stays where it is. Laid on as `ground_rgb` (presentation only); covers and every kernel value
  * are untouched. Fudge register: "Natural outlines".
  */
 export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): SurfaceTile {
@@ -251,10 +309,14 @@ export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): Surface
   const rgb = new Float32Array(n * 3);
   let any = false;
   for (let k = 0; k < n; k++) {
-    if ((COVERS[t.cover[k]!] ?? "none") !== "none") continue;
+    // Ground: bare, or showing through snow or frost that hides only part of it (PQ15c). Its own colour, before the
+    // snow is laid over it (sampleColour lays the snow on by its share, once).
+    const cover = COVERS[t.cover[k]!] ?? "none";
+    const snow = t.snow?.[k] ?? 0;
+    if (cover !== "none" && !(cover === "ice" && snow > 0 && snow < 255)) continue;
     bare[k] = 1;
     any = true;
-    const c = sampleColour(t, k, 1);
+    const c = bareColour(t, k);
     rgb[k * 3] = c[0];
     rgb[k * 3 + 1] = c[1];
     rgb[k * 3 + 2] = c[2];
@@ -306,6 +368,19 @@ const MATERIAL_RGB: Record<string, V3> = {
   carbon: [52, 50, 48],
 };
 
+const ICE_RGB: V3 = [232, 240, 246];
+
+/** A sample's bare ground colour: its measured one where the renderer laid one on (`ground_rgb`), else its material's. */
+export function bareColour(t: SurfaceTile, i: number): V3 {
+  if (t.ground_rgb && t.ground_rgb[i * 3]! >= 0) return [t.ground_rgb[i * 3]!, t.ground_rgb[i * 3 + 1]!, t.ground_rgb[i * 3 + 2]!];
+  const elev = t.elevation_dm[i]! / 10;
+  const m = MATERIAL_RGB[MATERIALS[t.material[i]!] ?? "regolith"] ?? MATERIAL_RGB.regolith!;
+  const h = Math.min(1, Math.max(0, elev / 8000));
+  const a = Math.min(1, Math.max(0, t.albedo[i]! / 1000));
+  const k = 0.75 + 0.35 * h + 0.3 * (a - 0.3);
+  return [Math.min(255, m[0] * k), Math.min(255, m[1] * k), Math.min(255, m[2] * k)];
+}
+
 /**
  * A sample's colour, presentation only: water by depth, magma glowing,
  * hydrocarbon dark; bare ground by its measured colour where the renderer laid
@@ -314,21 +389,20 @@ const MATERIAL_RGB: Record<string, V3> = {
 export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   const elev = t.elevation_dm[i]! / 10;
   const cover = COVERS[t.cover[i]!] ?? "none";
+  // PQ15c: lying snow or frost hides the ground by the share the kernel works out from its depth (`snow`, Niu and Yang
+  // 2007), so a snowfield or a frost cap thins into the ground at its edge instead of ending at a line.
+  const snow = (t.snow?.[i] ?? 0) / 255;
   let c: V3;
   if (cover === "water") {
     const depth = Math.min(1, Math.max(0, -elev / 6000));
     c = [Math.round(70 - 50 * depth), Math.round(130 - 80 * depth), Math.round(170 - 60 * depth)];
   } else if (cover === "magma") c = [235, 110, 40];
   else if (cover === "hydrocarbon") c = [60, 46, 30];
-  else if (cover === "ice") c = [232, 240, 246];
-  else if (t.ground_rgb && t.ground_rgb[i * 3]! >= 0) c = [t.ground_rgb[i * 3]!, t.ground_rgb[i * 3 + 1]!, t.ground_rgb[i * 3 + 2]!];
-  else {
-    const m = MATERIAL_RGB[MATERIALS[t.material[i]!] ?? "regolith"] ?? MATERIAL_RGB.regolith!;
-    const h = Math.min(1, Math.max(0, elev / 8000));
-    const a = Math.min(1, Math.max(0, t.albedo[i]! / 1000));
-    const k = 0.75 + 0.35 * h + 0.3 * (a - 0.3);
-    c = [Math.min(255, m[0] * k), Math.min(255, m[1] * k), Math.min(255, m[2] * k)];
-  }
+  else if (snow > 0 && (cover === "ice" || cover === "none")) {
+    const g = bareColour(t, i);
+    c = [g[0] + (ICE_RGB[0] - g[0]) * snow, g[1] + (ICE_RGB[1] - g[1]) * snow, g[2] + (ICE_RGB[2] - g[2]) * snow];
+  } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
+  else c = bareColour(t, i);
   const g = cover === "magma" ? 1 : light;
   return [Math.round(c[0] * g), Math.round(c[1] * g), Math.round(c[2] * g)];
 }

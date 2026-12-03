@@ -1818,6 +1818,76 @@
         "range": null
       },
       {
+        "description": "all hydrogen-bearing gases counted as H2, share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.hydrogen_total_mixing",
+        "range": null
+      },
+      {
+        "description": "O2 in the air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount",
+        "range": null
+      },
+      {
+        "description": "O2 in today's air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount_at_pal",
+        "range": null
+      },
+      {
+        "description": "O2's share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_mixing_ratio",
+        "range": null
+      },
+      {
+        "description": "O2 in the air against today's (present atmospheric level)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_relative_pal",
+        "range": null
+      },
+      {
         "description": "pressure at an air's reference level, where heights are counted from (Pa)",
         "dim": [
           -1,
@@ -1860,6 +1930,20 @@
         "range": null
       },
       {
+        "description": "O2 a year that hydrogen lost to space leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.escape_oxygen_left",
+        "range": null
+      },
+      {
         "description": "distance from the centre to the exobase",
         "dim": [
           1,
@@ -1888,6 +1972,20 @@
         "range": null
       },
       {
+        "description": "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.giant_enrichment",
+        "range": null
+      },
+      {
         "description": "molecules per square metre along a ray grazing a world's limb",
         "dim": [
           -2,
@@ -1899,6 +1997,20 @@
           0
         ],
         "id": "atmosphere.grazing_column",
+        "range": null
+      },
+      {
+        "description": "hydrogen lost to space a year, as H2",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.hydrogen_escape",
         "range": null
       },
       {
@@ -2137,6 +2249,20 @@
           0
         ],
         "id": "atmosphere.surface_pressure",
+        "range": null
+      },
+      {
+        "description": "pressure on lava at the surface, air and any sea",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.surface_pressure_total",
         "range": null
       },
       {
@@ -2571,6 +2697,20 @@
           0
         ],
         "id": "body.escape_velocity",
+        "range": null
+      },
+      {
+        "description": "G times a body's mass",
+        "dim": [
+          3,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.gravitational_parameter",
         "range": null
       },
       {
@@ -3022,6 +3162,356 @@
         "range": null
       },
       {
+        "description": "the core's mean density",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "core.density",
+        "range": null
+      },
+      {
+        "description": "the core alloy's heat capacity",
+        "dim": [
+          2,
+          0,
+          -2,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "core.heat_capacity",
+        "range": null
+      },
+      {
+        "description": "the core's temperature at its top when the thermal history starts",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "core.start_temperature",
+        "range": null
+      },
+      {
+        "description": "the core alloy's thermal expansion",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          -1,
+          0,
+          0
+        ],
+        "id": "core.thermal_expansion",
+        "range": null
+      },
+      {
+        "description": "old organic carbon carried into the mantle a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.carbon_subduction",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "reductant carried from the upper crust into the lower a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.exchange",
+        "range": null
+      },
+      {
+        "description": "share of the crust's iron that is ferrous",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ferrous_share",
+        "range": null
+      },
+      {
+        "description": "the crust's oxygen fugacity against the QFM buffer, log units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.fo2_vs_qfm",
+        "range": null
+      },
+      {
+        "description": "gypsum in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.gypsum_rel",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "iron in the lower crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the lower crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_reductant",
+        "range": null
+      },
+      {
+        "description": "a reduced gas against CO2 in metamorphic fluid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.metamorphic_gas_ratio",
+        "range": null
+      },
+      {
+        "description": "pyrite in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.pyrite_rel",
+        "range": null
+      },
+      {
+        "description": "old organic carbon in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon",
+        "range": null
+      },
+      {
+        "description": "today's sedimentary organic carbon",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon_today",
+        "range": null
+      },
+      {
+        "description": "time today's subduction takes to carry down today's sedimentary carbon",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.subduction_time",
+        "range": null
+      },
+      {
+        "description": "iron in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the upper crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant",
+        "range": null
+      },
+      {
+        "description": "the upper crust's ferrous iron as fresh rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant_start",
+        "range": null
+      },
+      {
+        "description": "time to turn the upper crust over",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.upper_turnover",
+        "range": null
+      },
+      {
+        "description": "old organic carbon to weather, against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.weatherable_carbon_rel",
+        "range": null
+      },
+      {
         "description": "mass of rubble reaching a white dwarf each second",
         "dim": [
           0,
@@ -3425,6 +3915,20 @@
           0
         ],
         "id": "early.desiccated",
+        "range": null
+      },
+      {
+        "description": "the largest share of a world's mass that one merger brought: a giant impact melts the mantle and heats the core",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "early.giant_impact_share",
         "range": null
       },
       {
@@ -5178,6 +5682,20 @@
         "range": null
       },
       {
+        "description": "speed of the plates",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "heat.plate_speed",
+        "range": null
+      },
+      {
         "description": "heat the mantle gains beyond what it loses (only a gain melts rock)",
         "dim": [
           2,
@@ -5301,6 +5819,34 @@
           0
         ],
         "id": "interior.andrade_exponent",
+        "range": null
+      },
+      {
+        "description": "the core-mantle boundary layer's viscosity over the upper mantle's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.boundary_stiffness",
+        "range": null
+      },
+      {
+        "description": "pressure at the top of the core",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.cmb_pressure",
         "range": null
       },
       {
@@ -5559,6 +6105,34 @@
         "range": null
       },
       {
+        "description": "how much richer in heavy elements a giant formed than a typical giant of its mass round its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.formed_heavy_ratio",
+        "range": null
+      },
+      {
+        "description": "the interior's heat against today's Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.heat_rel_earth",
+        "range": null
+      },
+      {
         "description": "a giant's share of heavy elements by mass",
         "dim": [
           0,
@@ -5584,6 +6158,20 @@
           0
         ],
         "id": "interior.light_element_flux",
+        "range": null
+      },
+      {
+        "description": "the mantle adiabat's temperature at the core's top",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "interior.lower_mantle_temperature",
         "range": null
       },
       {
@@ -5668,6 +6256,20 @@
           0
         ],
         "id": "interior.mantle_water",
+        "range": null
+      },
+      {
+        "description": "water in the mantle, mass fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.mantle_water_share",
         "range": null
       },
       {
@@ -6032,6 +6634,20 @@
           0
         ],
         "id": "layer.top_temperature",
+        "range": null
+      },
+      {
+        "description": "carbon fixed by oxygen-making life a year",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.carbon_production",
         "range": null
       },
       {
@@ -6791,6 +7407,20 @@
         "range": null
       },
       {
+        "description": "density of the crust",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.crust_density",
+        "range": null
+      },
+      {
         "description": "density of the melt",
         "dim": [
           -3,
@@ -6861,6 +7491,20 @@
         "range": null
       },
       {
+        "description": "pressure where intrusions freeze",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.freezing_pressure",
+        "range": null
+      },
+      {
         "description": "size of the rock's grains",
         "dim": [
           1,
@@ -6889,6 +7533,34 @@
         "range": null
       },
       {
+        "description": "depth seawater reaches into the crust",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.hydrated_thickness",
+        "range": null
+      },
+      {
+        "description": "water in hydrated crust, mass fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.hydrated_water",
+        "range": null
+      },
+      {
         "description": "melt frozen inside the lid, volume per second",
         "dim": [
           3,
@@ -6914,6 +7586,90 @@
           0
         ],
         "id": "melt.kept_factor",
+        "range": null
+      },
+      {
+        "description": "the deep rock liquidus fit's exponent",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_deep_c",
+        "range": null
+      },
+      {
+        "description": "the deep rock liquidus fit's pressure scale",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_deep_p0",
+        "range": null
+      },
+      {
+        "description": "the deep rock liquidus fit's temperature",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_deep_t0",
+        "range": null
+      },
+      {
+        "description": "the liquidus's rise per unit pressure (K per Pa)",
+        "dim": [
+          1,
+          -1,
+          2,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_slope_term",
+        "range": null
+      },
+      {
+        "description": "the liquidus's term in pressure squared (K per Pa²)",
+        "dim": [
+          2,
+          -2,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_square_term",
+        "range": null
+      },
+      {
+        "description": "the liquidus at no pressure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.liquidus_surface_term",
         "range": null
       },
       {
@@ -7001,6 +7757,34 @@
         "range": null
       },
       {
+        "description": "share of a sinking slab's water that survives into the deep mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.regassing_efficiency",
+        "range": null
+      },
+      {
+        "description": "ocean water carried into the mantle per second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.regassing_rate",
+        "range": null
+      },
+      {
         "description": "share of the rock that is melt waiting to leave",
         "dim": [
           0,
@@ -7012,6 +7796,76 @@
           0
         ],
         "id": "melt.retained_share",
+        "range": null
+      },
+      {
+        "description": "spreading ridge length over the world's circumference",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.ridge_per_circumference",
+        "range": null
+      },
+      {
+        "description": "how far melting has raised the solidus of the rock left behind (depletion)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_rise",
+        "range": null
+      },
+      {
+        "description": "the solidus's rise per unit pressure (K per Pa)",
+        "dim": [
+          1,
+          -1,
+          2,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_slope_term",
+        "range": null
+      },
+      {
+        "description": "the solidus's term in pressure squared (K per Pa²)",
+        "dim": [
+          2,
+          -2,
+          4,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_square_term",
+        "range": null
+      },
+      {
+        "description": "the solidus at no pressure",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "melt.solidus_surface_term",
         "range": null
       },
       {
@@ -7043,6 +7897,62 @@
         "range": null
       },
       {
+        "description": "water in the melt, mass fraction",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_concentration",
+        "range": null
+      },
+      {
+        "description": "the rock's viscosity over its viscosity at the reference water",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_creep_factor",
+        "range": null
+      },
+      {
+        "description": "how strongly water speeds creep (the power of the water content)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_exponent",
+        "range": null
+      },
+      {
+        "description": "water content below which rock creeps as dry",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_floor",
+        "range": null
+      },
+      {
         "description": "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)",
         "dim": [
           0,
@@ -7054,6 +7964,34 @@
           0
         ],
         "id": "melt.water_kept_share",
+        "range": null
+      },
+      {
+        "description": "water the melt took from the mantle in a step, mass fraction of the mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_lost",
+        "range": null
+      },
+      {
+        "description": "water content the reference viscosity is quoted at",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_ref",
         "range": null
       },
       {
@@ -7099,6 +8037,20 @@
         "range": null
       },
       {
+        "description": "of the water lost, the part bound in the crust, mass fraction of the mantle",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.water_to_crust",
+        "range": null
+      },
+      {
         "description": "how strongly melt weakens the rock's flow",
         "dim": [
           0,
@@ -7113,6 +8065,20 @@
         "range": null
       },
       {
+        "description": "depth of the melting zone's base below the surface",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_base_depth",
+        "range": null
+      },
+      {
         "description": "mean molten share across the melting zone",
         "dim": [
           0,
@@ -7124,6 +8090,20 @@
           0
         ],
         "id": "melt.zone_mean_fraction",
+        "range": null
+      },
+      {
+        "description": "thickness of the melting zone: every depth where the rock is partly molten",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "melt.zone_thickness",
         "range": null
       },
       {
@@ -7600,6 +8580,20 @@
           0
         ],
         "id": "ocean.slope_variance",
+        "range": null
+      },
+      {
+        "description": "the sea's sulfate against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.sulfate_rel",
         "range": null
       },
       {
@@ -8525,6 +9519,20 @@
         "range": null
       },
       {
+        "description": "a world's surface area",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.surface_area",
+        "range": null
+      },
+      {
         "description": "global mean surface temperature",
         "dim": [
           0,
@@ -8582,6 +9590,244 @@
           0.0,
           1.0
         ]
+      },
+      {
+        "description": "target area for a fast ion to take an electron from a neutral atom",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.charge_exchange_cross_section",
+        "range": null
+      },
+      {
+        "description": "mass density of a magnetosphere's cold plasma disc at a place",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.cold_density",
+        "range": null
+      },
+      {
+        "description": "mass of cold disc ions landing per area per second, over a moon's trailing hemisphere",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.cold_ion_mass_flux",
+        "range": null
+      },
+      {
+        "description": "speed of the spinning field's plasma at its source orbit",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.corotation_speed",
+        "range": null
+      },
+      {
+        "description": "mass of plasma held in a magnetosphere's spinning disc",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.disc_mass",
+        "range": null
+      },
+      {
+        "description": "speed of the spinning plasma past a moon (corotation less orbit)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.flow_relative_speed",
+        "range": null
+      },
+      {
+        "description": "how long a moon's neutral gas lasts in orbit before it is lost",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.gas_lifetime",
+        "range": null
+      },
+      {
+        "description": "energy held by a magnetosphere's hot (suprathermal) ions",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_energy",
+        "range": null
+      },
+      {
+        "description": "energy hot ions bring onto a surface from one side, per area",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_energy_flux",
+        "range": null
+      },
+      {
+        "description": "pressure of a magnetosphere's hot ions at a place",
+        "dim": [
+          -1,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_pressure",
+        "range": null
+      },
+      {
+        "description": "typical energy of one hot ion where it is",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.hot_typical_energy",
+        "range": null
+      },
+      {
+        "description": "mean mass of one ion of a moon's gas once broken up and ionised",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ion_mass",
+        "range": null
+      },
+      {
+        "description": "share of a moon's gas that becomes plasma rather than leaving as fast neutral atoms",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ionised_share",
+        "range": null
+      },
+      {
+        "description": "energy one new ion gains when the spinning field sweeps it up",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.pickup_energy",
+        "range": null
+      },
+      {
+        "description": "speed of a new ion against the gas it came from, once the spinning field sweeps it up",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.pickup_speed",
+        "range": null
+      },
+      {
+        "description": "speed a plasma disc moves outward from its source at a place",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.radial_speed",
+        "range": null
+      },
+      {
+        "description": "energy of rotation of a magnetosphere's plasma disc",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.rotation_energy",
+        "range": null
       },
       {
         "description": "ice grains a world's plumes throw off faster than escape each second, feeding a ring",
@@ -9183,6 +10429,286 @@
           0
         ],
         "id": "range.xray_share",
+        "range": null
+      },
+      {
+        "description": "organic carbon's burial efficiency against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_efficiency_rel",
+        "range": null
+      },
+      {
+        "description": "what the air does to today's organic burial share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_factor",
+        "range": null
+      },
+      {
+        "description": "land biomass against today's, as fire allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.fire_biomass_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur laid down as gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur dissolved out of gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_weathering",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried in the sea a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.marine_organic_burial",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of the metamorphosed crust a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.metamorphic_reductants",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried a year, and the O2 it leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.organic_burial",
+        "range": null
+      },
+      {
+        "description": "O2 taken a year by weathering of old organic carbon",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxidative_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 after a step's other sources and sinks, before weathering",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_before_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 oxidative weathering took over a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_weathered",
+        "range": null
+      },
+      {
+        "description": "land production against today's, as photorespiration allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.photorespiration_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur buried as pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur weathered out of pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_weathering",
+        "range": null
+      },
+      {
+        "description": "a store's size at the start of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount",
+        "range": null
+      },
+      {
+        "description": "a store's size at the end of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount_after",
+        "range": null
+      },
+      {
+        "description": "the share of a store lost a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.reservoir_loss_rate",
+        "range": null
+      },
+      {
+        "description": "what flows into a store a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_supply",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of volcanoes a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.volcanic_reductants",
+        "range": null
+      },
+      {
+        "description": "oxidative weathering at today's air, mol O2 a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.weathering_rate_at_pal",
         "range": null
       },
       {
@@ -9914,6 +11440,20 @@
         "range": null
       },
       {
+        "description": "a stack's whole mass when that stage's propellant is spent",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.burnout_mass",
+        "range": null
+      },
+      {
         "description": "people aboard",
         "dim": [
           0,
@@ -9953,6 +11493,20 @@
           0
         ],
         "id": "ship.data_rate",
+        "range": null
+      },
+      {
+        "description": "change of speed a burn gives",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.delta_v",
         "range": null
       },
       {
@@ -10191,6 +11745,20 @@
           0
         ],
         "id": "ship.split_surface",
+        "range": null
+      },
+      {
+        "description": "a stack's whole mass when a stage lights",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.start_mass",
         "range": null
       },
       {
@@ -10844,6 +12412,20 @@
         "range": null
       },
       {
+        "description": "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.air_mass_reach",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -10855,6 +12437,48 @@
           0
         ],
         "id": "surface.creep_diffusivity",
+        "range": null
+      },
+      {
+        "description": "dust the wind lifts from a piece of ground, as a share of the dust that falls on it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_lift_ratio",
+        "range": null
+      },
+      {
+        "description": "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_mantle_cover",
+        "range": null
+      },
+      {
+        "description": "mean depth of the dust settled on the ground between the wind's strippings (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_mantle_depth",
         "range": null
       },
       {
@@ -10942,6 +12566,20 @@
         "range": null
       },
       {
+        "description": "depth of snow or of an air's frost lying on the ground (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.lying_depth",
+        "range": null
+      },
+      {
         "description": "how weathered bare ground is, 0 fresh to 1 fully mature",
         "dim": [
           0,
@@ -10995,6 +12633,20 @@
           0
         ],
         "id": "surface.rust_strength",
+        "range": null
+      },
+      {
+        "description": "share of the ground hidden by lying snow or frost, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.snow_cover_fraction",
         "range": null
       },
       {
@@ -11082,6 +12734,48 @@
         "range": null
       },
       {
+        "description": "the orbital angular momentum of the moons of a set held in step, added up",
+        "dim": [
+          2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.angular_momentum_sum",
+        "range": null
+      },
+      {
+        "description": "the heat a moon's own tides made on the orbit it was born on",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.birth_heating_power",
+        "range": null
+      },
+      {
+        "description": "how fast a moon or a set of moons moves out, (da/dt)/a",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.drift_rate",
+        "range": null
+      },
+      {
         "description": "height from low to high water of the open-sea equilibrium tide one body raises",
         "dim": [
           1,
@@ -11166,6 +12860,34 @@
         "range": null
       },
       {
+        "description": "how fast the host turns against the moon's way round, rad/s (negative for a moon going backwards)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.host_spin_rate",
+        "range": null
+      },
+      {
+        "description": "the push of the host's tide on a moon's orbit, N m (outward when positive)",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.host_torque",
+        "range": null
+      },
+      {
         "description": "imaginary part of a world's tidal Love number k2: the share of a tide's work turned to heat, the k2/Q of the heating law",
         "dim": [
           0,
@@ -11194,6 +12916,20 @@
         "range": null
       },
       {
+        "description": "each moon's orbital angular momentum times its orbital rate, added up",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.orbit_energy_rate_sum",
+        "range": null
+      },
+      {
         "description": "time between one high tide and the next",
         "dim": [
           0,
@@ -11205,6 +12941,20 @@
           0
         ],
         "id": "tides.period",
+        "range": null
+      },
+      {
+        "description": "each moon's push times its orbital rate, added up: the work the host's spin does on the set",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.power_sum",
         "range": null
       },
       {
@@ -11264,6 +13014,48 @@
         "range": null
       },
       {
+        "description": "time for a moon's orbit to round off by a factor e if nothing holds it",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.rounding_time",
+        "range": null
+      },
+      {
+        "description": "heat a set of moons held in step must shed to stay in step, paid for by the host's spin",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.set_heat",
+        "range": null
+      },
+      {
+        "description": "the host's push on all the moons of a set held in step, added up",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.torque_sum",
+        "range": null
+      },
+      {
         "description": "length of the step",
         "dim": [
           0,
@@ -11275,6 +13067,20 @@
           0
         ],
         "id": "time.step",
+        "range": null
+      },
+      {
+        "description": "length of one step of a run",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "time.step_length",
         "range": null
       },
       {
@@ -11303,6 +13109,34 @@
           0
         ],
         "id": "weather.barrier_hold",
+        "range": null
+      },
+      {
+        "description": "mass of cloud particles in each cubic metre of air (kg/m³)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_density",
+        "range": null
+      },
+      {
+        "description": "how deep a cloud layer is, in pressure scale heights",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_depth",
         "range": null
       },
       {
@@ -11418,6 +13252,20 @@
         "range": null
       },
       {
+        "description": "how many times a length must halve to go from a band's width to one pixel of the picture",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.doublings",
+        "range": null
+      },
+      {
         "description": "how fast rising heat mixes the air up and down (m²/s)",
         "dim": [
           2,
@@ -11443,6 +13291,20 @@
           0
         ],
         "id": "weather.eddy_power",
+        "range": null
+      },
+      {
+        "description": "share of a band's area that one size of eddy covers",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.eddy_share",
         "range": null
       },
       {
@@ -11502,6 +13364,20 @@
         "range": null
       },
       {
+        "description": "how much the jets in reach let an eddy's cloud through: 1 none held, 0 a fully held jet",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.jet_taper",
+        "range": null
+      },
+      {
         "description": "pressure at the base of a giant's weather layer, where its eddies are fed (Pa)",
         "dim": [
           -1,
@@ -11513,6 +13389,20 @@
           0
         ],
         "id": "weather.layer_pressure",
+        "range": null
+      },
+      {
+        "description": "how fast a giant's eddies spread cloud north and south (m²/s)",
+        "dim": [
+          2,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.meridional_mixing",
         "range": null
       },
       {
@@ -11558,6 +13448,20 @@
         "range": null
       },
       {
+        "description": "how strongly a band's wind changes across it, the size of its own vorticity (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.shear",
+        "range": null
+      },
+      {
         "description": "the sine of a latitude",
         "dim": [
           0,
@@ -11569,6 +13473,34 @@
           0
         ],
         "id": "weather.sine_latitude",
+        "range": null
+      },
+      {
+        "description": "the age beyond which a giant's cloud is stirred finer than its picture shows (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.stir_horizon",
+        "range": null
+      },
+      {
+        "description": "how fast a giant's eddies stretch its cloud, as a rate (s⁻¹)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.strain_rate",
         "range": null
       },
       {

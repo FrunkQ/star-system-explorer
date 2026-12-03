@@ -46,7 +46,9 @@ import band_rows  # noqa: E402
 import photo_rows  # noqa: E402
 import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
+import colourant_rows  # noqa: E402
 import dust_rows  # noqa: E402
+import shrink_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -82,6 +84,7 @@ SOURCES = {
     "iau2015b2": ("IAU 2015 Resolution B2: the parsec is 648000/π au", None, "https://www.iau.org/static/resolutions/IAU2015_English.pdf", "unverified"),
     "iupac2021": ("Prohaska, T. et al. 2022, Pure Appl. Chem. 94, 573: standard atomic weights of the elements 2021 (IUPAC Technical Report)", "10.1515/pac-2019-0603", None, "verified"),
     "lodders2021": ("Lodders, K. 2021, Space Sci. Rev. 217, 44: relative atomic solar system abundances, mass fractions, and atomic masses of the elements and their isotopes (Table 3, proto-solar columns)", "10.1007/s11214-021-00825-8", None, "verified"),
+    "slyuta1997": ("Slyuta, E. N. and Voropaev, S. A. 1997, Icarus 129, 401: gravitational deformation in shaping asteroids and small satellites; the yield strength a body needs to keep a non-equilibrium figure, read from the shapes of bodies in the transition: icy Mimas and Hyperion 0.38 to 1.4 MPa at 70 K, Proteus 1.62 MPa at 30 to 40 K, Pallas and Ceres 16.0 to 60.2 MPa (abstract)", "10.1006/icar.1997.5776", None, "verified"),
     "lodders2003": ("Lodders, K. 2003, ApJ 591, 1220: solar system abundances and condensation temperatures of the elements", "10.1086/375492", None, "verified"),
     "oberg2011": ("Öberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: the effects of snowlines on C/O in planetary atmospheres (H2O 135 K, CO2 47 K, CO 20 K)", "10.1088/2041-8205/743/1/L16", None, "unverified"),
     "nubase2020": ("Kondev, F. G., Wang, M., Huang, W. J., Naimi, S. and Audi, G. 2021, Chinese Phys. C 45, 030001: the NUBASE2020 evaluation of nuclear physics properties", "10.1088/1674-1137/abddae", None, "verified"),
@@ -149,6 +152,7 @@ SOURCES = {
     "mcgaugh2016": ("McGaugh, S. S., Lelli, F. and Schombert, J. M. 2016, Phys. Rev. Lett. 117, 201101: radial acceleration relation in rotationally supported galaxies", "10.1103/PhysRevLett.117.201101", None, "verified"),
     "randall2008": ("Randall, S. W. et al. 2008, ApJ 679, 1173: constraints on the self-interaction cross section of dark matter from the Bullet Cluster", "10.1086/587859", None, "verified"),
     "desi2024": ("DESI Collaboration (Adame, A. G. et al.) 2025, JCAP 02, 021: DESI 2024 VI, cosmological constraints from baryon acoustic oscillations", "10.1088/1475-7516/2025/02/021", None, "verified"),
+    "braude2020": ("Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Icarus 338, 113589: colour and tropospheric cloud structure of Jupiter from MUSE/VLT, retrieving a universal chromophore (table 3, retrieved imaginary index of the chromophore)", None, "https://arxiv.org/abs/1912.00918", "verified"),
     "fudge-register": ("SSE4 fudge register: an authored stand-in kept because no measured value fits (reason in docs/fudges.md)", None, "https://github.com/FrunkQ/star-system-explorer/blob/main/docs/fudges.md", "authored"),
 }
 
@@ -769,6 +773,17 @@ MIXTURES = [
      "recipe": {"h2": 0.86, "he": 0.14}, "by": "volume", "src": "fudge-register", "check": "authored",
      "note": "the weather pack's giant air at 0.0023 kg/mol; the reader's worked-out molar mass replaces it",
      "thermal": {"heat_capacity": val(12000.0, "J kg-1 K-1", NIST, "unverified", note="by mass from hydrogen near 300 K and helium (5193); colder hydrogen holds less")}},
+    # PQ13: the giants' red colouring. Its index is a retrieval from Jupiter's own spectra, not a laboratory
+    # measurement: Carlson et al. 2016 measured the laboratory compound, but its numbers are only in figures.
+    {"id": "chromophore", "names": {"physics": "Jovian red chromophore (photolysed ammonia with acetylene)", "plain": "giant-planet red colouring", "story": "red cloud stain"},
+     "recipe": {}, "by": "mass", "src": "braude2020", "check": "verified",
+     "note": "the red colour-carrier in Jupiter's clouds; its make-up is unknown (Carlson et al. 2016 propose photolysed ammonia reacting with acetylene)",
+     "optical": {"refractive_index": {
+         "lambda_nm": [450.0, 500.0, 550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0],
+         "n": [1.4] * 11,
+         "k": [0.033, 0.023, 0.016, 0.0107, 0.0077, 0.0081, 0.0078, 0.0065, 0.0091, 0.0083, 0.007],
+         "src": "braude2020", "retrieved_radius_um": 0.05,
+         "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"}}},
     # Ship fuels by mass, one per base-nav fuel id ("fuel-" + id). Antimatter has no row: no stored density.
     {"id": "fuel-hydrogen", "names": {"physics": "liquid hydrogen", "plain": "hydrogen fuel", "story": "hydrogen"},
      "recipe": {"h2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
@@ -844,11 +859,13 @@ _STRENGTH = {
     "formation-rock": {
         "tensile_strength": val(1.0e6, "Pa", "fudge-register", "unverified", note="rock at the scale of a small asteroid, about 1 MPa (Holsapple 2007, Icarus 187, 500); laboratory samples are ten times stronger, large bodies weaker; recalled, not read"),
         "compressive_strength": val(1.0e8, "Pa", "fudge-register", "unverified", note="chondritic and basaltic rock about 100 MPa; recalled, not read"),
+        "yield_strength": val(4.0e7, "Pa", "slyuta1997", "authored", note="what rock holds against its own weight over geological time, the middle of 16 to 60 MPa read from the shapes of Pallas and Ceres; sets the round size (sse-small round_km, fudge SB-round-mix)"),
         "rubble_cohesion": val(25.0, "Pa", "fudge-register", "unverified", note="van der Waals cohesion among the fine grains of a rubble pile, tens of pascals (Sanchez and Scheeres 2014, Meteorit. Planet. Sci. 49, 788); recalled, not read"),
     },
     "formation-water": {
         "tensile_strength": val(1.0e5, "Pa", "fudge-register", "unverified", note="water ice at the scale of a small body, about a tenth of rock's (Holsapple 2007); recalled, not read"),
         "compressive_strength": val(1.0e7, "Pa", "fudge-register", "unverified", note="cold water ice about 10 MPa; recalled, not read"),
+        "yield_strength": val(1.0e6, "Pa", "slyuta1997", "authored", note="what ice holds against its own weight over geological time at about 70 K, the middle of 0.38 to 1.4 MPa read from the shapes of Mimas and Hyperion; colder ice is stronger (Proteus 1.62 MPa at 30 to 40 K), not yet weighed; sets the round size (sse-small round_km, fudge SB-round-mix)"),
     },
 }
 for _id, _kv in _STRENGTH.items():
@@ -952,11 +969,21 @@ for _k, _v in melt_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 melt_rows.apply(MIXTURES, val)
+# TC1: what colours a giant's air beyond its gases and clouds (scripts/colourant_rows.py).
+for _k, _v in colourant_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+colourant_rows.apply(MIXTURES, val, SUBSTANCES)
 # TX3: the grains of a system's drifting dust (scripts/dust_rows.py).
 for _k, _v in dust_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 dust_rows.apply(MIXTURES, val)
+# TX0: shrinking worlds and thin air from the ground (scripts/shrink_rows.py).
+for _k, _v in shrink_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+shrink_rows.apply(MIXTURES, SUBSTANCES, val)
 # Lifetimes of gases in sunlight, for the ice ground and the comets (scripts/photo_rows.py).
 for _k, _v in photo_rows.SOURCES.items():
     assert _k not in SOURCES, _k
@@ -1047,7 +1074,7 @@ def build():
                 "groups": GROUPS,
                 "units": units(),
                 "origin_legend": [{"id": k, "physics": v[0], "plain": v[1], "story": v[2]} for k, v in element_origins.SOURCE_NAMES.items()],
-                "elements": elements(),
+                "elements": photo_rows.apply_elements(elements(), val),
                 "isotopes": ISOTOPES,
                 "substances": add_widening_figures(SUBSTANCES),
                 "mixtures": MIXTURES,

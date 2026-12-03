@@ -567,6 +567,18 @@ impl Star {
     }
 }
 
+/// What a donor can give, solar masses: its envelope over its core, or the
+/// whole of a brown dwarf, which is degenerate through and through with no
+/// core apart from itself (BX-reach: taking its "envelope" as nothing held it
+/// to 1e-8 solar masses a step, so a period-bounce feed ran out of steps).
+fn givable(mass: f64, n: &Now) -> f64 {
+    if n.phase == Phase::BrownDwarf {
+        mass
+    } else {
+        (mass - n.core).max(0.0)
+    }
+}
+
 /// BX3: a main-sequence star's convective envelope, solar masses: all of it
 /// below the lower braking mass, a share falling to none at the upper one
 /// (after Hurley, Pols and Tout 2000, `M_env,0`), none otherwise.
@@ -1272,7 +1284,7 @@ fn age_two(
                     } else {
                         over.min(s[di].thermal_rate(t1, false, set.thermal_share))
                     };
-                    let envelope = (md - nd.core).max(0.0);
+                    let envelope = givable(md, &nd);
                     let mut dm = (rate * step * 1e6).min(envelope);
                     // BX3: a dwarf fed to a compact star by the orbit's loss gives just
                     // what keeps it at its lobe: the gas lost from beside the accretor
@@ -1522,7 +1534,7 @@ fn age_two(
         }) / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
         if let (Some(d), true) = (donor, rate_now > 0.0) {
-            let envelope = (s[d].mass - s[d].now(t1).core).max(1e-6);
+            let envelope = givable(s[d].mass, &s[d].now(t1)).max(1e-6);
             dt = dt.min(set.transfer_step * envelope / rate_now / 1e6);
         }
         if !merged && !apart && loss_rate > 0.0 {

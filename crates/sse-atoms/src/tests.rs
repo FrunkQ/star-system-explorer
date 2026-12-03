@@ -2142,3 +2142,246 @@ fn hot_spot_mirror_matches_its_block() {
     }
     assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
 }
+
+#[test]
+fn oxygen_blocks_match_the_air_box_sums() {
+    use crate::oxygen as ox;
+    let yr = sse_core::sheet::YR_JULIAN;
+    let near = |a: f64, b: f64, what: &str| {
+        assert!(
+            (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1e-30),
+            "{what}: {a} against {b}"
+        );
+    };
+    for o in [0.0, 1e-4, 0.05, 1.0, 3.0] {
+        near(
+            run("sse.redox.burial_efficiency", &[o])[0],
+            ox::burial_efficiency(o, 2.1276, 0.755, 1.0),
+            "burial efficiency",
+        );
+        near(
+            run("sse.redox.photorespiration", &[o])[0],
+            ox::photorespiration(o, 0.5),
+            "photorespiration",
+        );
+        near(
+            run("sse.redox.oxidative_weathering", &[o])[0] * yr,
+            ox::oxidative_weathering(o, 6.5e12, 0.5),
+            "oxidative weathering",
+        );
+        for (s, mo) in [(1.0, 4.5e12), (0.01, 2.0e12)] {
+            near(
+                run("sse.redox.pyrite_burial", &[s, o, mo / yr])[0] * yr,
+                ox::pyrite_burial(s, o, mo, 0.53e12, 4.5e12, 1e-6),
+                "pyrite burial",
+            );
+            near(
+                run("sse.redox.pyrite_weathering", &[s, o])[0] * yr,
+                ox::pyrite_weathering(s, o, 0.53e12, 0.5),
+                "pyrite weathering",
+            );
+        }
+    }
+    // Today's air is the calibration point of every factor.
+    // (2.1276 e^-0.755 is 1 to the cited figures' rounding, 5e-6.)
+    let e1 = ox::burial_efficiency(1.0, 2.1276, 0.755, 1.0);
+    assert!((e1 - 1.0).abs() < 1e-5, "efficiency at PAL {e1}");
+    near(
+        ox::fire_factor(0.21, 48.0, 9.08, 5.0, 3.0),
+        1.0,
+        "fire at 21%",
+    );
+    for r in [0.0, 0.1, 0.21, 0.3, 0.5] {
+        near(
+            run("sse.redox.fire_factor", &[r])[0],
+            ox::fire_factor(r, 48.0, 9.08, 5.0, 3.0),
+            "fire",
+        );
+    }
+    for s in [0.0, 0.3, 1.0] {
+        near(
+            run("sse.redox.gypsum_burial", &[s])[0] * yr,
+            ox::gypsum_burial(s, 1e12),
+            "gypsum burial",
+        );
+        near(
+            run("sse.redox.gypsum_weathering", &[s])[0] * yr,
+            ox::gypsum_weathering(s, 1e12),
+            "gypsum weathering",
+        );
+    }
+    let (mc, prod) = (sse_core::sheet::atomic_weight::C, 2.9e16);
+    near(
+        run(
+            "sse.redox.organic_burial",
+            &[prod / 1000.0 / yr, mc / 1000.0, 1.7],
+        )[0] * yr,
+        ox::organic_burial(prod, mc, 0.001, 1.7),
+        "organic burial",
+    );
+    let (pal, dt) = (3.78e19, 5.0e6);
+    for c in [-1e18, 0.0, 1e15, 1e19, 4e19] {
+        let got = run(
+            "sse.redox.oxygen_after_weathering",
+            &[c, 6.5e12 / yr, dt * yr, pal],
+        );
+        let (o2, w) = ox::oxygen_after_weathering(c, 6.5e12, dt, pal);
+        near(got[0], o2, "oxygen after weathering");
+        near(got[1], w, "weathered");
+        // The step is the end state of the balance: O2 + k dt sqrt(O2/PAL) = c.
+        if c > 0.0 {
+            let back = o2 + 6.5e12 * dt * m::sqrt(o2 / pal);
+            assert!((back - c).abs() <= 1e-9 * c, "balance {back} against {c}");
+        }
+    }
+    near(
+        run(
+            "sse.redox.reservoir_step",
+            &[4e19, 1e12 / yr, 2.5e-8 / yr, dt * yr],
+        )[0],
+        ox::reservoir_step(4e19, 1e12, 2.5e-8, dt),
+        "reservoir step",
+    );
+    let area = 5.1007e14;
+    let got = run("sse.atmosphere.diffusion_limited_escape", &[1e-3, area]);
+    let (h2, o2) = ox::diffusion_limited_escape(1e-3, area, ox::ESCAPE_LIMIT);
+    near(got[0] * yr, h2, "escape");
+    near(got[1] * yr, o2, "oxygen left");
+    // Catling et al. 2001: 2.5e13 f_T cm^-2 s^-1 over the Earth.
+    near(
+        h2,
+        2.5e13 * 1e-3 * area * 1e4 * yr / sse_core::sheet::N_A,
+        "the diffusion limit",
+    );
+    // F2, the redox half (Claire, Catling and Zahnle 2006).
+    let fit = |d: f64| run("sse.redox.metamorphic_gas_ratio", &[d])[0];
+    const H2C: [f64; 10] = [
+        0.058, 1.75, 0.012, 2.44, 0.072, 0.85, -2.3, -2.1, -1.3, -1.1,
+    ];
+    for x in [1.0, 0.95, 0.9, 0.85, 0.8, 0.6, 0.0] {
+        near(
+            run("sse.redox.crust_fo2", &[x])[0],
+            ox::crust_fo2(x, 0.111, 0.25, -15.8, -14.2, -3.0, 2.0),
+            "crust fO2",
+        );
+    }
+    // The paper's two worked values: MORB-like iron 1.6 log units under
+    // today's crust, which sits at QFM.
+    near(
+        ox::crust_fo2(1.0 / 1.111, 0.111, 0.25, -15.8, -14.2, -3.0, 2.0),
+        -1.6,
+        "MORB crust",
+    );
+    assert!(ox::crust_fo2(0.8, 0.111, 0.25, -15.8, -14.2, -3.0, 2.0).abs() < 1e-12);
+    for d in [-3.0, -2.2, -1.6, -1.2, 0.0, 1.0, 2.0] {
+        near(fit(d), ox::joined_exponentials(d, &H2C), "gas ratio");
+    }
+    // Table 1's representative values: χH2 is 0.308, 0.1296 and 0.054 at
+    // QFM-1, QFM and QFM+1 (the mean of the two fits).
+    const H2N: [f64; 10] = [
+        0.383, 1.59, 0.025, 2.79, 0.187, 0.87, -2.3, -2.1, -1.3, -1.1,
+    ];
+    let xh = |d: f64| (ox::joined_exponentials(d, &H2C) + ox::joined_exponentials(d, &H2N)) / 2.0;
+    assert!((xh(0.0) - 0.1296).abs() < 5e-4 && (xh(1.0) - 0.054).abs() < 1e-3);
+    assert!((xh(-1.0) - 0.308).abs() < 0.01, "χH2 at QFM-1 {}", xh(-1.0));
+    let (h, c) = ((0.072, 0.187), (0.194, 0.263));
+    for q in [1.0, 2.5] {
+        let got = run("sse.redox.metamorphic_reductants", &[q, h.0, h.1, c.0, c.1])[0] * yr;
+        near(
+            got,
+            ox::metamorphic_reductants(q, h, c, 0.256, 20e12),
+            "metamorphic reductants",
+        );
+        near(
+            run("sse.redox.volcanic_reductants", &[q])[0] * yr,
+            ox::volcanic_reductants(q, 1.5e12),
+            "volcanic reductants",
+        );
+    }
+    // km 0.256 is the untuned value: today's 1.5 Tmol a year at QFM.
+    let now = ox::metamorphic_reductants(1.0, h, c, 0.256, 20e12);
+    assert!((now - 1.5e12).abs() < 0.01e12, "F_M today {now}");
+    let (fu, fl) = (3.06e21, 2.19e22);
+    near(
+        run(
+            "sse.redox.crust_exchange",
+            &[0.95 * fu, 0.9 * fl, fu, fl, 4e8 * yr],
+        )[0] * yr,
+        ox::crust_exchange(0.95 * fu, 0.9 * fl, fu, fl, 4e8),
+        "crust exchange",
+    );
+    // Daines, Mills and Lenton 2017: weathering scales with the old carbon.
+    let u0 = 0.9 * fu;
+    for c in [0.0, 1.25e21, 3.0e21] {
+        let u = u0 + 4.0 * c;
+        near(
+            run("sse.redox.weatherable_carbon", &[u, u0, 1.25e21])[0],
+            ox::weatherable_carbon(u, u0, 1.25e21),
+            "weatherable carbon",
+        );
+        near(
+            run("sse.redox.carbon_subduction", &[c, 2.7e9 * yr])[0] * yr,
+            ox::carbon_subduction(c, 2.7e9),
+            "carbon subduction",
+        );
+    }
+    // Plank and Malinverno 2026: 5.5 Mt C a year today.
+    let today = ox::carbon_subduction(1.25e21, 2.7e9) * 12.011 / 1e12;
+    assert!((today - 5.56).abs() < 0.1, "{today} Mt C a year");
+}
+
+/// PL1: the plasma ledger's compiled sums are their blocks' sums, and the
+/// cited rows hold their anchors (Io's 370 eV gives 0.42 and 0.65 days;
+/// Enceladus's 60 eV gives 0.27 and 58 days) and stay flat outside them.
+#[test]
+fn plasma_mirrors_match_their_blocks() {
+    use crate::plasma as pl;
+    let ev = sse_core::sheet::E;
+    // Io: Jupiter's spin and mass, Io's orbit, a 22 u ion.
+    let (p, a, gm, mi) = (
+        35730.0,
+        4.218e8,
+        1.266_865_34e17,
+        22.0 * sse_core::sheet::M_U,
+    );
+    let got = run("sse.plasma.pickup", &[p, a, gm, mi]);
+    let v = pl::pickup_speed(p, a, gm);
+    assert!((got[0] / v - 1.0).abs() <= 1e-12, "{got:?} {v}");
+    assert!((got[1] / pl::pickup_energy(mi, v) - 1.0).abs() <= 1e-12);
+    // Absolute: Delamere et al. 2007 give 57 km/s at Io.
+    assert!((55e3..=59e3).contains(&v), "{v}");
+    for e_ev in [10.0, 60.0, 150.0, 370.0, 2000.0] {
+        let e = e_ev * ev;
+        let s = run("sse.plasma.ionised_share", &[e])[0];
+        let want = pl::ionised_share(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::SHARE_LOW,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::SHARE_HIGH,
+        );
+        assert!((s - want).abs() <= 1e-12, "{e_ev} eV: {s} {want}");
+        let t = run("sse.plasma.gas_lifetime", &[e])[0];
+        let want = pl::gas_lifetime(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::LIFETIME_LOW_S,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::LIFETIME_HIGH_S,
+        );
+        assert!((t / want - 1.0).abs() <= 1e-12, "{e_ev} eV: {t} {want}");
+    }
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[10.0 * ev])[0],
+        pl::SHARE_LOW
+    );
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[2000.0 * ev])[0],
+        pl::SHARE_HIGH
+    );
+    let d = run("sse.plasma.disc", &[500.0, 7.4e4]);
+    let (m, e) = pl::disc(500.0, pl::TRANSPORT_S, 7.4e4);
+    assert!((d[0] / m - 1.0).abs() <= 1e-12 && (d[1] / e - 1.0).abs() <= 1e-12);
+    // Absolute: 500 kg/s for forty days is 1.73 million tonnes.
+    assert!((m - 1.728e9).abs() < 1e6, "{m}");
+}

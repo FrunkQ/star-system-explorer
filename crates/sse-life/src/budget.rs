@@ -622,6 +622,42 @@ pub fn biomass_class(g: f64) -> &'static str {
     }
 }
 
+/// A habitat's production shared among its metabolisms, g C per year: in
+/// proportion to their energy caps, counting only the best light one (light
+/// metabolisms compete for the same light; the others add). The shares sum to
+/// the production, so a nutrient-limited habitat's carbon is never counted at
+/// its energy cap. Empty when the habitat makes nothing.
+pub fn production_by_metabolism(h: &HabitatBudget, bp: &BudgetParams) -> Vec<(String, f64)> {
+    let Some(p) = h.production_gc_yr.filter(|x| *x > 0.0) else {
+        return vec![];
+    };
+    let is_light = |id: &str| {
+        bp.metabolisms
+            .iter()
+            .any(|mb| mb.id == id && mb.channel == "light")
+    };
+    let best = h
+        .by_metabolism
+        .iter()
+        .filter(|(id, _)| is_light(id))
+        .max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(a.0)))
+        .map(|x| x.0.clone());
+    let counted: Vec<(String, f64)> = h
+        .by_metabolism
+        .iter()
+        .filter(|(id, _)| !is_light(id) || best.as_ref() == Some(*id))
+        .map(|(id, v)| (id.clone(), *v))
+        .collect();
+    let total: f64 = counted.iter().map(|x| x.1).sum();
+    if total <= 0.0 {
+        return vec![];
+    }
+    counted
+        .into_iter()
+        .map(|(id, v)| (id, p * v / total))
+        .collect()
+}
+
 /// Box B for a whole world: every habitat, for the metabolisms in `have` (ids).
 pub fn world_budget(g: &HabitatGraph, bp: &BudgetParams, have: &[String]) -> WorldBudget {
     let mets: Vec<&Metabolism> = bp

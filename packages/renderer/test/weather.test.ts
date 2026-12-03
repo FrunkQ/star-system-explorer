@@ -7,7 +7,7 @@ import { cubeDirection } from "../../ui-contract/src/index.ts";
 import { Session } from "../../ui-contract/src/session.ts";
 import { gmSeat } from "../../ui-contract/src/seat.ts";
 import { nodeKernel } from "../../ui-contract/test/node-kernel.ts";
-import { addLayers, cloudReflectance, narrateWeather, readWeather, slabReflectance, stormAt, weatherAt, withWeather, type WeatherCell, type WeatherSystem, type WeatherTile } from "../src/weather.ts";
+import { addLayers, cloudReflectance, facingStorm, narrateWeather, readWeather, slabReflectance, stormAt, weatherAt, withWeather, type WeatherCell, type WeatherSystem, type WeatherTile } from "../src/weather.ts";
 
 const layer = (cover: number, tau: number, type = "stratus") => ({ cloud_cover: cover, cloud_type: type, condensate: cover > 0 ? "water" : "", optical_depth: tau, wind_m_s: [0, 0] as [number, number], turbulence: 0 });
 const cell = (lat: number, lon: number, cover: number, tau: number): WeatherCell => ({ lat_deg: lat, lon_deg: lon, layers: [layer(cover, tau), layer(0, 0, "none"), layer(0, 0, "none")], precip_kind: cover > 0.5 ? "rain" : "none", precip_mm_day: cover > 0.5 ? 4 : 0, temp_offset_k: 0, lightning_km2_yr: 0, aerosols: [] });
@@ -87,4 +87,14 @@ test("the kernel's Earth weather: cloudy but not overcast, storms named, the sam
   } finally {
     await k.close();
   }
+});
+
+test("a world faces its largest storm, where the weather says it stands at the moment asked", () => {
+  const storm = (id: string, size_km: number, lat: number, lon: number): WeatherSystem => ({ id, kind: "oval", lat_deg: lat, lon_deg: lon, track: [[-1000, lat, lon - 40], [1000, lat, lon + 40]], size_km, strength: 10, born: -1000, ends: 1000, why: "" });
+  // Not the coarse track's sample: the position the field draws.
+  assert.deepEqual(facingStorm([storm("small", 3000, 30, 10), storm("great", 16000, -22, -98), storm("mid", 9000, 0, 0)]), { lat_deg: -22, lon_deg: -98 });
+  // A polar ring, however large, always sits at its pole: not one to turn to.
+  assert.deepEqual(facingStorm([storm("pole:s:ring", 40000, -90, 0), storm("great", 16000, -22, -98)]), { lat_deg: -22, lon_deg: -98 });
+  assert.equal(facingStorm([storm("pole:n:ring", 40000, 90, 0)]), null);
+  assert.equal(facingStorm([]), null);
 });

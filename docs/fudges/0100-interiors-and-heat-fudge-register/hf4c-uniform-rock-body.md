@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface/src/core.rs, each world flexes as one uniform body of mantle rock (HF4c.1) | Im k2 from a uniform Andrade body of the mantle's rock at its viscosity now; an icy moon is rock all through, and a liquid core does not let the mantle flex more | The layered response (HF4c.2) and ice shells (HF4d) are not built; melt design 4.2 says the uniform block serves small bodies with no layers | `sse.tides.layered_response` (HF4c.2) with ice and ocean layers (HF4d) | Stand-in (HF4c.1) |

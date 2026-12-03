@@ -10,8 +10,13 @@ pub fn base_surface_pack() -> PackManifest {
         .expect("base-surface pack")
 }
 
+/// The base-surface settings. Read from the built-in pack once and kept: callers ask for them inside per-world and
+/// per-tile work (giant field facts, the atlas), and parsing the pack each time made one recompute after an edit
+/// take about 5 s (2 Dec 2026). The pack is a constant, so the kept copy is exactly what a fresh parse gives.
 pub fn settings() -> SurfaceSettings {
-    SurfaceSettings::from_packs(&[base_surface_pack()]).expect("surface settings")
+    static S: std::sync::OnceLock<SurfaceSettings> = std::sync::OnceLock::new();
+    S.get_or_init(|| SurfaceSettings::from_packs(&[base_surface_pack()]).expect("surface settings"))
+        .clone()
 }
 
 #[derive(Deserialize)]

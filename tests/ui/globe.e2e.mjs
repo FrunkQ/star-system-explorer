@@ -83,10 +83,13 @@ try {
     const px = await pixelsOf(gm, globe);
     assert.notDeepEqual(px.centre, px.corner, "the globe is drawn");
     const before = px.centre.join(",");
+    // It may open facing its largest storm (Body.svelte), so the turn is read from where it started.
+    await gm.waitForSelector("[data-body] [data-tier]:not([data-facing])", { timeout: 30000 });
+    const lon0 = Number(await globe.getAttribute("data-lon"));
     await globe.focus();
     await gm.keyboard.press("Shift+ArrowRight");
     await gm.keyboard.press("Shift+ArrowRight");
-    assert.equal(await globe.getAttribute("data-lon"), "90");
+    assert.equal(Number(await globe.getAttribute("data-lon")), (Math.round(lon0) + 90) % 360);
     await gm.waitForTimeout(300);
     const after = (await pixelsOf(gm, globe)).centre.join(",");
     assert.notEqual(after, before, "turning the globe redraws it");

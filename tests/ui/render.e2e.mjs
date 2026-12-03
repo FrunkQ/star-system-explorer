@@ -48,7 +48,11 @@ const pixelsOf = async (page, loc) => {
       for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k];
       return m.map((x) => Math.round(x / (d.length / 4)));
     };
-    return { centre: mean(0.5, 0.5), upper: mean(0.4, 0.35), corner: mean(0.03, 0.03) };
+    // A 5 by 5 grid over the disc, for a change anywhere on the face (the face's centre longitude varies: the globe
+    // opens facing the largest storm).
+    const grid = [];
+    for (let j = 1; j <= 5; j++) for (let i = 1; i <= 5; i++) grid.push(mean(0.2 + 0.1 * i, 0.2 + 0.1 * j));
+    return { centre: mean(0.5, 0.5), upper: mean(0.4, 0.35), corner: mean(0.03, 0.03), grid };
   }, b64);
 };
 
@@ -101,7 +105,7 @@ try {
       await gm.waitForTimeout(400);
       if (t === "text") {
         const words = await gm.locator("[data-narration]").innerText();
-        assert.match(words, /^Earth \(sample\), the face centred on 20° N, 0° E: \d+% under water/);
+        assert.match(words, /^Earth \(sample\), the face centred on 30° N, \d+° [EW]: \d+% under water/);
         assert.equal(await gm.locator("[data-body] [data-tier] canvas").count(), 0, "words only: no canvas");
       } else {
         assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1);
@@ -147,7 +151,11 @@ try {
         const at = (x, y) => [...g.getImageData(Math.round(x * b.width), Math.round(y * b.height), 1, 1).data];
         return { w: b.width, centre: at(0.5, 0.5), corner: at(0.02, 0.02) };
       });
-      assert.equal(px.w, 1024, "photographs are 1024 px across");
+      // KR1: the side follows the device's measured speed (1024 px where it can afford it, never under 512), and the
+      // caption says the side it was drawn at.
+      const side = Number(/averaged at (\d+) px|drawn at twice/.exec(note)?.[1] ?? 1024);
+      assert.equal(px.w, side, `the photograph is as wide as its caption says: ${px.w} px against ${side}`);
+      assert.ok(px.w >= 512 && px.w <= 1024, `photographs are 512 to 1024 px across: ${px.w}`);
       assert.ok(px.centre[3] > 250 && px.centre[0] + px.centre[1] + px.centre[2] > 30, `the world is in the picture: ${px.centre}`);
       assert.ok(px.corner[3] < 10, `space around it is clear: ${px.corner}`);
       if (screens) {
@@ -249,7 +257,7 @@ try {
       await gm.waitForTimeout(800);
       const iceEarly = await pixelsOf(gm, globe(gm));
       await shot(gm, `render-lapse-ice-early-${name}`);
-      assert.notDeepEqual(iceEarly.centre, today.centre, "the past is drawn, not today's surface");
+      assert.notDeepEqual(iceEarly.grid, today.grid, "the past is drawn, not today's surface");
       const label = await globe(gm).getAttribute("aria-label");
       assert.match(label, /billion years ago, ice and glaciers: land \d+% of the surface/, label);
       // U22: the events are marked on the scrubber; a mark moves time to it and opens the why card with what lay there.

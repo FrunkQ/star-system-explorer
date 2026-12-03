@@ -41,12 +41,12 @@
         "Sea of Zenorna",
         "Sea of Isis"
       ],
-      "layers": "667e36b3a5465d97a0061cead8ec9c9e3b7760d3f8e621a0e5537c2289d65a5b",
-      "register": "4c58a513db00a245f33a03198b899ccc6f469aa4a3e6bc69f3efdbb9dea22663",
+      "layers": "9e6319a03b84c0904713d53ec12cceaaa5c8d82dc9f6051f6858ae1c19632efe",
+      "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
       "tiles": [
-        "e8f9ee92b4321d20fc2f3e84b88f84852ada9201010453d4fd8e33c1613f416e",
-        "b9f93f370164867d2b52a800302f43705b0d3d349c8638dbcdafb330353a7e7a",
-        "50fb6aca1748721eea64637790ba02d6ce68217497c0cc449a1a9a960a4706f3"
+        "ec185dcf3a92cacc5c8b0b289005f62ee774662a2d656aebf485fd9a8cc27834",
+        "0d5ad07e2a24a01c7991ee79f997c5ea941a9902e83d65d159bc14d8d4f51c4e",
+        "b16cdd72e17085c3811cfc61c47858365e51bc2c906e9ffd6810dc915f99e274"
       ]
     },
     {
@@ -71,7 +71,7 @@
         "Mount Mior",
         "Ororbe Range"
       ],
-      "layers": "435eb30bd0e519f76f8d5e45642dd2595a9743967b36efdc2f65106677dfd798",
+      "layers": "22459bc7bb1e40140e0b00b19d87fd9f156111d522cf26803f032fe200b3d194",
       "register": "704853807a378d884f63c40b88596b53e73b057fb3469773a24ebe7c17fc85a7",
       "tiles": [
         "a8d3682e654f46e191c37dd98a0f90fb7e7e04e63277a6861af91c9462bad27f",

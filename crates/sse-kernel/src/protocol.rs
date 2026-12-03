@@ -861,6 +861,21 @@ pub enum Request {
         #[ts(optional)]
         feh: Option<f64>,
     },
+    /// The lines round one star (world histories design 2E, the system
+    /// edit screen's strip): where its present light gives each of
+    /// formation's condensation temperatures (rock, soot, water, CO2, CO),
+    /// and the liquid-water zone's two edges. `luminosity_w` and `teff_k`
+    /// are the star's now. Read-only, no system, no events. `offered` is
+    /// a `water_zone` block the caller offers for a stack that has none
+    /// (the shell offers the base climate pack's, as it offers the base
+    /// atlas and names); a stacked pack's block always wins over it.
+    StarZones {
+        luminosity_w: f64,
+        teff_k: f64,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        offered: Option<serde_json::Value>,
+    },
     /// Fog of war from sensors (RK14, Atomic Rockets plan section 17), the
     /// sums: each seat gives `seat`, its instruments (`sensors`, or `fit`
     /// `{tech, hull_length_m}` for the free default set), optionally `own`
@@ -1246,6 +1261,23 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         branch: Option<String>,
+        /// PQ0: answer with the tiles (and refusals) alone: no facts,
+        /// evidence or surface records, and only the asked worlds' envelopes
+        /// built. The tiles are the same as in the full answer.
+        #[serde(default)]
+        #[ts(optional)]
+        tiles_only: Option<bool>,
+        /// KR5 (the kernel side of WP5): each tile's channels as packed
+        /// numbers instead of JSON arrays. The tile then carries no channel
+        /// arrays and a `packed` object instead: per channel, base64 of its
+        /// values little-endian at its width (`elevation_dm` and
+        /// `surface_age_myr` 4-byte signed and unsigned, `colour` 4-byte
+        /// unsigned, `slope_ddeg` and `albedo` 2-byte unsigned, the rest one
+        /// byte). The same numbers, about a fifth of the text, and no JSON
+        /// arrays to parse.
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
@@ -2666,6 +2698,25 @@ pub enum Request {
         reason: Option<String>,
         at_s: i64,
     },
+    /// CM5 part 2: the delta-v of a stack that drops each stage as it
+    /// empties (design 6.5). `stages` in the order they burn, each a
+    /// `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`)
+    /// or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether
+    /// it `drops` when spent (default true). `payload` constructs or
+    /// `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`.
+    StagingDv {
+        #[ts(
+            type = "{ construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean }[]"
+        )]
+        stages: Vec<crate::budgets::StageIn>,
+        #[serde(default)]
+        #[ts(optional)]
+        payload: Option<Vec<String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        payload_kg: Option<f64>,
+        at_s: i64,
+    },
     /// The GM answers a queued intent; yes applies it at `at_s` (default: when it was sent).
     IntentDecide {
         proposal: String,
@@ -3009,6 +3060,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         galaxy_reach_mpc: Option<f64>,
+        /// Y5b: the stars as columns for drawing (default false): `points`
+        /// in place of `stars`, each column one number a star (address,
+        /// galactic direction, distance, light time, temperature, luminosity,
+        /// double or not, Vega magnitude per band), about a tenth of the
+        /// bytes; with `sun_mag`,
+        /// the Sun at 1 au in each band (the exposure's white), and
+        /// `system_frame` when the observer is a system.
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<bool>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
@@ -3480,6 +3541,7 @@ impl Request {
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
             Request::DescribeStar { .. } => "describe_star",
+            Request::StarZones { .. } => "star_zones",
             Request::FormationRecord { .. } => "formation_record",
             Request::Detect { .. } => "detect",
             Request::Adopt { .. } => "adopt",
@@ -3556,6 +3618,7 @@ impl Request {
             Request::MountConstruct { .. } => "mount_construct",
             Request::ReleaseConstruct { .. } => "release_construct",
             Request::TransferPropellant { .. } => "transfer_propellant",
+            Request::StagingDv { .. } => "staging_dv",
             Request::Programs { .. } => "programs",
             Request::AttachProgram { .. } => "attach_program",
             Request::DetachProgram { .. } => "detach_program",
@@ -3776,6 +3839,11 @@ pub fn ops() -> Vec<OpInfo> {
             "describe_star",
             Cost::Trivial,
             "one star's life line: closed-form fits",
+        ),
+        o(
+            "star_zones",
+            Cost::Trivial,
+            "seven distances, each a fixed bisection through two formula blocks and the light door",
         ),
         o(
             "fog_of_war",
@@ -4638,6 +4706,13 @@ pub enum Response {
         #[ts(type = "unknown")]
         star: serde_json::Value,
     },
+    /// `star_zones`: `{lines: [{key, name, temperature_k, au}], water_zone:
+    /// {inner_au, outer_au, inner, outer, teff_fitted, outside_fits},
+    /// notes, references}` (`zones.rs`).
+    ZonesRead {
+        #[ts(type = "unknown")]
+        zones: serde_json::Value,
+    },
     /// `fog_of_war`: each of `seats` is `{seat, sensors, noticed_to_m?,
     /// marks}` with `sse_sense::fog::Mark`.
     FogRead {
@@ -5128,6 +5203,15 @@ pub enum Response {
         logged: Vec<String>,
         event_id: String,
         state_hash: String,
+    },
+    /// `staging_dv`: per stage `{dv_m_s, start_kg, burnout_kg, dropped_kg,
+    /// construct?}`, the sum, the block each stage ran, and notes.
+    StagingWorked {
+        #[ts(type = "unknown[]")]
+        stages: Vec<serde_json::Value>,
+        dv_m_s: f64,
+        block: String,
+        notes: Vec<String>,
     },
     /// `transfer_propellant`: the kept level each side holds after
     /// (`{address, t}`), the constructs whose mounts it crossed, the whole

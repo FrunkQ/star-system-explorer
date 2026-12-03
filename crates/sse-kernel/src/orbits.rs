@@ -555,6 +555,56 @@ impl<'a> Tree<'a> {
     }
 }
 
+/// PQ15: the mean anomaly, radians, of the orbit that makes each body's
+/// year at `t`: its own orbit round a star, or a moon's planet's. Read from
+/// where the motion (a measured series or the plain orbit) puts that body a
+/// minute either side of `t`, so the year's phase follows the drawn sky.
+pub fn year_mean_anomalies(
+    facts: &Facts,
+    system: &Address,
+    t: i64,
+    seed: Option<&Seed>,
+) -> BTreeMap<Address, f64> {
+    let (_, orbits, host_mass, _) = read_orbits(facts, system, seed);
+    let star = |a: &Address| facts.get(a).and_then(crate::adopt::star_class).is_some();
+    // The body whose orbit makes the year: climb while the host itself goes
+    // round something that is not a star.
+    let year_body = |a: &Address| -> Option<Address> {
+        let mut b = a.clone();
+        for _ in 0..8 {
+            let o = orbits.get(&b)?;
+            if star(&o.host) || !orbits.contains_key(&o.host) {
+                return Some(b);
+            }
+            b = o.host.clone();
+        }
+        None
+    };
+    let dt = 60;
+    let placed = orbits_at(facts, system, &[t - dt, t + dt], seed);
+    let mut ma: BTreeMap<Address, f64> = BTreeMap::new();
+    for p in placed.iter().filter(|p| p.at.len() == 2) {
+        let Some((a, o)) = orbits.iter().find(|(a, _)| a.to_string() == p.address) else {
+            continue;
+        };
+        let a = a.clone();
+        let (r0, r1) = (p.at[0].r_m, p.at[1].r_m);
+        let r = [0, 1, 2].map(|i| 0.5 * (r0[i] + r1[i]));
+        let v = [0, 1, 2].map(|i| (r1[i] - r0[i]) / (2 * dt) as f64);
+        let mu = G * (host_mass.get(&o.host).copied().unwrap_or(0.0) + o.mass);
+        if let Some(el) = elements_from_state(r, v, mu) {
+            ma.insert(a, el[5]);
+        }
+    }
+    orbits
+        .keys()
+        .filter_map(|a| {
+            let y = year_body(a)?;
+            ma.get(&y).map(|m| (a.clone(), *m))
+        })
+        .collect()
+}
+
 /// Every orbiting body at or under `system` in `facts`, at each time.
 ///
 /// Barycentre always: positions come from the Jacobi hierarchy (`Tree`), so

@@ -362,3 +362,42 @@ fn a_stack_without_the_maintenance_block_says_so() {
     assert!(h.closed.is_none());
     assert!(h.missing.contains(&"life_budget.maintenance".to_string()));
 }
+
+/// L2-feed (F1): what a habitat makes is shared among its metabolisms so the
+/// shares sum to its production, never its energy caps: the open ocean is
+/// short of phosphorus, so its oxygen makers are counted at what phosphorus
+/// allows, and only the best light metabolism takes the light.
+#[test]
+fn production_shares_sum_to_production_not_caps() {
+    let all = budgets();
+    let b = &all.iter().find(|(n, _)| n == "earth").unwrap().1;
+    let bp = budget_params();
+    let ocean = find(b, "ocean-sunlit")[0];
+    let caps: f64 = ocean.by_metabolism.values().sum();
+    let prod = ocean.production_gc_yr.unwrap();
+    assert!(
+        caps > 1.5 * prod,
+        "the ocean's caps {caps:e} exceed its {prod:e}"
+    );
+    let shares = production_by_metabolism(ocean, &bp);
+    let sum: f64 = shares.iter().map(|x| x.1).sum();
+    assert!((sum - prod).abs() <= 1e-9 * prod, "{sum:e} vs {prod:e}");
+    let lights = shares
+        .iter()
+        .filter(|(id, _)| {
+            bp.metabolisms
+                .iter()
+                .any(|m| &m.id == id && m.channel == "light")
+        })
+        .count();
+    assert!(lights <= 1, "{shares:?}");
+    for h in &b.habitats {
+        let s: f64 = production_by_metabolism(h, &bp).iter().map(|x| x.1).sum();
+        let p = h.production_gc_yr.unwrap_or(0.0).max(0.0);
+        assert!(
+            (s - p).abs() <= 1e-9 * p.max(1.0),
+            "{}: {s:e} vs {p:e}",
+            h.kind
+        );
+    }
+}

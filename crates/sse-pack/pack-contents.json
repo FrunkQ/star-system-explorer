@@ -42,6 +42,7 @@
         "colours",
         "constants",
         "climate",
+        "water_zone",
         "surface",
         "habitat_rules",
         "gas_mixes",
@@ -129,7 +130,10 @@
         "files",
         "waiting",
         "alpha_centauri",
-        "kepler_16"
+        "kepler_16",
+        "sirius",
+        "procyon",
+        "61_cygni"
       ]
     },
     {
