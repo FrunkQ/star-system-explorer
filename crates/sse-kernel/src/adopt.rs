@@ -1221,6 +1221,7 @@ fn bodies_from_facts(
             tidal_history: vec![],
             // HF6.1: filled once every world of the system is read (tide_budgets).
             tide_orbit: None,
+            tidal_rounding_gyr: None,
             spin_hours: r
                 .get("body.rotation_period")
                 .and_then(as_f64)
@@ -1283,7 +1284,7 @@ fn bodies_from_facts(
         }
         out.push(body);
     }
-    crate::tides::tide_budgets(facts, &mut out, &moons, spec.age_myr, s);
+    crate::tides::tide_budgets(facts, catalogued, &mut out, &moons, spec.age_myr, s);
     out
 }
 

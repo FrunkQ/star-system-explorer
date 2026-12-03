@@ -147,6 +147,9 @@ pub struct Rock {
     pub cp: f64,
     pub alpha: f64,
     pub rigidity: f64,
+    /// How the rock's slow (transient) creep spreads over time scales: the
+    /// Andrade exponent of its tidal response (HF4c.1).
+    pub andrade_exponent: f64,
     /// Creep: viscosity at `t_ref` for rock holding `water_ref` of water,
     /// the activation energy, and water weakening (C / C_ref)^-r with C
     /// floored at `water_floor` (HF7.1, Hirth and Kohlstedt 2003).
@@ -255,6 +258,7 @@ impl Rock {
             cp: v(rock, &["thermal", "heat_capacity"])?,
             alpha: v(rock, &["thermal", "expansivity"])?,
             rigidity: v(rock, &["rigidity"])?,
+            andrade_exponent: v(rock, &["creep", "andrade_exponent"])?,
             eta_ref: v(rock, &["creep", "viscosity_ref"])?,
             t_ref: v(rock, &["creep", "t_ref"])?,
             activation: v(rock, &["creep", "activation"])?,
@@ -334,6 +338,13 @@ pub struct CoreStep {
     pub heat_radiogenic: f64,
     #[serde(default)]
     pub heat_tidal: f64,
+    /// HF4c.1: the world's own tidal response at this state (Im k2 of a
+    /// uniform Andrade body) and the heat it gives, W/m²: the heat the world
+    /// takes unless a measured heat is given.
+    #[serde(default)]
+    pub im_k2: f64,
+    #[serde(default)]
+    pub tidal_own: f64,
     #[serde(default)]
     pub core_heat: f64,
     #[serde(default)]
@@ -398,6 +409,8 @@ impl CoreStep {
             heat_made: l(a.heat_made, b.heat_made),
             heat_radiogenic: l(a.heat_radiogenic, b.heat_radiogenic),
             heat_tidal: l(a.heat_tidal, b.heat_tidal),
+            im_k2: l(a.im_k2, b.im_k2),
+            tidal_own: l(a.tidal_own, b.tidal_own),
             core_heat: l(a.core_heat, b.core_heat),
             core_freezing: l(a.core_freezing, b.core_freezing),
             core_cooling: l(a.core_cooling, b.core_cooling),
@@ -548,19 +561,45 @@ struct Melt {
     hm: f64,
     he: f64,
     hi: f64,
+    /// HF4c.1: the tidal heat the mantle takes, W/m² of surface (its own
+    /// response, or the given heat where one is given), and its own
+    /// response, Im k2, with the heat that gives.
+    tidal: f64,
+    im_k2: f64,
+    tidal_own: f64,
 }
+
+/// HF4c.1: the tide a world feels from its host. `load(t)` is the tidal heat
+/// at `t` Gyr per unit of the world's Im k2, W/m² of surface (the heating
+/// law's factor: the orbit, its stretch then and the host), `omega` the tide's frequency, rad/s. `given` says the heat is
+/// given (a measured heat): the world's own response is then worked out and
+/// published beside it, and the given heat is what heats it.
+pub struct TideLoad<'a> {
+    pub load: &'a dyn Fn(f64) -> f64,
+    pub omega: f64,
+    pub given: bool,
+}
+
+/// A tide whose heat could not reach a millionth of a watt a square metre
+/// even in the softest world (Im k2 of 3/2) is not worked through the
+/// history: planets round their star, far moons ("don't simulate what makes
+/// no difference").
+pub const TIDE_LOAD_FLOOR_W_M2: f64 = 1e-6 / 1.5;
 
 /// The thinnest a lid is kept, m: below it the lid has melted through.
 const LID_FLOOR: f64 = 1.0;
 
 /// The history, or None for a world with no iron core to speak of (or no
 /// solid interior). `heat_w_m2(t)` is the heat made at `t` Gyr, W/m² of
-/// surface: radiogenic, tidal.
+/// surface: radiogenic, and tidal heat given (a measured heat, past spans).
+/// `tide`, when the world feels one, adds the heat of its own tidal response
+/// at each step's state (HF4c.1, melt design 4.1).
 pub fn core_history(
     s: &CoreSettings,
     b: &Body,
     env: &SurfaceEnvelope,
     heat_w_m2: &dyn Fn(f64) -> (f64, f64),
+    tide: Option<&TideLoad>,
 ) -> Option<CoreHistory> {
     if b.deep_envelope || b.core_mass_fraction < 0.01 || b.mass_earth <= 0.0 {
         return None;
@@ -618,6 +657,14 @@ pub fn core_history(
     let a_c = 4.0 * m::PI * rc * rc;
     let g_s = g_n * mass / (r * r);
     let g_c = g_n * mc / (rc * rc);
+    // HF4c.1: the tide it feels, worked only where it could matter.
+    let rho_bulk = mass / (4.0 / 3.0 * m::PI * r * r * r);
+    let (omega, given) = tide.map_or((0.0, false), |x| (x.omega, x.given));
+    let load_at = |t: f64| {
+        tide.map(|x| (x.load)(t))
+            .filter(|l| *l >= TIDE_LOAD_FLOOR_W_M2)
+            .unwrap_or(0.0)
+    };
     let melt =
         |p_pa: f64| iron_melt_k(p_pa / 1e9) * (1.0 - s.melt_depression_per_light * light).max(0.3);
     let p_at = |rr: f64| p_cmb + 2.0 / 3.0 * m::PI * g_n * rho_c * rho_c * (rc * rc - rr * rr);
@@ -795,8 +842,32 @@ pub fn core_history(
                    taken: f64,
                    qc: f64,
                    rad: f64,
-                   tidal: f64| {
-        let q_m = top(t_u, mobile, eta(t_u, wet, phi_soft));
+                   tidal: f64,
+                   load: f64| {
+        let eta_m = eta(t_u, wet, phi_soft);
+        let q_m = top(t_u, mobile, eta_m);
+        // The world's own tidal response at this state (HF4c.1): a uniform
+        // Andrade body of the mantle's rock at its viscosity now.
+        let im_k2 = if load > 0.0 {
+            block(
+                "sse.tides.andrade_response",
+                &[
+                    rock.rigidity,
+                    eta_m,
+                    rho_bulk,
+                    g_s,
+                    r,
+                    omega,
+                    rock.andrade_exponent,
+                    1.0,
+                ],
+            )[0]
+            .max(0.0)
+        } else {
+            0.0
+        };
+        let tidal_own = load * im_k2;
+        let tidal = if given { tidal } else { tidal + tidal_own };
         let t_lb = if mobile { t_s } else { lid_base(t_u) };
         let z_top = if mobile { 0.0 } else { lid };
         let u = if q_m > 0.0 && t_u > t_lb {
@@ -926,6 +997,9 @@ pub fn core_history(
             hm,
             he,
             hi,
+            tidal,
+            im_k2,
+            tidal_own,
         }
     };
     // The lid a step `h_s` seconds on, by the backward Stefan rule
@@ -1014,7 +1088,7 @@ pub fn core_history(
     let mut lid = if mobile_at(t) {
         plate(t_u, top(t_u, true, eta(t_u, wet, 0.0)))
     } else {
-        let f0 = melt_at(t_u, 0.0, false, x, wet, hpe, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let f0 = melt_at(t_u, 0.0, false, x, wet, hpe, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         let f0 = Melt {
             q_m: 0.0,
             hi: 0.0,
@@ -1049,7 +1123,7 @@ pub fn core_history(
         } else {
             0.0
         };
-        let (radiogenic, tidal) = heat_w_m2(t);
+        let (radiogenic, tidal_given) = heat_w_m2(t);
         let qc = q_cmb * a_c;
         let f = melt_at(
             t_u,
@@ -1062,7 +1136,8 @@ pub fn core_history(
             m_cr / mm,
             qc,
             radiogenic,
-            tidal,
+            tidal_given,
+            load_at(t),
         );
         if mobile {
             lid = plate(t_u, f.q_m);
@@ -1324,9 +1399,11 @@ pub fn core_history(
             heat_lost,
             heat_conducted: q_cond,
             heat_erupted: erupted,
-            heat_made: radiogenic + tidal,
+            heat_made: radiogenic + f.tidal,
             heat_radiogenic: radiogenic,
-            heat_tidal: tidal,
+            heat_tidal: f.tidal,
+            im_k2: f.im_k2,
+            tidal_own: f.tidal_own,
             core_heat,
             core_freezing,
             core_cooling: core_heat - core_freezing,
@@ -1362,7 +1439,12 @@ pub fn core_history(
         // heat it loses rises with its temperature, the heat it keeps falls).
         let (rad1, tid1) = heat_w_m2(t + h);
         let taken = m_cr / mm;
-        let at = |t1: f64| melt_at(t1, lid, mobile, x, wet, hpe, phi, taken, qc, rad1, tid1);
+        let load1 = load_at(t + h);
+        let at = |t1: f64| {
+            melt_at(
+                t1, lid, mobile, x, wet, hpe, phi, taken, qc, rad1, tid1, load1,
+            )
+        };
         let gain = |g: &Melt| g.heat_m + qc - g.q_m * a_s - g.hm;
         let miss = |t1: f64| {
             let g = at(t1);
@@ -1446,8 +1528,8 @@ pub fn core_history(
         #[cfg(test)]
         {
             let stores = c_m * (t_next - t_u) + (g.e_phi - e_phi) + lid_store - qc * h_s;
-            let flows = ((rad1 + tid1) * a_s - q_surf) * h_s;
-            let scale = ((rad1 + tid1) * a_s + q_surf.abs() + qc.abs()) * h_s;
+            let flows = ((rad1 + g.tidal) * a_s - q_surf) * h_s;
+            let scale = ((rad1 + g.tidal) * a_s + q_surf.abs() + qc.abs()) * h_s;
             energy_ledger::note(stores, flows, scale);
         }
         #[cfg(not(test))]

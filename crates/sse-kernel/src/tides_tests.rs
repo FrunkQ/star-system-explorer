@@ -8,18 +8,29 @@ const GYR_S: f64 = 1e9 * 365.25 * 86400.0;
 
 /// Every surface of catalogued Sol by name.
 fn surfaces() -> std::collections::BTreeMap<String, serde_json::Value> {
-    let mut k = open_sol(&[]);
-    let r: serde_json::Value = serde_json::from_str(
-        &k.handle_json(&serde_json::json!({"op":"resolved_system","system":SOL}).to_string()),
-    )
-    .unwrap();
+    surfaces_of(&mut open_sol(&[]))
+}
+
+fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+    serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
+}
+
+/// Each body of Sol's address by name.
+fn names(k: &mut crate::Kernel) -> std::collections::BTreeMap<String, String> {
+    let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
     assert_eq!(r["type"], "system_resolved", "{r}");
-    let names: std::collections::BTreeMap<String, String> = r["facts"]
+    r["facts"]
         .as_object()
         .unwrap()
         .iter()
         .filter_map(|(a, f)| Some((a.clone(), f["name"].as_str()?.to_string())))
-        .collect();
+        .collect()
+}
+
+/// Every surface of the system as the kernel holds it now, by name.
+fn surfaces_of(k: &mut crate::Kernel) -> std::collections::BTreeMap<String, serde_json::Value> {
+    let names = names(k);
+    let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
     r["surfaces"]
         .as_array()
         .unwrap()
@@ -112,5 +123,90 @@ fn an_icy_moons_core_is_a_share_of_its_rock() {
     assert!(
         share > 0.1 && share < 0.25,
         "Ganymede's core is {share} of the moon"
+    );
+}
+
+/// HF6.2 (design section 3.2): a lone moon nothing measured was born on the
+/// orbit it has, and its own tides round it off over its age, so a moon
+/// placed close in on a stretched orbit has lost nearly all its stretch and
+/// its heat. A measured lone moon (the Moon, Callisto as catalogued) keeps
+/// its measured stretch and heat.
+#[test]
+fn a_lone_moons_heat_dies_away_as_its_orbit_rounds_off() {
+    let mut k = open_sol(&[]);
+    let s = surfaces_of(&mut k);
+    for n in ["Moon", "Callisto", "Titan"] {
+        let t = tide(&s, n);
+        assert!(t.get("eccentricity_now").is_none(), "{n}: {t}");
+        assert_eq!(
+            t["heat_w"], t["model_heat_w"],
+            "{n} keeps its measured stretch"
+        );
+    }
+    // Callisto moved in to 2.6e8 m (inside Io, off any whole-number ratio
+    // with it) on a 0.05 stretch: alone and not measured.
+    let callisto = names(&mut k)
+        .into_iter()
+        .find(|(_, n)| n == "Callisto")
+        .map(|(a, _)| a)
+        .unwrap();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_authored_batch","occurred_at_s":0,
+            "evidence":"authored","source":"test","edits":[
+                {"address":callisto,"field":"orbit.semi_major_axis","value":2.6e8},
+                {"address":callisto,"field":"orbit.eccentricity","value":0.05}]}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let s = surfaces_of(&mut k);
+    let t = tide(&s, "Callisto");
+    eprintln!("Callisto moved in: {t}");
+    assert_eq!(t["in_step_with"].as_array().unwrap().len(), 0, "{t}");
+    let tau = t["rounding_time_gyr"].as_f64().unwrap();
+    assert!(tau < 0.01, "Callisto close in rounds off in {tau} Gyr");
+    let e_now = t["eccentricity_now"].as_f64().expect("rounded off");
+    assert!(e_now < 1e-6, "Callisto's stretch now {e_now}");
+    // On its birth stretch so close in it would make far more than Io's
+    // 1e14 W; rounded off, almost nothing.
+    let heat = t["heat_w"].as_f64().unwrap();
+    assert!(heat < 1e3, "Callisto's tidal heat now {heat} W");
+    // The surface reads the same: nearly no tidal heat now.
+    let w = s["Callisto"]["tidal_w_m2"].as_f64().unwrap();
+    assert!(w < 1e-12, "Callisto's tidal heat now {w} W/m2");
+}
+
+/// HF4c.1 (melt design 4.1, 4.2a): each world's thermal history heats it by
+/// its own tidal response at each step's state, not one shared k2/Q. Small,
+/// cold Mimas flexes almost not at all, so it no longer outheats Enceladus
+/// (161 GW from the shared response before). The Moon's own response
+/// (nothing about its heat was fitted) lands near its measured k2/Q of
+/// about 6e-4 (lunar laser ranging: k2 0.024, Q 38; Williams et al. 2014).
+#[test]
+fn each_world_is_heated_by_its_own_tidal_response() {
+    let s = surfaces();
+    let now = |n: &str| {
+        s[n]["core"]["steps"]
+            .as_array()
+            .and_then(|v| v.last())
+            .cloned()
+            .unwrap_or_else(|| panic!("{n} has no thermal history"))
+    };
+    let mimas = s["Mimas"]["tide_orbit"]["heat_w"].as_f64().unwrap();
+    let enceladus = s["Enceladus"]["tide_orbit"]["heat_w"].as_f64().unwrap();
+    assert!(mimas < 1e9, "Mimas's tidal heat {mimas} W");
+    assert!(
+        mimas < enceladus,
+        "Mimas {mimas} W, Enceladus {enceladus} W"
+    );
+    let k = now("Moon")["im_k2"].as_f64().unwrap();
+    assert!(k > 2e-4 && k < 2e-3, "the Moon's own Im k2 {k}");
+    // Io's measured heat still heats it; its own response is shown beside
+    // it, and is far lower (the orbit's doing, melt design 4.3).
+    let io = now("Io");
+    assert!((io["heat_tidal"].as_f64().unwrap() - 2.24).abs() < 1e-9);
+    let own = io["tidal_own"].as_f64().unwrap();
+    assert!(
+        own > 0.0 && own < 2.24,
+        "Io's own response gives {own} W/m2"
     );
 }

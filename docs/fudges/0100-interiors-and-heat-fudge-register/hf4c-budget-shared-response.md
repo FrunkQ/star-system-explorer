@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-kernel/src/tides.rs, a moon's rounding time and its share of a set's heat use the shared response (HF4c.1) | The tide budget works before the thermal histories, so its rounding times, set shares and a lone moon's rounding read the shared k2/Q; the budget's heat now and model heat are then replaced by each moon's own | The budget feeds the history (a lone moon's rounding), so it cannot read the history's response first | The march (HF6.3) carrying each moon's own response through time | Stand-in (HF4c.1) |
