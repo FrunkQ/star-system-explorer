@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -18,18 +18,30 @@
 
   const ws = $derived(ctx.workspace);
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
+  // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
+  // here works out where it is; the figures are the kernel's, said by the units engine.
+  const shipNow = $derived(subject ? null : (ctx.ships?.()?.now.ships.find((x) => x.construct === ws.selection) ?? null));
+  const shipFacts = $derived.by(() => {
+    const x = shipNow;
+    if (!x) return [];
+    const out: { label: string; text: string }[] = [{ label: "From the star", text: say(Math.hypot(...x.r_m), "length", { class: "planet", what: "orbit" }).text }];
+    if (x.v_m_s) out.push({ label: "Speed round the star", text: say(Math.hypot(...x.v_m_s), "speed").text });
+    if (typeof x.progress === "number") out.push({ label: "Of the way", text: `${Math.round(x.progress * 100)}%` });
+    out.push({ label: "Log", text: x.source === "record" ? "this campaign's own" : `held from a pack (${x.source})` });
+    return out;
+  });
   // The GM's lens (U9): which fields, in what order, how dense. A field it hides is untouched.
   const L = $derived(ws.lens);
   const rule = $derived(cardFor(L, subject?.kind ?? "*"));
   const shown = $derived(subject ? cardFacts(rule, subject.facts.filter((f) => (f.field !== "name" || ws.mode === "edit") && !PICTURE_FIELDS.includes(f.field))) : []);
   // Depth (top-level design 2.4): Curious leads with a sentence and four headline facts in words, one tap from the rest;
-  // Science is every value; Engine adds addresses and who published each value. On the Build desk the card keeps every
+  // Science is every value; Engine adds addresses and who published each value. On the Edit desk the card keeps every
   // field it can edit, in the units you type, whatever the depth.
   const depth = $derived(ws.depth ?? "science");
   const curious = $derived(depth === "curious" && ws.mode !== "edit");
   let allFacts = $state(false);
   // Pictures (Alex, 24 Nov: "same as a ship"): a world's map and globe drawn from its surface, a star's disc, and the
-  // GM's own pictures; the GM adds them and the one last chosen is kept on the Build desk (views/pictures).
+  // GM's own pictures; the GM adds them and the one last chosen is kept on the Edit desk (views/pictures).
   const drawnViews = $derived(
     subject?.kind === "star" ? [{ id: "disc", label: "Visible" }, { id: "x-ray", label: "X-ray" }] : subject?.kind === "planet" || subject?.kind === "moon" ? [{ id: "globe", label: "Globe" }, { id: "map", label: "Map" }] : [],
   );
@@ -41,7 +53,7 @@
     return namesOnStack([...st.base, ...(st.campaign ? [st.campaign] : [])]).schemes.length > 0;
   });
   let namesOpen = $state(false);
-  // Known to (SV2): who knows this body, read from the kernel on the GM's Build and Run desks. The eye shows once
+  // Known to (SV2): who knows this body, read from the kernel on the GM's Edit and Play desks. The eye shows once
   // secrecy matters here (something held back, or the campaign shared); a press reveals or hides through set_known.
   // A reread after a change keeps the eye in place (its slip carries the Undo); only another body clears it.
   let known = $state.raw<KnownRead | null>(null);
@@ -227,6 +239,16 @@
       {#if params.prose && depth !== "curious" && rule.density === "full" && subject.prose && !through}<p class="prose">{subject.prose}</p>{/if}
       {#if note}<p class="note" aria-live="polite">{note}</p>{/if}
     </Card>
+  {:else if shipNow}
+    <Card title={shipNow.name || shipNow.construct}>
+      <div data-ship-card={shipNow.construct}>
+        <p class="prose">{shipNow.words[0]?.toUpperCase()}{shipNow.words.slice(1)}.</p>
+        <dl class="ship-facts">
+          {#each shipFacts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
+        </dl>
+        <p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>
+      </div>
+    </Card>
   {:else}
     <Card title="Nothing selected">
       <p class="prose">Pick a body on the chart, or press Tab to reach the chart and Enter to choose. The card shows its facts here; in edit mode you type new values where they are shown, and drag a body to move its orbit.</p>
@@ -329,6 +351,20 @@
     border-bottom: var(--sse-line) solid var(--sse-rule);
     font-size: 13px;
     line-height: 1.5;
+  }
+  .ship-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0 18px 10px;
+    font-size: 14px;
+  }
+  .ship-facts dt {
+    color: var(--sse-ink-muted);
+  }
+  .ship-facts dd {
+    margin: 0;
   }
   .prose {
     margin: 0;

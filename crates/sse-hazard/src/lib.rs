@@ -541,7 +541,21 @@ pub fn hazard_map(ask: &Ask, sheet: &Sheet) -> Result<HazardMap, String> {
         if b.luminosity_w <= 0.0 {
             return Ok(0.0);
         }
-        let s = run("sse.climate.insolation", &[b.luminosity_w, r], &[])?;
+        // The body's light at the hull, through the light door (LD1), spread
+        // by the block in force; a block error still stops the reading.
+        let failed = std::cell::RefCell::new(None);
+        let law = |l: f64, d: f64| match run("sse.climate.insolation", &[l, d], &[]) {
+            Ok(s) => Some(s),
+            Err(e) => {
+                *failed.borrow_mut() = Some(e);
+                None
+            }
+        };
+        let s = sse_light_door::Door::open()
+            .whole_w_m2(&[sse_light_door::Source::new(b.luminosity_w, r)], &law);
+        if let Some(e) = failed.into_inner() {
+            return Err(e);
+        }
         run(
             "sse.climate.equilibrium_temperature",
             &[s, albedo],

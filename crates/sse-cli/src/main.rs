@@ -16,9 +16,10 @@ fn main() -> ExitCode {
         Some("import-v3") => import_v3(&args[1..]),
         Some("reconstruct-v3") => reconstruct_v3(&args[1..]),
         Some("catalogue") => catalogue(&args[1..]),
+        Some("pack-info") => pack_info(&args[1..]),
         _ => {
             eprintln!(
-                "usage: sse <command>\n  harness                      run the cross-device hash harness and print digests\n  import-v3 <file> [universe]  import a V3 starmap.json or system.json; print the report\n  reconstruct-v3 <file>        give each imported system a reconstructed formation history; print a summary\n  catalogue pack <in.json> <out.ssecat> [--sort] [--block-rows N]\n                               pack a text-form catalogue (sse.catalogue/1)\n  catalogue show <file> [--min-size S | --rank K] [--limit N]\n                               print the import preview of either form"
+                "usage: sse <command>\n  harness                      run the cross-device hash harness and print digests\n  import-v3 <file> [universe]  import a V3 starmap.json or system.json; print the report\n  reconstruct-v3 <file>        give each imported system a reconstructed formation history; print a summary\n  catalogue pack <in.json> <out.ssecat> [--sort] [--block-rows N]\n                               pack a text-form catalogue (sse.catalogue/1)\n  catalogue show <file> [--min-size S | --rank K] [--limit N]\n                               print the import preview of either form\n  pack-info <pack.json> [lower.json ...]\n                               a pack's content hash, kinds and about block, and\n                               whether it resolves over the lower packs (SP9)"
             );
             ExitCode::from(2)
         }
@@ -193,5 +194,54 @@ fn catalogue(args: &[String]) -> ExitCode {
             }
         }
         _ => usage(),
+    }
+}
+
+/// `sse pack-info <pack.json> [lower.json ...]` (store packs SP9): the
+/// pack's kernel content hash (what a campaign pins), its kinds worked out
+/// from its contents, its `about` block, and whether it resolves on top of
+/// the lower packs given, bottom first. JSON to stdout; fails when the pack
+/// cannot be read or the stack does not resolve.
+fn pack_info(args: &[String]) -> ExitCode {
+    let Some(path) = args.first() else {
+        eprintln!("usage: sse pack-info <pack.json> [lower.json ...]");
+        return ExitCode::from(2);
+    };
+    let read = |p: &String| -> Result<sse_pack::PackManifest, String> {
+        let text = std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?;
+        sse_pack::PackManifest::from_json(&text).map_err(|e| format!("{p}: {e}"))
+    };
+    let mut stack = Vec::new();
+    for p in args[1..].iter().chain(std::iter::once(path)) {
+        match read(p) {
+            Ok(m) => stack.push(m),
+            Err(e) => {
+                eprintln!("{e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let pack = stack.last().expect("the pack itself");
+    let problems: Vec<String> = match sse_pack::resolve(&stack, env!("CARGO_PKG_VERSION")) {
+        Ok(_) => Vec::new(),
+        Err(issues) => issues.iter().map(|i| i.to_string()).collect(),
+    };
+    let out = serde_json::json!({
+        "id": pack.id,
+        "version": pack.version,
+        "content_hash": pack.content_hash().hex(),
+        "label": sse_pack::label_of(pack),
+        "about": sse_pack::about_of(pack),
+        "requires": pack.requires,
+        "suggests": pack.suggests,
+        "licence": pack.licence,
+        "fictional": pack.fictional,
+        "problems": problems,
+    });
+    println!("{}", serde_json::to_string_pretty(&out).expect("json"));
+    if problems.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }

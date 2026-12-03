@@ -33,8 +33,36 @@ pub(crate) struct Ask {
     pub epoch_myr: f64,
     /// The body and its moons, when asked by system and body (tides).
     pub raisers: Option<(sse_surface::Body, Vec<sse_climate::forcing::MoonPull>)>,
-    /// The data sheet (the sea's optics).
+    /// The data sheet (the sea's optics, a giant's colours).
     pub sheet: std::sync::Arc<sse_reference::Reference>,
+    /// `field` and `patch`: each cell's colour seen from above (P2).
+    pub colour: bool,
+    pub light_t_k: Option<f64>,
+}
+
+/// Adds each cell's colour from above to a field or patch read, and what
+/// was stood in for.
+fn with_colour(
+    mut out: serde_json::Value,
+    cells: &[sse_weather::contract::Cell],
+    c: &Conditions,
+    a_sheet: &sse_reference::Reference,
+    light_t_k: Option<f64>,
+) -> Result<serde_json::Value, Response> {
+    let k = crate::giant_colour::colour_cells(c, a_sheet, light_t_k, cells)
+        .map_err(|e| err("no_colour", e))?;
+    if let Some(list) = out.get_mut("cells").and_then(|v| v.as_array_mut()) {
+        for (cell, rgb) in list.iter_mut().zip(&k.seen) {
+            cell["seen_rgb"] = serde_json::json!(rgb);
+        }
+    }
+    out["colour_said"] = serde_json::json!(k.said);
+    Ok(out)
+}
+
+/// The rule block the weather op reads (the giant lab lays out its decks with the same one).
+pub(crate) fn rule_block() -> sse_weather::RuleBlock {
+    sse_weather::scenario::block()
 }
 
 pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
@@ -43,7 +71,7 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
             .map_err(|e| err("bad_sources", format!("not weather sources: {e}")))?,
         None => Default::default(),
     };
-    let block = sse_weather::scenario::block().with_sources(sources);
+    let block = rule_block().with_sources(sources);
     let other: Option<Box<dyn WeatherBlock>> = match a.block {
         None => None,
         Some(v) => {
@@ -123,6 +151,10 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 let gs = &block.giants;
                 let l = sse_weather::giants::layout(gs, &c);
                 out["jets"] = to_json(&sse_weather::giants::jet_profile(gs, &c, &l));
+                // TC1: what colours it beyond its gases and clouds, and why the rest do not form (the Air box).
+                out["colourants"] =
+                    serde_json::Value::Array(crate::lab_giant::colourant_words(&l.colourants));
+                out["colour_why_not"] = to_json(&l.colour_why_not);
             }
             out
         }
@@ -136,7 +168,12 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 )
             })?;
             let n = a.n.unwrap_or(16).clamp(1, 64);
-            to_json(&chosen.field(&c, date, key, n, &pins))
+            let t = chosen.field(&c, date, key, n, &pins);
+            if a.colour {
+                with_colour(to_json(&t), &t.cells, &c, &a.sheet, a.light_t_k)?
+            } else {
+                to_json(&t)
+            }
         }
         "flow" => {
             rule_only("flow")?;
@@ -154,6 +191,16 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 err(
                     "not_a_giant",
                     "a carry table is a giant's whose cloud is renewed: its jets, storms and eddies over two renewals",
+                )
+            })?;
+            to_json(&t)
+        }
+        "mixing" => {
+            rule_only("mixing")?;
+            let t = block.mixing(&c, date).ok_or_else(|| {
+                err(
+                    "not_a_giant",
+                    "a mixing profile is a giant's whose cloud is renewed: how its eddies spread old cloud between its jets",
                 )
             })?;
             to_json(&t)
@@ -188,7 +235,12 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 )
             })?;
             let n = a.n.unwrap_or(16).clamp(1, 64);
-            to_json(&block.patch(&c, date, a.lat, a.lon, half, n, &pins))
+            let t = block.patch(&c, date, a.lat, a.lon, half, n, &pins);
+            if a.colour {
+                with_colour(to_json(&t), &t.cells, &c, &a.sheet, a.light_t_k)?
+            } else {
+                to_json(&t)
+            }
         }
         "report" => {
             rule_only("report")?;

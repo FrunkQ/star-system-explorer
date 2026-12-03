@@ -50,6 +50,10 @@ pub struct Aerosol {
     /// absent where no measured size is held (visual polish K-c).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub particle_radius_um: f64,
+    /// The wavelength `optical_depth` is given at, nm; absent: 550 nm (TC1: a colourant keeps its reference
+    /// world's measured wavelength).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub at_nm: f64,
 }
 
 /// One height layer of one cell.

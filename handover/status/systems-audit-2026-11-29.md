@@ -339,6 +339,13 @@ BX2 part 2 and BX4 "Draw binary mass transfer and flares", B3 none yet (`status/
    unwatched tests can break silently.
 3. **Time between dates: TP3, then TP6, then TP5 and TP8.** The clock, "what is due", flashes, flight, binaries and
    tidal orbits all wait on them.
+   From the controls walk (`handover/status/controls-walk-2026-11-29.md`), owner the time track throughout:
+   - Row 1: dragging the ruler moves orbits only; no screen reads a system at the time in view (TP11 part 2).
+   - Row 3: Look ahead's scrubber ages the star, not the planets' temperature, seas or surface (TP11 part 2).
+   - Row 5: True draws today's Sun and worlds at any date or look-ahead (after TP11 part 2).
+   - Row 6: Life, Cutaway, Hazard map, Sector map, World codes, Galaxy 3D never take the time.
+   - Row 7: the Run desk's "What is due" always says "Nothing due" (TP6).
+   - Row 8: the main ruler does not move the galaxy and web maps' own time sliders (TP8, TP10).
 4. **Heat inside worlds: land HF4b.2 with HF7.1, then HF2 and HF4c.** It is the cause behind Io, Mars's field,
    surface looks and life's vents. It waits on the 1 Dec paper search.
 5. **Oxygen history (F2, F3, L2-feed).** Same date dependency; every Earth story reads it.
@@ -350,10 +357,63 @@ BX2 part 2 and BX4 "Draw binary mass transfer and flares", B3 none yet (`status/
 9. **The conserved chain's star field (CC3 then CC6).** Before the real Milky Way pack, Local stars and catalogue
    import.
 10. **Then the interface refresh plan** (section 6), so the refresh starts once the screens' contents stop moving.
-11. **Controls that do not work** (added 29 Nov). Alex: "time sliders do not work. Eg age the earth... just shows
+11. **Equation blocks that really run and can be edited** (`handover/status/equation-blocks-audit-2026-11-29.md`,
+   29 Nov). Of 238 physics blocks, 118 run from their formula; 72 are shown while a Rust copy runs (BX, B3a, MP6,
+   MF2 and others), 37 run nowhere, 16 are Rust. No check stops new copies; callers pass numbers by position, so an
+   added letter cannot be wired; there is no in-app Equation editor; compile at load is not built. Before the
+   white dwarf showcase: a shrink-only copies ledger, named-fact calls with ER3, compile at load, then the general
+   blocks of that note's section 6 (star history, nature's draw, interpolated tables, results on an object).
+12. **One lens system** (`handover/design/SSE4-one-lens-design.md`, track LN, accepted by Alex 30 Nov;
+   builder thread "Build the one lens system").
+   "How am I seeing this" has seven choosers (See as, Band, Light, Composite, Exposure, the telescope's sensor, the
+   globe's recipe), six places of state and four lists. Gaps, for that builder:
+   - Band and Light are two controls for one question, held in step by glue; recipes paint only the flat chart,
+     Composite works only in 3D and True (LN1).
+   - System 3D and True draw Visible under the names Ultraviolet and Radio; the globe and the ground refuse every
+     band but Visible; six views declare no bands at all (LN2, LN5, LN6, LN9).
+   - Exposure is obeyed by the system view and the black hole only; the ground and globe go their own way; a
+     second copy sits on the bookmark's camera with an amount that is never set (LN3).
+   - A picture taken of a view (to be "Take a postcard" only, Alex 30 Nov) is a second drawing from fewer inputs, on three different paths, and is missing for stars, the
+     ground, the sky, galaxies, black holes and ships; a world's postcard loses its band, aurora and the viewer's
+     settings (LN4, which is PC2).
+   - A seat's sensors do not limit its bands: the rule is written and nothing passes it; the telescope picks its
+     band privately (LN6, LN7).
+   - Wireframe looks (WF1) are unbuilt and should land on the same pattern, not as an eighth chooser.
+   LN1 to LN4 before more picture content; LN2 needs the light door (LD1, PR 796).
+13. **Worlds that look like their photographs** (`handover/status/picture-quality.md`, track PQ, 30 Nov; Alex
+   raised it to priority). From running the kernel on the Solar System and reading today's pictures:
+   - The kernel's per-sample albedo never sets a picture's brightness; icy moons draw white at albedo 0.24 (PQ3).
+   - Hazes are in the weather and not in the picture: Titan's orange and Venus's cream are lost, and thick air
+     draws a blue rim (PQ4, the unbuilt VP-A5).
+   - Titan's weather is a thunderstorm deck over every cell (PQ5).
+   - Mars's rust is worked out from a sheet row with no colour in it, over lunar soil (PQ6, after 1 Dec).
+   - Lava plains are round one-tone discs; the edge roughening works only at one cell's scale (PQ7).
+   - Small bodies draw as balls in the system view; four have no surface (PQ8). Soil maturity is saturated, so
+     no fresh craters (PQ9).
+   - No stain for dirty or irradiated ice, no nitrogen or methane frost, no Pluto haze (PQ10, design first).
+   - Aurorae in the system view are still PR 659, unmerged and in conflict (PQ2).
+   - Mimas is given 0.33 W/m² of heat flow and a sulphur coat (heat flow thread).
+   PQ1 (every world as a portrait on Sizes) comes first: it is how the rest are judged.
+   Faults found by the photo-match shoot (MATCH1, 30 Nov), with no owner yet: the Solar System never opens with
+   the device clock in 1968 (Earthrise; PQ11 needs it); Vesta has no pin on the Solar System chart; on Windows
+   `scripts/serve.mjs` answers "/" with 404 (a backslash path). The re-runnable shooter is
+   `scripts/trailer/match-shots.mjs`; its round 2 sheets are in project files `sse4/handover-screens/MATCH2-screens/sheets2/`.
+14. **Controls that do not work** (added 29 Nov). Alex: "time sliders do not work. Eg age the earth... just shows
     planets spinning with no physical changes." The thread "Find controls that don't work" is walking every control
     and writes its table to `handover/status/`; its worst rows are folded in here when it reports, each under the
     item that owns its cause (the time sliders under item 3).
+
+Also from the controls walk, with no owner yet: row 13, everything on the Solar System waits a minute or more
+behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or
+surfaces go to a second worker).
+
+Also from writing the front page walks (GW2, `handover/packages/GW2.md`, 29 Nov), with no owner yet:
+- **Stories in the Solar System shows the sample campaign's stories.** Story finder lists "A garden world", "Ruins of
+  someone who came before" and "Danger where people live" on `body:3` (Mars's address in Sol), from Kestrel's
+  authored tags. The "Find tonight's story" walk is held until Stories reads the Solar System's own facts.
+- **Land on Mars shows an invented landscape**: generated landmark names ("Thuis Crater", "Mount Telhalpeak") in
+  place of Mars's real features. Land works, but a visitor may take the names as real.
+- **Route cannot keep a course as a voyage**, so the "Plan a trip" walk stops at choosing a course.
 
 Content that can carry on safely meanwhile: anything inside one system's picture that is already backed by
 kernel numbers (giants, surfaces, weather, stars' faces), the Traveller pack's data, the spaceflight pack's logs and

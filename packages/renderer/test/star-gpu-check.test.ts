@@ -67,8 +67,9 @@ test("the Sun's face is round, so the view cuts its limb on the screen; an erupt
     return sum;
   };
   const ratio = extra(born + 5 * DAY + 1800) / extra(born + DAY);
-  // (186 with the log scale; 108 when the fade was laid over the scale instead.)
-  assert.ok(ratio > 150, `${ratio}`);
+  // (186 with the log scale over the full glare; 122 since the halo draws a tenth of it (HALO_STRENGTH, Alex 2 Dec):
+  // under a dimmer glow the standing rope clips less, so its own light counts for more.)
+  assert.ok(ratio > 100, `${ratio}`);
 });
 
 test("an eruption fades as it leaves the picture, not in one frame", () => {

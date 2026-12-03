@@ -39,7 +39,9 @@ try {
     for (const d of ["sol", "carry", "grow", "bring", "chart"]) assert.equal(await sheet.locator(`[data-door="${d}"]`).count(), 1, `door ${d}`);
     assert.match(await sheet.locator('[data-door="carry"]').innerText(), /sample campaign/);
     const verbs = await sheet.locator(".atlas li").count();
-    assert.equal(verbs, 10, "ten verbs, Age the Sun among them now the Solar System is in");
+    assert.equal(verbs, 9, "the new ten, with Find tonight's story held until Stories reads the Solar System (GW3)");
+    for (const [d, n] of [["edit", 2], ["play", 3], ["explore", 4]]) assert.equal(await sheet.locator(`[data-atlas-desk="${d}"] li`).count(), n, `${d} holds ${n}`);
+    assert.equal(await sheet.locator("[data-atlas-walk]").count(), 9, "every option walks on its first press");
     assert.match(await sheet.locator('[data-door="sol"]').innerText(), /Open the Solar System\s+Start here/i);
     await gm.waitForSelector('[data-door="grow"]:not([disabled])', { timeout: 20000 });
     if (vp === "phone") {
@@ -56,10 +58,21 @@ try {
     await sheet.waitFor();
     assert.equal(await gm.locator("[data-start-line]").getAttribute("data-start-line"), "l2", "the second visit: the second line, which opens the Solar System");
 
-    // A verb opens the real thing: Cut a world open goes to the Cutaway of a world.
-    await sheet.getByRole("button", { name: /Cut a world open/ }).click();
+    // The first press of a verb walks it, in the Solar System; after that the verb opens the real thing, with
+    // "Walk me through it" beside it.
+    await sheet.getByRole("button", { name: /^Plan a trip/ }).click();
     await sheet.waitFor({ state: "detached" });
-    await gm.waitForFunction(() => document.querySelector(".stage")?.getAttribute("data-screen") === "cutaway");
+    await gm.waitForSelector('[data-walk="plan-a-trip"]', { timeout: 60000 });
+    await gm.waitForFunction(() => /Solar System/.test(document.querySelector(".place")?.textContent ?? ""), null, { timeout: 60000 });
+    await gm.locator("[data-walk-leave]").click();
+    await gm.waitForSelector(".guide-walk", { state: "detached" });
+    await more(gm, "Start sheet");
+    await sheet.waitFor();
+    assert.equal(await sheet.locator('[data-walk-again="plan-a-trip"]').count(), 1, "Walk me through it, once walked");
+    await sheet.getByRole("button", { name: /^Plan a trip/ }).click();
+    await sheet.waitFor({ state: "detached" });
+    await gm.waitForFunction(() => document.querySelector(".stage")?.getAttribute("data-screen") === "route");
+    assert.equal(await gm.locator(".guide-walk").count(), 0, "no walk the second time");
 
     // Open the Solar System: entered once from its catalogue, then on the chart with the Moon round Earth.
     await more(gm, "Start sheet");
@@ -81,11 +94,13 @@ try {
     await gm.waitForTimeout(600);
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), solHash, "entered once");
 
-    // Grow a new system opens Make on its grow tab.
+    // Grow a new system opens Make on its grow tab, walking it the first time.
     await more(gm, "Start sheet");
     await sheet.locator('[data-door="grow"]').click();
     const make = gm.getByRole("dialog", { name: "Make a system" });
     await make.waitFor();
+    await gm.waitForSelector('[data-walk="grow-a-system"]', { timeout: 30000 });
+    await gm.locator("[data-walk-leave]").click();
     assert.equal(await make.getByRole("tab", { name: "Grow a new system" }).getAttribute("aria-selected"), "true");
     await make.getByRole("button", { name: "Close" }).last().click();
 

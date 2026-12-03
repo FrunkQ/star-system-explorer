@@ -10,7 +10,7 @@
 // (`packs/base-parts`, built by scripts/build-base-parts.py).
 
 /** What a part is for. A part that can exist on its own (a stage, a module with its own ports) is `alone`. */
-export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing";
+export type PartKind = "stage" | "engine" | "tank" | "habitat" | "node" | "truss" | "power" | "solar" | "radiator" | "bay" | "pod" | "sensor" | "dish" | "shield" | "legs" | "wing" | "weapon";
 
 /** Where a figure comes from: read in a cited source, set for play, predicted from a trend (CM15), worked out here from
  * cited ones, or a stand-in until read. */
@@ -105,6 +105,9 @@ export interface Part {
   /** Substances it holds or burns, by the sheet's ids. */
   fuels?: string[];
   rules?: ShapeRule[];
+  /** A weapon (fit-out, CM14g): what it sends, in the kernel's own terms (sse_sense::reach), so its range rings come
+   * from `effect_at_range` and never from a typed range. */
+  weapon?: import("./range-rings.ts").RangeWeapon;
   /** A part whose figures are a future tech advance's (base-tech `advances`), read at the setting's level, never copied. */
   advance?: string;
   /** The advance's home level on the ladder. */
@@ -156,7 +159,22 @@ export interface PartsPalette {
   structure?: StructureRule;
   /** The ship broker's own choices (CM16). */
   broker?: BrokerRules;
+  /** Crew fittings for the fit-out (seats, couches, berths), each fitted by count. */
+  fittings?: Fitting[];
+  /** The ship a weapon's range rings are read against on the Fit out tab: the build's size and push, under this skin. */
+  weapon_target?: { material: string; thickness_m: number; src: string; why: string };
   credits: string[];
+}
+
+/** A crew fitting: holds one person, and what it does for them in words until the crew limits read it (ship flight
+ * design 8B, TV17). No mass until one is cited. */
+export interface Fitting {
+  id: string;
+  name: string;
+  /** What it is for, in a few words. */
+  does: string;
+  /** What it lets a person take, as far as is known, with its source. */
+  g_said?: string;
 }
 
 export interface StructureRule {
@@ -318,6 +336,7 @@ export const PART_USES: readonly { label: string; kinds: readonly PartKind[] }[]
   { label: "Power and heat", kinds: ["power", "solar", "radiator"] },
   { label: "Structure", kinds: ["truss", "legs", "shield", "wing"] },
   { label: "Sensors and dishes", kinds: ["sensor", "dish"] },
+  { label: "Weapons", kinds: ["weapon"] },
 ];
 export function paletteByUse(palette: PartsPalette): { label: string; parts: Part[] }[] {
   const eras = palette.eras ?? [];

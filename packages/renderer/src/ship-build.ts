@@ -7,7 +7,7 @@
 // Nothing here is physics: placing is geometry, totals are sums of the parts' own figures, propellant mass is a tank's
 // room times the sheet's density, and every judgement (what it can do at a world, its power books) is the kernel's.
 
-import { stretchPart, type KindMass, type Part, type PartKind, type PartsPalette } from "../../ui-contract/src/index.ts";
+import { sayNumber, shapeArea, stretchPart, type KindMass, type Part, type PartKind, type PartsPalette } from "../../ui-contract/src/index.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { driveFacts, type Propellants, type ShipRecord } from "./ship.ts";
 import { wallKey, type TankWall, type TrussMass } from "./ship-walls.ts";
@@ -47,6 +47,9 @@ export interface BuiltPart {
   across?: boolean;
   /** In front or behind, off the axis: this far out at `clock_deg` (an engine in a cluster under its stage). */
   ring_m?: number;
+  /** Its mass is already inside this placed part's own figure (a launcher's engines: a stage's dry mass counts them),
+   * so the sum says so and does not count it twice. */
+  mass_in?: string;
   /** What a tank holds (a base-nav fuel id); missing is the ship's first fuel. */
   fuel?: string;
   /** A finish or a colour (#rrggbb). */
@@ -74,6 +77,11 @@ export interface BuildRecipe {
   structure_t?: number;
   /** Build to a plan: the record whose needs set the budgets (Alex: "fix the basic capabilities of a ship"). */
   plan?: DesignShip;
+  /** Fit-out (Alex 29 Nov 02:17, on the designer): shielding round the crew rooms, aluminium-equivalent g/cm2, the
+   * measure the route planner's dose sums read (NAV ship `shield`). */
+  shield_g_cm2?: number;
+  /** Fit-out: crew fittings by the palette's fitting id, each a count (seats, couches, berths). */
+  fittings?: Record<string, number>;
 }
 
 /** A part placed: its resized palette part, where its stern sits on the axis, and its centre line off the axis. */
@@ -132,6 +140,7 @@ const SYSTEM_OF: Record<PartKind, SystemKind> = {
   shield: "shield",
   legs: "legs",
   wing: "wings",
+  weapon: "sensors",
 };
 
 const FLAT: readonly string[] = ["panel", "dish"];
@@ -521,6 +530,11 @@ export interface BuildTotals {
   /** Where each part's mass came from, in words, by placed key (CM14c part 3: the app can say why a part weighs what
    * it does). A part with no mass has no entry. */
   mass_from: Record<string, string>;
+  /** Outer area of the crew rooms (habitat parts), m2: what shielding covers. */
+  crew_area_m2: number;
+  /** Shielding mass, t, and how it was worked out. */
+  shield_t: number;
+  shield_said: string;
 }
 
 const kg = (p: Part): number | undefined => {
@@ -555,7 +569,7 @@ const massSaid = (p: Part): string => {
 };
 
 export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store: Propellants, walls: Readonly<Record<string, TankWall>> = {}, byKind: readonly KindMass[] = [], truss: TrussMass | null = null): BuildTotals {
-  const t: BuildTotals = { dry_t: 0, propellant_t: 0, tank_m3: {}, habitat_m3: 0, cargo_m3: 0, radiator_m2: 0, solar_m2: 0, electric_w: 0, thrust_n: 0, exhaust_km_s: 0, advances: [], length_m: 0, across_m: 0, missing: [], unmassed: [], mass_from: {} };
+  const t: BuildTotals = { dry_t: 0, propellant_t: 0, tank_m3: {}, habitat_m3: 0, cargo_m3: 0, radiator_m2: 0, solar_m2: 0, electric_w: 0, thrust_n: 0, exhaust_km_s: 0, advances: [], length_m: 0, across_m: 0, missing: [], unmassed: [], mass_from: {}, crew_area_m2: 0, shield_t: 0, shield_said: "" };
   const fuel0 = r.fuels?.[0] ?? "propellant";
   let thrustV = 0;
   const noMass: string[] = [];
@@ -568,7 +582,10 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
     const m = kg(p);
     const wk = wallKey(q);
     const wall = wk ? walls[wk] : undefined;
-    if (m !== undefined) {
+    const within = q.built.mass_in ? placed.find((x) => x.key === q.built.mass_in) : undefined;
+    if (within && kg(within.part) !== undefined) {
+      t.mass_from[q.key] = `inside ${within.part.name}'s dry mass, which counts it, so not counted again`;
+    } else if (m !== undefined) {
       t.dry_t += m / 1e3;
       t.mass_from[q.key] = `${massWords(m)}, ${massSaid(p)}`;
     } else if (wall) {
@@ -593,7 +610,10 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
       if (rho !== undefined) t.propellant_t += (vol * rho) / 1e3;
       else t.missing.push(`${p.name} holds ${fuel}, which the data sheet cannot size, so its load is not counted.`);
     }
-    if (p.kind === "habitat") t.habitat_m3 += vol;
+    if (p.kind === "habitat") {
+      t.habitat_m3 += vol;
+      t.crew_area_m2 += shapeArea(p.shape);
+    }
     if (p.kind === "pod") t.cargo_m3 += vol;
     if (p.kind === "radiator") t.radiator_m2 += f.area_m2?.v ?? 0;
     if (p.kind === "solar") t.solar_m2 += f.area_m2?.v ?? 0;
@@ -615,12 +635,31 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], store
     t.dry_t += r.structure_t;
     t.missing.push(`${r.structure_t >= 10 ? Math.round(r.structure_t) : Math.round(r.structure_t * 10) / 10} t of structure is carried over from the catalogue record it was opened from, until the parts' own masses are read.`);
   }
+  // Shielding: areal mass times the area it covers, nothing more (10 kg/m2 is 1 g/cm2). It wraps every crew room's
+  // whole outer shell, ends included, so a room clipped to another errs heavy.
+  if ((r.shield_g_cm2 ?? 0) > 0) {
+    const g = r.shield_g_cm2!;
+    t.shield_t = (g * 10 * t.crew_area_m2) / 1e3;
+    t.dry_t += t.shield_t;
+    t.shield_said = t.crew_area_m2 > 0
+      ? `${massWords(t.shield_t * 1e3)} of shielding: ${sayNumber(g, 3, { upTo: 1 })} g/cm2 (aluminium-equivalent) over the crew rooms' ${sayNumber(t.crew_area_m2, 3, { decimals: 0 })} m2 of outer shell`
+      : "No crew rooms to shield yet.";
+  }
   if (noMass.length && !r.structure_t) t.unmassed = [...new Set(noMass)];
   if (noMass.length && !r.structure_t) t.missing.push(`No mass given for ${[...new Set(noMass)].join(", ")}: counted as nothing until their masses are read (a tank's wall comes from the thin-wall block once its material and pressure are known).`);
   if (t.advances.length) t.missing.push(`${[...new Set(t.advances)].join(", ")}: the drive's figures are the tech advance's at the setting's level, which this sum does not read yet.`);
   const bodies = buildPieces(placed);
   t.length_m = Math.max(0, ...bodies.map((b) => b.x1));
-  t.across_m = Math.max(0, ...bodies.map((b) => 2 * (Math.hypot(b.y, b.z) + (b.shape === "panel" ? Math.abs(b.span ?? 0) : Math.max(b.r0, b.r1)))));
+  // A body lying across the axis (a part at a side port) reaches from the axis to its far end, plus its radius there.
+  const reach = (b: (typeof bodies)[number]): number => {
+    if (b.axis && b.a0 !== undefined && b.a1 !== undefined) {
+      const other = b.axis === "y" ? b.z : b.y;
+      // Its rim at each end: out along the axis it lies on, and its radius sideways off the ship's own axis.
+      return Math.max(Math.hypot(b.a0, Math.abs(other) + b.r0), Math.hypot(b.a1, Math.abs(other) + b.r1));
+    }
+    return Math.hypot(b.y, b.z) + (b.shape === "panel" ? Math.abs(b.span ?? 0) : Math.max(b.r0, b.r1));
+  };
+  t.across_m = Math.max(0, ...bodies.map((b) => 2 * reach(b)));
   return t;
 }
 
@@ -639,6 +678,7 @@ export function buildRecord(r: BuildRecipe, t: BuildTotals): DesignShip {
     ...(r.fuels?.length ? { fuels: r.fuels } : {}),
     ...(r.crew !== undefined ? { crew: r.crew } : {}),
     ...(r.cargo_t !== undefined ? { cargo_t: r.cargo_t } : {}),
+    ...((r.shield_g_cm2 ?? 0) > 0 ? { shield_g_cm2: r.shield_g_cm2 } : {}),
   };
 }
 

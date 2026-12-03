@@ -39,7 +39,7 @@ try {
     gm.on("pageerror", (e) => errors.push(`gm: ${e.message}`));
     await gm.goto(base + "#chart");
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])");
-    await chooseDesk(gm, "Build");
+    await chooseDesk(gm, "Edit");
     const gmHash = () => gm.getAttribute("[data-state-hash]", "data-state-hash");
 
     // V10: a session that is not shared shows no seat UI at all.

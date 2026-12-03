@@ -1,5 +1,5 @@
-<!-- The folded rail (three desks design 3.1, question 6): on the Run desk the rail is one button at the head of the view
-     controls that names the instrument in view ("Globe ▾"). It opens the rail as a list in words, with the Run desk's
+<!-- The folded rail (three desks design 3.1, question 6): on the Play desk the rail is one button at the head of the view
+     controls that names the instrument in view ("Globe ▾"). It opens the rail as a list in words, with the Play desk's
      instruments only (the rail's own entries, filtered by desk), and the doors in and out. The picture gets the width.
      A press on anything in the list closes it; so do Esc and a press elsewhere. -->
 <script lang="ts">

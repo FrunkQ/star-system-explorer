@@ -68,6 +68,10 @@
   let pinMass = $state(true);
   let mass = $state(1);
   let block = $state<"modern" | "classic" | "classic-corrected">("modern");
+  // How many stars: "seed" lets the formation draw companions at the measured rates for the star's mass (Duchene and
+  // Kraus 2013: about one system in three), or the game master holds it at one, two or three.
+  let starCount = $state<"seed" | "1" | "2" | "3">("seed");
+  const countPin = $derived(starCount === "seed" ? {} : { count: Number(starCount) });
   let grown = $state<FormationRan | null>(null);
   let grownSeed = $state("");
   // The formation replay (for "how it formed"): opened over the whole page, from the run already grown.
@@ -115,8 +119,8 @@
     grown = null;
   }
   const pickedCode = $derived((picked?.desc.now as { class?: { code?: string } } | undefined)?.class?.code ?? null);
-  /** The picked star's pins: its mass, alone, at its age and metals. */
-  const pickedPins = $derived(picked ? { star_pins: { primary_mass: picked.ask.mass_msun, count: 1 }, inherit_pins: { age_gyr: picked.ask.age_yr / 1e9, feh: picked.ask.feh ?? picked.desc.feh } } : {});
+  /** The picked star's pins: its mass (with the companions the Stars choice gives), at its age and metals. */
+  const pickedPins = $derived(picked ? { star_pins: { primary_mass: picked.ask.mass_msun, ...countPin }, inherit_pins: { age_gyr: picked.ask.age_yr / 1e9, feh: picked.ask.feh ?? picked.desc.feh } } : {});
 
   // "Fill it in myself": a system holding only the picked star, added to the campaign at once, for the game master to
   // add worlds to by hand (Add here). Written through the V3 importer's door, the one way an authored system enters
@@ -141,7 +145,7 @@
   async function grow() {
     busy = true;
     problem = null;
-    const req: FormationRequest = { seed, block, system: `${universeRoot}/sys:@${slug(seed)}`, ...(picked ? pickedPins : pinMass ? { star_pins: { primary_mass: Number(mass) } } : {}) };
+    const req: FormationRequest = { seed, block, system: `${universeRoot}/sys:@${slug(seed)}`, ...(picked ? pickedPins : pinMass ? { star_pins: { primary_mass: Number(mass), ...countPin } } : starCount !== "seed" ? { star_pins: countPin } : {}) };
     const r = await session.runFormation(req);
     busy = false;
     if (!r.ok) return void ((problem = r.message), (grown = null));
@@ -185,7 +189,7 @@
     const p = preview;
     if (!p) return;
     untrack(() => {
-      ws.now_yr = p.now_yr;
+      ws.setTime(p.now_yr);
       ws.selection = null;
     });
     for (const h of handles) h.update(p);
@@ -275,6 +279,14 @@
         <label class="check"><input type="checkbox" bind:checked={pinMass} /> Pin the star's mass</label>
         {#if pinMass}<label>Star mass (M☉)<input type="number" min="0.1" max="8" step="0.05" bind:value={mass} aria-label="Star mass" /></label>{/if}
       {/if}
+      <label>Stars
+        <select bind:value={starCount} aria-label="Stars" data-star-count>
+          <option value="seed">Let the seed choose</option>
+          <option value="1">One</option>
+          <option value="2">Two (a pair)</option>
+          <option value="3">Three</option>
+        </select>
+      </label>
       <label>Formation rule
         <select bind:value={block} aria-label="Formation rule">
           <option value="modern">Modern (pebbles and planetesimals)</option>

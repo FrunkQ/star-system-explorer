@@ -15,13 +15,23 @@
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
 
-  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart" };
+  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" } | { door: "starter"; starter: "alpha_centauri" | "kepler_16" };
   interface AtlasEntry {
     verb: string;
     hint: string;
+    /** The desk it belongs to on the sheet: Edit, Play or Explore (Alex, 29 Nov: grouped by desk, toolkit first). */
+    desk: "edit" | "play" | "explore";
     opens: StartOpens;
+    /** Its guided walk (GW3): the first press walks it; after that the press opens the thing, and "Walk me through
+     * it" is beside it. */
+    walk?: string;
     needs?: string[];
   }
+  const DESK_GROUPS = [
+    { id: "edit", words: "Edit", sub: "make it yours" },
+    { id: "play", words: "Play", sub: "at the table" },
+    { id: "explore", words: "Explore", sub: "look around, ask why" },
+  ] as const;
 
   let {
     doc,
@@ -29,6 +39,8 @@
     carryOn,
     sample,
     ready,
+    walks,
+    walked,
     onopen,
     onfresh,
   }: {
@@ -37,6 +49,10 @@
     carryOn: { title: string; when: string } | null;
     sample: string;
     ready: boolean;
+    /** The walks that can be played here (their needs are built). */
+    walks: ReadonlySet<string>;
+    /** The walks this device has walked. */
+    walked: readonly string[];
     onopen: (a: StartAction) => void;
     /** Start fresh (alpha aid, Alex 27 Nov: "just during alpha - at beta we can calm down"). */
     onfresh?: () => void;
@@ -58,7 +74,12 @@
     savePref("start.visits", String(visits + 1));
     if (line) savePref("start.last", line.id);
   });
-  const atlas = $derived(doc.atlas.filter((a) => (a.needs ?? []).every((n) => built.has(n))));
+  // An entry is shown when what it names is built and, if it has a walk, the walk can be played: no option arrives
+  // without its walk (Alex, 29 Nov).
+  const atlas = $derived(doc.atlas.filter((a) => (a.needs ?? []).every((n) => built.has(n)) && (!a.walk || walks.has(a.walk))));
+  const firstPress = (a: AtlasEntry) => !!a.walk && !walked.includes(a.walk);
+  const pick = (a: AtlasEntry) => (firstPress(a) ? open({ walk: a.walk! }) : open(a.opens));
+  const GROW_WALK = "grow-a-system";
   const many = $derived(shownLines(doc.lines, built).length > 1);
 
   // The line gives way to the next about every twelve seconds, holding still under the pointer or focus; with reduced
@@ -75,7 +96,7 @@
   });
 
   function open(a: StartAction) {
-    if (!("door" in a && ["sol", "carry", "grow", "bring", "chart"].includes(a.door))) {
+    if (!("door" in a && ["sol", "starter", "carry", "grow", "bring", "chart"].includes(a.door))) {
       const seen = readList("start.opened");
       const k = opensKey(a);
       if (!seen.includes(k)) savePref("start.opened", JSON.stringify([...seen, k]));
@@ -121,24 +142,40 @@
         <h2 id="begin-h">Begin</h2>
         {#if built.has("sol")}
           <button type="button" class="door" class:primary={!carryOn} data-door="sol" disabled={!ready} onclick={() => open({ door: "sol" })}><b>Open the Solar System</b><span>{#if !carryOn}<em class="here">Start here.</em> {/if}The Sun, its planets and belts, as measured</span></button>
+          <p class="doubles" data-doubles>Or a double star, as measured:
+            <button type="button" class="linkbtn" data-door="starter" data-starter="alpha_centauri" disabled={!ready} onclick={() => open({ door: "starter", starter: "alpha_centauri" })}>Alpha Centauri</button>
+            ·
+            <button type="button" class="linkbtn" data-door="starter" data-starter="kepler_16" disabled={!ready} onclick={() => open({ door: "starter", starter: "kepler_16" })}>Kepler-16</button>
+          </p>
         {/if}
         {#if carryOn}
           <button type="button" class="door primary" data-door="carry" onclick={() => open({ door: "carry" })}><b>Carry on: {carryOn.title}</b><span>kept {carryOn.when}</span></button>
         {:else}
           <button type="button" class="door" class:primary={!built.has("sol")} data-door="carry" onclick={() => open({ door: "carry" })}><b>Open the sample campaign</b><span>{sample}: a K dwarf with five worlds and their moons</span></button>
         {/if}
-        <button type="button" class="door" data-door="grow" disabled={!ready} onclick={() => open({ door: "grow" })}><b>Grow a new system</b><span>from a cloud of gas, every stage kept</span></button>
+        <button type="button" class="door" data-door="grow" disabled={!ready} onclick={() => open(walks.has(GROW_WALK) && !walked.includes(GROW_WALK) ? { walk: GROW_WALK } : { door: "grow" })}><b>Grow a new system</b><span>from a cloud of gas, every stage kept</span></button>
         <button type="button" class="door" data-door="bring" disabled={!ready} onclick={() => open({ door: "bring" })}><b>Open or bring a campaign</b><span>a campaign file, or a V3 save</span></button>
         {#if !ready}<p class="wait" aria-busy="true">Opening the chart…</p>{/if}
       </section>
 
       <section class="atlas" aria-labelledby="atlas-h">
         <h2 id="atlas-h">What it can do</h2>
-        <ol>
-          {#each atlas as a (a.verb)}
-            <li><button type="button" disabled={!ready} onclick={() => open(a.opens)} data-atlas={opensKey(a.opens)}><b>{a.verb}</b><span>{a.hint}</span></button></li>
-          {/each}
-        </ol>
+        {#each DESK_GROUPS as g (g.id)}
+          {@const here = atlas.filter(({ desk: group }) => group === g.id)}
+          {#if here.length}
+            <section class="group" aria-labelledby="atlas-{g.id}" data-atlas-desk={g.id}>
+              <h3 id="atlas-{g.id}">{g.words} <small>{g.sub}</small></h3>
+              <ol>
+                {#each here as a (a.verb)}
+                  <li class:walked={!!a.walk && !firstPress(a)}>
+                    <button type="button" disabled={!ready} onclick={() => pick(a)} data-atlas={opensKey(a.opens)} data-atlas-walk={firstPress(a) ? a.walk : undefined}><b>{a.verb}</b><span>{a.hint}</span></button>
+                    {#if a.walk && !firstPress(a)}<button type="button" class="again" disabled={!ready} onclick={() => open({ walk: a.walk! })} data-walk-again={a.walk}>Walk me through it</button>{/if}
+                  </li>
+                {/each}
+              </ol>
+            </section>
+          {/if}
+        {/each}
       </section>
     </div>
 
@@ -321,10 +358,62 @@
     opacity: 0.5;
     cursor: progress;
   }
+  .doubles {
+    margin: -4px 0 0;
+    font-size: 13px;
+    color: var(--sse-ink-muted);
+  }
+  .doubles .linkbtn:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
   .wait {
     margin: 0;
     font-size: 13px;
     color: var(--sse-ink-muted);
+  }
+  .atlas {
+    counter-reset: atlas;
+  }
+  .atlas li.walked > button:first-child {
+    padding-bottom: 28px;
+  }
+  .group + .group {
+    margin-top: 18px;
+  }
+  .group h3 {
+    margin: 0 0 4px;
+    font-family: var(--sse-font-mono);
+    font-weight: 500;
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sse-accent);
+  }
+  .group h3 small {
+    font: inherit;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--sse-ink-muted);
+    margin-left: 8px;
+  }
+  .atlas li {
+    position: relative;
+  }
+  .atlas button.again {
+    position: absolute;
+    right: 8px;
+    bottom: 6px;
+    width: auto;
+    display: inline;
+    padding: 0;
+    font-size: 12px;
+    color: var(--sse-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .atlas button.again::before {
+    content: none;
   }
   .atlas ol {
     margin: 0;
@@ -333,7 +422,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     border-top: var(--sse-line) solid var(--sse-ink);
-    counter-reset: atlas;
   }
   .atlas li {
     border-bottom: 1px solid var(--sse-ink-faint);

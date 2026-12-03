@@ -15,6 +15,7 @@
 use sse_core::math as m;
 use sse_time::earth::EarthOrientation;
 use sse_time::series::Series;
+use sse_time::spin::SpinTable;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -25,22 +26,43 @@ pub const MOTION_FIELD: &str = "orbit.motion";
 pub const ANCHOR_FIELD: &str = "time.j2000_s";
 
 /// The fact that names a body's spin model: which way it faces at a date
-/// (RW17 part 3). The one the kernel holds is `earth-orientation`.
+/// (RW17 part 3). The kernel holds `earth-orientation` and every entry of
+/// the rotation elements table, as `iau-wgccre:<body>`.
 pub const SPIN_FIELD: &str = "spin.model";
 
 /// A body's own axes at `at_s` for the spin model `id`, in its system's
 /// frame (the J2000 ecliptic the motion tables use): x toward longitude 0 on
 /// its equator, z its north pole. None for a model the kernel does not hold.
 pub fn axes(id: &str, at_s: i64, anchor_s: i64) -> Option<[[f64; 3]; 2]> {
-    if id != earth().id() {
-        return None;
-    }
     let jd = jd(at_s, anchor_s);
-    let e = earth();
-    Some([
-        e.from_earth_fixed([1.0, 0.0, 0.0], jd),
-        e.from_earth_fixed([0.0, 0.0, 1.0], jd),
-    ])
+    if id == earth().id() {
+        let e = earth();
+        return Some([
+            e.from_earth_fixed([1.0, 0.0, 0.0], jd),
+            e.from_earth_fixed([0.0, 0.0, 1.0], jd),
+        ]);
+    }
+    let t = spin_elements();
+    let body = id.strip_prefix(t.id())?.strip_prefix(':')?;
+    t.body(body).map(|e| t.axes(e, jd))
+}
+
+/// Whether the kernel holds the spin model `id`.
+pub fn holds_spin(id: &str) -> bool {
+    let t = spin_elements();
+    id == earth().id()
+        || id
+            .strip_prefix(t.id())
+            .and_then(|r| r.strip_prefix(':'))
+            .is_some_and(|b| t.body(b).is_some())
+}
+
+/// The published rotation elements of the catalogued worlds.
+pub fn spin_elements() -> &'static SpinTable {
+    static CELL: OnceLock<SpinTable> = OnceLock::new();
+    CELL.get_or_init(|| {
+        SpinTable::from_json(crate::scenario::SPIN_ELEMENTS).expect("built-in spin elements table")
+    })
 }
 
 /// Every motion model the kernel holds, by id.

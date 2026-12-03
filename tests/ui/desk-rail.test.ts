@@ -1,6 +1,6 @@
 // TM2 part 1 (three desks design section 5, question 7): the rail on each desk, from the shipped screen documents.
-// On Run an entry is listed if it answers a question asked at the table (where are we, what is it like, how do we get
-// there, what do they see); one that explains, sifts or sets up is off Run. Explore and Build list everything.
+// On Play an entry is listed if it answers a question asked at the table (where are we, what is it like, how do we get
+// there, what do they see); one that explains, sifts or sets up is off Play. Explore and Build list everything.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -30,8 +30,8 @@ test("Explore and Build list every entry, as before", () => {
   }
 });
 
-test("Run leaves off Sizes, Life, Stories, Roll call, The physics, Look up, Postcards, How it formed, Small bodies and Ship builder, and keeps the table's instruments", () => {
-  const OFF_RUN = ["Sizes", "Life", "Stories", "Roll call", "The physics", "Look up", "Postcards", "How it formed", "Small bodies", "Ship builder"];
+test("Run leaves off Sizes, Life, Stories, Roll call, The physics, Look up, Postcards, How it formed, Small bodies, Ship builder and Edit the system, and keeps the table's instruments", () => {
+  const OFF_RUN = ["Sizes", "Life", "Stories", "Roll call", "The physics", "Look up", "Postcards", "How it formed", "Small bodies", "Ship builder", "Edit the system"];
   for (const s of RAIL_SCALES) {
     const run = labels(s, "run");
     assert.deepEqual(run, labels(s).filter((l) => !OFF_RUN.includes(l)), s);

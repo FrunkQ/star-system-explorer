@@ -234,7 +234,7 @@
       {/if}
       <dt>Recycled</dt>
       <dd>
-        <!-- In play (Explore, Run) what is aboard changes; the ship's own fittings, like its recycling, only on Build. -->
+        <!-- In play (Explore, Run) what is aboard changes; the ship's own fittings, like its recycling, only on Edit. -->
         {#if gm && ws.mode === "edit"}
           <input type="number" min="0" max="100" step="1" value={Math.round(recycled * 100)} onchange={(e) => setNumber(construct.address, ABOARD.recycled, String(Number((e.currentTarget as HTMLInputElement).value) / 100), "life support changed")} aria-label="Share of oxygen and water recycled, in percent" data-recycled />%
         {:else}{Math.round(recycled * 100)}%{/if}

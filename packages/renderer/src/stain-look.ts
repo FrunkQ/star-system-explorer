@@ -14,9 +14,12 @@ import type { SurfaceTile } from "../../ui-contract/src/index.ts";
 import { sampleColour } from "../../ui-contract/src/index.ts";
 
 /**
- * A stain's grain size, µm: stains are fine coatings, settled haze and dust, not coarse rock (Mars's airborne dust has
- * an effective radius near 1.5 µm, Wolff et al. 2006, JGR 111, E12S17; tholin haze grains are smaller still). Until the
- * kernel gives a grain size per stain (fudge register).
+ * A stain's grain size, µm, for a row whose optics are intrinsic (a film's or crystal's n and k): stains are fine
+ * coatings, settled haze and dust, not coarse rock (Mars's airborne dust has an effective radius near 1.5 µm, Wolff et
+ * al. 2006, JGR 111, E12S17; tholin haze grains are smaller still). Until the kernel gives a grain size per stain
+ * (fudge register). A row whose k was retrieved from a powder's reflectance carries its own grain size (`grain_um`,
+ * PQ6) and is drawn at that: its k reproduces the measured powder only there (Martikainen et al. 2023 retrieved the
+ * Mars simulants' k on 35 to 42 µm grains; drawn at 1.5 µm the same k gave a near-white, colourless stain).
  */
 export const STAIN_GRAIN_UM = 1.5;
 
@@ -25,6 +28,8 @@ export interface StainFact {
   kind: string;
   material_id: string;
   share: number;
+  /** PQ19: the share it keeps on rock the wind sweeps clean of dust (tiles' `dust`), when that differs from `share`. */
+  bare_share?: number;
   why: string;
 }
 
@@ -33,6 +38,11 @@ export interface StainHue {
   kind: string;
   material_id: string;
   share: number;
+  /**
+   * PQ19: the share on bare rock with no dust mantle, for a stain the air lays on the dust (the kernel's `bare_share`):
+   * a sample's own share is this plus the rest by its dust mantle (tiles' `dust`, 0..255). Absent: `share` everywhere.
+   */
+  bare?: number;
   hue: [number, number, number];
   /**
    * The stain's own measured reflectance at the three bands True draws (linear, 0..1), when its row is a laboratory
@@ -65,19 +75,20 @@ function reflectanceOf(row: unknown): ReflectanceTable | null {
  */
 export function stainHue(f: StainFact, row: unknown, star_k = constant("T_sun")): StainHue | null {
   const share = Math.min(1, f.share);
+  const bare = typeof f.bare_share === "number" ? { bare: Math.min(share, Math.max(0, f.bare_share)) } : {};
   const rt = reflectanceOf(row);
   if (rt) {
     const r = bandsOf(rt);
     const y = lum(r);
     if (!(y > 0)) return null;
-    return { kind: f.kind, material_id: f.material_id, share, hue: [r[0] / y, r[1] / y, r[2] / y], reflectance: r, from: "reflectance" };
+    return { kind: f.kind, material_id: f.material_id, share, ...bare, hue: [r[0] / y, r[1] / y, r[2] / y], reflectance: r, from: "reflectance" };
   }
   const t = indexTableOf(row);
   if (!t) return null;
-  const c = seenColour(t, STAIN_GRAIN_UM, star_k).rgb;
+  const c = seenColour(t, t.grain_um ?? STAIN_GRAIN_UM, star_k).rgb;
   const y = lum(c);
   if (!(y > 0)) return null;
-  return { kind: f.kind, material_id: f.material_id, share, hue: [c[0] / y, c[1] / y, c[2] / y], from: "refractive index" };
+  return { kind: f.kind, material_id: f.material_id, share, ...bare, hue: [c[0] / y, c[1] / y, c[2] / y], from: "refractive index" };
 }
 
 /** The kernel door `readStains` needs. */
@@ -115,7 +126,7 @@ export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly Stain
         continue;
       }
       one.set(sampleColour(t, i, 1));
-      stainTexel(one, 0, ground);
+      stainTexel(one, 0, ground, dustOf(t, i));
       rgb.set(one, i * 3);
       any = true;
     }
@@ -141,7 +152,7 @@ export function stainPrepared(p: Prepared, stains: readonly StainHue[]): Prepare
   for (const f of p.faces) {
     if (!f) continue;
     const n = f.s * f.s;
-    for (let k = 0; k < n; k++) if (f.cover[k] === 0) stainTexel(f.rgb, k * 3, ground);
+    for (let k = 0; k < n; k++) if (f.cover[k] === 0) stainTexel(f.rgb, k * 3, ground, dustOf(f.tile, k));
   }
   return p;
 }
@@ -151,16 +162,29 @@ export function groundStains(stains: readonly StainHue[]): StainHue[] {
   return stains.filter((s) => s.kind !== "frost" && s.share > 0).sort((a, b) => a.share - b.share);
 }
 
+/** PQ19: a sample's dust mantle, 0 to 1 (the kernel's `dust`; a tile without one is wholly mantled, or has no air). */
+export function dustOf(t: SurfaceTile | null | undefined, i: number): number {
+  const d = t?.dust?.[i];
+  return typeof d === "number" ? Math.min(1, Math.max(0, d / 255)) : 1;
+}
+
+/** PQ19: a stain's share on a sample under `dust` of a mantle (0 bare rock, 1 fully mantled). */
+export function stainShareAt(s: StainHue, dust = 1): number {
+  return s.bare === undefined ? s.share : s.bare + (s.share - s.bare) * dust;
+}
+
 /**
  * One sRGB texel at `o` stained in place by `ground` (from `groundStains`): its luminance kept and its hue moved, or,
- * for a stain with a measured reflectance, the stain's own reflectance mixed in by its share.
+ * for a stain with a measured reflectance, the stain's own reflectance mixed in by its share. `dust` is the sample's dust
+ * mantle (PQ19): a stain the air lays on the dust fades toward its bare-rock share where the mantle is thin.
  */
-export function stainTexel(rgb: Uint8Array | Uint8ClampedArray, o: number, ground: readonly StainHue[]): void {
+export function stainTexel(rgb: Uint8Array | Uint8ClampedArray, o: number, ground: readonly StainHue[], dust = 1): void {
   let c = [toLin(rgb[o]!), toLin(rgb[o + 1]!), toLin(rgb[o + 2]!)];
   const y = lum(c);
   for (const s of ground) {
     const own = s.reflectance;
-    c = c.map((v, j) => (1 - s.share) * v + s.share * (own ? own[j]! : y * s.hue[j]!));
+    const k = stainShareAt(s, dust);
+    c = c.map((v, j) => (1 - k) * v + k * (own ? own[j]! : y * s.hue[j]!));
   }
   rgb[o] = toByte(c[0]!);
   rgb[o + 1] = toByte(c[1]!);
@@ -172,7 +196,8 @@ export function stainNote(name: string, facts: readonly StainFact[], drawn: read
   if (!facts.length) return "";
   const parts = facts.map((f) => {
     const h = drawn.find((x) => x.material_id === f.material_id);
-    return `${f.kind.replace(/-/g, " ")} ${Math.round(f.share * 100)}%${h ? (h.from === "reflectance" ? " (its measured reflectance)" : "") : " (not drawn: no optics on the sheet yet)"}`;
+    const swept = typeof f.bare_share === "number" ? ` on its dust, ${Math.round(f.bare_share * 100)}% on rock the wind sweeps bare` : "";
+    return `${f.kind.replace(/-/g, " ")} ${Math.round(f.share * 100)}%${swept}${h ? (h.from === "reflectance" ? " (its measured reflectance)" : "") : " (not drawn: no optics on the sheet yet)"}`;
   });
-  return `${name}'s ground: ${parts.join(", ")}; colours from the data sheet's measured optics.`;
+  return `${name ? `${name}'s` : "Its"} ground: ${parts.join(", ")}; colours from the data sheet's measured optics.`;
 }

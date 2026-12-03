@@ -12,16 +12,22 @@
 
 use crate::kepler::Elements;
 use crate::nbody::{Order, Window};
+use crate::pair;
 use crate::secular::{Planet, Secular};
 use crate::star::{blackbody_rgb, colour_name, AgeingStar, StarSettings};
 use serde::{Deserialize, Serialize};
+use sse_atoms::binary as bx;
+use sse_core::draw::Seed;
 use sse_core::math as m;
+use sse_core::quantity::consts::{AU, G};
 use sse_formation::lifeline::Phase;
 use std::collections::BTreeMap;
 
 const AU_RSUN: f64 = sse_core::sheet::AU / sse_core::sheet::R_SUN;
 const ME_MSUN: f64 = sse_core::sheet::GM_EARTH / sse_core::sheet::GM_SUN;
 const DEG: f64 = m::PI / 180.0;
+/// BX2: the stream a lone star's kick and each planet's place are drawn from.
+const KICK_STREAM: &str = "time.lone.kick.v1";
 
 /// Pack settings (`provides.other.time`).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -46,8 +52,35 @@ pub struct TimeSettings {
     /// White dwarf colour bands: lower Teff bound and name, hottest first.
     pub colours: Vec<(f64, String)>,
     pub pollution_delay_myr: f64,
+    /// BX2: the spread of a newborn neutron star's kick, km/s in each of three
+    /// directions (Hobbs et al. 2005).
+    #[serde(default = "kick_sigma")]
+    pub kick_sigma_kms: f64,
+    /// BX2: a black hole's kick is the spread times this mass (solar) over its own.
+    #[serde(default = "kick_reference")]
+    pub kick_reference_msun: f64,
+    /// B3a: white dwarf surfaces (`white_dwarf.rs`); the shipped values are
+    /// the default, so a stack without them reads the same.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::white_dwarf::WhiteDwarfSettings::is_default"
+    )]
+    pub white_dwarf: crate::white_dwarf::WhiteDwarfSettings,
+    /// B3c: neutron stars (`neutron_star.rs`), the same way.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::neutron_star::NeutronStarSettings::is_default"
+    )]
+    pub neutron_star: crate::neutron_star::NeutronStarSettings,
     #[serde(default)]
     pub sources: BTreeMap<String, String>,
+}
+
+fn kick_sigma() -> f64 {
+    265.0
+}
+fn kick_reference() -> f64 {
+    1.4
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -92,6 +125,10 @@ pub struct SystemSpec {
     pub debris: Option<DebrisSpec>,
     #[serde(default)]
     pub sources: String,
+    /// BX2: the seed the death's kick is drawn from (keyed by each body's
+    /// address); none is the kernel's default, "sse4".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -102,6 +139,9 @@ pub struct PlanetNow {
     pub i_deg: f64,
     /// Engulfed by the star (no longer evolves).
     pub engulfed: bool,
+    /// BX2: set loose by the star's collapse (its orbit no longer bound).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unbound: bool,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -170,6 +210,15 @@ struct Live {
     mean: f64,
     engulfed: bool,
     boiled: bool,
+    /// BX2: set loose by the star's collapse.
+    unbound: bool,
+}
+
+impl Live {
+    /// Still circling the star: neither swallowed nor set loose.
+    fn here(&self) -> bool {
+        !self.engulfed && !self.unbound
+    }
 }
 
 pub struct Ageing<'a> {
@@ -290,6 +339,7 @@ impl<'a> Ageing<'a> {
                 mean: (p.mean_longitude_deg - p.varpi_deg) * DEG,
                 engulfed: false,
                 boiled: false,
+                unbound: false,
             })
             .collect();
         let mut run = AgeingRun {
@@ -329,9 +379,19 @@ impl<'a> Ageing<'a> {
             run.work += 1;
             let (ma, mb) = (self.star.mass_at(ta), self.star.mass_at(tb));
             let st_b = self.star.state_at(tb);
-            // Orbits widen as the star loses mass.
-            for lp in live.iter_mut().filter(|x| !x.engulfed) {
-                lp.p.a *= ma / mb;
+            // BX2 (Alex's ruling 5): a core's collapse is a jump, the mass
+            // lost at once and the remnant kicked (Blaauw 1961; Brandt
+            // 1995, with Podsiadlowski: `sse.orbit.kick_jump`). Every other loss
+            // (winds, a planetary nebula over thousands of orbits) is slow:
+            // orbits widen as a·M stays constant (Jeans 1924).
+            let collapse = ta < l.t_end && tb >= l.t_end && pair::collapses(l.phase_at(tb));
+            if collapse {
+                let jumped = self.collapse(ma, mb, tb, &mut live);
+                run.events.extend(jumped);
+            } else {
+                for lp in live.iter_mut().filter(|x| x.here()) {
+                    lp.p.a *= ma / mb;
+                }
             }
             // Giant tides, in fixed substeps at each substep's star.
             if matches!(
@@ -355,7 +415,7 @@ impl<'a> Ageing<'a> {
                             / (3.0 * st.star.luminosity * sse_core::sheet::L_SUN),
                     );
                     let tau = tau_s / sse_core::sheet::YR_JULIAN;
-                    for lp in live.iter_mut().filter(|x| !x.engulfed) {
+                    for lp in live.iter_mut().filter(|x| x.here()) {
                         let a = lp.p.a;
                         let period = m::sqrt(a * a * a / st.mass);
                         // Villaver and Livio 2009 eq. 7: f = (P / 2 tau)^2 when tau > P/2, else 1.
@@ -371,10 +431,10 @@ impl<'a> Ageing<'a> {
                 }
             }
             // Secular change, the modes rebuilt for this step's star and orbits.
-            let alive: Vec<Planet> = live.iter().filter(|x| !x.engulfed).map(|x| x.p).collect();
+            let alive: Vec<Planet> = live.iter().filter(|x| x.here()).map(|x| x.p).collect();
             if alive.len() >= 2 {
                 let next = Secular::new(mb, &alive).advance(&alive, (tb - ta) * 1.0e6);
-                for (lp, np) in live.iter_mut().filter(|x| !x.engulfed).zip(next) {
+                for (lp, np) in live.iter_mut().filter(|x| x.here()).zip(next) {
                     // First-order theory is linear in e and i; for crowded,
                     // massive generated systems it can overshoot. Keep the last
                     // good value if it fails, and stay bound.
@@ -394,7 +454,7 @@ impl<'a> Ageing<'a> {
             // Transitions.
             let r_au = st_b.star.radius / AU_RSUN;
             r_max = r_max.max(r_au);
-            for lp in live.iter_mut().filter(|x| !x.engulfed) {
+            for lp in live.iter_mut().filter(|x| x.here()) {
                 if lp.p.a * (1.0 - lp.p.e) <= r_au {
                     lp.engulfed = true;
                     let a0 = lp.spec.a_au;
@@ -414,7 +474,7 @@ impl<'a> Ageing<'a> {
             }
             for lp in live
                 .iter_mut()
-                .filter(|x| !x.engulfed && x.spec.oceans && !x.boiled)
+                .filter(|x| x.here() && x.spec.oceans && !x.boiled)
             {
                 let flux = |t: f64, a: f64| self.star.state_at(t).star.luminosity / (a * a);
                 if flux(tb, lp.p.a) >= s.runaway_greenhouse_flux {
@@ -468,19 +528,22 @@ impl<'a> Ageing<'a> {
                     Phase::WolfRayet => l.t_strip,
                     _ => l.t_end,
                 };
-                ev(
-                    &mut run,
-                    at,
-                    kind,
-                    vec![self.spec.star_address.clone()],
-                    why,
-                    "sketch",
-                    &[
-                        ("luminosity", sn.luminosity),
-                        ("mass", sn.mass),
-                        ("radius_rsun", sn.radius_rsun),
-                    ],
-                );
+                // A collapse has told its own story (the supernova event).
+                if !pair::collapses(ph) {
+                    ev(
+                        &mut run,
+                        at,
+                        kind,
+                        vec![self.spec.star_address.clone()],
+                        why,
+                        "sketch",
+                        &[
+                            ("luminosity", sn.luminosity),
+                            ("mass", sn.mass),
+                            ("radius_rsun", sn.radius_rsun),
+                        ],
+                    );
+                }
                 // Transitions open a detailed window.
                 let reason = format!("{kind}: check the orbits directly");
                 if let Some(wr) = self.window(tb, &mut live, &reason) {
@@ -534,7 +597,7 @@ impl<'a> Ageing<'a> {
                     if let Some(d) = &self.spec.debris {
                         let giant = live
                             .iter()
-                            .filter(|x| !x.engulfed && x.p.mass > 30.0 * ME_MSUN)
+                            .filter(|x| x.here() && x.p.mass > 30.0 * ME_MSUN)
                             .find(|x| x.spec.a_au > d.a_out_au);
                         if let Some(g) = giant {
                             polluted = true;
@@ -556,8 +619,108 @@ impl<'a> Ageing<'a> {
         Some(run)
     }
 
+    /// BX2: the star's core collapses at `t`, from `before` to `rem` solar
+    /// masses at once, and the remnant is kicked; each planet feels the same
+    /// loss and the kick (the other way) at its own drawn place on its orbit,
+    /// and is kept on its new orbit or set loose. The events say what happened.
+    fn collapse(&self, before: f64, rem: f64, t: f64, live: &mut [Live]) -> Vec<TimeEvent> {
+        let s = self.settings;
+        let seed = Seed::from_text(self.spec.seed.as_deref().unwrap_or("sse4"));
+        let star = &self.spec.star_address;
+        let what = self.star.line.phase_at(t);
+        let d = pair::draws_on(&seed, star, KICK_STREAM);
+        let sigma = s.kick_sigma_kms
+            * 1e3
+            * if what == Phase::BlackHole {
+                s.kick_reference_msun / rem
+            } else {
+                1.0
+            };
+        let kick = [
+            sigma * d.normal(0),
+            sigma * d.normal(1),
+            sigma * d.normal(2),
+        ];
+        let kick_kms = m::sqrt(kick[0] * kick[0] + kick[1] * kick[1] + kick[2] * kick[2]) / 1e3;
+        let made = what.label();
+        let mut out = vec![];
+        let (mut kept, mut loose) = (0, 0);
+        for lp in live.iter_mut().filter(|x| x.here()) {
+            let pd = pair::draws_on(&seed, &lp.spec.address, KICK_STREAM);
+            let (r, vt, vr) = pair::place(lp.p.a, lp.p.e, before, pd.unit(0));
+            let kp = pair::kick_on(kick, 2.0 * m::PI * pd.unit(1), -1.0);
+            let (an, en) = bx::kick_jump(rem * pair::msun_kg(), r, vt, vr, kp);
+            let (a0, e0) = (lp.p.a, lp.p.e);
+            if an > 0.0 && en < 1.0 {
+                kept += 1;
+                lp.p.a = an / AU;
+                lp.p.e = en;
+            } else {
+                loose += 1;
+                lp.unbound = true;
+                let away = m::sqrt(G * rem * pair::msun_kg() / -an) / 1e3;
+                let mut numbers = BTreeMap::new();
+                numbers.insert("orbit_au".into(), a0);
+                numbers.insert("eccentricity".into(), e0);
+                numbers.insert("speed_away_kms".into(), away);
+                out.push(TimeEvent {
+                    age_myr: t,
+                    kind: "unbound".into(),
+                    subjects: vec![lp.spec.address.clone(), star.clone()],
+                    why: format!(
+                        "{}'s collapse set {} loose: with {:.2} of its {:.2} solar masses blown off at once, the planet at {:.2} au moved too fast to stay bound and leaves at {:.1} km/s (Blaauw 1961)",
+                        self.spec.name, lp.spec.name, before - rem, before, a0, away
+                    ),
+                    level: "sketch".into(),
+                    plausible_future: false,
+                    numbers,
+                });
+            }
+        }
+        let mut why = format!(
+            "{}'s {before:.2} solar mass core collapsed into a {rem:.2} solar mass {made}; the rest was blown off at once in a supernova and the {made} was kicked at {kick_kms:.0} km/s (Hobbs et al. 2005).",
+            self.spec.name
+        );
+        why += &match (kept, loose) {
+            (0, 0) => String::new(),
+            (k, 0) => format!(
+                " {k} planet{} stayed bound on wider, eccentric orbits.",
+                if k == 1 { "" } else { "s" }
+            ),
+            (0, n) => format!(
+                " {n} planet{} set loose.",
+                if n == 1 { " was" } else { "s were" }
+            ),
+            (k, n) => format!(
+                " {k} planet{} stayed bound on wider, eccentric orbits and {n} {} set loose.",
+                if k == 1 { "" } else { "s" },
+                if n == 1 { "was" } else { "were" }
+            ),
+        };
+        let mut numbers = BTreeMap::new();
+        numbers.insert("mass_before".into(), before);
+        numbers.insert("remnant_mass".into(), rem);
+        numbers.insert("kick_kms".into(), kick_kms);
+        out.insert(
+            0,
+            TimeEvent {
+                age_myr: t,
+                kind: "supernova".into(),
+                subjects: vec![star.clone()],
+                why,
+                level: "sketch".into(),
+                plausible_future: t > self.spec.age_myr + s.horizon_myr,
+                numbers,
+            },
+        );
+        for e in out.iter_mut() {
+            e.plausible_future = t > self.spec.age_myr + s.horizon_myr;
+        }
+        out
+    }
+
     fn closest_pair(mass: f64, live: &[Live]) -> Option<(String, String, f64)> {
-        let mut alive: Vec<&Live> = live.iter().filter(|x| !x.engulfed).collect();
+        let mut alive: Vec<&Live> = live.iter().filter(|x| x.here()).collect();
         alive.sort_by(|a, b| a.p.a.total_cmp(&b.p.a));
         alive
             .windows(2)
@@ -583,7 +746,7 @@ impl<'a> Ageing<'a> {
         let r_star = self.star.state_at(t).star.radius / AU_RSUN;
         let idx: Vec<usize> = (0..live.len())
             .filter(|&k| {
-                !live[k].engulfed
+                live[k].here()
                     && live[k].p.a.is_finite()
                     && live[k].p.a * (1.0 - live[k].p.e) > r_star
             })
@@ -671,6 +834,7 @@ impl<'a> Ageing<'a> {
                     e: x.p.e,
                     i_deg: x.p.i / DEG,
                     engulfed: x.engulfed,
+                    unbound: x.unbound,
                 })
                 .collect(),
         }

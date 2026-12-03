@@ -1,7 +1,7 @@
 // Stations built from their description (renderer station-design.ts), against the built shell
 // (scripts/build-shell.sh first): add the Traveller pack, put a class A highport, a corsair base and a research
 // station in the system, open each one's Picture and check the shape its words picked, its plans and its berths;
-// on the Build desk a remix is kept on the construct as construct.design; the 3D model draws.
+// on the Edit desk a remix is kept on the construct as construct.design; the 3D model draws.
 // Usage: node tests/ui/stations.e2e.mjs   (SSE_SHOTS=<dir> for screenshots)
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
@@ -31,7 +31,7 @@ try {
   await packs.locator("[aria-label=Proposal]").getByRole("button", { name: "Accept" }).click();
   await page.waitForFunction(() => [...document.querySelectorAll("[data-pack]")].some((e) => e.dataset.pack === "sse.traveller"));
   await go(page, "system");
-  await chooseDesk(page, "Build");
+  await chooseDesk(page, "Edit");
   await page.locator(".rail button", { hasText: "Ships and stations" }).first().click();
   const desk = page.locator("[role=region][aria-label='Ships and stations']");
   await desk.waitFor();

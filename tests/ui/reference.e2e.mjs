@@ -238,7 +238,7 @@ try {
       const over = await gm.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       assert.ok(over <= 0, `classes overflow by ${over} px`);
     }
-    assert.equal(await gm.locator("[data-classes-add]").count(), 0, "adding an atlas waits for the Build desk");
+    assert.equal(await gm.locator("[data-classes-add]").count(), 0, "adding an atlas waits for the Edit desk");
     // Parts (AT13), under "This setting": the parts of a player screen with the controls a screen can switch.
     await gm.locator('[data-page="parts"]').click();
     const parts = gm.locator("[data-parts]");
@@ -249,10 +249,10 @@ try {
     await shot(gm, `parts-${vp}`);
     await gm.locator('[data-page="names"]').click();
     await names.waitFor();
-    assert.equal(await gm.locator("[data-names-add]").count(), 0, "adding a pack waits for the Build desk");
+    assert.equal(await gm.locator("[data-names-add]").count(), 0, "adding a pack waits for the Edit desk");
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "reading the sheet writes nothing");
     if (vp === "desk") {
-      await gm.getByRole("button", { name: "Build", exact: true }).click();
+      await gm.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Edit", exact: true }).click();
       await names.locator("[data-names-add]").click();
       await gm.locator('[data-names="stack"]').waitFor({ timeout: 20000 });
       await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hash0);
@@ -274,7 +274,7 @@ try {
       await card.locator('[data-layer="designation"][data-source="drawn"]').waitFor({ timeout: 20000 });
       assert.match(await card.locator('[data-layer="common"]').innerText(), /^Tarn\s+typed/);
       await shot(gm, "name-card-desk");
-      // On the Build desk: type a designation, put it back, and name everything beneath the star in Vesh.
+      // On the Edit desk: type a designation, put it back, and name everything beneath the star in Vesh.
       const desig = () => card.locator('[data-layer="designation"] .name').innerText();
       const drawnDesig = await desig();
       await card.locator('[data-name-type="designation"]').click();

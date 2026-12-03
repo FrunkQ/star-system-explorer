@@ -47,7 +47,9 @@ async function openHeat(page, world) {
   await page.locator("[data-picker-pop]").waitFor();
   await page.locator("[data-picker-find]").fill(world.toLowerCase());
   await page.locator("[data-picker-pop] .tree li").filter({ has: page.locator(".name", { hasText: new RegExp(`^${world}$`) }) }).first().locator(".name").click();
-  await page.waitForFunction((w) => document.querySelector(".place h1.title")?.textContent?.trim() === w, world, { timeout: 20000 });
+  // The pick selects and frames it (FC1); the trail on the line runs down to it, and the Body screen opens on it.
+  // At a world's own scale the pick goes to it, and its name is the line's title.
+  await page.waitForFunction((w) => [...document.querySelectorAll(".place [data-crumb], .place h1.title")].some((c) => c.textContent?.trim() === w), world, { timeout: 20000 });
   await go(page, "body");
   const toggle = page.locator("[data-heat-toggle]");
   await toggle.waitFor({ timeout: 15000 });
@@ -106,10 +108,12 @@ try {
     assert.ok((await heat.locator("[data-heat-when]").innerText()).startsWith("Now"));
     assert.equal(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hashBefore, "reading heat never changes the state hash");
 
-    // The Moon, under a lid: the known fault is said where it applies.
+    // The Moon, under a lid: its mantle melts now (HF4b.2), so the "held at a melting limit" fault is not said;
+    // the caveats that still apply are.
     const moon = await openHeat(gm, "Moon");
     await moon.locator("[data-heat-caveats] summary").click();
-    assert.equal(await moon.locator('[data-heat-caveat="lid-hot"]').count(), 1);
+    assert.equal(await moon.locator('[data-heat-caveat="lid-hot"]').count(), 0);
+    assert.equal(await moon.locator('[data-heat-caveat="readers-made"]').count(), 1);
     // A moon's sunlight is its planet's distance from the Sun (HV2c): about Earth's per square metre, on a smaller world.
     const moonWhy = await moon.locator("[data-heat-sun-why]").innerText();
     const moonSun = watts(moonWhy);

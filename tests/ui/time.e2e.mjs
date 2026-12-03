@@ -5,7 +5,7 @@
 // (time passes); the track itself only looks, leaving the campaign where it
 // was; Back to now returns; Make this now moves it; Play advances; the
 // campaign's now survives a reload. On a phone the ruler fits its width.
-// On the Run desk the clock takes the ruler's place (three desks design 7.3): it shows the same now, says what is due
+// On the Play desk the clock takes the ruler's place (three desks design 7.3): it shows the same now, says what is due
 // (nothing until the kernel's happenings op), and "Jump to a date…" says where it lands before it moves the campaign.
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
@@ -96,7 +96,7 @@ try {
       assert.equal(await readout(), "Year 1, day 2, 07:12");
 
       // Play: a day a second.
-      await page.getByRole("button", { name: "Play", exact: true }).click();
+      await page.locator('button[aria-label="Play"]').click();
       await page.waitForTimeout(1500);
       await page.getByRole("button", { name: "Pause", exact: true }).click();
       const played = (await viewing()) - start;
@@ -117,11 +117,11 @@ try {
       assert.ok(over <= 1, `ruler overflows by ${over}px`);
       await shot("4-kept");
 
-      // The Run desk: the clock in the ruler's place, at the same now.
-      await desk(page, "Run");
+      // The Play desk: the clock in the ruler's place, at the same now.
+      await desk(page, "Play");
       const clock = page.locator("[data-campaign-clock]");
       await clock.waitFor();
-      assert.equal(await ruler.count(), 0, "no ruler on Run");
+      assert.equal(await ruler.count(), 0, "no ruler on Play");
       const clockDate = () => clock.locator("[data-clock-date]").innerText();
       assert.equal(await clockDate(), before);
       // On a phone the clock is one row (three desks design section 8): the date, one step and "…" for the rest.
@@ -150,20 +150,25 @@ try {
       await clock.locator("[data-clock-jump]").click();
       await dialog.locator("[data-jump-n]").fill("2");
       await dialog.locator("[data-jump-unit]").selectOption("week");
-      // The day is exact; the minute may round either way while the clock is years in a double (time scales audit,
-      // finding 3; TP3 moves the clock to whole seconds and this can then match the minute too).
-      const [, day] = before.match(/day (\d+), /);
-      const lands = (await dialog.locator("[data-jump-lands]").innerText()).match(/^Lands on (Year 1, day (\d+), \d\d:\d\d), 14 days from now\. Players' screens follow\.$/);
+      // The day and the minute are exact: the clock counts whole seconds (TP3b; before it, years in a double rounded
+      // the minute either way, time scales audit finding 3).
+      const [, day, hhmm] = before.match(/day (\d+), (\d\d:\d\d)/);
+      const lands = (await dialog.locator("[data-jump-lands]").innerText()).match(/^Lands on (Year 1, day (\d+), (\d\d:\d\d)), 14 days from now\. Players' screens follow\.$/);
       assert.ok(lands, "the dialog says where the jump lands");
       assert.equal(Number(lands[2]), Number(day) + 14);
+      assert.equal(lands[3], hhmm, "a jump of 14 days lands on the same minute");
       const after = lands[1];
       assert.equal(await dialog.locator("[data-jump-passes]").innerText(), "Nothing is marked on the way.");
       await shot("6-jump");
+      const hashBefore = await page.locator("[data-state-hash]").getAttribute("data-state-hash");
       await dialog.locator("[data-jump-go]").click();
       await dialog.waitFor({ state: "hidden" });
       assert.equal(await clockDate(), after);
+      // The kernel is told the campaign's new date (TP3b): a record is written once the clock is still, so the
+      // universe's state moves with it and every view that asks the kernel for now reads the same date.
+      await page.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashBefore, { timeout: 15000 });
       const clockOver = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      assert.ok(clockOver <= 1, `the page overflows by ${clockOver}px on Run`);
+      assert.ok(clockOver <= 1, `the page overflows by ${clockOver}px on Play`);
       await page.context().close();
     }
     // The time in view moved from outside the ruler (the Sol door opens on today, 42.7 million years before the sample

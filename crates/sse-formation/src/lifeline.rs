@@ -336,10 +336,10 @@ impl LifeLine {
                 (l, helium_star_radius(mhe), Level::Sketch, mass)
             }
             Phase::BrownDwarf => {
-                // Burrows et al. 2001 (Rev. Mod. Phys. 73, 719) eq. 3: cooling
-                // with age; radius about 0.1 R_sun (sketch).
-                let gyr = (t / 1000.0).max(0.001);
-                let l = 4.0e-5 * m::pow(gyr, -1.3) * m::pow(mass / 0.05, 2.64);
+                // Burrows et al. 2001 (Rev. Mod. Phys. 73, 719) eq. 1: cooling
+                // with age (block `sse.light.giant_cooling`); radius about
+                // 0.1 R_sun (sketch).
+                let l = crate::body::cooling_luminosity(mass, t);
                 (l, 0.1, Level::Sketch, mass)
             }
             Phase::WhiteDwarf => {
@@ -354,8 +354,7 @@ impl LifeLine {
                 // Z on the fits' scale, as HPT00 fit it.
                 let zf = crate::hurley::fit_z(self.z);
                 let l = 635.0 * mr * m::pow(zf, 0.4) / m::pow(4.0 * (age + 0.1), 1.4);
-                let x = m::pow(M_CH / mr, 2.0 / 3.0) - m::pow(mr / M_CH, 2.0 / 3.0);
-                let r = (0.0115 * m::sqrt(x.max(0.0))).max(1.4e-5);
+                let r = white_dwarf_radius_rsun(mr);
                 (l, r, Level::Standard, mr)
             }
             Phase::NeutronStar => {
@@ -424,4 +423,11 @@ pub fn helium_star_mass(l: f64) -> f64 {
 /// Effective temperature from luminosity and radius (solar units).
 pub fn teff(l: f64, r: f64) -> f64 {
     TEFF_SUN * m::pow(l / (r * r), 0.25)
+}
+
+/// A white dwarf's radius (solar radii) from its mass (solar): the
+/// Nauenberg-type law, floored at a neutron star's.
+pub fn white_dwarf_radius_rsun(mr: f64) -> f64 {
+    let x = m::pow(M_CH / mr, 2.0 / 3.0) - m::pow(mr / M_CH, 2.0 / 3.0);
+    (0.0115 * m::sqrt(x.max(0.0))).max(1.4e-5)
 }

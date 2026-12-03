@@ -16,6 +16,9 @@ mod bake;
 mod bake_tests;
 #[cfg(test)]
 mod bary_tests;
+#[cfg(test)]
+mod budget_tests;
+mod budgets;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -33,12 +36,19 @@ mod descent;
 mod dressing;
 #[cfg(test)]
 mod dressing_tests;
+mod dust;
+#[cfg(test)]
+mod dust_tests;
 #[cfg(test)]
 mod eclipse_tests;
+#[cfg(test)]
+mod faces_tests;
 mod fields;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
+#[cfg(test)]
+mod flying_tests;
 mod formation_record;
 #[cfg(test)]
 mod formation_record_tests;
@@ -47,6 +57,7 @@ mod frames;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
+mod giant_colour;
 mod glow;
 #[cfg(test)]
 mod gz15_tests;
@@ -63,6 +74,9 @@ mod inventory;
 mod known;
 #[cfg(test)]
 mod known_tests;
+mod lab_giant;
+#[cfg(test)]
+mod lab_giant_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -81,6 +95,8 @@ mod orbits;
 mod pace;
 #[cfg(test)]
 mod pace_tests;
+#[cfg(test)]
+mod pair_flow_tests;
 #[cfg(test)]
 mod physics_tests;
 mod place_chain;
@@ -127,6 +143,11 @@ mod tech_tests;
 mod territory;
 #[cfg(test)]
 mod territory_tests;
+#[cfg(test)]
+mod tf3_tests;
+mod tides;
+#[cfg(test)]
+mod tides_tests;
 mod tree;
 mod trust;
 #[cfg(test)]
@@ -138,6 +159,9 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+mod zones;
+#[cfg(test)]
+mod zones_tests;
 
 use protocol::*;
 use sse_chronicle::{
@@ -174,6 +198,13 @@ struct Universe {
     /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
     /// reuse before computing. A cache only; dropped with the universe.
     orbits: adopt::OrbitCache,
+    /// Surface envelopes by the world they were built for (PQ0), so a run of
+    /// tile reads does not rebuild every world's envelope each time.
+    envelopes: adopt::EnvelopeCache,
+    /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
+    /// pack's recorded flights), and every log solved once per system. A
+    /// cache only; dropped with the universe; never hashed.
+    flights: flights::Drawn,
 }
 
 /// Event kind for a pack stack change in an open universe.
@@ -710,6 +741,13 @@ struct Observe {
     chemistry: Option<sse_life::chemistry::ThermoTable>,
 }
 
+/// How many Orbit-level climates the kernel keeps (KR1, speed plan). The key
+/// holds the world's whole conditions and date, so keeping more changes no
+/// answer; 8 was fewer than the Solar System's 42 worlds, so a system view
+/// worked most climates out again on every weather read. A climate is
+/// banded by latitude, not a grid of cells, so 64 of them stay small.
+const CLIMATES_KEPT: usize = 64;
+
 pub struct Kernel {
     atoms: sse_flow::AtomRegistry,
     stack: Option<(ResolvedStack, std::sync::Arc<BTreeMap<String, Flow>>)>,
@@ -724,6 +762,9 @@ pub struct Kernel {
     next_job: u32,
     /// `provides.other.time` from the stack, if any pack provides it.
     time: Option<sse_time::epoch::TimeSettings>,
+    /// `provides.other.water_zone` from the stack, if any pack provides it
+    /// (`star_zones`; the base climate pack's otherwise).
+    water_zone: Option<serde_json::Value>,
     /// Recent `survey_surface` results.
     surveys: survey::Cache,
     /// W7c part 2a: land and coasts by latitude read for the weather op,
@@ -1271,13 +1312,14 @@ impl Kernel {
             universe: None,
             surveys: vec![],
             land: vec![],
-            climates: sse_climate::Cache::new(8),
+            climates: sse_climate::Cache::new(CLIMATES_KEPT),
             reports: vec![],
             reference: None,
             baked: bake::Cache::default(),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
+            water_zone: None,
         }
     }
 
@@ -1362,6 +1404,9 @@ impl Kernel {
         let mut x = x;
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
+        }
+        if x.colourants.is_none() {
+            x.colourants = adopt::colourant_factors(w.facts.get(&b.address));
         }
         let (c, _) = sse_surface::climate::conditions(&s, &b, &env, &x);
         Ok((
@@ -2213,8 +2258,14 @@ impl Kernel {
 
     /// `from_star` (run_formation, adopt): promote the drawn star if need
     /// be and give its birth, as JSON, and the galaxy's now plus campaign
-    /// time elapsed, Gyr.
-    fn star_birth(&mut self, address: &str) -> Result<(serde_json::Value, f64), Response> {
+    /// time elapsed, Gyr. Also the star pins its own companions give (their
+    /// masses and separations, nearest first), so a pair on the galaxy map
+    /// grows as that pair and a lone star stays alone: one draw of the
+    /// companions, the galaxy's, not a second one in formation.
+    fn star_birth(
+        &mut self,
+        address: &str,
+    ) -> Result<(serde_json::Value, f64, serde_json::Value), Response> {
         let description = match self.promote_star(address)? {
             Response::StarPromoted { description, .. } => description,
             other => return Err(other),
@@ -2224,10 +2275,22 @@ impl Kernel {
         let u = self.universe()?;
         let elapsed_myr = clock::elapsed_myr(&u.chronicle);
         let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        let companions: Vec<sse_formation::stars::CompanionPin> = s
+            .companions
+            .iter()
+            .map(|c| sse_formation::stars::CompanionPin {
+                mass: c.mass_msun,
+                a_au: c.a_au,
+            })
+            .collect();
+        let pins = serde_json::json!({
+            "count": 1 + companions.len().min(2),
+            "companions": companions,
+        });
         // `with_stars` gives the galaxy's now in Myr; the birth reads Gyr.
         cosmos::with_stars(&seed, &root, home.as_deref(), None, |st, now_myr| {
             let b = serde_json::to_value(st.birth(&s)).expect("plain data");
-            Ok((b, (now_myr + elapsed_myr) / 1000.0))
+            Ok((b, (now_myr + elapsed_myr) / 1000.0, pins))
         })
     }
 
@@ -2659,6 +2722,240 @@ impl Kernel {
                     "G6's event layer on the slot star's own orbit: supernovae, kilonovae and gamma-ray bursts from every cell the path comes within reach of, per time bin, from the galaxy's rates there; nucleus episodes, mergers and starbursts of the galaxy; close passes and spiral-arm crossings (sse-cosmos events.rs)",
                 ],
             }))
+        })
+    }
+
+    /// `read_galaxy_events` (TF2): the nested event draw over a window and region
+    /// of the home galaxy, each burst checked against the charted worlds.
+    fn read_galaxy_events(
+        &mut self,
+        from_myr: f64,
+        to_myr: f64,
+        centre_pc: Option<[f64; 3]>,
+        radius_pc: Option<f64>,
+        limit: Option<u64>,
+        kinds: Option<Vec<String>>,
+    ) -> Result<serde_json::Value, Response> {
+        use sse_cosmos::event_tree::Span4;
+        use sse_cosmos::events::{Kind, SitePath, C_PC_MYR};
+        if !(from_myr.is_finite() && to_myr.is_finite() && from_myr < to_myr && from_myr >= 0.0) {
+            return Err(err(
+                "bad_request",
+                "the window must run forwards from the origin",
+            ));
+        }
+        let limit = limit.unwrap_or(20_000).min(200_000);
+        const KINDS: [&str; 4] = ["core_collapse", "type_ia", "kilonova", "gamma_ray_burst"];
+        let kinds = kinds.unwrap_or_else(|| KINDS.iter().map(|k| k.to_string()).collect());
+        if let Some(k) = kinds.iter().find(|k| !KINDS.contains(&k.as_str())) {
+            return Err(err(
+                "bad_request",
+                format!("unknown event kind {k}; kinds are {KINDS:?}"),
+            ));
+        }
+        let want = |k: &str| kinds.iter().any(|x| x == k);
+        let supernovae = want("core_collapse") || want("type_ia") || want("kilonova");
+        // A neutron-star merger is named by what is seen: a kilonova.
+        let name = |k: &Kind| match k {
+            Kind::NeutronStarMerger => "kilonova".to_string(),
+            k => adopt::json_name(k),
+        };
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        // Charted worlds: every star the campaign holds whole (slot stars and
+        // promoted stars), named by the system that holds it where there is one.
+        let mut charted = vec![];
+        for (addr, facts) in &state.facts {
+            if !matches!(facts.get(cosmos::STAR_DESCRIPTION), Some(Value::Text(_))) {
+                continue;
+            }
+            if let Some(pin) = slot::pinned(&state, addr) {
+                let system = match facts.get(slot::SLOT_OF) {
+                    Some(Value::Text(s)) => s.clone(),
+                    _ => addr.to_string(),
+                };
+                charted.push((system, addr.to_string(), pin.orbit.clone()));
+            }
+        }
+        let elapsed_myr = clock::elapsed_myr(&u.chronicle);
+        let (seed, root, home) = (u.seed, u.root.clone(), u.home());
+        cosmos::with_world(&seed, &root, home.as_deref(), None, |st, w, now_myr| {
+            // The space weights depend on the galaxy and the settings alone.
+            let key = serde_json::to_string(&(
+                format!("{seed:?}"),
+                root.to_string(),
+                &home,
+                &w.cp.events,
+                &w.cp.envelope,
+            ))
+            .unwrap_or_default();
+            let ev = sse_cosmos::events::Events {
+                env: st.env,
+                halo: w.host,
+                edits: &[],
+                green: w.cp.green.clone(),
+                stars: st.params.clone(),
+                params: w.cp.events.clone(),
+                seed,
+            };
+            let p = &ev.params;
+            let mid = 0.5 * (from_myr + to_myr);
+            let (blo, bhi) = ev.tree_box();
+            let (lo, hi, sphere) = match (centre_pc, radius_pc) {
+                (Some(c), Some(r)) if r > 0.0 && r.is_finite() => {
+                    let g = ev.to_grid(c, mid);
+                    (
+                        [g[0] - r, g[1] - r, g[2] - r],
+                        [g[0] + r, g[1] + r, g[2] + r],
+                        Some((g, r)),
+                    )
+                }
+                (None, None) => (blo, bhi, None),
+                _ => {
+                    return Err(err(
+                        "bad_request",
+                        "give both centre_pc and radius_pc (a positive radius), or neither",
+                    ))
+                }
+            };
+            let mut expected = ev.tree_expected(lo, hi, from_myr, to_myr);
+            for (i, k) in ["core_collapse", "type_ia", "kilonova"].iter().enumerate() {
+                if !want(k) {
+                    expected[i] = 0.0;
+                }
+            }
+            let total = expected[0] + expected[1] + expected[2];
+            let per_myr = |x: f64| x / (to_myr - from_myr);
+            let region = match sphere {
+                Some((g, r)) => serde_json::json!({ "centre_grid_pc": g, "radius_pc": r }),
+                None => serde_json::json!({ "box_grid_pc": [blo, bhi] }),
+            };
+            let mut out = serde_json::json!({
+                "from_myr": from_myr,
+                "to_myr": to_myr,
+                "now_myr": now_myr + elapsed_myr,
+                "region": region,
+                "expected": {
+                    "core_collapse": expected[0],
+                    "type_ia": expected[1],
+                    "kilonova": expected[2],
+                },
+                "rate_per_myr": {
+                    "core_collapse": per_myr(expected[0]),
+                    "type_ia": per_myr(expected[1]),
+                    "kilonova": per_myr(expected[2]),
+                },
+                "kinds": kinds,
+                "charted": charted.len(),
+                "model": [
+                    "TF2's nested draw (sse-cosmos event_tree.rs): one keyed count per 100 Myr of the disc's expected supernovae and kilonovae, split by time and by space in proportion to the rings' rates, the arm and the texture; the same events a system's site history reads",
+                    "gamma-ray bursts from G6's 1 kpc columns, every burst drawn with a jet axis from its own key; one is a burst to a charted world only inside one of its two jets (TF1), otherwise it shows as the core-collapse supernova it is",
+                ],
+            });
+            if total > limit as f64 {
+                out["too_many"] = serde_json::json!(true);
+                out["events"] = serde_json::json!([]);
+                return Ok(out);
+            }
+            out["too_many"] = serde_json::json!(false);
+            let ask = Span4 {
+                lo: [lo[0], lo[1], lo[2], from_myr],
+                hi: [hi[0], hi[1], hi[2], to_myr],
+            };
+            let inside = |x: [f64; 3]| match sphere {
+                Some((g, r)) => {
+                    let d = [x[0] - g[0], x[1] - g[1], x[2] - g[2]];
+                    d[0] * d[0] + d[1] * d[1] + d[2] * d[2] <= r * r
+                }
+                None => true,
+            };
+            let mut found = vec![];
+            if supernovae {
+                cosmos::with_event_memo(&key, |memo| -> Result<(), Response> {
+                    let r0 = sse_core::math::floor(from_myr / p.tree_root_myr) as i64;
+                    let r1 = sse_core::math::ceil(to_myr / p.tree_root_myr) as i64;
+                    for r in r0..r1 {
+                        found.extend(
+                            ev.tree_events_kept(r, &[ask], memo)
+                                .map_err(|e| err("bad_request", e))?,
+                        );
+                    }
+                    Ok(())
+                })?;
+            }
+            // Bursts: every column the region covers, every bin the window touches.
+            let c = p.grb_cell_pc;
+            let g0 = sse_core::math::floor(from_myr / p.grb_bin_myr) as i64;
+            let g1 = sse_core::math::floor(to_myr / p.grb_bin_myr) as i64;
+            let cols = |k: usize| {
+                sse_core::math::floor(lo[k] / c) as i64..=sse_core::math::floor(hi[k] / c) as i64
+            };
+            for bin in (g0..=g1).filter(|_| want("gamma_ray_burst")) {
+                for i in cols(0) {
+                    for j in cols(1) {
+                        for b in ev
+                            .column_events([i, j], bin)
+                            .map_err(|e| err("bad_request", e))?
+                        {
+                            if ask.holds(b.grid_pc, b.t_myr) {
+                                found.push(b);
+                            }
+                        }
+                    }
+                }
+            }
+            found.retain(|x| inside(x.grid_pc) && want(&name(&x.kind)));
+            found.sort_by(|a, b| a.t_myr.total_cmp(&b.t_myr).then_with(|| a.id.cmp(&b.id)));
+            let reach = ev.env.params.grb_kpc * 1000.0;
+            let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+            let events: Vec<serde_json::Value> = found
+                .iter()
+                .map(|x| {
+                    let mut toward = vec![];
+                    if x.jet_axis.is_some() {
+                        for (system, star, orbit) in &charted {
+                            let s = ev.site_at(&SitePath::Orbit(orbit.clone()), x.t_myr);
+                            if x.aimed_at(p, s) {
+                                let v = [
+                                    s[0] - x.grid_pc[0],
+                                    s[1] - x.grid_pc[1],
+                                    s[2] - x.grid_pc[2],
+                                ];
+                                let d =
+                                    sse_core::math::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+                                toward.push(serde_json::json!({
+                                    "system": system,
+                                    "star": star,
+                                    "distance_pc": d,
+                                    "arrives_myr": x.t_myr + d / C_PC_MYR,
+                                    "harmful": d <= reach,
+                                }));
+                            }
+                        }
+                    }
+                    let shows_as = match x.kind {
+                        Kind::GammaRayBurst if toward.is_empty() => "core_collapse".to_string(),
+                        k => name(&k),
+                    };
+                    *counts.entry(shows_as.clone()).or_insert(0) += 1;
+                    let mut e = serde_json::json!({
+                        "kind": name(&x.kind),
+                        "id": x.id,
+                        "t_myr": x.t_myr,
+                        "grid_pc": x.grid_pc,
+                        "galactic_pc": ev.from_grid(x.grid_pc, x.t_myr),
+                        "shows_as": shows_as,
+                    });
+                    if let Some(a) = x.jet_axis {
+                        e["jet_axis"] = serde_json::json!(a);
+                        e["toward"] = serde_json::json!(toward);
+                    }
+                    e
+                })
+                .collect();
+            out["counts"] = serde_json::json!(counts);
+            out["events"] = serde_json::json!(events);
+            Ok(out)
         })
     }
 
@@ -3666,6 +3963,18 @@ impl Kernel {
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
     ) -> Result<Response, Response> {
+        self.resolved_system_tiles(system, at_s, tiles, branch, adopt::TileAsk::default())
+    }
+
+    /// `resolved_system_op`, or with `tiles_only` the tiles alone (PQ0).
+    fn resolved_system_tiles(
+        &mut self,
+        system: String,
+        at_s: Option<i64>,
+        tiles: Option<Vec<protocol::TileRequest>>,
+        branch: Option<String>,
+        ask: adopt::TileAsk,
+    ) -> Result<Response, Response> {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
@@ -3702,8 +4011,10 @@ impl Kernel {
             &a,
             at_s,
             tiles.as_deref().unwrap_or(&[]),
+            ask,
             u.runs.get(&system),
             &mut u.orbits,
+            &mut u.envelopes,
         )?;
         Ok(Response::SystemResolved {
             system,
@@ -3717,6 +4028,7 @@ impl Kernel {
             tiles: r.tiles,
             refused: r.refused,
             clouds: r.clouds,
+            dust: r.dust,
             frame: frame::drawn(&u.seed, &a)?.json(),
         })
     }
@@ -3922,6 +4234,7 @@ impl Kernel {
                         self.observe = observe;
                         self.codes = codes;
                         self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                        self.water_zone = zones::from_packs(&ms);
                         r
                     }
                 }
@@ -3948,6 +4261,8 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
                     orbits: vec![],
+                    envelopes: vec![],
+                    flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
                 self.universe = Some(u);
@@ -4407,7 +4722,7 @@ impl Kernel {
                 now_gyr,
                 envelope,
                 inherit_pins,
-                star_pins,
+                mut star_pins,
                 pins,
                 from_star,
             } => {
@@ -4419,7 +4734,8 @@ impl Kernel {
                                 "from_star gives the birth: not with birth or envelope",
                             ));
                         }
-                        let (b, now) = self.star_birth(&a)?;
+                        let (b, now, own) = self.star_birth(&a)?;
+                        star_pins = star_pins.or(Some(own));
                         (Some(a), Some(b), now_gyr.or(Some(now)))
                     }
                     None => (system, birth, now_gyr),
@@ -4458,6 +4774,8 @@ impl Kernel {
                 pins,
                 sources,
                 block,
+                colour,
+                light_t_k,
             } => {
                 let mut epoch_myr = 0.0;
                 let mut raisers = None;
@@ -4495,6 +4813,8 @@ impl Kernel {
                         epoch_myr,
                         raisers,
                         sheet: self.observe.reference.clone(),
+                        colour: colour.unwrap_or(false),
+                        light_t_k,
                     },
                     &mut self.climates,
                 )?
@@ -4560,6 +4880,54 @@ impl Kernel {
                 planets,
                 seed,
             } => systems::age_pair(node, to_myr, z, planets, seed, self.time.as_ref())?,
+            Request::ReadNovae {
+                node,
+                from_myr,
+                to_myr,
+                z,
+                seed,
+                limit,
+            } => systems::read_novae(node, from_myr, to_myr, z, seed, limit, self.time.as_ref())?,
+            Request::ReadNeutronStar {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                glitches,
+                bursts,
+                seed,
+            } => systems::read_neutron_star(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                glitches,
+                bursts,
+                seed,
+                self.time.as_ref(),
+            )?,
+            Request::ReadWhiteDwarf {
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+            } => systems::read_white_dwarf(
+                mass_msun,
+                z,
+                ages_myr,
+                address,
+                belt,
+                seed,
+                self.time.as_ref(),
+            )?,
+            Request::PairFlow {
+                node,
+                age_myr,
+                z,
+                seed,
+            } => systems::pair_flow(node, age_myr, z, seed, self.time.as_ref())?,
             Request::ReadScattering { items } => systems::read_scattering(items)?,
             Request::ReadShadowLight { items } => {
                 systems::read_shadow_light(items, &self.observe.reference)?
@@ -4573,6 +4941,18 @@ impl Kernel {
                     .map_err(|e| err("bad_star", e.0))?;
                 Response::StarDescribed {
                     star: serde_json::to_value(d).expect("plain data"),
+                }
+            }
+            Request::StarZones {
+                luminosity_w,
+                teff_k,
+                offered,
+            } => {
+                let settings = zones::settings(self.water_zone.as_ref().or(offered.as_ref()))
+                    .map_err(|e| err("bad_pack", e))?;
+                Response::ZonesRead {
+                    zones: zones::star_zones(luminosity_w, teff_k, settings.as_ref())
+                        .map_err(|e| err("bad_star", e))?,
                 }
             }
             Request::EffectAtRange { asks } => {
@@ -4885,7 +5265,8 @@ impl Kernel {
                                 "from_star gives the birth: not with birth or envelope",
                             ));
                         }
-                        let (b, now) = self.star_birth(&a)?;
+                        let (b, now, own) = self.star_birth(&a)?;
+                        f.star_pins = f.star_pins.take().or(Some(own));
                         f.system = Some(a.clone());
                         f.birth = Some(b);
                         f.now_gyr = f.now_gyr.or(Some(now));
@@ -4948,7 +5329,18 @@ impl Kernel {
                 at_s,
                 tiles,
                 branch,
-            } => self.resolved_system_op(system, at_s, tiles, branch)?,
+                tiles_only,
+                packed,
+            } => self.resolved_system_tiles(
+                system,
+                at_s,
+                tiles,
+                branch,
+                adopt::TileAsk {
+                    only: tiles_only.unwrap_or(false),
+                    packed: packed.unwrap_or(false),
+                },
+            )?,
             Request::PlanRoute {
                 fixture,
                 nav,
@@ -5572,6 +5964,8 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record,
                     orbits: vec![],
+                    envelopes: vec![],
+                    flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {
                     root: root.to_string(),
@@ -7311,6 +7705,31 @@ impl Kernel {
                     state_hash: latest_hash(&u.chronicle),
                 }
             }
+            Request::TransferPropellant {
+                from,
+                to,
+                t,
+                tank,
+                writer,
+                reason,
+                at_s,
+            } => {
+                let reg = self.observe.record.clone();
+                let u = self.universe()?;
+                let a = in_universe(&u.root, &from)?;
+                let b = in_universe(&u.root, &to)?;
+                budgets::transfer_propellant(
+                    u,
+                    &reg,
+                    &a,
+                    &b,
+                    t,
+                    tank.as_deref(),
+                    writer,
+                    reason,
+                    at_s,
+                )?
+            }
             Request::Sift {
                 sifters,
                 audience,
@@ -7324,6 +7743,11 @@ impl Kernel {
                 at_s,
             } => self.classify_preview(packs, scheme, scope, at_s)?,
             Request::ClassSample { packs, classes } => self.class_sample(packs, classes)?,
+            Request::LabGiants {
+                base,
+                base_age_myr,
+                cells,
+            } => lab_giant::lab_giants(base, base_age_myr, cells)?,
             Request::ElementsIn {
                 address,
                 semi_major_axis_m,
@@ -7580,8 +8004,15 @@ impl Kernel {
                 reason,
                 at_s,
             } => {
+                let reg = self.observe.record.clone();
                 let u = self.universe()?;
                 let root = u.root.clone();
+                let writer = writer.unwrap_or_else(|| "gm".into());
+                // CM5: a burn that names its tanks is checked before anything is written.
+                let draws = match in_universe(&root, &construct) {
+                    Ok(c) => budgets::check_burn(u, &reg, &c, event.as_ref(), &writer)?,
+                    Err(_) => None,
+                };
                 let (event_id, seeded, notes) = flights::write(
                     &mut u.record,
                     flights::Write {
@@ -7592,15 +8023,21 @@ impl Kernel {
                         name,
                         about,
                         withdraw,
-                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        writer: writer.clone(),
                         reason,
                         at_s,
                     },
                 )?;
+                let (drawn, burn_event) = match &draws {
+                    Some(d) => budgets::take_burn(u, &reg, d, &writer)?,
+                    None => (vec![], None),
+                };
                 Response::FlightLogged {
                     event_id,
                     seeded,
                     notes,
+                    drawn,
+                    burn_event,
                     record_hash: record_hash(u),
                 }
             }
@@ -7665,6 +8102,113 @@ impl Kernel {
                     log: serde_json::to_value(&log).expect("plain"),
                     entries: es.iter().map(flights::entry_json).collect(),
                     at,
+                }
+            }
+            Request::SolveFlight {
+                piece,
+                accel_g,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved { pieces, notes }
+            }
+            Request::FlightTrack {
+                construct,
+                at_s,
+                from_s,
+                to_s,
+                all,
+                points,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let track = flights::track(
+                    u,
+                    &construct,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    flights::TrackAsk {
+                        at_s,
+                        from_s,
+                        to_s,
+                        all: all.unwrap_or(false),
+                        points: points.unwrap_or(48),
+                    },
+                )?;
+                Response::FlightTrackIs { track }
+            }
+            Request::ShipsAt {
+                at_s,
+                audience,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                // What the audience's scene of the system shows (players see only constructs they have been shown).
+                let shown: Option<Vec<String>> = match (audience.as_deref(), system.as_deref()) {
+                    (None | Some("gm"), _) => None,
+                    (Some(a), Some(sys)) => {
+                        match self.scene_op(a.into(), sys.into(), None, at_s, None)? {
+                            Response::Scene { scene, .. } => Some(
+                                scene["subjects"]
+                                    .as_array()
+                                    .map(|v| {
+                                        v.iter()
+                                            .filter_map(|x| {
+                                                x["address"].as_str().map(str::to_string)
+                                            })
+                                            .collect()
+                                    })
+                                    .unwrap_or_default(),
+                            ),
+                            other => return Err(other),
+                        }
+                    }
+                    (Some(_), None) => Some(vec![]),
+                };
+                let u = self.universe()?;
+                let (ships, elsewhere, gathered, held_elsewhere, notes) = flights::ships_at(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    system.as_deref(),
+                    at_s,
+                    shown.as_deref(),
+                );
+                Response::ShipsAre {
+                    at_s,
+                    ships,
+                    elsewhere,
+                    gathered,
+                    held_elsewhere,
+                    notes,
+                }
+            }
+            Request::HoldFlights {
+                source,
+                system,
+                logs,
+                public,
+            } => {
+                let u = self.universe()?;
+                let (held, skipped) =
+                    u.flights
+                        .hold(&source, system.as_deref(), &logs, public.unwrap_or(true));
+                Response::FlightsHeld {
+                    source,
+                    held,
+                    skipped,
                 }
             }
             Request::OrbitStability {
@@ -8256,6 +8800,17 @@ impl Kernel {
             } => Response::SiteHistory {
                 history: self.site_history(&system, from_myr, to_myr)?,
             },
+            Request::ReadGalaxyEvents {
+                from_myr,
+                to_myr,
+                centre_pc,
+                radius_pc,
+                limit,
+                kinds,
+            } => Response::GalaxyEventsRead {
+                events: self
+                    .read_galaxy_events(from_myr, to_myr, centre_pc, radius_pc, limit, kinds)?,
+            },
             Request::HaloCell {
                 cell,
                 min_mass_msun,
@@ -8270,6 +8825,59 @@ impl Kernel {
                     limit: limit.unwrap_or(300) as usize,
                 })?;
                 Response::HaloCelled { cell }
+            }
+            Request::ReadCellEvents {
+                cell,
+                from_myr,
+                to_myr,
+                min_mass_msun,
+                galaxies,
+                limit,
+                kinds,
+            } => {
+                use sse_cosmos::events::Kind;
+                const KINDS: [(&str, Kind); 4] = [
+                    ("core_collapse", Kind::CoreCollapse),
+                    ("type_ia", Kind::TypeIa),
+                    ("kilonova", Kind::NeutronStarMerger),
+                    ("gamma_ray_burst", Kind::GammaRayBurst),
+                ];
+                let kinds = match kinds {
+                    None => KINDS.iter().map(|k| k.1).collect(),
+                    Some(ks) => {
+                        let mut out = vec![];
+                        for k in ks {
+                            match KINDS.iter().find(|x| x.0 == k) {
+                                Some(x) if !out.contains(&x.1) => out.push(x.1),
+                                Some(_) => {}
+                                None => {
+                                    return Err(err(
+                                        "bad_request",
+                                        format!(
+                                            "unknown event kind {k}; kinds are core_collapse, type_ia, kilonova, gamma_ray_burst"
+                                        ),
+                                    ))
+                                }
+                            }
+                        }
+                        out
+                    }
+                };
+                let u = self.universe()?;
+                let home = u.home();
+                let events = cosmos::cell_events(cosmos::CellEventsAsk {
+                    seed: &u.seed,
+                    root: &u.root,
+                    home: home.as_deref(),
+                    cell: cell.unwrap_or([0, 0, 0]),
+                    from_myr,
+                    to_myr,
+                    min_mass: min_mass_msun.unwrap_or(1.0e10),
+                    galaxies: galaxies.unwrap_or(300) as usize,
+                    limit: limit.unwrap_or(20_000).min(200_000),
+                    kinds,
+                })?;
+                Response::CellEventsRead { events }
             }
             Request::MatterBudget { cell } => {
                 let u = self.universe()?;
@@ -8302,8 +8910,18 @@ impl Kernel {
                 galaxy_light,
                 min_halo_msun,
                 galaxy_reach_mpc,
+                points,
             } => {
                 let u = self.universe()?;
+                // Y5b: the system's frame in the galaxy with the drawing form, the same frame
+                // `resolved_system` and the Window give, so every view turns the stars alike.
+                let system_frame = match (points, observer.as_deref()) {
+                    (Some(true), Some(a)) => match a.parse::<Address>() {
+                        Ok(addr) => frame::drawn(&u.seed, &addr)?.json(),
+                        Err(_) => serde_json::Value::Null,
+                    },
+                    _ => serde_json::Value::Null,
+                };
                 let pins =
                     cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
                 let elapsed = clock::elapsed_myr(&u.chronicle);
@@ -8333,10 +8951,15 @@ impl Kernel {
                                 galaxy_light: galaxy_light.unwrap_or(true),
                                 min_halo_msun: min_halo_msun.unwrap_or(0.0),
                                 galaxy_reach_mpc,
+                                points: points.unwrap_or(false),
                             },
                         )
                     },
                 )?;
+                let mut sky = sky;
+                if points == Some(true) {
+                    sky["system_frame"] = system_frame;
+                }
                 Response::Sky { sky }
             }
             Request::SkyGlow {

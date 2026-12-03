@@ -42,6 +42,10 @@ try {
     assert.ok((await ink()) > 50, "the star is drawn");
     await shot(gm, "v8-window");
     // HUD off (one set of controls, Alex 23 Nov): the lights alone, without the ecliptic or names; on brings them back.
+    // The window is a True view (1 Dec 2026), so it opens with the HUD off like any picture: put it on first.
+    await view(gm, "HUD", "On");
+    await gm.waitForSelector("[data-sky][data-hud=on]");
+    await gm.waitForTimeout(150);
     const withHud = await ink();
     await view(gm, "HUD", "Off");
     await gm.waitForSelector("[data-sky][data-hud=off]");
@@ -108,7 +112,7 @@ try {
       await sb.locator("[data-sky-canvas]").click({ position: { x: spot[0] * box.width, y: spot[1] * box.height } });
       await gm.waitForSelector("[data-sky-picked]", { timeout: 5000 });
       assert.match(await sb.locator("[data-sky-picked]").innerText(), /^Picked: a star of magnitude/);
-      await view(gm, "Band", "Infrared");
+      await view(gm, "Lens", "Infrared");
       await gm.waitForSelector("[data-sky-beyond=on][data-sky-band=Ks]", { timeout: 5000 });
       await gm.waitForFunction(() => /shown in Ks; brightest in Ks:/.test(document.querySelector("[data-sky-words]")?.textContent ?? ""), null, { timeout: 5000 });
       await shot(gm, "y5-sky-infrared");

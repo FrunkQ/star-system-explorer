@@ -1,16 +1,20 @@
 <!--
   A world's drawn pictures for the body card (Alex, 24 Nov: "same as a ship"): its surface as a flat map (2D) or a
-  turnable globe (3D), both from the same level-0 tiles the Body view draws (surface.ts), in true colour. The surface
-  takes about a second to build, so a click on a world never builds it: a world already built shows at once, any
-  other waits for a tap ("no heavy work for a click"). A star shows its disc (StarDisc).
+  turnable globe (3D), both from the same level-0 tiles the Body view draws (surface.ts), in true colour. Worlds'
+  pictures are built in the background, most used first (warm-worlds.ts), so a chosen world usually shows at once.
+  One not drawn yet is drawn straight away with no press (Alex, 2 Dec: "We dont want the click to make image - it
+  should be there... automagically"): its space shows a grey disc and how far the drawing has got until the globe
+  swaps in. The globe wears the world's aurora as the Body screen's does (aurora.ts `loadAurora`). A star shows its
+  disc (StarDisc).
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { Globe, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, mountGlobe, trueSurface, type GlobeRun } from "../../../renderer/src/index.ts";
+  import { readShape, type Globe, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
-  import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
+  import SpaceBehind from "./SpaceBehind.svelte";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
 
@@ -18,22 +22,75 @@
   let busy = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
+  /**
+   * How long a world stays chosen before its picture is drawn, ms: just long enough that stepping through worlds with
+   * the keys does not queue a drawing for each one passed (a drawing once queued finishes and is kept).
+   */
+  const SETTLE_MS = 250;
+  /** How far the drawing has got, for the grey disc's bar: the session's own stage of the ground read. */
+  let stage = $state<"waiting" | "half" | "colour" | null>(null);
+  $effect(() => {
+    if (!busy || got) return void (stage = null);
+    const a = address;
+    const sys = scene.system;
+    const look = () => {
+      const s = ctx.session.groundStage?.(sys, a);
+      stage = s ?? (stage ? "colour" : null);
+    };
+    untrack(look);
+    const t = setInterval(look, 150);
+    return () => clearInterval(t);
+  });
+  const STAGE_WORDS = { waiting: "Waiting its turn", half: "Ground half built", colour: "Colouring the ground" } as const;
+  const STAGE_SHARE = { waiting: 0.12, half: 0.55, colour: 0.9 } as const;
   $effect(() => {
     void address;
-    got = surfaceKept(ctx, scene.system, address) ?? null;
+    const kept = surfaceKept(ctx, scene.system, address) ?? null;
+    got = kept;
     failed = null;
     busy = false;
-    gen++;
+    const g = ++gen;
+    // Only a new world restarts the wait: the card's kind and tab are read, not followed.
+    // Ground in hand but no air yet: lay the air on. Untracked, or this effect would follow the `got` build() sets.
+    if (kept && !airRead(ctx, scene.system, address)) untrack(() => void build());
+    if (kept || untrack(() => kind === "star" || show === "disc" || show === "x-ray")) return;
+    const t = setTimeout(() => {
+      if (g === gen && !got && !busy) void build();
+    }, SETTLE_MS);
+    return () => clearTimeout(t);
   });
   async function build() {
     const g = gen;
     busy = true;
+    // Ground first, so the globe draws at once; the air is laid on when it is read.
+    if (!got)
+      void loadGround(ctx, scene.system, address).then((v) => {
+        if (g === gen && !got && typeof v !== "string") got = v;
+      });
     const v = await loadSurface(ctx, scene.system, address);
     if (g !== gen) return;
     busy = false;
     if (typeof v === "string") failed = v;
     else got = v;
   }
+
+  // The world's aurora, read once a world (as the Body screen reads it), worn by the globe in True.
+  let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
+  $effect(() => {
+    const s = got;
+    const sys = scene.system;
+    const a = address;
+    aurora = null;
+    if (!s || show !== "globe") return;
+    const air = s.air as { radius_m?: number; optics?: { scale_height_m?: number }; composition?: Record<string, number> } | null | undefined;
+    void loadAurora(ctx.session, sys, { address: a, label }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }).then((v) => {
+      if (address === a && scene.system === sys) aurora = v;
+    });
+  });
+  $effect(() => {
+    const au = aurora;
+    untrack(() => run)?.update({ aurora: au });
+  });
 
   const globe = $derived<Globe>(got ? [0, 1, 2, 3, 4, 5].map((f) => got!.tiles.find((t) => t.key.face === f && t.key.level === 0)) : []);
   const has = $derived(globe.some((t) => t));
@@ -66,6 +123,24 @@
     c.getContext("2d")?.putImageData(img, 0, 0);
   });
 
+  // A body below the round size wears its own lump, as the Body screen's globe and the Sizes view draw it (RW16a,
+  // kernel figure from its address); a round body stays a sphere. Before this the card drew every body round.
+  let lumpOf = $state<{ address: string; shape: ReturnType<typeof smallBodyShape> | null } | null>(null);
+  $effect(() => {
+    const a = address;
+    const sys = scene.system;
+    const sub = untrack(() => scene.subjects.find((x) => x.address === a));
+    if (!sub || untrack(() => lumpOf?.address === a)) return;
+    void readShape(ctx.session, sys, sub).then((f) => {
+      if (address === a) lumpOf = { address: a, shape: f ? smallBodyShape(f, a) : null };
+    });
+  });
+  const lump = $derived(lumpOf && lumpOf.address === address ? lumpOf.shape : null);
+  $effect(() => {
+    const shape = lump;
+    untrack(() => run)?.update({ shape });
+  });
+
   // The globe: one runtime per element, turned by drag or the arrow keys.
   let host = $state<HTMLElement | undefined>();
   let run: GlobeRun | null = null;
@@ -74,7 +149,7 @@
   $effect(() => {
     const h = host;
     if (!h || !has) return;
-    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: 0.5, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null) }, () => {});
+    const r = mountGlobe(h, { registry: SHIPPED_RECIPES, library: LIBRARY, recipe: "true-colour", tier: "auto", knobs: { relief: TRUE_RELIEF, detail: 0.5 }, budget_ms: 33.3, governor: true, spin: false, size_px: size, label, air: untrack(() => got?.air ?? null), aurora: untrack(() => aurora), shape: untrack(() => lump) }, () => {});
     r.setGlobe(untrack(() => globe));
     const d0 = untrack(() => decks);
     if (d0) r.setFace({ tex: d0.tex, ...(d0.flow ? { flow: d0.flow } : {}) });
@@ -83,6 +158,11 @@
       r.dispose();
       run = null;
     };
+  });
+  // The globe mounts on the ground alone (surface.ts loadGround); the air is laid on once it is read.
+  $effect(() => {
+    const air = got?.air ?? null;
+    untrack(() => run)?.update({ air });
   });
   $effect(() => {
     const d = decks;
@@ -126,15 +206,21 @@
   {:else if failed}
     <p class="note">No surface to draw: {failed}</p>
   {:else if !got}
-    <button type="button" class="draw" class:round={show !== "map"} style:width="{show === 'map' ? size * 1.5 : size}px" style:height="{show === 'map' ? size * 0.75 : size}px" disabled={busy} onclick={build} data-draw-surface>
-      {busy ? `Building the surface of ${label}…` : `Draw ${label}'s surface`}<span class="muted">{busy ? "" : "about a second"}</span>
-    </button>
+    <!-- Not drawn yet: the grey disc stands in its place while the drawing runs, with how far it has got. -->
+    <div class="drawing" class:round={show !== "map"} style:width="{show === 'map' ? size * 1.5 : size}px" style:height="{show === 'map' ? size * 0.75 : size}px" role="status" aria-live="polite" data-drawing={stage ?? "starting"}>
+      <span>Drawing {label}</span>
+      <span class="muted">{stage ? STAGE_WORDS[stage] : "Starting"}</span>
+      <span class="bar" aria-hidden="true"><span style:width="{Math.round((stage ? STAGE_SHARE[stage] : 0.04) * 100)}%"></span></span>
+    </div>
   {:else if !has}
     <p class="note" data-no-surface>No surface for {label} yet: only the GM's own pictures.</p>
   {:else if show === "map"}
     <div role="img" aria-label={`Map of ${label}, its whole surface laid flat, north up`}><canvas class="map" bind:this={mapCanvas} style:width="{size * 1.5}px" style:height="{size * 0.75}px"></canvas></div>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
+    <div class="space-box" style:width="{size}px" style:height="{size}px">
+    <!-- The true-colour globe in black space with the sky's stars, turning with it (Alex, 2 Dec). -->
+    <SpaceBehind {ctx} system={scene.system} {lon} {lat} {size} axes={scene.subjects.find((b) => b.address === address)?.orbit?.axes ?? null} />
     <div
       class="globe"
       bind:this={host}
@@ -150,17 +236,21 @@
       onpointercancel={() => (drag = null)}
       onkeydown={key}
     ></div>
+    </div>
   {/if}
 </div>
 
 <style>
   .drawn { display: flex; justify-content: center; max-width: 100%; }
   .map { max-width: 100%; height: auto !important; aspect-ratio: 2 / 1; image-rendering: auto; border: 1px solid var(--sse-rule); }
-  .globe { max-width: 100%; touch-action: none; cursor: grab; }
+  .space-box { position: relative; max-width: 100%; }
+  .globe { position: relative; z-index: 1; max-width: 100%; touch-action: none; cursor: grab; }
   .globe :global(canvas) { display: block; max-width: 100%; }
-  .draw { font: inherit; font-size: 13px; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px dashed var(--sse-rule); background: transparent; color: var(--sse-ink); cursor: pointer; }
-  .draw.round { border-radius: 50%; }
-  .draw[data-draw-surface]:disabled { cursor: progress; }
+  .drawing { font-size: 13px; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--sse-ink-muted) 38%, transparent), color-mix(in srgb, var(--sse-ink-muted) 14%, transparent) 70%); color: var(--sse-ink); cursor: progress; }
+  .drawing.round { border-radius: 50%; }
+  .bar { display: block; width: 50%; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--sse-ink-muted) 30%, transparent); overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--sse-ink); transition: width 0.4s ease-out; }
+  @media (prefers-reduced-motion: reduce) { .bar > span { transition: none; } }
   .muted, .note { color: var(--sse-ink-muted); font-size: 12px; }
   .note { margin: 0; }
 </style>

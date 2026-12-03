@@ -1,5 +1,5 @@
 <!-- The table on the status line (Run desk and players' side, owned by the "Run desk and players' side" build): the
-     on-air chip off the Run desk, Send this view, the players' link and the arrival offer. Roles, their links and
+     on-air chip off the Play desk, Send this view, the players' link and the arrival offer. Roles, their links and
      players' requests live on the Switchboard's role cards (PB7); the Seats dialog is gone. -->
 <script lang="ts">
   import ArrivalSlip from "./ArrivalSlip.svelte";
@@ -54,7 +54,7 @@
 
 <span class="share" aria-label="Players">
   {#if share.state.link}
-    <!-- On air (PB2): in the top bar on the Run desk, here on the others. The one Send of the live view stays here. -->
+    <!-- On air (PB2): in the top bar on the Play desk, here on the others. The one Send of the live view stays here. -->
     {@const shown = share.state.shown}
     {#if chip}<OnAir {share} {onswitchboard} />{/if}
     {#if "off" in shown || shown.scope !== system || (landingUnsent && !shown.landing) || focus !== shown.focus || orbitUnsent}<button type="button" class="linkbtn" data-send-view onclick={() => { const h = here(); noteSent(h, "everyone"); share.show(h); }} title="Show every screen {title}, as far as each knows it">Send this view</button>{/if}

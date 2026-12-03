@@ -76,3 +76,34 @@ test("a pack in the stack hands its parts and assemblies to the builder", () => 
   assert.equal(got.parts.length, HIST.length);
   assert.equal(got.assemblies[0]?.id, "iss");
 });
+
+test("today's ISS weighs about what the real one does without its visitors, every piece weighed once", async () => {
+  const { buildTotals } = await import("../src/ship-build.ts");
+  const { build } = assemblyAt(ISS, "2025-01-01");
+  const { placed } = placeBuild(build, PALETTE);
+  const t = buildTotals(build, placed, {}, BASE.mass_by_kind ?? []);
+  assert.deepEqual(t.unmassed, []);
+  // The elements as launched add to about 300 t; the real station is about 420 t with the racks and supplies carried
+  // up since, and its visiting craft, none of which is here yet.
+  assert.ok(t.dry_t > 280 && t.dry_t < 340, `${t.dry_t}`);
+  // Arrays are inside the truss that carried them up.
+  assert.match(t.mass_from["s6-wing-a"]!, /inside S6 truss/);
+});
+
+test("the robot arms: Canadarm2 on Destiny from 2001, on the truss's base from 2002 and bent over it; Kibo's and Nauka's stowed", () => {
+  const at = (d: string) => {
+    const { build } = assemblyAt(ISS, d);
+    const { placed } = placeBuild(build, PALETTE);
+    return (k: string) => placed.find((q) => q.key === k);
+  };
+  const y01 = at("2001-05-01");
+  assert.equal(y01("arm-a")!.built.on, "destiny");
+  const now = at("2025-01-01");
+  assert.equal(now("arm-a")!.built.on, "s0");
+  // The first boom stands up off the truss; the second turns off at the elbow, level, at the first one's top.
+  const s0 = frameOf(now("s0")!).c, a = frameOf(now("arm-a")!).c, b = frameOf(now("arm-b")!).c;
+  assert.ok(a[2] > s0[2] + 3, `${a} ${s0}`);
+  assert.ok(Math.abs(b[2] - (a[2] + 3.8)) < 0.6 && Math.hypot(b[0] - a[0], b[1] - a[1]) > 3, `${a} ${b}`);
+  for (const k of ["jemrms", "era", "dextre"]) assert.ok(now(k), k);
+  assert.ok(!at("2008-03-01")("dextre") && at("2008-03-20")("dextre"));
+});
