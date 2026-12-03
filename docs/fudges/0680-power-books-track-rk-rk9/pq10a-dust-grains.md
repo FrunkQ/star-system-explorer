@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| Base surface pack `top_layer` material `dust` (PQ10a) | Dust from space and the rock left by worn ice are one dark material, drawn with a mature airless soil's spectrum at 50 µm grains | The sheet has no spectrum for carbonaceous infall; 50 µm is the regolith grain the pictures already use. Infalling dust is finer (sub-micron, Clark et al. 2012), which would darken ice much faster per kilogram, so the fitted lag time and this grain size stand together | Infall and lag as two materials, each with its measured grain size and spectrum, and the lag time worked out from the infall | Stand-in (PQ10a) |
