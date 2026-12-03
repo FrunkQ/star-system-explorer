@@ -8,6 +8,7 @@
 import { constant, type Json } from "../../ui-contract/src/index.ts";
 import type { Prominence } from "./star-prominences.ts";
 import { spotsFromRegions, type Regions } from "./star-regions.ts";
+import { pulseFrom, type Pulse } from "./star-pulse.ts";
 import { coronaScaleHeight, drawStar, granulesFor, granulesShow, spotsFor, type Convection, type Spot, type StarDraw } from "./star.ts";
 
 
@@ -42,6 +43,8 @@ export interface LiveStar {
   corona?: Record<string, Json>;
   /** The active regions alive over the same span (SG7): the spots, and where flares and prominences sit. */
   regions?: Regions;
+  /** It pulsates (XO19, read_light_curve): its modes, periods from its own density, swing and shape. */
+  pulse?: Pulse;
   /** Its activity is still being read: drawn as the bare star (its temperature's limb darkening, no spots, flares or prominences) meanwhile. */
   reading?: true;
 }
@@ -67,6 +70,8 @@ export const PROMINENCE_WINDOW_S = 90 * constant("day");
 export interface StarReader {
   resolvedSystem(system: string): Promise<{ ok: true; result: { facts: Record<string, Record<string, Json>> } } | { ok: false; message: string }>;
   readActivity(ask: { stars: Json[]; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; message: string }>;
+  /** Whether the star pulsates (XO19); a reader without it draws every star steady. */
+  readLightCurve?(ask: { stars: Json[]; at_s?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; message: string }>;
 }
 
 /** A star's own numbers from its scene facts (teff_k, mass_sun, radius_sun), for a system the kernel did not resolve. */
@@ -127,10 +132,15 @@ export async function readLiveStar(session: StarReader, system: string, address:
   const age_s = age > 0 ? age : 4.6e9 * constant("yr_julian");
   const aim = targets === "system" ? targetsFromFacts(rs.result.facts as Record<string, Record<string, Json>>, address) : targets;
   const star = { address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(aim?.length ? { targets: aim as unknown as Json[] } : {}) };
+  // Whether it pulsates (XO19): asked beside its activity, from the same facts and its metal content.
+  const z = Number(f["star.metallicity_z"]);
+  const lc = session.readLightCurve ? session.readLightCurve({ stars: [{ address, mass_kg: mass, radius_m: radius, luminosity_w: lum, teff_k: teff, age_s, ...(z >= 0 && Number.isFinite(z) ? { metallicity_z: z } : {}) } as unknown as Json], at_s: age_s }) : null;
   const r = await session.readActivity({ stars: [star], at_s: age_s, window: { from_s: age_s - 2 * constant("day"), to_s: age_s + constant("yr_julian"), min_energy_j: 1e24 }, prominences: { from_s: age_s, to_s: age_s + PROMINENCE_WINDOW_S } });
   if (!r.ok) return r.message;
+  const lr = lc ? await lc : null;
+  const pulse = lr?.ok ? pulseFrom(lr.stars[0]) : undefined;
   const one = r.stars[0] as unknown as { activity: Record<string, Json>; moment: Record<string, Json>; flares?: { flares?: Flare[] }; prominences?: { prominences?: Prominence[]; corona?: Record<string, Json> | null }; regions?: Regions };
-  return { address, teff, mass, radius, lum, age_s, activity: one.activity, moment: one.moment, flares: one.flares?.flares ?? [], prominences: one.prominences?.prominences ?? [], ...(one.prominences?.corona ? { corona: one.prominences.corona } : {}), ...(one.regions ? { regions: one.regions } : {}) };
+  return { address, teff, mass, radius, lum, age_s, activity: one.activity, moment: one.moment, flares: one.flares?.flares ?? [], prominences: one.prominences?.prominences ?? [], ...(one.prominences?.corona ? { corona: one.prominences.corona } : {}), ...(one.regions ? { regions: one.regions } : {}), ...(pulse ? { pulse } : {}) };
 }
 
 /** Where the star is in its cycle: progress from minimum and the cycle's number, or null with no clean cycle. */
