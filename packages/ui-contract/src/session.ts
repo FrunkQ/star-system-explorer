@@ -262,6 +262,16 @@ export interface ViewSession {
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** TV15: whether a ship can make some stops from where it is (kernel `can_fly`), with the way out where it cannot. Writes nothing. */
+  canFly?(ask: { ship: unknown; from: string; stops: { to: string; aim?: "hold" | "dock" | "land" | "fly_past" }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; verdict: Json } | { ok: false; code: string; message: string }>;
+  /** TV20: the places of one world for a ship from where it is (kernel `places_for`), each with its verdict. Writes nothing. */
+  placesFor?(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number; dials?: import("./route.ts").FlightDials; window_days?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }>;
+  /** TV10: planned legs solved and written to a construct's log as one flight (kernel `commit_flight`, GM only). */
+  commitFlight?(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }>;
+  /** TV10: cancel, put back or move a flight (kernel `change_flight`, GM only); `dry_run` writes nothing. */
+  changeFlight?(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+  /** TV10: where a construct is in its flights at a second and what Cancel would do there (kernel `flight_now`). */
+  flightNow?(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }>;
   /** TV3: every ship in a system at a date, each placed from its flight log (record ships, and logs held with `holdFlights`). Writes nothing. */
   shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
   /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
