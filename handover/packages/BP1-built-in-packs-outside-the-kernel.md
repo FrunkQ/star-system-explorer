@@ -1,6 +1,6 @@
 # BP1: built-in packs outside the kernel, versioned and loaded automatically
 
-Status: **part one (PR A) built**, part two next. Thread "Move starting packs out of the kernel". The 2 Dec plan
+Status: **built** (part one PR 963, part two PR B). Thread "Move starting packs out of the kernel". The 2 Dec plan
 (written by "Fix the failing Cloudflare deploy") re-measured on main `57f8ba03` on 3 Dec 2026, 17:00 UTC, and
 refreshed. The coordinator approved PR A at once (3 Dec 17:13 UTC: no behaviour or golden change, size risk live);
 questions 2 to 5 below went to Alex with the recommendations, and PR B follows them unless he says otherwise.
@@ -127,3 +127,32 @@ Later and separate, only if room runs short again: serde reading each type one w
 - `scripts/audit-side-doors.py` counts `sse_builtin::text("packs/...")` as the pack read `include_str!` was and
   skips `sse-builtin` (storage, not a reader), so the ledger is unchanged. The light pack text is
   `sse_light::table::base_light_json()`, like `base_cosmos_json()`.
+
+### PR B: packs fetched, not compiled in (3 Dec 2026)
+
+- `crates/sse-builtin/files.txt` is the one list. `build.rs` writes the table from it: native builds, and any wasm
+  build without the `fetched` feature (the converter), compile each file in once; `sse-wasm` turns `fetched` on, so
+  the browser kernel holds only the paths. `provide(path, text)` keeps a file for the kernel's life; `missing()`
+  lists what is not there yet. Native tests and every golden run are unchanged.
+- `sse-wasm` exports `builtin_missing()` and `provide_builtin(path, text)` (not kernel ops: the op list and the
+  contract are unchanged).
+- `scripts/build-builtin.mjs <dir>` writes `<dir>/builtin/index.json` and `builtin/files/<sha256:16>-<name>`, beside
+  the kernel glue: in `packages/kernel-client/wasm` (build-wasm, build-harness), `tests/harness/pkg` and
+  `packages/shell/public/kernel` (build-shell always writes it fresh). `dist/_headers` marks `builtin/files/`
+  immutable; the index keeps the host default (checked each visit). A pack-only change leaves the kernel file
+  byte-identical, so browsers keep their cached kernel and fetch only the changed file.
+- `packages/kernel-client/src/builtin.ts`: `readBuiltin(jsUrl)` starts the downloads when the worker starts (in
+  parallel with compiling the kernel; Node reads `file:` URLs from disk) and `provideBuiltin` hands them over before
+  `new Kernel()`. A missing file stops the worker with `init_failed` in words ("the kernel's built-in packs did not all
+  load ..."), never a silent default. The harness page, `run-node.mjs`, the bench and the timing scripts provide the
+  files the same way.
+- Engine rule: the browser kernel reads nothing before its built-in files are provided, and their text is fixed for
+  the instance's life, so a pack update takes effect on the next load.
+- Measured: kernel after wasm-opt 19,225,870 bytes (**18.34 MiB**, from 24.47 on main this morning). Compressed for
+  the wire: kernel 6.18 MB (was 7.47), built-in files 0.90 MB, so a first visit is about 0.4 MB lighter. Handing the
+  93 files over takes 12 ms in Node. The JavaScript contract run (380 responses), the harness in Node and Chromium
+  (every engine scenario) and the shell's U-checks in Chromium are identical to native. With base-physics taken out
+  of the index the contract run fails with the missing-file message (seen).
+- Not done here: the universe file recording the built-in set's hash (record only; next time the export is touched),
+  and the shell's own copies of base-physics, base-reference and base-sol in `packs/` are still separate URLs from the
+  kernel's (as before this change, when the kernel carried them inside).

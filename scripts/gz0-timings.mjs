@@ -99,6 +99,8 @@ function runAll(Kernel, now, packs) {
 async function inNode() {
   const wasm = await import(join(root, "packages/kernel-client/wasm/sse_wasm.js"));
   wasm.initSync({ module: readFileSync(join(root, "packages/kernel-client/wasm/sse_wasm_bg.wasm")) });
+  // BP1: the kernel compiles in no pack text; hand it the built-in files from the repo.
+  for (const p of JSON.parse(wasm.builtin_missing())) wasm.provide_builtin(p, readFileSync(join(root, p), "utf8"));
   const packs = PACKS.map((p) => JSON.parse(readFileSync(join(root, p), "utf8")));
   return { runner: `Node ${process.version}`, results: runAll(wasm.Kernel, () => performance.now(), packs) };
 }
@@ -127,6 +129,7 @@ async function inChromium(rate) {
       async ({ src, packsAt, runs: n }) => {
         const mod = await import("/packages/kernel-client/wasm/sse_wasm.js");
         await mod.default("/packages/kernel-client/wasm/sse_wasm_bg.wasm");
+        for (const p of JSON.parse(mod.builtin_missing())) mod.provide_builtin(p, await (await fetch(`/${p}`)).text());
         const packs = await Promise.all(packsAt.map(async (p) => (await fetch(`/${p}`)).json()));
         // The same function as in Node, sent as text so both runners time the same code.
         const READS = (0, eval)(`(${src.reads})`);

@@ -1076,6 +1076,7 @@ name = "sse-wasm"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "sse-builtin",
  "sse-core",
  "sse-cosmos",
  "sse-formation",
