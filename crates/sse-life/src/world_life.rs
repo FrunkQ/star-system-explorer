@@ -55,8 +55,9 @@ pub struct FromWorldParams {
     /// (graded as 1 / (1 + O2 / this)).
     pub anoxic_below_o2: f64,
     pub anoxic_fe2_mol_yr_per_w: f64,
-    /// Heat flow below which there are no vents, W/m². Still a switch: see
-    /// fudge L3-vents (Earth's modelled heat flow sits just above it).
+    /// Rock heat flow at or below which there are no vents, W/m² (0: vents
+    /// wherever liquid water lies on rock that still makes heat; their
+    /// hydrogen follows that heat). Fudge L3-vents.
     pub vents_above_w_m2: f64,
     /// How long a surface lasts by its tectonic regime, Gyr.
     #[serde(default)]
@@ -107,6 +108,10 @@ pub struct WorldReading {
     pub habitable_from_myr: f64,
     /// Heat flowing out now, radiogenic plus tidal, W/m².
     pub heat_flow_w_m2: f64,
+    /// The share of it an ice shell makes in itself, 0 to 1 (HF4c.2): it
+    /// leaves through the ice and drives no vents. Held through the history.
+    #[serde(default)]
+    pub shell_share: f64,
     pub star_teff_k: f64,
     /// Tectonic regime now (`mobile-lid`, `stagnant-lid`, `ice-shell`, ...).
     pub regime: String,
@@ -345,10 +350,18 @@ pub fn stack_ocean(
         f64::NAN
     };
     let q = r.heat_flow_w_m2.max(0.0);
-    let heat_w = q * globe;
-    let vents = q >= p.vents_above_w_m2;
+    // The heat rising from the rock (an ice shell's own left out).
+    let q_rock = q * (1.0 - r.shell_share.clamp(0.0, 1.0));
+    let heat_w = q_rock * globe;
+    // Vents (L3-vents, HF4c.2): wherever liquid water lies on rock that
+    // still makes heat, water cycles through the rock and comes back with
+    // hydrogen from serpentinisation, in proportion to the rock's heat
+    // (Vance et al. 2007, Astrobiology 7, 987, doi:10.1089/ast.2007.0075).
+    let vents = q_rock > p.vents_above_w_m2;
+    let vented = std::cell::Cell::new(false);
     let vent_supply = |extra: &mut Vec<(&'static str, f64)>| {
         if vents {
+            vented.set(true);
             let w = heat_w;
             extra.push(("material.h2_mol_yr", p.vent_h2_mol_yr_per_w * w));
             if anoxic > 0.0 {
@@ -381,7 +394,11 @@ pub fn stack_ocean(
         bottom_m: -rad / 2.0,
         within: None,
         properties: BTreeMap::new(),
-        provides: if vents { vec!["heat".into()] } else { vec![] },
+        provides: if vented.get() {
+            vec!["heat".into()]
+        } else {
+            vec![]
+        },
     };
     let t_melt = sheet::T0C;
     let ice_world = r.ice_water_m.filter(|_| c.solid_surface && t_s < t_melt);

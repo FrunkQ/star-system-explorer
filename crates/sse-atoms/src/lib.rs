@@ -1120,6 +1120,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
     // HF6.2: a lone moon's heat dies away as its orbit rounds off.
     ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
+    // HF4c.2: an ice shell over an ocean.
+    ("interior.poisson_ratio", "how much a material thins sideways as it is stretched (Poisson's ratio)"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

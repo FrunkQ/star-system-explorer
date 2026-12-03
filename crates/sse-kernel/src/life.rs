@@ -93,6 +93,13 @@ impl crate::Kernel {
                 x.heat_flow_w_m2[0] + f * (x.heat_flow_w_m2[1] - x.heat_flow_w_m2[0])
             })
             .unwrap_or(env.tidal_w_m2);
+        // The share of it an ice shell makes in itself (HF4c.2): made in the
+        // ice and leaving through it, it drives no vents.
+        let shell_share = if heat > 0.0 {
+            (shell_heat_at(&env, age_gyr) / heat).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         let u = self
             .universe
             .as_ref()
@@ -139,6 +146,7 @@ impl crate::Kernel {
             age_myr: epoch_myr,
             habitable_from_myr: b.magma_end_myr.max(0.0),
             heat_flow_w_m2: heat,
+            shell_share,
             star_teff_k: star_teff,
             regime: env.regime_now.clone(),
             oceans: b.oceans,
@@ -157,6 +165,28 @@ impl crate::Kernel {
 /// of the top over the surface. The one read of it, so the heat-flow
 /// thread's coming `heat_lost` field (W/m² by age) and the time-scales
 /// design's step times swap in here. Empty for a world without one.
+/// The heat an ice shell makes in itself at `t_gyr`, W/m² (HF4c.2), read
+/// linearly between the history's steps; 0 without a history.
+fn shell_heat_at(env: &sse_surface::SurfaceEnvelope, t_gyr: f64) -> f64 {
+    let Some(h) = env.core.as_ref() else {
+        return 0.0;
+    };
+    let mut prev: Option<&sse_surface::core::CoreStep> = None;
+    for x in &h.steps {
+        if x.t_gyr >= t_gyr {
+            return match prev {
+                Some(a) if x.t_gyr > a.t_gyr => {
+                    let f = (t_gyr - a.t_gyr) / (x.t_gyr - a.t_gyr);
+                    a.shell_heat + f * (x.shell_heat - a.shell_heat)
+                }
+                _ => x.shell_heat,
+            };
+        }
+        prev = Some(x);
+    }
+    prev.map_or(0.0, |x| x.shell_heat)
+}
+
 fn heat_lost_by_age(
     env: &sse_surface::SurfaceEnvelope,
     radius_m: f64,

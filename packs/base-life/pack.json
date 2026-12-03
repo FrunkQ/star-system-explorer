@@ -40,7 +40,7 @@
     "vent_h2_mol_yr_per_w": 0.0064,
     "anoxic_below_o2": 1e-05,
     "anoxic_fe2_mol_yr_per_w": 7.0,
-    "vents_above_w_m2": 0.03,
+    "vents_above_w_m2": 0.0,
     "recycling_gyr": {
      "mobile-lid": 0.8,
      "ice-shell": 0.05
@@ -64,7 +64,7 @@
      "vent_h2_mol_yr_per_w": "Hydrothermal hydrogen, about 3e11 mol a year (Kharecha et al. 2005; Sleep and Bird 2007), over Earth's 47 TW of internal heat (Davies and Davies 2010)",
      "anoxic_fe2_mol_yr_per_w": "Ferrous iron from vents into an ocean without oxygen: about 1e15 mol a year in the Archean (Canfield et al. 2006) over about three times today's heat flow",
      "anoxic_below_o2": "The O2 mixing ratio at which the sea keeps half its vent iron: the iron supply is graded as 1 / (1 + O2 / this), the same blend the air box uses between oxic and anoxic chemistry (fudge F4); the Archean ocean was anoxic below about this (Lyons et al. 2014). Fudge L3-grades",
-     "vents_above_w_m2": "Hydrothermal vents need an interior hot enough to drive water through rock: a sketch threshold between Mars (about 0.02 W/m², no vents today) and Europa (about 0.05 W/m², tidal heat). Still a switch, not yet graded: fudge L3-vents",
+     "vents_above_w_m2": "Vents wherever liquid water lies on rock that still makes heat: water cycles through the cooling, cracking rock and comes back with hydrogen from serpentinisation, in proportion to the rock's heat (Vance et al. 2007, Astrobiology 7, 987, doi:10.1089/ast.2007.0075). 0 sets no floor; the heat read is the rock's, not an ice shell's own (Europa's rock gives about 0.005 W/m², its shell about 0.012). Fudge L3-vents",
      "recycling_gyr": "How long a surface lasts: about 0.8 Gyr under plate tectonics (the L1d fixture's Earth), about 50 Myr for an active ice shell (Europa's surface age, Zahnle et al. 2003); none for a stagnant lid",
      "reducing_above_h2": "The H2 mixing ratio at which air counts half as reducing: in hydrogen air methane is what carbon becomes without life (a giant's air), so methane there is no sign of anything (Krissansen-Totton et al. 2018, Science Advances 4, eaao5747). Graded as x^n / (x^n + this^n); methane alone weighs as evidence by its likelihood ratio to the power (1 - that) times nothing-seen's to the power of that. Fudge L3-grades",
      "reducing_hill": "How sharply air turns reducing with its hydrogen (the n above): 4 puts Earth's half a part per million at nothing and Jupiter's 86% at all but one in five thousand. Authored, fudge L3-grades",

@@ -34,9 +34,7 @@
 //! Solar-driven nitrogen geysers (Triton) are a different engine and are
 //! not here yet.
 
-use crate::{
-    shell_activity, Body, SurfaceEnvelope, K_ICE_651, M_EARTH_KG, RHO_ICE, R_EARTH_M, T_MELT_ICE_K,
-};
+use crate::{shell_activity, Body, SurfaceEnvelope, M_EARTH_KG, R_EARTH_M, T_MELT_ICE_K};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
@@ -110,14 +108,9 @@ pub fn plumes(b: &Body, env: &SurfaceEnvelope, seed: &Seed) -> Option<Plumes> {
         return None;
     }
     // 1. The water layer as an outer shell of ice density over the rest.
-    let v_body = 4.0 / 3.0 * m::PI * r * r * r;
-    let v_water = (w * mass / RHO_ICE).min(v_body);
-    let r_in = m::cbrt((v_body - v_water) * 3.0 / (4.0 * m::PI));
-    let layer = r - r_in;
-    let d_mean = K_ICE_651 * m::ln(T_MELT_ICE_K / t_s.max(1.0)) / q;
-    let x = layer / d_mean.max(1.0);
-    let x4 = x * x * x * x;
-    let ocean = x4 / (1.0 + x4);
+    let layer = crate::water_layer_m(b);
+    let d_mean = crate::ice_shell_m(t_s, q);
+    let ocean = crate::ocean_under_ice(layer, t_s, q);
     // 2. Cracks through the polar shell: only the tidal share is focused.
     let tidal = env.tidal_w_m2.clamp(0.0, q);
     let q_pole = q - tidal + POLAR_FOCUS * tidal;

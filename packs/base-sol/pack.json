@@ -1600,6 +1600,13 @@
         "note": "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit",
         "check": "unverified"
        },
+       "interior.heat_flow_rock_share": {
+        "v": 1.0,
+        "unit": "1",
+        "src": "choblet2017",
+        "note": "tidal friction in the unconsolidated, water-filled rock core makes most of the heat",
+        "check": "unverified"
+       },
        "spin.model": {
         "v": "iau-wgccre:enceladus",
         "unit": "model",
@@ -2833,6 +2840,12 @@
       "text": "Charette, M. A. and Smith, W. H. F. 2010, Oceanography 23(2), 112: The volume of Earth's ocean (1.335e9 km3, the size of one Earth ocean as the kernel counts it; Earth holds 1 by definition)",
       "status": "unverified",
       "doi": "10.5670/oceanog.2010.51"
+     },
+     {
+      "id": "choblet2017",
+      "text": "Choblet, G., Tobie, G., Sotin, C. et al. 2017, Nature Astronomy 1, 841: powering prolonged hydrothermal activity inside Enceladus (tidal friction in the unconsolidated core)",
+      "status": "unverified",
+      "doi": "10.1038/s41550-017-0289-8"
      },
      {
       "id": "ciarniello2017",
