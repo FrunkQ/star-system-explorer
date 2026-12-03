@@ -151,6 +151,10 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 let gs = &block.giants;
                 let l = sse_weather::giants::layout(gs, &c);
                 out["jets"] = to_json(&sse_weather::giants::jet_profile(gs, &c, &l));
+                // TC1: what colours it beyond its gases and clouds, and why the rest do not form (the Air box).
+                out["colourants"] =
+                    serde_json::Value::Array(crate::lab_giant::colourant_words(&l.colourants));
+                out["colour_why_not"] = to_json(&l.colour_why_not);
             }
             out
         }
@@ -187,6 +191,16 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
                 err(
                     "not_a_giant",
                     "a carry table is a giant's whose cloud is renewed: its jets, storms and eddies over two renewals",
+                )
+            })?;
+            to_json(&t)
+        }
+        "mixing" => {
+            rule_only("mixing")?;
+            let t = block.mixing(&c, date).ok_or_else(|| {
+                err(
+                    "not_a_giant",
+                    "a mixing profile is a giant's whose cloud is renewed: how its eddies spread old cloud between its jets",
                 )
             })?;
             to_json(&t)

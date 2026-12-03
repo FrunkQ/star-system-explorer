@@ -7,7 +7,7 @@ import { spotsAt, turnAt, flarePlace, type LiveStar } from "./live-star.ts";
 import { bigCellContrast, cellsAcross, churningBigCells, churningGranules, granuleBlur, limbLumps, narrateLumps } from "./star-churn.ts";
 import { addEjections, ejectionsAt, flareBoost, flareWhiteLight, narrateEvents, patchContrast, patchRadiusDeg, shownFlares, type EjectionNow, type ShownFlare } from "./star-events.ts";
 import { addProminences, narrateProminences, prominencesAt, type ProminenceNow } from "./star-prominences.ts";
-import { drawGlow, glareProfile, haloReachDeg, narrateGlow } from "./star-glow.ts";
+import { drawGlow, flareGlow, glareProfile, haloReachDeg, HALO_STRENGTH, narrateGlow } from "./star-glow.ts";
 
 export interface StarNowAsk {
   /** Star time, seconds of age. */
@@ -108,11 +108,12 @@ export function drawStarNow(face: { width: number; data: Uint8ClampedArray }, ha
   const words: string[] = [];
   if (halo && light === "visible") {
     const profile = profileFor(discDeg, reachDeg);
-    drawGlow(halo, { teff_k: s.teff, disc_deg: discDeg, exposure: ask.exposure ?? 1, boost, profile, reach_deg: reachDeg });
+    const glare = (ask.exposure ?? 1) * HALO_STRENGTH;
+    drawGlow(halo, { teff_k: s.teff, disc_deg: discDeg, exposure: glare, boost: flareGlow(boost), profile, reach_deg: reachDeg });
     const rgb = (thermalColour(s.teff).match(/[0-9a-f]{2}/gi) ?? ["ff", "ff", "ff"]).map((h) => decode(parseInt(h, 16) / 255)) as [number, number, number];
     addEjections(halo, ejections, reach, rgb, lat);
     limb = addProminences(halo, prominences, s.radius, reach, lat);
-    words.push(narrateGlow(profile, ask.exposure ?? 1, reachDeg));
+    words.push(narrateGlow(profile, glare, reachDeg));
   }
   const lumpWords = light === "visible" && granules ? narrateLumps(lumps, discPx) : "";
   if (lumpWords) words.push(lumpWords);

@@ -312,6 +312,26 @@ impl Plains {
         )
     }
 
+    /// The cosine of the angle from the vent below which no direction is
+    /// covered, a hair low (1e-9) so a direction it rules out is one `covers`
+    /// rules out too: a dot product against it spares the arc cosine for the
+    /// many points far from a plain (the world-pictures build, 2 Dec 2026).
+    /// -2 (rules out nothing) where the reach goes round the world.
+    pub fn reach_cos(&self, world_km: f64) -> f64 {
+        let ang = self.max_reach_km() / world_km.max(1e-12);
+        if ang >= m::PI {
+            -2.0
+        } else {
+            m::cos(ang) - 1.0e-9
+        }
+    }
+
+    /// `covers`, after a quick test against `reach_cos(world_km)`: the same
+    /// answer, cheaper far from the plain.
+    pub fn covers_within(&self, v: [f64; 3], world_km: f64, reach_cos: f64) -> bool {
+        dot(self.dir, v) >= reach_cos && self.covers(v, world_km)
+    }
+
     /// Whether the flood covers the direction `v` on a world `world_km` in
     /// radius: inside its reach on that bearing (linear between bearings).
     pub fn covers(&self, v: [f64; 3], world_km: f64) -> bool {
@@ -393,14 +413,24 @@ pub fn flood_reach(
     // it instead of running on as a lone spoke. A bearing's reach is its
     // farthest flooded cell, the edge placed where the ground crosses the
     // surface beyond it.
+    let x_of = |k: usize| (k + 1) as f64 / per;
+    // The surface's sag at each step, worked out once (the same product, so
+    // the same bits, as working it per cell).
+    let sag_at: Vec<f64> = (0..steps).map(|k| sag * x_of(k) * x_of(k)).collect();
+    // KR5: the flood fill keeps one set of buffers across the bisection's
+    // sixty-odd levels. Which cells end up wet does not depend on the order
+    // they are reached in, so the answer is the same.
+    let wet_buf =
+        std::cell::RefCell::new((vec![false; rays * steps], Vec::<(usize, usize)>::new()));
     let reach = |level: f64| -> Vec<f64> {
         if g0 >= level {
             return vec![0.0; rays];
         }
-        let x_of = |k: usize| (k + 1) as f64 / per;
-        let depth = |i: usize, k: usize| prof[i * steps + k] - (level - sag * x_of(k) * x_of(k));
-        let mut wet = vec![false; rays * steps];
-        let mut todo: Vec<(usize, usize)> = vec![];
+        let depth = |i: usize, k: usize| prof[i * steps + k] - (level - sag_at[k]);
+        let mut guard = wet_buf.borrow_mut();
+        let (wet, todo) = &mut *guard;
+        wet.iter_mut().for_each(|w| *w = false);
+        todo.clear();
         for i in 0..rays {
             if depth(i, 0) < 0.0 {
                 wet[i * steps] = true;
@@ -408,18 +438,19 @@ pub fn flood_reach(
             }
         }
         while let Some((i, k)) = todo.pop() {
-            let mut next = vec![((i + 1) % rays, k), ((i + rays - 1) % rays, k)];
-            if k + 1 < steps {
-                next.push((i, k + 1));
-            }
-            if k > 0 {
-                next.push((i, k - 1));
-            }
-            for (a, b) in next {
+            let mut visit = |a: usize, b: usize| {
                 if !wet[a * steps + b] && depth(a, b) < 0.0 {
                     wet[a * steps + b] = true;
                     todo.push((a, b));
                 }
+            };
+            visit((i + 1) % rays, k);
+            visit((i + rays - 1) % rays, k);
+            if k + 1 < steps {
+                visit(i, k + 1);
+            }
+            if k > 0 {
+                visit(i, k - 1);
             }
         }
         (0..rays)
@@ -532,6 +563,9 @@ pub struct CraterField {
     /// Plate crust birth per cell, and the grid, on plate worlds.
     crust: Option<(crate::plates::Grid, Vec<f64>)>,
     pub plains: Vec<Plains>,
+    /// Each plain's `reach_cos` on this world, set with `plains`; a list of
+    /// another length is ignored and every plain asked in full.
+    plains_cut: Vec<f64>,
 }
 
 fn unit_dir(d: &Draws, i: u64) -> [f64; 3] {
@@ -603,6 +637,14 @@ pub fn crater_height(c: &Crater, v: [f64; 3], radius_km: f64) -> f64 {
 /// The cosine of the angle beyond which a crater adds nothing (2.2 radii).
 pub fn crater_reach_cos(c: &Crater, radius_km: f64) -> f64 {
     m::cos((1.1 * c.d_km / radius_km).min(m::PI))
+}
+
+/// A cosine a little wider than [`crater_reach_cos`]: beyond it
+/// [`crater_height`] is certainly zero (the margin is far above the rounding
+/// of `acos`), so cutting there skips work without changing any bit (KR5).
+pub fn crater_reach_cos_exact(c: &Crater, radius_km: f64) -> f64 {
+    let ang = 1.1 * c.d_km / radius_km;
+    m::cos((ang * (1.0 + 1e-9) + 1e-12).min(m::PI))
 }
 
 /// As [`crater_height`], skipping the work outside `reach_cos`.
@@ -826,8 +868,10 @@ impl CraterField {
             }
         }
         let mut flooded = None;
-        for p in &self.plains {
-            if p.formed_myr > t && p.covers(v, self.radius_km) {
+        let cuts = self.plains_cut.len() == self.plains.len();
+        let cut = |i: usize| if cuts { self.plains_cut[i] } else { -2.0 };
+        for (i, p) in self.plains.iter().enumerate() {
+            if p.formed_myr > t && p.covers_within(v, self.radius_km, cut(i)) {
                 if d_km < self.s.volcanism.bury_d_km {
                     return Err("buried by lava plains");
                 }
@@ -1187,6 +1231,7 @@ pub fn impacts(
         creep: s.creep.clone(),
         crust,
         plains: vec![],
+        plains_cut: vec![],
     };
     // The listed size grows until the expected list fits `listed_max`, so the
     // list is never truncated (a truncated list would bias the statistics).
@@ -1251,20 +1296,21 @@ pub fn impacts(
                 f.plains[i].radius_km,
                 f.plains[i].formed_myr,
             );
-            let near: Vec<&Crater> = standing
+            let near: Vec<(&Crater, f64)> = standing
                 .iter()
                 .filter(|c| {
                     c.formed_myr < when
                         && m::acos(dot(c.dir, dir).clamp(-1.0, 1.0)) * radius_km
                             <= reach_max * r + 1.1 * c.d_km
                 })
+                .map(|c| (c, crater_reach_cos_exact(c, radius_km)))
                 .collect();
             let ground = |d: [f64; 3], km: f64| {
                 inputs.ground.map_or(0.0, |g| (g.0)(d, km))
                     + near
                         .iter()
-                        .filter(|c| c.d_km >= km)
-                        .map(|c| crater_height(c, d, radius_km))
+                        .filter(|(c, _)| c.d_km >= km)
+                        .map(|(c, cut)| crater_height_within(c, d, radius_km, *cut))
                         .sum::<f64>()
             };
             let reach = flood_reach(&is.volcanism, dir, r, radius_km, &ground);
@@ -1282,6 +1328,11 @@ pub fn impacts(
         }
     }
     field.plains = f.plains.clone();
+    field.plains_cut = field
+        .plains
+        .iter()
+        .map(|p| p.reach_cos(radius_km))
+        .collect();
     for j in 0..n {
         let (dk, t, v, ua, ur) = draw(&field, j);
         match field.crater(format!("crater:{j}"), dk, t, v, ua, ur) {

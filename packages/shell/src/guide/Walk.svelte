@@ -38,6 +38,9 @@
   let phase = $state<"show" | "turn" | "done">("turn");
   let pressed = $state(false);
   let doneAtStart = $state(false);
+  /** Between entering a step and knowing whether it was already done then: the done check waits, or a step done at
+   * the start counted as done now and moved on by itself, so the Next it asks for skipped the step after it. */
+  let entering = $state(true);
   let start: GuideSeen = untrack(() => ({ ...seen }));
   let tickN = $state(0);
   /** The gesture has been shown on this step; the control has been looked for a while and is not there. */
@@ -118,6 +121,7 @@
 
   // Entering a step: open its place, find its control, then show the gesture once.
   async function enter(i: number) {
+    entering = true;
     at = i;
     pressed = false;
     phase = "turn";
@@ -134,6 +138,7 @@
     el?.setAttribute("data-walk-target", "");
     el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     doneAtStart = stepDone(s, seen, start, false, (c) => shows(c));
+    entering = false;
     if (doneAtStart) return void (phase = "done");
     if (el && gestureOf(s) !== "none") void demo();
   }
@@ -143,7 +148,7 @@
   $effect(() => {
     void tickN;
     const s = step;
-    if (finished || phase === "done" || !s) return;
+    if (finished || entering || phase === "done" || !s) return;
     if (stepDone(s, seen, start, pressed, (c) => shows(c))) {
       phase = "done";
       stopDemo();
@@ -274,7 +279,7 @@
 </script>
 
 <div class="guide-walk-home" bind:this={homeEl}>
-<div class="guide-walk" bind:this={root} data-walk={guide.id} data-walk-step={finished ? "end" : step?.id} data-walk-phase={finished ? "end" : phase} data-walk-shown={shown} aria-live="polite">
+<div class="guide-walk" bind:this={root} data-walk={guide.id} data-walk-step={finished ? "end" : step?.id} data-walk-phase={finished ? "end" : phase} data-walk-auto={!finished && phase === "done" && !doneAtStart ? "" : undefined} data-walk-shown={shown} aria-live="polite">
   <svg class="ink" width={vw} height={vh} aria-hidden="true">
     <defs>
       <marker id="walk-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">

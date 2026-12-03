@@ -21,16 +21,25 @@
   let canvas = $state<HTMLCanvasElement | undefined>();
 
   // The star as the kernel has it (live-star.ts, shared with the system view's True star).
+  // Read again only when the star or its system changes, by value: the scene object is remade on every clock tick
+  // and edit, and clearing the star on each one flashed the picture and the card under it between two sizes
+  // (recording of 2 Dec 2026). A re-read of the same star keeps the last picture until the new one is in.
+  const sysKey = $derived(scene.system);
+  let shownKey = "";
   $effect(() => {
     const a = address;
-    const sys = scene.system;
-    got = null;
-    failed = null;
+    const sys = sysKey;
+    const k = `${sys}|${a}`;
+    if (k !== shownKey) {
+      got = null;
+      failed = null;
+    }
     let live = true;
     void readLiveStar(ctx.session as unknown as StarReader, sys, a).then((r) => {
       if (!live) return;
-      if (typeof r === "string") failed = r;
-      else got = r;
+      shownKey = k;
+      if (typeof r === "string") (failed = r), (got = null);
+      else (got = r), (failed = null);
     });
     return () => {
       live = false;
@@ -95,10 +104,9 @@
 </script>
 
 <div class="star" data-star={bare ? undefined : ""} data-star-picture={bare ? "" : undefined}>
-  {#if failed}
-    <p class="note">{failed}</p>
-  {:else if !got}
-    <p class="note">Reading {label}'s activity from the kernel…</p>
+  {#if failed || !got}
+    <!-- The picture's own size is kept while it is read, so the card below does not jump when it arrives. -->
+    <p class="note" class:held={bare} style={bare ? `width:${size}px;height:${size}px` : undefined}>{failed ?? `Reading ${label}'s activity from the kernel…`}</p>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable star: arrow keys) -->
     <div class="disc" tabindex="0" role="img" aria-label={narrateStar(label, got.teff, spots.length, coverage, String(got.activity.regime), band)} onkeydown={key} data-band={band} data-spots={spots.length} data-granules={granules ? granules.n : 0}>
@@ -199,5 +207,13 @@
   .note {
     font-size: 13px;
     color: var(--sse-ink-muted);
+  }
+  .note.held {
+    max-width: 100%;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
   }
 </style>

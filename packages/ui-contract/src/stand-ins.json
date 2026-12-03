@@ -100,6 +100,17 @@
       "register": { "file": "docs/fudges/0260-light-rendering-and-sound-1-fudges/0460.md", "row": "`renderer/src/texture-ladder.ts` `composeFaces`" },
       "said": "Focussing on <world>: the finer ground is being read. (system view's note, PQ0)",
       "moves_onto_schedule": "FL6"
+    },
+    {
+      "id": "sky.eye-fade",
+      "where": "packages/ui-contract/src/settle.ts eyeAdapts; packages/renderer/src/stars-behind.ts adaptingWeights; packages/ui-contract/src/sky-store.ts",
+      "kinds": ["seam"],
+      "moves_with": ["place"],
+      "numbers": ["the sky's stars per step (sky_from_here, brightest first)"],
+      "proper": "every star read, at its full light",
+      "register": { "file": "docs/fudges/0290-light-rendering-and-sound-3-kernel-light-track-lig.md", "row": "The sky's stars fade up as each step arrives (Y5c)" },
+      "said": null,
+      "moves_onto_schedule": "FL6"
     }
   ],
   "not_stand_ins": [

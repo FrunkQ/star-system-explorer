@@ -191,15 +191,54 @@ pub struct GiantClouds {
     /// condensate not listed has no measured size held.
     #[serde(default)]
     pub particle_radius_um: BTreeMap<String, f64>,
-    /// The red chromophore layer above an ammonia deck (W10a).
+    /// What colours the air beyond its gases and clouds (TC1): hazes and stains made from its trace gases, each
+    /// formed by the air's state (`crate::colourants`).
     #[serde(default)]
-    pub chromophore: Option<Chromophore>,
+    pub colourants: Vec<crate::colourants::Colourant>,
+    /// Under this share of anything but hydrogen and helium, by molecules, the air is too poor in heavy
+    /// material to make much cloud or colour, and the world says so (TC1).
+    #[serde(default)]
+    pub metal_poor_share: f64,
     /// How the decks' heights are worked out (W-heights).
     #[serde(default)]
     pub heights: Option<DeckHeights>,
     /// Decks from the air's own mix (P1); without it every giant takes the temperature table.
     #[serde(default)]
     pub mix: Option<MixClouds>,
+    /// A thick cloud layer that retrievals see and no condensation model yet explains (P3); without it there is
+    /// none.
+    #[serde(default)]
+    pub main_layer: Option<MainLayer>,
+    pub source: String,
+}
+
+/// The main cloud as telescopes retrieve it (P3): an observed, cited stand-in for a layer that equilibrium
+/// condensation does not make (Jupiter's thick cloud near 1.4 bar, under the ammonia ice). Drawn with the block
+/// `sse.weather.cloud_layer_seen`. Where it applies is the one switch: `reach`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct MainLayer {
+    /// `state`: any giant whose air is in the observed state (`needs`, `t1_range_k`) and reaches `base_k`.
+    /// `catalogued`: the same, and only where the world's air comes from its own record (an observed world).
+    pub reach: String,
+    /// What it is called on the layout (and looked up on the data sheet for its colour).
+    pub condensate: String,
+    /// The gases the layer forms with, each with the least share of the air the retrieved giants hold: an air
+    /// holding less draws the layer thinner in proportion, and none of it draws none.
+    pub needs: BTreeMap<String, f64>,
+    /// The 1 bar temperatures of the retrieved giants, K: the state the observations cover.
+    pub t1_range_k: [f64; 2],
+    /// Beyond that range the layer fades to nothing over this many kelvin (outside what was observed).
+    pub fade_k: f64,
+    /// Temperature at its base, K: it sits where the giant's profile reaches this temperature.
+    pub base_k: f64,
+    /// Its depth, in pressure scale heights.
+    pub depth_h: f64,
+    /// Mass of cloud in each cubic metre of air, kg/m³.
+    pub cloud_kg_m3: f64,
+    /// The particles' effective radius, µm, and density, kg/m³.
+    pub particle_um: f64,
+    pub particle_kg_m3: f64,
     pub source: String,
 }
 
@@ -233,6 +272,10 @@ pub struct Condensable {
     pub log10_kp_atm2: Option<[f64; 2]>,
     /// One atmosphere in bar, read from the sheet (the unit of `log10_kp_atm2`).
     pub atm_bar: f64,
+    /// Heat given out as a kilogram forms, J/kg: as ice and as liquid. A vapour reads the sheet's latent heats
+    /// (else its curve's own slope); a pair reads its reaction's enthalpy from the fit's slope, ΔH = B ln 10 R.
+    pub latent_solid_j_kg: f64,
+    pub latent_liquid_j_kg: f64,
 }
 
 /// Everything on the stack's data sheet that can make a giant's cloud: the volatiles with a vapour curve
@@ -244,6 +287,9 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
         .constant("atm")
         .ok_or("master data sheet: no constant atm")?
         / 1e5;
+    let r_gas = sheet
+        .constant("R_gas")
+        .ok_or("master data sheet: no constant R_gas")?;
     let dens = |id: &str, k: &str| -> Option<f64> {
         sheet
             .row("substances", id)?
@@ -261,6 +307,8 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
             molar_kg: v.molar_kg,
             solid_kg_m3: dens(&v.gas, "density_solid").unwrap_or(v.condensed_kg_m3),
             liquid_kg_m3: dens(&v.gas, "density_liquid").unwrap_or(v.condensed_kg_m3),
+            latent_solid_j_kg: dens(&v.gas, "latent_sublimation").unwrap_or(v.latent_j_kg),
+            latent_liquid_j_kg: dens(&v.gas, "latent_vaporisation").unwrap_or(v.latent_j_kg),
             vapour: Some(v),
             log10_kp_atm2: None,
             atm_bar,
@@ -315,6 +363,8 @@ pub fn condensables(stack: &[sse_pack::PackManifest]) -> Result<Vec<Condensable>
                 vapour: None,
                 log10_kp_atm2: Some([coeffs[0], coeffs[1]]),
                 atm_bar,
+                latent_solid_j_kg: coeffs[1] * m::ln(10.0) * r_gas / mk,
+                latent_liquid_j_kg: coeffs[1] * m::ln(10.0) * r_gas / mk,
             });
         }
     }
@@ -332,29 +382,6 @@ pub struct DeckHeights {
     /// Base pressure of the low, middle and high deck where no vapour curve
     /// or abundance is held, bar.
     pub fallback_bar: [f64; 3],
-    pub source: String,
-}
-
-/// A thin layer of red chromophore just above the ammonia cloud top, thicker
-/// over belts than zones (Sromovsky et al. 2017).
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
-pub struct Chromophore {
-    /// The deck it sits on.
-    pub above: String,
-    /// Optical depth at 1 µm over zones and over belts.
-    pub tau_zone_1um: f64,
-    pub tau_belt_1um: f64,
-    /// Effective radius over zones and belts, µm.
-    pub radius_zone_um: f64,
-    pub radius_belt_um: f64,
-    /// Linear sRGB stand-in until the sheet's chromophore row lands.
-    pub colour: [f64; 3],
-    /// A long-lived anticyclone holds its air, so the chromophore made over it builds up rather than being mixed
-    /// away: towards this 1 µm optical depth, filling with this e-folding time in years (zero: no build-up).
-    #[serde(default)]
-    pub held_tau_1um: f64,
-    #[serde(default)]
-    pub held_fill_years: f64,
     pub source: String,
 }
 
@@ -394,6 +421,13 @@ pub struct Stirring {
     /// The deepest deck's gas share of the air below its cloud where the world's air holds none, by
     /// molecules (WS3b, the overturn time): solar water's.
     pub fallback_deep_mole_fraction: f64,
+    /// The picture's reads of young cloud: how many ages along each path back to the stir horizon (JB3).
+    pub stir_reads: u32,
+    /// The picture width the stir horizon is worked out for, pixels round the equator (JB3).
+    pub stir_face_px: f64,
+    /// Seconds of screen time an eddy one deformation radius wide takes to turn once at the clock's rolling rate
+    /// (JB6, design 12.4).
+    pub roll_screen_s: f64,
     pub source: String,
 }
 
@@ -434,6 +468,31 @@ impl GiantSettings {
         if let Some(mx) = &s.clouds.mix {
             if !(mx.f_sed >= 0.0 && mx.f_sed.is_finite()) {
                 return Err("clouds.mix.f_sed must be zero or more".into());
+            }
+        }
+        if let Some(ml) = &s.clouds.main_layer {
+            if ml.reach != "state" && ml.reach != "catalogued" {
+                return Err(format!(
+                    "clouds.main_layer.reach must be state or catalogued, got {}",
+                    ml.reach
+                ));
+            }
+            let pos = [
+                ml.base_k,
+                ml.depth_h,
+                ml.particle_um,
+                ml.particle_kg_m3,
+                ml.fade_k,
+            ];
+            let bad_needs = ml.needs.values().any(|v| !(*v > 0.0 && v.is_finite()));
+            if pos.iter().any(|v| !(*v > 0.0 && v.is_finite()))
+                || ml.cloud_kg_m3 < 0.0
+                || ml.cloud_kg_m3.is_nan()
+                || bad_needs
+                || ml.t1_range_k[0] > ml.t1_range_k[1]
+                || ml.t1_range_k.iter().any(|t| !t.is_finite())
+            {
+                return Err("clouds.main_layer: temperatures, depth, fade, shares and particles must be more than zero, the range low to high".into());
             }
         }
         s.condensables = condensables(stack)?;
@@ -500,6 +559,11 @@ pub struct GiantLayout {
     /// temperature table's three.
     #[serde(default)]
     pub decks: Vec<Deck>,
+    /// The colourants the air makes (TC1), and why each of the rest does not form.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colourants: Vec<crate::colourants::Made>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub colour_why_not: Vec<crate::colourants::NotMade>,
     pub why: Vec<String>,
     /// Spins backwards: every wind and vortex is mirrored, as the Coriolis
     /// term's sign is (visual polish check 10).
@@ -563,14 +627,24 @@ pub struct Deck {
     pub base_k: f64,
     /// The share of the air below the base it draws on, by molecules (the scarcer gas of a pair).
     pub share: f64,
-    /// Cloud held above each square metre, kg/m² (`sse.weather.cloud_column`).
+    /// Cloud kept above each square metre on average, kg/m² (`sse.weather.cloud_held`): the smaller of a fresh
+    /// updraft's cloud and what the giant's own heat can keep making against snow-out.
     pub column_kg_m2: f64,
+    /// The cloud a fresh updraft would hold, kg/m², and its optical depth (`sse.weather.cloud_column`): the
+    /// supply-limited cloud of a storm, where rising air brings the gas faster than the mean heat flux allows.
+    #[serde(default)]
+    pub supply_column_kg_m2: f64,
+    #[serde(default)]
+    pub supply_optical_depth: f64,
     /// The particles' effective radius, µm (`sse.weather.cloud_particle_size`).
     pub particle_um: f64,
     /// Optical depth over the whole world before rising and sinking air shares it into zones and belts.
     pub optical_depth: f64,
     /// From the air's own mix (true) or the temperature table (false).
     pub from_mix: bool,
+    /// The observed main cloud (P3), not a condensation result.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub observed: bool,
     pub why: String,
 }
 
@@ -770,16 +844,31 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
             )
             .ok()
         });
-        if let (Ok(sz), Some(cv)) = (size, col) {
+        let latent = if ice {
+            k.latent_solid_j_kg
+        } else {
+            k.latent_liquid_j_kg
+        };
+        let kept = match (&size, &col) {
+            (Ok(sz), Some(cv)) => sse_physics::run(
+                "sse.weather.cloud_held",
+                &[cv[0], c.internal_flux_w_m2.max(0.0), latent, rho, sz[3]],
+            )
+            .ok(),
+            _ => None,
+        };
+        if let (Ok(sz), Some(cv), Some(kv)) = (size, col, kept) {
             let gases = k.gases.join(" and ");
             let why = format!(
-                "{condensate}: the air's {:.3}% {gases} {} at {pb:.2} bar and {tb:.0} K on the profile; {:.3} kg of cloud over each square metre (f_sed {}), particles about {:.0} µm across in radius, optical depth {:.1} (Ackerman and Marley 2001).",
+                "{condensate}: the air's {:.3}% {gases} {} at {pb:.2} bar and {tb:.0} K on the profile. A fresh updraft would hold {:.3} kg of cloud over each square metre (f_sed {}, Ackerman and Marley 2001); the giant's own heat, {:.3} W/m², can keep {:.4} kg against snow-out (Ge et al. 2024), so the mean cloud is optical depth {:.2}, particles about {:.0} µm in radius.",
                 100.0 * q,
                 if k.vapour.is_some() { "saturates" } else { "react into a solid" },
                 cv[0],
                 mx.f_sed,
+                c.internal_flux_w_m2.max(0.0),
+                kv[0],
+                kv[1],
                 sz[3] * 1e6,
-                cv[1],
             );
             out.push(Deck {
                 condensate,
@@ -788,10 +877,13 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
                 top_bar: pb * m::exp(-cv[2]),
                 base_k: tb,
                 share: q,
-                column_kg_m2: cv[0],
+                column_kg_m2: kv[0],
+                supply_column_kg_m2: cv[0],
+                supply_optical_depth: cv[1],
                 particle_um: sz[3] * 1e6,
-                optical_depth: cv[1],
+                optical_depth: kv[1],
                 from_mix: true,
+                observed: false,
                 why,
             });
         }
@@ -812,6 +904,66 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
 
 /// The temperature table's three decks (the cited fallback where nothing in the air condenses): base where the
 /// deck's vapour first saturates on the profile, else the pack's fallback pressure, kept in order low to high.
+/// The observed main cloud (P3) where the pack's `clouds.main_layer` reaches this giant: its air holds every
+/// gas the layer needs (and, with reach `catalogued`, comes from the world's own record), and the profile
+/// reaches the layer's base temperature. None otherwise.
+pub fn main_layer_deck(gs: &GiantSettings, c: &Conditions) -> Option<Deck> {
+    let ml = gs.clouds.main_layer.as_ref()?;
+    if ml.reach == "catalogued" && !c.air_on_record {
+        return None;
+    }
+    // How far the air is inside the observed state, 0 to 1: the scarcest gas against its least observed share,
+    // and the 1 bar temperature fading linearly to nothing over fade_k beyond the observed range.
+    let gas_w = ml
+        .needs
+        .iter()
+        .map(|(g, lo)| (c.gases.get(g).copied().unwrap_or(0.0) / lo).min(1.0))
+        .fold(1.0_f64, f64::min);
+    let t1 = c.t_surface_k;
+    let [t_lo, t_hi] = ml.t1_range_k;
+    let off = (t_lo - t1).max(t1 - t_hi).max(0.0);
+    let t_w = (1.0 - off / ml.fade_k).max(0.0);
+    let w = gas_w * t_w;
+    if w <= 0.0 || w.is_nan() {
+        return None;
+    }
+    let prof = Profile::of(gs, c);
+    let top = prof.top_bar();
+    let base = first_saturation(top, &|p| prof.t_at(p) <= ml.base_k)?;
+    let h = c.scale_height_m() * ml.base_k / t1.max(1.0);
+    let v = sse_physics::run(
+        "sse.weather.cloud_layer_seen",
+        &[
+            w * ml.cloud_kg_m3,
+            h,
+            ml.depth_h,
+            ml.particle_kg_m3,
+            ml.particle_um * 1e-6,
+        ],
+    )
+    .ok()?;
+    let top_bar = base * m::exp(-ml.depth_h);
+    Some(Deck {
+        condensate: ml.condensate.clone(),
+        gases: ml.needs.keys().cloned().collect(),
+        base_bar: base,
+        top_bar,
+        base_k: ml.base_k,
+        share: 0.0,
+        column_kg_m2: v[0],
+        supply_column_kg_m2: 0.0,
+        supply_optical_depth: 0.0,
+        particle_um: ml.particle_um,
+        optical_depth: v[1],
+        from_mix: false,
+        observed: true,
+        why: format!(
+            "{}: an observed layer that no condensation model here explains (fudge row P3-main-cloud): the air is {:.0}% inside the state Jupiter's and Saturn's retrievals cover, so base at {:.2} bar where it reaches {:.0} K, {:.1} scale heights deep, {:.1e} kg/m³ of cloud, {:.3} kg/m², optical depth {:.1} with {:.0} µm particles (`sse.weather.cloud_layer_seen`).",
+            ml.condensate, 100.0 * w, base, ml.base_k, ml.depth_h, w * ml.cloud_kg_m3, v[0], v[1], ml.particle_um
+        ),
+    })
+}
+
 pub fn table_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
     let t = c.t_surface_k;
     let names = gs
@@ -873,9 +1025,12 @@ fn table_deck(name: &str, base: f64, top: f64, t: f64) -> Deck {
         base_k: t,
         share: 0.0,
         column_kg_m2: 0.0,
+        supply_column_kg_m2: 0.0,
+        supply_optical_depth: 0.0,
         particle_um: 0.0,
         optical_depth: 0.0,
         from_mix: false,
+        observed: false,
         why: String::new(),
     }
 }
@@ -935,8 +1090,16 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
     let from_mix = !decks.is_empty();
     if !from_mix {
         decks = table_decks(gs, c);
+    } else if let Some(seen) = main_layer_deck(gs, c) {
+        // Deepest first: in before the first deck whose base is shallower.
+        let at = decks
+            .iter()
+            .position(|d| d.base_bar < seen.base_bar)
+            .unwrap_or(decks.len());
+        decks.insert(at, seen);
     }
     let chem: Vec<String> = decks.iter().map(|d| d.condensate.clone()).collect();
+    let (colourants, colour_why_not) = crate::colourants::made(gs, c, &decks);
     let d = draws(c, POLES_STREAM);
     let poles = [true, false]
         .iter()
@@ -999,6 +1162,8 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
         poles,
         layers: chem,
         decks,
+        colourants,
+        colour_why_not,
         why,
         retrograde: c.retrograde(),
     }
@@ -1931,23 +2096,27 @@ fn add_cover(l: &mut Layer, g: f64, tau: f64) {
     l.optical_depth += tau * g;
 }
 
-/// The chromophore over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
-/// builds up instead of being mixed away. Its 1 µm optical depth goes from the band's towards the pack's held value
-/// as 1 − exp(−age / fill time), weighted by how far inside the vortex this place is (`g`). This is what turns a
-/// great oval red where a young one is white (Oval BA reddened about five years after it formed).
-fn held_chromophore(cl: &GiantClouds, aerosols: &mut [Aerosol], g: f64, age_days: f64) {
-    let Some(ch) = &cl.chromophore else { return };
-    if ch.held_tau_1um <= 0.0 || ch.held_fill_years <= 0.0 || age_days <= 0.0 {
+/// A colourant over a long-lived anticyclone: the vortex holds its air, so what is made over its cloud tops
+/// builds up towards the row's held depth with its fill time, rather than being mixed away (TC1; for Jupiter's red
+/// chromophore, the Great Red Spot).
+fn held_colourants(l: &GiantLayout, aerosols: &mut [Aerosol], g: f64, age_days: f64) {
+    if age_days <= 0.0 {
         return;
     }
-    let Some(a) = aerosols.iter_mut().find(|a| a.kind == "chromophore") else {
-        return;
-    };
-    let fill = 1.0 - m::exp(-age_days / (ch.held_fill_years * YEAR_D));
-    let held = a.optical_depth + (ch.held_tau_1um - a.optical_depth).max(0.0) * fill;
-    a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
-    a.particle_radius_um +=
-        (ch.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
+    for c in l
+        .colourants
+        .iter()
+        .filter(|c| c.held_tau > 0.0 && c.held_fill_years > 0.0)
+    {
+        let Some(a) = aerosols.iter_mut().find(|a| a.kind == c.material) else {
+            continue;
+        };
+        let fill = 1.0 - m::exp(-age_days / (c.held_fill_years * YEAR_D));
+        let held = a.optical_depth + (c.held_tau - a.optical_depth).max(0.0) * fill;
+        a.optical_depth += (held - a.optical_depth) * g.clamp(0.0, 1.0);
+        a.particle_radius_um +=
+            (c.radius_belt_um - a.particle_radius_um).max(0.0) * fill * g.clamp(0.0, 1.0);
+    }
 }
 
 /// The weather at one place on a giant: belts and zones by latitude, winds
@@ -2005,7 +2174,16 @@ pub fn giant_cell(
         .iter()
         .enumerate()
         .map(|(k, d)| {
-            if d.from_mix {
+            if d.observed {
+                // The main cloud is global (Braude et al. 2020: "thick, global", its base the same in zones and
+                // belts); zones hold more of it than belts, so its depth takes the band share and its cover is whole.
+                deck(
+                    1.0,
+                    &d.condensate,
+                    d.optical_depth * band_tau,
+                    d.particle_um,
+                )
+            } else if d.from_mix {
                 deck(
                     band_cover,
                     &d.condensate,
@@ -2045,16 +2223,17 @@ pub fn giant_cell(
     let mut wind = banded_wind(gs, l, a, lat, r_jet, r_pole, edge, slope);
     let mut turb = 0.1 + 0.15 * (1.0 - w);
     let mut aerosols = vec![];
-    // The chromophore: more over belts (w 0) than zones (w 1).
-    if let Some(ch) = &cl.chromophore {
-        if l.layers.get(top) == Some(&ch.above) {
-            aerosols.push(Aerosol {
-                kind: "chromophore".into(),
-                optical_depth: ch.tau_belt_1um + (ch.tau_zone_1um - ch.tau_belt_1um) * w,
-                colour: ch.colour,
-                particle_radius_um: ch.radius_belt_um + (ch.radius_zone_um - ch.radius_belt_um) * w,
-            });
-        }
+    // The colourants the air makes (TC1): those on the cloud tops more over belts (w 0) than zones (w 1), a high
+    // layer evenly.
+    for c in &l.colourants {
+        let k = if c.sits == "cloud_top" { w } else { 0.0 };
+        aerosols.push(Aerosol {
+            kind: c.material.clone(),
+            optical_depth: c.tau_belt + (c.tau_zone - c.tau_belt) * k,
+            colour: c.colour,
+            particle_radius_um: c.radius_belt_um + (c.radius_zone_um - c.radius_belt_um) * k,
+            at_nm: c.at_nm,
+        });
     }
     let mut precip = "none";
     let turn = spin_sign(l);
@@ -2071,7 +2250,7 @@ pub fn giant_cell(
         match s.kind.as_str() {
             "oval" => {
                 add_cover(&mut ly[top], g, 4.0);
-                held_chromophore(cl, &mut aerosols, g, p.day - s.born);
+                held_colourants(l, &mut aerosols, g, p.day - s.born);
                 turb += 0.3 * g;
                 spin(-1.0, &mut wind);
             }
@@ -2114,6 +2293,7 @@ pub fn giant_cell(
                         optical_depth: cl.cap_tau * cap,
                         colour: [0.85, 0.9, 0.95],
                         particle_radius_um: 0.0,
+                        at_nm: 0.0,
                     });
                 }
             }

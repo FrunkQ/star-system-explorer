@@ -65,5 +65,5 @@ Sulphur, steam and acid decks draw white for want of colour rows. Not seen on a 
 - **Found:** grown giants in SSE4 get no own heat in their weather and their 1 bar temperature is the equilibrium one
   (`sse-surface` `t_surface`, `climate::conditions` sets `internal_flux_w_m2` from nothing), so a young grown giant is no
   warmer than an old one. The lab's age row shows what own heat does; carrying it to grown giants is a kernel change for
-  the formation or climate owner (fudge LAB-1 names the replacement).
+  the formation or climate owner (fudge LAB-1 names the replacement). Taken up by this thread as GH1 (`packages/GH1-giant-own-heat.md`).
 - Reachable from the Classes page: not yet (a link would be one line in `Classes.svelte`; left to that page's owner).

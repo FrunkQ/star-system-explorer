@@ -12,13 +12,15 @@
 //          Opens each card by its link (`#postcard=`), as anyone would, under each lens; saves `<card>/<lens>.png` and
 //          report.json (a 24 by 24 grey thumbnail per front). With --against, each front is compared with that run's
 //          thumbnail (mean difference; over 0.03 is reported as changed, the postcard e2e's own bar).
+//          The comparison is on facts, not cloud for cloud (picture plan section 4): a coarse thumbnail averages away one
+//          cloud's shape or a wisp, which may differ run to run, but not a change of cover, bands, caps, shores or colour.
 // Pictures and sets go to project files, never the repo. Without --base it serves packages/shell/dist (scripts/build-shell.sh first).
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
-import { go, pinClock } from "../../tests/ui/nav.mjs";
-import { SHOTS, at, GPU_ARGS, openAndFrame } from "./match-frame.mjs";
+import { go } from "../../tests/ui/nav.mjs";
+import { SHOTS, at, byDate, clockScript, GPU_ARGS, frameShot, openSol } from "./match-frame.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const argv = process.argv.slice(2);
@@ -79,13 +81,23 @@ async function make() {
   const outFile = resolve(arg("--out", "real-pictures.json"));
   const set = { schema: "sse.postcards/1", id: "sse.reference.real-pictures", title: "Real pictures (reference)", cards: [] };
   if (existsSync(outFile)) Object.assign(set, JSON.parse(readFileSync(outFile, "utf8")));
-  for (const s of SHOTS) {
-    if (!wanted(s.id)) continue;
-    const browser = pinClock(await chromium.launch(launch), at(s.date));
-    const page = await (await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true })).newPage();
+  // One browser for the run and one page per date (byDate): the Solar System opens once per date and each card is
+  // framed on that page in turn, so no world's surface is read twice.
+  const browser = await chromium.launch(launch);
+  const t0 = Date.now();
+  for (const group of byDate(SHOTS.filter((s) => wanted(s.id)))) {
+   const context = await browser.newContext({ viewport: { width: 1400, height: 1000 }, acceptDownloads: true });
+   await context.addInitScript(clockScript(at(group[0].date)));
+   const page = await context.newPage();
+   let opened = false;
+   for (const s of group) {
     const rec = { id: s.id };
+    const t1 = Date.now();
     try {
-      await openAndFrame(page, base, s, rec, { settleMs: 500, alone: false });
+      if (opened) await go(page, "system");
+      else await openSol(page, base);
+      opened = true;
+      await frameShot(page, s, rec, { settleMs: 500, alone: false });
       // A bookmark made where a camera is kept is a postcard already (its date is fixed when made).
       await page.getByRole("button", { name: "Bookmarks" }).first().click();
       const marks = page.locator("[data-bookmarks-list]");
@@ -99,24 +111,46 @@ async function make() {
       await page.locator("[data-postcard-turn]").click({ timeout: 30000 });
       await page.locator("[data-postcard-back]").getByRole("button", { name: "Send" }).click();
       const box = page.locator("[data-postcard-sendbox]");
-      await box.locator("[data-postcard-whatgoes]").waitFor({ timeout: 30000 });
+      // Packing the world can wait behind the kernel's other work on a page that has drawn other worlds already.
+      await box.locator("[data-postcard-whatgoes]").waitFor({ timeout: 180000 });
       const [download] = await Promise.all([page.waitForEvent("download"), box.locator("[data-postcard-file]").click()]);
+      await box.getByRole("button", { name: "Close" }).click().catch(() => {});
       const card = JSON.parse(readFileSync(await download.path(), "utf8"));
       delete card.message;
       delete card.stamp;
+      // The photograph's face as a number (match-frame.mjs faceDir): the camera's direction, at the framed distance.
+      if (rec.eyeDir && card.bookmark?.pose) {
+        card.bookmark.pose.eye_dir = rec.eyeDir.map((v) => Math.round(v * 1e6) / 1e6);
+        // Far enough out that the whole disc fits at the shot's fill (the chart's close-up looks past the centre, the
+        // photographs do not): the world's radius as the card's own clip gives it.
+        const fov = (card.bookmark.pose.fov_deg * Math.PI) / 180;
+        const r = card.world?.clip?.events?.find((e) => e.node === card.world.about && e.field === "body.radius")?.value;
+        if (r > 0) card.bookmark.pose.eye_m = Math.round(r / Math.sin(((s.fill ?? 0.8) * fov) / 2));
+        else console.log(`  ${s.id}: no radius in the card's clip; the framed distance is kept`);
+        // North up, as the photographs are: the world's pole, unless the camera looks along it.
+        const pole = rec.axes?.[1];
+        const along = pole ? Math.abs(pole[0] * rec.eyeDir[0] + pole[1] * rec.eyeDir[1] + pole[2] * rec.eyeDir[2]) : 1;
+        card.bookmark.pose.up = along < 0.98 ? pole : Math.abs(rec.eyeDir[2]) < 0.98 ? [0, 0, 1] : [1, 0, 0];
+      }
+      if (rec.faceNote) console.log(`  ${s.id}: ${rec.faceNote}`);
+      if (process.env.RP_DEBUG) console.log(JSON.stringify({ span: rec.span, dist: rec.dist, pose: card.bookmark.pose }));
       card.id = `sse.reference.${s.id}`;
       card.name = reference(matchDir, s.id)?.title ?? s.id;
       card.credit = ["SSE4"];
       const ref = reference(matchDir, s.id);
       if (ref) card.reference = Object.fromEntries(Object.entries(ref).filter(([, v]) => v));
       set.cards = [...set.cards.filter((c) => c.id !== card.id), card];
-      console.log(`made ${s.id} (${Math.round(JSON.stringify(card).length / 1024)} KB, ${card.world?.how})`);
+      console.log(`made ${s.id} in ${Math.round((Date.now() - t1) / 1000)} s (${Math.round(JSON.stringify(card).length / 1024)} KB, ${card.world?.how})`);
     } catch (e) {
       console.log(`FAIL ${s.id} ${String(e.message).split("\n")[0]}`);
       await page.screenshot({ path: outFile.replace(/\.json$/, `-${s.id}-fail.png`) }).catch(() => {});
     }
-    await browser.close();
+    await page.keyboard.press("Escape").catch(() => {});
+   }
+   await context.close();
   }
+  await browser.close();
+  console.log(`made in ${Math.round((Date.now() - t0) / 1000)} s`);
   set.cards.sort((a, b) => SHOTS.findIndex((s) => a.id.endsWith(`.${s.id}`)) - SHOTS.findIndex((s) => b.id.endsWith(`.${s.id}`)));
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, `${JSON.stringify(set, null, 1)}\n`);
@@ -132,6 +166,8 @@ async function shoot() {
   const report = { base, at: new Date().toISOString(), shots: [] };
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch(launch);
+  const shared = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
+  const t0 = Date.now();
   try {
     for (const card of set.cards) {
       const short = card.id.split(".").pop();
@@ -142,8 +178,8 @@ async function shoot() {
         // The lens is True's alone (one lens rule): the card is opened as True whatever it was kept as.
         const c = structuredClone(card);
         c.bookmark.view = { ...(c.bookmark.view ?? {}), style: "true", lens };
-        const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 } });
-        const page = await ctx.newPage();
+        // A tab per front in one window (a visit is laid into the page it opens in, so each gets a clean one).
+        const page = await shared.newPage();
         const errors = [];
         page.on("pageerror", (e) => errors.push(e.message));
         const rec = { card: short, lens, ok: false };
@@ -172,7 +208,7 @@ async function shoot() {
         rec.errors = errors.slice(0, 5);
         report.shots.push(rec);
         console.log(`${rec.ok ? (rec.changed ? "CHANGED" : "ok     ") : "FAIL   "} ${short} ${lens} ${rec.diff ?? ""} ${rec.error ?? ""}`);
-        await ctx.close();
+        await page.close();
       }
     }
   } finally {
@@ -181,7 +217,7 @@ async function shoot() {
   }
   const bad = report.shots.filter((x) => !x.ok).length;
   const moved = report.shots.filter((x) => x.changed).length;
-  console.log(`${report.shots.length} fronts, ${bad} failed, ${moved} changed since the last run`);
+  console.log(`${report.shots.length} fronts in ${Math.round((Date.now() - t0) / 1000)} s, ${bad} failed, ${moved} changed since the last run`);
 }
 
 try {

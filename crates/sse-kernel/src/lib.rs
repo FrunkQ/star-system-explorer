@@ -145,6 +145,9 @@ mod territory;
 mod territory_tests;
 #[cfg(test)]
 mod tf3_tests;
+mod tides;
+#[cfg(test)]
+mod tides_tests;
 mod tree;
 mod trust;
 #[cfg(test)]
@@ -156,6 +159,9 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+mod zones;
+#[cfg(test)]
+mod zones_tests;
 
 use protocol::*;
 use sse_chronicle::{
@@ -735,6 +741,13 @@ struct Observe {
     chemistry: Option<sse_life::chemistry::ThermoTable>,
 }
 
+/// How many Orbit-level climates the kernel keeps (KR1, speed plan). The key
+/// holds the world's whole conditions and date, so keeping more changes no
+/// answer; 8 was fewer than the Solar System's 42 worlds, so a system view
+/// worked most climates out again on every weather read. A climate is
+/// banded by latitude, not a grid of cells, so 64 of them stay small.
+const CLIMATES_KEPT: usize = 64;
+
 pub struct Kernel {
     atoms: sse_flow::AtomRegistry,
     stack: Option<(ResolvedStack, std::sync::Arc<BTreeMap<String, Flow>>)>,
@@ -749,6 +762,9 @@ pub struct Kernel {
     next_job: u32,
     /// `provides.other.time` from the stack, if any pack provides it.
     time: Option<sse_time::epoch::TimeSettings>,
+    /// `provides.other.water_zone` from the stack, if any pack provides it
+    /// (`star_zones`; the base climate pack's otherwise).
+    water_zone: Option<serde_json::Value>,
     /// Recent `survey_surface` results.
     surveys: survey::Cache,
     /// W7c part 2a: land and coasts by latitude read for the weather op,
@@ -1345,13 +1361,14 @@ impl Kernel {
             universe: None,
             surveys: vec![],
             land: vec![],
-            climates: sse_climate::Cache::new(8),
+            climates: sse_climate::Cache::new(CLIMATES_KEPT),
             reports: vec![],
             reference: None,
             baked: bake::Cache::default(),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
+            water_zone: None,
         }
     }
 
@@ -1436,6 +1453,9 @@ impl Kernel {
         let mut x = x;
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
+        }
+        if x.colourants.is_none() {
+            x.colourants = adopt::colourant_factors(w.facts.get(&b.address));
         }
         let (c, _) = sse_surface::climate::conditions(&s, &b, &env, &x);
         Ok((
@@ -3992,7 +4012,7 @@ impl Kernel {
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
     ) -> Result<Response, Response> {
-        self.resolved_system_tiles(system, at_s, tiles, branch, false)
+        self.resolved_system_tiles(system, at_s, tiles, branch, adopt::TileAsk::default())
     }
 
     /// `resolved_system_op`, or with `tiles_only` the tiles alone (PQ0).
@@ -4002,7 +4022,7 @@ impl Kernel {
         at_s: Option<i64>,
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
-        tiles_only: bool,
+        ask: adopt::TileAsk,
     ) -> Result<Response, Response> {
         let a: Address = system
             .parse()
@@ -4040,7 +4060,7 @@ impl Kernel {
             &a,
             at_s,
             tiles.as_deref().unwrap_or(&[]),
-            tiles_only,
+            ask,
             u.runs.get(&system),
             &mut u.orbits,
             &mut u.envelopes,
@@ -4263,6 +4283,7 @@ impl Kernel {
                         self.observe = observe;
                         self.codes = codes;
                         self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                        self.water_zone = zones::from_packs(&ms);
                         r
                     }
                 }
@@ -4971,6 +4992,18 @@ impl Kernel {
                     star: serde_json::to_value(d).expect("plain data"),
                 }
             }
+            Request::StarZones {
+                luminosity_w,
+                teff_k,
+                offered,
+            } => {
+                let settings = zones::settings(self.water_zone.as_ref().or(offered.as_ref()))
+                    .map_err(|e| err("bad_pack", e))?;
+                Response::ZonesRead {
+                    zones: zones::star_zones(luminosity_w, teff_k, settings.as_ref())
+                        .map_err(|e| err("bad_star", e))?,
+                }
+            }
             Request::EffectAtRange { asks } => {
                 systems::effect_at_range(asks, &self.observe.reference)?
             }
@@ -5346,12 +5379,16 @@ impl Kernel {
                 tiles,
                 branch,
                 tiles_only,
+                packed,
             } => self.resolved_system_tiles(
                 system,
                 at_s,
                 tiles,
                 branch,
-                tiles_only.unwrap_or(false),
+                adopt::TileAsk {
+                    only: tiles_only.unwrap_or(false),
+                    packed: packed.unwrap_or(false),
+                },
             )?,
             Request::PlanRoute {
                 fixture,
@@ -9073,8 +9110,18 @@ impl Kernel {
                 galaxy_light,
                 min_halo_msun,
                 galaxy_reach_mpc,
+                points,
             } => {
                 let u = self.universe()?;
+                // Y5b: the system's frame in the galaxy with the drawing form, the same frame
+                // `resolved_system` and the Window give, so every view turns the stars alike.
+                let system_frame = match (points, observer.as_deref()) {
+                    (Some(true), Some(a)) => match a.parse::<Address>() {
+                        Ok(addr) => frame::drawn(&u.seed, &addr)?.json(),
+                        Err(_) => serde_json::Value::Null,
+                    },
+                    _ => serde_json::Value::Null,
+                };
                 let pins =
                     cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
                 let elapsed = clock::elapsed_myr(&u.chronicle);
@@ -9104,10 +9151,15 @@ impl Kernel {
                                 galaxy_light: galaxy_light.unwrap_or(true),
                                 min_halo_msun: min_halo_msun.unwrap_or(0.0),
                                 galaxy_reach_mpc,
+                                points: points.unwrap_or(false),
                             },
                         )
                     },
                 )?;
+                let mut sky = sky;
+                if points == Some(true) {
+                    sky["system_frame"] = system_frame;
+                }
                 Response::Sky { sky }
             }
             Request::SkyGlow {
