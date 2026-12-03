@@ -4,12 +4,12 @@
 // faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
 // this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
 // globe "should be identical" to the main view).
-import { plumeFacts, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import { plumeFacts, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
 import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
 import { finerTiles } from "./finer-tiles.ts";
 
-/** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening and its seas' glint. */
-export type TrueAir = { ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+/** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
+export type TrueAir = { flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
 
 const watchers = new Map<string, Set<() => void>>();
 const note = (key: string) => {
@@ -121,7 +121,9 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
     const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x && x.liquid.some((v) => v > 0));
     const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, system, address) : null;
     const seaOf = sea ? { sea } : {};
-    if (typeof f !== "string" && (f.clouds || f.air || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
+    // A giant's winds, read with its face: a view that turns it may carry its bands and storms by them (VP-A1).
+    const flowOf = typeof f !== "string" && f.flow ? { flow: f.flow } : {};
+    if (typeof f !== "string" && (f.clouds || f.air || f.flow || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...flowOf, ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
     // The face last, with finer tiles already read on this page (VP3 part 2) laid over it, so a watcher that sees the
     // face sees its air and shape with it.
     stored = typeof f === "string" ? f : withFiner(f.tex, finerTiles(key));
