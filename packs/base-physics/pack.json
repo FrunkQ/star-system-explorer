@@ -10964,6 +10964,20 @@
         "range": null
       },
       {
+        "description": "mean mass of the ions in a white dwarf's core, atomic mass units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.ion_mass",
+        "range": null
+      },
+      {
         "description": "distance from a spinning star at which co-rotation would need the speed of light",
         "dim": [
           1,
