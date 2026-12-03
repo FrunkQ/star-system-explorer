@@ -6,7 +6,7 @@
   chosen one back to the console to commit. Presentation only.
 -->
 <script lang="ts">
-  import { courseSpan, hardestWords, leavesWords, riskWord, type Course, type CourseRow, type FlightAim, type FlightComputer, type FlightDials, type RouteAsk, type RoutePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { constant, courseSpan, hardestWords, leavesWords, riskWord, type Course, type CourseRow, type FlightAim, type FlightComputer, type FlightDials, type RouteAsk, type RoutePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import CoursePicture from "./CoursePicture.svelte";
 
   let {
@@ -47,6 +47,7 @@
     { id: "fly_past", words: "Fly past", does: "Passes {to} without stopping, at the closest point the course allows." },
   ];
   const FUEL = [0.25, 0.5, 0.75, 1];
+  const DAY_S = constant("day");
   let push = $state<number | null>(null);
   let fuel = $state(0.5);
   let risk = $state<"safe" | "some" | "any">("some");
@@ -169,7 +170,7 @@
             <span class="riskcell">
               <span class="risk" data-risk={r.risk.level}>{riskWord(r.risk.level)}</span>
               {#if r.risk.worst}<span class="muted small">{sentence(r.risk.worst)}</span>{/if}
-              {#if r.weightless_s > 2 * 86400}<span class="muted small" data-weightless>{courseSpan(r.weightless_s)} weightless</span>{/if}
+              {#if r.weightless_s > 2 * DAY_S}<span class="muted small" data-weightless>{courseSpan(r.weightless_s)} weightless</span>{/if}
             </span>
             <span class="act">
               {#if flyingFamily === r.family}<span data-flying-this>flying this</span>
