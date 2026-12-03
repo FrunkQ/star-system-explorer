@@ -23,7 +23,7 @@
   import { BODY_CONTROLS, GLOBE_LAT } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
-  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import Cutaway from "../../cutaway/src/Cutaway.svelte";
   import StarDisc from "./StarDisc.svelte";
@@ -185,6 +185,44 @@
     const s = shownView.seen;
     void shownView.framed;
     if (s !== "free") ((lat = GLOBE_LAT[s]), (lon = 0));
+  });
+  // A world with a storm opens facing its largest one, asked for the same moment as its face (the campaign's now, as
+  // true-air.ts `readTrueFace` asks), so a giant's great spot is in view rather than on the far side (coordinator, 3 Dec). Presentation
+  // only: once per world, never over a turn or a bookmark's camera.
+  let faced = "";
+  /** While the storm to face is being read (`data-facing`), so a test turns the globe only once it has settled. */
+  let facing = $state(false);
+  $effect(() => {
+    const sub = subject;
+    const sys = scene.system;
+    if (!sub) return;
+    const key = `${sys}|${sub.address}`;
+    untrack(() => {
+      if (faced === key) return;
+      faced = key;
+      if (ws.aim) return;
+      const was = [lon, lat];
+      facing = true;
+      void ctx.session
+        .campaignNow()
+        .then((now) => {
+          const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+          return ctx.session.weather({ want: "systems", system: sys, body: sub.address, ...(at_s !== undefined ? { at_s, day: at_s / DAY_S } : { day: 0 }) });
+        })
+        .then((r) => {
+          if (!r.ok || `${scene.system}|${subject?.address}` !== key || lon !== was[0] || lat !== was[1]) return;
+          const f = facingStorm(r.data as unknown as WeatherSystem[]);
+          if (!f) return;
+          // Its longitude in front; a free view looks straight at it, "tilted" leans toward its hemisphere, and
+          // "edge" and "above" keep their own latitude.
+          const seen = shownView.seen;
+          lon = ((f.lon_deg % 360) + 360) % 360;
+          if (seen === "free") lat = Math.max(-90, Math.min(90, f.lat_deg));
+          else if (seen === "tilted" && f.lat_deg < 0) lat = -GLOBE_LAT.tilted;
+        })
+        .catch(() => {})
+        .finally(() => (facing = false));
+    });
   });
   // PC1: the globe's camera, kept current for a bookmark or postcard made here; a bookmark's camera taken once.
   const radiusM = $derived.by(() => {
@@ -652,6 +690,7 @@
             tabindex="0"
             aria-label={`Globe of ${subject.label}. ${summary} ${gs?.narration ?? ""} Drag or use the arrow keys to turn it.`}
             data-lon={Math.round(lon)}
+            data-facing={facing ? "" : undefined}
             data-lat={Math.round(lat)}
             data-tier={gs?.tier ?? ""}
             data-backend={gs?.backend ?? ""}
