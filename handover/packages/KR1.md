@@ -1,6 +1,6 @@
 # KR1: quick wins (first part)
 
-Track KR (kept results), from the speed plan of 2 Dec 2026. Presentation and session only: no kernel change, golden hashes unchanged.
+Track KR (kept results), from the speed plan of 2 Dec 2026. The first batch is presentation and session only (no kernel change, golden hashes unchanged); the second and third touch the kernel, see their sections.
 
 ## What it does
 - **System reads kept per state.** `Session.resolvedSystem` keeps its answers (six, oldest dropped) under the system, date and branch. A kept answer is handed back only while the session's write era (bumped by every request that is not a read, and by every applied intent) and the kernel's own state hash both match. Refusals are not kept. Measured before: Play on Sol asked for the whole system 72 times in 15 s (518 MB of replies) because the shell's effect re-reads it on every clock tick; those asks are now answered from the keep.
@@ -24,4 +24,12 @@ Track KR (kept results), from the speed plan of 2 Dec 2026. Presentation and ses
 - **64 climates kept, not 8.** `CLIMATES_KEPT` in `crates/sse-kernel/src/lib.rs`. The key holds the world's whole conditions and date, so keeping more changes no answer; 8 was fewer than the Solar System's 42 worlds. No golden moved.
 - **The live globe holds still while a postcard is drawn** (`GlobeRun.hold`). On the Moto G4 emulation the postcard refined 8 to 9 frames in its budget instead of 3.
 - **A relief-only recipe change re-tilts the kept surface** instead of working the whole world out again on the page (`runtime.ts`, `relief`). The render check's phone postcard went from 16 to 17 s to 13.3 s on the cloud machine. About 7 s of that wall time is still the page busy before the press is handled; left there under Alex's low-hanging-fruit steer.
-- Left out: building the Orbit atlas at its rounded date. It changes answers (the grain question put to Alex), so it waits for his answer.
+- Left out at the time: building the Orbit atlas at its rounded date, which changes answers. Done in the third batch below on Alex's word.
+
+## Third batch (3 Dec 2026): dates snapped to the thousand years
+Alex 3 Dec 2026 chose reuse ("Reuse", answering the grain question: snap to rounded dates, reference numbers re-recorded on purpose).
+- **The Orbit atlas is built at its key's date.** `sse_surface::detail::orbit_epoch_gyr` snaps the date to the nearest thousand years; `orbit_atlas_with` builds at it and `orbit_key` keys by it. Before, the key rounded but the build did not, so whichever screen asked first decided the ground every later asker got (the new test showed the tiles really did differ by a few centuries' ask). Nothing an Orbit atlas holds moves within a thousand years; day and season still read the exact date.
+- **The weather's land and climate read at the same date.** `Kernel::body_conditions` takes the snapped epoch, so its land keep and the climate keep hit across nearby dates.
+- **The climate keep's key carries the snapped date.** `sse_climate::climate::key` labels the epoch in whole thousand years. A climate is worked out from its conditions alone (also in the key, hashed), so this changes no number, only lets a re-read a day or a century later reuse it.
+- Checks: `detail_tests::orbit_atlases_build_at_their_keys_date` and `sse-climate tests::nearby_dates_share_a_climate_key`, both seen red with the fix removed.
+- Golden effect: `tests/golden/contract.jsonl` (4 lines), `tests/golden/areas/climate.jsonl` (1) and `tests/golden/surface-cover.json` (4). Only the climate key's date label changed (for example `orbit|4500|` to `orbit|4500000kyr|`), and with it the two layer-record hashes that carry that key; no number and no tile moved. Re-blessed on purpose for this snapping.

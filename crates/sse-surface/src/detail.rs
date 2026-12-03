@@ -70,8 +70,18 @@ pub fn orbit_settings(s: &SurfaceSettings) -> SurfaceSettings {
     o
 }
 
+/// The date an Orbit atlas is built at: `epoch_gyr` snapped to the nearest
+/// thousand years (KR1, Alex 3 Dec 2026). The atlas is built at this date
+/// and kept under it, so every asker in the same thousand years gets the
+/// same atlas whichever asks first. Nothing an Orbit atlas holds (ground,
+/// plates, the coarse climate) moves within a thousand years; day and season
+/// are read from the exact date elsewhere.
+pub fn orbit_epoch_gyr(epoch_gyr: f64) -> f64 {
+    m::round(epoch_gyr * 1.0e6) / 1.0e6
+}
+
 /// The key under which an Orbit atlas may be reused: the world, the code
-/// and the level. Equal keys give identical atlases.
+/// and the level, at `orbit_epoch_gyr`. Equal keys give identical atlases.
 pub fn orbit_key(env: &SurfaceEnvelope, seed: &Seed, epoch_gyr: f64) -> String {
     format!(
         "{DETAIL_VERSION}/{PLATES_VERSION}/{SURVEY_VERSION}/orbit/{}/{}/{}",
@@ -104,5 +114,5 @@ pub fn orbit_atlas_with(
     epoch_gyr: f64,
     opts: &SurveyOptions,
 ) -> Result<Atlas, String> {
-    crate::survey::orbit_world(s, body, seed, epoch_gyr, opts).map(|sv| sv.atlas)
+    crate::survey::orbit_world(s, body, seed, orbit_epoch_gyr(epoch_gyr), opts).map(|sv| sv.atlas)
 }
