@@ -928,6 +928,12 @@
         "note": "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2",
         "check": "unverified"
        },
+       "atmosphere.composition.ph3": {
+        "v": 5e-06,
+        "unit": "1",
+        "src": "sromovsky2021-sol",
+        "note": "by volume, the deep abundance under the main cloud; it falls off above the cloud top near 300 mbar, where sunlight breaks it into the upper haze"
+       },
        "interior.internal_heat_flux": {
         "v": 2.01,
         "unit": "W/m2",
@@ -3121,6 +3127,12 @@
       "text": "Russell, C. T. et al. 2016, Science 353, 1008: Dawn arrives at Ceres, exploration of a small, volatile-rich world (mean radius 469.7 km, mass 9.384e20 kg, obliquity 4°)",
       "status": "verified",
       "doi": "10.1126/science.aaf4219"
+     },
+     {
+      "id": "sromovsky2021-sol",
+      "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS (deep PH3 about 5e-6, abstract)",
+      "status": "verified",
+      "doi": "10.1016/j.icarus.2021.114409"
      },
      {
       "id": "sse-sol-clock",

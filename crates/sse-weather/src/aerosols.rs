@@ -1005,6 +1005,7 @@ fn add(list: &mut Vec<Aerosol>, kind: &str, tau: f64, colour: [f64; 3]) {
             optical_depth: tau,
             colour,
             particle_radius_um: 0.0,
+            at_nm: 0.0,
         });
     }
 }

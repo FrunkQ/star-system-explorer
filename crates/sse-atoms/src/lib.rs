@@ -1047,6 +1047,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // TC1: a grown giant's own air (formulas/atmosphere.json).
+    ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
+    ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),
     // HF6.1: the orbit side of tidal heat (formulas/tide-orbits.json).
     ("tides.host_spin_rate", "how fast the host turns against the moon's way round, rad/s (negative for a moon going backwards)"),
     ("tides.host_torque", "the push of the host's tide on a moon's orbit, N m (outward when positive)"),

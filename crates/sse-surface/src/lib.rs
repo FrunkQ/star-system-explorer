@@ -367,6 +367,13 @@ pub struct Body {
     /// `body.albedo`). The climate reads it before any estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bond_albedo: Option<f64>,
+    /// TC1: the share of a giant's mass that is not hydrogen and helium as it formed (formation's ledger, or its
+    /// typed makeup); none when not known, and the mass-metallicity relation stands in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heavy_share: Option<f64>,
+    /// TC1: its star's share of heavy elements by mass (`star.metallicity_z`); none: the Sun's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub star_z: Option<f64>,
     /// GH1: the heat welling up from inside a giant now, W/m² over its
     /// sphere, where it was measured (a catalogue's
     /// `interior.internal_heat_flux`). None: a giant's is worked out from
@@ -1132,6 +1139,12 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 star_e: None,
                 shade: Default::default(),
                 bond_albedo: None,
+                // TC1: what it collected that is not gas, over everything it collected.
+                heavy_share: {
+                    let solid: f64 = p.by_group.iter().sum();
+                    (solid + p.gas > 0.0).then(|| solid / (solid + p.gas.max(0.0)))
+                },
+                star_z: Some(inh.z),
                 own_heat_w_m2: None,
             }
         })

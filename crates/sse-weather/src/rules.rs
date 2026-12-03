@@ -570,6 +570,7 @@ pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec
             optical_depth: p.optical_depth,
             colour: p.colour,
             particle_radius_um: p.particle_radius_um,
+            at_nm: 0.0,
         })
         .collect()
 }

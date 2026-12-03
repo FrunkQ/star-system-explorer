@@ -46,6 +46,7 @@ import band_rows  # noqa: E402
 import photo_rows  # noqa: E402
 import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
+import colourant_rows  # noqa: E402
 import dust_rows  # noqa: E402
 import shrink_rows  # noqa: E402
 
@@ -968,6 +969,11 @@ for _k, _v in melt_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 melt_rows.apply(MIXTURES, val)
+# TC1: what colours a giant's air beyond its gases and clouds (scripts/colourant_rows.py).
+for _k, _v in colourant_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+colourant_rows.apply(MIXTURES, val, SUBSTANCES)
 # TX3: the grains of a system's drifting dust (scripts/dust_rows.py).
 for _k, _v in dust_rows.SOURCES.items():
     assert _k not in SOURCES, _k

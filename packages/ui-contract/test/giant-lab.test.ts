@@ -14,7 +14,8 @@ test("the rows: every mix sums to one, every cell is keyed apart, each sweeps on
   const keys = new Set<string>();
   for (const { row, ask } of labCells()) {
     const sum = Object.values(ask.gases).reduce((s, x) => s + x, 0);
-    assert.ok(Math.abs(sum - 1) < 1e-12, `${ask.label}: ${sum}`);
+    // A cell grown from its star's metals carries no mix of its own: the kernel grows it.
+    assert.ok(ask.star_feh !== undefined ? sum === 0 : Math.abs(sum - 1) < 1e-12, `${ask.label}: ${sum}`);
     assert.ok(ask.t_k !== undefined || ask.age_myr !== undefined, `${ask.label} sets a temperature or an age`);
     const k = labKey(row, ask.label);
     assert.ok(!keys.has(k), `${k} twice`);
@@ -22,7 +23,7 @@ test("the rows: every mix sums to one, every cell is keyed apart, each sweeps on
   }
   assert.deepEqual(
     LAB_ROWS.map((r) => r.id),
-    ["cooled", "methane-on", "methane-amount", "depth", "chemistry", "age"],
+    ["cooled", "methane-on", "methane-amount", "depth", "chemistry", "age", "star-metals", "by-chance"],
   );
   assert.deepEqual(hydrogenAir({ ch4: 0.1 }), { h2: 0.9 * 0.86, he: 0.9 * 0.14, ch4: 0.1 });
 });
@@ -60,6 +61,13 @@ test("every lab giant is made by the kernel and read by the weather; nothing in 
     assert.ok(Math.abs(clip.mix.find((g) => g.gas === "ch4")!.share - 0.04) < 1e-12);
     assert.equal(clip.t_k, 76);
     assert.deepEqual(readAirClip(JSON.stringify(clip)), clip);
+    // TC1: a metal-poor star's giant says it has too little heavy material; a metal-rich one's makes colour.
+    assert.ok(of("[Fe/H] −1.5").colour_why_not?.some((n) => n.id === "metal_poor"), JSON.stringify(of("[Fe/H] −1.5").colour_why_not));
+    assert.ok(!of("[Fe/H] +0.5").colour_why_not?.some((n) => n.id === "metal_poor"));
+    assert.ok((of("[Fe/H] +0.5").colourants ?? []).length > 0);
+    // Five identical airs draw five different amounts of chromophore, each inside what the air allows.
+    const chromo = ["A", "B", "C", "D", "E"].map((n) => of(`Jovian ${n}`).colourants?.find((k) => k.id === "chromophore")?.optical_depth ?? 0);
+    assert.ok(Math.max(...chromo) > 1.3 * Math.min(...chromo) && Math.min(...chromo) > 0, JSON.stringify(chromo));
   } finally {
     await k.close();
   }
