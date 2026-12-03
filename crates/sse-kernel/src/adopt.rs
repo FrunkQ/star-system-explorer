@@ -1744,8 +1744,21 @@ fn orbit_cache_key(
     format!(
         "{}/{}",
         sse_surface::detail::orbit_key(env, seed, epoch_gyr),
-        serde_json::to_string(&(&opts.gases, opts.star_distance_au, opts.fresh_ice_kg_m2_s))
-            .expect("plain data")
+        serde_json::to_string(&(
+            &opts.gases,
+            opts.star_distance_au,
+            opts.fresh_ice_kg_m2_s,
+            opts.belt_w_m2,
+            opts.plasma.map(|p| {
+                (
+                    p.trailing_w_m2,
+                    p.leading_w_m2,
+                    p.cold_ions_kg_m2_s,
+                    p.cold_ion_mass_u,
+                )
+            }),
+        ))
+        .expect("plain data")
     )
 }
 
@@ -1757,12 +1770,40 @@ fn orbit_opts(
     b: &sse_surface::Body,
     seed: &Seed,
 ) -> sse_surface::survey::SurveyOptions {
+    let belt = belt_of(facts, bodies, envelopes, b);
     sse_surface::survey::SurveyOptions {
         gases: catalogued_gases(facts.get(&b.address)),
         star_distance_au: star_distance_au(bodies, b),
         fresh_ice_kg_m2_s: fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s),
+        belt_w_m2: belt.as_ref().map(|x| x.layer_w_m2),
+        plasma: belt.as_ref().map(|x| x.plasma()),
         ..Default::default()
     }
+}
+
+/// PQ10a and PQ10c: the field's particles into a moon's top layer, by face.
+pub(crate) fn belt_of(
+    facts: &Facts,
+    bodies: &[sse_surface::Body],
+    envelopes: &[sse_surface::SurfaceEnvelope],
+    b: &sse_surface::Body,
+) -> Option<crate::radiation::BeltPower> {
+    crate::radiation::belt_power_at(
+        bodies,
+        envelopes,
+        b,
+        name_of(facts, b.address.parent().as_ref()).as_deref(),
+        sse_surface::top_layer::layer_kg_m2(),
+    )
+}
+
+/// A body's name from its facts (`name`, else `v3.name`).
+pub(crate) fn name_of(facts: &Facts, a: Option<&Address>) -> Option<String> {
+    let r = facts.get(a?)?;
+    r.get("name")
+        .or_else(|| r.get("v3.name"))
+        .and_then(as_text)
+        .map(str::to_string)
 }
 
 /// PQ12: fresh ice settling on a world from its own plumes and the rings its
@@ -2236,8 +2277,26 @@ pub(crate) fn resolved_system(
                     v["weathering"] = serde_json::to_value(w).expect("plain data");
                 }
                 // PQ12: fresh ice settling on it, and from where.
-                if let Some(fi) = fresh_ice_of(&bodies, &envelopes, b, seed) {
+                let fresh = fresh_ice_of(&bodies, &envelopes, b, seed);
+                if let Some(fi) = &fresh {
                     v["fresh_ice"] = serde_json::to_value(fi).expect("plain data");
+                }
+                // PQ10a: the energy its host's belts put into its top layer.
+                let belt = crate::radiation::belt_power_at(
+                    &bodies,
+                    &envelopes,
+                    b,
+                    name_of(&facts, b.address.parent().as_ref()).as_deref(),
+                    sse_surface::top_layer::layer_kg_m2(),
+                );
+                if let Some(p) = &belt {
+                    v["radiation"] = serde_json::json!({
+                        "belt_w_m2": p.layer_w_m2,
+                        "trailing_w_m2": p.trailing_w_m2,
+                        "leading_w_m2": p.leading_w_m2,
+                        "cold_ions_trailing_kg_m2_s": p.cold_ions_trailing_kg_m2_s,
+                        "why": [p.why],
+                    });
                 }
                 // IG1: why its bare ground is ice, where it is.
                 if let Some(ig) =
@@ -2245,6 +2304,39 @@ pub(crate) fn resolved_system(
                         .filter(|x| x.ice)
                 {
                     v["ice_ground"] = serde_json::to_value(ig).expect("plain data");
+                    // PQ10a: what its oldest open ice's top layer holds.
+                    if b.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR {
+                        if let Some(tl) = sse_surface::top_layer::TopLayer::new(
+                            &s.top_layer,
+                            fresh.as_ref().map_or(0.0, |x| x.kg_m2_s),
+                            belt.as_ref().map_or(0.0, |x| x.layer_w_m2),
+                        )
+                        .map(|t| {
+                            t.with_plasma(belt.as_ref().map(|x| sse_surface::top_layer::Plasma {
+                                locked: e.locked,
+                                ..x.plasma()
+                            }))
+                        }) {
+                            let t = (b.age_gyr + shift_gyr).max(0.0)
+                                * 1e9
+                                * sse_core::quantity::consts::JULIAN_YEAR;
+                            let one = |at: &sse_surface::top_layer::LayerAt| {
+                                serde_json::json!({
+                                    "shares": {"ice": at.shares[0], "dust": at.shares[1], "red": at.shares[2], "dark": at.shares[3], "sulphur": at.shares[4]},
+                                    "reflectance_650_550_450": at.rgb,
+                                })
+                            };
+                            let at = tl.at(t);
+                            let mut rec = one(&at);
+                            rec["why"] = serde_json::json!([tl.say(&at)]);
+                            // PQ10c: a locked moon's two faces.
+                            if e.locked && belt.is_some() {
+                                rec["trailing"] = one(&tl.at_place(t, Some(1.0)));
+                                rec["leading"] = one(&tl.at_place(t, Some(-1.0)));
+                            }
+                            v["top_layer"] = rec;
+                        }
+                    }
                 }
                 // What stains its ground (TRUE4), when its tiles were read: from
                 // the surveyed atlas's one climate, already in the cache.
