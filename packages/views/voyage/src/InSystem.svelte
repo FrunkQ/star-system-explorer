@@ -234,10 +234,11 @@
   async function writeLog(construct: string, p: SystemVoyagePlan | null, at_s: number): Promise<FlightWritten[]> {
     const written: FlightWritten[] = [];
     if (!p) return written;
-    const entries = voyageLogEntries(p, fromScene.nav?.bodies ?? []);
     // Each leg is solved once into the pieces that place the ship at any second of it (TV1), and those are written,
     // so the plan's numbers are kept: the chart reads them and nothing is worked out again until the plan changes.
     const where = !scene.fixture && ctx.session.seat.authority === "gm" ? { system: scene.system } : fromScene.nav ? { nav: fromScene.nav } : null;
+    // A solved leg ends in its own kept parking orbit (TV2), so the assumed one is written only when nothing is solved.
+    const entries = voyageLogEntries(p, fromScene.nav?.bodies ?? [], 0, { parked: !(where && ctx.session.solveFlight) });
     const accel = party && typeof party.nav === "object" ? party.nav.accel_g : undefined;
     const solved: typeof entries = [];
     const unsolved: string[] = [];

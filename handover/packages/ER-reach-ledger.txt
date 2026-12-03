@@ -85,7 +85,6 @@ untested orbits_at
 untested pack_reports
 untested phase_at
 untested plan_descent
-untested plan_route
 untested plan_voyage
 untested programs
 untested programs_step

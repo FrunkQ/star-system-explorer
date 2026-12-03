@@ -1,6 +1,6 @@
 # Status: ships flying between places, seen and remembered (track TV)
 
-Owner thread: "Design ships flying between places" (Fable, review and design only, opened 29 Nov 2026) for the note. Builder of step 1 (TV1, TV3, TV5): "Show ships flying on the chart" (Opus, 29 Nov 2026), named by the coordinator.
+Owner thread: "Design ships flying between places" (Fable, review and design only, opened 29 Nov 2026) for the note. Builder of step 1 (TV1, TV3, TV5): "Show ships flying on the chart" (Opus, 29 Nov 2026), named by the coordinator. End-to-end build (1 Dec 2026, Alex: "continue working this one through to end to end completion"): kernel side "Build flight planning in the kernel" (TV2, the kernel ops of TV10, TV14, TV15 kernel, TV16, TV20 `places_for`); screens "Build the flight computer screens" (TV10, TV15 UI, TV20 UI, TV6).
 Design: `design/SSE4-ship-flight-design.md`, **ACCEPTED 29 Nov 2026** (Alex: "Yes to all above and yes to those 2", all nineteen recommendations in section 12). TV is a code only, never shown in the product.
 
 What it is, in one line: the planning for ship travel is on main (courses, voyages, entry and landing, the flight log, mounts), but nothing flies: a ship on a planned course has no position, no main view draws a ship, "Fly" is an instant cut, programs cannot travel and nothing wakes an unseen ship; this track gives every log piece a position from its own stored numbers (so a ship is revisited only on a course change), draws ships and tracks in every view style, flies an itinerary on the campaign clock, offers courses as a short named list with three dials, adds slingshots, crew g limits and spin gravity, and names what a journey reads from a ship.
@@ -12,15 +12,18 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV0 the review, the note, this file, the row in START-HERE | done 29 Nov | this thread |
 | TV1 position on every piece (solved once, stored as numbers; `solve_flight`) | done 29 Nov, `packages/TV1-TV3-TV5.md` | "Show ships flying on the chart" |
 | TV3 `flight_track`, `ships_at`, `hold_flights` (the history pack's logs held beside the record) | done 29 Nov, same log | "Show ships flying on the chart" |
-| TV2 real ends | proposed | travel |
+| TV2 real ends: escape and capture hyperbolas at a kept parking orbit, burn marks with sizes, `solve_flight` marks, op `flight_now` (the `party.at` read) | done 1 Dec, `packages/TV2.md` | "Build flight planning in the kernel" |
 | TV5 ships and their tracks on Chart 2D and Chart 3D (all three draw paths) | done 29 Nov, same log | "Show ships flying on the chart" |
 | TV6 the Flight HUD layer | proposed | chart room |
-| TV10 the itinerary, flying on the clock | screen side in review 1 Dec, `packages/TV10.md` (Fly commits, the clock carries the ship, Skip to arrival, Delay, Change course parked, Cancel by stage with risk, GM Put back, stops list); kernel ops `commit_flight`, `flight_now`, `change_flight` with the kernel thread | "Build the flight computer screens" (shell), "Build flight planning in the kernel" (kernel) |
+| TV10 the itinerary, flying on the clock | kernel side done 1 Dec (`commit_flight`, `change_flight` cancel, put back, move, dry run; Cancel's risk on `flight_now`), `packages/TV10-kernel.md`; screen side in review 1 Dec, `packages/TV10.md` (Fly commits, the clock carries the ship, Skip to arrival, Delay, Change course parked, Cancel by stage with risk, GM Put back, stops list) | kernel: "Build flight planning in the kernel"; screens: "Build the flight computer screens" |
 | TV7 flight formulas as named Equations (RK3's travel share) | proposed; core lane if outputs move | kernel |
 | TV4 flight marks into `happenings` (needs TP6); TV8 programs that travel (J6 part 2); TV9 ship-roles pack | proposed; wait on TP6, CM3, CM5, CM6 | kernel, pack thread |
 | TV11 Wireframe; TV12 ships in True; TV13 the flight film | proposed; TV13 needs a mock-up accepted first | renderer, landing, Run desk |
-| TV14 `can_fly`, the verdict the builder's spec asks | proposed | travel with the builder thread |
-| TV15 the course offer and three dials; TV16 slingshots; TV19 drive kinds | proposed | travel, pack thread |
+| TV14 `can_fly`, the verdict the builder's spec asks | done 1 Dec, `packages/TV14.md` | "Build flight planning in the kernel" |
+| TV15 kernel: aim, three dials and named course families on `plan_route` (`computer`) | done 1 Dec, `packages/TV15-kernel.md`; screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
+| TV16 slingshots: the search and the flight computer's row | done 1 Dec, `packages/TV16.md`; flying a slingshot (`solve_flight`) and "by way of" left | "Build flight planning in the kernel" |
+| TV19 drive kinds | proposed | travel, pack thread |
+| TV20 kernel: op `places_for` (every kind of place at a world with its verdict) | done 1 Dec, `packages/TV20-kernel.md`; picker screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
 | TV17 crew g limits from species and fittings | proposed | manifest thread with travel |
 | TV18 spin gravity for parts, constructs and boom-held pairs | proposed | kernel with the builder thread |
 | TV20 the place picker (note section 8D: op `places_for`, the standard system map in pick mode, the list beside it); TV21 another star as a destination | proposed 1 Dec (section 8D, questions 24 to 28 open); no mock-up needed (Alex, 1 Dec 19:18: "it really is just the standard system maps") | travel with the shell |
