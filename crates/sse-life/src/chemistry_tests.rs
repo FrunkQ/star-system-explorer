@@ -109,7 +109,7 @@ fn carbon_water_closures_are_unchanged() {
     );
     let old = legacy(&bp);
     let all = all_metabolisms();
-    for (n, _) in WORLDS {
+    for (n, _) in worlds() {
         let g = graph(n);
         assert_eq!(
             world_budget(&g, &bp, &all),

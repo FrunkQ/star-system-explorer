@@ -6,7 +6,7 @@ use sse_core::draw::Seed;
 use sse_pack::PackManifest;
 
 pub fn base_surface_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-surface/pack.json"))
+    PackManifest::from_json(sse_builtin::text("packs/base-surface/pack.json"))
         .expect("base-surface pack")
 }
 
@@ -32,9 +32,8 @@ struct Fixtures {
 
 /// Solar System and reference worlds with the regime each should get.
 pub fn fixtures() -> Vec<Fixture> {
-    let f: Fixtures =
-        serde_json::from_str(include_str!("../../../tests/fixtures/surface/bodies.json"))
-            .expect("surface fixtures");
+    let f: Fixtures = serde_json::from_str(sse_builtin::text("tests/fixtures/surface/bodies.json"))
+        .expect("surface fixtures");
     f.bodies
 }
 

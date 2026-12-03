@@ -17,7 +17,9 @@ use sse_flow::{AtomRegistry, Context, Flow, InputValue, SourceLabel};
 use std::collections::BTreeMap;
 
 pub const EMISSION_FLOW: &str = "sse.base-light.body-emission";
-pub const BASE_PHYSICS: &str = include_str!("../../../packs/base-physics/pack.json");
+pub fn base_physics() -> &'static str {
+    sse_builtin::text("packs/base-physics/pack.json")
+}
 
 /// A luminous body lighting this one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -163,8 +165,9 @@ impl Model {
     pub fn base() -> std::sync::Arc<Model> {
         sse_physics::memo("sse-light.emit.base", || {
             let packs = [
-                sse_pack::PackManifest::from_json(BASE_PHYSICS).expect("base-physics parses"),
-                sse_pack::PackManifest::from_json(table::BASE_PACK).expect("base-light parses"),
+                sse_pack::PackManifest::from_json(base_physics()).expect("base-physics parses"),
+                sse_pack::PackManifest::from_json(table::base_light_json())
+                    .expect("base-light parses"),
             ];
             Model::from_packs(&packs).expect("base light model builds")
         })
@@ -485,9 +488,6 @@ pub fn publish_all(bodies: &[Conditions], model: &Model) -> Result<Vec<BodyLight
         .collect()
 }
 
-/// The Solar System fixture (`tests/fixtures/light/solar-system.json`).
-pub const SOLAR_SYSTEM: &str = include_str!("../../../tests/fixtures/light/solar-system.json");
-
 #[derive(Clone, Debug, Deserialize)]
 pub struct Fixture {
     pub bodies: Vec<Conditions>,
@@ -496,5 +496,6 @@ pub struct Fixture {
 }
 
 pub fn solar_system() -> Fixture {
-    serde_json::from_str(SOLAR_SYSTEM).expect("light fixture parses")
+    serde_json::from_str(sse_builtin::text("tests/fixtures/light/solar-system.json"))
+        .expect("light fixture parses")
 }

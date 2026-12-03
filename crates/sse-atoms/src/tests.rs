@@ -143,7 +143,7 @@ fn every_atom_is_cited_explained_and_versioned() {
 
 /// Every atom id declared in the sources: each `id: "sse.…"` in the Rust atom
 /// modules and each entry of each formula file in `packs/base-physics/formulas/`.
-/// Fails on a formula file that `formulas::FILES` does not read, and on an id
+/// Fails on a formula file that `formulas::FAMILIES` does not list, and on an id
 /// declared twice.
 fn declared_atom_ids() -> BTreeSet<String> {
     let crate_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
@@ -172,11 +172,14 @@ fn declared_atom_ids() -> BTreeSet<String> {
         .map(|p| p.file_stem().expect("stem").to_string_lossy().into_owned())
         .collect();
     on_disk.sort();
-    let mut read: Vec<String> = formulas::FILES.iter().map(|(f, _)| f.to_string()).collect();
+    let mut read: Vec<String> = formulas::files()
+        .iter()
+        .map(|(f, _)| f.to_string())
+        .collect();
     read.sort();
     assert_eq!(
         on_disk, read,
-        "every formula file in packs/base-physics/formulas/ must be listed in formulas::FILES"
+        "every formula file in packs/base-physics/formulas/ must be listed in formulas::FAMILIES"
     );
     for family in &on_disk {
         let text =

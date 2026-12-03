@@ -194,7 +194,7 @@ pub struct ExchangeSettings {
 
 /// The base master data sheet (`packs/base-reference`).
 pub fn base_reference_pack() -> sse_pack::PackManifest {
-    sse_pack::PackManifest::from_json(include_str!("../../../packs/base-reference/pack.json"))
+    sse_pack::PackManifest::from_json(sse_builtin::text("packs/base-reference/pack.json"))
         .expect("base-reference pack")
 }
 
