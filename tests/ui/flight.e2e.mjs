@@ -7,7 +7,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, pinClock } from "./nav.mjs";
+import { go, pinClock, orbitsInALine } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -44,6 +44,7 @@ try {
 
   // The party's ship: a far trader added at Earth.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   const ins = gm.locator(".insys");
   await gm.waitForFunction(() => [...document.querySelectorAll(".insys [data-place]")].some((e) => e.getAttribute("aria-label") === "Mars"), null, { timeout: 60000 });
   const place = (n) => gm.evaluate((n) => [...document.querySelectorAll(".insys [data-place]")].find((e) => e.getAttribute("aria-label") === n)?.getAttribute("data-place"), n);
@@ -63,6 +64,7 @@ try {
 
   // Earth to Mars, then on to Ceres: each stop charted from the one before.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
   await ins.locator(`[data-place='${mars}']`).dispatchEvent("click");
   await gm.waitForFunction((m) => document.querySelector(".insys")?.getAttribute("data-voyage")?.endsWith(`>${m}`), mars, { timeout: 60000 });
@@ -110,6 +112,7 @@ try {
   await desk.locator("[data-party-ship]").click(); // no longer the party's ship
   await desk.locator("[data-party-ship]").click(); // the party's ship again, at Earth
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
   await ins.locator(`[data-place='${mars}']`).dispatchEvent("click");
   await gm.waitForFunction((m) => document.querySelector(".insys")?.getAttribute("data-voyage")?.endsWith(`>${m}`), mars, { timeout: 60000 });

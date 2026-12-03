@@ -15,6 +15,9 @@
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
+  import TrueGlobe from "./TrueGlobe.svelte";
+  import { onTrue, readTrueWorld, trueSurfaces } from "./true-store.ts";
+  import type { SmallFigure } from "../../../renderer/src/index.ts";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
 
@@ -85,6 +88,26 @@
     else got = v;
   }
 
+  // The globe is the main view's own True picture (world pictures WP4; Alex, 2 Dec: Callisto's card globe "should be
+  // identical" to the main view): the one store's face, drawn by the same renderer (TrueGlobe). A world the main view
+  // has already read shows at once; otherwise its look is read into the store once its ground is in hand, and the
+  // ground-only globe stands in meanwhile. A device with no GPU for True keeps that globe.
+  const trueKey = $derived(`${scene.system}|${address}`);
+  let trueSeen = $state(0);
+  $effect(() => onTrue(trueKey, () => trueSeen++));
+  const trueReady = $derived.by(() => {
+    void trueSeen;
+    const t = trueSurfaces.get(trueKey);
+    return !!t && typeof t !== "string";
+  });
+  let noGpu = $state(false);
+  $effect(() => {
+    if (!got || show !== "globe" || untrack(() => kind === "star")) return;
+    const sys = untrack(() => scene.system);
+    void readTrueWorld(untrack(() => ctx), sys, address, untrack(() => label));
+  });
+  const trueGlobe = $derived(show === "globe" && kind !== "star" && trueReady && !noGpu);
+
   // The world's aurora, read once a world (as the Body screen reads it), worn by the globe in True.
   let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
   // Its system read once a world (untracked): the scene handed in afresh as the clock runs is not a new world.
@@ -139,17 +162,18 @@
 
   // A body below the round size wears its own lump, as the Body screen's globe and the Sizes view draw it (RW16a,
   // kernel figure from its address); a round body stays a sphere. Before this the card drew every body round.
-  let lumpOf = $state<{ address: string; shape: ReturnType<typeof smallBodyShape> | null } | null>(null);
+  let lumpOf = $state<{ address: string; shape: ReturnType<typeof smallBodyShape> | null; figure: SmallFigure | null } | null>(null);
   $effect(() => {
     const a = address;
     const sys = scene.system;
     const sub = untrack(() => scene.subjects.find((x) => x.address === a));
     if (!sub || untrack(() => lumpOf?.address === a)) return;
     void readShape(ctx.session, sys, sub).then((f) => {
-      if (address === a) lumpOf = { address: a, shape: f ? smallBodyShape(f, a) : null };
+      if (address === a) lumpOf = { address: a, shape: f ? smallBodyShape(f, a) : null, figure: f ?? null };
     });
   });
   const lump = $derived(lumpOf && lumpOf.address === address ? lumpOf.shape : null);
+  const lumpFigure = $derived(lumpOf && lumpOf.address === address ? lumpOf.figure : null);
   $effect(() => {
     const shape = lump;
     untrack(() => run)?.update({ shape });
@@ -214,9 +238,28 @@
   }
 </script>
 
-<div class="drawn" data-body-picture={show} data-built={has ? "yes" : "no"}>
+<div class="drawn" data-body-picture={show} data-built={has || trueGlobe ? "yes" : "no"}>
   {#if kind === "star"}
     <StarDisc {ctx} {scene} {address} {label} {size} bare light={show === "x-ray" ? "xray" : "visible"} />
+  {:else if trueGlobe}
+    <!-- The main view's own True picture of it, in its real light and sky (TrueGlobe). -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
+    <div
+      class="globe"
+      role="application"
+      aria-roledescription="globe"
+      tabindex="0"
+      aria-label={`Globe of ${label}. Drag or use the arrow keys to turn it.`}
+      style:width="{size}px"
+      style:height="{size}px"
+      onpointerdown={down}
+      onpointermove={move}
+      onpointerup={() => (drag = null)}
+      onpointercancel={() => (drag = null)}
+      onkeydown={key}
+    >
+      <TrueGlobe {ctx} {scene} {address} {size} {lon} {lat} figure={lumpFigure} onnogpu={() => (noGpu = true)} />
+    </div>
   {:else if failed}
     <p class="note">No surface to draw: {failed}</p>
   {:else if !got}

@@ -262,6 +262,16 @@ export interface ViewSession {
   shipAtWorld(ask: import("./ship-at-world.ts").ShipAtWorldAsk): Promise<{ ok: true; report: import("./ship-at-world.ts").ShipAtWorldReport } | { ok: false; code: string; message: string }>;
   /** TV1: a planned flight-log piece (a voyage leg) solved into the pieces that place the ship at any second, to write with `logFlight`. Writes nothing. */
   solveFlight?(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }>;
+  /** TV15: whether a ship can make some stops from where it is (kernel `can_fly`), with the way out where it cannot. Writes nothing. */
+  canFly?(ask: { ship: unknown; from: string; stops: { to: string; aim?: "hold" | "dock" | "land" | "fly_past" }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; verdict: Json } | { ok: false; code: string; message: string }>;
+  /** TV20: the places of one world for a ship from where it is (kernel `places_for`), each with its verdict. Writes nothing. */
+  placesFor?(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number; dials?: import("./route.ts").FlightDials; window_days?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }>;
+  /** TV10: planned legs solved and written to a construct's log as one flight (kernel `commit_flight`, GM only). */
+  commitFlight?(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }>;
+  /** TV10: cancel, put back or move a flight (kernel `change_flight`, GM only); `dry_run` writes nothing. */
+  changeFlight?(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }>;
+  /** TV10: where a construct is in its flights at a second and what Cancel would do there (kernel `flight_now`). */
+  flightNow?(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }>;
   /** TV3: every ship in a system at a date, each placed from its flight log (record ships, and logs held with `holdFlights`). Writes nothing. */
   shipsAt?(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }>;
   /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
@@ -380,6 +390,10 @@ export interface ViewSession {
   skyGlow(ask: Omit<SkyAsk, "observer"> & { nside?: number; behind?: boolean }): Promise<{ ok: true; glow: Json } | { ok: false; code: string; message: string }>;
   weather(ask: WeatherAsk): Promise<{ ok: true; want: string; world: string; provenance: Json; data: Json } | { ok: false; code: string; message: string }>;
   readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
+  /** XO19: a star's light now and its light curve (kernel `read_light_curve`): whether a heat valve works in it, its
+   * modes with periods from its own density, swing and shape, the star at `at_s`, its light now with every modulator,
+   * and with `from_s`, `to_s` and `samples` that many samples. Read only. */
+  readLightCurve(ask: { stars: Json[]; seed?: string; at_s?: number; from_s?: number; to_s?: number; samples?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }>;
   /** What stops the wind at each body, and its field (read only): `fixture: "solar-system"` or handed `bodies`. */
   readField(ask: { fixture?: string; bodies?: Json[]; system?: string }): Promise<{ ok: true; bodies: Json[] } | { ok: false; code: string; message: string }>;
   /** SB2: one member of a belt, ring or cloud resolved into a definite body (kernel `small_body`): by `member` address,
@@ -1289,6 +1303,11 @@ export class Session implements ViewSession {
   async readActivity(ask: { stars: Json[]; seed?: string; at_s?: number; window?: { from_s: number; to_s: number; min_energy_j?: number }; prominences?: { from_s: number; to_s: number } }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "read_activity", ...ask } as Json);
     return r.type === "activity_read" ? { ok: true, stars: (r as unknown as { stars: Json[] }).stars } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async readLightCurve(ask: { stars: Json[]; seed?: string; at_s?: number; from_s?: number; to_s?: number; samples?: number }): Promise<{ ok: true; stars: Json[] } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "read_light_curve", ...ask } as Json);
+    return r.type === "light_curve_read" ? { ok: true, stars: (r as unknown as { stars: Json[] }).stars } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async smallBody(ask: { system: string; member?: string; cloud?: string; rank?: number; r_au?: number }): Promise<{ ok: true; body: Json | null; notables: Json[] } | { ok: false; code: string; message: string }> {

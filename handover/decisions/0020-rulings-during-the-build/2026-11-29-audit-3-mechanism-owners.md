@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 29 Nov 2026 | One owner thread each, opened one at a time, for the mechanisms content leans on: time between dates (TP3, TP6, TP5, TP8; thread "Make time work between dates"), store packs (SP1 to SP9 with ER3), ship flight with compound budgets (TV1 to TV14 with CM3, CM5, CM6), variable light and events (XO19, BX4, B3, an event listing op). Alex 12:49 UTC on the systems audit, "Agree to all your recs. But let's fold in other missing stuff before continuing" (cmsg_01GfHXPYo5jriztTyorb19BHNAXNcvVZuepsWqTVzS3G4T), question 3. | audit section 7; `status/time-scales.md`, `store-packs.md`, `ship-flight.md`, `compound-ships.md`, `star-census.md` |

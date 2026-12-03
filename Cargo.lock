@@ -491,6 +491,8 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-light",
+ "sse-physics",
+ "sse-reference",
 ]
 
 [[package]]

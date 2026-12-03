@@ -139,11 +139,13 @@ export { navShipOf, partyLander, voyageStart, voyageLogEntries, voyageFuelWrites
 export type { PartyShip, FlightEntryAsk } from "./party.ts";
 export { legsOf, flightOf, flightNow, nextStopLeg, spanFromNow, stageWords, cancelWords, cancelWrites, pieceAt, fuelDue, writtenOf, placeAt } from "./flight.ts";
 export type { Flight, FlightLeg, FlightWritten, FlightEnd, FlightNow, Stage, Risk } from "./flight.ts";
+export { placesInOrder, verdictWord, moveState, legOfCourse, stripGeometry, pathGeometry, courseSpan, leavesWords, hardestWords, riskWord, mayFly } from "./flight-computer.ts";
+export type { PlaceRow, PlacesFound, FlightNowRead } from "./flight-computer.ts";
 export { arrivalOffer, arrivalReveal } from "./arrival.ts";
 export type { ArrivalOffer } from "./arrival.ts";
 export type { CodeReading, CodesRead, MappedWorldRow, SectorMap, SectorFormat, SectorImportAsk, ImportedWorldRow, SectorImported, SectorExported, ProfileRolled, RolledStep } from "./sector.ts";
 export { STOCK_SHIPS, packShips, shipChoices, shipToSend, packDriveWords, navFromScene, safestFirst, shortlist, DIFFICULTY_STEPS, difficultyPips, daysWords, dvWords, doseWords, delayWords, fromNowWords, fuelLeft, routeFrame, trackPath, trackPoint, orbitEllipse, trackIndexAt } from "./route.ts";
-export type { NavShip, ShipChoice, NavBody, NavSystem, Prefer, RouteAsk, RoutePlan, Course, RouteBurn, RouteHazard, WayOut, NavFromScene, RouteFrame } from "./route.ts";
+export type { NavShip, ShipChoice, NavBody, NavSystem, Prefer, RouteAsk, RoutePlan, Course, RouteBurn, RouteHazard, WayOut, NavFromScene, RouteFrame, CourseRow, FlightAim, FlightComputer, FlightDials } from "./route.ts";
 export { verdictWords, chanceWords, worstDangers } from "./ship-at-world.ts";
 export { aerobrakeOption } from "./ship-at-world.ts";
 export type { ShipAtWorldAsk, ShipAtWorldReport, ShipAtWorld, WorldCheck, Danger as ShipDanger, Chance as ShipChance, ShipEffect, Verdict as ShipVerdict, WorldAir } from "./ship-at-world.ts";

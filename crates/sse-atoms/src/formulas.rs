@@ -183,6 +183,10 @@ pub const FILES: &[(&str, &str)] = &[
         "dust",
         include_str!("../../../packs/base-physics/formulas/dust.json"),
     ),
+    (
+        "pulse",
+        include_str!("../../../packs/base-physics/formulas/pulse.json"),
+    ),
 ];
 
 /// Read every formula file once: parsed, unit-checked and its worked

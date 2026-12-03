@@ -68,6 +68,8 @@ export interface Flight {
   /** What the last draw-down left in the tanks, in words ("Tanks now: reaction mass 25.6 t."). */
   drawn?: string;
   ended?: FlightEnd;
+  /** The flight computer's course family this flight flies (TV15), when one was chosen there. */
+  course?: string;
 }
 
 /** The legs of one charted voyage, from its departure second (each leg's days include its wait for a window). */
