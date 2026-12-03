@@ -1,0 +1,1 @@
+{"key": "mills2017", "citation": "Mills and Lenton 2017, Fig. 1a", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-life/src/feedback.rs"], "claims": ["/// Mills and Lenton 2017, Fig. 1a)."], "tier": 3}

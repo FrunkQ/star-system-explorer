@@ -23,7 +23,7 @@ struct Model {
 fn model() -> &'static Result<Model, String> {
     static CELL: OnceLock<Result<Model, String>> = OnceLock::new();
     CELL.get_or_init(|| {
-        let v: serde_json::Value = serde_json::from_str(sse_cosmos::model::BASE_COSMOS_JSON)
+        let v: serde_json::Value = serde_json::from_str(sse_cosmos::model::base_cosmos_json())
             .map_err(|e| format!("base-cosmos: {e}"))?;
         let other = &v["provides"]["other"];
         let eq = Parsed::new(Some(&other["element_sources"]["equation"]))?;

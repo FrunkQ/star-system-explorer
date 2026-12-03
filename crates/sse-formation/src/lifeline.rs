@@ -336,10 +336,10 @@ impl LifeLine {
                 (l, helium_star_radius(mhe), Level::Sketch, mass)
             }
             Phase::BrownDwarf => {
-                // Burrows et al. 2001 (Rev. Mod. Phys. 73, 719) eq. 3: cooling
-                // with age; radius about 0.1 R_sun (sketch).
-                let gyr = (t / 1000.0).max(0.001);
-                let l = 4.0e-5 * m::pow(gyr, -1.3) * m::pow(mass / 0.05, 2.64);
+                // Burrows et al. 2001 (Rev. Mod. Phys. 73, 719) eq. 1: cooling
+                // with age (block `sse.light.giant_cooling`); radius about
+                // 0.1 R_sun (sketch).
+                let l = crate::body::cooling_luminosity(mass, t);
                 (l, 0.1, Level::Sketch, mass)
             }
             Phase::WhiteDwarf => {

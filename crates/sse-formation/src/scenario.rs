@@ -6,11 +6,12 @@ use crate::hurley::Fits;
 use crate::inherit::PatchEnvelope;
 use sse_core::Address;
 
-pub const ENVELOPE_JSON: &str =
-    include_str!("../../../tests/fixtures/formation/solar-neighbourhood.json");
+pub fn envelope_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/formation/solar-neighbourhood.json")
+}
 
 pub fn envelope() -> PatchEnvelope {
-    PatchEnvelope::from_json(ENVELOPE_JSON).expect("fixture envelope is valid")
+    PatchEnvelope::from_json(envelope_json()).expect("fixture envelope is valid")
 }
 
 pub fn system(n: u64) -> Address {
@@ -119,6 +120,7 @@ pub fn world(n: u64, mass: f64, a_au: f64, wet: f64, gas: f64) -> crate::early::
         formed_myr: 50.0,
         by_group: by,
         gas,
+        giant_share: 0.0,
     }
 }
 

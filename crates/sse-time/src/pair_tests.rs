@@ -761,3 +761,49 @@ fn a_fed_neutron_star_is_recycled_to_milliseconds() {
     assert!(ev.numbers.contains_key("spin_period_s"));
     assert!(ev.why.contains("spins it up"), "{}", ev.why);
 }
+
+/// BX-reach: a brown dwarf feeding a neutron star after the period bounce
+/// gives from its whole (degenerate) mass, so the feed runs to the end of
+/// the line instead of creeping at 1e-8 solar masses a step until the step
+/// limit stops it (it stopped at 11961 Myr before).
+#[test]
+fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
+    let n = Node::Pair {
+        a: Box::new(Node::Star {
+            address: "u:t/sys:7/star:0".into(),
+            mass_msun: 12.0,
+        }),
+        b: Box::new(Node::Star {
+            address: "u:t/sys:7/star:1".into(),
+            mass_msun: 1.2,
+        }),
+        separation_au: 3.0,
+        eccentricity: 0.0,
+    };
+    let l = age_node(
+        &n,
+        sse_formation::hurley::Z_SUN,
+        13_700.0,
+        &[],
+        &star_set(),
+        &BinaryRules::default(),
+        &PairSettings::default(),
+        &sse_core::draw::Seed::from_text("sse4"),
+    )
+    .unwrap();
+    assert!(
+        !l.why.iter().any(|w| w.contains("steps were needed")),
+        "{:?}",
+        l.why
+    );
+    let last = l.rows.last().unwrap();
+    assert_eq!(last.age_myr, 13_700.0);
+    let donor = last.b.as_ref().unwrap();
+    assert_eq!(donor.phase, "brown dwarf");
+    // Still giving, slowly, as gravitational waves shrink the orbit.
+    assert!(
+        donor.mass_msun < 0.032 && donor.mass_msun > 0.001,
+        "{}",
+        donor.mass_msun
+    );
+}

@@ -11,9 +11,15 @@ use sse_core::cbor::Value;
 use sse_core::Address;
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const WORLD_JSON: &str = include_str!("../../../tests/fixtures/observe/tarn-world.json");
-pub const BEFORE_JSON: &str = include_str!("../../../tests/fixtures/observe/tarn-before.json");
-pub const AFTER_JSON: &str = include_str!("../../../tests/fixtures/observe/tarn-after.json");
+pub fn world_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/observe/tarn-world.json")
+}
+pub fn before_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/observe/tarn-before.json")
+}
+pub fn after_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/observe/tarn-after.json")
+}
 
 #[derive(serde::Deserialize)]
 pub struct World {
@@ -29,9 +35,9 @@ pub struct World {
 /// One of the three embedded fixtures, by file name.
 pub fn read<T: serde::de::DeserializeOwned>(name: &str) -> T {
     let text = match name {
-        "tarn-world.json" => WORLD_JSON,
-        "tarn-before.json" => BEFORE_JSON,
-        "tarn-after.json" => AFTER_JSON,
+        "tarn-world.json" => world_json(),
+        "tarn-before.json" => before_json(),
+        "tarn-after.json" => after_json(),
         other => panic!("no fixture {other}"),
     };
     serde_json::from_str(text).expect("fixture is valid")

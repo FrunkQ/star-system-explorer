@@ -11,6 +11,7 @@
   import { loadPref, savePref } from "./prefs.ts";
   import { deviceReadout, measureAgain, quality, setQuality } from "../../renderer/src/runtime.ts";
   import { QUALITY_WORDS, type ProbeResult, type QualityChoice } from "../../renderer/src/probe.ts";
+  import { groundDepthNow } from "../../views/body/src/finer-tiles.ts";
 
   let { kernel = "", edge, from, onclose }: { kernel?: string; edge?: { tier: string; unitsPerSecond: number }; from?: () => Element | null; onclose: () => void } = $props();
 
@@ -33,6 +34,12 @@
   const speedWords = (r: ProbeResult | null) =>
     r ? `Graphics measured on ${r.backend === "webgpu" ? "WebGPU" : "WebGL2"}: fill ${sayNumber(r.factors.fill, 3, { decimals: 1 })}×, march ${sayNumber(r.factors.march, 3, { decimals: 1 })}×, geometry ${sayNumber(r.factors.geometry, 3, { decimals: 1 })}× the reference's time${r.steady ? "" : " (unsteady: the device paused)"}.` : "Graphics speed not measured yet: it is measured with the first view drawn on the GPU.";
   $effect(() => void deviceReadout().then((d) => (speed = d.probe)).catch(() => undefined));
+  // PQ0: how fine the worlds' ground is read on this device, and why (Quality, or this device's measured reads).
+  let groundWhy = $state(groundDepthNow().why);
+  $effect(() => {
+    const t = setInterval(() => (groundWhy = groundDepthNow().why), 1000);
+    return () => clearInterval(t);
+  });
   function pickQuality(v: QualityChoice) {
     q = v;
     setQuality(v);
@@ -173,6 +180,7 @@
       <span>{measuring ? "Measuring the graphics (about half a second)…" : speedWords(speed)}</span>
       <button type="button" class="quiet" onclick={again} disabled={measuring} data-perf-measure>Measure again</button>
     </p>
+    <p class="m" data-perf-ground>{groundWhy}</p>
     <div class="acts">
       <label class="lab"><span>This device</span><input type="text" bind:value={label} placeholder="e.g. my phone" maxlength="60" /></label>
       <button type="button" onclick={copy} data-perf-copy>Copy report</button>

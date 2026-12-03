@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-const PACK: &str = include_str!("../../../packs/base-small-bodies/pack.json");
+fn pack() -> &'static str {
+    sse_builtin::text("packs/base-small-bodies/pack.json")
+}
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct MakeupSettings {
@@ -77,8 +79,9 @@ pub struct PairSettings {
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct FigureSettings {
-    pub round_km_rock: f64,
-    pub round_km_icy: f64,
+    /// The largest departure from the fluid figure (1 - c/a) a body called
+    /// round keeps.
+    pub round_departure: f64,
     pub elongation_b_over_a: [f64; 2],
     pub flattening_c_over_b: [f64; 2],
     pub top_shape_share_of_barrier: f64,
@@ -98,6 +101,10 @@ pub struct StrengthSettings {
     pub ice_tensile_pa: f64,
     pub rock_compressive_pa: f64,
     pub ice_compressive_pa: f64,
+    /// What rock and ice hold against their own weight over geological time
+    /// (the sheet's `yield_strength`): sets the round size.
+    pub rock_yield_pa: f64,
+    pub ice_yield_pa: f64,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -332,6 +339,8 @@ impl Settings {
             ice_tensile_pa: held("formation-water", "tensile_strength")?,
             rock_compressive_pa: held("formation-rock", "compressive_strength")?,
             ice_compressive_pa: held("formation-water", "compressive_strength")?,
+            rock_yield_pa: held("formation-rock", "yield_strength")?,
+            ice_yield_pa: held("formation-water", "yield_strength")?,
         };
         let c = &mut out.comet;
         let k = |id: &str| {
@@ -375,6 +384,6 @@ impl Settings {
 impl Default for Settings {
     /// The base pack's numbers.
     fn default() -> Self {
-        Settings::from_pack_json(PACK).expect("base-small-bodies pack parses")
+        Settings::from_pack_json(pack()).expect("base-small-bodies pack parses")
     }
 }

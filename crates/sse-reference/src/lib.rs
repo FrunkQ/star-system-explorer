@@ -271,9 +271,14 @@ impl Reference {
     }
 
     /// The shipped master data sheet (packs/base-reference) on its own.
+    /// The built-in sheet, parsed once and kept (a constant pack, so the copy is exact).
     pub fn base() -> Self {
-        let m = sse_pack::PackManifest::from_json(BASE_PACK).expect("base-reference parses");
-        Self::from_packs(&[m]).expect("base-reference loads clean")
+        static S: std::sync::OnceLock<Reference> = std::sync::OnceLock::new();
+        S.get_or_init(|| {
+            let m = sse_pack::PackManifest::from_json(base_pack()).expect("base-reference parses");
+            Self::from_packs(&[m]).expect("base-reference loads clean")
+        })
+        .clone()
     }
 
     /// A gas's molar mass, kg/mol: a substance from its formula, a mixture
@@ -1057,7 +1062,9 @@ impl Reference {
 }
 
 /// The shipped sheet, as JSON.
-pub const BASE_PACK: &str = include_str!("../../../packs/base-reference/pack.json");
+pub fn base_pack() -> &'static str {
+    sse_builtin::text("packs/base-reference/pack.json")
+}
 
 /// Pressure in Pa from a vapour-pressure fit at `t` K.
 pub fn vapour_pressure_pa(fit: &J, t: f64) -> Option<f64> {

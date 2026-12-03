@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { constant, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { cycleActivity, drawCorona, narrateCorona, churningGranules, coronaScaleHeight, CORONA_K, cycleOf, drawStar, flaresAt, flareWhiteLight, limbLumps, narrateLumps, patchContrast, patchRadiusDeg, readLiveStar, GRANULE_DT, granulesShow, narrateGranules, narrateStar, SPOT_DELTA_K, spotsOf, regionShare, STAR_REFERENCES, type Convection, type LiveStar, type StarDraw, type StarReader } from "../../../renderer/src/index.ts";
+  import { cycleActivity, drawCorona, narrateCorona, churningGranules, coronaScaleHeight, CORONA_K, cycleOf, drawStar, flaresAt, flareWhiteLight, limbLumps, narrateLumps, patchContrast, patchRadiusDeg, readLiveStar, GRANULE_DT, granulesShow, narrateGranules, narrateStar, SPOT_DELTA_K, spotsOf, regionShare, STAR_REFERENCES, beatPoints, pulseLine, type Convection, type LiveStar, type StarDraw, type StarReader } from "../../../renderer/src/index.ts";
 
   // `bare` draws the disc alone, in the `light` given (the body card's picture); the Body screen adds the facts and switch.
   let { ctx, scene, address, label, size, bare = false, light = "visible" }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; size: number; bare?: boolean; light?: StarDraw["light"] } = $props();
@@ -21,16 +21,25 @@
   let canvas = $state<HTMLCanvasElement | undefined>();
 
   // The star as the kernel has it (live-star.ts, shared with the system view's True star).
+  // Read again only when the star or its system changes, by value: the scene object is remade on every clock tick
+  // and edit, and clearing the star on each one flashed the picture and the card under it between two sizes
+  // (recording of 2 Dec 2026). A re-read of the same star keeps the last picture until the new one is in.
+  const sysKey = $derived(scene.system);
+  let shownKey = "";
   $effect(() => {
     const a = address;
-    const sys = scene.system;
-    got = null;
-    failed = null;
+    const sys = sysKey;
+    const k = `${sys}|${a}`;
+    if (k !== shownKey) {
+      got = null;
+      failed = null;
+    }
     let live = true;
     void readLiveStar(ctx.session as unknown as StarReader, sys, a).then((r) => {
       if (!live) return;
-      if (typeof r === "string") failed = r;
-      else got = r;
+      shownKey = k;
+      if (typeof r === "string") (failed = r), (got = null);
+      else (got = r), (failed = null);
     });
     return () => {
       live = false;
@@ -95,10 +104,9 @@
 </script>
 
 <div class="star" data-star={bare ? undefined : ""} data-star-picture={bare ? "" : undefined}>
-  {#if failed}
-    <p class="note">{failed}</p>
-  {:else if !got}
-    <p class="note">Reading {label}'s activity from the kernel…</p>
+  {#if failed || !got}
+    <!-- The picture's own size is kept while it is read, so the card below does not jump when it arrives. -->
+    <p class="note" class:held={bare} style={bare ? `width:${size}px;height:${size}px` : undefined}>{failed ?? `Reading ${label}'s activity from the kernel…`}</p>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable star: arrow keys) -->
     <div class="disc" tabindex="0" role="img" aria-label={narrateStar(label, got.teff, spots.length, coverage, String(got.activity.regime), band)} onkeydown={key} data-band={band} data-spots={spots.length} data-granules={granules ? granules.n : 0}>
@@ -118,6 +126,15 @@
       <dd>{Math.round(got.teff).toLocaleString("en-GB")} K, darker towards the limb (grey atmosphere)</dd>
       <dt>Granules</dt>
       <dd data-granule-words>{narrateGranules(conv, discPx)}{granules && narrateLumps(lumps, discPx) ? ` ${narrateLumps(lumps, discPx)}` : ""}</dd>
+      {#if got.pulse?.modes.length}
+        {@const beat = beatPoints(got.pulse.modes[0]!, 120, 36)}
+        <dt>Pulsating</dt>
+        <dd data-pulse>
+          {pulseLine(got.pulse)}{got.pulse.label ? ` (${got.pulse.label})` : ""}
+          <svg class="beat" viewBox="0 0 120 36" width="120" height="36" role="img" aria-label="One beat: its light (solid) and its size (dashed), out of step by a quarter beat"><polyline class="light" points={beat.light} /><polyline class="size" points={beat.radius} /></svg>
+          <small>{got.pulse.why.join(" ")} Solid: light; dashed: size.</small>
+        </dd>
+      {/if}
       <dt>Activity</dt>
       <dd data-regime>{got.activity.regime}{spin_days ? `, turning every ${spin_days.toFixed(1)} days (${got.activity.rotation_from})` : ""}</dd>
       <dt>Spots</dt>
@@ -157,6 +174,19 @@
   .disc:focus-visible {
     outline: 2px solid var(--sse-accent);
     outline-offset: 4px;
+  }
+  .beat {
+    display: block;
+    margin: 4px 0 2px;
+  }
+  .beat polyline {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 1.2;
+  }
+  .beat .size {
+    stroke: var(--sse-ink-muted);
+    stroke-dasharray: 3 2;
   }
   .facts {
     display: grid;
@@ -199,5 +229,13 @@
   .note {
     font-size: 13px;
     color: var(--sse-ink-muted);
+  }
+  .note.held {
+    max-width: 100%;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
   }
 </style>

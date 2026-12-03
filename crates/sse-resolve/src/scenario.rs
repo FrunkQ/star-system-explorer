@@ -7,10 +7,12 @@ use crate::{children, resolve_recorded, ChildRef, Envelope};
 use sse_chronicle::{Chronicle, Publisher, UniverseTime};
 use sse_core::{ContentHash, Seed};
 
-pub const PATCH_JSON: &str = include_str!("../../../tests/fixtures/resolve/patch.json");
+pub fn patch_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/resolve/patch.json")
+}
 
 pub fn patch() -> Envelope {
-    serde_json::from_str(PATCH_JSON).expect("fixture patch is valid")
+    serde_json::from_str(patch_json()).expect("fixture patch is valid")
 }
 
 fn refs(seed: &Seed, env: &Envelope) -> Vec<ChildRef> {

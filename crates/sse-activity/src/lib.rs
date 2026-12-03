@@ -24,6 +24,9 @@ use sse_flow::Reference;
 use sse_light::{LightDescription, Part};
 
 pub mod prominence;
+pub mod pulse;
+#[cfg(test)]
+mod pulse_tests;
 pub mod regions;
 #[cfg(test)]
 mod tests;

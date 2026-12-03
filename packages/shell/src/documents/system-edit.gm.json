@@ -1,0 +1,33 @@
+{
+  "schema": "sse.screen/1",
+  "id": "sse.workspace.gm.system-edit",
+  "label": "Edit the system",
+  "audience": "gm",
+  "layout": "chart-room",
+  "theme": "chart-room",
+  "symbology": "sse.symbology.diagrammatic",
+  "vocab": "physics",
+  "items": [
+    {
+      "view": "sse.view.system-edit",
+      "area": "chart"
+    },
+    {
+      "view": "sse.view.time-ruler",
+      "area": "ruler"
+    }
+  ],
+  "rail": [
+    {
+      "scale": "system",
+      "group": "look",
+      "label": "Edit the system",
+      "order": 1.5,
+      "hint": "The system on end, star at the top: change the star, add worlds and constructs, see where the lines fall",
+      "desks": [
+        "explore",
+        "build"
+      ]
+    }
+  ]
+}

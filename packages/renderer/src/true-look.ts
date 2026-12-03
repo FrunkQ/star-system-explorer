@@ -8,6 +8,8 @@ import { starRgb } from "./sky.ts";
 import { fastFace, lookupFast, prepare, type Prepared } from "./surface.ts";
 import { composeFaces, type Composite, type PatchPicture } from "./texture-ladder.ts";
 
+import type { CloudDecks } from "./cloud-cover.ts";
+
 export interface TrueTexture {
   width: number;
   height: number;
@@ -25,6 +27,11 @@ export interface TrueTexture {
    * laying the layer on, so the ground under an orange haze is lit orange: C + (1 - α) F G = C + T G.
    */
   filter?: Uint8Array;
+  /**
+   * PQ-CL1, a clouds layer only: the cloud decks for the GPU to draw as cover (cloud-cover.ts): cloud over the share of
+   * each cell the kernel gives, clear sky over the rest. With it the layer's own pixels hold the haze alone.
+   */
+  decks?: CloudDecks;
 }
 
 /**

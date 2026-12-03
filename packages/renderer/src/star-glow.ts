@@ -20,8 +20,30 @@ export const GLOW_REFERENCES = [
 
 /** The eye the glare is drawn for: age 25 (the equation's young eye) and pigmentation 0.5 (brown eyes; 0 very dark, 1 blue). */
 export const GLARE_EYE = { age_y: 25, pigment: 0.5 };
-/** The glare is drawn out to this angle from the star's centre, degrees; beyond it the falling part is under a hundredth of white. */
-export const GLOW_REACH_DEG = 20;
+/**
+ * The glare is drawn out to this angle from the star's centre, degrees. 10 since Alex's look on 2 Dec ("the star glow
+ * is a little OTT"; it was 20, where the equation's skirt falls under a hundredth of white): the faint outer skirt
+ * washed the star's own neighbourhood, and the picture fades it to nothing from 40% of the reach either way.
+ */
+export const GLOW_REACH_DEG = 10;
+/**
+ * The share of the equation's glare the halo draws: a tenth (Alex, 2 Dec: "a little OTT", then "it washed everything out ... cut it a lot... a hint of a glow on the star is enough"). The equation is for an eye
+ * looking at the Sun under a white surface's exposure; True's exposure is not yet metered on the view (VP4), so the
+ * full glare drowned what stands round the star. Presentation only: no figure is read from the halo.
+ */
+export const HALO_STRENGTH = 1 / 10;
+/**
+ * A flare seen from afar: the halo brightens by this many times the flare's share of the star's light (the kernel's own
+ * flares, star-events.ts `flareBoost`), up to `FLARE_GLOW_MAX` times over. A flare's white light is real but tiny (a
+ * large solar flare adds under a thousandth of the Sun's light), so the pulse is lifted to be seen; when it comes, how
+ * often and how strong against other flares are the kernel's. Presentation only (fudge row "The star's halo").
+ */
+export const FLARE_GLOW_GAIN = 2000;
+export const FLARE_GLOW_MAX = 3;
+/** The halo's light under a flare `boost` (the star's light now over its quiet light). */
+export function flareGlow(boost: number): number {
+  return 1 + Math.min(FLARE_GLOW_MAX, Math.max(0, boost - 1) * FLARE_GLOW_GAIN);
+}
 /** Smallest angle the equation holds for, degrees (CIE: 0.1 to 100). */
 const THETA_MIN_DEG = 0.1;
 

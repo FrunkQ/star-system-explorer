@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| PL-ionised-share | `packs/base-physics/formulas/plasma.json` `sse.plasma.ionised_share` | The share of a moon's gas that becomes plasma is read against the pickup energy, linear in log energy between two anchors (Enceladus 60 eV, 0.27; Io 370 eV, 0.42) and held flat outside them | The papers solve it with an iterated chemistry model; two anchors from Bagenal and Delamere 2011 are all that is measured | A one-step chemistry balance: electron temperature from pickup heating against cooling by the neutrals, ionisation against charge exchange | Open |

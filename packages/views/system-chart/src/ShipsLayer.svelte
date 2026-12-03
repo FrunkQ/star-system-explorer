@@ -84,7 +84,7 @@
       return p ? [{ ...g, x: p[0], y: p[1] }] : [];
     }),
   );
-  const markWords: Record<string, string> = { burn: "Burn", flyby: "Flyby", turnover: "Turnover", stop: "Stop", launch: "Launch", landing: "Landing", entry: "Entry", split: "Split", join: "Joined" };
+  const markWords: Record<string, string> = { burn: "Burn", capture: "Capture", flyby: "Flyby", turnover: "Turnover", stop: "Stop", launch: "Launch", landing: "Landing", entry: "Entry", split: "Split", join: "Joined" };
 </script>
 
 <g class="ships" data-ships={placed.length} data-gathered={gathered.reduce((n, g) => n + g.count, 0)} data-tracks={drawn.length}>

@@ -11,7 +11,7 @@
 // - `sampleFaces` and `reliefNormal` are the processor twin of the GPU bake (texture-ladder-gpu.ts): bilinear inside
 //   a face, and the surface normal tilted by the real slope between neighbouring texels (Horn 1981's idea, on the
 //   sphere), so craters and ranges catch the light near the terminator where the sun grazes them.
-import { groundStains, stainTexel, type StainHue } from "./stain-look.ts";
+import { dustOf, groundStains, stainTexel, type StainHue } from "./stain-look.ts";
 import { cubeDirection, edgeNoise, ROUGHNESS, say, SURFACE_COVERS as COVERS, sampleColour, type SurfaceTile, type Tier } from "../../ui-contract/src/index.ts";
 
 /** The kernel's samples along a tile's edge (atlas settings `tile_samples`: 256 on the sample Sol; read `tile.samples` where a tile is at hand). */
@@ -132,7 +132,7 @@ export interface Composite {
  * COMPOSE_MAX texels); coarser tiles are laid first and finer ones over them, so a part of the face read only at
  * level 0 still shows, at its own coarseness. A face with no tile is null (drawn plain, as today).
  */
-export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = []): Composite {
+export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly StainHue[] = [], reuse?: { faces: readonly (FacePicture | null)[]; touched: ReadonlySet<number> }): Composite {
   const ground = groundStains(stains);
   const byFace: SurfaceTile[][] = [[], [], [], [], [], []];
   for (const t of tiles) if (t && t.key.face >= 0 && t.key.face < 6) byFace[t.key.face]!.push(t);
@@ -145,6 +145,13 @@ export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly Sta
     const s = list[0]!.samples;
     let level = 0;
     for (const t of list) if (t.samples * (1 << t.key.level) <= COMPOSE_MAX) level = Math.max(level, t.key.level);
+    // PQ0: a face no new tile touched keeps its picture (laying 1024 by 1024 texels a face again for every batch of
+    // finer tiles held the page for a large part of a second); its tiles still sign the composite.
+    const kept = reuse && !reuse.touched.has(face) ? reuse.faces[face] : null;
+    if (kept && kept.level === level) {
+      for (const t of list) if (t.key.level <= level) sig.push(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}:${t.hash}`);
+      return kept;
+    }
     const n = s * (1 << level);
     const rgb = new Uint8Array(n * n * 3).fill(128);
     const height_m = new Float32Array(n * n);
@@ -169,7 +176,7 @@ export function composeFaces(tiles: readonly SurfaceTile[], stains: readonly Sta
         let c: readonly [number, number, number] = sampleColour(t, k, 1);
         if (ground.length && t.cover[k] === 0) {
           const one = new Uint8Array(c);
-          stainTexel(one, 0, ground);
+          stainTexel(one, 0, ground, dustOf(t, k));
           c = [one[0]!, one[1]!, one[2]!];
         }
         tc[k * 3] = c[0];
@@ -257,7 +264,8 @@ export function withFiner<T extends { faces?: Composite }>(tex: T, fine: readonl
   const have = new Set(tex.faces.tiles.map(k));
   const more = fine.filter((t) => !have.has(k(t)));
   if (!more.length) return tex;
-  return { ...tex, faces: composeFaces([...tex.faces.tiles, ...more], tex.faces.stains) };
+  const touched = new Set(more.map((t) => t.key.face));
+  return { ...tex, faces: composeFaces([...tex.faces.tiles, ...more], tex.faces.stains, { faces: tex.faces.faces, touched }) };
 }
 
 /** Bilinear inside a face picture at cube coordinates (u, v), clamped to the face (no bleeding across an edge). */
@@ -285,6 +293,36 @@ export function sampleFaces(c: Composite, d: readonly number[]): { rgb: V3; heig
     rgb: [bilinear(f, u, v, (o) => f.rgb[o * 3]!), bilinear(f, u, v, (o) => f.rgb[o * 3 + 1]!), bilinear(f, u, v, (o) => f.rgb[o * 3 + 2]!)],
     height_m: bilinear(f, u, v, (o) => f.height_m[o]!),
   };
+}
+
+/**
+ * The composed surface laid flat, equirectangular, in True's texture order (true-look.ts `equirect`: row 0 at the south
+ * pole, longitude 0 at the left edge): the very ground the GPU wears, finer tiles and all, for a flat map. Where no
+ * tile was read it stays mid grey, shown, not invented.
+ */
+export function facesEquirect(c: Composite, width: number, height: number): { width: number; height: number; data: Uint8Array; mean: [number, number, number] } {
+  const data = new Uint8Array(width * height * 4);
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (let j = 0; j < height; j++) {
+    const theta = Math.PI * (1 - (j + 0.5) / height);
+    const sn = Math.sin(theta);
+    const z = Math.cos(theta);
+    for (let i = 0; i < width; i++) {
+      const u = (i + 0.5) / width;
+      const at = sampleFaces(c, [-Math.cos(2 * Math.PI * u) * sn, -Math.sin(2 * Math.PI * u) * sn, z]);
+      const o = (j * width + i) * 4;
+      const [c0, c1, c2] = at ? at.rgb.map((v) => Math.max(0, Math.min(255, Math.round(v)))) : [128, 128, 128];
+      data[o] = c0!;
+      data[o + 1] = c1!;
+      data[o + 2] = c2!;
+      data[o + 3] = 255;
+      if (at) (r += c0!, g += c1!, b += c2!, n++);
+    }
+  }
+  return { width, height, data, mean: n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : [128, 128, 128] };
 }
 
 /**

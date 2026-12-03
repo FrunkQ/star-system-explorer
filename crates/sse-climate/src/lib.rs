@@ -43,13 +43,16 @@ pub const CLIMATE_VERSION: &str = "climate-v1";
 
 /// The base climate pack (`packs/base-climate`).
 pub fn base_pack() -> sse_pack::PackManifest {
-    sse_pack::PackManifest::from_json(include_str!("../../../packs/base-climate/pack.json"))
+    sse_pack::PackManifest::from_json(sse_builtin::text("packs/base-climate/pack.json"))
         .expect("base-climate pack")
 }
 
 /// Settings from the base climate pack.
+/// Parsed once and kept (as sse-surface's `scenario::settings`): the pack is a constant, so the copy is exact.
 pub fn base_settings() -> ClimateSettings {
-    ClimateSettings::from_packs(&[base_pack()]).expect("climate settings")
+    static S: std::sync::OnceLock<ClimateSettings> = std::sync::OnceLock::new();
+    S.get_or_init(|| ClimateSettings::from_packs(&[base_pack()]).expect("climate settings"))
+        .clone()
 }
 
 #[cfg(test)]

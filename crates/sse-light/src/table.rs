@@ -315,7 +315,9 @@ pub struct LightTable {
     pub references: Vec<Reference>,
 }
 
-pub const BASE_PACK: &str = include_str!("../../../packs/base-light/pack.json");
+pub fn base_light_json() -> &'static str {
+    sse_builtin::text("packs/base-light/pack.json")
+}
 
 /// A gas's molar mass, refractivity and King factor from its sheet row,
 /// where the pack left them out.
@@ -447,7 +449,7 @@ pub fn bands_from_sheet(sheet: &sse_reference::Reference) -> Result<Vec<Band>, S
 impl LightTable {
     /// The base pack's table.
     pub fn base() -> Self {
-        let p = PackManifest::from_json(BASE_PACK).expect("base-light pack parses");
+        let p = PackManifest::from_json(base_light_json()).expect("base-light pack parses");
         Self::from_pack(&p).expect("base-light pack has a light table")
     }
 

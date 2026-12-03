@@ -6,7 +6,7 @@ use sse_pack::PackManifest;
 use sse_surface::atlas::TileKey;
 
 pub fn base_weather_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-weather/pack.json"))
+    PackManifest::from_json(sse_builtin::text("packs/base-weather/pack.json"))
         .expect("base-weather pack")
 }
 
@@ -30,9 +30,8 @@ struct Fixtures {
 }
 
 pub fn fixtures() -> Vec<Fixture> {
-    let f: Fixtures =
-        serde_json::from_str(include_str!("../../../tests/fixtures/weather/worlds.json"))
-            .expect("weather fixtures");
+    let f: Fixtures = serde_json::from_str(sse_builtin::text("tests/fixtures/weather/worlds.json"))
+        .expect("weather fixtures");
     f.worlds
 }
 

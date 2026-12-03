@@ -24,8 +24,8 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
+  import { clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -564,41 +564,52 @@
     }
     return b?.kind === "star" ? v : null;
   }
-  // The stars over the site at night (True): the kernel's sky from this system, turned onto the site's sky round the
-  // same pole as the sun (night-sky.ts), read once per system. The eye adapts to the light about it, so they show
-  // when the sky is dark.
-  const STAR_LIMIT = 6.5;
+  // The stars over the site at night (True): the one sky store's stars (Y5b, shared with every view), turned onto the
+  // site's sky round the same pole as the sun (night-sky.ts). The eye adapts to the light about it, so they show when
+  // the sky is dark; and as each step of the sky arrives its stars fade up by the same eye rule as everywhere
+  // (settle.ts `eyeAdapts`). A system with no place in the galaxy gets the Sun's sky, laid square on its frame (its
+  // turn against the galaxy is not on record: fudge register, "Stars over the site at night").
   const SQUARE: SiteSkyFrame = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
-  let skyRead = $state<{ system: string; stars: SiteSkyStar[]; frame: SiteSkyFrame } | null>(null);
+  let keptSky = $state.raw<KeptSky | null>(null);
+  let skyOpened = 0;
+  let skyNow = $state(0);
   $effect(() => {
     const sys = scene?.system;
-    if (!sys || !ctx || look !== "true" || skyRead?.system === sys) return;
-    untrack(() =>
-      void (async () => {
-        // From this system's own place when the kernel knows it; otherwise the Sun's sky, laid square on the system's
-        // frame (its turn against the galaxy is not on record: fudge register, "Stars over the site at night").
-        const ask = { limit_mag: STAR_LIMIT, band: "V", bands: ["B", "V"] };
-        let r = await ctx!.session.skyFromHere({ ...ask, observer: sys });
-        if (!r.ok) r = await ctx!.session.skyFromHere(ask);
-        const sky = r.ok ? (r.sky as { frame?: unknown; stars?: { dir: number[]; luminosity_lsun: number; distance_pc: number; teff_k?: number; components?: { teff_k: number }[] }[] }) : null;
-        if (!sky?.stars) return;
-        const frame = sky.frame && typeof sky.frame === "object" && Array.isArray((sky.frame as SiteSkyFrame).to_galactic) ? (sky.frame as SiteSkyFrame) : SQUARE;
-        skyRead = { system: sys, frame, stars: sky.stars.map((x) => ({ dir: [x.dir[0]!, x.dir[1]!, x.dir[2]!], luminosity_lsun: x.luminosity_lsun, distance_pc: x.distance_pc, teff_k: x.teff_k ?? x.components?.[0]?.teff_k ?? 5800 })) };
-      })(),
-    );
+    // The sky waits behind the ground: nothing is asked of the kernel for it until the near ground is read, so a first
+    // visit's sky reads never hold up the landing (a place already kept shows at once).
+    const grounded = !!near;
+    if (!sys || !ctx || look !== "true") return;
+    return untrack(() => {
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      if (!grounded) return void (keptSky = skyStore.peek(ctx!.session, sys) ?? keptSky);
+      return skyStore.read(ctx!.session, sys, (k) => void (scene?.system === sys && (keptSky = k)));
+    });
   });
+  $effect(() => {
+    const k = keptSky;
+    if (!k || typeof requestAnimationFrame !== "function") return;
+    let raf = 0;
+    const tick = (t: number) => {
+      skyNow = t;
+      if (!adaptingWeights(k, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  });
+  const skyRead = $derived(keptSky ? { system: keptSky.observer ?? "", frame: (keptSky.frame ?? SQUARE) as SiteSkyFrame, stars: seenLights(keptSky) as SiteSkyStar[] } : null);
   const siteStars = $derived.by(() => {
-    if (!skyRead || !world || !site || !world.host_lsun || !world.orbit_m) return null;
+    if (!skyRead || !keptSky || !world || !site || !world.host_lsun || !world.orbit_m) return null;
     const orb = world.orbiter ? scene!.subjects.find((x) => x.address === world!.orbiter) : undefined;
     const list = starsOverSite({ stars: skyRead.stars, frame: skyRead.frame, tilt_deg: world.tilt_deg, orbit_phase_deg: orb?.orbit?.phase_deg ?? 0, sun_hour_deg: sunHour, lat_deg: site.lat, retrograde: (world.spin_s ?? 0) < 0, host_lsun: world.host_lsun, orbit_m: world.orbit_m });
+    const fade = adaptingWeights(keptSky, skyNow, skyOpened);
     const dirs = new Float32Array(list.length * 3);
     const light = new Float32Array(list.length * 3);
     list.forEach((x, i) => {
-      const c = linear(thermalColour(x.teff_k));
+      const w = fade.weight ? fade.weight[i]! : 1;
       dirs.set(x.dir, i * 3);
-      light.set([c[0] * x.share, c[1] * x.share, c[2] * x.share], i * 3);
+      light.set([x.light[0] * w, x.light[1] * w, x.light[2] * w], i * 3);
     });
-    return { key: `${skyRead.system}|${site.lat}|${site.lon}|${sunHour}|${sunDecl}`, dirs, light };
+    return { key: `${skyRead.system}|${list.length}|${site.lat}|${site.lon}|${sunHour}|${sunDecl}|${fade.version}`, dirs, light };
   });
   // The exposure last drawn at, for the page's marks (tests read the eye opening up at night).
   let seenExposure = $state(6);

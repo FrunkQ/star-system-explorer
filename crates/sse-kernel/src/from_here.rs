@@ -230,7 +230,7 @@ pub(crate) fn read(
     let top_deck = laid.iter().map(|d| d.top_bar).fold(f64::INFINITY, f64::min);
     let trop = prof.top_bar();
     for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
-        let material = book.haze(sheet, &a.kind, a.colour, a.particle_radius_um, &mut said)?;
+        let (material, tau) = book.haze(sheet, a, &mut said)?;
         // The chromophore sits just over the top deck (Sromovsky et al.
         // 2017); other hazes are spread through the air over the tropopause.
         let (top_bar, base_bar) = if a.kind == "chromophore" && top_deck.is_finite() {
@@ -241,7 +241,7 @@ pub(crate) fn read(
         laid.push(Laid {
             top_bar,
             base_bar,
-            tau: a.optical_depth,
+            tau,
             cover: 1.0,
             material,
         });

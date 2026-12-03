@@ -360,6 +360,7 @@ fn grow(
     area_mkm2: f64,
     base_hi: u64,
     id_prefix: &str,
+    fossil: bool,
     out: &mut Vec<Landform>,
 ) {
     let rs = &s.regime_features;
@@ -369,6 +370,11 @@ fn grow(
     let q0 = clock.heat_at(clock.t_from);
     let rules = rs.landforms.get(regime).cloned().unwrap_or_default();
     for (ri, rule) in rules.iter().enumerate() {
+        // A landform whose cover follows today's state (chaos over warm ice
+        // now) is not left behind by a regime that has ended (HF4c.2).
+        if fossil && rule.driver == "heat-now" {
+            continue;
+        }
         let base = base_hi | ((ri as u64 + 1) << 40);
         // How much of the landform the world holds now.
         let activity = match rule.driver.as_str() {
@@ -560,6 +566,7 @@ pub fn regime_surface(
         area_mkm2,
         0,
         "",
+        false,
         &mut out.landforms,
     );
     // Fossil landforms: what earlier regimes built (Ganymede's grooved
@@ -600,6 +607,7 @@ pub fn regime_surface(
             area_mkm2,
             (pi as u64 + 1) << 52,
             &tag,
+            true,
             &mut fossils,
         );
         for (j, mut l) in fossils.into_iter().enumerate() {
@@ -770,6 +778,28 @@ fn cloud_deck(
 impl CloudDeck {
     /// Albedo and cloud-top height (m, zones high, belts low) at a direction.
     pub fn at(&self, v: [f64; 3], radius_km: f64) -> (f64, f64) {
+        self.at_with(v, radius_km, &self.storm_reach(radius_km))
+    }
+
+    /// KR5: each storm's centre, and a cosine below which its share is
+    /// exactly zero: past 28 half sizes, exp(−r²) is below the smallest
+    /// double and comes out 0.0 (`exp` returns 0 below −745.13), with a
+    /// margin far above rounding. Worked out once for many samples.
+    pub fn storm_reach(&self, radius_km: f64) -> Vec<([f64; 3], f64)> {
+        self.storms
+            .iter()
+            .map(|s| {
+                let ang = 28.0 * (0.5 * s.size_km).max(1e-9) / radius_km;
+                let wide = ang * (1.0 + 1e-6) + 1e-9;
+                let cut = if wide < m::PI { m::cos(wide) } else { -2.0 };
+                (from_lat_lon(s.lat_deg, s.lon_deg), cut)
+            })
+            .collect()
+    }
+
+    /// [`Self::at`] with the storms' reach worked out (bit for bit the same:
+    /// a storm out of reach adds its shift times 0.0, as `exp` would give).
+    pub fn at_with(&self, v: [f64; 3], radius_km: f64, reach: &[([f64; 3], f64)]) -> (f64, f64) {
         let nb = self.band_edges_deg.len() - 1;
         // Zones (w = 1) and belts (w = 0) alternate smoothly in sin(latitude);
         // the bands either side of the equator are zones, mirrored about it.
@@ -781,9 +811,13 @@ impl CloudDeck {
         };
         let w = 0.5 + 0.5 * sign * m::sin(m::PI * x);
         let mut albedo = self.belt_albedo + (self.zone_albedo - self.belt_albedo) * w;
-        for s in &self.storms {
-            let c = from_lat_lon(s.lat_deg, s.lon_deg);
-            let dist = m::acos(dot(c, v).clamp(-1.0, 1.0)) * radius_km;
+        for (s, &(c, cut)) in self.storms.iter().zip(reach) {
+            let cd = dot(c, v);
+            if cd < cut {
+                albedo += s.albedo_shift * 0.0;
+                continue;
+            }
+            let dist = m::acos(cd.clamp(-1.0, 1.0)) * radius_km;
             let r = dist / (0.5 * s.size_km).max(1e-9);
             albedo += s.albedo_shift * m::exp(-r * r);
         }
@@ -847,6 +881,31 @@ pub fn landform_height(l: &Landform, v: [f64; 3], radius_km: f64) -> (f64, bool)
             };
             (p, r < 1.0)
         }
+    }
+}
+
+/// KR5: a cosine below which [`landform_height`] is certainly `(0.0, false)`
+/// (a dot product with the landform's centre under it). A round landform
+/// ends at 1.6 half widths; a linear one within 3 half widths across and
+/// 3 past its ends, so no farther from its centre than half its length plus
+/// 6 half widths, and never on the far hemisphere. The margin (a millionth
+/// of the angle plus 1e-9 rad) is far above rounding, so cutting there
+/// changes no bit.
+pub fn landform_reach_cos(l: &Landform, radius_km: f64) -> f64 {
+    let hw = 0.5 * l.width_km.max(1e-9);
+    let ang = match l.axis {
+        Some(_) => (0.5 * l.size_km + 6.0 * hw) / radius_km,
+        None => 1.6 * hw / radius_km,
+    };
+    let wide = ang * (1.0 + 1e-6) + 1e-9;
+    let c = if wide.is_finite() && wide < m::PI {
+        m::cos(wide)
+    } else {
+        -1.0
+    };
+    match l.axis {
+        Some(_) => c.max(0.0),
+        None => c,
     }
 }
 
