@@ -23,6 +23,7 @@ still release_construct # with a system, reads its orbits to seed the released l
 quiet set_authored_batch # writes authored facts to the record
 quiet set_tech # records a tech level
 quiet split_construct # moves parts to a new construct in the record
+quiet staging_dv # runs only sse.ship.stage_dv, a closed form that reads no constant, so a nudged stack cannot move it
 still start_job
 still step_job
 quiet tech_of # reads the tech level recorded

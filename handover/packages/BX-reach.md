@@ -48,8 +48,16 @@ decided fixes 1 to 4 below as routine (13:55 UTC).
    as a second light in True and 3D (unchecked, see above).
 3. **Real catalogued binaries beyond the two starters** (size: large; RW11 to RW13 in `status/real-catalogues.md`,
    no builder; waits on GZ13b, CC6 and RW8; catalogue files must be fetched on AC-ProArt because the cloud cannot reach
-   CDS or the archives). Sirius, Procyon and the rest arrive with RW13's doubles source. A smaller step meanwhile:
-   more measured doubles in `packs/base-starters` (Sirius A and B, Procyon A and B, 61 Cygni) by its builder script.
+   CDS or the archives). The rest arrive with RW13's doubles source. The smaller step is done (below).
+
+## Follow-up: three more measured doubles (1 Dec 2026)
+- `packs/base-starters` 0.2.0 adds Sirius (Bond et al. 2017), Procyon (Bond et al. 2015; A's radius and temperature
+  from Kervella et al. 2004 as the reference objects cite them) and 61 Cygni (Kervella et al. 2008), each on the start
+  sheet's double-star line. Values were read in the papers' text; their orbit tables did not come through from the
+  cloud, so Sirius's eccentricity is marked unverified, the separations of Sirius and Procyon follow from the printed
+  period and masses by Kepler's third law, and no orbit angles are entered. 61 Cygni's eccentricity is not printed in
+  its source and is left out. Owed: read the three orbit tables at source (on AC-ProArt) and add the angles.
+- Checked in headless Chromium: Sirius on the chart (B on its orbit) and in True (B a faint point beside A).
 4. **Pair ageing stops at its step limit while feeding** (size: small to medium, one kernel package in `sse-time`
    pair ageing, `age_node`; area golden `pairs` only, if any). Seen by the pulsars thread (1 Dec, seed sse4): a 12 plus
    1.2 solar-mass pair at 3 AU (`u:t/sys:7`) hits the 400,000-step limit during transfer and stops at 11,961 Myr, and

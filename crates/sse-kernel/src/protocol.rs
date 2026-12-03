@@ -2698,6 +2698,25 @@ pub enum Request {
         reason: Option<String>,
         at_s: i64,
     },
+    /// CM5 part 2: the delta-v of a stack that drops each stage as it
+    /// empties (design 6.5). `stages` in the order they burn, each a
+    /// `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`)
+    /// or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether
+    /// it `drops` when spent (default true). `payload` constructs or
+    /// `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`.
+    StagingDv {
+        #[ts(
+            type = "{ construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean }[]"
+        )]
+        stages: Vec<crate::budgets::StageIn>,
+        #[serde(default)]
+        #[ts(optional)]
+        payload: Option<Vec<String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        payload_kg: Option<f64>,
+        at_s: i64,
+    },
     /// The GM answers a queued intent; yes applies it at `at_s` (default: when it was sent).
     IntentDecide {
         proposal: String,
@@ -3599,6 +3618,7 @@ impl Request {
             Request::MountConstruct { .. } => "mount_construct",
             Request::ReleaseConstruct { .. } => "release_construct",
             Request::TransferPropellant { .. } => "transfer_propellant",
+            Request::StagingDv { .. } => "staging_dv",
             Request::Programs { .. } => "programs",
             Request::AttachProgram { .. } => "attach_program",
             Request::DetachProgram { .. } => "detach_program",
@@ -5183,6 +5203,15 @@ pub enum Response {
         logged: Vec<String>,
         event_id: String,
         state_hash: String,
+    },
+    /// `staging_dv`: per stage `{dv_m_s, start_kg, burnout_kg, dropped_kg,
+    /// construct?}`, the sum, the block each stage ran, and notes.
+    StagingWorked {
+        #[ts(type = "unknown[]")]
+        stages: Vec<serde_json::Value>,
+        dv_m_s: f64,
+        block: String,
+        notes: Vec<String>,
     },
     /// `transfer_propellant`: the kept level each side holds after
     /// (`{address, t}`), the constructs whose mounts it crossed, the whole
