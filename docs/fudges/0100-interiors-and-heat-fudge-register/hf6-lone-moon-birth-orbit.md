@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-kernel/src/tides.rs and sse-surface/src/lib.rs, a lone moon's stretch read as its birth stretch (HF6.2) | A moon held in step with nothing, whose stretch was not measured, is taken to have been born on the orbit it has, and its heat falls as exp(−2t/τₑ) at today's distance, with the shared response; the host's own tide, which raises e a little, is left out | No history yet says where a moon was born or what passed it; design section 3.2's rule until the march | HF6.3's march (where the moon was, what it passed through), each world's own response (HF4c), and the host's term that raises e | Stand-in (HF6.2) |

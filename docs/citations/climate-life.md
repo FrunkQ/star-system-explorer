@@ -159,6 +159,7 @@ Status key: verified / corrected-metadata / corrected-physics / unverified / tex
 | `sse.light.add_layer` (P2) | Liu and Weng 2006, J. Atmos. Sci. 63, 3459, doi 10.1175/jas3808.1 | the adding method for diffuse layers, R = R1 + T1^2 R2 / (1 - R1 R2) | verified | abstract read through Consensus |
 | `sse.light.gas_column_between` (P2) | Catling and Kasting 2017, CUP, doi 10.1017/9781139020558 | hydrostatic isothermal air: the column between two heights is the pressure difference over m g | unverified | standard result; the book's chapter not read (only the publisher's blurb is in Consensus) |
 | `sse_light::column` asymmetry 0.85 and 0.7 (P2) | Hansen and Travis 1974, Space Sci. Rev. 16, 527, doi 10.1007/BF00168069 | asymmetry of cloud droplets about 0.85, haze about 0.7 | unverified | as the renderer's weather layer cites it; not re-read |
+| `chromophore` refractive index (PQ13) | Braude et al. 2020, Icarus 338, 113589, arXiv 1912.00918 | table 3: retrieved imaginary index of Jupiter's chromophore at 450 to 950 nm (0.2 um column: 0.038 at 450 nm to 0.0069 at 650 nm), real index fixed at 1.4 | verified | table read verbatim from the arXiv PDF; a retrieval from the NEB, not a laboratory measurement |
 
 ## Counts
 

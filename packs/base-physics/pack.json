@@ -1972,6 +1972,20 @@
         "range": null
       },
       {
+        "description": "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.giant_enrichment",
+        "range": null
+      },
+      {
         "description": "molecules per square metre along a ray grazing a world's limb",
         "dim": [
           -2,
@@ -6088,6 +6102,20 @@
           0
         ],
         "id": "interior.dynamo_shell_thickness",
+        "range": null
+      },
+      {
+        "description": "how much richer in heavy elements a giant formed than a typical giant of its mass round its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.formed_heavy_ratio",
         "range": null
       },
       {
@@ -12370,6 +12398,48 @@
         "range": null
       },
       {
+        "description": "dust the wind lifts from a piece of ground, as a share of the dust that falls on it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_lift_ratio",
+        "range": null
+      },
+      {
+        "description": "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_mantle_cover",
+        "range": null
+      },
+      {
+        "description": "mean depth of the dust settled on the ground between the wind's strippings (m)",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_mantle_depth",
+        "range": null
+      },
+      {
         "description": "time bare ground has lain open to space since it was last renewed, by lava, ice or a crater's ejecta",
         "dim": [
           0,
@@ -12633,6 +12703,20 @@
           0
         ],
         "id": "tides.angular_momentum_sum",
+        "range": null
+      },
+      {
+        "description": "the heat a moon's own tides made on the orbit it was born on",
+        "dim": [
+          2,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "tides.birth_heating_power",
         "range": null
       },
       {
@@ -12983,6 +13067,34 @@
           0
         ],
         "id": "weather.barrier_hold",
+        "range": null
+      },
+      {
+        "description": "mass of cloud particles in each cubic metre of air (kg/m³)",
+        "dim": [
+          -3,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_density",
+        "range": null
+      },
+      {
+        "description": "how deep a cloud layer is, in pressure scale heights",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "weather.cloud_depth",
         "range": null
       },
       {

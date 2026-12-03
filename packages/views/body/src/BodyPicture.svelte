@@ -14,10 +14,13 @@
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
+  import SpaceBehind from "./SpaceBehind.svelte";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
 
-  let got = $state<Surface | null>(null);
+  // Raw, not a deep proxy: the tiles are read sample by sample when the globe is prepared, and through a proxy every
+  // read cost a reactive lookup; assigning the same surface again must also be no change at all (below).
+  let got = $state.raw<Surface | null>(null);
   let busy = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
@@ -42,8 +45,18 @@
   });
   const STAGE_WORDS = { waiting: "Waiting its turn", half: "Ground half built", colour: "Colouring the ground" } as const;
   const STAGE_SHARE = { waiting: 0.12, half: 0.55, colour: 0.9 } as const;
+  // The world shown (system and address): only a new one starts again. The scene is handed in afresh as the campaign's
+  // clock runs, and starting again on each tore the globe down and rebuilt it, prepared and re-sharpened, while Play ran
+  // (about a second a frame in True with Earth chosen, 1 Dec).
+  let shownFor = "";
+  let dwell: ReturnType<typeof setTimeout> | undefined;
+  // The wait is cleared on a new world or when the card goes, never by the effect running again for the same world.
+  $effect(() => () => clearTimeout(dwell));
   $effect(() => {
-    void address;
+    const at = `${scene.system}|${address}`;
+    if (at === shownFor) return;
+    shownFor = at;
+    clearTimeout(dwell);
     const kept = surfaceKept(ctx, scene.system, address) ?? null;
     got = kept;
     failed = null;
@@ -53,10 +66,9 @@
     // Ground in hand but no air yet: lay the air on. Untracked, or this effect would follow the `got` build() sets.
     if (kept && !airRead(ctx, scene.system, address)) untrack(() => void build());
     if (kept || untrack(() => kind === "star" || show === "disc" || show === "x-ray")) return;
-    const t = setTimeout(() => {
+    dwell = setTimeout(() => {
       if (g === gen && !got && !busy) void build();
     }, SETTLE_MS);
-    return () => clearTimeout(t);
   });
   async function build() {
     const g = gen;
@@ -75,14 +87,17 @@
 
   // The world's aurora, read once a world (as the Body screen reads it), worn by the globe in True.
   let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
+  // Its system read once a world (untracked): the scene handed in afresh as the clock runs is not a new world.
   $effect(() => {
     const s = got;
-    const sys = scene.system;
+    const sys = untrack(() => scene.system);
     const a = address;
     aurora = null;
     if (!s || show !== "globe") return;
     const air = s.air as { radius_m?: number; optics?: { scale_height_m?: number }; composition?: Record<string, number> } | null | undefined;
-    void loadAurora(ctx.session, sys, { address: a, label }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }).then((v) => {
+    const session = untrack(() => ctx.session);
+    const name = untrack(() => label);
+    void loadAurora(session, sys, { address: a, label: name }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }).then((v) => {
       if (address === a && scene.system === sys) aurora = v;
     });
   });
@@ -95,16 +110,16 @@
   const has = $derived(globe.some((t) => t));
 
   // A giant shows its cloud decks, the same True face as the system chart (VP3 part 3), not its tiles' grey.
-  let decks = $state<Decks | null>(null);
+  let decks = $state.raw<Decks | null>(null);
   $effect(() => {
     const s = got;
-    const sys = scene.system;
+    const sys = untrack(() => scene.system);
     const a = address;
     decks = null;
     if (!s || !isDecks(s)) return;
     const kept = decksKept(sys, a);
     if (kept !== undefined) return void (decks = kept);
-    void loadDecks(ctx, sys, a).then((v) => {
+    void loadDecks(untrack(() => ctx), sys, a).then((v) => {
       if (address === a && scene.system === sys) decks = v;
     });
   });
@@ -217,6 +232,9 @@
     <div role="img" aria-label={`Map of ${label}, its whole surface laid flat, north up`}><canvas class="map" bind:this={mapCanvas} style:width="{size * 1.5}px" style:height="{size * 0.75}px"></canvas></div>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
+    <div class="space-box" style:width="{size}px" style:height="{size}px">
+    <!-- The true-colour globe in black space with the sky's stars, turning with it (Alex, 2 Dec). -->
+    <SpaceBehind {ctx} system={scene.system} {lon} {lat} {size} axes={scene.subjects.find((b) => b.address === address)?.orbit?.axes ?? null} />
     <div
       class="globe"
       bind:this={host}
@@ -232,13 +250,15 @@
       onpointercancel={() => (drag = null)}
       onkeydown={key}
     ></div>
+    </div>
   {/if}
 </div>
 
 <style>
   .drawn { display: flex; justify-content: center; max-width: 100%; }
   .map { max-width: 100%; height: auto !important; aspect-ratio: 2 / 1; image-rendering: auto; border: 1px solid var(--sse-rule); }
-  .globe { max-width: 100%; touch-action: none; cursor: grab; }
+  .space-box { position: relative; max-width: 100%; }
+  .globe { position: relative; z-index: 1; max-width: 100%; touch-action: none; cursor: grab; }
   .globe :global(canvas) { display: block; max-width: 100%; }
   .drawing { font-size: 13px; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--sse-ink-muted) 38%, transparent), color-mix(in srgb, var(--sse-ink-muted) 14%, transparent) 70%); color: var(--sse-ink); cursor: progress; }
   .drawing.round { border-radius: 50%; }

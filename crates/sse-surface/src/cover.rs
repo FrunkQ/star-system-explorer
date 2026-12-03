@@ -645,6 +645,11 @@ pub struct Layers {
     /// spring), set per request from the date; the annual mean when none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub year_phase: Option<f64>,
+    /// PQ19: share of each grid cell's bare ground under a dust mantle, 0
+    /// to 255 (rows from the south; block `sse.surface.dust_mantle`); empty
+    /// on a world with no air or no ground.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dust: Vec<u8>,
 }
 
 /// Depths at which a world reads its snow cover share off the block (PQ15c).
@@ -727,6 +732,112 @@ pub fn air_land_row(liquid: &[bool], cell_m: f64, reach_m: f64, easterly: bool) 
     for q in 0..n {
         c = land(q) + (c - land(q)) * a;
         out[at(q)] = c;
+    }
+    out
+}
+
+/// PQ19: the share of each cell's bare ground a dust mantle covers, 0 to
+/// 255 on the layers' grid (empty with no air or no ground). Dust settles
+/// out of the air evenly; where ten-minute winds pass the threshold that
+/// starts sand moving (W9's saltation at the cell's own air density, thinner
+/// on high ground by the scale height), the saltating grains lift it again.
+/// PQ19b: the lifting is counted season by season, from each season's own
+/// wind, because it rises so steeply with the wind that the strongest
+/// season's winds do nearly all of it (averaging the winds first hides
+/// them). The dust is conserved: what falls is what was lifted (Christensen
+/// 1986), so a cell lifts dust at its lifting rate over the land's mean
+/// rate times the fallout, and keeps a mantle only where that is less than
+/// the fallout (block `sse.surface.dust_mantle`). Rain washes it into the
+/// soil: the mantle is thinned by the cell's wetness (fudge register,
+/// pq19-rain-washes-dust). Under seas it is not worked out.
+#[allow(clippy::too_many_arguments)]
+fn dust_mantle_grid(
+    s: &SurfaceSettings,
+    kc: &sse_climate::climate::Climate,
+    cl: &ClimateModel,
+    hgt: &[f64],
+    liq: &[bool],
+    wet: &[u8],
+    nlat: usize,
+    nlon: usize,
+    g: f64,
+    epoch_myr: f64,
+    solid: bool,
+) -> Vec<u8> {
+    use sse_climate::saltation as salt;
+    let c = &kc.conditions;
+    if !solid || !c.solid_surface || c.pressure_bar <= 0.0 || c.mean_molar_kg <= 0.0 {
+        return vec![];
+    }
+    let ss = &s.climate.saltation;
+    let step = 180.0 / nlat as f64;
+    let yr = crate::creep::YR_S;
+    let open_s = epoch_myr.max(0.0) * crate::creep::MYR_S;
+    // Ten-minute winds a second (the gusts the saltation counts a year).
+    let per_s = ss.gusts_per_year / yr;
+    // Each cell's dust lifting: strippings a second, the mean of the
+    // seasons' own (the annual means' where there are no seasons).
+    let winds: Vec<&[f64]> = if kc.seasons.is_empty() {
+        vec![&kc.wind_m_s]
+    } else {
+        kc.seasons.iter().map(|se| se.wind_m_s.as_slice()).collect()
+    };
+    let mut lift = vec![0.0; nlat * nlon];
+    let (mut sum, mut area) = (0.0, 0.0);
+    for i in 0..nlat {
+        let la = -90.0 + (i as f64 + 0.5) * step;
+        let means: Vec<f64> = winds
+            .iter()
+            .map(|w| salt::mean_wind_with(ss, kc, la, kc.lerp(w, la)))
+            .collect();
+        let loft = salt::lofting(ss, kc, la);
+        let t0 = kc.t_at(la);
+        let rho0 = salt::air_density(kc, t0);
+        // Pressure falls by the scale height R T / (M g) with height.
+        let scale_m = R_GAS * t0.max(1.0) / (c.mean_molar_kg * g);
+        let w = m::cos(la.to_radians());
+        for j in 0..nlon {
+            let k = i * nlon + j;
+            if liq[k] {
+                continue;
+            }
+            let h = hgt[k];
+            let t = cl.t_at(la.to_radians(), h).max(1.0);
+            let rho = rho0 * (t0 / t) * m::exp(-h / scale_m);
+            let gr = salt::grain_for(ss, t);
+            // Winds that start sand moving or, where subliming ice lofts
+            // it, every wind that keeps it moving.
+            // The thresholds are the cell's own; only the wind changes.
+            let sa = salt::saltation(ss, rho, g, gr, means[0], loft);
+            let n = means
+                .iter()
+                .map(|u| {
+                    let ini = salt::above(ss, sa.fluid_wind_m_s, *u);
+                    let sus = salt::above(ss, sa.impact_wind_m_s, *u);
+                    ini.max(sa.lofting * sus) * per_s
+                })
+                .sum::<f64>()
+                / means.len() as f64;
+            lift[k] = n;
+            sum += w * n;
+            area += w;
+        }
+    }
+    // The fallout is even over the land and what falls was lifted there, so
+    // a cell lifts its rate over the mean rate times the fallout. (Dust that
+    // falls into a sea is taken as made good by new dust from the land.)
+    let mean = if area > 0.0 { sum / area } else { 0.0 };
+    let mut out = vec![255u8; nlat * nlon];
+    for k in 0..nlat * nlon {
+        if liq[k] {
+            continue;
+        }
+        let r = if mean > 0.0 { lift[k] / mean } else { 0.0 };
+        let cover = sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
+            .map(|o| o[1])
+            .unwrap_or(1.0);
+        let cover = cover * (1.0 - wet[k] as f64 / 255.0);
+        out[k] = m::round(cover.clamp(0.0, 1.0) * 255.0) as u8;
     }
     out
 }
@@ -843,6 +954,9 @@ pub fn layers(
             }
         }
     }
+    // PQ19: the dust mantle on each cell's bare ground, from the climate's own
+    // winds (block `sse.surface.dust_mantle`).
+    let dust = dust_mantle_grid(s, kc, &cl, &hgt, &liq, &wet, nlat, nlon, g, epoch, solid);
     let snow = sse_climate::water::snow_rules(&s.climate, kc).filter(|_| solid);
     // PQ15: the air's frost (W8) by season and band, as a depth.
     let frost_m: Vec<Vec<f64>> = match (&kc.exchange, solid) {
@@ -1001,6 +1115,7 @@ pub fn layers(
         cover_share,
         cover_top_m,
         year_phase: None,
+        dust,
     };
     // Built layer by rule.
     if solid {
@@ -1425,6 +1540,9 @@ pub(crate) struct SampleLayer {
     /// PQ15c: share of the ground hidden by lying snow or frost, 0 to 255
     /// (0 where none lies or none is worked out).
     pub snow: u8,
+    /// PQ19: share of bare ground under a dust mantle, 0 to 255 (255 where
+    /// none is worked out, or the ground is not bare).
+    pub dust: u8,
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
@@ -1452,6 +1570,12 @@ impl Layers {
             return 0.0;
         }
         self.grid_at(&self.wet, v)
+    }
+
+    /// PQ19: share of bare ground under a dust mantle at a direction, 0 to
+    /// 1, or None where no mantle is worked out (no air or no ground).
+    pub fn dust_at(&self, v: [f64; 3]) -> Option<f64> {
+        (!self.dust.is_empty()).then(|| self.grid_at(&self.dust, v))
     }
 
     /// PQ15: share of the air at a direction that has come over land, 0 to
@@ -1685,6 +1809,27 @@ impl Layers {
                 break;
             }
         }
+        // PQ19: bare rock the wind keeps swept shows its own reflectance (the
+        // data sheet's, as on an airless world); under the dust mantle the
+        // regime's ground stands, mixed by the share the mantle covers.
+        // The ground under lying snow or frost is the same ground, so its
+        // mix holds there too and the frost's edge (PQ15d) mixes from it.
+        let mut dust = 1.0;
+        let mut albedo = albedo;
+        if COVERS[cover as usize] == "none" && matches!(COVERS[cov as usize], "none" | "ice") {
+            if let Some(d) = self.dust_at(v) {
+                dust = d;
+                let go = crate::ice_ground::ground_optics();
+                let rock = match MATERIALS[material as usize] {
+                    "basalt" => Some(go.basalt),
+                    "regolith" => Some(go.regolith),
+                    _ => None,
+                };
+                if let Some(r) = rock {
+                    albedo = d * albedo + (1.0 - d) * r;
+                }
+            }
+        }
         // A flood (lava, a sea) buries what lay on the ground.
         if COVERS[cov as usize] != "none" && COVERS[cov as usize] != "ice" {
             snow = 0.0;
@@ -1718,6 +1863,7 @@ impl Layers {
         SampleLayer {
             cover: cov,
             snow: m::round(snow.clamp(0.0, 1.0) * 255.0) as u8,
+            dust: m::round(dust.clamp(0.0, 1.0) * 255.0) as u8,
             wet: m::round(wet.clamp(0.0, 1.0) * 255.0) as u8,
             deposit,
             structure,
@@ -1754,6 +1900,19 @@ impl Layers {
                         "under sinking air"
                     }
                 ));
+            }
+            if let Some(d) = self.dust_at(v) {
+                out.push(if d >= 0.5 {
+                    format!(
+                        "dust mantle {:.0}%: the wind seldom gets strong enough here to set sand moving, so dust settling out of the air lies bright over the rock",
+                        d * 100.0
+                    )
+                } else {
+                    format!(
+                        "dust mantle {:.0}%: winds here often set sand moving, and the hopping grains sweep the settling dust off, so the darker rock shows",
+                        d * 100.0
+                    )
+                });
             }
         }
         let mut any = false;

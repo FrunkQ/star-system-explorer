@@ -503,6 +503,88 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.tides.rounded_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_power",
+     "letter": "P0"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "rounding_time",
+     "letter": "tau"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    }
+   ],
+   "constants": {},
+   "params": [],
+   "positive": [
+    {
+     "port": "rounding_time",
+     "says": "its orbit's rounding time"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "P(t) = P₀ exp(−2t / τₑ)",
+   "equation": {
+    "name": "A lone moon's own tidal heat as its orbit rounds off",
+    "formula": "P = P0 * exp(-2 * t / tau)",
+    "inputs": {
+     "P0": {
+      "kind": "tides.birth_heating_power",
+      "unit": "W",
+      "name": "the heat its own tides made on the orbit it was born on"
+     },
+     "t": {
+      "kind": "body.age",
+      "unit": "s",
+      "name": "time since the moon formed"
+     },
+     "tau": {
+      "kind": "tides.rounding_time",
+      "unit": "s",
+      "name": "its orbit's rounding time"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "tides.heating_power",
+      "unit": "W",
+      "name": "the heat its own tides make at that age"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "the stretch of a lone synchronous moon's orbit falls as e₀ exp(−t/τₑ) (section 4.10), and its tidal heat goes as e², so the heat falls on half the rounding time"
+    },
+    "explain": {
+     "curious": "Nothing keeps a lone moon's orbit stretched, so its tides round it off and their heat dies away with it. A moon close to its planet is quiet within a few million years; the Moon, far out, still keeps most of its stretch after 4.5 billion years.",
+     "science": "Tidal heat goes as e², and e falls as exp(−t/τₑ) with τₑ fixed for a moon (eccentricity_damping), so the heat falls as exp(−2t/τₑ). The law is linear in P₀, so it holds alike for the heat per area. The host's own tide, which raises e a little, is not in it."
+    },
+    "examples": [
+     {
+      "P0": 1e-06,
+      "t": 1.420092e+17,
+      "tau": 7.8894e+16,
+      "P": 2.7323722447292557e-08
+     }
+    ]
+   }
   }
  ]
 }

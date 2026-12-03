@@ -162,3 +162,28 @@ test("a press finds galaxies turned as the stars are, with their half-light size
   assert.deepEqual([...g.dirs].map((x) => Math.round(x) + 0), [-1, 0, 0]);
   assert.ok(Math.abs(g.radius_rad[0]! - Math.PI / 180) < 1e-7);
 });
+
+test("a place nobody listens for any more reads no further step and no dome (a closed screen stops its sky)", async () => {
+  const asks: string[] = [];
+  let stop: () => void = () => undefined;
+  const reader: SkyReader = {
+    universe: { id: "u", seed: "s" },
+    async skyFromHere(ask) {
+      asks.push(`${ask.galaxies ? "galaxies" : "stars"} ${ask.limit_mag} behind:${ask.behind}`);
+      if (!ask.galaxies) await Promise.resolve().then(() => stop());
+      return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: Number(ask.limit_mag) } };
+    },
+    async skyGlow() {
+      asks.push("glow");
+      return { ok: true, glow: { nside: 1, bands: [{ band: "V", mag_arcsec2: Array(12).fill(22) }] } };
+    },
+  };
+  const store = new SkyStore();
+  stop = store.read(reader, "sys", () => undefined, { dome: true });
+  for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
+  assert.deepEqual(asks, ["stars 4 behind:true"], "the first step, asked behind clicks; nothing after the view left");
+  // A view that asks again picks up from what is kept.
+  const k = await store.untilDome(reader, "sys");
+  assert.deepEqual(asks, ["stars 4 behind:true", "stars 6.5 behind:true", "glow", "galaxies 10 behind:true"]);
+  assert.ok(k.galaxies);
+});

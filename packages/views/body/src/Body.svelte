@@ -27,6 +27,7 @@
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import Cutaway from "../../cutaway/src/Cutaway.svelte";
   import StarDisc from "./StarDisc.svelte";
+  import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
@@ -552,6 +553,9 @@
       }
     }
     shooting = "Starting…";
+    // The live globe holds still while the photograph is drawn off screen, so the two do not share a slow device's time.
+    const live = run;
+    live?.hold(true);
     try {
       const o = runOpts;
       const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
@@ -571,6 +575,7 @@
     } catch (e) {
       shotNote = `No postcard: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
+      live?.hold(false);
       shooting = null;
     }
   }
@@ -630,7 +635,11 @@
     <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} />
   {:else}
     <div class="top">
-      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
+      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
+        {#if has && shownView.style === "true"}
+          <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec). -->
+          <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} axes={subject.orbit?.axes ?? null} />
+        {/if}
         {#if loading}
           <p class="note">Building the surface of {subject.label}… (about a second)</p>
         {:else if has}
@@ -839,6 +848,15 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
+  }
+  /* In True the globe sits in a square of black space (SpaceBehind), drawn above it. */
+  .globe.in-space {
+    position: relative;
+    border-radius: 0;
+  }
+  .globe.in-space .surface {
+    position: relative;
+    z-index: 1;
   }
   /* Pencil (SV3): the shared look, a dotted ring for not known, a thin solid one for heard of. */
   .globe.pencil {

@@ -14,7 +14,7 @@
   /** What a world's True face could not show as it is (renderer true-air.ts), by system and world. */
   const trueSaid = new Map<string, string[]>();
   /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), by system and world. */
-  type TrueAir = { ground?: Kept; clouds?: Kept; air?: AirKept; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+  type TrueAir = { ground?: Kept; clouds?: Kept; cloudsNext?: CloudDecks | null; air?: AirKept; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
   const trueAirs = new Map<string, TrueAir>();
   /** Lays finer tiles (VP3 part 2) over the ground under a world's clouds; the new entry, or null when nothing changed. */
   function finerGround(key: string, fine: Parameters<typeof withFiner>[1]): TrueAir | null {
@@ -41,7 +41,8 @@
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
-  import type { KernelRing } from "../../../renderer/src/index.ts";
+  import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
+  import { clockAt, constant as sheetConstant } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
@@ -388,9 +389,41 @@
   );
   // What lies over the chart (the view controls, tools, card, key and zoom: anything marked data-chart-overlay), in the
   // chart's own pixels, measured after each layout change: no name or scale figure is put underneath.
+  // A press in progress holds the chart still: overlays measured meanwhile (the "Moons of" button a choice brings, on a
+  // phone) would move the system under the finger between the tap and the click the browser makes from it, and that
+  // click then landed on another world's name (the walk on one core, 2 Dec 2026: a tap on Earth chose Uranus). The
+  // measure waits until the press has ended in its click (or been let go without one), then runs.
+  let pressing = false;
+  let measureHeld = false;
+  $effect(() => {
+    let lift: ReturnType<typeof setTimeout> | undefined;
+    const end = () => {
+      clearTimeout(lift);
+      if (!pressing) return;
+      pressing = false;
+      if (measureHeld) (measureHeld = false), measureOverlays();
+    };
+    const down = () => (clearTimeout(lift), (pressing = true));
+    // A press that never becomes a click (a drag, a press let go elsewhere) ends a moment after it is let go.
+    const up = () => (clearTimeout(lift), (lift = setTimeout(end, 350)));
+    const clicked = () => setTimeout(end, 0);
+    const opts = { capture: true, passive: true };
+    addEventListener("pointerdown", down, opts);
+    addEventListener("pointerup", up, opts);
+    addEventListener("pointercancel", end, opts);
+    addEventListener("click", clicked, opts);
+    return () => {
+      clearTimeout(lift);
+      removeEventListener("pointerdown", down, opts);
+      removeEventListener("pointerup", up, opts);
+      removeEventListener("pointercancel", end, opts);
+      removeEventListener("click", clicked, opts);
+    };
+  });
   function measureOverlays() {
     const svg = svgEl;
     if (!svg) return;
+    if (pressing) return void (measureHeld = true);
     const sb = svg.getBoundingClientRect();
     const root = svg.closest(".stage") ?? svg.parentElement ?? document;
     overlays = [...root.querySelectorAll("[data-chart-overlay]")]
@@ -652,6 +685,80 @@
       }
       reading = { done, of: order.length, none, why: noneWhy, inView: false, ahead: 0 };
     })());
+  });
+  // PQ-CL2: the chosen world's clouds follow the clock (Alex, 1 Dec: "cheat using shaders ... just let it roll"). The
+  // kernel's decks are read at dates on a lattice (a day apart, or wider at faster rates so a read comes at most about
+  // every CLOUD_KEY_WALL_S of real time), one ahead of the clock, and the GPU rolls the last toward the next by each
+  // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
+  // pictures a world, dropped once the clock has passed them.
+  const CLOUD_KEY_WALL_S = 2;
+  $effect(() => {
+    const sys = scene.system;
+    const sel = ctx.workspace.selection;
+    if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held || !sel) return;
+    const key = `${sys}|${sel}`;
+    const session = untrack(() => ctx.session) as unknown as FaceReader;
+    const keys = new Map<number, CloudDecks | null | "reading">();
+    let stopped = false;
+    let busy = false;
+    let lastRead_ms = 0;
+    const day = sheetConstant("day");
+    const tick = () => {
+      if (stopped) return;
+      const a = trueAirs.get(key);
+      const c = untrack(() => ctx.workspace.clock);
+      const time = untrack(() => ctx.workspace.time);
+      if (!a?.clouds?.decks || !c || !time) return;
+      // Until the clock first runs, the face read at the open is the kernel's picture: no second read of the same
+      // date (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture).
+      if (c.rate === 0 && !keys.size) return;
+      const T = clockAt(c, performance.now());
+      const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
+      const at = step ? Math.floor(T / step) * step : T;
+      // Where a read lands: as far ahead as the clock runs while the last read took (a slow device reads further
+      // ahead rather than always arriving after the clock has passed its date).
+      const lead = step ? Math.max(1, Math.ceil((lastRead_ms / 1000) * c.rate / step)) : 0;
+      const want = step ? (lead > 1 ? [at + lead * step] : [at, at + step]) : [at];
+      for (const w of want) {
+        if (busy || keys.has(w)) continue;
+        busy = true;
+        keys.set(w, "reading");
+        const t0 = performance.now();
+        void readCloudDecks(session, sys, sel, Number(time.epoch_s) + w, w).then((d) => {
+          lastRead_ms = performance.now() - t0;
+          keys.set(w, d);
+          busy = false;
+          tick();
+        });
+        break;
+      }
+      // The latest key at or before the clock, and the first after it.
+      let wa = -Infinity;
+      let wb = Infinity;
+      for (const [w, d] of keys) {
+        if (!d || d === "reading") continue;
+        if (w <= T && w > wa) wa = w;
+        if (w > T && w < wb) wb = w;
+      }
+      const A = keys.get(wa);
+      const B = step ? keys.get(wb) : null;
+      if (A && A !== "reading") {
+        const n = B && B !== "reading" ? B : null;
+        if (a.clouds.decks !== A || (a.cloudsNext ?? null) !== n) {
+          const entry: TrueAir = { ...a, clouds: { ...a.clouds, decks: A }, cloudsNext: n };
+          trueAirs.set(key, entry);
+          airs = new Map(untrack(() => airs)).set(sel, entry);
+        }
+      }
+      // Keys the clock has passed are let go (a few small pictures at most); so are keys left behind by a jump back.
+      for (const w of [...keys.keys()]) if (keys.get(w) !== "reading" && (w < wa || (w > wb && !want.includes(w)) || (!step && w !== at))) keys.delete(w);
+    };
+    const timer = setInterval(tick, 250);
+    untrack(tick);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
   });
   // PQ0: finer ground for every world drawn large (renderer ground-wants.ts, noted by the drawing), largest first,
   // a few times a second; worlds not on screen are warmed to level 1 when the page is idle (finer-tiles.ts holds

@@ -1541,6 +1541,133 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.dust_mantle",
+   "version": "2.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "dust_lift_ratio",
+     "letter": "r"
+    },
+    {
+     "port": "exposure_age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "dust_mantle_depth",
+     "letter": "h"
+    },
+    {
+     "port": "dust_mantle_cover",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "dust_fallout_rate",
+     "letter": "F",
+     "default": 3.38e-13,
+     "range": [
+      1e-15,
+      1e-10
+     ],
+     "description": "thickness of dust settling out of the air onto the ground each second, m/s: one airfall grain diameter in about 100 sols on the Mars Exploration Rovers' calibration targets (Kinch et al. 2007; Viking's landers saw a few micrometres a year, Arvidson et al. 1983). Measured on Mars; one fallout for every dusty world until the air's own dust load sets it (fudge register)"
+    },
+    {
+     "param": "dust_optical_thickness",
+     "letter": "htau",
+     "default": 1.02e-05,
+     "range": [
+      1e-06,
+      0.0001
+     ],
+     "description": "thickness of settled dust per unit of its optical depth, m: optical depth 0.44 after about one and a half grain diameters (3 micrometre grains, 80% pore space) on the rovers' targets (Kinch et al. 2007)"
+    }
+   ],
+   "references": [
+    "Kinch, K. M. et al. 2007, Journal of Geophysical Research 112, E06S03: dust settling on the Mars Exploration Rovers' Pancam calibration targets reached optical depth 0.44 by sol 150 on Spirit, the layer growing one grain diameter per about 100 sols. doi:10.1029/2006JE002807",
+    "Christensen, P. R. 1986, Journal of Geophysical Research 91, 3533: dust from global storms settles evenly over the equatorial region and is later removed only from the dark regions, so it accumulates, 0.1 to 2 m deep, in the bright ones (Tharsis, Arabia, Elysium). doi:10.1029/JB091iB03p03533",
+    "Henley, T. L. J. et al. 2025, Journal of Geophysical Research Planets: dust coverage on rocks in Gale crater is lowest beside active sand, where saltating grains strike and lift the dust. doi:10.1029/2023JE008184",
+    "Lorenz, R. D. et al. 2021, Planetary and Space Science 207, 105337: landers' solar arrays gather dust at about 0.2% a sol until wind events clean them; how often they are cleaned depends on the local winds. doi:10.1016/j.pss.2021.105337"
+   ],
+   "shown": "h = F max(1 − r, 0) t; c = 1 − e^(−2h/h_τ)",
+   "equation": {
+    "name": "How thick a dust mantle lies where the wind lifts dust again",
+    "formula": "tt = max(t, 0)\nh = F * max(1 - r, 0) * tt\nc = if htau <= 0 then 0 else 1 - exp(-2 * h / htau)",
+    "inputs": {
+     "r": {
+      "kind": "surface.dust_lift_ratio",
+      "unit": "1",
+      "name": "dust the wind lifts from this ground, as a share of the dust that falls on it"
+     },
+     "t": {
+      "kind": "surface.exposure_age",
+      "unit": "s",
+      "name": "time the ground has lain open"
+     },
+     "F": {
+      "kind": "model.dust_fallout_rate",
+      "unit": "m s-1",
+      "name": "dust settling out of the air"
+     },
+     "htau": {
+      "kind": "model.dust_optical_thickness",
+      "unit": "m",
+      "name": "settled dust per unit optical depth"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "surface.dust_mantle_depth",
+      "unit": "m",
+      "name": "mean depth of the dust mantle"
+     },
+     "c": {
+      "kind": "surface.dust_mantle_cover",
+      "unit": "1",
+      "name": "share of the ground's light the dust mantle sends back in place of the rock's"
+     }
+    },
+    "source": {
+     "text": "Kinch, K. M. et al. 2007, Journal of Geophysical Research 112, E06S03",
+     "doi": "10.1029/2006JE002807",
+     "where": "airfall dust settling, and its optical depth, on the rovers' calibration targets"
+    },
+    "explain": {
+     "curious": "Fine dust drifts down out of a dusty sky everywhere, all the time. The same dust was lifted somewhere: where strong winds set sand hopping, the grains knock it off again faster than it falls, so the dark rock beneath shows; where the wind seldom gets that strong, the dust piles up into a bright blanket. That is why Mars has dark markings on a bright orange world.",
+     "science": "Dust settles evenly at F (Christensen 1986). Saltating grains lift it where the wind passes the threshold that starts sand moving (Henley et al. 2025); the dust is conserved, so the ground lifts r times what falls on it, r its rate of lifting over the mean. Ground that lifts less than it gets (r < 1) gathers a mantle F (1 − r) t deep in the time t it has lain open; ground that lifts more is swept bare. Light makes two passes through the mantle, so the share of the light it sends back in place of the rock's is 1 − exp(−2h/h_τ)."
+    },
+    "examples": [
+     {
+      "r": 0.0,
+      "t": 100000000.0,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 3.38e-05,
+      "c": 0.9986764675
+     },
+     {
+      "r": 1.5,
+      "t": 1.420092e+17,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 0.0,
+      "c": 0.0
+     },
+     {
+      "r": 0.5,
+      "t": 20000000.0,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 3.38e-06,
+      "c": 0.484565527491
+     }
+    ]
+   }
   }
  ]
 }

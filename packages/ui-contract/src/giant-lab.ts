@@ -97,6 +97,18 @@ export const LAB_ROWS: LabRow[] = [
       ["4.6 Gyr", LAB_BASE_AGE_MYR],
     ].map(([label, age]) => ({ label: `${label} old`, age_myr: age as number, gases: hydrogenAir(JOVIAN) })),
   },
+  {
+    id: "star-metals",
+    title: "Born round metal-poor and metal-rich stars",
+    blurb: "One Jupiter at 165 K, its air grown from its star's metals ([Fe/H]) and its mass, as formation does for a generated giant. A metal-poor star's giant has little to make haze and colour from and says so; a metal-rich one's air has more.",
+    cells: [-1.5, -1, -0.5, 0, 0.3, 0.5].map((feh) => at({ label: `[Fe/H] ${feh > 0 ? "+" : feh < 0 ? "−" : ""}${sayNumber(Math.abs(feh), 2)}`, t_k: 165, star_feh: feh, gases: {} })),
+  },
+  {
+    id: "by-chance",
+    title: "The same air, different chances",
+    blurb: "Five identical Jovian airs at 165 K. What the air can make is set by its gases and light; inside that, how much colourant each one holds is a draw from a cited range, so generated giants vary. The Air box can set any of them by hand.",
+    cells: ["A", "B", "C", "D", "E"].map((n) => at({ label: `Jovian ${n}`, t_k: 165, gases: hydrogenAir(JOVIAN) })),
+  },
 ];
 
 /** Every cell of every row, in order, with the row it belongs to (one `lab_giants` call makes them all). */
@@ -115,5 +127,8 @@ export function labClip(g: Pick<LabGiant, "label" | "t_k" | "teff_k" | "conditio
     .map(([gas, share]) => ({ gas, share }))
     .sort((a, b) => b.share - a.share || (a.gas < b.gas ? -1 : a.gas > b.gas ? 1 : 0));
   if (!mix.length) return null;
-  return { kind: "sse.air/1", from: `the lab's ${g.label} giant`, pressure_pa: null, mix, t_k: g.t_k > 0 ? g.t_k : null, teff_k: g.teff_k > 0 ? g.teff_k : null };
+  const c: AirClip = { kind: "sse.air/1", from: `the lab's ${g.label} giant`, pressure_pa: null, mix, t_k: g.t_k > 0 ? g.t_k : null, teff_k: g.teff_k > 0 ? g.teff_k : null };
+  const tints = (g.conditions as { colourants?: Record<string, number> } | null)?.colourants;
+  if (tints && Object.keys(tints).length) c.colourants = { ...tints };
+  return c;
 }

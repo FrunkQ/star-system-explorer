@@ -741,6 +741,13 @@ struct Observe {
     chemistry: Option<sse_life::chemistry::ThermoTable>,
 }
 
+/// How many Orbit-level climates the kernel keeps (KR1, speed plan). The key
+/// holds the world's whole conditions and date, so keeping more changes no
+/// answer; 8 was fewer than the Solar System's 42 worlds, so a system view
+/// worked most climates out again on every weather read. A climate is
+/// banded by latitude, not a grid of cells, so 64 of them stay small.
+const CLIMATES_KEPT: usize = 64;
+
 pub struct Kernel {
     atoms: sse_flow::AtomRegistry,
     stack: Option<(ResolvedStack, std::sync::Arc<BTreeMap<String, Flow>>)>,
@@ -1305,7 +1312,7 @@ impl Kernel {
             universe: None,
             surveys: vec![],
             land: vec![],
-            climates: sse_climate::Cache::new(8),
+            climates: sse_climate::Cache::new(CLIMATES_KEPT),
             reports: vec![],
             reference: None,
             baked: bake::Cache::default(),
@@ -1397,6 +1404,9 @@ impl Kernel {
         let mut x = x;
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
+        }
+        if x.colourants.is_none() {
+            x.colourants = adopt::colourant_factors(w.facts.get(&b.address));
         }
         let (c, _) = sse_surface::climate::conditions(&s, &b, &env, &x);
         Ok((

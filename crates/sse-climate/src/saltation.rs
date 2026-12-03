@@ -140,8 +140,12 @@ pub fn air_density(cl: &Climate, t_k: f64) -> f64 {
 /// the air's density over Earth's (the same power carries a slower wind in
 /// denser air), scaled by how well the air acts as a fluid.
 pub fn mean_wind(ss: &SaltationSettings, cl: &Climate, lat_deg: f64) -> f64 {
+    mean_wind_with(ss, cl, lat_deg, cl.wind_at(lat_deg))
+}
+
+/// [`mean_wind`] with the zonal wind `u` (one season's, say) given.
+pub fn mean_wind_with(ss: &SaltationSettings, cl: &Climate, lat_deg: f64, u: f64) -> f64 {
     let st = &cl.circulation.strengths;
-    let u = cl.wind_at(lat_deg);
     let rho = air_density(cl, cl.t_at(lat_deg));
     let dense = if rho > 0.0 {
         m::cbrt(ss.impact_reference_kg_m3 / rho).min(1.0)

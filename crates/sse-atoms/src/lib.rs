@@ -680,6 +680,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.air_mass_reach", "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath"),
     ("surface.lying_depth", "depth of snow or of an air's frost lying on the ground (m)"),
     ("surface.snow_cover_fraction", "share of the ground hidden by lying snow or frost, 0 to 1"),
+    ("surface.dust_lift_ratio", "dust the wind lifts from a piece of ground, as a share of the dust that falls on it"),
+    ("surface.dust_mantle_depth", "mean depth of the dust settled on the ground between the wind's strippings (m)"),
+    ("surface.dust_mantle_cover", "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1"),
     ("surface.wet_share", "share of the time ground had liquid water on it, 0 to 1"),
     ("surface.creep_diffusivity", "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)"),
     ("material.creep_diffusivity", "a ground's downslope creep under one process, as a topographic diffusivity (m² s⁻¹)"),
@@ -983,6 +986,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),
     ("weather.condensed_column", "mass of cloud held above each square metre (kg/m²)"),
+    ("weather.cloud_density", "mass of cloud particles in each cubic metre of air (kg/m³)"),
+    ("weather.cloud_depth", "how deep a cloud layer is, in pressure scale heights"),
     ("material.latent_heat", "heat given out when a kilogram of a substance condenses (J/kg)"),
     ("weather.tear_time", "how long a torn eddy lasts: one shear time, 0 when it holds (s)"),
     ("body.spin_rate", "how fast a world spins, as an angular rate (s⁻¹)"),
@@ -1096,6 +1101,9 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // TC1: a grown giant's own air (formulas/atmosphere.json).
+    ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
+    ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),
     // HF6.1: the orbit side of tidal heat (formulas/tide-orbits.json).
     ("tides.host_spin_rate", "how fast the host turns against the moon's way round, rad/s (negative for a moon going backwards)"),
     ("tides.host_torque", "the push of the host's tide on a moon's orbit, N m (outward when positive)"),
@@ -1106,6 +1114,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.set_heat", "heat a set of moons held in step must shed to stay in step, paid for by the host's spin"),
     ("tides.drift_rate", "how fast a moon or a set of moons moves out, (da/dt)/a"),
     ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
+    // HF6.2: a lone moon's heat dies away as its orbit rounds off.
+    ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

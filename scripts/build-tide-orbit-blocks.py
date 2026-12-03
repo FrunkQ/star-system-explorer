@@ -5,8 +5,8 @@ The host's tide pushes each moon outward and slows the host's spin; for moons he
 heat. Each block is a formula with its cited source and a worked example, worked here in Python from the same
 equation the block holds; the block loader runs every example again in Rust, so a slip in either fails.
 
-HF6.1 publishes what these give beside the measured orbits (the kernel's tide budget of each moon). Nothing reads
-them for physics yet: HF6.2 rounds off lone moons, HF6.3 marches the moons through time.
+HF6.1 publishes what these give beside the measured orbits (the kernel's tide budget of each moon); HF6.2 reads
+sse.tides.rounded_heat to round off lone moons; HF6.3 marches the moons through time.
 
 Run: python3 scripts/build-tide-orbit-blocks.py   (--check to compare only)
 """
@@ -180,6 +180,37 @@ blocks.append(block(
     "small term that raises e; it matters for the Moon and is not in this block.",
     [ex({"m": 8.93e22, "a": 4.217e8, "n": io_n, "e": 0.0041, "P": io_p}, {"tau": io_tau})],
     positive=["m", "a", "n", "P"]))
+
+
+# --------------------------------------- HF6.2: a lone moon's heat as its orbit rounds off
+def rounded_heat(P0, t, tau):
+    return P0 * math.exp(-2.0 * t / tau)
+
+
+GYR = 1e9 * 365.25 * 86400.0
+# The Moon alone from a stretch of 0.055 at its birth: its rounding time is 2.5 Gyr, so 4.5 Gyr on it makes
+# exp(-3.6) of its birth heat.
+moon_p = rounded_heat(1.0e-6, 4.5 * GYR, 2.5 * GYR)
+assert 0.02e-6 < moon_p < 0.03e-6, moon_p
+blocks.append(block(
+    "sse.tides.rounded_heat", "A lone moon's own tidal heat as its orbit rounds off",
+    "P(t) = P₀ exp(−2t / τₑ)",
+    "P = P0 * exp(-2 * t / tau)",
+    {"P0": ("tides.birth_heating_power", "W", "the heat its own tides made on the orbit it was born on", "birth_power"),
+     "t": ("body.age", "s", "time since the moon formed", "age"),
+     "tau": ("tides.rounding_time", "s", "its orbit's rounding time", "rounding_time")},
+    {"P": ("tides.heating_power", "W", "the heat its own tides make at that age", "power")},
+    {"text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press", "doi": "10.1017/CBO9781139174817",
+     "where": "the stretch of a lone synchronous moon's orbit falls as e₀ exp(−t/τₑ) (section 4.10), and its tidal heat goes as e², so the heat falls on half the rounding time"},
+    [MURRAY],
+    "Nothing keeps a lone moon's orbit stretched, so its tides round it off and their heat dies away with it. A "
+    "moon close to its planet is quiet within a few million years; the Moon, far out, still keeps most of its "
+    "stretch after 4.5 billion years.",
+    "Tidal heat goes as e², and e falls as exp(−t/τₑ) with τₑ fixed for a moon (eccentricity_damping), so the heat "
+    "falls as exp(−2t/τₑ). The law is linear in P₀, so it holds alike for the heat per area. The host's own tide, "
+    "which raises e a little, is not in it.",
+    [ex({"P0": 1.0e-6, "t": 4.5 * GYR, "tau": 2.5 * GYR}, {"P": moon_p})],
+    positive=["tau"]))
 
 
 def main():

@@ -998,7 +998,7 @@
     const input = () => noteInput();
     for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, input, { passive: true });
     const subjects = untrack(() => scene.subjects);
-    untrack(() => void warmWorlds({ session: s }, system, subjects, { stopped: () => stop, mayRead: () => mayReadAhead(), pause: (ms) => new Promise((r) => setTimeout(r, ms)), selected: () => ws.selection, count: warmN }));
+    untrack(() => void warmWorlds({ session: s }, system, subjects, { stopped: () => stop, mayRead: () => mayReadAhead(), pause: (ms) => new Promise((r) => setTimeout(r, ms)), selected: () => ws.selection, count: warmN, building: (a) => (a ? (document.documentElement.dataset.warming = a) : delete document.documentElement.dataset.warming) }));
     return () => {
       stop = true;
       for (const e of ["pointerdown", "keydown", "wheel"]) removeEventListener(e, input);

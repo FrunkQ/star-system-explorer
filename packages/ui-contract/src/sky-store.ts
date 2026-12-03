@@ -238,8 +238,10 @@ export class SkyStore {
     if (hit && hit.limit_mag >= upTo && !domeDue) return;
     const busy = this.#reading.get(key);
     if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, dome, onError));
+    // A view that stops listening (its screen closed) stops the reads still to come: each is seconds of kernel time
+    // on a slow device, and a later view that asks picks up from what is kept.
     const p = this.#fill(r, observer, key, upTo)
-      .then(() => (domeDue ? this.#fillDome(r, observer, key) : undefined))
+      .then(() => (domeDue && this.#heard(key) ? this.#fillDome(r, observer, key) : undefined))
       .catch((e: unknown) => onError?.(e instanceof Error ? e.message : String(e)))
       .finally(() => this.#reading.delete(key));
     this.#reading.set(key, p);
@@ -266,6 +268,11 @@ export class SkyStore {
   /** Forget every kept sky (a new universe, or a star catalogued or visited changes what the sky holds). */
   clear(): void {
     this.#kept.clear();
+  }
+
+  /** Is any view still listening for this place? */
+  #heard(key: string): boolean {
+    return (this.#listeners.get(key)?.size ?? 0) > 0;
   }
 
   #touch(key: string) {
@@ -298,7 +305,7 @@ export class SkyStore {
     const bands = [SKY_BLUE, SKY_EYE];
     let kept = have;
     if (!kept.glow) {
-      const g = await r.skyGlow({ ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE });
+      const g = await r.skyGlow({ behind: true, ...(kept.xyz_pc ? { position_pc: kept.xyz_pc } : {}), limit_mag: SKY_LIMIT, band: SKY_EYE, bands, nside: SKY_GLOW_NSIDE });
       if (!g.ok) throw new Error(g.message);
       const raw = g.glow as { nside: number; bands: { band: string; mag_arcsec2: number[] }[] };
       const glow: KeptGlow = { nside: raw.nside, mag_arcsec2: Object.fromEntries(raw.bands.map((b) => [b.band, Float32Array.from(b.mag_arcsec2)])), at_ms: now() };
@@ -306,7 +313,8 @@ export class SkyStore {
       kept.bytes = bytesOf(kept.points) + domeBytes(kept);
       this.#keep(key, kept);
     }
-    const s = await r.skyFromHere({ ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
+    if (!this.#heard(key)) return;
+    const s = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
     if (!s.ok) throw new Error(s.message);
     const list = ((s.sky as { galaxies?: RawGalaxy[] }).galaxies ?? []).filter((g) => Array.isArray(g.dir));
     kept = { ...(this.#kept.get(key) ?? kept), galaxies: readGalaxies(list, bands, now()) };
@@ -322,8 +330,9 @@ export class SkyStore {
       // Steps in order until one covers `upTo` (a view asking for 5 gets the 6.5 step, and cuts it).
       if (reached >= upTo) break;
       if (reached >= limit) continue;
+      if (reached > -Infinity && !this.#heard(key)) break;
       reached = limit;
-      const ask = { limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
+      const ask = { behind: true, limit_mag: limit, band: SKY_EYE, bands: [...SKY_BANDS], galaxies: false, points: true };
       const t0 = now();
       const prev = this.#kept.get(key);
       let kept: KeptSky;
