@@ -6301,6 +6301,20 @@
         "range": null
       },
       {
+        "description": "how much a material thins sideways as it is stretched (Poisson's ratio)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.poisson_ratio",
+        "range": null
+      },
+      {
         "description": "radiogenic heat per square metre of surface",
         "dim": [
           0,

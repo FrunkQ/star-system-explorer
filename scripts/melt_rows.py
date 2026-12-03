@@ -1,7 +1,7 @@
 """Melting inside worlds: the rock rows the melt and lid blocks read (track HF,
 package HF4b.0; design handover/design/SSE4-melt-and-heat-design.md section 8.1).
 
-Rows added to two mixtures:
+Rows added to three mixtures:
   mantle-rock  phases (solidus and liquidus fits, latent heat of fusion, the
                solidus rise of depleted rock), rigidity, creep (reference
                viscosity, temperature and activation energy, water weakening (HF7.1),
@@ -10,6 +10,8 @@ Rows added to two mixtures:
                water solubility) and thermal (conductivity, diffusivity,
                heat capacity, expansivity)
   basalt       liquid density, liquid viscosity and solid density
+  surface-ice  rigidity, Poisson's ratio and creep (viscosity near melting,
+               activation energy) for an ice shell's tidal response (HF4c.2)
 
 Every value here was written from memory on 26 Nov 2026, while the paper
 search was out (until 1 Dec 2026): all rows are "unverified" until read at
@@ -37,6 +39,9 @@ SOURCES = {
     "stolper-walker1980": ("Stolper, E. and Walker, D. 1980, Contributions to Mineralogy and Petrology 74, 7: melt density and the average composition of basalt", "10.1007/BF00375484", None, U),
     "cowan-abbot2014": ("Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27: water cycling between ocean and mantle, super-Earths need not be waterworlds (regassing by hydrated oceanic crust at spreading ridges)", "10.1088/0004-637X/781/1/27", None, U),
     "cerpa2022": ("Cerpa, N. G., Arcay, D. and Padron-Navarta, J. A. 2022, Nature Geoscience: sea-level stability over geological time owing to limited deep subduction of hydrated mantle (10 to 20 per cent of subducted water reaches the deep mantle)", "10.1038/s41561-022-00924-3", None, U),
+    "beuthe2015": ("Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm (elastic ice's shear modulus and Poisson's ratio, Table 3)", "10.1016/j.icarus.2014.10.027", None, U),
+    "goldsby-kohlstedt2001": ("Goldsby, D. L. and Kohlstedt, D. L. 2001, JGR 106, 11017: superplastic deformation of ice, experimental observations (activation energy of diffusion creep)", "10.1029/2000JB900336", None, U),
+    "tobie2003": ("Tobie, G., Choblet, G. and Sotin, C. 2003, JGR 108, 5124: tidally heated convection, constraints on Europa's ice shell thickness (ice viscosity near its melting point)", "10.1029/2003JE002099", None, U),
     "giordano2008": ("Giordano, D., Russell, J. K. and Dingwell, D. B. 2008, Earth and Planetary Science Letters 271, 123: viscosity of magmatic liquids, a model", "10.1016/j.epsl.2008.03.038", None, U),
 }
 
@@ -100,6 +105,16 @@ def apply(mixtures, val):
     b["density"] = val(2900.0, "kg m-3", "turcotte2014", U)
     b["density_liquid"] = val(2800.0, "kg m-3", "stolper-walker1980", U)
     b["viscosity_liquid"] = val(10.0, "Pa s", "giordano2008", U, note="10 to 100 Pa s")
+    # HF4c.2: how an ice shell over an ocean gives under a tide (Maxwell ice:
+    # elastic, then creeping near its melting point).
+    ice = by_id["surface-ice"]
+    ice["rigidity"] = val(3.5e9, "Pa", "beuthe2015", U, note="elastic ice Ih; read in Beuthe 2015 Table 3 on 3 Dec 2026")
+    ice["poisson_ratio"] = val(0.33, "1", "beuthe2015", U, note="elastic ice Ih; read in Beuthe 2015 Table 3 on 3 Dec 2026")
+    ice["creep"] = {
+        "viscosity_melting": val(1.0e14, "Pa s", "tobie2003", U,
+                                 note="near the melting point; 1e13 to 1e15 argued, set by the grain size (fudge register hf4c-ice-melting-viscosity)"),
+        "activation": val(5.94e4, "J mol-1", "goldsby-kohlstedt2001", U, note="diffusion creep"),
+    }
     # HF7.1 (mantle water design section 4): sinking plates carry the water
     # of crust hydrated by an ocean back into the mantle.
     b["regassing"] = {

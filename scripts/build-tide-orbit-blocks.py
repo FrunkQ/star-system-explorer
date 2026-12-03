@@ -213,6 +213,81 @@ blocks.append(block(
     positive=["tau"]))
 
 
+# --------------------------------------- HF4c.2: an ice shell over an ocean
+BEUTHE15 = ("Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm (the membrane spring constant, the "
+            "Love numbers of a rigid mantle under an ocean, crust heating from Im Lambda). doi:10.1016/j.icarus.2014.10.027")
+GOLDSBY01 = ("Goldsby, D. L. and Kohlstedt, D. L. 2001, JGR 106, 11017: superplastic deformation of ice (activation energy "
+             "of diffusion creep). doi:10.1029/2000JB900336")
+R_GAS = 8.314462618
+
+
+def ice_shell(mu, eta, Ea, k, Tm, Ts, q, w, rw, rho, g, R, nu):
+    d = k * Tm * math.log(Tm / Ts) / q
+    l = k * Tm * Tm * R_GAS / (Ea * q)
+    x = mu / (w * eta)
+    f = math.exp(-d / l)
+    I = mu * l * (math.atan(x) - math.atan(x * f))
+    J = mu * l * (d / l - 0.5 * math.log(1 + x * x) + 0.5 * math.log(1 + x * x * f * f))
+    F = 8 * (1 + nu) / (5 + nu) / (rw * g * R * R)
+    z = rw / rho
+    h = 5 / (5 - 3 * z)
+    u = 1 + F * J * h
+    v = F * I * h
+    D = u * u + v * v
+    return 0.6 * z * h * v / D, 0.6 * z * h * u / D, d, l
+
+
+# Europa under a 0.02 W/m2 shell (brine melting at 270 K): Im k2 near 1e-3, a shell about 30 km thick.
+eu = ice_shell(3.5e9, 1.0e14, 5.94e4, 2.4, 270.0, 100.0, 0.02, 2.05e-5, 1000.0, 3013.0, 1.315, 1.5608e6, 0.33)
+assert 3e-4 < eu[0] < 3e-3 and 25e3 < eu[2] < 40e3, eu
+# Fluid limit (no shell): k2 -> (3/5) z h0, the rigid-mantle ocean's k2 (Beuthe 2015 eq. 44).
+fl = ice_shell(1.0e-3, 1.0e14, 5.94e4, 2.4, 270.0, 100.0, 0.02, 2.05e-5, 1000.0, 3013.0, 1.315, 1.5608e6, 0.33)
+assert abs(fl[1] - 0.6 * (1000 / 3013) * 5 / (5 - 3 * 1000 / 3013)) < 1e-6, fl
+blocks.append(block(
+    "sse.tides.ice_shell_response", "How an ice shell floating on an ocean gives and lags under a tide",
+    "Λ = 8(1+ν)/(5+ν) ∫μ dz / (ρ_w g R²);  h₂ = h₂°/(1 + Λ h₂°),  h₂° = 5/(5 − 3ρ_w/ρ̄);  k₂ = (3/5)(ρ_w/ρ̄) h₂",
+    "d = k * Tm * ln(Tm / Ts) / q\nl = k * Tm * Tm * Rg / (Ea * q)\nx = mu / (w * eta)\nf = exp(-d / l)\ny = x * x\n"
+    "I = mu * l * (atan2(x, 1) - atan2(x * f, 1))\nJ = mu * (d + l * ln((1 + y * f * f) / (1 + y)) / 2)\n"
+    "z = rw / rho\nh = 5 / (5 - 3 * z)\nF = 8 * (1 + nu) / (5 + nu) / (rw * g * R * R) * h\nu = 1 + F * J\nv = F * I\n"
+    "e = 3/5 * z * h / (u * u + v * v)\nki = e * v\nkr = e * u",
+    {"mu": ("interior.rigidity", "kg m-1 s-2", "how stiff the ice is (its elastic shear modulus)", "rigidity"),
+     "eta": ("interior.viscosity", "kg m-1 s-1", "how slowly the ice creeps near its melting point", "viscosity"),
+     "Ea": ("interior.creep_activation_energy", "J mol-1", "how fast the ice stiffens as it cools (activation energy of its creep)", "activation"),
+     "k": ("interior.thermal_conductivity", "W m-1 K-1", "how well the ice conducts heat at its melting point", "conductivity"),
+     "Tm": ("layer.base_temperature", "K", "temperature at the shell's base, where it melts", "melting_temperature"),
+     "Ts": ("layer.top_temperature", "K", "temperature at the surface", "surface_temperature"),
+     "q": ("layer.conductive_heat_flow", "W m-2", "heat leaving through the shell", "heat_flow"),
+     "w": ("tides.frequency", "s-1", "how fast the tide flexes it (the orbit's mean motion for a locked moon)", "frequency"),
+     "rw": ("layer.density", "kg m-3", "density of the ocean under the shell", "ocean_density"),
+     "rho": ("body.bulk_density", "kg m-3", "mean density of the world", "density"),
+     "g": ("body.surface_gravity", "m s-2", "gravity at the surface", "gravity"),
+     "R": ("body.radius", "m", "radius of the world", "radius"),
+     "nu": ("interior.poisson_ratio", "1", "how much the ice thins sideways as it is stretched (Poisson's ratio)", "poisson_ratio"),
+     "Rg": ("constant.R_gas", "J mol-1 K-1", "gas constant", "")},
+    {"ki": ("tides.im_k2", "1", "share of the tide's work the shell turns to heat (Im k2)", "im_k2"),
+     "kr": ("tides.re_k2", "1", "how far the world's shape follows the tide (Re k2)", "re_k2"),
+     "d": ("layer.thickness", "m", "thickness of the ice shell that conducts the heat", "shell_thickness"),
+     "l": ("layer.thickness", "m", "thickness of the warm ice at the shell's base that creeps and makes the heat", "soft_thickness")},
+    {"text": "Beuthe, M. 2015, Icarus 248, 109", "doi": "10.1016/j.icarus.2014.10.027",
+     "where": "section 4: the membrane spring constant Λ = 8(1+ν̄)/(5+ν̄) μ̄ d/(ρgR²) with μ̄ the shell's mean shear modulus (eq. 10), the k₂-h₂ relation (1+Λ)h₂ = 1+k₂ and the rigid-mantle Love numbers h₂ = h₂°/(1+Λh₂°), h₂° = 5/(5−3ρ/ρ̄); the heat made in the shell goes with Im Λ (section 7.4)"},
+    [BEUTHE15, GOLDSBY01],
+    "A moon with an ocean under its ice flexes far more than a solid one: the ocean lets the whole surface rise and "
+    "fall, and the ice shell, floating on it, is stretched every orbit. Cold ice is stiff and stores the stretch like "
+    "a spring; the warm ice at the shell's base creeps and turns it into heat. That is why Europa can keep its ocean "
+    "while a solid moon of its size would be cold.",
+    "Thin-shell membrane theory with depth-dependent Maxwell ice (Beuthe 2015). The shell conducts heat q with "
+    "k = k_m T_m/T, so it is d = k_m T_m ln(T_m/T_s)/q thick. Its viscosity rises as exp(E_a/R_g (1/T − 1/T_m)), "
+    "linearised about the base (Frank-Kamenetskii), so the creeping ice is a layer l = k_m T_m² R_g/(E_a q) thick and "
+    "the depth integrals of the Maxwell modulus μ/(1 − iδ), δ = μ/(ωη), are closed forms in arctan and ln. The mantle "
+    "is taken as rigid under a uniform ocean (a few per cent on h₂ for a stiff rocky mantle, Beuthe's section 4.5); "
+    "the shell is massless and ν̄ real. A convecting shell's warm interior and the shell's own mass are not in it.",
+    [ex({"mu": 3.5e9, "eta": 1.0e14, "Ea": 5.94e4, "k": 2.4, "Tm": 270.0, "Ts": 100.0, "q": 0.02, "w": 2.05e-5,
+         "rw": 1000.0, "rho": 3013.0, "g": 1.315, "R": 1.5608e6, "nu": 0.33},
+        {"ki": eu[0], "kr": eu[1], "d": eu[2], "l": eu[3]})],
+    constants={"Rg": "sheet/R_gas"},
+    positive=["mu", "eta", "Ea", "k", "Tm", "Ts", "q", "w", "rw", "rho", "g", "R"]))
+
+
 def main():
     doc = {"format": "sse.formulas/1", "family": "sse.tides", "about": ABOUT, "atoms": blocks}
     text = json.dumps(doc, indent=1, ensure_ascii=False) + "\n"

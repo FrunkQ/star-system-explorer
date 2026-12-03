@@ -44,17 +44,17 @@
     },
     {
       "body": "Ganymede",
-      "craters": 16,
+      "craters": 13,
       "erased": {
-        "resurfaced by the regime": 1158
+        "resurfaced by the regime": 1161
       },
-      "features": "7e558c94dff7125ace2ae7e128bdfaaad30f06caffeac69e67758209d4b27acc",
+      "features": "7ed31053f9ced133ccc85c54cd6026e96bfd86b3c4f6f0e226718f719b000e2e",
       "listed_d_km": 105.24892,
       "plains": 0,
       "shields": 0,
       "tiles": [
-        "012d6b7e6bf384d81084cda7e621a62e8b6ddac707aa3f2dabdad814e56a5fc2",
-        "e9a3c551748a68c8f678101ccf001b95e537f814ccdbace323def98aad7950ed"
+        "fbcd850539254e377a63ebb7847fbf84eeae055c357528fefed2c82c1c87777f",
+        "dc6afdb130594fb025f7f8b60f60686df03dcd46efdfe02ffa5b40739487706f"
       ]
     }
   ]
