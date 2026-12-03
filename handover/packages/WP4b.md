@@ -43,3 +43,7 @@ Asked 3 Dec, after part 2 merged (PR 962): the follow-ups as one PR.
 - Found on the way: the card's aurora, decks and lump reads checked the card's props when they landed, and those
   getters throw once the card's subject has gone (a page error on stepping between worlds after a tab switch). They
   now check the card's own record of the world it shows.
+- Fixed after 2b merged (PR 965): Sizes carried a giant on a 256-across copy of the store's 1024-across face but with
+  the full-size winds, and `flowFace` leaves a face whose size differs from its winds' where it is, so Sizes' giants
+  stopped sliding. `flowAtWidth` (true-air.ts) now shrinks the face and its winds together. Test
+  `packages/renderer/test/flow-width.test.ts` (the bands slide; a face shrunk without its winds does not).
