@@ -120,7 +120,9 @@ try {
     const first = r[0][0];
     assert.ok(f.up.slice(0, Math.floor(shadowPx) - 2).every((v) => v <= 12), "the shadow is dark to its edge");
     assert.ok(first >= shadowPx - 2, `first light at ${first} px, the shadow's edge at ${shadowPx}`);
-    const arch = r.find(([a]) => a >= archPx - 2);
+    // Where light begins (Alex, 2 Dec 2026, PR 942): the first pixel with any light, so the tone map's toe, which draws
+    // a faint edge a count or two darker, does not move it; the dark-shadow floor above stays at 12.
+    const arch = runs(f.up, 0).find(([a]) => a >= archPx - 2);
     assert.ok(arch && Math.abs(arch[0] - archPx) <= 2, `the arch starts at ${arch?.[0]} px, the table says ${archPx}`);
     assert.ok(f.left > f.right * 1.2, `X-rays: the side turning towards the viewer is brighter (${f.left} against ${f.right})`);
     await shot(gm, `black-hole-1-stellar-xray-${vp}`);

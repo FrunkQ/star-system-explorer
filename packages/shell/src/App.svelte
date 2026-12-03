@@ -121,6 +121,9 @@
   import { loadPref, savePref } from "./prefs.ts";
   import { createSymbols } from "./symbols.svelte.ts";
   import PerfReadout from "./PerfReadout.svelte";
+  import { noteWorldChosen, pictureWorlds, warmCount, warmWorlds } from "../../views/body/src/warm-worlds.ts";
+  import { keepSurfaces } from "../../views/body/src/surface.ts";
+  import { mayReadAhead, noteInput } from "../../views/body/src/finer-tiles.ts";
   import { perf } from "../../ui-contract/src/index.ts";
   import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
 
@@ -977,6 +980,37 @@
     const folder = packFolder();
     const held = sc.system === SOL ? (folder ? { key: folder, read: folderRead(folder) } : (() => { const h = heldRoll(s.stack().base); return h ? { key: `stack:${s.stack().hash}`, read: h.read } : null; })()) : null;
     untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held));
+  });
+  // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
+  // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn
+  // one at a time, most chosen first, in any view, so a world chosen later shows its picture at once
+  // (views/body warm-worlds.ts). How many, and how many are kept, follow the device's memory.
+  const warmN = warmCount((typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined));
+  keepSurfaces(warmN + 6);
+  // Only a new system (or seat, or the stage held) restarts it: the scene object itself is replaced as bodies move.
+  const warmSystem = $derived(scene.fixture ? null : scene.system);
+  $effect(() => {
+    const s = session;
+    const system = warmSystem;
+    if (!s || system === null || s.seat.authority !== "gm" || ws.held) return;
+    s.keepGround?.(warmN + 2);
+    let stop = false;
+    const input = () => noteInput();
+    for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, input, { passive: true });
+    const subjects = untrack(() => scene.subjects);
+    untrack(() => void warmWorlds({ session: s }, system, subjects, { stopped: () => stop, mayRead: () => mayReadAhead(), pause: (ms) => new Promise((r) => setTimeout(r, ms)), selected: () => ws.selection, count: warmN, building: (a) => (a ? (document.documentElement.dataset.warming = a) : delete document.documentElement.dataset.warming) }));
+    return () => {
+      stop = true;
+      for (const e of ["pointerdown", "keydown", "wheel"]) removeEventListener(e, input);
+    };
+  });
+  // A world chosen counts toward "most used", for the order above.
+  $effect(() => {
+    const sel = ws.selection;
+    const sc = untrack(() => scene);
+    if (!sel || sc.fixture || !pictureWorlds(sc.subjects).some((x) => x.address === sel)) return;
+    const t = setTimeout(() => noteWorldChosen(sc.system, sel), 1000);
+    return () => clearTimeout(t);
   });
   // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
   $effect(() => {

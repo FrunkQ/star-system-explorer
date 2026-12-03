@@ -36,6 +36,57 @@ export interface SurfaceTile {
   ground_rgb?: Float32Array | number[];
 }
 
+/**
+ * Each channel of a packed tile (`resolved_system` with `packed: true`, kernel KR5): bytes per value and whether signed,
+ * as the kernel's `PACKED_CHANNELS` (crates/sse-kernel/src/adopt.rs).
+ */
+const PACKED_CHANNELS: Readonly<Record<string, readonly [1 | 2 | 4, boolean]>> = {
+  elevation_dm: [4, true],
+  material: [1, false],
+  cover: [1, false],
+  slope_ddeg: [2, false],
+  surface_age_myr: [4, false],
+  albedo: [2, false],
+  flow: [1, false],
+  wetness: [1, false],
+  deposit: [1, false],
+  structure: [1, false],
+  colour: [4, false],
+  maturity: [1, false],
+  snow: [1, false],
+  dust: [1, false],
+};
+
+/**
+ * A tile as the kernel sends it, packed or plain, as the plain tile: a packed tile's `packed` object (each channel as
+ * base64 of its little-endian values) becomes the same number arrays a plain tile carries. Unknown channels are refused
+ * rather than dropped, so a kernel that packs a new channel fails loudly here.
+ */
+export function unpackTile(raw: Record<string, unknown>): SurfaceTile {
+  const packed = raw.packed as Record<string, string> | undefined;
+  if (!packed) return raw as unknown as SurfaceTile;
+  const out: Record<string, unknown> = { ...raw };
+  delete out.packed;
+  for (const [key, text] of Object.entries(packed)) {
+    const spec = PACKED_CHANNELS[key];
+    if (!spec) throw new Error(`packed tile channel ${key} is not known`);
+    const bin = atob(text);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const [width, signed] = spec;
+    const view = new DataView(bytes.buffer);
+    const n = bytes.length / width;
+    const values = new Array<number>(n);
+    for (let i = 0; i < n; i++) {
+      const at = i * width;
+      values[i] =
+        width === 1 ? view.getUint8(at) : width === 2 ? view.getUint16(at, true) : signed ? view.getInt32(at, true) : view.getUint32(at, true);
+    }
+    out[key] = values;
+  }
+  return out as unknown as SurfaceTile;
+}
+
 /** The kernel's names for the material and cover codes (atlas.rs MATERIALS and COVERS). */
 export const MATERIALS = ["basalt", "granite", "regolith", "ice", "sediment", "lava", "cloud", "organic sediment", "carbon"] as const;
 export const COVERS = ["none", "water", "magma", "hydrocarbon", "ice"] as const;
@@ -247,8 +298,8 @@ export const SOFT_GROUND_CELLS = 2;
 
 /**
  * Bare ground's colour softened over its neighbours (natural outlines' second half): square patches of ground colour
- * become gradients, as they look from a distance. Only bare samples are averaged, and only with bare samples, so a
- * coast or an ice edge stays where it is. Laid on as `ground_rgb` (presentation only); covers and every kernel value
+ * become gradients, as they look from a distance. Only ground samples (bare, or under snow that hides part of it) are
+ * averaged, and only with each other, so a coast or an ice edge stays where it is. Laid on as `ground_rgb` (presentation only); covers and every kernel value
  * are untouched. Fudge register: "Natural outlines".
  */
 export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): SurfaceTile {
@@ -258,10 +309,14 @@ export function softenGround(t: SurfaceTile, cells = SOFT_GROUND_CELLS): Surface
   const rgb = new Float32Array(n * 3);
   let any = false;
   for (let k = 0; k < n; k++) {
-    if ((COVERS[t.cover[k]!] ?? "none") !== "none") continue;
+    // Ground: bare, or showing through snow or frost that hides only part of it (PQ15c). Its own colour, before the
+    // snow is laid over it (sampleColour lays the snow on by its share, once).
+    const cover = COVERS[t.cover[k]!] ?? "none";
+    const snow = t.snow?.[k] ?? 0;
+    if (cover !== "none" && !(cover === "ice" && snow > 0 && snow < 255)) continue;
     bare[k] = 1;
     any = true;
-    const c = sampleColour(t, k, 1);
+    const c = bareColour(t, k);
     rgb[k * 3] = c[0];
     rgb[k * 3 + 1] = c[1];
     rgb[k * 3 + 2] = c[2];

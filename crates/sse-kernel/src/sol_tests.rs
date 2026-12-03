@@ -125,6 +125,121 @@ fn tiles_alone_are_the_full_answers_tiles() {
     assert!(alone["facts"].as_object().unwrap().is_empty());
 }
 
+/// KR5: packed tiles carry the same numbers as plain ones, every channel of
+/// them, and nothing else changes. A new array channel on a tile fails here
+/// until `packed_tile` packs it.
+#[test]
+fn packed_tiles_carry_the_same_numbers() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let of = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let tiles = serde_json::json!([
+        {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
+        {"body":of("Earth"),"face":4,"level":1,"x":0,"y":1},
+        {"body":of("Mars"),"face":0,"level":0,"x":0,"y":0},
+        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0}
+    ]);
+    let plain = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    let packed = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true,"packed":true}),
+    );
+    let unb64 = |t: &str| -> Vec<u8> {
+        let val = |c: u8| match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => panic!("not base64: {c}"),
+        } as u32;
+        let mut out = vec![];
+        for q in t.as_bytes().chunks(4) {
+            let pad = q.iter().filter(|c| **c == b'=').count();
+            let n = q.iter().take(4 - pad).fold(0u32, |a, c| a << 6 | val(*c)) << (6 * pad);
+            out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
+        }
+        out
+    };
+    let (pt, kt) = (
+        plain["tiles"].as_array().unwrap(),
+        packed["tiles"].as_array().unwrap(),
+    );
+    assert_eq!(pt.len(), 4);
+    assert_eq!(pt.len(), kt.len());
+    let mut channels = std::collections::BTreeSet::new();
+    for (p, q) in pt.iter().zip(kt) {
+        let (p, q) = (p.as_object().unwrap(), q.as_object().unwrap());
+        let pk = q["packed"].as_object().unwrap();
+        for (key, v) in p {
+            if v.is_array() && v.as_array().unwrap().iter().all(|x| x.is_number()) && key != "tags"
+            {
+                let (_, width, signed) = crate::adopt::PACKED_CHANNELS
+                    .iter()
+                    .find(|c| c.0 == key)
+                    .unwrap_or_else(|| panic!("channel {key} is not packed"));
+                let bytes = unb64(pk[key].as_str().unwrap());
+                let got: Vec<i64> = bytes
+                    .chunks(*width)
+                    .map(|c| {
+                        let mut b = [0u8; 8];
+                        b[..*width].copy_from_slice(c);
+                        let u = u64::from_le_bytes(b);
+                        if *signed && c[width - 1] & 0x80 != 0 {
+                            (u | !0u64 << (8 * width)) as i64
+                        } else {
+                            u as i64
+                        }
+                    })
+                    .collect();
+                let want: Vec<i64> = v
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_i64().unwrap())
+                    .collect();
+                assert_eq!(got, want, "{key}");
+                assert!(!q.contains_key(key), "{key} sent twice");
+                channels.insert(key.clone());
+            } else {
+                assert_eq!(q.get(key), Some(v), "{key}");
+            }
+        }
+        // Nothing added but `packed`, and it holds only the plain tile's channels.
+        assert!(q.keys().all(|k| k == "packed" || p.contains_key(k)));
+        assert!(pk.keys().all(|k| p.contains_key(k)));
+    }
+    // Every channel seen at least once across these worlds, colour and snow included.
+    for c in [
+        "elevation_dm",
+        "material",
+        "colour",
+        "wetness",
+        "maturity",
+        "flow",
+    ] {
+        assert!(channels.contains(c), "{c} never seen: {channels:?}");
+    }
+    // Less text too (most values are one or two digits, so the gain is in
+    // the work: a few strings to decode instead of a million numbers to parse).
+    let (a, b) = (plain.to_string().len(), packed.to_string().len());
+    assert!(b * 5 < a * 4, "packed {b} against plain {a}");
+}
+
 /// base-sol as it ships: measured air, temperature and water reach the
 /// chain, which then gives the planets we know. Plates and a field on Earth;
 /// a still lid and no field on Venus and Mars.
@@ -1795,6 +1910,41 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
 }
 
+/// GH1: the giants' weather reads their measured own heat (Voyager energy
+/// balances), not nothing: Jupiter 5.444 W/m², Neptune 0.434, Uranus barely
+/// any; Earth has none. The measured 1 bar temperatures stand as measured.
+#[test]
+fn giants_weather_reads_their_measured_own_heat() {
+    let mut k = open_sol(&[]);
+    let heat = |k: &mut crate::Kernel, name: &str| {
+        let w = world(k, name);
+        let c = send(
+            k,
+            serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":w["address"]}),
+        );
+        (
+            c["data"]["core"]["conditions"]["internal_flux_w_m2"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{name}: {c:.400}")),
+            c["data"]["core"]["conditions"]["t_surface_k"]
+                .as_f64()
+                .unwrap(),
+        )
+    };
+    let (jq, jt) = heat(&mut k, "Jupiter");
+    assert!((jq - 5.444).abs() < 1e-9, "Jupiter {jq}");
+    assert_eq!(jt, 165.0);
+    let (nq, nt) = heat(&mut k, "Neptune");
+    assert!((nq - 0.4338).abs() < 1e-9, "Neptune {nq}");
+    assert_eq!(nt, 72.0);
+    let (uq, _) = heat(&mut k, "Uranus");
+    assert!(uq > 0.0 && uq < 0.1, "Uranus {uq}");
+    let (sq, _) = heat(&mut k, "Saturn");
+    assert!((sq - 2.01).abs() < 1e-9, "Saturn {sq}");
+    let (eq, _) = heat(&mut k, "Earth");
+    assert_eq!(eq, 0.0);
+}
+
 /// PQ15: snow, sea ice and frost follow the date. In the quarter of the
 /// year when Earth's northern sea ice reaches furthest, no land beside
 /// frozen sea is bare (the thin dark loops of the PQ2b shots were bare low
@@ -1912,6 +2062,92 @@ fn snow_and_frost_follow_the_date() {
             "{w}'s snow or frost ends at a hard line: {fading:?}"
         );
     }
+}
+
+/// PQ15d: Mars's frost cap thins into its ground smoothly. A place under
+/// frost reflects ground and frost mixed by the share the frost hides, so its
+/// albedo has no jump where that share crosses half and the cover turns to
+/// ice (it jumped from the ground's 0.3 to the ice's 0.6 there, which drew
+/// the cap's edge as a staircase one sample to a step). Run with the albedo
+/// taken from the cover class alone it goes red.
+#[test]
+fn frost_edge_mixes_ground_and_frost() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let now = r["at_s"]
+        .as_i64()
+        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let facts = r["facts"].as_object().unwrap().clone();
+    let (mars, _) = facts.iter().find(|(_, f)| f["name"] == "Mars").unwrap();
+    // [snow share 0-255, albedo] of each northern sample.
+    let read = |k: &mut crate::Kernel, day: f64| -> Vec<[f64; 2]> {
+        let mut tiles = vec![];
+        for face in 0..6 {
+            for x in 0..2 {
+                for y in 0..2 {
+                    tiles.push(serde_json::json!({"body":mars,"face":face,"level":1,"x":x,"y":y}));
+                }
+            }
+        }
+        let at = now + (day * 86400.0) as i64;
+        let t = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"at_s":at}),
+        );
+        let mut out = vec![];
+        for tile in t["tiles"].as_array().unwrap() {
+            let key = &tile["key"];
+            let face = key["face"].as_u64().unwrap() as u8;
+            let (x, y) = (key["x"].as_u64().unwrap(), key["y"].as_u64().unwrap());
+            let s = tile["samples"].as_u64().unwrap();
+            let total = (s * 2) as f64;
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    let u = -1.0 + 2.0 * ((x * s + i) as f64 + 0.5) / total;
+                    let v = -1.0 + 2.0 * ((y * s + j) as f64 + 0.5) / total;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let la = sse_core::math::asin(d[2]).to_degrees();
+                    if la < 0.0 {
+                        continue;
+                    }
+                    out.push([
+                        tile["snow"][idx].as_u64().unwrap_or(0) as f64,
+                        tile["albedo"][idx].as_u64().unwrap() as f64 / 1000.0,
+                    ]);
+                }
+            }
+        }
+        out
+    };
+    // The date in Mars's year with the most ground partly under frost.
+    let edge = |v: &[[f64; 2]]| v.iter().filter(|x| x[0] > 0.0 && x[0] < 255.0).count();
+    let samples = (0..4)
+        .map(|q| read(&mut k, q as f64 * 686.98 / 4.0))
+        .max_by_key(|v| edge(v))
+        .unwrap();
+    assert!(edge(&samples) > 1000, "Mars's frost has an edge to read");
+    // No jump in albedo where the share crosses half (the cover turns to ice
+    // there): just under against just over.
+    let mean = |lo: f64, hi: f64| {
+        let v: Vec<f64> = samples
+            .iter()
+            .filter(|x| x[0] >= lo && x[0] < hi)
+            .map(|x| x[1])
+            .collect();
+        (v.iter().sum::<f64>() / v.len().max(1) as f64, v.len())
+    };
+    let (under, nu) = mean(112.0, 128.0);
+    let (over, no) = mean(128.0, 144.0);
+    eprintln!("albedo either side of half cover: {under:.3} ({nu}) and {over:.3} ({no})");
+    assert!(nu > 0 && no > 0, "samples either side of half cover");
+    assert!(
+        (over - under).abs() < 0.05,
+        "albedo jumps at half cover: {under:.3} to {over:.3}"
+    );
 }
 
 /// PQ19: Mars's dust mantle follows its winds. Dust settles everywhere and

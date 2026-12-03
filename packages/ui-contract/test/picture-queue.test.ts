@@ -24,18 +24,26 @@ test("a system read asked after a world's ground is answered before it; the grou
     const world = sceneFromResolved(r.result).subjects.find((b) => b.label === "Earth");
     assert.ok(world);
     // What the kernel is asked, in order: a ground half carries tiles.
+    // The first system read is held in the kernel until the second has been asked, so the order tested never depends
+    // on how fast the machine is (main's CI once finished the first read before a 30 ms wait was up).
     const sent: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let holding = true;
     const raw = k.client.callRaw.bind(k.client);
-    k.client.callRaw = (req: string) => {
+    k.client.callRaw = async (req: string) => {
       const q = JSON.parse(req) as { op: string; tiles?: unknown[] };
       if (q.op === "resolved_system") sent.push(q.tiles ? "ground" : "system");
+      if (q.op === "resolved_system" && !q.tiles && holding) ((holding = false), await held);
       return raw(req);
     };
     const ground = s.surfaceTiles(sys, world.address);
-    const first = s.resolvedSystem(sys);
+    // Dated reads, so the session's kept read of today (KR1) does not answer them without asking the kernel.
+    const first = s.resolvedSystem(sys, 1e6);
     // A second system read, asked while the first runs and the ground waits: it goes ahead of the ground too.
     await new Promise((r) => setTimeout(r, 30));
-    const second = s.resolvedSystem(sys);
+    const second = s.resolvedSystem(sys, 2e6);
+    release();
     const [t] = await Promise.all([ground, first, second]);
     assert.deepEqual(sent, ["system", "system", "ground", "ground"], "both system reads go ahead of the ground");
     assert.ok(t.ok);

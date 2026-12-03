@@ -166,7 +166,11 @@ export async function frameShot(page, s, rec, opts = {}) {
   await settle(page);
   // Every world's surface read (the one kernel worker answers in order, about a minute on the Solar System), then
   // the finish's own word that the frame is sharp (rest state "sharp"), else whatever it reached.
+  // The chosen world's own face first (the chart's data-true-chosen), then the rest in view.
+  await page.waitForFunction((c) => document.querySelector(c)?.querySelector("[data-true-chosen]")?.getAttribute("data-true-chosen") !== "reading", chart, { timeout: 420000 }).catch(() => (rec.surfacesNote = "its own surface still reading"));
   await page.waitForFunction((c) => !/Reading surfaces/.test(document.querySelector(c)?.textContent ?? ""), chart, { timeout: 420000 }).catch(() => (rec.surfacesNote = "surfaces still reading"));
+  // Large worlds read finer ground once framed ("Focussing on X: the finer ground is being read"): wait for it to finish.
+  await page.waitForFunction((c) => !/Focussing on/.test(document.querySelector(c)?.textContent ?? ""), chart, { timeout: 180000 }).catch(() => (rec.focusNote = "still focussing"));
   await page.waitForTimeout(opts.settleMs ?? 3000);
   await page.waitForFunction((c) => /\|sharp\|/.test(document.querySelector(`${c} canvas.gpu`)?.getAttribute("data-quality") ?? ""), chart, { timeout: 30000 }).catch(() => (rec.sharpNote = "never sharp"));
   // The world's own axes at the date, and the camera direction the photograph's face asks for (cards take it as their pose).

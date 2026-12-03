@@ -11,7 +11,7 @@ import type { TrueTexture } from "./true-look.ts";
 import { badge, Governor, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
-import { lightDir, narrate, prepare, type Prepared } from "./surface.ts";
+import { lightDir, narrate, prepare, relief, type Prepared } from "./surface.ts";
 import type { GlobeGpu } from "./gpu-globe.ts";
 import { air as airOf, type Air, type AirFacts } from "./atmosphere.ts";
 import { place, type Placement, type ProbeResult } from "./probe.ts";
@@ -116,6 +116,12 @@ export interface GlobeRun {
   /** The weather at a point: the cell's layers and rain, and a storm over it (radius sizes the storms). */
   weatherAt(lon_deg: number, lat_deg: number, radius_km: number): ReturnType<typeof weatherAt>;
   setView(lon: number, lat: number): void;
+  /**
+   * The surface this runtime already worked out for a globe and colouring, re-tilted to the relief asked for, or null
+   * when it holds none that matches (KR1: a photograph reuses it instead of working the same world out twice).
+   * Read only: never change it.
+   */
+  preparedFor(globe: Globe, colour: string, exaggeration: number): Prepared | null;
   update(o: Partial<GlobeRunOptions>): void;
   /** Recent frame times in ms, newest last (for tests and the badge). */
   frameTimes(): readonly number[];
@@ -457,6 +463,9 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let ready = chooseTier().then(() => ((dirty = true), kick()));
 
   return {
+    preparedFor(g, colour, exaggeration) {
+      return prepared && prepared.globe === g && prepared.colour === colour ? relief(prepared, exaggeration) : null;
+    },
     setGlobe(g) {
       globe = g;
       dirty = true;
