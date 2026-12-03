@@ -24,6 +24,9 @@
 
 use crate::colour::{response, run};
 use crate::haze::IndexTable;
+
+/// The Mie series block: extinction, scattering, asymmetry of one sphere.
+const MIE: &str = "sse.light.mie_scattering";
 use crate::table::Eye;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
@@ -159,18 +162,22 @@ impl Material {
         let mut stretched = false;
         let (omega, extinction) = match optics {
             Optics::Index { table, radius_m } => {
+                // The Mie series, exact for a sphere of any size: anomalous
+                // diffraction overstates the scattering of particles smaller
+                // than the wavelength (a 0.05 µm haze about fourfold).
                 let (n0, k0, _) = table.at(at_nm);
-                let q0 = run(
-                    "sse.light.particle_albedo",
-                    &[*radius_m, at_nm * 1e-9, n0, k0],
-                )?[0];
+                let q0 = run(MIE, &[*radius_m, at_nm * 1e-9, n0, k0])?[0];
                 let mut om = vec![];
                 let mut ex = vec![];
                 for l in wavelengths_m {
                     let (n, k, s) = table.at(l * 1e9);
                     stretched |= s;
-                    let a = run("sse.light.particle_albedo", &[*radius_m, *l, n, k])?;
-                    om.push(a[2]);
+                    let a = run(MIE, &[*radius_m, *l, n, k])?;
+                    om.push(if a[0] > 0.0 {
+                        (a[1] / a[0]).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    });
                     ex.push(if q0 > 0.0 { a[0] / q0 } else { 1.0 });
                 }
                 (om, ex)
@@ -476,17 +483,23 @@ pub fn name_key(s: &str) -> String {
 
 /// The sheet's substance a condensate names, by its id or any of its names.
 pub fn substance_named(sheet: &sse_reference::Reference, condensate: &str) -> Option<String> {
-    let want = name_key(condensate);
+    named_in(sheet, "substances", condensate)
+}
+
+/// The sheet's row, in `table`, that a name means, by its id or any of its
+/// names.
+fn named_in(sheet: &sse_reference::Reference, table: &str, name: &str) -> Option<String> {
+    let want = name_key(name);
     if want.is_empty() {
         return None;
     }
-    let listing = sheet.listing(Some("substances"));
-    let ids = listing.get("substances")?.as_array()?;
+    let listing = sheet.listing(Some(table));
+    let ids = listing.get(table)?.as_array()?;
     for id in ids.iter().filter_map(|v| v.as_str()) {
         if name_key(id) == want {
             return Some(id.to_string());
         }
-        let row = sheet.row("substances", id)?;
+        let row = sheet.row(table, id)?;
         let names = row.get("names").and_then(|n| n.as_object());
         if names.is_some_and(|n| {
             n.values()
@@ -497,6 +510,63 @@ pub fn substance_named(sheet: &sse_reference::Reference, condensate: &str) -> Op
         }
     }
     None
+}
+
+/// A haze's measured or retrieved index from the sheet, when the haze's
+/// kind names a substance or mixture that carries one
+/// (`optical.refractive_index`); `None` when the sheet has no index for it
+/// yet, and the haze is drawn from its colour.
+pub fn haze_optics(
+    sheet: &sse_reference::Reference,
+    kind: &str,
+    radius_m: f64,
+) -> Result<Option<Optics>, String> {
+    if radius_m <= 0.0 {
+        return Ok(None);
+    }
+    let Some(id) =
+        named_in(sheet, "substances", kind).or_else(|| named_in(sheet, "mixtures", kind))
+    else {
+        return Ok(None);
+    };
+    Ok(IndexTable::from_sheet(sheet, &id)?.map(|table| Optics::Index { table, radius_m }))
+}
+
+/// A haze moved to the particle size its index was retrieved for, holding
+/// its mass per area: the optical depth at `at_nm` scales as Q / r (a
+/// layer of spheres of one density, tau = 3 Q M / (4 rho r)), with Q each
+/// size's extinction efficiency from the Mie series. Returns
+/// the optics at the new size and the new optical depth; an index with no
+/// retrieved size, or a haze already at it, comes back as given.
+pub fn at_retrieved_size(
+    optics: Optics,
+    optical_depth: f64,
+    at_nm: f64,
+) -> Result<(Optics, f64), String> {
+    let Optics::Index { table, radius_m } = optics else {
+        return Ok((optics, optical_depth));
+    };
+    let Some(r_um) = table.retrieved_radius_um.filter(|r| *r > 0.0) else {
+        return Ok((Optics::Index { table, radius_m }, optical_depth));
+    };
+    let to_m = r_um * 1e-6;
+    if radius_m <= 0.0 || to_m == radius_m {
+        return Ok((Optics::Index { table, radius_m }, optical_depth));
+    }
+    let (n, k, _) = table.at(at_nm);
+    let q = |r: f64| -> Result<f64, String> { Ok(run(MIE, &[r, at_nm * 1e-9, n, k])?[0]) };
+    let (q_from, q_to) = (q(radius_m)?, q(to_m)?);
+    if q_from <= 0.0 {
+        return Err("a haze's particles have no extinction where its depth is given".into());
+    }
+    let tau = optical_depth * (q_to / q_from) * (radius_m / to_m);
+    Ok((
+        Optics::Index {
+            table,
+            radius_m: to_m,
+        },
+        tau,
+    ))
 }
 
 /// A condensate's optics from the sheet: its measured index for solids

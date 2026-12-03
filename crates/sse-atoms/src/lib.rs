@@ -932,6 +932,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),
     ("weather.condensed_column", "mass of cloud held above each square metre (kg/m²)"),
+    ("weather.cloud_density", "mass of cloud particles in each cubic metre of air (kg/m³)"),
+    ("weather.cloud_depth", "how deep a cloud layer is, in pressure scale heights"),
     ("material.latent_heat", "heat given out when a kilogram of a substance condenses (J/kg)"),
     ("weather.tear_time", "how long a torn eddy lasts: one shear time, 0 when it holds (s)"),
     ("body.spin_rate", "how fast a world spins, as an angular rate (s⁻¹)"),

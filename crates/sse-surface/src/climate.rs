@@ -195,6 +195,7 @@ pub fn conditions(
             Vec::new()
         },
         shade: b.shade.clone(),
+        air_on_record: x.gases.is_some(),
     };
     // SH1: how much of the year's light gets past what is in the way.
     let mut c = c;
