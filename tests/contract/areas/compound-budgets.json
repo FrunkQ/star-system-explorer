@@ -163,5 +163,40 @@
       ],
       "mark": "authored"
     }
+  },
+  {
+    "op": "staging_dv",
+    "stages": [
+      {
+        "dry_kg": 130000.0,
+        "propellant_kg": 2100000.0,
+        "exhaust_m_s": 2600.0
+      },
+      {
+        "dry_kg": 40000.0,
+        "propellant_kg": 450000.0,
+        "exhaust_m_s": 4200.0
+      },
+      {
+        "dry_kg": 12000.0,
+        "propellant_kg": 110000.0,
+        "exhaust_m_s": 4200.0
+      }
+    ],
+    "payload_kg": 45000.0,
+    "at_s": 450
+  },
+  {
+    "op": "staging_dv",
+    "stages": [
+      {
+        "construct": "u:cm3/sys:0/ship:tanker",
+        "exhaust_m_s": 3000.0
+      }
+    ],
+    "payload": [
+      "u:cm3/sys:0/ship:ship"
+    ],
+    "at_s": 300
   }
 ]

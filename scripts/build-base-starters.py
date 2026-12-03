@@ -8,6 +8,9 @@ cases pairs must get right (editing design 10A, Alex 24 Nov 2026 15:13):
                   third round the pair: a nested pair.
   kepler_16       a world round both stars of a close pair (a circumbinary
                   planet).
+  sirius          an A star with a white dwarf on a 50-year orbit.
+  procyon         an F subgiant with a white dwarf on a 41-year orbit.
+  61_cygni        two K dwarfs on a wide orbit of six or seven centuries.
 
 Each system has the shape of base-sol's sheet (about, bodies, regions,
 sources), so the start sheet's door reads it the same way. Values are as
@@ -64,7 +67,86 @@ SOURCES = [
      "status": "verified", "doi": "10.1126/science.1210923"},
     {"id": "doyle2011-binary", "text": "Doyle, L. R. et al. 2011, Science 333, 1602, Table 1: star B and the binary's orbit. Not yet read at source: the archive does not print them and the paper's table was not reachable; star B's radius matches the value Wikipedia's Kepler-16 page prints",
      "status": "unverified", "doi": "10.1126/science.1210923"},
+    {"id": "bond2017", "text": "Bond, H. E. et al. 2017, ApJ 840, 70: The Sirius system and its astrophysical puzzles, abstract, sections 6.2, 8 and 9 (dynamical masses; Sirius B's temperature, radius and luminosity from its STIS spectra; Sirius A's radius, luminosity and temperature as Davis et al. 2011 give them at the adopted parallax of 0.3789 arcsec; the 50.13-year period; read 1 Dec 2026)",
+     "status": "verified", "doi": "10.3847/1538-4357/aa6af8"},
+    {"id": "bond2017-orbit", "text": "Bond, H. E. et al. 2017, ApJ 840, 70, Table 4: the visual orbit's eccentricity. Not yet read at source: the table did not come through in the full text reached from the cloud (the cloud cannot reach arXiv); the value is as a reading aid reported it",
+     "status": "unverified", "doi": "10.3847/1538-4357/aa6af8"},
+    {"id": "bond2015", "text": "Bond, H. E. et al. 2015, ApJ 813, 106: Hubble Space Telescope astrometry of the Procyon system, abstract (the 40.84-year period, the dynamical masses and an eccentricity of about 0.40; read 1 Dec 2026)",
+     "status": "verified", "doi": "10.1088/0004-637X/813/2/106"},
+    {"id": "kervella2004", "text": "Kervella, P. et al. 2004, A&A 413, 251: Procyon A's radius (2.05 solar radii) and the temperature adopted there (6530 K), as the shell's reference objects cite them; not re-read for this pack",
+     "status": "unverified", "doi": "10.1051/0004-6361:20031527"},
+    {"id": "kervella2008", "text": "Kervella, P. et al. 2008, A&A 488, 667: The radii of the nearby K5V and K7V stars 61 Cygni A and B, Table 5 (radii, temperatures, luminosities, the CESAM2k model masses and the parallaxes) and section 3.1 (the orbit's angular semi-major axis, 24.65 arcsec, and a period of six to seven centuries; read 1 Dec 2026)",
+     "status": "verified", "url": "https://arxiv.org/abs/0806.4049"},
 ]
+
+
+def kepler_a_au(m_total_msun, p_yr):
+    """Semi-major axis in au from the period (years) and the total mass (solar masses): Kepler's third law."""
+    return (m_total_msun * p_yr * p_yr) ** (1.0 / 3.0)
+
+
+def sirius():
+    b17, bo = "bond2017", "bond2017-orbit"
+    a_ab = kepler_a_au(2.063 + 1.018, 50.13)
+    a = {"id": "sirius-a", "name": "Sirius A", "kind": "star", "host": None, "values": {
+        "body.mass": val(2.063 * M_SUN, "kg", b17, note="2.063 ± 0.023 solar masses"),
+        "body.radius": val(1.7144 * R_SUN, "m", b17, note="1.7144 ± 0.0090 solar radii (Davis et al. 2011 at the adopted parallax)"),
+        "star.effective_temperature": val(9845.0, "K", b17, note="± 64 K (Davis et al. 2011)"),
+        "star.luminosity": val(24.74 * L_SUN, "W", b17, note="24.74 ± 0.70 solar luminosities (Davis et al. 2011 at the adopted parallax)"),
+    }}
+    b = {"id": "sirius-b", "name": "Sirius B", "kind": "star", "host": "sirius-a", "values": {
+        "body.mass": val(1.018 * M_SUN, "kg", b17, note="1.018 ± 0.011 solar masses: a white dwarf"),
+        "body.radius": val(0.008098 * R_SUN, "m", b17, note="0.008098 ± 0.000046 solar radii (internal errors of the model fit)"),
+        "star.effective_temperature": val(25369.0, "K", b17, note="25,369 ± 46 K"),
+        "star.luminosity": val(0.02448 * L_SUN, "W", b17, note="0.02448 ± 0.00033 solar luminosities"),
+        "orbit.semi_major_axis": val(a_ab * AU, "m", b17, note="%.2f au, from the 50.13-year period and the two masses by Kepler's third law" % a_ab),
+        "orbit.eccentricity": val(0.59142, "1", bo, note="± 0.00037"),
+    }}
+    return {
+        "about": "Sirius as measured: an A star and its white dwarf companion on a 50-year orbit. Built by scripts/build-base-starters.py; every value names its source. The orbit's angles are not entered yet.",
+        "bodies": [a, b], "regions": [], "sources": [s for s in SOURCES if s["id"] in (b17, bo)],
+    }
+
+
+def procyon():
+    b15, k04 = "bond2015", "kervella2004"
+    a_ab = kepler_a_au(1.478 + 0.592, 40.84)
+    a = {"id": "procyon-a", "name": "Procyon A", "kind": "star", "host": None, "values": {
+        "body.mass": val(1.478 * M_SUN, "kg", b15, note="1.478 ± 0.012 solar masses"),
+        "body.radius": val(2.05 * R_SUN, "m", k04, note="2.05 solar radii"),
+        "star.effective_temperature": val(6530.0, "K", k04, note="as adopted there"),
+    }}
+    b = {"id": "procyon-b", "name": "Procyon B", "kind": "star", "host": "procyon-a", "values": {
+        "body.mass": val(0.592 * M_SUN, "kg", b15, note="0.592 ± 0.006 solar masses: a white dwarf (DQZ)"),
+        "orbit.semi_major_axis": val(a_ab * AU, "m", b15, note="%.2f au, from the 40.84-year period and the two masses by Kepler's third law" % a_ab),
+        "orbit.eccentricity": val(0.40, "1", b15, note="about 0.40, as the abstract prints it"),
+    }}
+    return {
+        "about": "Procyon as measured: an F subgiant and its white dwarf companion on a 41-year orbit. Built by scripts/build-base-starters.py; every value names its source. Procyon B's radius and temperature and the orbit's angles are not entered yet.",
+        "bodies": [a, b], "regions": [], "sources": [s for s in SOURCES if s["id"] in (b15, k04)],
+    }
+
+
+def cygni_61():
+    k08 = "kervella2008"
+    a_ab = 24.65 / 0.2869  # au: angular semi-major axis over A's parallax (286.9 mas)
+    a = {"id": "61-cygni-a", "name": "61 Cygni A", "kind": "star", "host": None, "values": {
+        "body.mass": val(0.690 * M_SUN, "kg", k08, note="0.690 solar masses, the CESAM2k model's (no uncertainty printed)"),
+        "body.radius": val(0.665 * R_SUN, "m", k08, note="0.665 ± 0.005 solar radii"),
+        "star.effective_temperature": val(4400.0, "K", k08, note="± 100 K"),
+        "star.luminosity": val(0.153 * L_SUN, "W", k08, note="0.153 ± 0.010 solar luminosities"),
+    }}
+    b = {"id": "61-cygni-b", "name": "61 Cygni B", "kind": "star", "host": "61-cygni-a", "values": {
+        "body.mass": val(0.605 * M_SUN, "kg", k08, note="0.605 solar masses, the CESAM2k model's (no uncertainty printed)"),
+        "body.radius": val(0.595 * R_SUN, "m", k08, note="0.595 ± 0.008 solar radii"),
+        "star.effective_temperature": val(4040.0, "K", k08, note="± 80 K"),
+        "star.luminosity": val(0.085 * L_SUN, "W", k08, note="0.085 ± 0.007 solar luminosities"),
+        "orbit.semi_major_axis": val(a_ab * AU, "m", k08, note="24.65 arcsec at A's parallax of 286.9 ± 1.1 mas (%.1f au); the period is six to seven centuries" % a_ab),
+    }}
+    return {
+        "about": "61 Cygni as measured: two K dwarfs on a wide orbit of six or seven centuries. Built by scripts/build-base-starters.py; every value names its source. The orbit's eccentricity and angles are not printed in the source and are not entered yet.",
+        "bodies": [a, b], "regions": [], "sources": [s for s in SOURCES if s["id"] == k08],
+    }
 
 
 def alpha_centauri():
@@ -134,9 +216,9 @@ def kepler_16():
 
 def build():
     return {
-        "format": "sse.pack/1", "id": "sse.base-starters", "version": "0.1.0", "kind": ["base-physics"],
+        "format": "sse.pack/1", "id": "sse.base-starters", "version": "0.2.0", "kind": ["base-physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
-        "provides": {"other": {"alpha_centauri": alpha_centauri(), "kepler_16": kepler_16()}},
+        "provides": {"other": {"alpha_centauri": alpha_centauri(), "kepler_16": kepler_16(), "sirius": sirius(), "procyon": procyon(), "61_cygni": cygni_61()}},
     }
 
 
