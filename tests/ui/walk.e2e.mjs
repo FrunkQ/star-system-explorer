@@ -61,8 +61,6 @@ async function walk(browser, vp) {
         heap: performance.memory?.usedJSHeapSize ?? null,
       }))
       .catch((x) => ({ unreadable: String(x) }));
-    const jpg = await page.screenshot({ type: "jpeg", quality: 40 }).catch(() => null);
-    if (jpg) console.error(`${vp}: screenshot (base64 jpeg) BEGIN\n${jpg.toString("base64")}\nEND`);
     console.error(`${vp}: the page when the wait timed out:\n${JSON.stringify(state, null, 1)}\nlast console lines:\n${said.join("\n")}`);
     throw e;
   };
