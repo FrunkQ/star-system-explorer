@@ -799,7 +799,7 @@
        },
        "interior.internal_heat_flux": {
         "v": 5.444,
-        "unit": "W m-2",
+        "unit": "W/m2",
         "src": "hanel1981",
         "note": "averaged over the sphere; Voyager IRIS: 5.444 +/- 0.425 W/m2 with Bond albedo 0.343"
        },
@@ -913,7 +913,7 @@
        },
        "interior.internal_heat_flux": {
         "v": 2.01,
-        "unit": "W m-2",
+        "unit": "W/m2",
         "src": "hanel1983",
         "note": "averaged over the sphere; Voyager IRIS: 2.01 +/- 0.14 W/m2 with Bond albedo 0.342"
        },
@@ -1015,7 +1015,7 @@
        },
        "interior.internal_heat_flux": {
         "v": 0.0412,
-        "unit": "W m-2",
+        "unit": "W/m2",
         "src": "pearl1990",
         "note": "averaged over the sphere; from Voyager IRIS T_eff 59.1 +/- 0.3 K and T_eq 58.2 +/- 1.0 K (Bond albedo 0.300); barely above zero"
        },
@@ -1110,7 +1110,7 @@
        },
        "interior.internal_heat_flux": {
         "v": 0.4338,
-        "unit": "W m-2",
+        "unit": "W/m2",
         "src": "pearl-conrath1991",
         "note": "averaged over the sphere; from Voyager IRIS T_eff 59.3 +/- 0.8 K and T_eq 46.6 +/- 1.1 K (Bond albedo 0.290)"
        },

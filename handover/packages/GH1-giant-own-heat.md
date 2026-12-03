@@ -57,3 +57,7 @@ builder-sized, no clash with the heat flow thread (rocky interiors) or PR 864.
 - Burrows' law is about five times low for Jupiter; catalogued giants carry measured heat instead (F-S25).
 - Not looked at in the browser yet: a grown giant's decks move with its warmer air; Sol giants' weather now has
   plumes, which the stirred clouds track (stirring off by default) and the storms thread read.
+
+## CI hang on the first run (3 Dec 2026)
+
+The first CI run's UI job hung for six hours in `small-shape.test.ts`. The Sol pack printed the new own-heat facts in "W m-2", a unit the UI's Sol door (`toSI` in `packages/ui-contract/src/sol.ts`) does not know, so the door threw. The test then never closed its kernel workers, and Node waited on them until GitHub cancelled the job. The fix is to print the facts in "W/m2", the unit the door and the heat flow facts already use. The full `npm run ui:test` passes locally (1435 tests).

@@ -482,7 +482,7 @@ def tide_facts(pid):
 def interior_facts(pid):
     if pid in GIANT_HEAT:
         q, src, note = GIANT_HEAT[pid]
-        return {"interior.internal_heat_flux": val(q, "W m-2", src, note="averaged over the sphere; " + note)}
+        return {"interior.internal_heat_flux": val(q, "W/m2", src, note="averaged over the sphere; " + note)}
     if pid not in INTERIOR:
         return {}
     core, moi = INTERIOR[pid]
