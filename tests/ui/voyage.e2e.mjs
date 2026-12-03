@@ -9,7 +9,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, more, orbitsInALine } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
@@ -34,6 +34,7 @@ try {
     await gm.goto(base + "#chart");
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(gm, "voyages");
+    await orbitsInALine(gm);
 
     // In this system first: the next world out by a real transfer, waiting for its window.
     const ins = gm.locator(".insys");
@@ -121,6 +122,7 @@ try {
     await phone.goto(base + "#chart");
     await phone.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
     await go(phone, "voyages");
+    await orbitsInALine(phone);
     await phone.waitForFunction(() => Number(document.querySelector(".insys")?.getAttribute("data-legs") ?? 0) >= 1, null, { timeout: 60000 });
     await phone.waitForTimeout(300);
     const overIn = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
