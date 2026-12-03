@@ -5,10 +5,10 @@
       "burger": 0.00021533280476185743,
       "eddies_day_1000_span_5": 3566,
       "eddy_power_w_kg": 7.4472757029000005e-6,
-      "field": "a2deba13bdd12f9be6708446fa20ea79489a6ad515590b9022f92bbb6b726660",
+      "field": "79bceb48884493987c1855044f40b19868fc87b67297a725b2e3e112038181b1",
       "flow": "207da0427b5d241900bfef051a12853624043d56fc418e8574ce6eb23e0213ca",
       "jets": 13,
-      "layout": "9e16ab418658a9b252663e66889ef597560647cf5ee5fdedb5291ec2bcf210a8",
+      "layout": "50cfd56c6d1fd1178bdfec9c7af13e7f694223ae79db42401fcc064000d3292f",
       "polar_jet_lat_deg": 79.5308296932358,
       "poles": [
         {
@@ -35,10 +35,10 @@
       "burger": 0.0015999632001138205,
       "eddies_day_1000_span_5": 471,
       "eddy_power_w_kg": 1.0192945752e-6,
-      "field": "10dc84baa99c1b8616ae1201fb5a4c64ee13f9c9eb58f6aff7d75fdecaaa6fe8",
+      "field": "728cd301db88219d412bf29b874b47128739265dbd82be97e68c74efcaa2b103",
       "flow": "b2fdb0b48a3a5957ac194be2cd4b5619c641a83f14536b946e7fb0c48d685a73",
       "jets": 12,
-      "layout": "f0e654c6eb78ec0901e0d1076c37eb142e1a05ccd23276ed4cb8bb617d16f5d8",
+      "layout": "cd09a8c7cd7482bdbd411aa88bc0b01e5b49945dd8922fa618fd00a92b3a5602",
       "polar_jet_lat_deg": 78.60638781653509,
       "poles": [
         {
@@ -65,10 +65,10 @@
       "burger": 0.006048625445322366,
       "eddies_day_1000_span_5": 97,
       "eddy_power_w_kg": 1.3381725499999999e-7,
-      "field": "224393fc1c2c808712a23372a01b6c6f64a944cf917b2040c8dc40829914b8df",
+      "field": "f9bf904a1331798223543a807a6d1fca7a22680b2193babae2d1a05f3d14a30f",
       "flow": "89e937691ea7775629edf5b47d69eca2e975e41fd43e00c7ab2dc1a3e69baf84",
       "jets": 3,
-      "layout": "105d87b8419d2334521ccb87de87b9f863ce59f6c13bca6c5890d9545ca5dc3f",
+      "layout": "1639f4f16ac8af65bd615eb0af7afd64e0bd4d93eee91915d56a92e5c4528663",
       "polar_jet_lat_deg": 65.53051872750527,
       "poles": [
         {
@@ -95,10 +95,10 @@
       "burger": 0.0032565349591163026,
       "eddies_day_1000_span_5": 141,
       "eddy_power_w_kg": 1.7122553250000003e-7,
-      "field": "dfabd7f3debf35713f89cf21544310f8a18f1c876ae7a2ce032e7247f85f6fe2",
+      "field": "8ca2d4f10bc552d91f25457d14116c2d8e391989ff6bb091c08399e3e3e04d37",
       "flow": "a8e3ec0b477a34445a52afe9c32083470df05e40d740c5958f5c953be32712d1",
       "jets": 3,
-      "layout": "2191661b57819b6300b5aa9b2eaed388ff7a20a3ca37fe86025c2445c60f538f",
+      "layout": "15a3fbd456518c8b2b7c9b968c9873877940592c1f4fd7e1aba2a14a30961b1d",
       "polar_jet_lat_deg": 65.83996386060205,
       "poles": [
         {

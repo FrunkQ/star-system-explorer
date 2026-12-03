@@ -1541,6 +1541,132 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.surface.dust_mantle",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "dust_strip_rate",
+     "letter": "n"
+    },
+    {
+     "port": "exposure_age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "dust_mantle_depth",
+     "letter": "h"
+    },
+    {
+     "port": "dust_mantle_cover",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "dust_fallout_rate",
+     "letter": "F",
+     "default": 3.38e-13,
+     "range": [
+      1e-15,
+      1e-10
+     ],
+     "description": "thickness of dust settling out of the air onto the ground each second, m/s: one airfall grain diameter in about 100 sols on the Mars Exploration Rovers' calibration targets (Kinch et al. 2007; Viking's landers saw a few micrometres a year, Arvidson et al. 1983). Measured on Mars; one fallout for every dusty world until the air's own dust load sets it (fudge register)"
+    },
+    {
+     "param": "dust_optical_thickness",
+     "letter": "htau",
+     "default": 1.02e-05,
+     "range": [
+      1e-06,
+      0.0001
+     ],
+     "description": "thickness of settled dust per unit of its optical depth, m: optical depth 0.44 after about one and a half grain diameters (3 micrometre grains, 80% pore space) on the rovers' targets (Kinch et al. 2007)"
+    }
+   ],
+   "references": [
+    "Kinch, K. M. et al. 2007, Journal of Geophysical Research 112, E06S03: dust settling on the Mars Exploration Rovers' Pancam calibration targets reached optical depth 0.44 by sol 150 on Spirit, the layer growing one grain diameter per about 100 sols. doi:10.1029/2006JE002807",
+    "Henley, T. L. J. et al. 2025, Journal of Geophysical Research Planets: dust coverage on rocks in Gale crater is lowest beside active sand, where saltating grains strike and lift the dust. doi:10.1029/2023JE008184",
+    "Lorenz, R. D. et al. 2021, Planetary and Space Science 207, 105337: landers' solar arrays gather dust at about 0.2% a sol until wind events clean them; how often they are cleaned depends on the local winds. doi:10.1016/j.pss.2021.105337"
+   ],
+   "shown": "h = F t / (1 + n t); c = 1 − e^(−2h/h_τ)",
+   "equation": {
+    "name": "How thick a dust mantle lies where the wind strips it",
+    "formula": "tt = max(t, 0)\nh = F * tt / (1 + max(n, 0) * tt)\nc = if htau <= 0 then 0 else 1 - exp(-2 * h / htau)",
+    "inputs": {
+     "n": {
+      "kind": "surface.dust_strip_rate",
+      "unit": "s-1",
+      "name": "how often the wind moves sand and strips the dust, per second"
+     },
+     "t": {
+      "kind": "surface.exposure_age",
+      "unit": "s",
+      "name": "time the ground has lain open"
+     },
+     "F": {
+      "kind": "model.dust_fallout_rate",
+      "unit": "m s-1",
+      "name": "dust settling out of the air"
+     },
+     "htau": {
+      "kind": "model.dust_optical_thickness",
+      "unit": "m",
+      "name": "settled dust per unit optical depth"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "surface.dust_mantle_depth",
+      "unit": "m",
+      "name": "mean depth of the dust mantle"
+     },
+     "c": {
+      "kind": "surface.dust_mantle_cover",
+      "unit": "1",
+      "name": "share of the ground's light the dust mantle sends back in place of the rock's"
+     }
+    },
+    "source": {
+     "text": "Kinch, K. M. et al. 2007, Journal of Geophysical Research 112, E06S03",
+     "doi": "10.1029/2006JE002807",
+     "where": "airfall dust settling, and its optical depth, on the rovers' calibration targets"
+    },
+    "explain": {
+     "curious": "Fine dust drifts down out of a dusty sky everywhere, all the time. Where strong winds set sand hopping, the grains knock the dust off again, so the dark rock beneath shows; where the wind seldom gets that strong, the dust piles up into a bright blanket. That is why Mars has dark markings on a bright orange world.",
+     "science": "Dust settles at F everywhere; each time the wind passes the threshold that starts sand moving, saltating grains strip the mantle (Henley et al. 2025). With strippings at a mean rate n the mantle is on average F/n deep, or F t on ground open only t (h = F t/(1 + n t)). Light makes two passes through it, so the share of the light it sends back in place of the rock's is 1 − exp(−2h/h_τ)."
+    },
+    "examples": [
+     {
+      "n": 0.0,
+      "t": 100000000.0,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 3.38e-05,
+      "c": 0.9986764675
+     },
+     {
+      "n": 7.60514107537e-07,
+      "t": 1.420092e+17,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 4.44436199996e-07,
+      "c": 0.0834552198507
+     },
+     {
+      "n": 1.90128526884e-10,
+      "t": 1.420092e+17,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 0.00177774473416,
+      "c": 1.0
+     }
+    ]
+   }
   }
  ]
 }
