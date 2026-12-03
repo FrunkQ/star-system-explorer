@@ -377,6 +377,7 @@ INTERIOR_SOURCES = [
     {"id": "lainey2009", "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)", "status": "unverified", "doi": "10.1038/nature08108"},
     {"id": "lainey2017", "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)", "status": "verified", "doi": "10.1016/j.icarus.2016.07.014"},
     {"id": "williams-boggs2016", "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)", "status": "unverified", "doi": "10.1007/s10569-016-9702-3"},
+    {"id": "choblet2017", "text": "Choblet, G., Tobie, G., Sotin, C. et al. 2017, Nature Astronomy 1, 841: powering prolonged hydrothermal activity inside Enceladus (tidal friction in the unconsolidated core)", "status": "unverified", "doi": "10.1038/s41550-017-0289-8"},
     {"id": "howett2011", "text": "Howett, C. J. A., Spencer, J. R., Pearl, J. and Segura, M. 2011, JGR 116, E03003: High heat flow from Enceladus' south polar region measured using 10-600 cm-1 Cassini/CIRS data (15.8 +/- 3.1 GW from the south polar terrain)", "status": "verified", "doi": "10.1029/2010JE003718"},
 ]
 
@@ -399,6 +400,10 @@ TIDAL_K2_OVER_Q = {"jupiter": (1.102e-5, "lainey2009", "from a century of the Ga
 HEAT_FLOW = {"io": (2.24, "lainey2009", "2.24 +/- 0.45 W/m2 from Io's tidal dissipation, close to its infrared emission"),
              "enceladus": (15.8e9 / (4.0 * 3.141592653589793 * 252.1e3 ** 2), "howett2011",
                            "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit")}
+# HF4c.2: where a measured heat is made, when it is known. Enceladus's is made in its porous rock core (Choblet et
+# al. 2017), which the tidal response does not model; without this the ocean under its ice would put it in the shell.
+HEAT_FLOW_ROCK_SHARE = {"enceladus": (1.0, "choblet2017",
+                                "tidal friction in the unconsolidated, water-filled rock core makes most of the heat")}
 GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
                 "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
@@ -486,6 +491,9 @@ def tide_facts(pid):
     if pid in HEAT_FLOW:
         h = HEAT_FLOW[pid]
         out["interior.heat_flow"] = val(h[0], "W/m2", h[1], note=h[2], check="unverified")
+    if pid in HEAT_FLOW_ROCK_SHARE:
+        w = HEAT_FLOW_ROCK_SHARE[pid]
+        out["interior.heat_flow_rock_share"] = val(w[0], "1", w[1], note=w[2], check="unverified")
     return out
 
 

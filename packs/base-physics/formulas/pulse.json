@@ -1,0 +1,1660 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.star",
+ "about": "Pulsating stars (XO19, exotic objects design 15.2 to 15.4): the heat valves, the period from the star's own density, and the light curve. Physics blocks whose maths is a formula (ND3b).",
+ "atoms": [
+  {
+   "id": "sse.star.pulse_strip",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "teff",
+     "letter": "T"
+    },
+    {
+     "port": "metallicity",
+     "letter": "Z"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "helium_valve",
+     "letter": "he"
+    },
+    {
+     "port": "iron_valve",
+     "letter": "fe"
+    },
+    {
+     "port": "slow_iron_valve",
+     "letter": "sb"
+    },
+    {
+     "port": "place",
+     "letter": "x"
+    }
+   ],
+   "constants": {
+    "L_sun": "sheet/L_sun"
+   },
+   "models": {
+    "Tb": {
+     "value": 8511.0,
+     "grade": "fitted",
+     "source": "the helium strip's blue (hot) edge where the star gives ten Suns' light, 10^3.93 K; observed edge of the delta Scuti and Cepheid strip (Cox 1980, ch. 10) Unverified until the paper search returns (from memory)."
+    },
+    "Tr": {
+     "value": 6918.0,
+     "grade": "fitted",
+     "source": "the red (cool) edge at ten Suns' light, 10^3.84 K (Cox 1980) Unverified until the paper search returns (from memory)."
+    },
+    "s": {
+     "value": -0.044,
+     "grade": "fitted",
+     "source": "slope of both edges: the strip leans cooler by 0.044 dex in temperature per dex in light, from the delta Scuti stars up to the long-period Cepheids Unverified until the paper search returns (from memory)."
+    },
+    "La": {
+     "value": 3.0,
+     "grade": "assumed",
+     "source": "the strip is drawn from three Suns' light up (the bottom of the delta Scuti strip near 1.5 Suns' mass) Unverified until the paper search returns (from memory)."
+    },
+    "Lb": {
+     "value": 100000.0,
+     "grade": "assumed",
+     "source": "and up to a hundred thousand Suns (the brightest Cepheids) Unverified until the paper search returns (from memory)."
+    },
+    "Tf1": {
+     "value": 20000.0,
+     "grade": "fitted",
+     "source": "iron valve, fast (beta Cephei) domain: coolest, 20,000 K (Pamyatnykh 1999 fig. 1) Unverified until the paper search returns (from memory)."
+    },
+    "Tf2": {
+     "value": 31600.0,
+     "grade": "fitted",
+     "source": "hottest, 10^4.5 K Unverified until the paper search returns (from memory)."
+    },
+    "Lf1": {
+     "value": 2500.0,
+     "grade": "fitted",
+     "source": "faintest, 2,500 Suns (about 8 Suns' mass on the main sequence) Unverified until the paper search returns (from memory)."
+    },
+    "Lf2": {
+     "value": 160000.0,
+     "grade": "fitted",
+     "source": "brightest, 160,000 Suns Unverified until the paper search returns (from memory)."
+    },
+    "Zf": {
+     "value": 0.007,
+     "grade": "fitted",
+     "source": "least metal content for the iron opacity bump to drive the star (the domain vanishes near Z = 0.01 with OPAL opacities, Pamyatnykh 1999; lower with OP opacities) Unverified until the paper search returns (from memory)."
+    },
+    "Ts1": {
+     "value": 11200.0,
+     "grade": "fitted",
+     "source": "iron valve, slow (SPB) domain: coolest, 11,200 K (Pamyatnykh 1999 fig. 1) Unverified until the paper search returns (from memory)."
+    },
+    "Ts2": {
+     "value": 20000.0,
+     "grade": "fitted",
+     "source": "hottest, 20,000 K, where the fast domain begins Unverified until the paper search returns (from memory)."
+    },
+    "Ls1": {
+     "value": 80.0,
+     "grade": "fitted",
+     "source": "faintest, 80 Suns (about 3 Suns' mass) Unverified until the paper search returns (from memory)."
+    },
+    "Ls2": {
+     "value": 4000.0,
+     "grade": "fitted",
+     "source": "brightest, 4,000 Suns (about 8 Suns' mass) Unverified until the paper search returns (from memory)."
+    },
+    "Zs": {
+     "value": 0.005,
+     "grade": "fitted",
+     "source": "least metal content for the slow iron valve Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    },
+    {
+     "port": "teff",
+     "says": "temperature"
+    }
+   ],
+   "references": [
+    "Cox, J. P. 1980, Theory of Stellar Pulsation, Princeton University Press https://ui.adsabs.harvard.edu/abs/1980tsp..book.....C",
+    "Pamyatnykh, A. A. 1999, Acta Astronomica 49, 119: pulsational instability domains in the upper main sequence https://ui.adsabs.harvard.edu/abs/1999AcA....49..119P",
+    "Moskalik, P. and Dziembowski, W. A. 1992, A&A 256, L5: new opacities and the origin of the beta Cephei pulsation https://ui.adsabs.harvard.edu/abs/1992A%26A...256L...5M"
+   ],
+   "shown": "helium valve: T_red(L) ≤ T ≤ T_blue(L);  iron valves: boxes in T and L, with Z ≥ Z_min",
+   "equation": {
+    "name": "Whether a layer inside the star works as a heat valve",
+    "formula": "l = L / L_sun\nblue = Tb * (l / 10) ^ s\nred = Tr * (l / 10) ^ s\nhe = if T >= red and T <= blue and l >= La and l <= Lb then 1 else 0\nfe = if T >= Tf1 and T <= Tf2 and l >= Lf1 and l <= Lf2 and Z >= Zf then 1 else 0\nsb = if T >= Ts1 and T < Ts2 and l >= Ls1 and l <= Ls2 and Z >= Zs then 1 else 0\nx = clamp((T - red) / (blue - red), 0, 1)",
+    "inputs": {
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     },
+     "T": {
+      "kind": "star.effective_temperature",
+      "unit": "K",
+      "name": "surface temperature"
+     },
+     "Z": {
+      "kind": "star.metallicity_z",
+      "unit": "1",
+      "name": "the star's share of heavy elements by mass"
+     },
+     "L_sun": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's light"
+     },
+     "Tb": {
+      "kind": "model.pulse_blue_edge",
+      "unit": "K",
+      "name": "blue edge of the helium strip at ten Suns' light"
+     },
+     "Tr": {
+      "kind": "model.pulse_red_edge",
+      "unit": "K",
+      "name": "red edge of the helium strip at ten Suns' light"
+     },
+     "s": {
+      "kind": "model.pulse_edge_slope",
+      "unit": "1",
+      "name": "how the strip's edges lean with light, dex per dex"
+     },
+     "La": {
+      "kind": "model.pulse_strip_faintest",
+      "unit": "1",
+      "name": "faintest star the helium strip reaches, in Suns' light"
+     },
+     "Lb": {
+      "kind": "model.pulse_strip_brightest",
+      "unit": "1",
+      "name": "brightest star the helium strip reaches, in Suns' light"
+     },
+     "Tf1": {
+      "kind": "model.pulse_fast_iron_coolest",
+      "unit": "K",
+      "name": "coolest star the fast iron valve drives"
+     },
+     "Tf2": {
+      "kind": "model.pulse_fast_iron_hottest",
+      "unit": "K",
+      "name": "hottest star the fast iron valve drives"
+     },
+     "Lf1": {
+      "kind": "model.pulse_fast_iron_faintest",
+      "unit": "1",
+      "name": "faintest star the fast iron valve drives, in Suns' light"
+     },
+     "Lf2": {
+      "kind": "model.pulse_fast_iron_brightest",
+      "unit": "1",
+      "name": "brightest star the fast iron valve drives, in Suns' light"
+     },
+     "Zf": {
+      "kind": "model.pulse_fast_iron_least_metal",
+      "unit": "1",
+      "name": "least metal content the fast iron valve needs"
+     },
+     "Ts1": {
+      "kind": "model.pulse_slow_iron_coolest",
+      "unit": "K",
+      "name": "coolest star the slow iron valve drives"
+     },
+     "Ts2": {
+      "kind": "model.pulse_slow_iron_hottest",
+      "unit": "K",
+      "name": "hottest star the slow iron valve drives"
+     },
+     "Ls1": {
+      "kind": "model.pulse_slow_iron_faintest",
+      "unit": "1",
+      "name": "faintest star the slow iron valve drives, in Suns' light"
+     },
+     "Ls2": {
+      "kind": "model.pulse_slow_iron_brightest",
+      "unit": "1",
+      "name": "brightest star the slow iron valve drives, in Suns' light"
+     },
+     "Zs": {
+      "kind": "model.pulse_slow_iron_least_metal",
+      "unit": "1",
+      "name": "least metal content the slow iron valve needs"
+     }
+    },
+    "outputs": {
+     "he": {
+      "kind": "star.pulse_helium_valve",
+      "unit": "1",
+      "name": "1 where the helium valve drives the star"
+     },
+     "fe": {
+      "kind": "star.pulse_iron_valve",
+      "unit": "1",
+      "name": "1 where the iron valve drives fast pressure ringing"
+     },
+     "sb": {
+      "kind": "star.pulse_slow_iron_valve",
+      "unit": "1",
+      "name": "1 where the iron valve drives slow sloshing"
+     },
+     "x": {
+      "kind": "star.pulse_strip_place",
+      "unit": "1",
+      "name": "place across the helium strip, 0 at its cool edge, 1 at its hot edge"
+     }
+    },
+    "source": {
+     "text": "Cox, J. P. 1980, Theory of Stellar Pulsation, Princeton University Press; Pamyatnykh, A. A. 1999, Acta Astronomica 49, 119",
+     "url": "https://ui.adsabs.harvard.edu/abs/1999AcA....49..119P",
+     "where": "Cox ch. 10; Pamyatnykh fig. 1"
+    },
+    "explain": {
+     "curious": "A star breathes in and out when a layer inside it works like a valve: squeezed, it turns murky and traps heat, which pushes the star out; stretched, it clears and the star falls back. Which layer, and whether it works, depends only on how hot and how bright the star is, and for the iron valve on how much iron it has.",
+     "science": "The kappa mechanism. The helium valve is the second ionisation of helium near 40,000 K, which drives the classical instability strip: too hot and the layer sits too near the surface, too cool and convection carries the heat round it. The iron valve is the iron-group opacity bump near 200,000 K, which drives beta Cephei stars (pressure modes) and slowly pulsating B stars (gravity modes), and needs metals. Edges and boxes are observed and model lines, stated here as data. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "L": 4.5936e+27,
+      "T": 8000.0,
+      "Z": 0.014,
+      "he": 1,
+      "fe": 0,
+      "sb": 0,
+      "x": 0.7196706197066897
+     },
+     {
+      "L": 4.2108e+30,
+      "T": 26000.0,
+      "Z": 0.014,
+      "he": 0,
+      "fe": 1,
+      "sb": 0,
+      "x": 1
+     },
+     {
+      "L": 4.2108e+30,
+      "T": 26000.0,
+      "Z": 0.0003,
+      "he": 0,
+      "fe": 0,
+      "sb": 0,
+      "x": 1
+     },
+     {
+      "L": 2.6796e+29,
+      "T": 16000.0,
+      "Z": 0.014,
+      "he": 0,
+      "fe": 0,
+      "sb": 1,
+      "x": 1
+     },
+     {
+      "L": 4.5936e+26,
+      "T": 5800.0,
+      "Z": 0.014,
+      "he": 0,
+      "fe": 0,
+      "sb": 0,
+      "x": 0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.pulse_period",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "fundamental",
+     "letter": "P0"
+    },
+    {
+     "port": "first_overtone",
+     "letter": "P1"
+    },
+    {
+     "port": "second_overtone",
+     "letter": "P2"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "M_sun": "sheet/M_sun",
+    "L_sun": "sheet/L_sun"
+   },
+   "models": {
+    "q": {
+     "value": 1.0336,
+     "grade": "fitted",
+     "source": "pulsation constant of the fundamental radial mode as a pure number, P √(G ρ̄) = 1.034: the textbook Q = P (ρ̄/ρ̄_sun)^½ of 0.039 days (Cox 1980 eq. 8.1, Q about 0.03 to 0.04 days), set by Delta Cephei's 5.37 days at 4.5 Suns and 44 Sun radii Unverified until the paper search returns (from memory)."
+    },
+    "xa": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "log of light over mass (in Suns) where the overtone ratios take their compact-star values (delta Scuti stars) Unverified until the paper search returns (from memory)."
+    },
+    "xb": {
+     "value": 2.7,
+     "grade": "assumed",
+     "source": "and where they take their giant values (long-period Cepheids) Unverified until the paper search returns (from memory)."
+    },
+    "r1a": {
+     "value": 0.773,
+     "grade": "measured",
+     "source": "first overtone over fundamental in double-mode delta Scuti stars, 0.773 Unverified until the paper search returns (from memory)."
+    },
+    "r1b": {
+     "value": 0.71,
+     "grade": "measured",
+     "source": "in double-mode Cepheids, about 0.71 (0.745 in double-mode RR Lyrae, between) Unverified until the paper search returns (from memory)."
+    },
+    "r2a": {
+     "value": 0.62,
+     "grade": "measured",
+     "source": "second overtone over fundamental in delta Scuti stars, about 0.62 Unverified until the paper search returns (from memory)."
+    },
+    "r2b": {
+     "value": 0.56,
+     "grade": "measured",
+     "source": "in Cepheids, about 0.56 Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    }
+   ],
+   "references": [
+    "Ritter, A. 1879, Annalen der Physik 244, 157: the period of a gas sphere's radial oscillation scales as one over the square root of its mean density https://doi.org/10.1002/andp.18792440902",
+    "Eddington, A. S. 1926, The Internal Constitution of the Stars, Cambridge University Press, chapter 8 https://ui.adsabs.harvard.edu/abs/1926ics..book.....E",
+    "Cox, J. P. 1980, Theory of Stellar Pulsation, Princeton University Press https://ui.adsabs.harvard.edu/abs/1980tsp..book.....C"
+   ],
+   "shown": "P₀ = q / √(G ρ̄),  P₁ = r₁ P₀,  P₂ = r₂ P₀",
+   "equation": {
+    "name": "How fast a star rings, from how dense it is",
+    "formula": "rho = 3 * M / (4 * pi * R ^ 3)\nP0 = q / sqrt(G * rho)\nx = log10((L / L_sun) / (M / M_sun))\nw = clamp((x - xa) / (xb - xa), 0, 1)\nP1 = P0 * (r1a + (r1b - r1a) * w)\nP2 = P0 * (r2a + (r2b - r2a) * w)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "R": {
+      "kind": "star.radius",
+      "unit": "m",
+      "name": "radius of the star"
+     },
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "the gravitational constant"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "L_sun": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's light"
+     },
+     "q": {
+      "kind": "model.pulse_constant",
+      "unit": "1",
+      "name": "pulsation constant of the fundamental mode, as a pure number"
+     },
+     "xa": {
+      "kind": "model.pulse_compact_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass where compact-star ratios hold"
+     },
+     "xb": {
+      "kind": "model.pulse_giant_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass where giant ratios hold"
+     },
+     "r1a": {
+      "kind": "model.pulse_first_ratio_compact",
+      "unit": "1",
+      "name": "first overtone ratio in a compact star"
+     },
+     "r1b": {
+      "kind": "model.pulse_first_ratio_giant",
+      "unit": "1",
+      "name": "first overtone ratio in a giant"
+     },
+     "r2a": {
+      "kind": "model.pulse_second_ratio_compact",
+      "unit": "1",
+      "name": "second overtone ratio in a compact star"
+     },
+     "r2b": {
+      "kind": "model.pulse_second_ratio_giant",
+      "unit": "1",
+      "name": "second overtone ratio in a giant"
+     }
+    },
+    "outputs": {
+     "P0": {
+      "kind": "star.pulse_period",
+      "unit": "s",
+      "name": "period of the basic in-and-out ringing"
+     },
+     "P1": {
+      "kind": "star.pulse_period",
+      "unit": "s",
+      "name": "period of the first overtone"
+     },
+     "P2": {
+      "kind": "star.pulse_period",
+      "unit": "s",
+      "name": "period of the second overtone"
+     }
+    },
+    "source": {
+     "text": "Cox, J. P. 1980, Theory of Stellar Pulsation, Princeton University Press",
+     "url": "https://ui.adsabs.harvard.edu/abs/1980tsp..book.....C",
+     "where": "eq. 8.1 (the period-mean density relation)"
+    },
+    "explain": {
+     "curious": "A star rings like a bell, and like a bell its note is set by what it is made of: the thinner the star, the slower it rings. The Sun would ring about once an hour; a swollen supergiant once in days or weeks.",
+     "science": "The period of radial pulsation scales as the sound-crossing time, which goes as (G ρ̄)^−½ (Ritter 1879, Eddington 1926); q = 1.034 is the textbook Q of 0.039 days in solar units. The pulsation constant absorbs the star's structure and is nearly the same for all stars; it in fact grows slowly with central condensation, so a single Q is a stated shortcut. Overtone ratios move from the delta Scuti values to the Cepheid values with the star's light-to-mass ratio, an observed table. Leavitt's period-brightness law is a result of this block, not an input. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "M": 2.1872508577678563e+30,
+      "R": 730485000.0,
+      "L": 4.9764000000000006e+26,
+      "P0": 3456.699281405453,
+      "P1": 2672.0285445264153,
+      "P2": 2143.1535544713806
+     },
+     {
+      "M": 8.94784441814123e+30,
+      "R": 30610800000.0,
+      "L": 8.092392e+29,
+      "P0": 463603.548183349,
+      "P1": 329531.6725345945,
+      "P2": 259973.37110116758
+     },
+     {
+      "M": 1.2924664159537332e+30,
+      "R": 3826350000.0,
+      "L": 1.914e+28,
+      "P0": 53909.00911269094,
+      "P1": 39531.92802209855,
+      "P2": 31385.741819381205
+     },
+     {
+      "M": 3.579137767256492e+30,
+      "R": 1231389000.0,
+      "L": 4.5936e+27,
+      "P0": 5914.222243360129,
+      "P1": 4516.83602063,
+      "P2": 3614.572292323871
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.pulse_slow_period",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "draw",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    }
+   ],
+   "constants": {},
+   "models": {
+    "Pa": {
+     "value": 43200.0,
+     "grade": "measured",
+     "source": "shortest period of slowly pulsating B stars, half a day (De Cat 2002) Unverified until the paper search returns (from memory)."
+    },
+    "Pb": {
+     "value": 259200.0,
+     "grade": "measured",
+     "source": "longest, three days Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [],
+   "references": [
+    "De Cat, P. 2002, ASP Conf. Ser. 259, 196: observational status of slowly pulsating B stars https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D"
+   ],
+   "shown": "P = P_a (P_b / P_a)^u",
+   "equation": {
+    "name": "How slowly a B star sloshes",
+    "formula": "P = Pa * (Pb / Pa) ^ u",
+    "inputs": {
+     "u": {
+      "kind": "star.pulse_draw",
+      "unit": "1",
+      "name": "the star's own fixed draw between 0 and 1, from its key"
+     },
+     "Pa": {
+      "kind": "model.pulse_slow_shortest",
+      "unit": "s",
+      "name": "shortest observed period of the slow sloshing"
+     },
+     "Pb": {
+      "kind": "model.pulse_slow_longest",
+      "unit": "s",
+      "name": "longest observed period of the slow sloshing"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "star.pulse_period",
+      "unit": "s",
+      "name": "period of the slow sloshing"
+     }
+    },
+    "source": {
+     "text": "De Cat, P. 2002, ASP Conference Series 259, 196",
+     "url": "https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D",
+     "where": "section 2"
+    },
+    "explain": {
+     "curious": "Slowly pulsating B stars do not breathe in and out; their layers slosh to and fro, held by buoyancy, over half a day to three days. That kind of ringing does not follow the density rule, so its period comes from what is observed.",
+     "science": "High-order gravity modes. Their periods depend on the buoyancy frequency profile near the core, not on the mean density, so this block draws them log-uniformly over the observed range by the star's own key. A stated shortcut, in the fudge register. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "u": 0.0,
+      "P": 43200.0
+     },
+     {
+      "u": 0.5,
+      "P": 105817.95688823328
+     },
+     {
+      "u": 0.9,
+      "P": 216680.52149860124
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.pulse_size",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "helium_radius",
+     "letter": "hr"
+    },
+    {
+     "port": "helium_temperature",
+     "letter": "ht"
+    },
+    {
+     "port": "iron_radius",
+     "letter": "fr"
+    },
+    {
+     "port": "iron_temperature",
+     "letter": "ft"
+    },
+    {
+     "port": "slow_radius",
+     "letter": "sr"
+    },
+    {
+     "port": "slow_temperature",
+     "letter": "st"
+    }
+   ],
+   "constants": {
+    "L_sun": "sheet/L_sun",
+    "M_sun": "sheet/M_sun"
+   },
+   "models": {
+    "xlo": {
+     "value": 1.3,
+     "grade": "fitted",
+     "source": "log light over mass (Suns) below which helium-valve stars ring gently (most delta Scuti stars, a few thousandths of a magnitude) Unverified until the paper search returns (from memory)."
+    },
+    "xhi": {
+     "value": 1.7,
+     "grade": "fitted",
+     "source": "above which they swing fully (RR Lyrae stars and Cepheids, most of a magnitude in visible light): a star whose light is large for its mass has a loosely held envelope Unverified until the paper search returns (from memory)."
+    },
+    "hrl": {
+     "value": 0.001,
+     "grade": "fitted",
+     "source": "radius swing of a gentle helium-valve star, a tenth of a percent Unverified until the paper search returns (from memory)."
+    },
+    "htl": {
+     "value": 0.002,
+     "grade": "fitted",
+     "source": "its temperature swing, two tenths of a percent Unverified until the paper search returns (from memory)."
+    },
+    "hrh": {
+     "value": 0.04,
+     "grade": "fitted",
+     "source": "radius swing of a full helium-valve star, 4% (Delta Cephei's radius changes by about 3 Sun radii in 44) Unverified until the paper search returns (from memory)."
+    },
+    "hth": {
+     "value": 0.08,
+     "grade": "fitted",
+     "source": "its temperature swing, 8% (Delta Cephei goes from about 5,500 to 6,600 K) Unverified until the paper search returns (from memory)."
+    },
+    "fR": {
+     "value": 0.005,
+     "grade": "fitted",
+     "source": "radius swing of a beta Cephei star, half a percent Unverified until the paper search returns (from memory)."
+    },
+    "fT": {
+     "value": 0.01,
+     "grade": "fitted",
+     "source": "its temperature swing, 1% (a few hundredths of a magnitude) Unverified until the paper search returns (from memory)."
+    },
+    "sR": {
+     "value": 0.0005,
+     "grade": "fitted",
+     "source": "radius swing of a slowly pulsating B star, small: the layers slosh sideways Unverified until the paper search returns (from memory)."
+    },
+    "sT": {
+     "value": 0.005,
+     "grade": "fitted",
+     "source": "its temperature swing, half a percent Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291: the structural properties of Cepheid light curves (Fourier decomposition) https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S",
+    "Murphy, S. J., Hey, D., Van Reeth, T. and Bedding, T. R. 2019, MNRAS 485, 2380: Gaia-derived luminosities of Kepler A/F stars and the pulsator fraction across the delta Scuti instability strip https://doi.org/10.1093/mnras/stz590",
+    "Stankov, A. and Handler, G. 2005, ApJS 158, 193: catalog of Galactic beta Cephei stars https://doi.org/10.1086/429408"
+   ],
+   "shown": "δR/R, δT/T against log (L/M) for the helium valve; one size each for the iron valves",
+   "equation": {
+    "name": "How far a pulsating star swings",
+    "formula": "x = log10((L / L_sun) / (M / M_sun))\nw = clamp((x - xlo) / (xhi - xlo), 0, 1)\nhr = hrl + (hrh - hrl) * w\nht = htl + (hth - htl) * w\nfr = fR\nft = fT\nsr = sR\nst = sT",
+    "inputs": {
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     },
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "L_sun": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's light"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "xlo": {
+      "kind": "model.pulse_gentle_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass below which the swing is gentle"
+     },
+     "xhi": {
+      "kind": "model.pulse_full_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass above which the swing is full"
+     },
+     "hrl": {
+      "kind": "model.pulse_gentle_radius_swing",
+      "unit": "1",
+      "name": "radius swing of a gentle helium-valve star"
+     },
+     "htl": {
+      "kind": "model.pulse_gentle_temperature_swing",
+      "unit": "1",
+      "name": "temperature swing of a gentle helium-valve star"
+     },
+     "hrh": {
+      "kind": "model.pulse_full_radius_swing",
+      "unit": "1",
+      "name": "radius swing of a full helium-valve star"
+     },
+     "hth": {
+      "kind": "model.pulse_full_temperature_swing",
+      "unit": "1",
+      "name": "temperature swing of a full helium-valve star"
+     },
+     "fR": {
+      "kind": "model.pulse_iron_radius_swing",
+      "unit": "1",
+      "name": "radius swing of a fast iron-valve star"
+     },
+     "fT": {
+      "kind": "model.pulse_iron_temperature_swing",
+      "unit": "1",
+      "name": "temperature swing of a fast iron-valve star"
+     },
+     "sR": {
+      "kind": "model.pulse_slow_radius_swing",
+      "unit": "1",
+      "name": "radius swing of a slow iron-valve star"
+     },
+     "sT": {
+      "kind": "model.pulse_slow_temperature_swing",
+      "unit": "1",
+      "name": "temperature swing of a slow iron-valve star"
+     }
+    },
+    "outputs": {
+     "hr": {
+      "kind": "star.pulse_radius_swing",
+      "unit": "1",
+      "name": "helium valve: half the radius swing over the mean radius"
+     },
+     "ht": {
+      "kind": "star.pulse_temperature_swing",
+      "unit": "1",
+      "name": "helium valve: half the temperature swing over the mean"
+     },
+     "fr": {
+      "kind": "star.pulse_radius_swing",
+      "unit": "1",
+      "name": "fast iron valve: half the radius swing"
+     },
+     "ft": {
+      "kind": "star.pulse_temperature_swing",
+      "unit": "1",
+      "name": "fast iron valve: half the temperature swing"
+     },
+     "sr": {
+      "kind": "star.pulse_radius_swing",
+      "unit": "1",
+      "name": "slow iron valve: half the radius swing"
+     },
+     "st": {
+      "kind": "star.pulse_temperature_swing",
+      "unit": "1",
+      "name": "slow iron valve: half the temperature swing"
+     }
+    },
+    "source": {
+     "text": "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291; Murphy et al. 2019, MNRAS 485, 2380",
+     "doi": "10.1093/mnras/stz590",
+     "where": "observed amplitudes"
+    },
+    "explain": {
+     "curious": "The period comes from the star; how far it swings does not have a simple rule, because it is set by the gas sloshing violently. So this block holds what is observed: gentle for most young stars in the strip, most of a magnitude for the bright Cepheids and RR Lyrae stars.",
+     "science": "Pulsation amplitudes saturate non-linearly, which only a hydrodynamic model gives; the table is observed and sits in the fudge register, to be replaced by a pulsation model as a swappable block. The light-to-mass ratio is the knob because it sets how non-adiabatic the envelope is. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "L": 4.5936e+27,
+      "M": 3.579137767256492e+30,
+      "hr": 0.001,
+      "ht": 0.002,
+      "fr": 0.005,
+      "ft": 0.01,
+      "sr": 0.0005,
+      "st": 0.005
+     },
+     {
+      "L": 8.092392e+29,
+      "M": 8.94784441814123e+30,
+      "hr": 0.04,
+      "ht": 0.08,
+      "fr": 0.005,
+      "ft": 0.01,
+      "sr": 0.0005,
+      "st": 0.005
+     },
+     {
+      "L": 9.57e+27,
+      "M": 2.386091844837661e+30,
+      "hr": 0.002828979355880247,
+      "ht": 0.005657958711760494,
+      "fr": 0.005,
+      "ft": 0.01,
+      "sr": 0.0005,
+      "st": 0.005
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.pulse_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "helium_share",
+     "letter": "he"
+    },
+    {
+     "port": "iron_share",
+     "letter": "fe"
+    },
+    {
+     "port": "slow_share",
+     "letter": "sb"
+    },
+    {
+     "port": "overtone_share",
+     "letter": "ov"
+    },
+    {
+     "port": "most_modes",
+     "letter": "n"
+    }
+   ],
+   "constants": {
+    "L_sun": "sheet/L_sun",
+    "M_sun": "sheet/M_sun"
+   },
+   "models": {
+    "xlo": {
+     "value": 1.3,
+     "grade": "fitted",
+     "source": "log light over mass (Suns) below which a helium-valve star is a gentle, many-moded ringer Unverified until the paper search returns (from memory)."
+    },
+    "xhi": {
+     "value": 1.7,
+     "grade": "fitted",
+     "source": "above which it is a full single-mode pulsator Unverified until the paper search returns (from memory)."
+    },
+    "hl": {
+     "value": 0.5,
+     "grade": "measured",
+     "source": "share of stars inside the delta Scuti strip seen to pulsate, about a half (Kepler, Murphy et al. 2019) Unverified until the paper search returns (from memory)."
+    },
+    "hh": {
+     "value": 0.95,
+     "grade": "measured",
+     "source": "share inside the Cepheid and RR Lyrae strip, nearly all Unverified until the paper search returns (from memory)."
+    },
+    "fs": {
+     "value": 0.3,
+     "grade": "assumed",
+     "source": "share of stars in the beta Cephei domain seen to pulsate Unverified until the paper search returns (from memory)."
+    },
+    "ss": {
+     "value": 0.3,
+     "grade": "assumed",
+     "source": "share of stars in the slowly pulsating B domain seen to pulsate Unverified until the paper search returns (from memory)."
+    },
+    "nl": {
+     "value": 3.0,
+     "grade": "assumed",
+     "source": "most modes summed in a gentle ringer (the design's three)"
+    },
+    "nh": {
+     "value": 1.0,
+     "grade": "assumed",
+     "source": "one mode in a full pulsator"
+    },
+    "ov0": {
+     "value": 0.3,
+     "grade": "measured",
+     "source": "share of full pulsators ringing in the first overtone, about a third (first-overtone Cepheids, RRc stars) Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Murphy, S. J., Hey, D., Van Reeth, T. and Bedding, T. R. 2019, MNRAS 485, 2380: Gaia-derived luminosities of Kepler A/F stars and the pulsator fraction across the delta Scuti instability strip https://doi.org/10.1093/mnras/stz590",
+    "Stankov, A. and Handler, G. 2005, ApJS 158, 193: catalog of Galactic beta Cephei stars https://doi.org/10.1086/429408",
+    "De Cat, P. 2002, ASP Conf. Ser. 259, 196: observational status of slowly pulsating B stars https://ui.adsabs.harvard.edu/abs/2002ASPC..259..196D"
+   ],
+   "shown": "share(log L/M) per valve; overtone share; most modes",
+   "equation": {
+    "name": "How many of the stars in a strip visibly pulsate",
+    "formula": "x = log10((L / L_sun) / (M / M_sun))\nw = clamp((x - xlo) / (xhi - xlo), 0, 1)\nhe = hl + (hh - hl) * w\nfe = fs\nsb = ss\nov = ov0\nn = if x < xlo then nl else nh",
+    "inputs": {
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     },
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "L_sun": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's light"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "xlo": {
+      "kind": "model.pulse_gentle_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass below which ringing is gentle"
+     },
+     "xhi": {
+      "kind": "model.pulse_full_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass above which ringing is full"
+     },
+     "hl": {
+      "kind": "model.pulse_gentle_share",
+      "unit": "1",
+      "name": "share of gentle helium-valve stars that pulsate"
+     },
+     "hh": {
+      "kind": "model.pulse_full_share",
+      "unit": "1",
+      "name": "share of full helium-valve stars that pulsate"
+     },
+     "fs": {
+      "kind": "model.pulse_iron_share",
+      "unit": "1",
+      "name": "share of fast iron-valve stars that pulsate"
+     },
+     "ss": {
+      "kind": "model.pulse_slow_share",
+      "unit": "1",
+      "name": "share of slow iron-valve stars that pulsate"
+     },
+     "ov0": {
+      "kind": "model.pulse_overtone_share",
+      "unit": "1",
+      "name": "share of full pulsators in the first overtone"
+     },
+     "nl": {
+      "kind": "model.pulse_gentle_modes",
+      "unit": "1",
+      "name": "most modes in a gentle ringer"
+     },
+     "nh": {
+      "kind": "model.pulse_full_modes",
+      "unit": "1",
+      "name": "modes in a full pulsator"
+     }
+    },
+    "outputs": {
+     "he": {
+      "kind": "star.pulse_share",
+      "unit": "1",
+      "name": "helium valve: share of stars here seen to pulsate"
+     },
+     "fe": {
+      "kind": "star.pulse_share",
+      "unit": "1",
+      "name": "fast iron valve: share seen to pulsate"
+     },
+     "sb": {
+      "kind": "star.pulse_share",
+      "unit": "1",
+      "name": "slow iron valve: share seen to pulsate"
+     },
+     "ov": {
+      "kind": "star.pulse_overtone_share",
+      "unit": "1",
+      "name": "share of full pulsators in the first overtone"
+     },
+     "n": {
+      "kind": "star.pulse_modes",
+      "unit": "1",
+      "name": "most modes rung at once"
+     }
+    },
+    "source": {
+     "text": "Murphy, S. J. et al. 2019, MNRAS 485, 2380",
+     "doi": "10.1093/mnras/stz590",
+     "where": "pulsator fraction across the strip"
+    },
+    "explain": {
+     "curious": "Not every star in the strip is seen to pulsate: about half the young ones are, and nearly all the old bright ones. The same star always gives the same answer, drawn from its own key.",
+     "science": "Observed incidence. Why some delta Scuti-strip stars are quiet (rotation, chemical peculiarity, mode selection) is not settled, so the share is data. A stated shortcut. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "L": 4.5936e+27,
+      "M": 3.579137767256492e+30,
+      "he": 0.5,
+      "fe": 0.3,
+      "sb": 0.3,
+      "ov": 0.3,
+      "n": 3.0
+     },
+     {
+      "L": 8.092392e+29,
+      "M": 8.94784441814123e+30,
+      "he": 0.95,
+      "fe": 0.3,
+      "sb": 0.3,
+      "ov": 0.3,
+      "n": 1.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.pulse_shape",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "mode",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "second_ratio",
+     "letter": "A2"
+    },
+    {
+     "port": "third_ratio",
+     "letter": "A3"
+    },
+    {
+     "port": "second_phase",
+     "letter": "p2"
+    },
+    {
+     "port": "third_phase",
+     "letter": "p3"
+    }
+   ],
+   "constants": {
+    "day": "sheet/day",
+    "L_sun": "sheet/L_sun",
+    "M_sun": "sheet/M_sun"
+   },
+   "models": {
+    "Rf2": {
+     "value": 0.5,
+     "grade": "fitted",
+     "source": "a full fundamental pulsator's second harmonic over its first, about a half: the sawtooth of a fast rise and slow fall (RRab stars, short Cepheids; Simon and Lee 1981) Unverified until the paper search returns (from memory)."
+    },
+    "Rf3": {
+     "value": 0.3,
+     "grade": "fitted",
+     "source": "its third harmonic over its first, about 0.3 Unverified until the paper search returns (from memory)."
+    },
+    "dip": {
+     "value": 0.7,
+     "grade": "fitted",
+     "source": "how far the harmonics drop at the Hertzsprung bump, near ten days, where a second hump crosses the curve Unverified until the paper search returns (from memory)."
+    },
+    "lc": {
+     "value": 1.0,
+     "grade": "fitted",
+     "source": "log period in days of the bump's centre, 1.0 (ten days) Unverified until the paper search returns (from memory)."
+    },
+    "wd": {
+     "value": 0.1,
+     "grade": "fitted",
+     "source": "its half-width in log period, 0.1 Unverified until the paper search returns (from memory)."
+    },
+    "fj": {
+     "value": 2.0,
+     "grade": "fitted",
+     "source": "how far the second harmonic's phase turns across the bump, radians Unverified until the paper search returns (from memory)."
+    },
+    "Ro2": {
+     "value": 0.1,
+     "grade": "fitted",
+     "source": "an overtone or gentle ringer's second harmonic, small: nearly a pure wave Unverified until the paper search returns (from memory)."
+    },
+    "Ro3": {
+     "value": 0.03,
+     "grade": "fitted",
+     "source": "its third harmonic Unverified until the paper search returns (from memory)."
+    },
+    "xlo": {
+     "value": 1.3,
+     "grade": "fitted",
+     "source": "log light over mass below which the ring is gentle and smooth Unverified until the paper search returns (from memory)."
+    },
+    "xhi": {
+     "value": 1.7,
+     "grade": "fitted",
+     "source": "above which it is a full sawtooth Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    },
+    {
+     "port": "luminosity",
+     "says": "luminosity"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291: the structural properties of Cepheid light curves (Fourier decomposition) https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S"
+   ],
+   "shown": "R₂₁, R₃₁, φ₂₁, φ₃₁ against period (Fourier shape of the light curve)",
+   "equation": {
+    "name": "The shape of a pulsating star's light curve",
+    "formula": "lp = log10(P / day)\nd = 1 - dip * exp(-(((lp - lc) / wd) ^ 2))\nj = fj * clamp((lp - lc + wd) / (2 * wd), 0, 1)\nx = log10((L / L_sun) / (M / M_sun))\nw = if k >= 1 then 0 else clamp((x - xlo) / (xhi - xlo), 0, 1)\nA2 = Ro2 + (Rf2 * d - Ro2) * w\nA3 = Ro3 + (Rf3 * d - Ro3) * w\np2 = j * w\np3 = 2 * j * w",
+    "inputs": {
+     "P": {
+      "kind": "star.pulse_period",
+      "unit": "s",
+      "name": "the mode's period"
+     },
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the star gives off"
+     },
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "mass of the star"
+     },
+     "k": {
+      "kind": "star.pulse_mode",
+      "unit": "1",
+      "name": "the mode: 0 basic, 1 first overtone, 2 second"
+     },
+     "day": {
+      "kind": "constant.day",
+      "unit": "s",
+      "name": "one day"
+     },
+     "L_sun": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's light"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "Rf2": {
+      "kind": "model.pulse_sawtooth_second",
+      "unit": "1",
+      "name": "a full pulsator's second harmonic ratio"
+     },
+     "Rf3": {
+      "kind": "model.pulse_sawtooth_third",
+      "unit": "1",
+      "name": "a full pulsator's third harmonic ratio"
+     },
+     "dip": {
+      "kind": "model.pulse_bump_dip",
+      "unit": "1",
+      "name": "how far the harmonics drop at the bump"
+     },
+     "lc": {
+      "kind": "model.pulse_bump_centre",
+      "unit": "1",
+      "name": "log period in days of the bump"
+     },
+     "wd": {
+      "kind": "model.pulse_bump_width",
+      "unit": "1",
+      "name": "half-width of the bump in log period"
+     },
+     "fj": {
+      "kind": "model.pulse_bump_turn",
+      "unit": "1",
+      "name": "phase turn across the bump, radians"
+     },
+     "Ro2": {
+      "kind": "model.pulse_smooth_second",
+      "unit": "1",
+      "name": "a smooth ringer's second harmonic ratio"
+     },
+     "Ro3": {
+      "kind": "model.pulse_smooth_third",
+      "unit": "1",
+      "name": "a smooth ringer's third harmonic ratio"
+     },
+     "xlo": {
+      "kind": "model.pulse_gentle_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass below which the ring is smooth"
+     },
+     "xhi": {
+      "kind": "model.pulse_full_light_to_mass",
+      "unit": "1",
+      "name": "log light over mass above which the ring is a sawtooth"
+     }
+    },
+    "outputs": {
+     "A2": {
+      "kind": "star.pulse_harmonic_ratio",
+      "unit": "1",
+      "name": "second harmonic over the first"
+     },
+     "A3": {
+      "kind": "star.pulse_harmonic_ratio",
+      "unit": "1",
+      "name": "third harmonic over the first"
+     },
+     "p2": {
+      "kind": "star.pulse_harmonic_phase",
+      "unit": "1",
+      "name": "second harmonic's phase, radians"
+     },
+     "p3": {
+      "kind": "star.pulse_harmonic_phase",
+      "unit": "1",
+      "name": "third harmonic's phase, radians"
+     }
+    },
+    "source": {
+     "text": "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291",
+     "url": "https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S",
+     "where": "Fourier parameters against period"
+    },
+    "explain": {
+     "curious": "A bright pulsating star brightens fast and fades slowly, a sawtooth. Near ten days a second hump walks along the curve. Gentler stars and stars ringing in an overtone make an almost smooth wave.",
+     "science": "A three-term Fourier series in the sine convention used here, s = sin y + R₂₁ sin(2y + φ₂₁) + R₃₁ sin(3y + φ₃₁); with both phases zero it is the classic fast-rise sawtooth. The table shapes the observed progression (Simon and Lee 1981; the Hertzsprung progression) and is a stated approximation: published φ₂₁ values use other conventions and are to be fitted against when the paper search returns. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "P": 51840.0,
+      "L": 1.914e+28,
+      "M": 1.2924664159537332e+30,
+      "k": 0,
+      "A2": 0.5,
+      "A3": 0.30000000000000004,
+      "p2": 0.0,
+      "p3": 0.0
+     },
+     {
+      "P": 463968.0,
+      "L": 8.092392e+29,
+      "M": 8.94784441814123e+30,
+      "k": 0,
+      "A2": 0.4997615165788012,
+      "A3": 0.29985690994728076,
+      "p2": 0.0,
+      "p3": 0.0
+     },
+     {
+      "P": 864000.0,
+      "L": 1.914e+30,
+      "M": 1.292466415953733e+31,
+      "k": 0,
+      "A2": 0.15000000000000002,
+      "A3": 0.09000000000000001,
+      "p2": 1.0,
+      "p3": 2.0
+     },
+     {
+      "P": 6048.000000000001,
+      "L": 4.5936e+27,
+      "M": 3.579137767256492e+30,
+      "k": 0,
+      "A2": 0.1,
+      "A3": 0.03,
+      "p2": 0.0,
+      "p3": 0.0
+     },
+     {
+      "P": 259200.0,
+      "L": 7.656e+29,
+      "M": 9.942049353490255e+30,
+      "k": 1,
+      "A2": 0.1,
+      "A3": 0.03,
+      "p2": 0.0,
+      "p3": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.star.pulse_curve",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "phase",
+     "letter": "ph"
+    },
+    {
+     "port": "radius_swing",
+     "letter": "dR"
+    },
+    {
+     "port": "temperature_swing",
+     "letter": "dT"
+    },
+    {
+     "port": "second_ratio",
+     "letter": "A2"
+    },
+    {
+     "port": "third_ratio",
+     "letter": "A3"
+    },
+    {
+     "port": "second_phase",
+     "letter": "p2"
+    },
+    {
+     "port": "third_phase",
+     "letter": "p3"
+    },
+    {
+     "port": "shift",
+     "letter": "sh"
+    },
+    {
+     "port": "norm",
+     "letter": "nm"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "period",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius_share",
+     "letter": "r"
+    },
+    {
+     "port": "temperature_share",
+     "letter": "t"
+    },
+    {
+     "port": "light_share",
+     "letter": "l"
+    },
+    {
+     "port": "surface_speed",
+     "letter": "v"
+    }
+   ],
+   "constants": {},
+   "models": {
+    "lag": {
+     "value": 0.25,
+     "grade": "measured",
+     "source": "turns from the smallest radius to the greatest light: a quarter cycle, the star brightest as it swells fastest through its middle size (Stellingwerf 1979) Unverified until the paper search returns (from memory)."
+    }
+   },
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "period",
+     "says": "period"
+    },
+    {
+     "port": "norm",
+     "says": "norm"
+    }
+   ],
+   "references": [
+    "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291: the structural properties of Cepheid light curves (Fourier decomposition) https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S",
+    "Stobie, R. S. 1969 and Stellingwerf, R. F. 1979, ApJ 227, 935: pulsation in the lower Cepheid strip; the quarter-cycle lag between smallest radius and greatest light https://ui.adsabs.harvard.edu/abs/1979ApJ...227..935S"
+   ],
+   "shown": "R/R̄ = 1 − δR cos 2π(φ + lag),  T/T̄ = 1 + δT s(φ),  L/L̄ ∝ (R/R̄)² (T/T̄)⁴",
+   "equation": {
+    "name": "A pulsating star at one moment of its beat",
+    "formula": "x = 2 * pi * ph\ny = x + 2 * pi * sh\ns = (sin(y) + A2 * sin(2 * y + p2) + A3 * sin(3 * y + p3)) / nm\nr = 1 - dR * cos(x + 2 * pi * lag)\nt = 1 + dT * s\nl = r * r * t * t * t * t\nv = dR * R * 2 * pi / P * sin(x + 2 * pi * lag)",
+    "inputs": {
+     "ph": {
+      "kind": "star.pulse_phase",
+      "unit": "1",
+      "name": "how far through its beat, in turns, 0 at greatest heat"
+     },
+     "dR": {
+      "kind": "star.pulse_radius_swing",
+      "unit": "1",
+      "name": "half the radius swing over the mean"
+     },
+     "dT": {
+      "kind": "star.pulse_temperature_swing",
+      "unit": "1",
+      "name": "half the temperature swing over the mean"
+     },
+     "A2": {
+      "kind": "star.pulse_harmonic_ratio",
+      "unit": "1",
+      "name": "second harmonic over the first"
+     },
+     "A3": {
+      "kind": "star.pulse_harmonic_ratio",
+      "unit": "1",
+      "name": "third harmonic over the first"
+     },
+     "p2": {
+      "kind": "star.pulse_harmonic_phase",
+      "unit": "1",
+      "name": "second harmonic's phase, radians"
+     },
+     "p3": {
+      "kind": "star.pulse_harmonic_phase",
+      "unit": "1",
+      "name": "third harmonic's phase, radians"
+     },
+     "sh": {
+      "kind": "star.pulse_shift",
+      "unit": "1",
+      "name": "turns that put the curve's peak at phase 0 (found by sampling this block)"
+     },
+     "nm": {
+      "kind": "star.pulse_norm",
+      "unit": "1",
+      "name": "the curve's peak height (found by sampling this block)"
+     },
+     "R": {
+      "kind": "star.radius",
+      "unit": "m",
+      "name": "the star's mean radius"
+     },
+     "P": {
+      "kind": "star.pulse_period",
+      "unit": "s",
+      "name": "the mode's period"
+     },
+     "lag": {
+      "kind": "model.pulse_light_lag",
+      "unit": "1",
+      "name": "turns from smallest radius to greatest light"
+     }
+    },
+    "outputs": {
+     "r": {
+      "kind": "star.radius_multiplier",
+      "unit": "1",
+      "name": "radius over its mean"
+     },
+     "t": {
+      "kind": "star.temperature_multiplier",
+      "unit": "1",
+      "name": "surface temperature over its mean"
+     },
+     "l": {
+      "kind": "star.light_multiplier",
+      "unit": "1",
+      "name": "light over its mean, before the cycle's own mean is taken out"
+     },
+     "v": {
+      "kind": "star.pulse_surface_speed",
+      "unit": "m s-1",
+      "name": "speed of the surface, outward positive"
+     }
+    },
+    "source": {
+     "text": "Simon, N. R. and Lee, A. S. 1981, ApJ 248, 291 (shape); Stefan-Boltzmann law (light from radius and temperature)",
+     "url": "https://ui.adsabs.harvard.edu/abs/1981ApJ...248..291S",
+     "where": "section II"
+    },
+    "explain": {
+     "curious": "From one number, how far through its beat the star is, come its size, its heat and its light. It is brightest not when it is smallest but a quarter beat later, as it swells fastest; the heat matters more than the size, because light goes as the fourth power of temperature.",
+     "science": "Radius follows the fundamental wave with the observed quarter-cycle lag to the light maximum; temperature carries the Fourier shape; light is R² T⁴. The kernel samples this block 64 times a cycle to divide out the cycle's mean light, so the star gives out on average exactly its steady light, and to find the shift and norm that put the temperature peak at phase 0 with height 1. Unverified until the paper search returns (from memory)."
+    },
+    "examples": [
+     {
+      "ph": 0.0,
+      "dR": 0.04,
+      "dT": 0.08,
+      "A2": 0.5,
+      "A3": 0.3,
+      "p2": 0.0,
+      "p3": 0.0,
+      "sh": 0.43,
+      "nm": 1.4,
+      "R": 30610800000.0,
+      "P": 463968.0,
+      "r": 1.0,
+      "t": 1.0189198639151866,
+      "l": 1.0778544416130091,
+      "v": 16581.602938220985
+     },
+     {
+      "ph": 0.3,
+      "dR": 0.04,
+      "dT": 0.08,
+      "A2": 0.5,
+      "A3": 0.3,
+      "p2": 0.0,
+      "p3": 0.0,
+      "sh": 0.43,
+      "nm": 1.4,
+      "R": 30610800000.0,
+      "P": 463968.0,
+      "r": 1.038042260651806,
+      "t": 0.9663521821733957,
+      "l": 0.9396622858286255,
+      "v": -5123.997101887843
+     },
+     {
+      "ph": 0.75,
+      "dR": 0.04,
+      "dT": 0.08,
+      "A2": 0.5,
+      "A3": 0.3,
+      "p2": 0.0,
+      "p3": 0.0,
+      "sh": 0.43,
+      "nm": 1.4,
+      "R": 30610800000.0,
+      "P": 463968.0,
+      "r": 0.96,
+      "t": 1.0694558118688262,
+      "l": 1.205573924207283,
+      "v": -4.061321392604935e-12
+     }
+    ]
+   }
+  }
+ ]
+}

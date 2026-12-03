@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface/src/core.rs, the rock's tide scaled by (1 − ocean) (HF4c.2) | Under an ocean the rock's own tidal heat is dropped by the share of certainty that liquid lies under the ice; a measured heat is put in the shell by the same share unless the catalogue says it is made in the rock (`tidal_rock_share`: Enceladus's porous core, Choblet et al. 2017) | Beuthe 2015 section 4.5: a stiff mantle under an ocean deforms a few per cent as much as the surface, so the shell takes the tide | The layered response with the mantle's own flexing under the ocean's load, and a porous or partly molten core's own response | Stand-in (HF4c.2) |

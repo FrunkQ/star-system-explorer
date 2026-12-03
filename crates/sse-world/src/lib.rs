@@ -127,27 +127,21 @@ pub fn fixtures() -> [(&'static str, &'static str); 6] {
     [
         (
             "earth",
-            include_str!("../../../tests/fixtures/worlds/earth.json"),
+            sse_builtin::text("tests/fixtures/worlds/earth.json"),
         ),
         (
             "europa",
-            include_str!("../../../tests/fixtures/worlds/europa.json"),
+            sse_builtin::text("tests/fixtures/worlds/europa.json"),
         ),
-        (
-            "mars",
-            include_str!("../../../tests/fixtures/worlds/mars.json"),
-        ),
-        (
-            "tarn",
-            include_str!("../../../tests/fixtures/worlds/tarn.json"),
-        ),
+        ("mars", sse_builtin::text("tests/fixtures/worlds/mars.json")),
+        ("tarn", sse_builtin::text("tests/fixtures/worlds/tarn.json")),
         (
             "titan",
-            include_str!("../../../tests/fixtures/worlds/titan.json"),
+            sse_builtin::text("tests/fixtures/worlds/titan.json"),
         ),
         (
             "venus",
-            include_str!("../../../tests/fixtures/worlds/venus.json"),
+            sse_builtin::text("tests/fixtures/worlds/venus.json"),
         ),
     ]
 }

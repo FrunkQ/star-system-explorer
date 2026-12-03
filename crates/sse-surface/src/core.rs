@@ -295,6 +295,48 @@ impl Rock {
     }
 }
 
+/// HF4c.2: the ice of a shell over an ocean as the tide reads it: the data
+/// sheet's `surface-ice` row (elastic modulus, Poisson's ratio, creep near
+/// melting) and liquid water's density, SI units.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Ice {
+    pub rigidity: f64,
+    pub poisson: f64,
+    pub viscosity_melting: f64,
+    pub activation: f64,
+    pub ocean_density: f64,
+}
+
+impl Ice {
+    /// From the sheet in force; outside a kernel call the shipped sheet.
+    pub fn in_force() -> Ice {
+        let ph = sse_physics::in_force();
+        Ice::from_sheet(ph.sheet())
+            .or_else(|| Ice::from_sheet(base_sheet()))
+            .expect("the base sheet carries surface-ice's rheology and water")
+    }
+
+    pub fn from_sheet(r: &sse_reference::Reference) -> Option<Ice> {
+        use serde_json::Value as J;
+        let v = |row: &serde_json::Map<String, J>, path: &[&str]| -> Option<f64> {
+            let mut x = row.get(path[0])?;
+            for k in &path[1..] {
+                x = x.get(k)?;
+            }
+            x.get("v").and_then(J::as_f64).or_else(|| x.as_f64())
+        };
+        let ice = r.row("mixtures", "surface-ice")?;
+        let water = r.row("substances", "h2o")?;
+        Some(Ice {
+            rigidity: v(ice, &["rigidity"])?,
+            poisson: v(ice, &["poisson_ratio"])?,
+            viscosity_melting: v(ice, &["creep", "viscosity_melting"])?,
+            activation: v(ice, &["creep", "activation"])?,
+            ocean_density: v(water, &["phases", "density_liquid"])?,
+        })
+    }
+}
+
 /// One step of the history.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct CoreStep {
@@ -345,6 +387,13 @@ pub struct CoreStep {
     pub im_k2: f64,
     #[serde(default)]
     pub tidal_own: f64,
+    /// HF4c.2: how surely liquid lies under the world's ice, 0 to 1, and the
+    /// heat its ice shell makes flexing over it, W/m² (counted in
+    /// heat_tidal and, as it leaves through the shell, in heat_conducted).
+    #[serde(default)]
+    pub ocean: f64,
+    #[serde(default)]
+    pub shell_heat: f64,
     #[serde(default)]
     pub core_heat: f64,
     #[serde(default)]
@@ -411,6 +460,8 @@ impl CoreStep {
             heat_tidal: l(a.heat_tidal, b.heat_tidal),
             im_k2: l(a.im_k2, b.im_k2),
             tidal_own: l(a.tidal_own, b.tidal_own),
+            ocean: l(a.ocean, b.ocean),
+            shell_heat: l(a.shell_heat, b.shell_heat),
             core_heat: l(a.core_heat, b.core_heat),
             core_freezing: l(a.core_freezing, b.core_freezing),
             core_cooling: l(a.core_cooling, b.core_cooling),
@@ -737,6 +788,72 @@ pub fn core_history(
         }
     };
     let t_s = env.t_surface_now_k.max(1.0);
+    // HF4c.2: an ice shell floating on an ocean flexes far more than rock
+    // and makes its heat in the shell itself. At heat flow `q` through the
+    // shell: how surely liquid lies under it, and the shell's Im k2
+    // (`sse.tides.ice_shell_response`, Beuthe 2015).
+    let ice = Ice::in_force();
+    let layer = crate::water_layer_m(b);
+    let shell_at = |q: f64| -> (f64, f64) {
+        let ocean = crate::ocean_under_ice(layer, t_s, q);
+        if ocean <= 0.0 {
+            return (0.0, 0.0);
+        }
+        let ki = block(
+            "sse.tides.ice_shell_response",
+            &[
+                ice.rigidity,
+                ice.viscosity_melting,
+                ice.activation,
+                crate::K_ICE_651 / crate::T_MELT_ICE_K,
+                crate::T_MELT_ICE_K,
+                t_s,
+                q,
+                omega,
+                ice.ocean_density,
+                rho_bulk,
+                g_s,
+                r,
+                ice.poisson,
+            ],
+        )[0];
+        (ocean, ki.max(0.0))
+    };
+    // The shell over `below` W/m² rising from beneath, under a tide of
+    // `load` W/m² per unit Im k2: the heat flow q whose shell makes
+    // q − below, found by halving in log q (the shell's heat falls as it
+    // thickens, so q − below − heat rises with q). Returns the ocean, the
+    // shell's Im k2 and its heat.
+    let shell_over = |below: f64, load: f64| -> (f64, f64, f64) {
+        if load <= 0.0 || layer <= 0.0 || t_s >= crate::T_MELT_ICE_K {
+            return (0.0, 0.0, 0.0);
+        }
+        let miss = |q: f64| {
+            let (o, k) = shell_at(q);
+            q - below - o * load * k
+        };
+        let lo0 = below.max(1e-9);
+        let (mut lo, mut hi) = (lo0, lo0 + 3.0 * load);
+        let q = if miss(lo) >= 0.0 {
+            lo
+        } else {
+            for _ in 0..60 {
+                if hi <= lo * (1.0 + 1e-6) {
+                    break;
+                }
+                let mid = m::sqrt(lo * hi);
+                if miss(mid) > 0.0 {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+            }
+            hi
+        };
+        let (o, k) = shell_at(q);
+        (o, k, o * load * k)
+    };
+    let mut rock_prev = 0.0;
     let age = b.age_gyr.max(0.0);
     let start = (b.magma_end_myr / 1000.0).clamp(0.0, age);
     let mut t_u = s.t_mantle_start_k;
@@ -1124,6 +1241,26 @@ pub fn core_history(
             0.0
         };
         let (radiogenic, tidal_given) = heat_w_m2(t);
+        let load_now = load_at(t);
+        let (ocean_own, shell_k2, shell_own) = shell_over(radiogenic + rock_prev, load_now);
+        // Tidal heat given (a measured heat, past spans) is made where the
+        // tide flexes the world: in the shell over an ocean, which the stiff
+        // rock beneath hardly follows (Beuthe 2015 section 4.5), else in
+        // the rock (and in the rock where it is known to be made there).
+        let own_now = if given { 0.0 } else { shell_own };
+        let ocean_given = if tidal_given > 0.0 {
+            crate::ocean_under_ice(layer, t_s, radiogenic + tidal_given + own_now)
+        } else {
+            0.0
+        };
+        let in_shell = ocean_given * (1.0 - b.tidal_rock_share.unwrap_or(0.0).clamp(0.0, 1.0));
+        let ocean = if given {
+            ocean_given
+        } else {
+            ocean_own.max(ocean_given)
+        };
+        let ice_heat = own_now + in_shell * tidal_given;
+        let rock_given = tidal_given * (1.0 - in_shell);
         let qc = q_cmb * a_c;
         let f = melt_at(
             t_u,
@@ -1136,9 +1273,10 @@ pub fn core_history(
             m_cr / mm,
             qc,
             radiogenic,
-            tidal_given,
-            load_at(t),
+            rock_given,
+            load_now * (1.0 - ocean_own),
         );
+        rock_prev = f.tidal_own;
         if mobile {
             lid = plate(t_u, f.q_m);
         }
@@ -1147,6 +1285,8 @@ pub fn core_history(
         } else {
             conduct(f.t_lb, lid, f.h_cr, f.burial)
         };
+        // The shell's heat leaves through the shell as it is made.
+        let q_cond = q_cond + ice_heat;
         // The core: cooling plus freezing pays for what leaves its top.
         if !nucleated {
             let under = melt(p_at(0.0)) - t_c * m::exp(rc * rc / d2);
@@ -1399,11 +1539,13 @@ pub fn core_history(
             heat_lost,
             heat_conducted: q_cond,
             heat_erupted: erupted,
-            heat_made: radiogenic + f.tidal,
+            heat_made: radiogenic + f.tidal + ice_heat,
             heat_radiogenic: radiogenic,
-            heat_tidal: f.tidal,
-            im_k2: f.im_k2,
-            tidal_own: f.tidal_own,
+            heat_tidal: f.tidal + ice_heat,
+            im_k2: (1.0 - ocean_own) * f.im_k2 + ocean_own * shell_k2,
+            tidal_own: f.tidal_own + shell_own,
+            ocean,
+            shell_heat: ice_heat,
             core_heat,
             core_freezing,
             core_cooling: core_heat - core_freezing,
@@ -1439,7 +1581,8 @@ pub fn core_history(
         // heat it loses rises with its temperature, the heat it keeps falls).
         let (rad1, tid1) = heat_w_m2(t + h);
         let taken = m_cr / mm;
-        let load1 = load_at(t + h);
+        let load1 = load_at(t + h) * (1.0 - ocean_own);
+        let tid1 = tid1 * (1.0 - in_shell);
         let at = |t1: f64| {
             melt_at(
                 t1, lid, mobile, x, wet, hpe, phi, taken, qc, rad1, tid1, load1,

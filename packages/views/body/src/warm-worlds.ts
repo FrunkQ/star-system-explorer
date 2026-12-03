@@ -10,6 +10,11 @@
 // planets before moons, then nearest the star first, a moon by its planet's place, then its own.
 import type { SceneSubject, ViewContext } from "../../../ui-contract/src/index.ts";
 import { loadSurface, surfaceKept, airRead } from "./surface.ts";
+import { readTrueWorld, trueSurfaces } from "./true-store.ts";
+
+/** Worlds whose True look was asked for here and could not be read: not asked again this page. */
+const trueTried = new Set<string>();
+const trueDone = (system: string, address: string) => trueSurfaces.has(`${system}|${address}`) || trueTried.has(`${system}|${address}`);
 
 /** Local storage key for the counts of worlds chosen. */
 export const USE_KEY = "sse.world-use";
@@ -108,7 +113,7 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
   for (;;) {
     if (hooks.stopped()) return built;
     const order = warmOrder(subjects, system, hooks.selected(), worldUses()).slice(0, hooks.count);
-    const next = order.find((s) => !tried.has(s.address) && !(surfaceKept(ctx, system, s.address) && airRead(ctx, system, s.address)));
+    const next = order.find((s) => !tried.has(s.address) && !(surfaceKept(ctx, system, s.address) && airRead(ctx, system, s.address) && trueDone(system, s.address)));
     if (!next) return built;
     // The chosen world is the card's to build at once; the rest wait for a quiet page.
     if (next.address !== hooks.selected() && !hooks.mayRead()) {
@@ -118,6 +123,9 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
     tried.add(next.address);
     hooks.building?.(next.address);
     const v = await loadSurface(ctx as ViewContext, system, next.address).catch((e: unknown) => String(e));
+    // Then its True look into the one store (true-store.ts), so the card's globe, its map, Sizes and the system view
+    // all find it drawn: its ground is in hand by now, so this reads its air, shape and seas on top.
+    if (typeof v !== "string") await readTrueWorld(ctx, system, next.address, next.label).catch(() => void trueTried.add(`${system}|${next.address}`));
     hooks.building?.(null);
     if (typeof v !== "string") (built++, hooks.built?.(next.address));
   }

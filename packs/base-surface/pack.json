@@ -104,11 +104,11 @@
        "water_fraction": {
         "min": 0.05
        },
-       "shell_activity": {
+       "shell_renewal": {
         "min": 0.5
        }
       },
-      "because": "a water-rich world too cold for open sea, its ice shell thin enough for tidal cracks to cross it: the shell breaks and renews its surface"
+      "because": "a water-rich world too cold for open sea whose ice shell, flexed over an ocean, makes more heat in itself than rises from beneath: its warm ice churns and breaks the surface, renewing it"
      },
      {
       "regime": "cold-ice-lid",
@@ -117,7 +117,7 @@
         "min": 0.05
        }
       },
-      "because": "a water-rich world too cold for open sea, its ice shell too thick for cracks to cross: a rigid lid that keeps its craters"
+      "because": "a water-rich world too cold for open sea, its ice heated mostly from beneath: a rigid lid that keeps its craters"
      },
      {
       "regime": "heat-pipe",
@@ -580,7 +580,7 @@
      "resurface": {
       "ice-shell": {
        "myr": 60.0,
-       "q_ref_w_m2": 0.06
+       "q_ref_w_m2": 0.02
       },
       "heat-pipe": {
        "myr": 1.0,

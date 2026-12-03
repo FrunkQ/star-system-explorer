@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 29 Nov 2026 | For the interface refresh after the systems settle: a design note (on Fable) now that makes the GM frame and the big views into placeable pieces with their own contracts (the audit's section 6, steps a to d), so a GM layout is a document like a player's. Built only after the systems settle. Alex 12:49 UTC on the systems audit, "Agree to all your recs. But let's fold in other missing stuff before continuing" (cmsg_01GfHXPYo5jriztTyorb19BHNAXNcvVZuepsWqTVzS3G4T), question 5. | audit section 6, `packages/shell`, `packages/views`, `packages/ui-contract` |

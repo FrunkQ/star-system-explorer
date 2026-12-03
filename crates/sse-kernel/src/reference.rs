@@ -17,8 +17,7 @@ const SYSTEM: &str = "u:reference/sys:sol";
 /// pack, the same one `frame.rs` reads the Sun's frame from).
 fn sol_sheet() -> serde_json::Value {
     let p: serde_json::Value =
-        serde_json::from_str(include_str!("../../../packs/base-sol/pack.json"))
-            .expect("base-sol pack");
+        serde_json::from_str(sse_builtin::text("packs/base-sol/pack.json")).expect("base-sol pack");
     p["provides"]["other"]["sol"].clone()
 }
 

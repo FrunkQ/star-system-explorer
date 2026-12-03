@@ -210,3 +210,19 @@ fn each_world_is_heated_by_its_own_tidal_response() {
         "Io's own response gives {own} W/m2"
     );
 }
+
+/// HF4c.1 closing the classifier's shared copy: the regime timeline, whose
+/// heat flow the plumes read, now takes each world's own tidal heat from its
+/// thermal history. Cold, stiff Mimas has no plumes; Enceladus, whose
+/// measured heat holds an ocean under a cracked south pole, has them.
+#[test]
+fn geysers_rise_where_the_tidal_heat_is() {
+    let s = surfaces();
+    let has = |n: &str| s[n].get("plumes").is_some_and(|p| !p.is_null());
+    assert!(!has("Mimas"), "Mimas has plumes: {}", s["Mimas"]["plumes"]);
+    assert!(has("Enceladus"), "Enceladus has no plumes");
+    let q = s["Mimas"]["timeline"].as_array().unwrap().last().unwrap()["heat_flow_w_m2"][1]
+        .as_f64()
+        .unwrap();
+    assert!(q < 0.01, "Mimas's heat flow now {q} W/m2");
+}

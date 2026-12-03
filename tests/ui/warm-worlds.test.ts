@@ -92,7 +92,11 @@ test("the builder draws worlds one at a time, in order, up to its count, and ski
   assert.ok(surfaceKept(ctx, "s", "earth"), "the card finds Earth drawn");
   const again = await warmWorlds(ctx, "s", sol, { stopped: () => false, mayRead: () => true, pause: async () => {}, selected: () => null, count: 4 });
   assert.equal(again, 0, "nothing drawn twice");
-  assert.equal(f.asked.length, 4);
+  assert.equal(new Set(f.asked).size, 4);
+  // Each world's True look was asked for too (true-store.ts `readTrueWorld` reads its ground first, from the session's
+  // kept answer in the page), so the card's globe and map find it drawn; this fake session can answer nothing more, so
+  // the read stops there and is not asked again.
+  assert.deepEqual(f.asked, ["mercury", "mercury", "earth", "earth", "jupiter", "jupiter", "moon", "moon"]);
 });
 
 test("while the page is busy only the chosen world is drawn; the rest wait; a stop ends it between worlds", async () => {

@@ -73,6 +73,10 @@ python3 scripts/citations.py --check --warn
 # The fudge register and the build rulings are one file per entry (scripts/registers.py).
 python3 scripts/test-registers.py >/dev/null
 python3 scripts/registers.py --check
+# Status rows still saying "next" or "PR open" for a package already merged (audit 2026-11-29,
+# question 4). Warning only: each owner thread fixes its own file.
+python3 scripts/test-status-vs-merges.py >/dev/null
+python3 scripts/status-vs-merges.py
 # The importer must still build without formation (the converter module).
 cargo build -q -p sse-convert-wasm
 echo "all checks passed"

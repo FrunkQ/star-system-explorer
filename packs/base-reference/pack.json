@@ -16487,6 +16487,36 @@
       "unit": "K",
       "src": "nist-webbook",
       "note": "at low pressure"
+     },
+     "rigidity": {
+      "v": 3500000000.0,
+      "unit": "Pa",
+      "src": "beuthe2015",
+      "check": "unverified",
+      "note": "elastic ice Ih; read in Beuthe 2015 Table 3 on 3 Dec 2026"
+     },
+     "poisson_ratio": {
+      "v": 0.33,
+      "unit": "1",
+      "src": "beuthe2015",
+      "check": "unverified",
+      "note": "elastic ice Ih; read in Beuthe 2015 Table 3 on 3 Dec 2026"
+     },
+     "creep": {
+      "viscosity_melting": {
+       "v": 100000000000000.0,
+       "unit": "Pa s",
+       "src": "tobie2003",
+       "check": "unverified",
+       "note": "near the melting point; 1e13 to 1e15 argued, set by the grain size (fudge register hf4c-ice-melting-viscosity)"
+      },
+      "activation": {
+       "v": 59400.0,
+       "unit": "J mol-1",
+       "src": "goldsby-kohlstedt2001",
+       "check": "unverified",
+       "note": "diffusion creep"
+      }
      }
     },
     {
@@ -20893,6 +20923,12 @@
      "url": "https://arxiv.org/abs/1503.05905"
     },
     {
+     "id": "beuthe2015",
+     "text": "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm (elastic ice's shear modulus and Poisson's ratio, Table 3)",
+     "status": "unverified",
+     "doi": "10.1016/j.icarus.2014.10.027"
+    },
+    {
      "id": "bierson-nimmo2016",
      "text": "Bierson, C. J. and Nimmo, F. 2016, JGR Planets 121, 2211: a test for Io's magma ocean, modeling tidal dissipation with a partially molten mantle (grain size, porous flow)",
      "status": "unverified",
@@ -21198,6 +21234,12 @@
      "text": "Giordano, D., Russell, J. K. and Dingwell, D. B. 2008, Earth and Planetary Science Letters 271, 123: viscosity of magmatic liquids, a model",
      "status": "unverified",
      "doi": "10.1016/j.epsl.2008.03.038"
+    },
+    {
+     "id": "goldsby-kohlstedt2001",
+     "text": "Goldsby, D. L. and Kohlstedt, D. L. 2001, JGR 106, 11017: superplastic deformation of ice, experimental observations (activation energy of diffusion creep)",
+     "status": "unverified",
+     "doi": "10.1029/2000JB900336"
     },
     {
      "id": "haldemann2020",
@@ -22144,6 +22186,12 @@
      "text": "Theeuwes, F. and Bearman, R. J. 1970, J. Chem. Thermodyn. 2, 179: the p, V, T behaviour of dense fluids, krypton (critical point 209.46 K, 55.2019 bar; read from the NIST WebBook)",
      "status": "unverified",
      "doi": "10.1016/0021-9614(70)90081-9"
+    },
+    {
+     "id": "tobie2003",
+     "text": "Tobie, G., Choblet, G. and Sotin, C. 2003, JGR 108, 5124: tidally heated convection, constraints on Europa's ice shell thickness (ice viscosity near its melting point)",
+     "status": "unverified",
+     "doi": "10.1029/2003JE002099"
     },
     {
      "id": "turcotte2014",

@@ -491,6 +491,8 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-light",
+ "sse-physics",
+ "sse-reference",
 ]
 
 [[package]]
@@ -498,11 +500,16 @@ name = "sse-atoms"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-formula",
  "sse-pack",
 ]
+
+[[package]]
+name = "sse-builtin"
+version = "0.1.0"
 
 [[package]]
 name = "sse-catalogue"
@@ -540,6 +547,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-pack",
@@ -592,6 +600,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-flow",
@@ -609,6 +618,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-light",
@@ -634,6 +644,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-cosmos",
@@ -701,6 +712,7 @@ dependencies = [
  "serde_json",
  "sse-activity",
  "sse-atoms",
+ "sse-builtin",
  "sse-catalogue",
  "sse-chronicle",
  "sse-climate",
@@ -747,6 +759,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-chronicle",
  "sse-climate",
  "sse-core",
@@ -765,6 +778,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-formula",
@@ -812,6 +826,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-core",
  "sse-light-door",
  "sse-pack",
@@ -838,6 +853,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-flow",
@@ -877,6 +893,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-flow",
@@ -904,6 +921,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-pack",
@@ -917,6 +935,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-flow",
@@ -953,6 +972,7 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-flow",
@@ -978,6 +998,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-formation",
@@ -1003,6 +1024,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-climate",
  "sse-core",
  "sse-formation",
@@ -1029,6 +1051,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-chronicle",
  "sse-core",
  "sse-flow",
@@ -1078,6 +1101,7 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+ "sse-builtin",
  "sse-climate",
  "sse-core",
  "sse-pack",
@@ -1093,6 +1117,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
+ "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-physics",

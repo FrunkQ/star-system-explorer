@@ -108,7 +108,7 @@ pub fn blocks_hash() -> &'static str {
             .iter()
             .map(|a| format!("{}@{}", a.decl().id, a.decl().version))
             .collect();
-        let files: Vec<(&str, &str)> = sse_atoms::formulas::FILES.to_vec();
+        let files: Vec<(&str, &str)> = sse_atoms::formulas::files();
         ContentHash::of(&(files, ids))
             .expect("the block library hashes")
             .hex()

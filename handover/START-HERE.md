@@ -51,7 +51,9 @@ leave the browser.
   campaigns or pack versions loading. The V3 importer is the only compatibility work.
 - **The kernel stays under 25 MiB** (2 Dec): Cloudflare serves no single file over 25 MiB, and a bigger kernel builds
   green but never deploys (27 Nov to 2 Dec). `scripts/check-kernel-size.sh` runs in every kernel build: it warns from
-  23 MiB and fails above 25 MiB. Large data belongs in fetched pack files, not compiled into the kernel.
+  23 MiB and fails above 25 MiB. Large data belongs in fetched pack files, not compiled into the kernel. Shipped code
+  reads a built-in pack or fixture only through `sse_builtin::text("packs/...")`, never its own `include_str!`, so each
+  file is stored once (BP1, 3 Dec; a test in `sse-builtin` enforces it; `handover/packages/BP1-built-in-packs-outside-the-kernel.md`).
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
   with, or in its own new file or module where the crate allows. On 1 Dec four green PRs fell into conflict because each
   added its test at the very end of `crates/sse-kernel/src/sol_tests.rs`.

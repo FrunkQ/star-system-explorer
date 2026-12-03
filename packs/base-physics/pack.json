@@ -6315,6 +6315,20 @@
         "range": null
       },
       {
+        "description": "how much a material thins sideways as it is stretched (Poisson's ratio)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.poisson_ratio",
+        "range": null
+      },
+      {
         "description": "radiogenic heat per square metre of surface",
         "dim": [
           0,
@@ -12272,6 +12286,20 @@
         "range": null
       },
       {
+        "description": "a star's light now over its steady light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.light_multiplier",
+        "range": null
+      },
+      {
         "description": "bolometric luminosity, typical for the star's mass on the main sequence",
         "dim": [
           2,
@@ -12342,6 +12370,258 @@
         "range": null
       },
       {
+        "description": "a star's own fixed draw between 0 and 1, from its key",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_draw",
+        "range": null
+      },
+      {
+        "description": "a harmonic's phase in a light curve's Fourier shape, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_harmonic_phase",
+        "range": null
+      },
+      {
+        "description": "a harmonic's size over the first in a light curve's Fourier shape",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_harmonic_ratio",
+        "range": null
+      },
+      {
+        "description": "1 where the helium valve (helium's second ionisation) drives a star to pulsate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_helium_valve",
+        "range": null
+      },
+      {
+        "description": "1 where the iron opacity bump drives a hot star's fast pressure ringing",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_iron_valve",
+        "range": null
+      },
+      {
+        "description": "which mode: 0 the basic in-and-out ringing, 1 the first overtone, 2 the second",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_mode",
+        "range": null
+      },
+      {
+        "description": "most modes a pulsating star rings in at once",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_modes",
+        "range": null
+      },
+      {
+        "description": "a light curve shape's peak height",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_norm",
+        "range": null
+      },
+      {
+        "description": "share of full pulsators ringing in the first overtone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_overtone_share",
+        "range": null
+      },
+      {
+        "description": "period of one of a pulsating star's modes",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_period",
+        "range": null
+      },
+      {
+        "description": "how far through its beat a pulsating star is, in turns",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_phase",
+        "range": null
+      },
+      {
+        "description": "half a pulsating star's radius swing over its mean radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_radius_swing",
+        "range": null
+      },
+      {
+        "description": "share of stars in an instability domain seen to pulsate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_share",
+        "range": null
+      },
+      {
+        "description": "turns that put a light curve's peak at phase 0",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_shift",
+        "range": null
+      },
+      {
+        "description": "1 where the iron opacity bump drives a B star's slow sloshing",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_slow_iron_valve",
+        "range": null
+      },
+      {
+        "description": "place across the helium instability strip, 0 at its cool edge, 1 at its hot edge",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_strip_place",
+        "range": null
+      },
+      {
+        "description": "speed of a pulsating star's surface, outward positive",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_surface_speed",
+        "range": null
+      },
+      {
+        "description": "half a pulsating star's surface temperature swing over its mean",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_temperature_swing",
+        "range": null
+      },
+      {
         "description": "photospheric radius of a star",
         "dim": [
           1,
@@ -12353,6 +12633,20 @@
           0
         ],
         "id": "star.radius",
+        "range": null
+      },
+      {
+        "description": "a star's radius now over its steady radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.radius_multiplier",
         "range": null
       },
       {
@@ -12451,6 +12745,20 @@
           0
         ],
         "id": "star.surface_field",
+        "range": null
+      },
+      {
+        "description": "a star's surface temperature now over its steady value",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.temperature_multiplier",
         "range": null
       },
       {

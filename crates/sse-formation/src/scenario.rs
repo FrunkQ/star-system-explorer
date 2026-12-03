@@ -6,11 +6,12 @@ use crate::hurley::Fits;
 use crate::inherit::PatchEnvelope;
 use sse_core::Address;
 
-pub const ENVELOPE_JSON: &str =
-    include_str!("../../../tests/fixtures/formation/solar-neighbourhood.json");
+pub fn envelope_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/formation/solar-neighbourhood.json")
+}
 
 pub fn envelope() -> PatchEnvelope {
-    PatchEnvelope::from_json(ENVELOPE_JSON).expect("fixture envelope is valid")
+    PatchEnvelope::from_json(envelope_json()).expect("fixture envelope is valid")
 }
 
 pub fn system(n: u64) -> Address {

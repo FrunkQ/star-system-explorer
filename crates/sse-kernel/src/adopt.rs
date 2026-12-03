@@ -1239,6 +1239,11 @@ fn bodies_from_facts(
             // HF6.1: filled once every world of the system is read (tide_budgets).
             tide_orbit: None,
             tidal_rounding_gyr: None,
+            // HF4c.2: where a measured heat is made, when the catalogue says.
+            tidal_rock_share: r
+                .get("interior.heat_flow_rock_share")
+                .and_then(as_f64)
+                .map(|x| x.clamp(0.0, 1.0)),
             spin_hours: r
                 .get("body.rotation_period")
                 .and_then(as_f64)

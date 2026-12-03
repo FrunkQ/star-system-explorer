@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface/src/lib.rs `shell_renewal`, and the `ice-shell` rule's 0.5 (HF4c.2) | An ice shell renews its ground in proportion to (heat made in the shell / heat from beneath)⁴, crossing one half where the two are equal | A shell heated mostly from within warms its convecting interior to melting and its plumes break the lid (Tobie et al. 2003; Sotin et al. 2002); the even split is the natural break, not a measured one, and the width (x⁴) is the house default | The shell's convection with melt: when its warm plumes reach the lid's base, from the shell's own temperature and melt (Tobie et al. 2003) | Model value (HF4c.2) |

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sheet `surface-ice` `creep.viscosity_melting` 1e14 Pa s, read by `sse.tides.ice_shell_response` (HF4c.2) | One viscosity for ice near its melting point, for every shell | Ice's viscosity is set by its grain size, which no world carries; 1e13 to 1e15 Pa s is argued (Tobie et al. 2003; Howell 2021 infers 10^14.7). Europa's shell heat moves by about a factor of 2 across that range near the peak at μ/ω | Grain size as kept state of the shell (grain growth against tidal and convective grain reduction), and the composite creep law (Goldsby and Kohlstedt 2001) | Model value (HF4c.2) |

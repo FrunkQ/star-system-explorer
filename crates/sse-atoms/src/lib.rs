@@ -641,6 +641,28 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("star.envelope_mass", "mass of a star's convective outer layer"),
     ("star.spin_rate", "how fast a star turns, radians a second"),
     ("star.spin_down_torque", "spin angular momentum a star's wind carries off each second"),
+    // pulsating stars (XO19)
+    ("star.pulse_helium_valve", "1 where the helium valve (helium's second ionisation) drives a star to pulsate"),
+    ("star.pulse_iron_valve", "1 where the iron opacity bump drives a hot star's fast pressure ringing"),
+    ("star.pulse_slow_iron_valve", "1 where the iron opacity bump drives a B star's slow sloshing"),
+    ("star.pulse_strip_place", "place across the helium instability strip, 0 at its cool edge, 1 at its hot edge"),
+    ("star.pulse_period", "period of one of a pulsating star's modes"),
+    ("star.pulse_draw", "a star's own fixed draw between 0 and 1, from its key"),
+    ("star.pulse_radius_swing", "half a pulsating star's radius swing over its mean radius"),
+    ("star.pulse_temperature_swing", "half a pulsating star's surface temperature swing over its mean"),
+    ("star.pulse_share", "share of stars in an instability domain seen to pulsate"),
+    ("star.pulse_overtone_share", "share of full pulsators ringing in the first overtone"),
+    ("star.pulse_modes", "most modes a pulsating star rings in at once"),
+    ("star.pulse_mode", "which mode: 0 the basic in-and-out ringing, 1 the first overtone, 2 the second"),
+    ("star.pulse_harmonic_ratio", "a harmonic's size over the first in a light curve's Fourier shape"),
+    ("star.pulse_harmonic_phase", "a harmonic's phase in a light curve's Fourier shape, radians"),
+    ("star.pulse_phase", "how far through its beat a pulsating star is, in turns"),
+    ("star.pulse_shift", "turns that put a light curve's peak at phase 0"),
+    ("star.pulse_norm", "a light curve shape's peak height"),
+    ("star.radius_multiplier", "a star's radius now over its steady radius"),
+    ("star.temperature_multiplier", "a star's surface temperature now over its steady value"),
+    ("star.light_multiplier", "a star's light now over its steady light"),
+    ("star.pulse_surface_speed", "speed of a pulsating star's surface, outward positive"),
     // what stops a wind (MF6)
     ("body.ionopause_altitude", "height above the ground at which a body's air holds off the stellar wind"),
     ("magnetosphere.flaring", "how quickly a magnetosphere's boundary flares out behind the nose (Shue exponent)"),
@@ -1141,6 +1163,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
     // HF6.2: a lone moon's heat dies away as its orbit rounds off.
     ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
+    // HF4c.2: an ice shell over an ocean.
+    ("interior.poisson_ratio", "how much a material thins sideways as it is stretched (Poisson's ratio)"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

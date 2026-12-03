@@ -2,7 +2,7 @@
 //! for the five fixture worlds, hash stability, the empty suite.
 
 use crate::habitat::{Contact, HabitatGraph};
-use crate::scenario::{base_rules, graph, world, WORLDS};
+use crate::scenario::{base_rules, graph, world, worlds};
 use crate::*;
 use sse_suite::SuiteAdapter;
 
@@ -275,7 +275,7 @@ fn venus_lists_its_clouds_and_its_hot_plains_unconnected() {
 
 #[test]
 fn graphs_are_stable_under_hash() {
-    for (n, s) in WORLDS {
+    for (n, s) in worlds() {
         let a = graph(n);
         // Same stack written differently (re-serialised, keys reordered).
         let v: serde_json::Value = serde_json::from_str(s).unwrap();
