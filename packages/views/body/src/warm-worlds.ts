@@ -94,6 +94,8 @@ export interface WarmHooks {
   count: number;
   /** Called after each world is built (tests, the readout). */
   built?: (address: string) => void;
+  /** Called as a world's drawing starts, and with null when the builder stops (the page marks it for tests). */
+  building?: (address: string | null) => void;
 }
 
 /**
@@ -114,7 +116,9 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
       continue;
     }
     tried.add(next.address);
+    hooks.building?.(next.address);
     const v = await loadSurface(ctx as ViewContext, system, next.address).catch((e: unknown) => String(e));
+    hooks.building?.(null);
     if (typeof v !== "string") (built++, hooks.built?.(next.address));
   }
 }

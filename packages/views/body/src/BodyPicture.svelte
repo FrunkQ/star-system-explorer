@@ -14,6 +14,7 @@
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import StarDisc from "./StarDisc.svelte";
+  import SpaceBehind from "./SpaceBehind.svelte";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
 
@@ -217,6 +218,9 @@
     <div role="img" aria-label={`Map of ${label}, its whole surface laid flat, north up`}><canvas class="map" bind:this={mapCanvas} style:width="{size * 1.5}px" style:height="{size * 0.75}px"></canvas></div>
   {:else}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a turnable globe: keys and drag, named by its label) -->
+    <div class="space-box" style:width="{size}px" style:height="{size}px">
+    <!-- The true-colour globe in black space with the sky's stars, turning with it (Alex, 2 Dec). -->
+    <SpaceBehind {ctx} system={scene.system} {lon} {lat} {size} axes={scene.subjects.find((b) => b.address === address)?.orbit?.axes ?? null} />
     <div
       class="globe"
       bind:this={host}
@@ -232,13 +236,15 @@
       onpointercancel={() => (drag = null)}
       onkeydown={key}
     ></div>
+    </div>
   {/if}
 </div>
 
 <style>
   .drawn { display: flex; justify-content: center; max-width: 100%; }
   .map { max-width: 100%; height: auto !important; aspect-ratio: 2 / 1; image-rendering: auto; border: 1px solid var(--sse-rule); }
-  .globe { max-width: 100%; touch-action: none; cursor: grab; }
+  .space-box { position: relative; max-width: 100%; }
+  .globe { position: relative; z-index: 1; max-width: 100%; touch-action: none; cursor: grab; }
   .globe :global(canvas) { display: block; max-width: 100%; }
   .drawing { font-size: 13px; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: radial-gradient(circle at 35% 35%, color-mix(in srgb, var(--sse-ink-muted) 38%, transparent), color-mix(in srgb, var(--sse-ink-muted) 14%, transparent) 70%); color: var(--sse-ink); cursor: progress; }
   .drawing.round { border-radius: 50%; }

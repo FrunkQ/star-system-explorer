@@ -310,6 +310,13 @@ pub struct Body {
     /// Tidal heat flow, W/m², when known (moons); otherwise computed from the orbit.
     #[serde(default)]
     pub tidal_w_m2: Option<f64>,
+    /// A lone moon's rounding time, Gyr (HF6.2): nothing holds its orbit
+    /// stretched, so `orbit.e` is its birth stretch and its own tidal heat
+    /// dies away as exp(−2t/τ) (block `sse.tides.rounded_heat`). Absent for
+    /// a moon held in step, one whose stretch was measured, and one whose
+    /// heat is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tidal_rounding_gyr: Option<f64>,
     #[serde(default)]
     pub orbit: Option<Orbit>,
     /// Spin-orbit locked; computed from the orbit when not given.
@@ -405,6 +412,11 @@ pub struct TideOrbit {
     /// Time for its orbit to round off by a factor e at that heat, if nothing
     /// held it, Gyr.
     pub rounding_time_gyr: Option<f64>,
+    /// A lone moon's stretch now, rounded off from its birth stretch over its
+    /// age (HF6.2). Absent for a moon held in step, one whose stretch was
+    /// measured, and one whose heat is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eccentricity_now: Option<f64>,
 }
 
 /// A body's makeup as mass shares of the whole (`makeup.metal`, `rock`,
@@ -510,6 +522,15 @@ pub fn lock_time_gyr(b: &Body, o: &Orbit, t: &Tide) -> f64 {
 
 /// Eccentricity tidal heating, W/m² of surface (Peale and Cassen form,
 /// synchronous rotation).
+/// A lone moon's own tidal heat at `t_gyr` from its heat on its birth orbit
+/// and its rounding time `tau_gyr` (block `sse.tides.rounded_heat`, HF6.2).
+pub fn rounded_heat(birth: f64, t_gyr: f64, tau_gyr: f64) -> f64 {
+    sse_physics::run("sse.tides.rounded_heat", &[birth, t_gyr.max(0.0), tau_gyr])
+        .ok()
+        .and_then(|o| o.first().copied())
+        .unwrap_or(birth)
+}
+
 pub fn tidal_flux(b: &Body, o: &Orbit, t: &Tide) -> f64 {
     let r = b.radius_earth * R_EARTH_M;
     let mh = o.host_msun * M_SUN_KG;
@@ -565,6 +586,9 @@ struct Ctx<'a> {
     start: WorldStart,
     fits: Option<Fits>,
     tidal: f64,
+    /// A lone moon's heat on its birth orbit and its rounding time, Gyr
+    /// (HF6.2): its heat then follows the orbit down.
+    rounding: Option<(f64, f64)>,
     locked: bool,
 }
 
@@ -647,9 +671,27 @@ impl Ctx<'_> {
         ])
     }
 
-    /// Tidal heat flow at a date: today's, plus any past span covering it.
+    /// Tidal heat flow at a date: today's, or a lone moon's on its rounding
+    /// orbit then (HF6.2), plus any past span covering it.
     fn tidal_at(&self, t_gyr: f64) -> f64 {
-        self.tidal
+        let own = match self.rounding {
+            Some((birth, tau)) => rounded_heat(birth, t_gyr, tau),
+            None => self.tidal,
+        };
+        own + self
+            .b
+            .tidal_history
+            .iter()
+            .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
+            .map(|x| x.w_m2)
+            .sum::<f64>()
+    }
+
+    /// The tidal heat given at a date (HF4c.1): a measured heat where one is
+    /// given, plus any past span covering it. The world's own response adds
+    /// to the spans in the history.
+    fn tidal_given_at(&self, t_gyr: f64) -> f64 {
+        self.b.tidal_w_m2.unwrap_or(0.0)
             + self
                 .b
                 .tidal_history
@@ -657,6 +699,22 @@ impl Ctx<'_> {
                 .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
                 .map(|x| x.w_m2)
                 .sum::<f64>()
+    }
+
+    /// The tide's heat at a date per unit of the world's Im k2, W/m² (HF4c.1):
+    /// the orbit's stretch then (a lone moon's rounding off, HF6.2).
+    fn tide_load_at(&self, t_gyr: f64) -> f64 {
+        let Some(o) = &self.b.orbit else { return 0.0 };
+        let unit = Tide {
+            k2: 1.0,
+            q: 1.0,
+            ..self.s.tide.clone()
+        };
+        let birth = tidal_flux(self.b, o, &unit);
+        match self.rounding {
+            Some((_, tau)) => rounded_heat(birth, t_gyr, tau),
+            None => birth,
+        }
     }
 
     /// Index of the first rule that holds at `t`.
@@ -740,9 +798,14 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         Climate::Fixed { then: Some(an), .. } => Some(Fits::new(an.z)),
         Climate::Fixed { then: None, .. } => None,
     };
-    let tidal = match (&b.tidal_w_m2, &b.orbit) {
-        (Some(x), _) => *x,
-        (None, Some(o)) => tidal_flux(b, o, &s.tide),
+    let rounding = match (&b.tidal_w_m2, &b.orbit, b.tidal_rounding_gyr) {
+        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, &s.tide), tau)),
+        _ => None,
+    };
+    let tidal = match (&b.tidal_w_m2, &b.orbit, rounding) {
+        (Some(x), _, _) => *x,
+        (None, _, Some((birth, tau))) => rounded_heat(birth, b.age_gyr, tau),
+        (None, Some(o), None) => tidal_flux(b, o, &s.tide),
         _ => 0.0,
     };
     let locked = match (&b.locked, &b.orbit) {
@@ -756,6 +819,7 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         start: start_of(b),
         fits,
         tidal,
+        rounding,
         locked,
     }
 }
@@ -878,9 +942,41 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         core: None,
         tide_orbit: b.tide_orbit.clone(),
     };
-    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_at(t));
-    env.core = core::core_history(&s.core, b, &env, &heat);
+    // HF4c.1: the history heats the world by its own tidal response at each
+    // step's state; a measured heat, where given, heats it instead, and past
+    // spans add to either.
+    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_given_at(t));
+    let load = |t: f64| cx.tide_load_at(t);
+    let tide = b.orbit.as_ref().map(|o| core::TideLoad {
+        load: &load,
+        omega: mean_motion(b, o),
+        given: b.tidal_w_m2.is_some(),
+    });
+    env.core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    // The heat its own response gave now is the world's tidal heat (the
+    // given heat where one is given): what plumes, ice and the rest read.
+    if let Some(now) = env.core.as_ref().and_then(|c| c.steps.last()) {
+        if b.tidal_w_m2.is_none() {
+            env.tidal_w_m2 = now.heat_tidal;
+        }
+        if let Some(t) = env.tide_orbit.as_mut() {
+            let area = 4.0 * m::PI * r * r;
+            t.model_heat_w = now.tidal_own * area;
+            if b.tidal_w_m2.is_none() {
+                t.heat_w = now.heat_tidal * area;
+            }
+        }
+    }
     env
+}
+
+/// The orbit's mean motion, rad/s: the frequency a locked moon is flexed at.
+fn mean_motion(b: &Body, o: &Orbit) -> f64 {
+    let a = o.a_au * AU_M;
+    if a <= 0.0 {
+        return 0.0;
+    }
+    m::sqrt(G * (o.host_msun * M_SUN_KG + b.mass_earth * M_EARTH_KG) / (a * a * a))
 }
 
 fn span(cx: &Ctx, regime: &str, from: f64, to: f64) -> RegimeSpan {
@@ -1003,6 +1099,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                         .collect(),
                 },
                 tidal_w_m2: None,
+                tidal_rounding_gyr: None,
                 orbit: Some(Orbit {
                     a_au: p.a_au,
                     e: p.e,

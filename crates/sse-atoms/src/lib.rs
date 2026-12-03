@@ -1052,6 +1052,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.set_heat", "heat a set of moons held in step must shed to stay in step, paid for by the host's spin"),
     ("tides.drift_rate", "how fast a moon or a set of moons moves out, (da/dt)/a"),
     ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
+    // HF6.2: a lone moon's heat dies away as its orbit rounds off.
+    ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in
