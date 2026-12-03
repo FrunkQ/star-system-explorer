@@ -846,6 +846,10 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.noise_temperature", "system noise temperature of a receiver"),
     ("ship.bit_energy_ratio", "energy per bit over noise density a link's coding needs, as a ratio"),
     ("ship.data_rate", "bits a second a link supports"),
+    // Staging (CM5 part 2).
+    ("ship.start_mass", "a stack's whole mass when a stage lights"),
+    ("ship.burnout_mass", "a stack's whole mass when that stage's propellant is spent"),
+    ("ship.delta_v", "change of speed a burn gives"),
     ("range.spread", "beam quality M²: how much faster than a perfect beam it spreads"),
     ("range.jitter", "pointing wobble of a beam, as an angle"),
     ("range.distance", "distance from the weapon to its target"),
