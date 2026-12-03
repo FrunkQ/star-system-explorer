@@ -247,14 +247,14 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin embed foam galaxy3d known-replay known
-            expected: "editing|Build planet and star editing;galaxy|Build galaxy charts and histories"
+            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin editing embed foam galaxy3d known-replay known
+            expected: "galaxy|Build galaxy charts and histories"
           - group: 2
             tests: landing-table mag object-menu page-turn party picker place-notes place playbook power reference replay
             expected: "view-controls|Build galaxy charts and histories"
           - group: 3
-            tests: route sector start stations steer story switchboard table voyage window
-            expected: "surface|Build photoreal renderer"
+            tests: route sector start stations steer stirred-folds story surface switchboard system-edit table voyage window
+            expected: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
