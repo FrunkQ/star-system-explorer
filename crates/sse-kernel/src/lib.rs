@@ -1304,6 +1304,55 @@ fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry
 }
 
 impl Kernel {
+    /// Run `f` on the NAV system a request names: a NAV `fixture`, an inline
+    /// `nav` system, or a universe `system` (formed on first use, its air read).
+    fn with_nav_source<T>(
+        &mut self,
+        fixture: Option<String>,
+        nav: Option<serde_json::Value>,
+        system: Option<String>,
+        at_s: Option<i64>,
+        f: impl FnOnce(nav::Source) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        match (fixture.as_deref(), nav.as_ref(), system) {
+            (Some(x), None, None) => f(nav::Source::Fixture(x)),
+            (None, Some(n), None) => f(nav::Source::Inline(n)),
+            (None, None, Some(system)) => {
+                let a: Address = system
+                    .parse()
+                    .map_err(|e| err("bad_address", format!("{e}")))?;
+                let u = self
+                    .universe
+                    .as_mut()
+                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
+                if !u.root.contains(&a) {
+                    return Err(err(
+                        "bad_address",
+                        format!("{a} is not in universe {}", u.root),
+                    ));
+                }
+                if !u.runs.contains_key(&system) {
+                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
+                        let (_, run, _) = systems::form(req.into())?;
+                        u.runs.insert(system.clone(), run);
+                    }
+                }
+                f(nav::Source::System {
+                    ch: &u.chronicle,
+                    system: &a,
+                    at_s,
+                    run: u.runs.get(&system),
+                    ports: &[],
+                    air: true,
+                })
+            }
+            _ => Err(err(
+                "bad_request",
+                "give one of a fixture, a nav system or a universe system",
+            )),
+        }
+    }
+
     pub fn new() -> Self {
         Kernel {
             atoms: kernel_atoms(),
@@ -5371,8 +5420,11 @@ impl Kernel {
                 window_days,
                 prefer,
                 rescue,
+                aim,
+                dials,
             } => {
                 let ports = ports.unwrap_or_default();
+                let computer = aim.is_some() || dials.is_some();
                 let ask = |source| nav::Ask {
                     source,
                     ship: &ship,
@@ -5382,6 +5434,8 @@ impl Kernel {
                     window_days,
                     prefer: prefer.as_deref(),
                     rescue: rescue.as_ref(),
+                    aim: aim.as_deref(),
+                    dials: dials.as_ref(),
                     sheet: &self.observe.reference,
                     engines: &self.observe.engines,
                 };
@@ -5414,7 +5468,7 @@ impl Kernel {
                             at_s,
                             run: u.runs.get(&system),
                             ports: &ports,
-                            air: false,
+                            air: computer,
                         }))?
                     }
                     _ => {
@@ -8139,8 +8193,154 @@ impl Kernel {
             } => {
                 let (s, _) =
                     self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
-                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
-                Response::FlightSolved { pieces, notes }
+                let (pieces, marks, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved {
+                    pieces,
+                    marks,
+                    notes,
+                }
+            }
+            Request::CanFly {
+                ship,
+                from,
+                stops,
+                cargo_t,
+                depart_s,
+                fixture,
+                nav,
+                system,
+                at_s,
+            } => {
+                let sheet = self.observe.reference.clone();
+                let engines = self.observe.engines.clone();
+                let verdict = self.with_nav_source(fixture, nav, system, at_s, |source| {
+                    nav::can_fly(
+                        source,
+                        nav::FlyAsk {
+                            ship: &ship,
+                            from: &from,
+                            stops: &stops,
+                            cargo_t,
+                            depart_s,
+                            sheet: &sheet,
+                            engines: &engines,
+                        },
+                    )
+                })?;
+                Response::FlyVerdict { verdict }
+            }
+            Request::PlacesFor {
+                ship,
+                from,
+                body,
+                known,
+                cargo_t,
+                depart_s,
+                fixture,
+                nav,
+                system,
+                at_s,
+                dials,
+                window_days,
+            } => {
+                let sheet = self.observe.reference.clone();
+                let engines = self.observe.engines.clone();
+                let known = known.unwrap_or_default();
+                let places = self.with_nav_source(fixture, nav, system, at_s, |source| {
+                    nav::places_for(
+                        source,
+                        nav::FlyAsk {
+                            ship: &ship,
+                            from: &from,
+                            stops: &[],
+                            cargo_t,
+                            depart_s,
+                            sheet: &sheet,
+                            engines: &engines,
+                        },
+                        &body,
+                        &known,
+                        dials.as_ref(),
+                        window_days,
+                    )
+                })?;
+                Response::PlacesFound { places }
+            }
+            Request::CommitFlight {
+                construct,
+                legs,
+                accel_g,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let flight = flights::commit(
+                    u,
+                    &s,
+                    flights::Commit {
+                        construct: &construct,
+                        legs: &legs,
+                        accel_g,
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightCommitted {
+                    flight,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::ChangeFlight {
+                construct,
+                change,
+                when_s,
+                to,
+                dry_run,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let result = flights::change(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    flights::Change {
+                        construct: &construct,
+                        change: &change,
+                        when_s,
+                        to,
+                        dry_run: dry_run.unwrap_or(false),
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightChanged {
+                    result,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::FlightNow {
+                construct,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let now = flights::now(u, &construct, &s, key.as_deref(), at_s)?;
+                Response::FlightNowIs { now }
             }
             Request::FlightTrack {
                 construct,

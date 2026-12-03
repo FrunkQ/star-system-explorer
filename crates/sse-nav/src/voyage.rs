@@ -397,6 +397,10 @@ pub struct Leg {
     pub link: Option<String>,
     /// The sentence the screens show.
     pub words: String,
+    /// In-system legs: the crew's radiation dose on the course, mSv. Kept
+    /// for `can_fly`'s verdict; not written out, so voyage replies are as before.
+    #[serde(skip)]
+    pub dose_msv: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -685,6 +689,7 @@ impl Leg {
             arrive_v_inf_m_s: None,
             link: None,
             words: String::new(),
+            dose_msv: None,
         }
     }
 }

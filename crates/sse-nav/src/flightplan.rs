@@ -78,19 +78,33 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             let Some((rb, vb, mu)) = eph.body(around, t) else {
                 return done(None, None, to, "coasting");
             };
+
             let (r, v) = elements.state(mu, (t_s - elements.epoch_s) as f64);
             let off = lerp(*from_off_m, *to_off_m, f);
+            // Round a world (TV2): the hyperbola out after the leaving burn, or in to the capture burn.
+            let how = if around == "star" {
+                "coasting".to_string()
+            } else if to.as_deref() == Some(around.as_str()) {
+                "falling in".to_string()
+            } else {
+                format!("climbing out of {}'s pull", eph.name_of(around))
+            };
+            let how = how.as_str();
             let dv = if span > 0.0 {
                 scale(sub(*to_off_m, *from_off_m), 1.0 / span)
             } else {
                 [0.0; 3]
             };
-            done(
+            let mut a = done(
                 Some(add(add(rb, r), off)),
                 Some(add(add(vb, v), dv)),
                 to,
-                "coasting",
-            )
+                how,
+            );
+            if how == "falling in" {
+                a.words = format!("falling in to {} for its capture burn", eph.name_of(around));
+            }
+            a
         }
         Course::Torch {
             from_m,
@@ -249,10 +263,111 @@ fn coast(
     Some((el, sub(r1, start), sub(r2, end)))
 }
 
+/// One world's end of a leg (TV2, design section 6): the parking orbit the
+/// planner prices escape and capture from (`parking_radii` body radii, as
+/// `courses::end_burn` reads it), the world's GM, and the radius of its
+/// sphere of influence round the star, r (μ / μ★)^(2/5) (Laplace), where
+/// the flight's frame is handed over from the world to the star.
+struct End {
+    mu: f64,
+    radius: f64,
+    r_park: f64,
+    r_soi: f64,
+}
+
+fn end_of(name: &str, at: V3, eph: &dyn Ephemeris, parking_radii: Option<f64>) -> Option<End> {
+    let pr = parking_radii?;
+    let radius = eph.radius_of(name)?;
+    let mu = eph.mu_of(name)?;
+    let (d, star) = (norm(at), eph.star_mu());
+    if !(mu > 0.0 && radius > 0.0 && d > 0.0 && star > 0.0 && pr > 0.0) {
+        return None;
+    }
+    Some(End {
+        mu,
+        radius,
+        r_park: radius * pr,
+        r_soi: d * m::pow(mu / star, 0.4),
+    })
+}
+
+/// A circular parking orbit in the ecliptic, measured from the x axis at
+/// `epoch_s` (the stand-in where no hyperbola sets the plane).
+fn flat_park(r: f64, epoch_s: i64) -> OrbitElements {
+    OrbitElements {
+        a_m: r,
+        e: 0.0,
+        i_deg: 0.0,
+        node_deg: 0.0,
+        peri_deg: None,
+        m0_deg: None,
+        varpi_deg: None,
+        mean_longitude_deg: None,
+        epoch_s,
+    }
+}
+
+/// One end's hyperbola round its world (TV2, patched conics): periapsis on
+/// the parking orbit at `t_peri`, the asymptote along `v_inf` (outgoing
+/// when leaving, incoming when arriving), in the plane through `v_inf`
+/// nearest the ecliptic. The burn at periapsis is along the motion, so it
+/// is the planner's own Oberth sum √(v∞² + 2μ/r) − √(μ/r).
+struct Hyp {
+    elements: OrbitElements,
+    /// The circular parking orbit through periapsis, in the same plane.
+    parked: OrbitElements,
+    /// Seconds from periapsis to the sphere of influence.
+    soi_s: i64,
+    dv_m_s: f64,
+}
+
+fn hyperbola(v_inf: V3, e: &End, t_peri: i64, outgoing: bool) -> Option<Hyp> {
+    let vi = norm(v_inf);
+    if vi.is_nan() || vi < 1.0 || e.r_soi <= 2.0 * e.r_park {
+        return None;
+    }
+    // |a| and e from the excess speed and the periapsis.
+    let a = e.mu / (vi * vi);
+    let ecc = 1.0 + e.r_park * vi * vi / e.mu;
+    let u = scale(v_inf, 1.0 / vi);
+    let mut h = sub([0.0, 0.0, 1.0], scale(u, u[2]));
+    if norm(h) < 1e-6 {
+        h = sub([1.0, 0.0, 0.0], scale(u, u[0]));
+    }
+    let h = unit(h);
+    let s = cross(h, u);
+    // Periapsis sits so the branch's asymptote, at true anomaly ±acos(−1/e), runs along `u`.
+    let k = m::sqrt(ecc * ecc - 1.0) / ecc;
+    let along = if outgoing { -1.0 / ecc } else { 1.0 / ecc };
+    let p = sub(scale(u, along), scale(s, k));
+    let q = cross(h, p);
+    let vp = m::sqrt(vi * vi + 2.0 * e.mu / e.r_park);
+    let vc = m::sqrt(e.mu / e.r_park);
+    let r_p = scale(p, e.r_park);
+    let elements = elements_from_state(r_p, scale(q, vp), e.mu, t_peri)?;
+    let parked = elements_from_state(r_p, scale(q, vc), e.mu, t_peri)?;
+    // Time from periapsis out to the sphere: r = |a| (e cosh H − 1), M = e sinh H − H.
+    let big_h = m::acosh((e.r_soi / a + 1.0) / ecc);
+    let mean = ecc * m::sinh(big_h) - big_h;
+    let soi_s = m::round(mean / m::sqrt(e.mu / (a * a * a))) as i64;
+    Some(Hyp {
+        elements,
+        parked,
+        soi_s,
+        dv_m_s: vp - vc,
+    })
+}
+
 /// What a planned leg (a voyage leg as Voyages writes it: `from`, `to`,
-/// `course`, `wait_days`) becomes when solved: the wait in a parking orbit
-/// round the world it leaves (the planner's own parking rule, `parking_radii`
-/// body radii), then the flight, with the numbers that place it kept.
+/// `course`, `wait_days`) becomes when solved (TV1, TV2): the wait in a
+/// parking orbit round the world it leaves (the planner's own parking rule,
+/// `parking_radii` body radii); for a coast, the leaving burn at periapsis
+/// and the hyperbola out to the world's sphere of influence, the coast
+/// round the star, and the hyperbola in to the capture burn; for a torch
+/// flight or a spiral, the flight from parking orbit to parking orbit; then
+/// the kept parking orbit round the world it reaches, open-ended (a later
+/// piece takes over). With no parking rule, or a world whose size is not
+/// known, that end is the world's centre, as before TV2.
 pub fn solve_leg(
     leg: &serde_json::Value,
     p: &Piece,
@@ -274,110 +389,249 @@ pub fn solve_leg(
     let (r1, v1b, _) = eph
         .body(from, t0)
         .ok_or_else(|| format!("{from} is not in this system"))?;
-    let (r2, _, _) = eph
+    let (r2, v2b, _) = eph
         .body(to, t1)
         .ok_or_else(|| format!("{to} is not in this system"))?;
     let mu = eph.star_mu();
     let tof = (end - depart) as f64;
-    let mut out = vec![];
-    let piece = |from_s: i64, to_s: i64, state: State, why: Option<String>| Piece {
+    let ef = end_of(from, r1, eph, parking_radii);
+    let et = end_of(to, r2, eph, parking_radii);
+    if depart > p.from_s {
+        let pr = parking_radii.ok_or("the stack gives no parking rule (base-nav parking_radii)")?;
+        if ef.is_none() {
+            return Err(format!(
+                "{from}'s size is not known, so its parking orbit ({pr} radii) is not"
+            ));
+        }
+    }
+    let piece = |from_s: i64, to_s: Option<i64>, state: State, why: Option<String>| Piece {
         from_s,
-        to_s: Some(to_s),
+        to_s,
         state,
         mark: p.mark,
         src: p.src.clone(),
         why: why.or_else(|| p.why.clone()),
         writer: p.writer.clone(),
     };
+    // Where a parking orbit puts the craft at a date, in the star's frame.
+    let on = |name: &str, el: &OrbitElements, e: &End, t: i64| -> Option<V3> {
+        let (rb, _, _) = eph.body(name, Instant::seconds(t))?;
+        Some(add(rb, el.state(e.mu, (t - el.epoch_s) as f64).0))
+    };
+    let mut wait_el = ef.as_ref().map(|e| flat_park(e.r_park, p.from_s));
+    let mut arrive_el = et.as_ref().map(|e| flat_park(e.r_park, end));
+    let to_s = Some(to.to_string());
+    let mut flights: Vec<Piece> = vec![];
+    if tof > 0.0 {
+        match kind {
+            "torch" | "spiral" => {
+                // From parking orbit to parking orbit; the flight itself is TV1's closed form.
+                let a = match (&ef, &wait_el) {
+                    (Some(e), Some(el)) => on(from, el, e, depart).unwrap_or(r1),
+                    _ => r1,
+                };
+                let b = match (&et, &arrive_el) {
+                    (Some(e), Some(el)) => on(to, el, e, end).unwrap_or(r2),
+                    _ => r2,
+                };
+                let course = if kind == "torch" {
+                    let (acc, burn) = torch_shape(norm(sub(b, a)), tof, accel_m_s2);
+                    Course::Torch {
+                        from_m: a,
+                        to_m: b,
+                        accel_m_s2: acc,
+                        burn_s: burn,
+                        to: to_s.clone(),
+                    }
+                } else {
+                    Course::Spiral {
+                        from_m: a,
+                        to_m: b,
+                        sweep_deg: spiral_sweep(a, b, mu, tof),
+                        to: to_s.clone(),
+                    }
+                };
+                flights.push(piece(depart, Some(end), State::Course { course }, None));
+            }
+            _ => {
+                let normal = cross(r1, v1b);
+                let normal = if norm(normal) > 0.0 {
+                    normal
+                } else {
+                    [0.0, 0.0, 1.0]
+                };
+                // The arc round the star between the worlds' centres (patched conics: the spheres taken as points).
+                let (el, _, _) = coast(r1, normal, r2, tof, mu, depart)
+                    .ok_or_else(|| format!("no coast from {from} meets {to} in time"))?;
+                let (_, vc0) = el.state(mu, 0.0);
+                let (_, vct) = el.state(mu, tof);
+                let dep = ef
+                    .as_ref()
+                    .and_then(|e| hyperbola(sub(vc0, v1b), e, depart, true));
+                let arr = et
+                    .as_ref()
+                    .and_then(|e| hyperbola(sub(vct, v2b), e, end, false));
+                // Both hand-overs fit inside the flight with most of it round the star, or neither is drawn.
+                let used =
+                    dep.as_ref().map_or(0, |h| h.soi_s) + arr.as_ref().map_or(0, |h| h.soi_s);
+                let (dep, arr) = if used as f64 > 0.5 * tof {
+                    (None, None)
+                } else {
+                    (dep, arr)
+                };
+                let ta = depart + dep.as_ref().map_or(0, |h| h.soi_s);
+                let tb = end - arr.as_ref().map_or(0, |h| h.soi_s);
+                let at_hyp = |name: &str, h: &Hyp, e: &End, t: i64| on(name, &h.elements, e, t);
+                let start = match (&dep, &ef, &wait_el) {
+                    (Some(h), Some(e), _) => at_hyp(from, h, e, ta),
+                    (None, Some(e), Some(w)) => on(from, w, e, depart),
+                    _ => Some(r1),
+                }
+                .ok_or("the leaving world gives no place")?;
+                let finish = match (&arr, &et, &arrive_el) {
+                    (Some(h), Some(e), _) => at_hyp(to, h, e, tb),
+                    (None, Some(e), Some(w)) => on(to, w, e, end),
+                    _ => Some(r2),
+                }
+                .ok_or("the world reached gives no place")?;
+                if let (Some(h), Some(e)) = (&dep, &ef) {
+                    wait_el = Some(h.parked);
+                    flights.push(piece(
+                        depart,
+                        Some(ta),
+                        State::Course {
+                            course: Course::Coast {
+                                around: from.to_string(),
+                                elements: h.elements,
+                                to: to_s.clone(),
+                                from_off_m: [0.0; 3],
+                                to_off_m: [0.0; 3],
+                            },
+                        },
+                        Some(format!(
+                            "climbing out of {}'s pull after a leaving burn of {:.2} km/s from its parking orbit, {:.0} km up",
+                            eph.name_of(from),
+                            h.dv_m_s / 1000.0,
+                            (e.r_park - e.radius) / 1000.0
+                        )),
+                    ));
+                }
+                flights.push(piece(
+                    ta,
+                    Some(tb),
+                    State::Course {
+                        course: Course::Coast {
+                            around: "star".into(),
+                            elements: el,
+                            to: to_s.clone(),
+                            from_off_m: sub(start, el.state(mu, (ta - depart) as f64).0),
+                            to_off_m: sub(finish, el.state(mu, (tb - depart) as f64).0),
+                        },
+                    },
+                    None,
+                ));
+                if let (Some(h), Some(e)) = (&arr, &et) {
+                    arrive_el = Some(h.parked);
+                    flights.push(piece(
+                        tb,
+                        Some(end),
+                        State::Course {
+                            course: Course::Coast {
+                                around: to.to_string(),
+                                elements: h.elements,
+                                to: to_s.clone(),
+                                from_off_m: [0.0; 3],
+                                to_off_m: [0.0; 3],
+                            },
+                        },
+                        Some(format!(
+                            "falling in to {} for a capture burn of {:.2} km/s into a parking orbit {:.0} km up",
+                            eph.name_of(to),
+                            h.dv_m_s / 1000.0,
+                            (e.r_park - e.radius) / 1000.0
+                        )),
+                    ));
+                }
+            }
+        }
+    }
+    let mut out = vec![];
     if depart > p.from_s {
-        let parking_radii =
-            parking_radii.ok_or("the stack gives no parking rule (base-nav parking_radii)")?;
-        let radius = eph
-            .radius_of(from)
-            .ok_or_else(|| format!("{from}'s size is not known, so its parking orbit is not"))?;
+        let (e, el) = (ef.as_ref().expect("checked"), wait_el.expect("checked"));
         out.push(piece(
             p.from_s,
-            depart,
+            Some(depart),
             State::Orbit {
                 around: from.to_string(),
-                elements: OrbitElements {
-                    a_m: radius * parking_radii,
-                    e: 0.0,
-                    i_deg: 0.0,
-                    node_deg: 0.0,
-                    peri_deg: None,
-                    m0_deg: None,
-                    varpi_deg: None,
-                    mean_longitude_deg: None,
-                    epoch_s: p.from_s,
-                },
+                elements: el,
             },
             Some(format!(
-                "waiting {} days for the window, parked {parking_radii} radii out (the planner's parking rule)",
-                m::round(wait)
+                "waiting {} days for the window, parked {} radii out, {:.0} km up (the planner's parking rule)",
+                m::round(wait),
+                e.r_park / e.radius,
+                (e.r_park - e.radius) / 1000.0
             )),
         ));
     }
-    if tof <= 0.0 {
-        return Ok(out);
+    out.extend(flights);
+    if tof > 0.0 {
+        if let (Some(e), Some(el)) = (&et, arrive_el) {
+            out.push(piece(
+                end,
+                None,
+                State::Orbit {
+                    around: to.to_string(),
+                    elements: el,
+                },
+                Some(format!(
+                    "parked on arrival {} radii out, {:.0} km up (the planner's parking rule)",
+                    e.r_park / e.radius,
+                    (e.r_park - e.radius) / 1000.0
+                )),
+            ));
+        }
     }
-    let to_s = Some(to.to_string());
-    let course = match kind {
-        "torch" => {
-            let d = norm(sub(r2, r1));
-            let (a, b) = torch_shape(d, tof, accel_m_s2);
-            Course::Torch {
-                from_m: r1,
-                to_m: r2,
-                accel_m_s2: a,
-                burn_s: b,
-                to: to_s,
-            }
-        }
-        "spiral" => Course::Spiral {
-            from_m: r1,
-            to_m: r2,
-            sweep_deg: spiral_sweep(r1, r2, mu, tof),
-            to: to_s,
-        },
-        _ => {
-            let normal = cross(r1, v1b);
-            let normal = if norm(normal) > 0.0 {
-                normal
-            } else {
-                [0.0, 0.0, 1.0]
-            };
-            let (el, a, b) = coast(r1, normal, r2, tof, mu, depart)
-                .ok_or_else(|| format!("no coast from {from} meets {to} in time"))?;
-            Course::Coast {
-                around: "star".into(),
-                elements: el,
-                to: to_s,
-                from_off_m: a,
-                to_off_m: b,
-            }
-        }
-    };
-    let flight = piece(depart, end, State::Course { course }, None);
-    // Ends meet (design section 6), checked in metres.
-    let probe = FlightLog {
-        construct: String::new(),
-        name: String::new(),
-        about: String::new(),
-        pieces: vec![flight.clone()],
-        events: vec![],
-    };
-    for (t, want, what) in [(depart, r1, from), (end, r2, to)] {
-        let got = probe
-            .at(t, eph)
+    // Ends meet (design section 6), checked in metres: each piece starts where the one before it left the craft,
+    // and the flight leaves and reaches its parking orbits (or, with none, the worlds' centres).
+    let place = |q: &Piece, t: i64| -> Result<V3, String> {
+        let one = FlightLog {
+            construct: String::new(),
+            name: String::new(),
+            about: String::new(),
+            pieces: vec![q.clone()],
+            events: vec![],
+        };
+        one.at(t, eph)
             .r_m
-            .ok_or("the solved leg gives no place")?;
-        let gap = norm(sub(got, want));
+            .ok_or_else(|| "the solved leg gives no place".into())
+    };
+    for w in out.windows(2) {
+        let t = w[1].from_s;
+        let gap = norm(sub(place(&w[0], t)?, place(&w[1], t)?));
         if gap.is_nan() || gap > ENDS_MEET_M {
-            return Err(format!("the solved leg misses {what} by {:.0} m", gap));
+            return Err(format!(
+                "the solved leg's pieces miss each other by {gap:.0} m"
+            ));
         }
     }
-    out.push(flight);
+    if tof > 0.0 {
+        let first = out
+            .iter()
+            .find(|q| q.from_s == depart && matches!(q.state, State::Course { .. }));
+        let last = out
+            .iter()
+            .rev()
+            .find(|q| matches!(q.state, State::Course { .. }));
+        for (q, t, world, e) in [(first, depart, from, &ef), (last, end, to, &et)] {
+            let Some(q) = q else { continue };
+            let (rb, _, _) = eph.body(world, Instant::seconds(t)).ok_or("no world")?;
+            let want = e.as_ref().map_or(0.0, |e| e.r_park);
+            let gap = (norm(sub(place(q, t)?, rb)) - want).abs();
+            if gap.is_nan() || gap > ENDS_MEET_M {
+                return Err(format!("the solved leg misses {world} by {gap:.0} m"));
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -538,6 +792,9 @@ pub struct TrackMark {
     pub r_m: Option<V3>,
     pub words: String,
     pub mark: Mark,
+    /// A burn's size, where the pieces either side say it (TV2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dv_m_s: Option<f64>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize)]
@@ -638,6 +895,75 @@ impl FlightLog {
                 .unwrap_or(self.pieces[i].from_s)
         };
         Some((self.pieces[first.0].from_s, end_of(last.1)))
+    }
+
+    /// The burns where a stay in orbit round a world meets a flight (TV2):
+    /// leaving the parking orbit, and the capture into one at the far end,
+    /// each marked where the ship was. Where the flight is a conic (a coast
+    /// or its hyperbolas) the burn's size is the jump in velocity between
+    /// the two pieces at that second, so it is the planner's own Oberth sum;
+    /// a torch flight or a spiral flies straight from the orbit and is given
+    /// no size (fudge register: "torch flights fly straight").
+    pub fn end_burns(&self, eph: &dyn Ephemeris) -> Vec<TrackMark> {
+        let one = |q: &Piece, t: i64| {
+            FlightLog {
+                construct: String::new(),
+                name: String::new(),
+                about: String::new(),
+                pieces: vec![q.clone()],
+                events: vec![],
+            }
+            .at(t, eph)
+        };
+        let conic = |s: &State| {
+            matches!(
+                s,
+                State::Course {
+                    course: Course::Coast { .. }
+                }
+            )
+        };
+        let mut out = vec![];
+        for w in self.pieces.windows(2) {
+            let (a, b) = (&w[0], &w[1]);
+            let t = b.from_s;
+            let (leaving, world, flight) = match (&a.state, &b.state) {
+                (State::Orbit { around, .. }, s) if !travels(&a.state) && travels(s) => {
+                    (true, around, b)
+                }
+                (s, State::Orbit { around, .. }) if travels(s) && !travels(&b.state) => {
+                    (false, around, a)
+                }
+                _ => continue,
+            };
+            let (x, y) = (one(a, t), one(b, t));
+            let dv = match (x.v_m_s, y.v_m_s) {
+                (Some(u), Some(v)) if conic(&flight.state) => Some(norm(sub(v, u))),
+                _ => None,
+            };
+            let size = dv.map_or(String::new(), |d| {
+                format!(": a burn of {:.2} km/s", d / 1000.0)
+            });
+            out.push(TrackMark {
+                at_s: t,
+                kind: if leaving { "burn" } else { "capture" }.into(),
+                r_m: if leaving { x.r_m } else { y.r_m },
+                words: if leaving {
+                    format!(
+                        "leaves its parking orbit round {}{size}",
+                        eph.name_of(world)
+                    )
+                } else {
+                    format!(
+                        "captured into a parking orbit round {}{size}",
+                        eph.name_of(world)
+                    )
+                },
+                mark: b.mark,
+                dv_m_s: dv,
+            });
+        }
+        out
     }
 
     /// The track between two dates (TV3, design 9.1): each travelling piece
@@ -751,29 +1077,21 @@ impl FlightLog {
                 r_m: place(e.at_s),
                 words,
                 mark: e.mark,
+                dv_m_s: match &e.what {
+                    What::Burn { dv_m_s, .. } => Some(*dv_m_s),
+                    _ => None,
+                },
             });
         }
-        // Leaving a parking orbit for a flight is a burn, marked where the ship was in that orbit, unless the log
-        // already records a burn then.
-        for (i, p) in self.pieces.iter().enumerate().skip(1) {
-            let t = p.from_s;
-            if !travels(&p.state)
-                || t < from_s
-                || t > to_s
-                || marks.iter().any(|m| m.at_s == t && m.kind == "burn")
+        // Leaving a parking orbit and capture into one are burns (TV2), unless the log already records a burn then.
+        for b in self.end_burns(eph) {
+            if b.at_s >= from_s
+                && b.at_s <= to_s
+                && !marks
+                    .iter()
+                    .any(|m| m.at_s == b.at_s && matches!(m.kind.as_str(), "burn" | "capture"))
             {
-                continue;
-            }
-            if let State::Orbit { around, .. } = &self.pieces[i - 1].state {
-                if !travels(&self.pieces[i - 1].state) {
-                    marks.push(TrackMark {
-                        at_s: t,
-                        kind: "burn".into(),
-                        r_m: place(t - 1),
-                        words: format!("leaves its parking orbit round {}", eph.name_of(around)),
-                        mark: p.mark,
-                    });
-                }
+                marks.push(b);
             }
         }
         // Turnover on a torch flight is a mark of its own.
@@ -793,6 +1111,7 @@ impl FlightLog {
                                 r_m: place(t),
                                 words: "turnover: the ship turns and brakes".into(),
                                 mark: p.mark,
+                                dv_m_s: None,
                             });
                         }
                     }

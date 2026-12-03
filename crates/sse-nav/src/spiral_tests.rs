@@ -16,6 +16,7 @@ fn gentle(accel_g: f64, exhaust_km_s: f64) -> Ship {
 fn to_jupiter(ship: Ship) -> crate::RoutePlan {
     let sys = sol();
     let req = RouteRequest {
+        flybys: false,
         ship,
         from: Endpoint::Body("Earth".into()),
         to: Some(Endpoint::Body("Jupiter".into())),
@@ -88,6 +89,7 @@ fn spirals_are_repeatable() {
 fn to_mars(ship: Ship) -> crate::RoutePlan {
     let sys = sol();
     let req = RouteRequest {
+        flybys: false,
         ship,
         from: Endpoint::Body("Earth".into()),
         to: Some(Endpoint::Body("Mars".into())),

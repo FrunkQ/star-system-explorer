@@ -1150,9 +1150,43 @@ export class Session implements ViewSession {
     return r.type === "flight_log_is" ? { ok: true, log: r.log as Json, entries: (r.entries as Json[]) ?? [], ...(r.at !== undefined ? { at: r.at as Json } : {}) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async solveFlight(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; notes: string[] } | { ok: false; code: string; message: string }> {
+  async solveFlight(ask: { piece: Json; accel_g?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; pieces: Json[]; marks: Json[]; notes: string[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "solve_flight", ...ask } as Json);
-    return r.type === "flight_solved" ? { ok: true, pieces: (r.pieces as Json[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    return r.type === "flight_solved" ? { ok: true, pieces: (r.pieces as Json[]) ?? [], marks: (r.marks as Json[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** TV14: can this ship fly this itinerary (yes, at a cost, or no, with the first thing that fails in words)? Read only. */
+  async canFly(ask: { ship: unknown; from: string; stops: { to: string; aim?: "hold" | "dock" | "land" | "fly_past" }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number }): Promise<{ ok: true; verdict: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "can_fly", ...ask } as Json);
+    return r.type === "fly_verdict" ? { ok: true, verdict: r.verdict as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** TV20: the places of one world a ship might go to (orbits, L-points, known constructs and sites, ground, a dive, a point), each with its default aim and the verdict for this ship. Read only. */
+  async placesFor(ask: { ship: unknown; from: string; body: string; known?: { kind: "construct" | "site"; id: string; name: string; r_m?: number }[]; cargo_t?: number; depart_s?: number; fixture?: string; nav?: unknown; system?: string; at_s?: number; dials?: import("./route.ts").FlightDials; window_days?: number }): Promise<{ ok: true; places: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "places_for", ...ask } as unknown as Json);
+    return r.type === "places_found" ? { ok: true, places: r.places as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  /** TV10: planned legs solved and written as one flight (replacing the plan ahead). GM only: a record write. */
+  async commitFlight(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are committed on the game master's machine" };
+    const w = await this.#record("commit_flight", { ...ask, at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "flight_committed" ? { ok: true, flight: w.reply.flight as Json } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  /** TV10: cancel a flight (what it does and its risk), or, GM only, put it back or move the ship. `dry_run` writes nothing. */
+  async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are changed on the game master's machine; a seat with flight controls asks" };
+    const w = await this.#record("change_flight", { ...ask, when_s: Math.round(ask.when_s), at_s: Math.round(ask.at_s) });
+    if (!w.ok) return w;
+    return w.reply.type === "flight_changed" ? { ok: true, result: w.reply.result as Json } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
+  }
+
+  /** TV2: where a construct is in its flights at a date, from its flight log alone (stage, the place it is at, next mark). */
+  async flightNow(ask: { construct: string; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; now: Json } | { ok: false; code: string; message: string }> {
+    const r = await this.#call({ op: "flight_now", ...ask, at_s: Math.round(ask.at_s) } as Json);
+    return r.type === "flight_now_is" ? { ok: true, now: r.now as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async shipsAt(ask: { at_s: number; audience?: string; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; ships: import("./ships.ts").ShipsAt } | { ok: false; code: string; message: string }> {

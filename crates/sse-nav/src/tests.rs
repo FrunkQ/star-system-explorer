@@ -7,6 +7,7 @@ use sse_core::quantity::consts::{AU, DAY, GM_SUN, R_SUN};
 
 fn req(ship: Ship, from: Endpoint, to: Option<Endpoint>, prefer: Prefer) -> RouteRequest {
     RouteRequest {
+        flybys: false,
         ship,
         from,
         to,
@@ -90,6 +91,7 @@ fn ideal() -> NavSystem {
         magnetic_moment_a_m2: None,
         belts: None,
         air: None,
+        day_s: None,
     };
     NavSystem {
         name: "ideal".into(),
