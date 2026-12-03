@@ -1818,6 +1818,76 @@
         "range": null
       },
       {
+        "description": "all hydrogen-bearing gases counted as H2, share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.hydrogen_total_mixing",
+        "range": null
+      },
+      {
+        "description": "O2 in the air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount",
+        "range": null
+      },
+      {
+        "description": "O2 in today's air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount_at_pal",
+        "range": null
+      },
+      {
+        "description": "O2's share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_mixing_ratio",
+        "range": null
+      },
+      {
+        "description": "O2 in the air against today's (present atmospheric level)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_relative_pal",
+        "range": null
+      },
+      {
         "description": "pressure at an air's reference level, where heights are counted from (Pa)",
         "dim": [
           -1,
@@ -1857,6 +1927,20 @@
           0
         ],
         "id": "atmosphere.column_mass",
+        "range": null
+      },
+      {
+        "description": "O2 a year that hydrogen lost to space leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.escape_oxygen_left",
         "range": null
       },
       {
@@ -1913,6 +1997,20 @@
           0
         ],
         "id": "atmosphere.grazing_column",
+        "range": null
+      },
+      {
+        "description": "hydrogen lost to space a year, as H2",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.hydrogen_escape",
         "range": null
       },
       {
@@ -3117,6 +3215,300 @@
           0
         ],
         "id": "core.thermal_expansion",
+        "range": null
+      },
+      {
+        "description": "old organic carbon carried into the mantle a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.carbon_subduction",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "reductant carried from the upper crust into the lower a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.exchange",
+        "range": null
+      },
+      {
+        "description": "share of the crust's iron that is ferrous",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ferrous_share",
+        "range": null
+      },
+      {
+        "description": "the crust's oxygen fugacity against the QFM buffer, log units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.fo2_vs_qfm",
+        "range": null
+      },
+      {
+        "description": "gypsum in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.gypsum_rel",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "iron in the lower crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the lower crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_reductant",
+        "range": null
+      },
+      {
+        "description": "a reduced gas against CO2 in metamorphic fluid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.metamorphic_gas_ratio",
+        "range": null
+      },
+      {
+        "description": "pyrite in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.pyrite_rel",
+        "range": null
+      },
+      {
+        "description": "old organic carbon in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon",
+        "range": null
+      },
+      {
+        "description": "today's sedimentary organic carbon",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon_today",
+        "range": null
+      },
+      {
+        "description": "time today's subduction takes to carry down today's sedimentary carbon",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.subduction_time",
+        "range": null
+      },
+      {
+        "description": "iron in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the upper crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant",
+        "range": null
+      },
+      {
+        "description": "the upper crust's ferrous iron as fresh rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant_start",
+        "range": null
+      },
+      {
+        "description": "time to turn the upper crust over",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.upper_turnover",
+        "range": null
+      },
+      {
+        "description": "old organic carbon to weather, against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.weatherable_carbon_rel",
         "range": null
       },
       {
@@ -5727,6 +6119,20 @@
         "range": null
       },
       {
+        "description": "the interior's heat against today's Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.heat_rel_earth",
+        "range": null
+      },
+      {
         "description": "a giant's share of heavy elements by mass",
         "dim": [
           0,
@@ -6228,6 +6634,20 @@
           0
         ],
         "id": "layer.top_temperature",
+        "range": null
+      },
+      {
+        "description": "carbon fixed by oxygen-making life a year",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.carbon_production",
         "range": null
       },
       {
@@ -8163,6 +8583,20 @@
         "range": null
       },
       {
+        "description": "the sea's sulfate against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.sulfate_rel",
+        "range": null
+      },
+      {
         "description": "period of the waves carrying the most energy",
         "dim": [
           0,
@@ -9085,6 +9519,20 @@
         "range": null
       },
       {
+        "description": "a world's surface area",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.surface_area",
+        "range": null
+      },
+      {
         "description": "global mean surface temperature",
         "dim": [
           0,
@@ -9981,6 +10429,286 @@
           0
         ],
         "id": "range.xray_share",
+        "range": null
+      },
+      {
+        "description": "organic carbon's burial efficiency against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_efficiency_rel",
+        "range": null
+      },
+      {
+        "description": "what the air does to today's organic burial share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_factor",
+        "range": null
+      },
+      {
+        "description": "land biomass against today's, as fire allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.fire_biomass_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur laid down as gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur dissolved out of gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_weathering",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried in the sea a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.marine_organic_burial",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of the metamorphosed crust a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.metamorphic_reductants",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried a year, and the O2 it leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.organic_burial",
+        "range": null
+      },
+      {
+        "description": "O2 taken a year by weathering of old organic carbon",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxidative_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 after a step's other sources and sinks, before weathering",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_before_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 oxidative weathering took over a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_weathered",
+        "range": null
+      },
+      {
+        "description": "land production against today's, as photorespiration allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.photorespiration_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur buried as pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur weathered out of pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_weathering",
+        "range": null
+      },
+      {
+        "description": "a store's size at the start of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount",
+        "range": null
+      },
+      {
+        "description": "a store's size at the end of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount_after",
+        "range": null
+      },
+      {
+        "description": "the share of a store lost a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.reservoir_loss_rate",
+        "range": null
+      },
+      {
+        "description": "what flows into a store a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_supply",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of volcanoes a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.volcanic_reductants",
+        "range": null
+      },
+      {
+        "description": "oxidative weathering at today's air, mol O2 a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.weathering_rate_at_pal",
         "range": null
       },
       {
@@ -12339,6 +13067,20 @@
           0
         ],
         "id": "time.step",
+        "range": null
+      },
+      {
+        "description": "length of one step of a run",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "time.step_length",
         "range": null
       },
       {

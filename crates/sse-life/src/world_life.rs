@@ -726,6 +726,20 @@ pub fn life(
         air.area_rel = globe / hp.earth_area_m2;
         air.reductant_mol_yr = p.air_reductant_mol_yr_per_w * r.heat_flow_w_m2.max(0.0) * globe;
         air.reductant_ref_myr = r.age_myr;
+        // The gases follow the interior's heat by age, as the history's
+        // epochs do (L2-feed); the e-fold stand-in only without a history.
+        air.reductant_by_myr = r
+            .heat_history
+            .iter()
+            .filter(|x| x.at_myr.is_finite() && x.heat_flow_w_m2.is_finite())
+            .map(|x| {
+                (
+                    x.at_myr,
+                    p.air_reductant_mol_yr_per_w * x.heat_flow_w_m2.max(0.0) * globe,
+                )
+            })
+            .collect();
+        air.reductant_by_myr.sort_by(|a, b| a.0.total_cmp(&b.0));
         let man = crate::feedback::CoupledManifest {
             format: crate::feedback::MANIFEST_FORMAT.into(),
             world,

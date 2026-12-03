@@ -14,41 +14,34 @@ fn run(name: &str, seed: &str) -> CoupledRun {
 
 #[test]
 fn earth_oxygenates_through_the_balance_not_by_date() {
-    let mut early = vec![];
     let mut complex = 0;
     for s in SEEDS {
         let r = run("earth", s);
+        let land = r.air.totals.burial_land > 0.0;
         let oxygenic = r.history.first["oxygenic"];
-        let oxy = r
-            .oxygenated_myr
-            .unwrap_or_else(|| panic!("seed {s} never oxygenated"));
-        // Never before the oxygen makers exist.
-        assert!(oxy >= oxygenic, "seed {s}: {oxy} before {oxygenic}");
-        // Early oxygenic photosynthesis does not oxygenate the air at once:
-        // the reducing sinks hold it down until the interior cools.
-        if oxygenic < 1500.0 {
-            assert!(oxy - oxygenic > 700.0, "seed {s}: {oxy} vs {oxygenic}");
-            early.push(oxy);
+        // Never before the oxygen makers exist. No fixed delay after them:
+        // a crust already rusted by hydrogen escape lets the air oxygenate
+        // as soon as they arrive (Claire et al. 2006; Alex, 3 Dec 2026).
+        if let Some(oxy) = r.oxygenated_myr {
+            assert!(oxy >= oxygenic, "seed {s}: {oxy} before {oxygenic}");
         }
         if let Some(c) = r.history.first.get("complex_cells") {
             assert!(*c >= oxygenic);
             complex += 1;
         }
         let end = r.air.series.last().unwrap();
-        assert!(
-            (0.1..0.6).contains(&end.o2_fraction),
-            "seed {s}: {}",
-            end.o2_fraction
-        );
+        // Seeds that win land keep oxygenated air; ocean-only seeds are
+        // free to stay low (Alex, 3 Dec 2026).
+        if land {
+            assert!(r.oxygenated_myr.is_some(), "seed {s} never oxygenated");
+            assert!(
+                (0.05..0.6).contains(&end.o2_fraction),
+                "seed {s}: {}",
+                end.o2_fraction
+            );
+        }
         assert!(end.ch4_ppm < 5.0, "seed {s}: {}", end.ch4_ppm);
     }
-    // With the same sinks, the same balance point, whatever the date life
-    // learned the trick.
-    assert!(early.len() >= 4);
-    let (lo, hi) = early
-        .iter()
-        .fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
-    assert!(hi - lo <= 50.0, "{early:?}");
     assert!(complex >= 6, "{complex}");
 }
 
@@ -135,6 +128,9 @@ fn brief_whiffs_of_oxygen_do_not_count() {
         burial_mol_yr: 0.0,
         escape_mol_yr: 0.0,
         fire_factor: 1.0,
+        sulfate_rel: 0.0,
+        crust_fo2: None,
+        metamorphic_mol_yr: 0.0,
     };
     let s: Vec<_> = (0..100)
         .map(|i| {
@@ -186,8 +182,9 @@ fn run_with(name: &str, seed: &str, f: impl Fn(&mut AirParams)) -> CoupledRun {
     coupled(&man).unwrap()
 }
 
-/// E3 (evolution design 7.4): competing oxygen sinks hold Earth between 15
-/// and 30 percent on every seed; switching fire or the aerobic decomposers
+/// E3 (evolution design 7.4): competing oxygen sinks hold Earth between 5
+/// and 30 percent on every seed that wins land (Alex, 3 Dec 2026: the band
+/// was 15 to 30 on every seed); switching fire or the aerobic decomposers
 /// off lets oxygen run high again; the reduced world stays anoxic.
 #[test]
 fn competing_sinks_hold_oxygen_near_today() {
@@ -196,11 +193,15 @@ fn competing_sinks_hold_oxygen_near_today() {
         let r = run("earth", s);
         let end = r.air.series.last().unwrap();
         let land = r.air.totals.burial_land > 0.0;
-        let nofire = run_with("earth", s, |p| p.fire_k = 0.0);
-        let nodecomp = run_with("earth", s, |p| p.decomposer_h = 0.0);
+        // "Off" means none at all: no fire ever lights (the fire factor at
+        // zero ignition), no aerobic decomposers (burial as in anoxic water
+        // at every O2). Setting a factor to 1 would mean "as today", which
+        // below today's O2 suppresses burial more than the fire does.
+        let nofire = run_with("earth", s, |p| p.ignition_max = 0.0);
+        let nodecomp = run_with("earth", s, |p| p.decomposer_b = 0.0);
         let bare = run_with("earth", s, |p| {
-            p.fire_k = 0.0;
-            p.decomposer_h = 0.0;
+            p.ignition_max = 0.0;
+            p.decomposer_b = 0.0;
             p.photorespiration = 0.0;
         });
         let o = |r: &CoupledRun| r.air.series.last().unwrap().o2_fraction;
@@ -216,7 +217,7 @@ fn competing_sinks_hold_oxygen_near_today() {
         ));
         eprintln!("{:?}", rows.last().unwrap());
         assert!(
-            (0.15..=0.30).contains(&o(&r)),
+            !land || (0.05..=0.30).contains(&o(&r)),
             "seed {s}: O2 today {}",
             o(&r)
         );
@@ -246,4 +247,187 @@ fn competing_sinks_hold_oxygen_near_today() {
         let r = run("reduced", s);
         assert_eq!(r.oxygenated_myr, None, "seed {s}");
     }
+}
+
+/// L2-feed (F1): the air box buries a share of what life makes, never of
+/// the light it could use: burial never exceeds the burial share of the
+/// step's production at the largest burial factors.
+#[test]
+fn burial_follows_production_not_light() {
+    let r = run("earth", "a");
+    let p = AirParams::default();
+    let most = p.decomposer_a * p.fire_k / (p.fire_k - 1.0) * (1.0 + p.photorespiration);
+    let mut seen = 0;
+    for x in &r.air.series {
+        let Some(h) = r.history.points.iter().find(|h| h.at_myr == x.at_myr) else {
+            continue;
+        };
+        let bound =
+            p.burial_fraction * most * h.production_gc_yr / sse_core::sheet::atomic_weight::C;
+        assert!(
+            x.burial_mol_yr <= bound * (1.0 + 1e-9),
+            "{}: {:e} > {bound:e}",
+            x.at_myr,
+            x.burial_mol_yr
+        );
+        if x.burial_mol_yr > 0.0 {
+            seen += 1;
+        }
+    }
+    assert!(seen > 10, "{seen}");
+}
+
+/// L2-feed (F2, outgassing half): given the world's gases by age, the box
+/// uses the sample at or before each step's start, not the e-folding
+/// stand-in (the series is stamped at each step's end).
+#[test]
+fn reducing_gases_follow_the_given_ages() {
+    let r = run_with("earth", "a", |p| {
+        p.reductant_by_myr = vec![(0.0, 9.0e12), (2000.0, 4.0e12), (4000.0, 2.0e12)];
+        p.crust = None;
+    });
+    for x in &r.air.series {
+        let want = if x.at_myr <= 2000.0 {
+            9.0e12
+        } else if x.at_myr <= 4000.0 {
+            4.0e12
+        } else {
+            2.0e12
+        };
+        assert_eq!(x.reductant_mol_yr, want, "{}", x.at_myr);
+    }
+}
+
+/// The air box runs physics blocks, and every one of them exists, cited.
+#[test]
+fn the_air_box_runs_cited_blocks() {
+    for d in sse_atoms::decls_of(crate::feedback::AIR_BLOCKS) {
+        assert!(!d.references.is_empty(), "{} uncited", d.id);
+    }
+}
+
+/// F3: sulfur is conserved exactly across sulfate, pyrite and gypsum, and
+/// the O2 it moves is in the ledger.
+#[test]
+fn sulfur_is_conserved_and_booked() {
+    for name in ["earth", "reduced"] {
+        let r = run(name, "a");
+        let man = coupled_manifest(name);
+        let sp = man.air.sulfur.clone().unwrap();
+        let all = (sp.sulfate_mol + sp.pyrite_mol + sp.gypsum_mol) * man.air.area_rel;
+        let s = r.air.sulfur.clone().unwrap();
+        assert!(
+            (s.total() - all).abs() <= 1e-9 * all,
+            "{name}: {} of {all}",
+            s.total()
+        );
+        assert!(
+            r.air.worst_residual <= 1e-6 * man.air.pal_mol,
+            "{name}: {}",
+            r.air.worst_residual
+        );
+    }
+}
+
+/// F3: in an almost oxygen-free air pyrite barely weathers (detrital pyrite
+/// survives in Archean rivers), and what sulfate it gives is buried again as
+/// pyrite, so the reduced world's sulfur stays as pyrite and moves no net O2.
+#[test]
+fn pyrite_needs_oxygen_to_weather() {
+    let r = run("reduced", "a");
+    let t = &r.air.totals;
+    assert!(
+        (t.pyrite_weathering - t.pyrite_burial).abs() <= 1e-6 * r.air.p.pal_mol,
+        "{} vs {}",
+        t.pyrite_weathering,
+        t.pyrite_burial
+    );
+    let s = r.air.sulfur.clone().unwrap();
+    assert!(s.pyrite_mol >= 0.999 * s.total(), "{s:?}");
+}
+
+/// F3: once oxygen rises, pyrite weathers and part of its sulfur ends as
+/// gypsum, which keeps the oxygen it took: a net sink, so the same world
+/// ends with less O2 than with the sulfur cycle off.
+#[test]
+fn an_oxidising_crust_takes_oxygen_for_good() {
+    let r = run("earth", "a");
+    let t = &r.air.totals;
+    assert!(
+        t.pyrite_weathering > t.pyrite_burial,
+        "{} vs {}",
+        t.pyrite_weathering,
+        t.pyrite_burial
+    );
+    let s = r.air.sulfur.clone().unwrap();
+    assert!(s.gypsum_mol > 0.0 && s.sulfate_mol > 0.0, "{s:?}");
+    let off = run_with("earth", "a", |p| p.sulfur = None);
+    let (on_end, off_end) = (
+        r.air.series.last().unwrap().o2_fraction,
+        off.air.series.last().unwrap().o2_fraction,
+    );
+    assert!(on_end < off_end, "{on_end} vs {off_end}");
+}
+
+/// F2: the crust's metamorphic gases follow its iron (Claire et al. 2006):
+/// today's crust, at QFM, breathes out 1.5 Tmol O2-equivalent a year;
+/// fresh mantle rock, 1.6 log units more reduced, about 3.4 times that.
+#[test]
+fn an_oxidised_crust_breathes_out_less() {
+    let cp = crate::feedback::CrustParams::default();
+    let now = cp.metamorphic(1.0, 1.0 / (1.0 + cp.ratio_now));
+    let start = cp.metamorphic(1.0, 1.0 / (1.0 + cp.ratio_start));
+    assert!((now - 1.5e12).abs() < 0.01e12, "today {now:e}");
+    assert!(start > 3.0 * now && start < 4.0 * now, "start {start:e}");
+    // Volcanic plus metamorphic is today's Earth's 3 Tmol a year at Q = 1.
+    assert!((cp.volcanic_mol_yr + now - cp.q_ref_mol_yr).abs() < 0.01e12);
+}
+
+/// F2: air and crust together change redox only by what leaves the planet
+/// (escape, unmet gas escaping) and what the mantle gives (volcanic gas):
+/// buried carbon, weathering and metamorphism move oxygen between them.
+#[test]
+fn the_crust_and_the_air_share_one_redox_budget() {
+    for s in ["a", "f"] {
+        let r = run("earth", s);
+        let man = {
+            let mut m = coupled_manifest("earth");
+            m.seed = s.into();
+            m
+        };
+        let start = crate::feedback::AirBox::new(man.air.clone());
+        let (c0, c1) = (start.crust.clone().unwrap(), r.air.crust.clone().unwrap());
+        let t = &r.air.totals;
+        // Carbon subducted left the surface: count it with the crust.
+        let crust_gain =
+            (c1.upper_mol + c1.lower_mol - c0.upper_mol - c0.lower_mol) / 4.0 + c1.subducted_mol;
+        let lhs = r.air.o2_mol - crust_gain;
+        let rhs = t.escape + t.soil_store + t.pyrite_burial - t.pyrite_weathering - t.reductants
+            + t.metamorphic;
+        assert!(
+            (lhs - rhs).abs() <= 1e-6 * t.carbon_buried.max(man.air.pal_mol),
+            "seed {s}: {lhs:e} vs {rhs:e}"
+        );
+        assert!(t.metamorphic > 0.0);
+    }
+}
+
+/// Daines, Mills and Lenton 2017: after the oxygen rise, buried carbon
+/// is weathered back as uplift brings it up, and some goes down into the
+/// mantle; without that exit it piles into the deep crust, its gases win,
+/// and the oxygen falls back.
+#[test]
+fn old_carbon_has_a_way_out() {
+    let on = run_with("earth", "c", |_| {});
+    let off = run_with("earth", "c", |p| {
+        if let Some(cp) = p.crust.as_mut() {
+            cp.subduction_myr = 1.0e12;
+        }
+    });
+    let end = |r: &CoupledRun| r.air.series.last().unwrap().o2_fraction;
+    assert!(end(&on) > 0.05, "with subduction {}", end(&on));
+    assert!(end(&off) < 0.01, "without {}", end(&off));
+    // Today's crust sits near QFM, as Claire et al. read it.
+    let fo2 = on.air.series.last().unwrap().crust_fo2.unwrap();
+    assert!(fo2.abs() < 1.0, "crust {fo2}");
 }
