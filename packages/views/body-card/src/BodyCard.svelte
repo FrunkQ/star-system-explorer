@@ -190,7 +190,8 @@
       {#if sentence}<p class="sentence" data-depth="curious">{sentence}</p>{/if}
       <Pictures {ctx} subject={subject} name={subject.label} editing={picturesEditing} views={drawnViews}>
         {#snippet view(id)}
-          <BodyPicture {ctx} {scene} address={subject.address} label={subject.label} kind={subject.kind} show={id === "disc" || id === "x-ray" || id === "map" ? id : "globe"} />
+          <!-- The snippet can outlive the selection by a tick as the card closes: draw nothing then. -->
+          {#if subject}<BodyPicture {ctx} {scene} address={subject?.address ?? ""} label={subject?.label ?? ""} kind={subject?.kind ?? "planet"} show={id === "disc" || id === "x-ray" || id === "map" ? id : "globe"} />{/if}
         {/snippet}
       </Pictures>
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->

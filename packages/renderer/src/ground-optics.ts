@@ -175,7 +175,10 @@ function withRows(t: SurfaceTile, o: GroundOptics, clean?: number): SurfaceTile 
     const cover = COVERS[t.cover[i]!] ?? "none";
     const under = cover === "ice" && (t.snow?.[i] ?? 0) > 0 && t.snow![i]! < 255;
     if (cover !== "none" && !under) continue;
-    const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
+    // PQ10a: open airless ice carries the kernel's own top-layer colour (what has landed on it and what radiation
+    // made of it), so its hue is the kernel's, not the clean-ice row's.
+    const top = t.top_rgb && (t.top_rgb[i * 3 + 1] ?? 0) > 0 ? [0, 1, 2].map((k) => t.top_rgb![i * 3 + k]! / 1000) : null;
+    const row = top ?? groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
     const hue = row ?? bareColour(t, i).map((x) => dec(Math.round(x)));
     const a = (t.albedo[i] ?? NaN) / 1000;
     // Under lying snow or frost the kernel's albedo is the place's, ground and snow mixed: the ground takes its own.
