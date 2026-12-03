@@ -43,7 +43,7 @@ pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
         .iter()
         .map(|l| circ.prevailing_wind(*l))
         .collect();
-    let gust = cl
+    let gust: Vec<f64> = cl
         .lat_deg
         .iter()
         .enumerate()
@@ -63,7 +63,85 @@ pub fn ten_metre(cs: &ClimateSettings, cl: &Climate) -> (Vec<f64>, Vec<f64>) {
             cs.wind10.gust_share * st.eddy_wind_m_s * (1.0 - hadley) * dense * st.collisional
         })
         .collect();
-    (mean, gust)
+    let k = drag_scale(cs, cl, &mean, &gust);
+    (
+        mean.iter().map(|u| u * k).collect(),
+        gust.iter().map(|g| g * k).collect(),
+    )
+}
+
+/// W10 part 1: the factor that brings the world's 10 m wind to what its
+/// heat engine can keep up against the ground's drag.
+///
+/// The circulation gives the wind's pattern (the prevailing wind and the
+/// storms); its strength near the ground is set by an energy balance. The
+/// wind dissipates ρ C_D ⟨|V|³⟩ at the ground, C_D = (κ / ln(z / z0))²
+/// (Garratt 1992), averaged over the bands by area and over each band's
+/// wind distribution. The engine makes it from the heat the ground hands
+/// the air, `dissipation_share` of it (the share of the convective heat
+/// flux that ends as boundary-layer dissipation: Peixoto and Oort 1992, the
+/// heat-engine estimate of friction speeds of Lorenz et al. 1995). That
+/// heat is the sunlight reaching the ground (`ebm::surface_sun_fraction`)
+/// and the heat rising from inside (a rogue world's only engine), less what the ground radiates straight away: the share h / (h + 4σT³),
+/// with h = ρ c_p C_H V the bulk transfer at the wind itself, so the sum
+/// is iterated to its fixed point. Thick air gets little sunlight to its
+/// ground and is heavy to move, so its wind is slow (Venus, Titan about
+/// 1 m/s). The wind is held to the smaller of the two: where the engine
+/// could drive more than the circulation's own wind (thin air: Mars), the
+/// circulation's wind stands (factor 1); the factor never exceeds 1.
+pub fn drag_scale(cs: &ClimateSettings, cl: &Climate, mean: &[f64], gust: &[f64]) -> f64 {
+    let c = &cl.conditions;
+    let n = cl.lat_deg.len();
+    if !c.solid_surface || c.pressure_bar <= 0.0 || mean.len() != n || gust.len() != n {
+        return 1.0;
+    }
+    let w = &cs.wind10;
+    let ln_z = m::ln(cs.saltation.wind_height_m / w.roughness_m.max(1e-6));
+    if ln_z <= 0.0 {
+        return 1.0;
+    }
+    let c_d = (cs.saltation.karman / ln_z) * (cs.saltation.karman / ln_z);
+    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let sun = crate::ebm::surface_sun_fraction(cs, c);
+    // Area weights, density, the wind's ⟨|V|³⟩ and mean speed, the ground's
+    // sunlight and radiative slope, per band.
+    let bands: Vec<(f64, f64, f64, f64, f64, f64)> = (0..n)
+        .map(|j| {
+            let t = cl.t_k[j].max(1.0);
+            let area = m::cos(rad(cl.lat_deg[j]));
+            let rho = crate::saltation::air_density(cl, t);
+            let cube = expect(mean[j], gust[j], |v| v * v * v);
+            let speed = mean_speed(mean[j], gust[j]);
+            let ground = sun
+                * cl.annual
+                    .absorbed_w_m2
+                    .get(j)
+                    .copied()
+                    .unwrap_or(0.0)
+                    .max(0.0)
+                + c.internal_flux_w_m2.max(0.0);
+            let r = 4.0 * crate::exchange::SIGMA_SB * t * t * t;
+            (area, rho, cube, speed, ground, r)
+        })
+        .collect();
+    let area: f64 = bands.iter().map(|b| b.0).sum();
+    let drag: f64 = bands.iter().map(|b| b.0 * b.1 * c_d * b.2).sum::<f64>() / area.max(1e-12);
+    if drag <= 0.0 {
+        return 1.0;
+    }
+    let mut k = 1.0;
+    for _ in 0..w.drag_iterations {
+        let heat: f64 = bands
+            .iter()
+            .map(|(a, rho, _, speed, ground, r)| {
+                let h = rho * cp * c_d * k * speed;
+                a * ground * h / (h + r).max(1e-12)
+            })
+            .sum::<f64>()
+            / area.max(1e-12);
+        k = m::cbrt((w.dissipation_share * heat / drag).max(0.0)).min(1.0);
+    }
+    k
 }
 
 fn rad(d: f64) -> f64 {
@@ -91,4 +169,156 @@ pub fn expect(u: f64, sigma: f64, f: impl Fn(f64) -> f64) -> f64 {
 /// Mean wind speed at 10 m, m/s.
 pub fn mean_speed(u: f64, sigma: f64) -> f64 {
     expect(u, sigma, |w| w)
+}
+
+/// W10 part 2: thermal inertia of the top of the ground over a day,
+/// J m⁻² K⁻¹ s⁻½. A day's heat reaches a few centimetres, into loose
+/// grains whose conductivity is set by the gas in their pores: Presley and
+/// Christensen's (1997) fit for particulate materials,
+/// k = C P^0.6 d^(−0.11 log₁₀(P / K)) (P in torr, d in µm), held to the
+/// pressures they measured, with the ground's grain (`saltation::grain_for`)
+/// and a volumetric heat capacity; I = √(k ρc). Mars's 6 mbar over 250 µm
+/// sand gives about 250, as its thermal maps show. The seasonal skin, metres
+/// down into denser ground, keeps `heat_capacity.ground_inertia_si`.
+pub fn diurnal_inertia(cs: &ClimateSettings, c: &crate::conditions::Conditions, t_k: f64) -> f64 {
+    let r = &cs.wind10.regolith;
+    let grain = crate::saltation::grain_for(&cs.saltation, t_k);
+    let d_um = grain.diameter_m.max(1e-9) * 1.0e6;
+    let p_torr = (c.pressure_bar * 1.0e5 / TORR_PA).clamp(r.min_torr, r.max_torr);
+    let k = r.c_fit * m::pow(p_torr, 0.6) * m::pow(d_um, -0.11 * m::log10(p_torr / r.k_torr));
+    m::sqrt(k.max(0.0) * r.heat_j_m3_k)
+}
+
+const TORR_PA: f64 = sse_core::sheet::ATM / 760.0;
+
+/// What the sunlit ground does to the air over a day, per band (W10 parts
+/// 2 and 3, read by the thermals and the dust devils).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Daytime {
+    /// Amplitude of the ground's daily swing about the air, K.
+    pub swing_k: f64,
+    /// Peak sensible heat flux into the air, W/m².
+    pub flux_w_m2: f64,
+    /// Depth of the afternoon's mixed layer, m.
+    pub depth_m: f64,
+    /// Deardorff's convective velocity, m/s.
+    pub w_star_m_s: f64,
+}
+
+/// W10 part 3: per band, what the daytime convective boundary layer adds
+/// over dry ground to the spread of each 10 m wind component, m/s, as a
+/// day's mean (the thermals' spread times √`convective_day_share`).
+///
+/// See [`daytime_for`] for the day's heating; the thermals spread each
+/// horizontal component by (κ / 2)^⅓ w*, the free-convection limit of
+/// Panofsky et al. (1977).
+pub fn convective(cs: &ClimateSettings, cl: &Climate) -> Vec<f64> {
+    convective_for(cs, cl, &cl.t_k, &cl.annual.absorbed_w_m2)
+}
+
+/// [`convective`] for one season's band temperatures and absorbed sunlight
+/// (the thermals follow the Sun through the year).
+pub fn convective_for(
+    cs: &ClimateSettings,
+    cl: &Climate,
+    t_k: &[f64],
+    absorbed_w_m2: &[f64],
+) -> Vec<f64> {
+    let share = m::sqrt(cs.wind10.convective_day_share.clamp(0.0, 1.0));
+    let kappa = m::cbrt(cs.saltation.karman / 2.0);
+    daytime_for(cs, cl, t_k, absorbed_w_m2)
+        .iter()
+        .map(|d| share * kappa * d.w_star_m_s)
+        .collect()
+}
+
+/// The sunlit ground over a day, per band. The sunlight reaching the ground
+/// swings by π/2 of its daily mean (the first harmonic of a clipped cosine
+/// day), shared by a linear surface balance among conduction into the
+/// ground (I √ω, 45° out of phase, with the day's inertia
+/// [`diurnal_inertia`]), radiation (4σT³) and the bulk sensible flux
+/// ρ c_p C_H U, C_H = (κ / ln(z / z0))² (Garratt 1992), U the 10 m wind's
+/// mean speed stirred by the thermals themselves in a calm (Beljaars 1995)
+/// (the same balance as Han and Lora 2025 for Titan). The
+/// sensible flux's daily integral, H P / π, deepens a mixed layer into the
+/// troposphere's stability dθ/dz = N² T / g by encroachment,
+/// z_i = √(2 E / (ρ c_p dθ/dz)) (Tennekes 1973), no deeper than the thermal
+/// depth, and w* = (g / T · H / (ρ c_p) · z_i)^⅓ (Deardorff 1970).
+pub fn daytime_for(
+    cs: &ClimateSettings,
+    cl: &Climate,
+    t_k: &[f64],
+    absorbed_w_m2: &[f64],
+) -> Vec<Daytime> {
+    let c = &cl.conditions;
+    let n_b = cl.lat_deg.len();
+    if !c.solid_surface || c.pressure_bar <= 0.0 || cl.gust_m_s.len() != n_b {
+        return vec![Daytime::default(); n_b];
+    }
+    let w = &cs.wind10;
+    let kappa = cs.saltation.karman;
+    let g = c.gravity_m_s2.max(1e-9);
+    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let n2 = cl.circulation.strengths.brunt_s * cl.circulation.strengths.brunt_s;
+    let day_s = if c.star_locked {
+        f64::INFINITY
+    } else {
+        c.solar_day_hours() * 3600.0
+    };
+    let omega = if day_s.is_finite() && day_s > 0.0 {
+        2.0 * m::PI / day_s
+    } else {
+        0.0
+    };
+    let ln_z = m::ln(cs.saltation.wind_height_m / w.roughness_m.max(1e-6));
+    let c_h = if ln_z > 0.0 {
+        (kappa / ln_z) * (kappa / ln_z)
+    } else {
+        0.0
+    };
+    let sun = crate::ebm::surface_sun_fraction(cs, c);
+    let depth = c.scale_height_m() * cs.thermal_depth_scale_heights;
+    (0..n_b)
+        .map(|j| {
+            let t = t_k.get(j).copied().unwrap_or(cl.t_k[j]).max(1.0);
+            let rho = crate::saltation::air_density(cl, t);
+            if rho <= 0.0 || n2 <= 0.0 {
+                return Daytime::default();
+            }
+            let i_w = diurnal_inertia(cs, c, t) * m::sqrt(omega) / m::sqrt(2.0);
+            let rcp = rho * cp;
+            let absorbed = sun * absorbed_w_m2.get(j).copied().unwrap_or(0.0).max(0.0);
+            let swing = m::PI / 2.0 * absorbed;
+            let u = mean_speed(cl.wind10_m_s[j], cl.gust_m_s[j]);
+            let r = 4.0 * crate::exchange::SIGMA_SB * t * t * t;
+            let stab = n2 * t / g;
+            // Free convection: the thermals stir the ground's air even in a
+            // calm, U = √(U² + (β w*)²) (Beljaars 1995), to its fixed point.
+            let (mut z, mut flux, mut zi, mut w_star) = (0.0, 0.0, 0.0, 0.0);
+            for _ in 0..w.drag_iterations.max(1) {
+                let ue = m::sqrt(
+                    u * u + (w.free_convection_beta * w_star) * (w.free_convection_beta * w_star),
+                );
+                let h = rcp * c_h * ue;
+                z = m::sqrt((i_w + r + h) * (i_w + r + h) + i_w * i_w);
+                if z <= 0.0 {
+                    return Daytime::default();
+                }
+                flux = h * swing / z;
+                let energy = if day_s.is_finite() {
+                    flux * day_s / m::PI
+                } else {
+                    f64::INFINITY
+                };
+                zi = m::sqrt(2.0 * energy / (rcp * stab)).min(depth);
+                w_star = m::cbrt(g / t * flux / rcp * zi);
+            }
+            Daytime {
+                swing_k: swing / z,
+                flux_w_m2: flux,
+                depth_m: zi,
+                w_star_m_s: w_star,
+            }
+        })
+        .collect()
 }

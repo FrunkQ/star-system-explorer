@@ -125,7 +125,48 @@ pub struct Wind10Settings {
     /// Spread of each 10 m wind component as a share of the eddy wind,
     /// where eddies carry all the heat (in air as dense as Earth's).
     pub gust_share: f64,
+    /// W10: roughness length of open ground, m, for the drag and heat
+    /// transfer coefficients at 10 m.
+    pub roughness_m: f64,
+    /// W10: share of the heat the ground hands the air that ends as the
+    /// wind's dissipation at the ground.
+    pub dissipation_share: f64,
+    /// Fixed-point steps of the drag balance (quadrature, not physics).
+    pub drag_iterations: u32,
+    /// W10: share of the day the convective boundary layer stands over dry
+    /// ground (its thermals' gusts add to the spread for this share).
+    pub convective_day_share: f64,
+    /// W10: the thermals' own stirring of the ground's air, β in
+    /// U = √(U² + (β w*)²) (Beljaars 1995).
+    pub free_convection_beta: f64,
+    /// W10: the top of the ground over a day (Presley and Christensen 1997).
+    pub regolith: Regolith,
     pub source: String,
+}
+
+/// The low-pressure saltation regime and the air's viscosity.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ThinAir {
+    /// Θ D in the low-Galileo regime (Andreotti et al. 2021: 8.8).
+    pub theta_d: f64,
+    /// Galileo number below which it takes over (about 3), and how sharply.
+    pub galileo_cut: f64,
+    pub handover_power: f64,
+    /// Lennard-Jones σ (Å) and ε/k (K) per gas, and for any other gas.
+    pub gases: std::collections::BTreeMap<String, [f64; 2]>,
+    pub default_gas: [f64; 2],
+}
+
+/// Conductivity of loose grains under a gas: k = C P^0.6 d^(−0.11 log(P/K)).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Regolith {
+    pub c_fit: f64,
+    pub k_torr: f64,
+    /// The pressures the fit was measured over, torr.
+    pub min_torr: f64,
+    pub max_torr: f64,
+    /// Volumetric heat capacity of the loose ground, J m⁻³ K⁻¹.
+    pub heat_j_m3_k: f64,
 }
 
 /// Tides and wind waves read for a world's card and a landing site.
@@ -608,6 +649,8 @@ pub struct SaltationSettings {
     pub gust_share: f64,
     /// Independent winds a year (ten-minute means: 52,596).
     pub gusts_per_year: f64,
+    /// W10: the threshold in thin air (Andreotti et al. 2021).
+    pub thin: ThinAir,
     /// Width of the lofting step as a share of the main gas's frost point.
     pub lofting_width: f64,
     pub grains: Vec<Grain>,

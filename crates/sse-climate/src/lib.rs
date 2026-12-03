@@ -73,3 +73,5 @@ mod sunlight_tests;
 mod tests;
 #[cfg(test)]
 mod water_tests;
+#[cfg(test)]
+mod wind_tests;
