@@ -7,17 +7,27 @@
 
 use sse_climate::Conditions;
 use sse_light::column::{
-    condensate_optics, substance_named, AirShape, Deck, GasLight, Haze, Material, Optics, Painter,
-    CLOUD_G, HAZE_G,
+    at_retrieved_size, condensate_optics, haze_optics, substance_named, AirShape, Deck, GasLight,
+    Haze, Material, Optics, Painter, CLOUD_G, HAZE_G,
 };
 use sse_weather::contract::Cell;
 
 /// The chromophore's optical depth is given at 1 µm (Sromovsky et al.
-/// 2017); with no index row for it yet, its depth is carried to the visible
-/// by an Ångström exponent of 1.5, the stand-in the renderer used
-/// (fudge register: haze that absorbs, TA3a).
+/// 2017). With its index on the sheet (the `chromophore` mixture, Braude et
+/// al. 2020) its depth reaches the visible through the particles' own
+/// extinction; without one, by an Ångström exponent of 1.5, the stand-in
+/// the renderer used (fudge register: haze that absorbs, TA3a).
 const CHROMOPHORE_AT_NM: f64 = 1000.0;
 const CHROMOPHORE_ANGSTROM: f64 = 1.5;
+
+/// The wavelength a haze's optical depth is given at.
+fn haze_at_nm(kind: &str) -> f64 {
+    if kind == "chromophore" {
+        CHROMOPHORE_AT_NM
+    } else {
+        550.0
+    }
+}
 
 /// What the colours come with: one per cell, and plain words on what was
 /// stood in for.
@@ -167,13 +177,22 @@ pub(crate) fn colour_cells(
                 }
                 m
             }
-            Key::Haze(kind, colour, _) => {
-                let (at, ang) = if kind == "chromophore" {
-                    (CHROMOPHORE_AT_NM, CHROMOPHORE_ANGSTROM)
-                } else {
-                    (550.0, 0.0)
-                };
-                Material::new(&Optics::Colour(*colour), HAZE_G, at, ang, &wl)?
+            Key::Haze(kind, colour, radius_um) => {
+                let at = haze_at_nm(kind);
+                match haze_optics(sheet, kind, radius_um * 1e-6)? {
+                    Some(optics) => Material::new(&optics, HAZE_G, at, 0.0, &wl)?,
+                    None => {
+                        if kind == "chromophore" {
+                            note(said, "The red chromophore is drawn from its colour, its depth carried from 1 µm to the visible as the stand-in has it, until the sheet holds its optics".into());
+                        }
+                        let ang = if kind == "chromophore" {
+                            CHROMOPHORE_ANGSTROM
+                        } else {
+                            0.0
+                        };
+                        Material::new(&Optics::Colour(*colour), HAZE_G, at, ang, &wl)?
+                    }
+                }
             }
         };
         if stretched {
@@ -205,24 +224,24 @@ pub(crate) fn colour_cells(
         }
         let mut hazes = vec![];
         for a in cell.aerosols.iter().filter(|a| a.optical_depth > 0.0) {
-            let material = index_of(
-                Key::Haze(a.kind.clone(), a.colour, a.particle_radius_um),
-                &mut said,
-            )?;
+            // A haze whose index was retrieved together with a particle size
+            // is drawn at that size, its mass held.
+            let (radius_um, optical_depth) =
+                match haze_optics(sheet, &a.kind, a.particle_radius_um * 1e-6)? {
+                    Some(o) => match at_retrieved_size(o, a.optical_depth, haze_at_nm(&a.kind))? {
+                        (Optics::Index { radius_m, .. }, t) => (radius_m * 1e6, t),
+                        (_, t) => (a.particle_radius_um, t),
+                    },
+                    None => (a.particle_radius_um, a.optical_depth),
+                };
+            let material = index_of(Key::Haze(a.kind.clone(), a.colour, radius_um), &mut said)?;
             hazes.push(Haze {
                 material,
-                optical_depth: a.optical_depth,
+                optical_depth,
             });
         }
         cell_decks.push(decks);
         cell_hazes.push(hazes);
-    }
-    if materials
-        .iter()
-        .zip(&keys)
-        .any(|(_, k)| matches!(k, Key::Haze(kind, _, _) if kind == "chromophore"))
-    {
-        note(&mut said, "The red chromophore is drawn from its colour, its depth carried from 1 µm to the visible as the stand-in has it, until the sheet holds its optics".into());
     }
     let mut painter = Painter::new(eye, &light, shape, gas, materials)?;
     let mut seen = Vec::with_capacity(cells.len());

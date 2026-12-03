@@ -1182,6 +1182,11 @@ fn bodies_from_facts(
             star_e: e_star,
             shade: shade_of(a, &host, host == star, facts),
             bond_albedo: measured_albedo,
+            // GH1: a giant's measured own heat; else its cooling's.
+            own_heat_w_m2: r
+                .get("interior.internal_heat_flux")
+                .and_then(as_f64)
+                .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
             deep_envelope: mass_earth > 10.0 && density < 2500.0,
             pressure_bar: pressure_pa / 1e5,
@@ -1278,6 +1283,15 @@ fn bodies_from_facts(
         // the core a rocky world of its mass would).
         if measured_core.is_none() && makeup_shares(r).is_none() {
             body.core_mass_fraction *= 1.0 - sse_surface::ice_ground::water_share(&body);
+        }
+        // GH1: an estimated temperature (no measured one) warmed by a
+        // giant's own heat, as its star warms it.
+        if measured.is_none() {
+            let t =
+                sse_surface::giant_field::warmed_k(&body, albedo, body.age_gyr, t_eq) + greenhouse;
+            if let sse_surface::Climate::Fixed { t_surface_k, .. } = &mut body.climate {
+                *t_surface_k = t;
+            }
         }
         if host != star {
             moons.push((out.len(), host.clone()));
@@ -1858,6 +1872,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("colour", 4, false),
     ("maturity", 1, false),
     ("snow", 1, false),
+    ("dust", 1, false),
 ];
 
 /// KR5: a tile with its channels as packed numbers (see the `packed` field
@@ -1869,7 +1884,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         base64(&xs.iter().flat_map(|&x| f(x)).collect::<Vec<u8>>())
     }
     let t = &mut tile;
-    let chans: [(&str, String, bool); 13] = [
+    let chans: [(&str, String, bool); 14] = [
         ("elevation_dm", le(&t.elevation_dm, i32::to_le_bytes), false),
         ("material", base64(&t.material), false),
         ("cover", base64(&t.cover), false),
@@ -1891,6 +1906,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ),
         ("maturity", base64(&t.maturity), t.maturity.is_empty()),
         ("snow", base64(&t.snow), t.snow.is_empty()),
+        ("dust", base64(&t.dust), t.dust.is_empty()),
     ];
     let mut packed = serde_json::Map::new();
     for (k, v, empty) in chans {
@@ -1906,6 +1922,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         &mut t.structure,
         &mut t.maturity,
         &mut t.snow,
+        &mut t.dust,
     ] {
         *v = vec![];
     }

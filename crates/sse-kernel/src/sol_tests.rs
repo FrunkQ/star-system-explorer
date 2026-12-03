@@ -1910,6 +1910,41 @@ fn fresh_ice_keeps_icy_ground_bright() {
     assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
 }
 
+/// GH1: the giants' weather reads their measured own heat (Voyager energy
+/// balances), not nothing: Jupiter 5.444 W/m², Neptune 0.434, Uranus barely
+/// any; Earth has none. The measured 1 bar temperatures stand as measured.
+#[test]
+fn giants_weather_reads_their_measured_own_heat() {
+    let mut k = open_sol(&[]);
+    let heat = |k: &mut crate::Kernel, name: &str| {
+        let w = world(k, name);
+        let c = send(
+            k,
+            serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":w["address"]}),
+        );
+        (
+            c["data"]["core"]["conditions"]["internal_flux_w_m2"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{name}: {c:.400}")),
+            c["data"]["core"]["conditions"]["t_surface_k"]
+                .as_f64()
+                .unwrap(),
+        )
+    };
+    let (jq, jt) = heat(&mut k, "Jupiter");
+    assert!((jq - 5.444).abs() < 1e-9, "Jupiter {jq}");
+    assert_eq!(jt, 165.0);
+    let (nq, nt) = heat(&mut k, "Neptune");
+    assert!((nq - 0.4338).abs() < 1e-9, "Neptune {nq}");
+    assert_eq!(nt, 72.0);
+    let (uq, _) = heat(&mut k, "Uranus");
+    assert!(uq > 0.0 && uq < 0.1, "Uranus {uq}");
+    let (sq, _) = heat(&mut k, "Saturn");
+    assert!((sq - 2.01).abs() < 1e-9, "Saturn {sq}");
+    let (eq, _) = heat(&mut k, "Earth");
+    assert_eq!(eq, 0.0);
+}
+
 /// PQ15: snow, sea ice and frost follow the date. In the quarter of the
 /// year when Earth's northern sea ice reaches furthest, no land beside
 /// frozen sea is bare (the thin dark loops of the PQ2b shots were bare low
@@ -2113,6 +2148,81 @@ fn frost_edge_mixes_ground_and_frost() {
         (over - under).abs() < 0.05,
         "albedo jumps at half cover: {under:.3} to {over:.3}"
     );
+}
+
+/// PQ19: Mars's dust mantle follows its winds. Dust settles everywhere and
+/// the wind strips it where sand moves (block `sse.surface.dust_mantle`),
+/// so some of Mars's bare ground is swept rock, darker than the mantled
+/// ground and without the air's rust; the Moon, with no air, has no mantle.
+/// With the mantle forced to 1 everywhere (the old even stain) both the
+/// dark share and the darkness go red.
+#[test]
+fn mars_dust_mantle_leaves_swept_rock_dark() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let mut look = |name: &str| -> (f64, f64, f64, f64, bool) {
+        let (a, _) = facts.iter().find(|(_, f)| f["name"] == name).unwrap();
+        let mut tiles = vec![];
+        for face in 0..6 {
+            tiles.push(serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}));
+        }
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        // Area-weighted bare ground, the part under less than half a
+        // mantle, and the mean albedo of each.
+        let (mut bare, mut dark, mut a_dark, mut a_dust) = (0.0, 0.0, 0.0, 0.0);
+        let mut any = false;
+        for tile in t["tiles"].as_array().unwrap() {
+            let face = tile["key"]["face"].as_u64().unwrap() as u8;
+            let s = tile["samples"].as_u64().unwrap();
+            any |= tile.get("dust").is_some();
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    if tile["cover"][idx].as_u64().unwrap() != 0 {
+                        continue;
+                    }
+                    let u = -1.0 + 2.0 * (i as f64 + 0.5) / s as f64;
+                    let v = -1.0 + 2.0 * (j as f64 + 0.5) / s as f64;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let w = m::cos(m::asin(d[2]));
+                    let dust = tile["dust"]
+                        .get(idx)
+                        .and_then(|x| x.as_u64())
+                        .unwrap_or(255) as f64
+                        / 255.0;
+                    let al = tile["albedo"][idx].as_u64().unwrap() as f64 / 1000.0;
+                    bare += w;
+                    if dust < 0.5 {
+                        dark += w;
+                        a_dark += w * al;
+                    } else {
+                        a_dust += w * al;
+                    }
+                }
+            }
+        }
+        (bare, dark, a_dark, a_dust, any)
+    };
+    let (bare, dark, a_dark, a_dust, _) = look("Mars");
+    let share = dark / bare;
+    let (ad, am) = (a_dark / dark.max(1e-9), a_dust / (bare - dark).max(1e-9));
+    eprintln!("Mars: swept share of bare ground {share:.3}; albedo swept {ad:.3}, mantled {am:.3}");
+    // Measured: about a third of Mars is dark (the target in the PQ19 row);
+    // the band winds give less (package log). Absolute floors.
+    assert!(share > 0.05 && share < 0.6, "Mars's swept share {share}");
+    assert!(
+        ad < am - 0.03,
+        "swept rock {ad} is not darker than dust {am}"
+    );
+    let (_, _, _, _, moon_dust) = look("Moon");
+    assert!(!moon_dust, "the airless Moon has a dust mantle");
 }
 
 /// P2: each giant's colour seen from above, worked out layer by layer from
