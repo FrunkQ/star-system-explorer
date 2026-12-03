@@ -1,0 +1,1 @@
+{"key": "lenton2017", "citation": "Lenton 2017", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-atoms/src/oxygen.rs"], "claims": ["/// and Lenton 2017: weathering is the supply of reduced matter times how"], "tier": 3}
