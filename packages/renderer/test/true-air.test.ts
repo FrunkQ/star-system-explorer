@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { albedoOfColour, CHANNEL_NM, CLOUD_ROW_NAMES, deepAirOf, deepReflectance, flowFace, forgetCloudRows, nameKey, readCloudRows, sheetColours, trueGiant, withAir, type SheetSubstance } from "../src/true-air.ts";
 import { readFileSync } from "node:fs";
 import type { TrueTexture } from "../src/true-look.ts";
+import { coverThreshold } from "../src/cloud-cover.ts";
 import type { WeatherCell, WeatherTile } from "../src/weather.ts";
 
 const layer = (condensate: string, cover: number, tau: number) => ({ cloud_cover: cover, cloud_type: "deck", condensate, optical_depth: tau, wind_m_s: [0, 0] as [number, number], turbulence: 0 });
@@ -236,14 +237,31 @@ test("a world's clouds come alone beside its ground, and laid together they make
   assert.equal(clear.ground, ground, "the ground is the ground's own picture, faces and all");
   assert.equal(clear.clouds!.data[3], 0, "clear air: the clouds cover nothing");
   const cloudy = withAir(ground, tiles(() => [layer("water", 0.95, 40)]), sheetColours(SHEET));
-  const a = cloudy.clouds!.data[3]! / 255;
-  assert.ok(a > 0.6, `thick cloud covers most: ${a}`);
-  // Premultiplied: the clouds' own light plus what of the ground shows through is close to the face (the adding
-  // method lets a little more of the ground's light back out between the layers).
+  // PQ-CL1: the decks go to the GPU as cover (cloud over 95% of each cell, clear sky over the rest), not as a veil;
+  // the clouds layer itself holds the haze alone, here none.
+  assert.equal(cloudy.clouds!.data[3], 0, "no haze: the layer lets everything through");
+  const decks = cloudy.clouds!.decks!;
+  assert.ok(decks && decks.layers.length === 1 && decks.width === 16 && decks.height === 8, "one deck, in the face's layout");
+  const px = decks.layers[0]!;
+  // In cloud: the slab's own reflectance at the cloud's optical depth, (1 - g) τ / (2 + (1 - g) τ) = 6 / 8, white.
+  for (let ch = 0; ch < 3; ch++) assert.ok(Math.abs(px[ch]! / 255 - 0.75) < 0.01, `in-cloud reflectance ${px[ch]! / 255}`);
+  assert.equal(px[3], Math.round(255 * coverThreshold(0.95)), "the threshold that leaves 95% of the ground under cloud");
+  // The face drawn without a GPU keeps the mean of the two, cloud over 95% of the ground.
   const lin = (v: number) => ((v / 255) <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4));
-  const over = lin(cloudy.clouds!.data[0]!) + (1 - a) * lin(100);
   const face = lin(cloudy.tex.data[0]!);
-  assert.ok(Math.abs(over - face) < 0.05, `over ${over} face ${face}`);
+  assert.ok(face > 0.6, `the face without a GPU is mostly cloud: ${face}`);
+});
+
+test("PQ-CL2: each deck carries its rows' mean eastward wind, the jets the GPU rolls it by", () => {
+  const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(100), mean: [100, 100, 100] as [number, number, number] };
+  // Easterlies in the tropics, westerlies at mid latitudes, as the kernel's cells give them.
+  const wind = (lat: number) => (Math.abs(lat) < 30 ? -8 : 15);
+  const t = tiles((lat) => [{ ...layer("water", 0.5, 10), wind_m_s: [wind(lat), 0] as [number, number] }]);
+  const d = withAir(ground, t, sheetColours(SHEET)).clouds!.decks!;
+  assert.equal(d.zonal.length, 8 * 4, "one RGBA row per picture row");
+  // Row 0 at the south: rows 3 and 4 straddle the equator, rows 1 and 6 lie near ±45°.
+  for (const j of [3, 4]) assert.ok(Math.abs(d.zonal[j * 4]! + 8) < 0.5, `tropical row ${j}: ${d.zonal[j * 4]}`);
+  for (const j of [1, 6]) assert.ok(Math.abs(d.zonal[j * 4]! - 15) < 0.5, `mid-latitude row ${j}: ${d.zonal[j * 4]}`);
 });
 
 test("a giant's surface tiles are its cloud deck's relief, so True draws its decks over its deep air, not a grey ground", async () => {
