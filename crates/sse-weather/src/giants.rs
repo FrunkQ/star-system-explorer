@@ -239,7 +239,15 @@ pub struct MainLayer {
     /// The particles' effective radius, µm, and density, kg/m³.
     pub particle_um: f64,
     pub particle_kg_m3: f64,
+    /// Its depth over a belt as a share of a zone's (zones thicker, Braude et al. 2020 section 5.2), from the
+    /// retrievals that give both, not the table decks' ratio; absent: the same everywhere.
+    #[serde(default = "whole")]
+    pub belt_share: f64,
     pub source: String,
+}
+
+fn whole() -> f64 {
+    1.0
 }
 
 /// Clouds from the air's own mix (P1): every substance on the data sheet that can condense, tested on the giant's
@@ -2176,11 +2184,13 @@ pub fn giant_cell(
         .map(|(k, d)| {
             if d.observed {
                 // The main cloud is global (Braude et al. 2020: "thick, global", its base the same in zones and
-                // belts); zones hold more of it than belts, so its depth takes the band share and its cover is whole.
+                // belts); zones hold more of it than belts by the observed layer's own belt share (the retrievals'
+                // zone and belt depths, not the table decks' ratio), and its cover is whole.
+                let share = cl.main_layer.as_ref().map_or(1.0, |ml| ml.belt_share);
                 deck(
                     1.0,
                     &d.condensate,
-                    d.optical_depth * band_tau,
+                    d.optical_depth * (share + (1.0 - share) * w),
                     d.particle_um,
                 )
             } else if d.from_mix {
