@@ -797,6 +797,12 @@
         "src": "nssdca-jupiter",
         "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
        },
+       "interior.internal_heat_flux": {
+        "v": 5.444,
+        "unit": "W/m2",
+        "src": "hanel1981",
+        "note": "averaged over the sphere; Voyager IRIS: 5.444 +/- 0.425 W/m2 with Bond albedo 0.343"
+       },
        "interior.tidal_k2_over_q": {
         "v": 1.102e-05,
         "unit": "1",
@@ -905,6 +911,12 @@
         "src": "nssdca-saturn",
         "note": "by volume, at the 1 bar level; HD (110 ppm) and ethane (7 ppm) left out"
        },
+       "interior.internal_heat_flux": {
+        "v": 2.01,
+        "unit": "W/m2",
+        "src": "hanel1983",
+        "note": "averaged over the sphere; Voyager IRIS: 2.01 +/- 0.14 W/m2 with Bond albedo 0.342"
+       },
        "interior.tidal_k2_over_q": {
         "v": 0.000159,
         "unit": "1",
@@ -1001,6 +1013,12 @@
         "src": "nssdca-uranus",
         "note": "by volume, at the 1 bar level; HD (148 ppm) left out"
        },
+       "interior.internal_heat_flux": {
+        "v": 0.0412,
+        "unit": "W/m2",
+        "src": "pearl1990",
+        "note": "averaged over the sphere; from Voyager IRIS T_eff 59.1 +/- 0.3 K and T_eq 58.2 +/- 1.0 K (Bond albedo 0.300); barely above zero"
+       },
        "orbit.motion": {
         "v": "vsop87a.ura",
         "unit": "model",
@@ -1089,6 +1107,12 @@
         "unit": "1",
         "src": "nssdca-neptune",
         "note": "by volume, at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"
+       },
+       "interior.internal_heat_flux": {
+        "v": 0.4338,
+        "unit": "W/m2",
+        "src": "pearl-conrath1991",
+        "note": "averaged over the sphere; from Voyager IRIS T_eff 59.3 +/- 0.8 K and T_eq 46.6 +/- 1.1 K (Bond albedo 0.290)"
        },
        "orbit.motion": {
         "v": "vsop87a.nep",
@@ -2800,6 +2824,18 @@
       "doi": "10.1038/nature04314"
      },
      {
+      "id": "hanel1981",
+      "text": "Hanel, R. et al. 1981, JGR 86, 8705: Albedo, internal heat, and energy balance of Jupiter: preliminary results of the Voyager infrared investigation (internal heat 5.444 +/- 0.425 W/m2, Bond albedo 0.343 +/- 0.032)",
+      "status": "verified",
+      "doi": "10.1029/JA086iA10p08705"
+     },
+     {
+      "id": "hanel1983",
+      "text": "Hanel, R. et al. 1983, Icarus 53, 262: Albedo, internal heat flux, and energy balance of Saturn (2.01 +/- 0.14 W/m2, Bond albedo 0.342 +/- 0.030)",
+      "status": "verified",
+      "doi": "10.1016/0019-1035(83)90147-1"
+     },
+     {
       "id": "hauck2013",
       "text": "Hauck, S. A. et al. 2013, JGR Planets 118, 1204: the curious case of Mercury's internal structure (core radius 2020 +/- 30 km)",
       "status": "unverified",
@@ -3032,6 +3068,18 @@
       "text": "Park, R. S. et al. 2016, Nature 537, 515: a partially differentiated interior for (1) Ceres deduced from its gravity field and shape (mass 938.416e18 kg)",
       "status": "verified",
       "doi": "10.1038/nature18955"
+     },
+     {
+      "id": "pearl-conrath1991",
+      "text": "Pearl, J. C. and Conrath, B. J. 1991, JGR 96, 18921: The albedo, effective temperature, and energy balance of Neptune, as determined from Voyager data (T_eff 59.3 +/- 0.8 K, T_eq 46.6 +/- 1.1 K, Bond albedo 0.290 +/- 0.067)",
+      "status": "verified",
+      "doi": "10.1029/91JA01087"
+     },
+     {
+      "id": "pearl1990",
+      "text": "Pearl, J. C. et al. 1990, Icarus 84, 12: The albedo, effective temperature, and energy balance of Uranus, as determined from Voyager IRIS data (T_eff 59.1 +/- 0.3 K, T_eq 58.2 +/- 1.0 K, Bond albedo 0.300 +/- 0.049)",
+      "status": "verified",
+      "doi": "10.1016/0019-1035(90)90155-3"
      },
      {
       "id": "russell2016",

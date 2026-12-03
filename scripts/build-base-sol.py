@@ -393,6 +393,33 @@ GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
                 "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
 
+# Giant planets' own heat (GH1, 1 Dec 2026): the heat welling up from inside, W/m2 averaged over the sphere, from
+# the same Voyager energy balances as the Bond albedos these rows carry, so starlight absorbed plus own heat gives
+# the measured effective temperature. Read from the papers' abstracts on 1 Dec 2026 (Consensus). Jupiter and Saturn
+# state the flux; Uranus and Neptune state T_eff and T_eq, and the flux is sigma (T_eff^4 - T_eq^4). Cassini's later
+# budgets are larger (Jupiter 7.485 +/- 0.160 with Bond albedo 0.503, Li et al. 2018; Saturn 2.84 +/- 0.20 with
+# 0.41, Wang et al. 2024; Uranus 0.078 +/- 0.018, Wang et al. 2025): moving to them means moving each albedo with
+# its heat, a later package.
+SIGMA_SB = 5.670374419e-8
+GIANT_HEAT = {
+    "jupiter": (5.444, "hanel1981", "Voyager IRIS: 5.444 +/- 0.425 W/m2 with Bond albedo 0.343"),
+    "saturn": (2.01, "hanel1983", "Voyager IRIS: 2.01 +/- 0.14 W/m2 with Bond albedo 0.342"),
+    "uranus": (round(SIGMA_SB * (59.1 ** 4 - 58.2 ** 4), 4), "pearl1990",
+               "from Voyager IRIS T_eff 59.1 +/- 0.3 K and T_eq 58.2 +/- 1.0 K (Bond albedo 0.300); barely above zero"),
+    "neptune": (round(SIGMA_SB * (59.3 ** 4 - 46.6 ** 4), 4), "pearl-conrath1991",
+                "from Voyager IRIS T_eff 59.3 +/- 0.8 K and T_eq 46.6 +/- 1.1 K (Bond albedo 0.290)"),
+}
+GIANT_HEAT_SOURCES = [
+    {"id": "hanel1981", "text": "Hanel, R. et al. 1981, JGR 86, 8705: Albedo, internal heat, and energy balance of Jupiter: preliminary results of the Voyager infrared investigation (internal heat 5.444 +/- 0.425 W/m2, Bond albedo 0.343 +/- 0.032)",
+     "status": "verified", "doi": "10.1029/JA086iA10p08705"},
+    {"id": "hanel1983", "text": "Hanel, R. et al. 1983, Icarus 53, 262: Albedo, internal heat flux, and energy balance of Saturn (2.01 +/- 0.14 W/m2, Bond albedo 0.342 +/- 0.030)",
+     "status": "verified", "doi": "10.1016/0019-1035(83)90147-1"},
+    {"id": "pearl1990", "text": "Pearl, J. C. et al. 1990, Icarus 84, 12: The albedo, effective temperature, and energy balance of Uranus, as determined from Voyager IRIS data (T_eff 59.1 +/- 0.3 K, T_eq 58.2 +/- 1.0 K, Bond albedo 0.300 +/- 0.049)",
+     "status": "verified", "doi": "10.1016/0019-1035(90)90155-3"},
+    {"id": "pearl-conrath1991", "text": "Pearl, J. C. and Conrath, B. J. 1991, JGR 96, 18921: The albedo, effective temperature, and energy balance of Neptune, as determined from Voyager data (T_eff 59.3 +/- 0.8 K, T_eq 46.6 +/- 1.1 K, Bond albedo 0.290 +/- 0.067)",
+     "status": "verified", "doi": "10.1029/91JA01087"},
+]
+
 # Measured motion (RW17, real-catalogues design 6A.2): the published series each body follows inside its span, as
 # tables in packs/base-sol/motion (scripts/build-sol-motion.py). Earth's table gives the Earth-Moon barycentre, which
 # is how the kernel places Earth's group. The Sun carries the anchor the tables read universe time by.
@@ -453,6 +480,9 @@ def tide_facts(pid):
 
 
 def interior_facts(pid):
+    if pid in GIANT_HEAT:
+        q, src, note = GIANT_HEAT[pid]
+        return {"interior.internal_heat_flux": val(q, "W/m2", src, note="averaged over the sphere; " + note)}
     if pid not in INTERIOR:
         return {}
     core, moi = INTERIOR[pid]
@@ -494,7 +524,7 @@ def build():
         b["values"].update(spin_facts(b["id"]))
     spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
                     for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
-    sources = sorted(SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
+    sources = sorted(SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
