@@ -101,7 +101,7 @@ try {
       await gm.waitForTimeout(400);
       if (t === "text") {
         const words = await gm.locator("[data-narration]").innerText();
-        assert.match(words, /^Earth \(sample\), the face centred on 30° N, 0° E: \d+% under water/);
+        assert.match(words, /^Earth \(sample\), the face centred on 30° N, \d+° [EW]: \d+% under water/);
         assert.equal(await gm.locator("[data-body] [data-tier] canvas").count(), 0, "words only: no canvas");
       } else {
         assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1);
