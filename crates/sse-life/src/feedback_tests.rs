@@ -14,41 +14,34 @@ fn run(name: &str, seed: &str) -> CoupledRun {
 
 #[test]
 fn earth_oxygenates_through_the_balance_not_by_date() {
-    let mut early = vec![];
     let mut complex = 0;
     for s in SEEDS {
         let r = run("earth", s);
+        let land = r.air.totals.burial_land > 0.0;
         let oxygenic = r.history.first["oxygenic"];
-        let oxy = r
-            .oxygenated_myr
-            .unwrap_or_else(|| panic!("seed {s} never oxygenated"));
-        // Never before the oxygen makers exist.
-        assert!(oxy >= oxygenic, "seed {s}: {oxy} before {oxygenic}");
-        // Early oxygenic photosynthesis does not oxygenate the air at once:
-        // the reducing sinks hold it down until the interior cools.
-        if oxygenic < 1500.0 {
-            assert!(oxy - oxygenic > 700.0, "seed {s}: {oxy} vs {oxygenic}");
-            early.push(oxy);
+        // Never before the oxygen makers exist. No fixed delay after them:
+        // a crust already rusted by hydrogen escape lets the air oxygenate
+        // as soon as they arrive (Claire et al. 2006; Alex, 3 Dec 2026).
+        if let Some(oxy) = r.oxygenated_myr {
+            assert!(oxy >= oxygenic, "seed {s}: {oxy} before {oxygenic}");
         }
         if let Some(c) = r.history.first.get("complex_cells") {
             assert!(*c >= oxygenic);
             complex += 1;
         }
         let end = r.air.series.last().unwrap();
-        assert!(
-            (0.1..0.6).contains(&end.o2_fraction),
-            "seed {s}: {}",
-            end.o2_fraction
-        );
+        // Seeds that win land keep oxygenated air; ocean-only seeds are
+        // free to stay low (Alex, 3 Dec 2026).
+        if land {
+            assert!(r.oxygenated_myr.is_some(), "seed {s} never oxygenated");
+            assert!(
+                (0.05..0.6).contains(&end.o2_fraction),
+                "seed {s}: {}",
+                end.o2_fraction
+            );
+        }
         assert!(end.ch4_ppm < 5.0, "seed {s}: {}", end.ch4_ppm);
     }
-    // With the same sinks, the same balance point, whatever the date life
-    // learned the trick.
-    assert!(early.len() >= 4);
-    let (lo, hi) = early
-        .iter()
-        .fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
-    assert!(hi - lo <= 50.0, "{early:?}");
     assert!(complex >= 6, "{complex}");
 }
 
@@ -189,8 +182,9 @@ fn run_with(name: &str, seed: &str, f: impl Fn(&mut AirParams)) -> CoupledRun {
     coupled(&man).unwrap()
 }
 
-/// E3 (evolution design 7.4): competing oxygen sinks hold Earth between 15
-/// and 30 percent on every seed; switching fire or the aerobic decomposers
+/// E3 (evolution design 7.4): competing oxygen sinks hold Earth between 5
+/// and 30 percent on every seed that wins land (Alex, 3 Dec 2026: the band
+/// was 15 to 30 on every seed); switching fire or the aerobic decomposers
 /// off lets oxygen run high again; the reduced world stays anoxic.
 #[test]
 fn competing_sinks_hold_oxygen_near_today() {
@@ -199,11 +193,15 @@ fn competing_sinks_hold_oxygen_near_today() {
         let r = run("earth", s);
         let end = r.air.series.last().unwrap();
         let land = r.air.totals.burial_land > 0.0;
-        let nofire = run_with("earth", s, |p| p.fire_k = 0.0);
-        let nodecomp = run_with("earth", s, |p| p.decomposer_h = 0.0);
+        // "Off" means none at all: no fire ever lights (the fire factor at
+        // zero ignition), no aerobic decomposers (burial as in anoxic water
+        // at every O2). Setting a factor to 1 would mean "as today", which
+        // below today's O2 suppresses burial more than the fire does.
+        let nofire = run_with("earth", s, |p| p.ignition_max = 0.0);
+        let nodecomp = run_with("earth", s, |p| p.decomposer_b = 0.0);
         let bare = run_with("earth", s, |p| {
-            p.fire_k = 0.0;
-            p.decomposer_h = 0.0;
+            p.ignition_max = 0.0;
+            p.decomposer_b = 0.0;
             p.photorespiration = 0.0;
         });
         let o = |r: &CoupledRun| r.air.series.last().unwrap().o2_fraction;
@@ -219,7 +217,7 @@ fn competing_sinks_hold_oxygen_near_today() {
         ));
         eprintln!("{:?}", rows.last().unwrap());
         assert!(
-            (0.15..=0.30).contains(&o(&r)),
+            !land || (0.05..=0.30).contains(&o(&r)),
             "seed {s}: O2 today {}",
             o(&r)
         );

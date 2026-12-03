@@ -17,22 +17,38 @@
 use crate::budget::BudgetParams;
 use crate::history::{self, Boundary, HistoryParams, LifeHistory, StepFluxes, WorldTimeline};
 use serde::{Deserialize, Serialize};
-use sse_atoms::oxygen as ox;
 use sse_core::Seed;
 use std::collections::BTreeMap;
 
 const YR_PER_MYR: f64 = 1.0e6;
 const G_PER_MOL_C: f64 = sse_core::sheet::atomic_weight::C;
 
-/// The physics blocks the air box runs (`sse_atoms::oxygen`, Equations in
-/// `packs/base-physics/formulas/redox.json` and `atmosphere.json`).
+/// Seconds in a Julian year, from the sheet in force: the blocks work in SI.
+fn yr_s() -> f64 {
+    sse_physics::constant_or_base("yr_julian").expect("sheet row yr_julian")
+}
+
+/// Runs a block in force with the air box's own settings as its leading
+/// params (the life pack's numbers, in the block's SI units) and the
+/// block's settings in force for the rest, so an edit to the block reaches
+/// the air box (block copies ledger, ruling of 29 Nov 2026).
+fn block(id: &str, inputs: &[f64], params: &[f64]) -> Vec<f64> {
+    let b = sse_physics::block(id).unwrap_or_else(|| panic!("block {id} is not in force"));
+    let mut all = params.to_vec();
+    all.extend(b.decl().params.iter().skip(params.len()).map(|q| q.default));
+    b.eval(inputs, &all)
+        .unwrap_or_else(|e| panic!("block {id}: {e:?}"))
+}
+
+/// The physics blocks the air box runs, in force (Equations in
+/// `packs/base-physics/formulas/redox.json` and `atmosphere.json`; the
+/// Rust mirrors in `sse_atoms::oxygen` are held to them by a test).
 pub const AIR_BLOCKS: &[&str] = &[
     "sse.redox.organic_burial",
     "sse.redox.burial_efficiency",
     "sse.redox.fire_factor",
     "sse.redox.photorespiration",
     "sse.atmosphere.diffusion_limited_escape",
-    "sse.redox.oxidative_weathering",
     "sse.redox.oxygen_after_weathering",
     "sse.redox.reservoir_step",
     "sse.redox.pyrite_burial",
@@ -211,30 +227,33 @@ impl CrustParams {
 
     /// The deep crust's ΔfO2 (log units against QFM) at ferrous share `x`.
     pub fn fo2(&self, x: f64) -> f64 {
-        ox::crust_fo2(
-            x,
-            self.ratio_start,
-            self.ratio_now,
-            self.log_fo2_start,
-            self.log_fo2_now,
-            self.fit_low,
-            self.fit_high,
-        )
+        block(
+            "sse.redox.crust_fo2",
+            &[x],
+            &[
+                self.ratio_start,
+                self.ratio_now,
+                self.log_fo2_start,
+                self.log_fo2_now,
+                self.fit_low,
+                self.fit_high,
+            ],
+        )[0]
     }
 
     /// Metamorphic reductants, mol O2-equivalent a year, at heat `q` and
     /// lower-crust ferrous share `x`.
     pub fn metamorphic(&self, q: f64, x: f64) -> f64 {
         let d = self.fo2(x);
-        let h = (
-            ox::joined_exponentials(d, &self.h2_saturated),
-            ox::joined_exponentials(d, &self.h2_low_graphite),
-        );
-        let c = (
-            ox::joined_exponentials(d, &self.ch4_saturated),
-            ox::joined_exponentials(d, &self.ch4_low_graphite),
-        );
-        ox::metamorphic_reductants(q, h, c, self.metamorphic_km, self.carbon_fluid_mol_yr)
+        let fit = |f: &[f64; 10]| block("sse.redox.metamorphic_gas_ratio", &[d], f)[0];
+        let (hc, hn) = (fit(&self.h2_saturated), fit(&self.h2_low_graphite));
+        let (cc, cn) = (fit(&self.ch4_saturated), fit(&self.ch4_low_graphite));
+        let yr = yr_s();
+        block(
+            "sse.redox.metamorphic_reductants",
+            &[q, hc, hn, cc, cn],
+            &[self.metamorphic_km, self.carbon_fluid_mol_yr / yr],
+        )[0] * yr
     }
 }
 
@@ -503,17 +522,24 @@ impl AirBox {
     pub fn burial_factors(&self, f: f64) -> (f64, f64, f64) {
         let p = &self.p;
         let rel = self.o2_rel(f);
-        let fire = ox::fire_factor(
-            f,
-            p.ignition_slope,
-            p.ignition_offset,
-            p.ignition_max,
-            p.fire_k,
-        );
-        let photo = ox::photorespiration(rel, p.photorespiration);
+        let fire = block(
+            "sse.redox.fire_factor",
+            &[f],
+            &[
+                p.ignition_slope,
+                p.ignition_offset,
+                p.ignition_max,
+                p.fire_k,
+            ],
+        )[0];
+        let photo = block("sse.redox.photorespiration", &[rel], &[p.photorespiration])[0];
         // Burial efficiency falls as the water holds more oxygen, at every
         // level: an anoxic sea buries about twice today's share (L2-feed).
-        let decomp = ox::burial_efficiency(rel, p.decomposer_a, p.decomposer_b, p.decomposer_h);
+        let decomp = block(
+            "sse.redox.burial_efficiency",
+            &[rel],
+            &[p.decomposer_a, p.decomposer_b, p.decomposer_h],
+        )[0];
         (fire * photo * decomp, decomp, fire)
     }
 
@@ -554,7 +580,13 @@ impl AirBox {
         let (_, fl) = cp.iron_mol(self.p.area_rel);
         let x = if fl > 0.0 { c.lower_mol / fl } else { 0.0 };
         let fm = cp.metamorphic(q, x);
-        (ox::volcanic_reductants(q, cp.volcanic_mol_yr) + fm, fm)
+        let yr = yr_s();
+        let fv = block(
+            "sse.redox.volcanic_reductants",
+            &[q],
+            &[cp.volcanic_mol_yr / yr],
+        )[0] * yr;
+        (fv + fm, fm)
     }
 
     /// The old organic carbon uplift brings up to weather, against today's
@@ -564,11 +596,15 @@ impl AirBox {
             return 1.0;
         };
         let (fu, _) = cp.iron_mol(self.p.area_rel);
-        ox::weatherable_carbon(
-            c.upper_mol,
-            fu / (1.0 + cp.ratio_start),
-            cp.sediment_carbon_mol * self.p.area_rel,
-        )
+        block(
+            "sse.redox.weatherable_carbon",
+            &[
+                c.upper_mol,
+                fu / (1.0 + cp.ratio_start),
+                cp.sediment_carbon_mol * self.p.area_rel,
+            ],
+            &[],
+        )[0]
     }
 
     /// F2: the crust after a step with ledger `l`, metamorphic gases `fm`
@@ -577,13 +613,19 @@ impl AirBox {
     fn crust_after(&self, l: &Ledger, fm: f64, dt: f64) -> Option<Crust> {
         let (cp, c) = (self.p.crust.as_ref()?, self.crust.as_ref()?);
         let (fu, fl) = cp.iron_mol(self.p.area_rel);
-        let ex = ox::crust_exchange(
-            c.upper_mol,
-            c.lower_mol,
-            fu,
-            fl,
-            cp.upper_turnover_myr * YR_PER_MYR,
-        ) * dt;
+        let yr = yr_s();
+        let ex = block(
+            "sse.redox.crust_exchange",
+            &[
+                c.upper_mol,
+                c.lower_mol,
+                fu,
+                fl,
+                cp.upper_turnover_myr * YR_PER_MYR * yr,
+            ],
+            &[],
+        )[0] * yr
+            * dt;
         // Reducing gas the air could not meet is hydrogen in the air, which
         // escapes at the diffusion limit within some 30 thousand years (the
         // escape block over Earth's air), far inside a step: it does not
@@ -596,7 +638,13 @@ impl AirBox {
         // Old organic carbon goes down subduction zones (first order in the
         // carbon the upper crust holds beyond its starting iron).
         let carbon = (c.upper_mol - fu / (1.0 + cp.ratio_start)).max(0.0) / 4.0;
-        let sub = (ox::carbon_subduction(carbon, cp.subduction_myr * YR_PER_MYR) * dt).min(carbon);
+        let sub = (block(
+            "sse.redox.carbon_subduction",
+            &[carbon, cp.subduction_myr * YR_PER_MYR * yr],
+            &[],
+        )[0] * yr
+            * dt)
+            .min(carbon);
         let upper = c.upper_mol + 4.0 * (l.carbon_buried - l.weathering - sub) - ex;
         let lower = c.lower_mol + ex - 4.0 * fm * dt;
         Some(Crust {
@@ -637,11 +685,18 @@ impl AirBox {
         let ch4_flux = (methanogen + decay * fl.production_gc_yr) / G_PER_MOL_C;
         // Escape rate per mole of CH4 in the air, a year: diffusion-limited,
         // and only through an anoxic upper atmosphere.
-        let earth = 4.0
-            * sse_core::math::PI
-            * sse_core::sheet::R_EARTH_MEAN
-            * sse_core::sheet::R_EARTH_MEAN;
-        let per_f_ch4 = ox::diffusion_limited_escape(2.0, earth * p.area_rel, ox::ESCAPE_LIMIT).1;
+        // Earth's radius from the sheet in force (the ER door).
+        let r_earth =
+            sse_physics::constant_or_base("R_earth_mean").expect("sheet row R_earth_mean");
+        let earth = 4.0 * sse_core::math::PI * r_earth * r_earth;
+        let yr = yr_s();
+        // The escape limit is the block's own setting in force.
+        let per_f_ch4 = sse_physics::run(
+            "sse.atmosphere.diffusion_limited_escape",
+            &[2.0, earth * p.area_rel],
+        )
+        .expect("escape block")[1]
+            * yr;
         let k_esc = per_f_ch4 * anoxic_weight / p.air_mol;
         let ch4_mol = ch4_flux / (1.0 / life_yr + k_esc);
         // O2 sources and sinks over the step, moles.
@@ -657,7 +712,12 @@ impl AirBox {
             .min(oxygenic);
         let (f_land, f_sea, _) = self.burial_factors(f_guess);
         let bury = |prod: f64, factor: f64| {
-            ox::organic_burial(prod, G_PER_MOL_C, p.burial_fraction, factor) * dt
+            block(
+                "sse.redox.organic_burial",
+                &[prod / 1000.0 / yr, G_PER_MOL_C / 1000.0, factor],
+                &[p.burial_fraction],
+            )[0] * yr
+                * dt
         };
         let burial_land = bury(land, f_land);
         let burial_sea = bury(oxygenic - land, f_sea);
@@ -695,12 +755,17 @@ impl AirBox {
             0.0
         } else {
             // Weathering ~ sqrt(O2), taken at the step's end.
-            let (o2, weathered) = ox::oxygen_after_weathering(
-                avail - demand,
-                p.weathering_pal_mol_yr * self.weatherable_carbon(),
-                dt,
-                p.pal_mol,
+            let w = block(
+                "sse.redox.oxygen_after_weathering",
+                &[
+                    avail - demand,
+                    p.weathering_pal_mol_yr * self.weatherable_carbon() / yr,
+                    dt * yr,
+                    p.pal_mol,
+                ],
+                &[],
             );
+            let (o2, weathered) = (w[0], w[1]);
             l.reductants = demand;
             l.weathering = weathered;
             o2
@@ -730,29 +795,43 @@ impl AirBox {
         let norm = |x: f64, x0: f64| if x0 > 0.0 { x / x0 } else { 0.0 };
         // Weathering out of the rocks over the step; pyrite weathering can
         // take no more O2 than there is.
-        let pw = ox::pyrite_weathering(
-            norm(s.pyrite_mol, p0),
-            rel,
-            sp.pyrite_weathering_mol_yr * a,
-            sp.pyrite_oxygen_power,
-        ) * dt;
+        let yr = yr_s();
+        let pw = block(
+            "sse.redox.pyrite_weathering",
+            &[norm(s.pyrite_mol, p0), rel],
+            &[sp.pyrite_weathering_mol_yr * a / yr, sp.pyrite_oxygen_power],
+        )[0] * yr
+            * dt;
         let pw = pw.min(s.pyrite_mol).min(o2_there.max(0.0) / sp.o2_per_s);
-        let gw = (ox::gypsum_weathering(norm(s.gypsum_mol, g0), sp.gypsum_weathering_mol_yr * a)
+        let gw = (block(
+            "sse.redox.gypsum_weathering",
+            &[norm(s.gypsum_mol, g0)],
+            &[sp.gypsum_weathering_mol_yr * a / yr],
+        )[0] * yr
             * dt)
             .min(s.gypsum_mol);
         // Burial out of the sea: first-order in sulfate, taken at the step's end.
         let per = |x: f64| if s0 > 0.0 { x / s0 } else { 0.0 };
-        let lp = per(ox::pyrite_burial(
-            1.0,
-            rel,
-            mocb,
-            sp.pyrite_burial_mol_yr * a,
-            sp.marine_burial_mol_yr * a,
-            sp.least_oxygen,
-        ));
-        let lg = per(ox::gypsum_burial(1.0, sp.gypsum_burial_mol_yr * a));
+        let lp = per(block(
+            "sse.redox.pyrite_burial",
+            &[1.0, rel, mocb / yr],
+            &[
+                sp.pyrite_burial_mol_yr * a / yr,
+                sp.marine_burial_mol_yr * a / yr,
+                sp.least_oxygen,
+            ],
+        )[0] * yr);
+        let lg = per(block(
+            "sse.redox.gypsum_burial",
+            &[1.0],
+            &[sp.gypsum_burial_mol_yr * a / yr],
+        )[0] * yr);
         let supply = (pw + gw) / dt.max(1.0);
-        let after = ox::reservoir_step(s.sulfate_mol, supply, lp + lg, dt);
+        let after = block(
+            "sse.redox.reservoir_step",
+            &[s.sulfate_mol, supply / yr, (lp + lg) / yr, dt * yr],
+            &[],
+        )[0];
         let lost = (s.sulfate_mol + pw + gw - after).max(0.0);
         let mp = if lp + lg > 0.0 {
             lost * (lp / (lp + lg))
