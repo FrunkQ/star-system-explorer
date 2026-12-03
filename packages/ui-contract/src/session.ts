@@ -64,7 +64,7 @@ import { audienceOf, decide, type Seat } from "./seat.ts";
 import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { WorldStackRead } from "./world.ts";
-import type { SurfaceTile } from "./globe.ts";
+import { unpackTile, type SurfaceTile } from "./globe.ts";
 import type { LifeView } from "./life.ts";
 import type { Adopted, FormationRan, FormationRequest, ListedSystem, SystemResolved, V3Imported } from "./make.ts";
 import type { LookedAhead, SystemSpec } from "./fate.ts";
@@ -1024,16 +1024,17 @@ export class Session implements ViewSession {
     // full answer's tiles byte for byte, kernel test `tiles_alone_are_the_full_answers_tiles`). Halves, not single
     // faces: each ask carries a system resolve of its own (about 0.1 s natively).
     const face = (f: number) => ({ body, face: f, level: 0, x: 0, y: 0 });
-    const first = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), ...on }));
+    const first = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles: [0, 1, 2].map(face), packed: true, ...on }));
     if (first.type !== "system_resolved") return { ok: false, code: String(first.code ?? "unexpected"), message: String(first.message ?? JSON.stringify(first)) };
     const x = first as unknown as { tiles?: SurfaceTile[]; refused?: Json[]; surfaces?: { address: string; regime_label?: string; kind?: string }[] };
-    const tiles = [...(x.tiles ?? [])];
+    // Tiles come packed (KR5, about a quarter less text and kernel time) and are unpacked to the same numbers here.
+    const tiles = (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>));
     const refused = [...(x.refused ?? [])];
     halfway?.();
-    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), ...on }));
+    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: [3, 4, 5].map(face), packed: true, ...on }));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const y = r as unknown as { tiles?: SurfaceTile[]; refused?: Json[] };
-    tiles.push(...(y.tiles ?? []));
+    tiles.push(...(y.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)));
     refused.push(...(y.refused ?? []));
     const record = x.surfaces?.find((s2) => s2.address === body);
     // The world's whole surface record rides along (its plumes, for True: renderer plumes.ts). Its `kind` is the outermost
@@ -1052,10 +1053,10 @@ export class Session implements ViewSession {
   async surfaceTilesAt(system: string, body: string, keys: readonly { face: number; level: number; x: number; y: number }[]): Promise<{ ok: true; tiles: SurfaceTile[]; refused: { face: number; level: number; x: number; y: number; why: string }[] } | { ok: false; code: string; message: string }> {
     if (!this.#mayLand(system, body)) return { ok: false, code: "not_gm", message: "only the game master reads surface tiles" };
     // Tiles alone (PQ0): the full answer rebuilt every world's surface record and sent about 7 MB with each batch.
-    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })) }));
+    const r = await this.#picture(() => call(this.#client, { op: "resolved_system", system, tiles_only: true, tiles: keys.map((k) => ({ body, face: k.face, level: k.level, x: k.x, y: k.y })), packed: true }));
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { tiles?: SurfaceTile[]; refused?: { face: number; level: number; x: number; y: number; why: string }[] };
-    return { ok: true, tiles: x.tiles ?? [], refused: x.refused ?? [] };
+    return { ok: true, tiles: (x.tiles ?? []).map((t) => unpackTile(t as unknown as Record<string, unknown>)), refused: x.refused ?? [] };
   }
 
   async surfaceLandmarks(system: string, body: string, limit = 60): Promise<{ ok: true; landmarks: import("./landing.ts").Landmark[]; total: number } | { ok: false; code: string; message: string }> {

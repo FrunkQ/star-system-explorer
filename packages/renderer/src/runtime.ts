@@ -11,7 +11,7 @@ import type { TrueTexture } from "./true-look.ts";
 import { badge, Governor, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
-import { lightDir, narrate, prepare, relief, type Prepared } from "./surface.ts";
+import { lightDir, narrate, prepare, relief as reliefOf, type Prepared } from "./surface.ts";
 import type { GlobeGpu } from "./gpu-globe.ts";
 import { air as airOf, type Air, type AirFacts } from "./atmosphere.ts";
 import { place, type Placement, type ProbeResult } from "./probe.ts";
@@ -122,6 +122,11 @@ export interface GlobeRun {
    * Read only: never change it.
    */
   preparedFor(globe: Globe, colour: string, exaggeration: number): Prepared | null;
+  /**
+   * Hold drawing (KR1): while held the live globe draws nothing and does not sharpen, so a photograph taken off
+   * screen has the device to itself; released, it draws again from where it was.
+   */
+  hold(on: boolean): void;
   update(o: Partial<GlobeRunOptions>): void;
   /** Recent frame times in ms, newest last (for tests and the badge). */
   frameTimes(): readonly number[];
@@ -189,6 +194,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let restLayer: RestLayer | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
   let restRaf = 0;
+  /** Drawing held while a photograph is taken (`hold`). */
+  let held = false;
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const stopRest = () => {
     if (restTimer) (clearTimeout(restTimer), (restTimer = null));
@@ -201,7 +208,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   function restStep() {
     restTimer = null;
     restRaf = 0;
-    if (disposed || o.spin || !canvas || !globe || !shown || switching) return;
+    if (disposed || held || o.spin || !canvas || !globe || !shown || switching) return;
     const now = performance.now();
     const step = rest.next(now);
     if (!step) {
@@ -342,7 +349,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
 
   function frame(now: number) {
     raf = 0;
-    if (disposed) return;
+    if (disposed || held) return;
     const cur = current();
     if (!cur || !globe) return;
     if (o.spin) {
@@ -352,7 +359,14 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const pl = cur.plan;
     const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
     const pkey = `${String(relief.colour ?? "survey")}|${String(relief.exaggeration ?? 12)}`;
-    if (!prepared || preparedKey !== pkey || prepared.globe !== globe) ((prepared = prepare(globe, String(relief.colour ?? "survey"), Number(relief.exaggeration ?? 12))), (preparedKey = pkey));
+    if (!prepared || preparedKey !== pkey || prepared.globe !== globe) {
+      const colour = String(relief.colour ?? "survey");
+      const exaggeration = Number(relief.exaggeration ?? 12);
+      // A recipe that only changes the relief re-tilts the normals of the surface already worked out (KR1): the
+      // colours stay, and a slow device is not held for seconds working the whole world out again.
+      prepared = prepared && prepared.globe === globe && prepared.colour === colour ? reliefOf(prepared, exaggeration) : prepare(globe, colour, exaggeration);
+      preparedKey = pkey;
+    }
     // A time lapse recolours the same samples (both tiers draw from them); recoloured once per layer and time.
     if (lapse) {
       const k = `${preparedKey}|${lapseLayer}|${lapseT}`;
@@ -463,8 +477,15 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let ready = chooseTier().then(() => ((dirty = true), kick()));
 
   return {
+    hold(on) {
+      if (held === on) return;
+      held = on;
+      if (on) return void stopRest();
+      dirty = true;
+      kick();
+    },
     preparedFor(g, colour, exaggeration) {
-      return prepared && prepared.globe === g && prepared.colour === colour ? relief(prepared, exaggeration) : null;
+      return prepared && prepared.globe === g && prepared.colour === colour ? reliefOf(prepared, exaggeration) : null;
     },
     setGlobe(g) {
       globe = g;

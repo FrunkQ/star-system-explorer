@@ -553,6 +553,9 @@
       }
     }
     shooting = "Starting…";
+    // The live globe holds still while the photograph is drawn off screen, so the two do not share a slow device's time.
+    const live = run;
+    live?.hold(true);
     try {
       const o = runOpts;
       const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
@@ -572,6 +575,7 @@
     } catch (e) {
       shotNote = `No postcard: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
+      live?.hold(false);
       shooting = null;
     }
   }
