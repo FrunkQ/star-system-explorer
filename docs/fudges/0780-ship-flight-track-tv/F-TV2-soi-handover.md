@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV2-soi-handover | `flightplan.rs` `solve_leg`, `hyperbola`, `end_of` | A coast is handed from the world to the star at the sphere of influence, r (μ/μ★)^(2/5); the coast round the star is solved between the worlds' centres (the spheres taken as points) and the gap to the hyperbola at each hand-over is closed by the coast's straight end offset, so the ends meet to 1 m; the velocity steps there by a few metres per second and is not a burn | Patched conics, the planner's own pricing (escape and capture from the parking orbit); accepted with two-body flight for 4.0 | The n-body integrator solved once per course change, which needs no hand-over | approximation |

@@ -176,34 +176,6 @@ pub fn electron_range(e_mev: f64) -> f64 {
     mg_cm2 * 1e-2
 }
 
-/// Power the trapped electrons put into the top `column` kg/m² of a moon's
-/// ground, W/m², averaged over its whole surface (PQ10a, dirty ice design
-/// 4.3): a moon sweeps the omnidirectional flux through its cross-section,
-/// a quarter of its surface, so the mean energy flux onto its ground is a
-/// quarter of ∫ E J(E) dE; an electron whose range (Katz and Penfold 1952)
-/// is longer than the column leaves only the column's share of its energy
-/// there. `c` is the belt's normalisation, `omni` the pitch-angle integral
-/// ∫ sin^(2S) α dΩ. From 1 keV, where the belt's spectrum starts, to
-/// 100 MeV. Electrons only: ions and the cold plasma are not counted.
-pub fn layer_power(c: f64, s: &Shape, omni: f64, column: f64) -> f64 {
-    if c <= 0.0 || column <= 0.0 {
-        return 0.0;
-    }
-    let n = 160;
-    let (lo, hi) = (1.0_f64, 1e5_f64);
-    let ln = m::ln(hi / lo);
-    let mut sum = 0.0;
-    for i in 0..n {
-        let e = lo * m::exp(ln * (i as f64 + 0.5) / n as f64);
-        let range = electron_range(e / 1e3);
-        let kept = if range > column { column / range } else { 1.0 };
-        // ∫ E·J dE on a log grid: E·J·E d(ln E).
-        sum += e * s.at(e) * e * kept * ln / n as f64;
-    }
-    // keV cm⁻² s⁻¹ to W m⁻².
-    0.25 * c * omni * sum * 1.602_176_634e-16 * 1e4
-}
-
 /// The energy, MeV, an electron needs to pass a shield of `column` kg/m².
 pub fn penetration_energy(column: f64) -> f64 {
     if column <= 0.0 {

@@ -96,3 +96,85 @@ fn a_little_fine_dark_dust_greys_ice() {
 fn an_empty_pack_has_no_layer() {
     assert!(TopLayer::new(&TopLayerSettings::default(), 1e-13, 0.0).is_none());
 }
+
+/// PQ10c: a locked moon whose trailing face takes more energy and a
+/// volcanic neighbour's sulphur is darker and redder there than on its
+/// leading face; with even energy and no sulphur the faces are alike; the
+/// base pack, with no sulphur material, counts none in the layer.
+#[test]
+fn the_plasma_paints_the_trailing_face() {
+    // A pack that names a material to draw sulphur with (the base pack
+    // does not yet: fudge register `pq10c-sulphur-not-drawn`).
+    let mut s = base();
+    s.materials.push(LayerMaterial {
+        role: "sulphur".into(),
+        row: "sulfur".into(),
+        density_kg_m3: 2070.0,
+        grain_um: 1.0,
+        why: "test".into(),
+    });
+    let t = 1.0e15;
+    let p = Plasma {
+        trailing_w_m2: 3e-2,
+        leading_w_m2: 1e-2,
+        cold_ions_kg_m2_s: 1.8e-15,
+        cold_ion_mass_u: 22.0,
+        locked: true,
+    };
+    let tl = TopLayer::new(&s, 1e-13, 2e-2)
+        .expect("layer")
+        .with_plasma(Some(p));
+    let (tr, ld) = (tl.at_place(t, Some(1.0)), tl.at_place(t, Some(-1.0)));
+    assert!(tr.shares[4] > 0.0 && ld.shares[4] == 0.0, "{tr:?} {ld:?}");
+    assert!(tr.rgb[1] < ld.rgb[1], "{tr:?} {ld:?}");
+    assert!(
+        tr.rgb[0] / tr.rgb[2] > ld.rgb[0] / ld.rgb[2],
+        "{tr:?} {ld:?}"
+    );
+    let even = TopLayer::new(&s, 1e-13, 2e-2)
+        .expect("layer")
+        .with_plasma(Some(Plasma {
+            trailing_w_m2: 2e-2,
+            leading_w_m2: 2e-2,
+            cold_ions_kg_m2_s: 0.0,
+            ..p
+        }));
+    assert_eq!(even.at_place(t, Some(1.0)), even.at_place(t, Some(-1.0)));
+    // A moon that turns gets the same everywhere.
+    let turning = tl.clone().with_plasma(Some(Plasma { locked: false, ..p }));
+    assert_eq!(
+        turning.at_place(t, Some(1.0)),
+        turning.at_place(t, Some(-1.0))
+    );
+}
+
+/// Water ice with no carbon in it stays neutral at any dose (design
+/// section 10): radiation colours only what carries organics.
+#[test]
+fn ice_with_no_carbon_stays_neutral() {
+    let mut s = base();
+    s.snow_organic_share = 0.0;
+    let at = TopLayer::new(&s, 1e-13, 10.0).expect("layer").at(1e15);
+    assert_eq!(at.shares[2] + at.shares[3], 0.0, "{at:?}");
+}
+
+#[test]
+fn the_base_pack_draws_no_sulphur_yet() {
+    let tl = TopLayer::new(&base(), 1e-13, 2e-2)
+        .expect("layer")
+        .with_plasma(Some(Plasma {
+            trailing_w_m2: 3e-2,
+            leading_w_m2: 1e-2,
+            cold_ions_kg_m2_s: 1.8e-15,
+            cold_ion_mass_u: 22.0,
+            locked: true,
+        }));
+    let tr = tl.at_place(1.0e15, Some(1.0));
+    assert_eq!(tr.shares[4], 0.0, "{tr:?}");
+    // More energy on the trailing face turns more of the organics red.
+    let ld = tl.at_place(1.0e15, Some(-1.0));
+    assert!(
+        tr.shares[2] + tr.shares[3] > ld.shares[2] + ld.shares[3],
+        "{tr:?} {ld:?}"
+    );
+}

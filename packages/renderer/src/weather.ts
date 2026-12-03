@@ -238,6 +238,25 @@ export function liveSystems(w: WeatherMap): WeatherSystem[] {
   return w.systems.filter((s) => s.born <= w.day && w.day <= s.ends).sort((a, b) => b.size_km - a.size_km);
 }
 
+/**
+ * Where to face a world to show its largest storm (presentation only: the storm and every fact stay as the weather
+ * gives them). The storms as the weather op gave them for the moment asked: each one's `lat_deg` and `lon_deg` are
+ * where it stands then, the same place the field's cells and the face's storm patches draw it (`track` is coarse
+ * samples for carrying it over time). Null when there is none.
+ */
+/** A storm centred this close to a pole (degrees) is a polar feature, left out of `facingStorm`. */
+const POLE_FEATURE_LAT = 89.9;
+
+export function facingStorm(systems: readonly WeatherSystem[]): { lat_deg: number; lon_deg: number } | null {
+  let best: WeatherSystem | null = null;
+  for (const s of systems) {
+    // A feature centred on a pole (a polar ring or polygon) is always in the same place, not a storm to turn to.
+    if (Math.abs(s.lat_deg) >= POLE_FEATURE_LAT) continue;
+    if (!best || s.size_km > best.size_km || (s.size_km === best.size_km && s.id < best.id)) best = s;
+  }
+  return best ? { lat_deg: best.lat_deg, lon_deg: best.lon_deg } : null;
+}
+
 /** A wet day: 1 mm or more of precipitation (the ETCCDI climate indices' wet-day threshold). */
 export const WET_DAY_MM = 1;
 

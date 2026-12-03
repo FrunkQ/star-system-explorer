@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-kernel/src/tides.rs, a set's heat shared by each member's model heating at its measured orbit (HF6.1) | Each moon of a set held in step takes the set's heat in proportion to R⁵ n e² / a⁶ with its measured e and the shared response | The design's first build: the innermost takes nearly all of it (heating falls as a⁻⁶). A moon whose eccentricity is free rather than forced (Mimas, in an inclination resonance with Tethys) is counted as if forced | The eccentricities the resonance forces on each member (Murray and Dermott 1999 chapter 8) and each member's own response | Stand-in (HF6.1; published only) |

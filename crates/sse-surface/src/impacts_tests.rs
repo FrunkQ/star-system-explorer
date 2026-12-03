@@ -459,6 +459,78 @@ fn cold_ice_lids_keep_their_craters_and_young_shells_lose_them() {
     );
 }
 
+/// KR5: a tile's samples visit only their block's craters, and get the same
+/// heights and crater ages, bit for bit, as from all the tile's craters.
+#[test]
+fn crater_blocks_change_no_bit() {
+    let mut skipped = 0;
+    let mut made = 0;
+    for name in ["Moon", "Mercury"] {
+        let a = cratered_atlas(name, 48);
+        for (face, level, x, y) in [(0, 0, 0, 0), (3, 0, 0, 0), (4, 1, 1, 0), (5, 2, 3, 2)] {
+            let (m, k) =
+                a.check_crater_blocks(crate::atlas::TileKey::new(face, level, x, y).unwrap());
+            made += m;
+            skipped += k;
+        }
+    }
+    // It must do its job: most craters are left out of most samples.
+    assert!(skipped > 4 * made, "visited {made}, skipped {skipped}");
+}
+
+/// KR5: the flood's ground cuts each crater at a cosine where its height is
+/// certainly zero, so the cut changes no bit, even right at the rim's edge.
+#[test]
+fn the_exact_crater_cut_changes_no_bit() {
+    let a = cratered_atlas("Moon", 32);
+    let f = a.features().unwrap();
+    let rk = 1737.4;
+    let mut cut_some = 0;
+    for c in f.craters.iter().take(200) {
+        let cut = crater_reach_cos_exact(c, rk);
+        // Directions along a bearing from the centre, densest at 2.2 radii.
+        let (e1, e2) = {
+            let t = if c.dir[2].abs() < 0.9 {
+                [0.0, 0.0, 1.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
+            let x = [
+                c.dir[1] * t[2] - c.dir[2] * t[1],
+                c.dir[2] * t[0] - c.dir[0] * t[2],
+                c.dir[0] * t[1] - c.dir[1] * t[0],
+            ];
+            let l = sse_core::math::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+            let x = [x[0] / l, x[1] / l, x[2] / l];
+            (
+                x,
+                [
+                    c.dir[1] * x[2] - c.dir[2] * x[1],
+                    c.dir[2] * x[0] - c.dir[0] * x[2],
+                    c.dir[0] * x[1] - c.dir[1] * x[0],
+                ],
+            )
+        };
+        let edge = 1.1 * c.d_km / rk;
+        for k in 0..400 {
+            let ang = edge * (0.9 + 0.2 * k as f64 / 400.0) + (k as f64 - 200.0) * 1e-15;
+            let (ca, sa) = (sse_core::math::cos(ang), sse_core::math::sin(ang));
+            let v = [
+                c.dir[0] * ca + (e1[0] + e2[0]) * 0.5f64.sqrt() * sa,
+                c.dir[1] * ca + (e1[1] + e2[1]) * 0.5f64.sqrt() * sa,
+                c.dir[2] * ca + (e1[2] + e2[2]) * 0.5f64.sqrt() * sa,
+            ];
+            let full = crater_height(c, v, rk);
+            let quick = crater_height_within(c, v, rk, cut);
+            assert_eq!(full.to_bits(), quick.to_bits(), "{} at {ang}", c.id);
+            if crate::sketch::dot(c.dir, v) < cut {
+                cut_some += 1;
+            }
+        }
+    }
+    assert!(cut_some > 1000, "the cut skipped only {cut_some}");
+}
+
 /// PQ7: lava plains follow the ground. On level ground every flood is the
 /// disc of its unit's area; on a real world's ground the same rule gives
 /// edges with bays and headlands, each flood still covering π r².

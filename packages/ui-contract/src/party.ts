@@ -20,6 +20,8 @@ export interface PartyShip {
   at: string;
   /** The last voyage flown, for the players' screens. */
   voyage?: { from: string; to: string; days: number; depart_yr?: number };
+  /** The flight it is on (TV10): `at` follows it on the campaign clock, empty while the ship is between places. */
+  flight?: import("./flight.ts").Flight;
 }
 
 /** The nav ship a construct names (`construct.nav_ship`), among the picker's rows; null when it names none known. */
@@ -56,7 +58,8 @@ export type FlightEntryAsk = { piece: Json } | { event: Json };
 /**
  * A flown voyage as flight-log entries (the record's `log_flight`): leaving,
  * each leg as planned, arriving, and parked in a low orbit at the end (300 km
- * up, an assumption said in its `why`). Marked `planned`: the table flew it,
+ * up, an assumption said in its `why`; left out with `parked: false` when the
+ * legs are solved, since a solved leg ends in the planner's own parking orbit). Marked `planned`: the table flew it,
  * nothing recorded it. Legs run back to back from the plan's departure; each
  * leg's days include its wait for a window. A belt has no orbit to park in.
  */
@@ -64,6 +67,7 @@ export function voyageLogEntries(
   plan: { depart_s?: number; voyage: { from: string; to: string; legs: readonly { from: string; to: string; home_days: number; means?: string }[] } | null },
   bodies: readonly { address: string; radius_m: number }[],
   depart_s = 0,
+  opts: { parked?: boolean } = {},
 ): FlightEntryAsk[] {
   const v = plan.voyage;
   if (!v || !v.legs.length) return [];
@@ -79,7 +83,8 @@ export function voyageLogEntries(
   }
   out.push({ event: { at_s: t, kind: "stop", type: "arrive", place_id: v.to, mark } });
   const b = bodies.find((x) => x.address === v.to);
-  if (b && !v.to.startsWith("belt:")) {
+  // A leg the kernel solves (solve_flight, TV2) ends in its own kept parking orbit, at the planner's parking height.
+  if (b && !v.to.startsWith("belt:") && opts.parked !== false) {
     out.push({ piece: { from_s: t, state: { kind: "orbit", around: v.to, elements: { a_m: b.radius_m + 300e3, e: 0, epoch_s: t } }, mark, why: "parked in a low orbit on arrival, 300 km up (assumed)" } });
   }
   return out;

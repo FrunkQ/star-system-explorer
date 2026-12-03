@@ -150,6 +150,22 @@ pub fn mixed_reflectance(mats: &[(f64, &LayerMaterial, [f64; 3])]) -> [f64; 3] {
     out
 }
 
+/// What a planet's field brings onto a moon (plasma design PL2): energy into
+/// the top layer, W/m², as hemisphere means about the trailing and leading
+/// apex, and cold ions landing on the trailing face.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Plasma {
+    pub trailing_w_m2: f64,
+    pub leading_w_m2: f64,
+    /// Kg m⁻² s⁻¹, mean over the trailing hemisphere, and their mean mass, u.
+    pub cold_ions_kg_m2_s: f64,
+    pub cold_ion_mass_u: f64,
+    /// The moon keeps one face forward (else everything is spread evenly);
+    /// the survey sets it from the world's envelope.
+    #[serde(default)]
+    pub locked: bool,
+}
+
 /// The top layer of one world, worked out once and read per tile.
 #[derive(Clone, Debug)]
 pub struct TopLayer {
@@ -160,7 +176,9 @@ pub struct TopLayer {
     dust: f64,
     /// The ground the landings are stirred into, kg/m² (`mixed_column`).
     column: f64,
-    /// Shares of the organics turned red and carried on to dark carbon.
+    plasma: Option<Plasma>,
+    /// With no plasma: the shares of the organics turned red and carried on
+    /// to dark carbon under the globe's radiation, worked out once.
     red: f64,
     dark: f64,
 }
@@ -169,16 +187,18 @@ pub struct TopLayer {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LayerAt {
     /// Clean ice (with organics radiation has not changed), dark dust, red
-    /// residue, dark carbon.
-    pub shares: [f64; 4],
+    /// residue, dark carbon, sulphur brought by the plasma.
+    pub shares: [f64; 5],
     /// Reflectance at 650, 550 and 450 nm.
     pub rgb: [f64; 3],
 }
 
+const ROLES: [&str; 5] = ["ice", "dust", "red", "dark", "sulphur"];
+
 impl TopLayer {
     /// The layer of a world with fresh ice `fresh_kg_m2_s` settling on it and
-    /// `belt_w_m2` of radiation into its top layer. None when the settings
-    /// name no ice or dust with optics (nothing to mix).
+    /// `belt_w_m2` of radiation into its top layer (globe mean). None when the
+    /// settings name no ice or dust with optics (nothing to mix).
     pub fn new(s: &TopLayerSettings, fresh_kg_m2_s: f64, belt_w_m2: f64) -> Option<TopLayer> {
         let mats: Vec<(LayerMaterial, [f64; 3])> = s
             .materials
@@ -195,22 +215,66 @@ impl TopLayer {
         };
         let f = fresh_kg_m2_s.max(0.0);
         let organics = f * s.snow_organic_share.clamp(0.0, 1.0);
-        let total = f + dust;
-        let c = run("sse.surface.radiation_change", &[belt_w_m2.max(0.0), total]);
+        let c = run(
+            "sse.surface.radiation_change",
+            &[belt_w_m2.max(0.0), f + dust],
+        );
         Some(TopLayer {
             mats,
             ice: f - organics,
             organics,
             dust,
             column: mixed_column(),
+            plasma: None,
             red: c[0],
             dark: c[1],
         })
     }
 
-    /// The layer on ground that has lain open `t_s` seconds over clean ice.
+    /// PQ10c: the field's particles by face, read per place by [`TopLayer::at_place`].
+    pub fn with_plasma(mut self, p: Option<Plasma>) -> Self {
+        self.plasma =
+            p.filter(|p| p.trailing_w_m2 + p.leading_w_m2 > 0.0 || p.cold_ions_kg_m2_s > 0.0);
+        self
+    }
+
+    /// The layer on ground that has lain open `t_s` seconds over clean ice,
+    /// as a globe mean (the field's particles spread evenly).
     pub fn at(&self, t_s: f64) -> LayerAt {
-        let total = self.ice + self.organics + self.dust;
+        self.at_place(t_s, None)
+    }
+
+    /// The layer at a place `trailing_cos` (cosine of the angle from the
+    /// trailing apex; None for a globe mean) that has lain open `t_s` seconds.
+    pub fn at_place(&self, t_s: f64, trailing_cos: Option<f64>) -> LayerAt {
+        let (red_k, dark_k, sulphur) = match self.plasma {
+            None => (self.red, self.dark, 0.0),
+            Some(p) => {
+                let locked = p.locked && trailing_cos.is_some();
+                let a = run(
+                    "sse.surface.apex_share",
+                    &[
+                        p.trailing_w_m2,
+                        p.leading_w_m2,
+                        trailing_cos.unwrap_or(0.0).clamp(-1.0, 1.0),
+                        p.cold_ions_kg_m2_s,
+                        p.cold_ion_mass_u,
+                        if locked { 1.0 } else { 0.0 },
+                    ],
+                );
+                // Sulphur joins the layer only where the pack names a
+                // material to draw it with (none in the base pack yet).
+                let sul = if self.mats.iter().any(|(m, _)| m.role == "sulphur") {
+                    a[1]
+                } else {
+                    0.0
+                };
+                let total = self.ice + self.organics + self.dust + sul;
+                let c = run("sse.surface.radiation_change", &[a[0], total]);
+                (c[0], c[1], sul)
+            }
+        };
+        let total = self.ice + self.organics + self.dust + sulphur;
         let share = |s: f64| {
             run(
                 "sse.surface.top_layer_share",
@@ -218,12 +282,17 @@ impl TopLayer {
             )[0]
         };
         let dust = share(self.dust).clamp(0.0, 1.0);
-        let org = share(self.organics).clamp(0.0, 1.0 - dust);
-        let red = org * self.red;
-        let dark = org * self.dark;
-        let ice = (1.0 - dust - red - dark).max(0.0);
-        let shares = [ice, dust, red, dark];
-        let pick: Vec<(f64, &LayerMaterial, [f64; 3])> = ["ice", "dust", "red", "dark"]
+        let sul = if sulphur > 0.0 {
+            share(sulphur).clamp(0.0, 1.0 - dust)
+        } else {
+            0.0
+        };
+        let org = share(self.organics).clamp(0.0, 1.0 - dust - sul);
+        let red = org * red_k;
+        let dark = org * dark_k;
+        let ice = (1.0 - dust - sul - red - dark).max(0.0);
+        let shares = [ice, dust, red, dark, sul];
+        let pick: Vec<(f64, &LayerMaterial, [f64; 3])> = ROLES
             .iter()
             .zip(shares)
             .filter_map(|(role, x)| {
@@ -242,8 +311,16 @@ impl TopLayer {
     /// One plain sentence for the world's surface record.
     pub fn say(&self, at: &LayerAt) -> String {
         let pct = |x: f64| m::round(x * 1e4) / 100.0;
+        let sul = if at.shares[4] > 0.0 {
+            format!(
+                ", {}% sulphur brought by its planet's plasma",
+                pct(at.shares[4])
+            )
+        } else {
+            String::new()
+        };
         format!(
-            "Its old open ice's top layer: {}% dark dust from space, {}% red organic residue and {}% dark carbon made by radiation from the organics its fresh ice carries; reflectance {:.2} at 550 nm.",
+            "Its old open ice's top layer: {}% dark dust from space, {}% red organic residue and {}% dark carbon made by radiation from the organics its fresh ice carries{sul}; reflectance {:.2} at 550 nm.",
             pct(at.shares[1]),
             pct(at.shares[2]),
             pct(at.shares[3]),

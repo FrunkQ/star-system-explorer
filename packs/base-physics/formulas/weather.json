@@ -5,7 +5,7 @@
  "atoms": [
   {
    "id": "sse.weather.eddy_power",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -31,12 +31,12 @@
     {
      "param": "efficiency",
      "letter": "eta",
-     "default": 0.0068,
+     "default": 0.0022,
      "range": [
       0.0,
       1.0
      ],
-     "description": "share of the heat flowing through the air that ends up as eddy motion. Fitted (WS2): set so Jupiter's eddies at band width at 45 degrees run at the 17 m/s its bands already use, with the cascade constant 3"
+     "description": "share of the heat flowing through the air that ends up as eddy motion. Set from a measurement (EP1): Jupiter's eddy power from Cassini's cloud winds, 0.5 to 1.0e-5 W/kg (Galperin et al. 2014), taken at the middle, 0.75e-5, over Jupiter's heat out, gravity and 1 bar weather layer. It was 0.0068, fitted so Jupiter's eddies at band width ran at 17 m/s (WS2)"
     }
    ],
    "checks": [
@@ -61,7 +61,8 @@
    ],
    "references": [
     "Kraichnan, R. H. 1967, Inertial ranges in two-dimensional turbulence, Phys. Fluids 10, 1417: energy passed from small eddies to large, speed as the cube root of size times the energy rate (unverified until the citations check, paper search out until 1 Dec 2026). doi:10.1063/1.1762301",
-    "Salyk, C., Ingersoll, A. P., Lorre, J., Vasavada, A. and Del Genio, A. D. 2006, Interaction between eddies and mean flow in Jupiter's atmosphere: analysis of Cassini imaging data, Icarus 185, 430: the power eddies put into Jupiter's jets (unverified). doi:10.1016/j.icarus.2006.08.007"
+    "Salyk, C., Ingersoll, A. P., Lorre, J., Vasavada, A. and Del Genio, A. D. 2006, Interaction between eddies and mean flow in Jupiter's atmosphere: analysis of Cassini imaging data, Icarus 185, 430: the power eddies put into Jupiter's jets (unverified). doi:10.1016/j.icarus.2006.08.007",
+    "Galperin, B., Young, R. M. B., Sukoriansky, S., Dikovskaya, N., Read, P. L., Lancaster, A. J. and Armstrong, D. 2014, Cassini observations reveal a regime of zonostrophic macroturbulence on Jupiter, Icarus 229, 295: the rate of energy into Jupiter's eddies is 0.5 to 1.0e-5 W/kg, and its north-south spreading agrees with the 1994 comet's debris. doi:10.1016/j.icarus.2013.08.030"
    ],
    "shown": "ε = η F g / p₀",
    "equation": {
@@ -97,20 +98,20 @@
      }
     },
     "source": {
-     "text": "Kraichnan 1967, Phys. Fluids 10, 1417; efficiency fitted on Jupiter (Salyk et al. 2006 give eddy power of this order)",
+     "text": "Kraichnan 1967, Phys. Fluids 10, 1417; efficiency set from Jupiter's measured eddy power (Galperin et al. 2014, doi:10.1016/j.icarus.2013.08.030)",
      "doi": "10.1063/1.1762301",
      "where": "the energy rate of two-dimensional turbulence"
     },
     "explain": {
      "curious": "Heat leaving a giant has to stir its air on the way out; the more heat, the harder its storms and eddies churn.",
-     "science": "The heat flux F through a layer of mass p0/g per square metre, times an efficiency, is the energy rate per unit mass fed to the eddies. The efficiency is fitted once on Jupiter; every other giant follows from its own heat and gravity."
+     "science": "The heat flux F through a layer of mass p0/g per square metre, times an efficiency, is the energy rate per unit mass fed to the eddies. The efficiency is set once from Jupiter's eddy power as Cassini measured it; every other giant follows from its own heat and gravity."
     },
     "examples": [
      {
       "F": 13.655,
       "g": 24.79,
       "p0": 100000.0,
-      "eps": 2.30185066e-05
+      "eps": 7.4471639e-06
      }
     ]
    }
@@ -1510,6 +1511,299 @@
    }
   },
   {
+   "id": "sse.weather.cloud_held",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "supply_column",
+     "letter": "Ws"
+    },
+    {
+     "port": "internal_heat_flux",
+     "letter": "F"
+    },
+    {
+     "port": "latent_heat",
+     "letter": "L"
+    },
+    {
+     "port": "particle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "particle_radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "W"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "params": [
+    {
+     "param": "autoconversion_time",
+     "letter": "tc",
+     "default": 10000.0,
+     "range": [
+      100.0,
+      10000000.0
+     ],
+     "description": "how long cloud particles take to grow into falling snow or rain, s (Ge et al. 2024 take 10⁴ s from Carlson et al. 1987 and Palotai et al. 2022, uncertain by one or two orders of magnitude; long-lived bright clouds suggest up to about ten days)"
+    }
+   ],
+   "checks": [
+    {
+     "port": "supply_column",
+     "min": 0,
+     "finite": true,
+     "says": "a cloud column must be zero or more, got {}"
+    },
+    {
+     "port": "internal_heat_flux",
+     "min": 0,
+     "finite": true,
+     "says": "heat from inside must be zero or more, got {}"
+    },
+    {
+     "port": "latent_heat",
+     "min": 0,
+     "finite": true,
+     "says": "latent heat must be more than zero, got {}"
+    },
+    {
+     "port": "particle_density",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's density must be more than zero, got {}"
+    },
+    {
+     "port": "particle_radius",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's radius must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Ge, H., Li, C. et al. 2024, Heat-flux-limited cloud activity and vertical mixing in giant planet atmospheres with an application to Uranus and Neptune, Planetary Science Journal (read 1 Dec 2026: section 2.1, eqs 3 to 8). doi:10.3847/psj/ad0ed3",
+    "Toledo, D., Rannou, P. et al. 2025, Methane precipitation in ice giant atmospheres, A&A (abstract read 1 Dec 2026: methane cloud opacity at 0.8 µm about 0.19 for Uranus and 0.35 for Neptune from a microphysical model). doi:10.1051/0004-6361/202452521"
+   ],
+   "shown": "W = min(W_supply, F τ_c→p / L), τ = 3W / (2 ρ_p r_eff)",
+   "equation": {
+    "name": "How much cloud a giant keeps, on average",
+    "formula": "W = min(Ws, F * tc / L)\ntau = 3 * W / (2 * rho * r)",
+    "inputs": {
+     "Ws": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud a fresh updraft would hold (Ackerman and Marley's column)"
+     },
+     "F": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "heat rising from inside the giant"
+     },
+     "L": {
+      "kind": "material.latent_heat",
+      "unit": "J kg-1",
+      "name": "heat given out as a kilogram of the cloud forms"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "density of the particles"
+     },
+     "r": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "the particles' effective radius"
+     },
+     "tc": {
+      "kind": "model.autoconversion_time",
+      "unit": "s",
+      "name": "time for cloud particles to grow into falling snow or rain"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud kept above each square metre, averaged over time and place"
+     },
+     "tau": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the cloud's optical depth straight down"
+     }
+    },
+    "source": {
+     "text": "Ge, H., Li, C. et al. 2024, Planetary Science Journal",
+     "doi": "10.3847/psj/ad0ed3",
+     "where": "section 2.1: precipitation carries the latent heat, so its mass flux is at most F/L, and the cloud column is that flux times the autoconversion time (eq 7)"
+    },
+    "explain": {
+     "curious": "A giant's clouds form only as fast as its inner heat can carry away the heat they give out as they freeze, and they snow out within hours. So a giant with little heat of its own, like Uranus, keeps only a thin veil of cloud whatever gas it holds, and the gas above shows its colour.",
+     "science": "In a steady state the condensate made equals the snow and rain leaving the cloud base, and the latent heat that precipitation carries down cannot exceed the planetary heat flux: ρ_p V_T L < F. With the cloud column σ_c turning into precipitation on the autoconversion time τ_c→p, σ_c ≤ F τ_c→p / L. Ackerman and Marley's column is the supply-limited cloud of a fresh updraft (storms); the mean is the smaller of the two."
+    },
+    "examples": [
+     {
+      "Ws": 294.0,
+      "F": 0.43,
+      "L": 540000.0,
+      "rho": 500.0,
+      "r": 2e-05,
+      "tc": 10000.0,
+      "W": 0.007962962962962963,
+      "tau": 1.1944444444444444
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.cloud_layer_seen",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "cloud_density",
+     "letter": "rhoc"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "depth",
+     "letter": "f"
+    },
+    {
+     "port": "particle_density",
+     "letter": "rho"
+    },
+    {
+     "port": "particle_radius",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "W"
+    },
+    {
+     "port": "optical_depth",
+     "letter": "tau"
+    }
+   ],
+   "params": [],
+   "checks": [
+    {
+     "port": "cloud_density",
+     "min": 0,
+     "finite": true,
+     "says": "a cloud's mass density must be zero or more, got {}"
+    },
+    {
+     "port": "scale_height",
+     "min": 0,
+     "finite": true,
+     "says": "a scale height must be zero or more, got {}"
+    },
+    {
+     "port": "depth",
+     "min": 0,
+     "finite": true,
+     "says": "a layer's depth must be zero or more, got {}"
+    },
+    {
+     "port": "particle_density",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's density must be more than zero, got {}"
+    },
+    {
+     "port": "particle_radius",
+     "min": 0,
+     "finite": true,
+     "says": "a particle's radius must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Braude, A. S., Irwin, P. G. J. et al. 2020, Colour and tropospheric cloud structure of Jupiter from MUSE/VLT, Icarus 338, 113589 (main cloud retrieved as a mass density in a layer). doi:10.1016/j.icarus.2019.113589",
+    "Irwin, P. G. J. et al. 2026, arXiv 2607.25542 (abstract read 1 Dec 2026: an optically thick lower cloud at 1 to 2 bar with particles of about 10 µm, possibly water ice, holding the chromophore)"
+   ],
+   "shown": "W = ρ_c f H, τ = 3W / (2 ρ_p r_eff)",
+   "equation": {
+    "name": "A cloud layer as retrievals see it",
+    "formula": "W = rhoc * f * H\ntau = 3 * W / (2 * rho * r)",
+    "inputs": {
+     "rhoc": {
+      "kind": "weather.cloud_density",
+      "unit": "kg m-3",
+      "name": "mass of cloud in each cubic metre of air"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "pressure scale height at the layer"
+     },
+     "f": {
+      "kind": "weather.cloud_depth",
+      "unit": "1",
+      "name": "the layer's depth in scale heights"
+     },
+     "rho": {
+      "kind": "material.ice_density",
+      "unit": "kg m-3",
+      "name": "density of the particles"
+     },
+     "r": {
+      "kind": "particle.radius",
+      "unit": "m",
+      "name": "the particles' effective radius"
+     }
+    },
+    "outputs": {
+     "W": {
+      "kind": "weather.condensed_column",
+      "unit": "kg m-2",
+      "name": "cloud above each square metre"
+     },
+     "tau": {
+      "kind": "particle.optical_depth",
+      "unit": "1",
+      "name": "the layer's optical depth straight down"
+     }
+    },
+    "source": {
+     "text": "Braude et al. 2020, Icarus 338, 113589",
+     "doi": "10.1016/j.icarus.2019.113589",
+     "where": "a retrieved cloud as a mass density through a layer; optical depth of large spheres, extinction efficiency 2"
+    },
+    "explain": {
+     "curious": "Telescopes see a thick cloud deep in Jupiter's air that no simple model of freezing gases explains. Until one does, the cloud is drawn as the telescopes measure it: how much cloud fills each cubic metre, how deep the layer is, and how big its particles are.",
+     "science": "A layer of mass density ρ_c over f scale heights holds W = ρ_c f H; spheres much larger than the wavelength have extinction efficiency 2, so τ = 3W / (2 ρ_p r_eff). The layer is an observed stand-in, not a mechanism (fudge row P3-main-cloud)."
+    },
+    "examples": [
+     {
+      "rhoc": 1.7e-06,
+      "H": 22000.0,
+      "f": 1.0,
+      "rho": 900.0,
+      "r": 1e-05,
+      "W": 0.0374,
+      "tau": 6.233333333333333
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.weather.jet_vorticity_step",
    "version": "1.0.0",
    "cost": "trivial",
@@ -1766,6 +2060,246 @@
       "lo": 0.9,
       "hi": 1.1,
       "h": 0.15624999999999964
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.stir_horizon",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strain",
+     "letter": "lam"
+    },
+    {
+     "port": "renewal",
+     "letter": "tau"
+    },
+    {
+     "port": "doublings",
+     "letter": "nd"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "horizon",
+     "letter": "ah"
+    }
+   ],
+   "checks": [
+    {
+     "port": "strain",
+     "min": 0,
+     "finite": true,
+     "says": "the eddies' strain must not be negative, got {}"
+    },
+    {
+     "port": "renewal",
+     "min": 0,
+     "finite": true,
+     "says": "a deck's renewal time must not be negative, got {}"
+    },
+    {
+     "port": "doublings",
+     "min": 0,
+     "finite": true,
+     "says": "the doublings to a pixel must not be negative, got {}"
+    }
+   ],
+   "references": [
+    "Stir horizon of the jet barriers design (SSE4-jet-barriers-design.md 5.2): cloud older than the time the eddies take to fold a band's width down to a pixel is stirred finer than the picture shows, so the picture follows only younger cloud and reads the rest as the band's mixed mean. Line stretching by a field of eddies doubles a length every ln 2 over their strain rate.",
+    "Aref, H. 1984, Stirring by chaotic advection, J. Fluid Mech. 143, 1: a stirred line's length grows exponentially, doubling at a steady rate (from memory, unverified). doi:10.1017/S0022112084001233"
+   ],
+   "shown": "a_h = min(n_d ln 2 / λ, 2τ)",
+   "equation": {
+    "name": "How far back a giant's picture follows its cloud",
+    "formula": "t2 = if lam > 0 then ln(2) / lam else 2 * tau\nah = min(nd * t2, 2 * tau)",
+    "inputs": {
+     "lam": {
+      "kind": "weather.strain_rate",
+      "unit": "s-1",
+      "name": "the eddies' mean strain: each size's share of the area times its speed over its radius, summed"
+     },
+     "tau": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "how long the top deck takes to be made anew"
+     },
+     "nd": {
+      "kind": "weather.doublings",
+      "unit": "1",
+      "name": "doublings of length from a band's width down to one pixel of the picture"
+     }
+    },
+    "outputs": {
+     "ah": {
+      "kind": "weather.stir_horizon",
+      "unit": "s",
+      "name": "the age beyond which cloud is stirred finer than a pixel"
+     }
+    },
+    "source": {
+     "text": "Aref 1984, Stirring by chaotic advection, J. Fluid Mech. 143, 1 (stretching doubles a line's length at a steady rate; from memory, unverified); horizon from SSE4-jet-barriers-design.md 5.2",
+     "doi": "10.1017/S0022112084001233",
+     "where": "line stretching by stirring"
+    },
+    "explain": {
+     "curious": "Old cloud on a giant has been stretched into threads too fine to see, so its picture only needs to follow the young cloud closely; the rest shows as each band's blended colour.",
+     "science": "Eddies of strain λ double a line's length every ln 2 / λ. After n_d doublings a band's width is folded down to a pixel, so cloud older than n_d ln 2 / λ (and never more than two lifetimes) shows as the band's mixed mean."
+    },
+    "examples": [
+     {
+      "lam": 2.17e-06,
+      "tau": 5572800.0,
+      "nd": 4.0,
+      "ah": 1277690.6554100374
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddy_mixing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    },
+    {
+     "port": "speed",
+     "letter": "u"
+    },
+    {
+     "port": "width",
+     "letter": "W"
+    },
+    {
+     "port": "shear",
+     "letter": "z"
+    },
+    {
+     "port": "hold_taper",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mixing",
+     "letter": "K"
+    }
+   ],
+   "params": [
+    {
+     "param": "mixing_constant",
+     "letter": "cK",
+     "default": 0.22,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "the share of an eddy's speed times its mixing length that spreads cloud north and south. Fitted (JB3) on the kernel's own paths: 0.41 on Jupiter, 0.12 on Neptune, their geometric mean taken; Saturn's paths circle its storms and were left out. Fudge register row 'the mixed face's spreading rate'"
+    }
+   ],
+   "checks": [
+    {
+     "port": "share",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy size's share of the area must not be negative, got {}"
+    },
+    {
+     "port": "speed",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's speed must not be negative, got {}"
+    },
+    {
+     "port": "width",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's width must not be negative, got {}"
+    },
+    {
+     "port": "shear",
+     "min": 0,
+     "finite": true,
+     "says": "the band's shear must not be negative, got {}"
+    },
+    {
+     "port": "hold_taper",
+     "min": 0,
+     "max": 1,
+     "finite": true,
+     "says": "the jets' taper must be between 0 and 1, got {}"
+    }
+   ],
+   "references": [
+    "Ferrari, R. and Nikurashin, M. 2010, Suppression of eddy diffusivity across jets in the Southern Ocean, J. Phys. Oceanogr. 40, 1501: a mean flow cuts eddy mixing across it. doi:10.1175/2010JPO4278.1",
+    "Mixing length shortened by shear: an eddy mixes over the distance its own wind covers before the band's shear draws it out, u / shear, and never more than its own radius (the jet barriers thread's reading of the kernel's paths, JB3)."
+   ],
+   "shown": "K = c_K s u min(u/ζ, W/2) B²",
+   "equation": {
+    "name": "How fast one size of a giant's eddies spreads cloud north and south",
+    "formula": "L = if z > 0 then min(u / z, W / 2) else W / 2\nK = cK * s * u * L * B * B",
+    "inputs": {
+     "s": {
+      "kind": "weather.eddy_share",
+      "unit": "1",
+      "name": "share of the band's area this size of eddy covers"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the eddies' peak wind"
+     },
+     "W": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "the eddies' width"
+     },
+     "z": {
+      "kind": "weather.shear",
+      "unit": "s-1",
+      "name": "the band's shear where the cloud is (the size of its own vorticity)"
+     },
+     "B": {
+      "kind": "weather.jet_taper",
+      "unit": "1",
+      "name": "how much the jets in reach let through: 1 none held, 0 a fully held jet"
+     },
+     "cK": {
+      "kind": "model.mixing_constant",
+      "unit": "1",
+      "name": "share of speed times mixing length that spreads cloud"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "weather.meridional_mixing",
+      "unit": "m2 s-1",
+      "name": "how fast these eddies spread cloud north and south"
+     }
+    },
+    "source": {
+     "text": "Ferrari and Nikurashin 2010 for mixing cut by a mean flow; the constant fitted on the kernel's own paths (JB3)",
+     "doi": "10.1175/2010JPO4278.1",
+     "where": "eddy diffusivity suppressed by a mean flow"
+    },
+    "explain": {
+     "curious": "A giant's eddies shuffle cloud north and south, but a strong jet's shear drags each swirl out before it can carry cloud far, and a jet that holds stops it altogether.",
+     "science": "An eddy of speed u spreads cloud over a mixing length: its own radius, or less where the band's shear ζ draws it out first, u/ζ. The rate is a share of u times that length, times the area the eddies cover, times the square of the taper with which the jets in reach hold them."
+    },
+    "examples": [
+     {
+      "s": 0.25,
+      "u": 9.0,
+      "W": 2800000.0,
+      "z": 1.2e-05,
+      "B": 1.0,
+      "K": 371250.0
      }
     ]
    }

@@ -1,24 +1,55 @@
-//! PQ10a: the energy a planet's trapped electrons put into a moon's top
+//! PQ10a: the energy a planet's trapped particles put into a moon's top
 //! layer of ground (dirty ice and coloured frosts design 4.3, "radiation").
-//! The belts are the field stage's (MF7 part 2, `sse_field`): the Solar
-//! System's planets keep their measured fields, matched by name as the
-//! field op does; any other planet is read from its own moment (MF2's core
-//! history or a giant's dynamo), radius, spin and the star's wind at its
-//! orbit. The power is the belt's spectrum at the moon's orbit put through
-//! the top layer's column (`sse_atoms::belts::layer_power`).
+//! The field stage reads it (`sse_field`, plasma design PL2,
+//! `FieldRead.moon_ground`): belt electrons and hot ions arriving on each
+//! moon, globe and hemisphere means after a moon's own shield, and the cold
+//! disc ions landing on its trailing face. The Solar System's planets keep
+//! their measured fields, matched by name as the field op does; any other
+//! planet is read from its own moment, radius, spin and the star's wind.
+//! Hot ions stop within microns, so all their energy stays in the top layer;
+//! of the electrons' energy, the share the layer keeps is the belt's own
+//! spectrum put through its column (`sse_field::energy_bands`).
 
+use sse_core::math as m;
 use sse_core::quantity::consts::{AU, R_EARTH};
 
-/// Electron power into a moon's top `column_kg_m2` of ground, W/m² over its
-/// whole surface, with one plain sentence on where it came from; None when
-/// it circles no magnetised planet inside its belts.
+/// What a planet's field puts onto one moon's ground.
+#[derive(Clone, Debug)]
+pub(crate) struct BeltPower {
+    /// Energy into the top layer, W/m², over the globe and over the
+    /// hemispheres centred on the trailing and leading apex.
+    pub layer_w_m2: f64,
+    pub trailing_w_m2: f64,
+    pub leading_w_m2: f64,
+    /// Cold disc ions landing on the trailing hemisphere, kg m⁻² s⁻¹, and
+    /// their mean mass, u (Io's sulphur onto Europa).
+    pub cold_ions_trailing_kg_m2_s: f64,
+    pub cold_ion_mass_u: f64,
+    pub why: String,
+}
+
+impl BeltPower {
+    /// The top layer's view of it (the survey sets `locked`).
+    pub fn plasma(&self) -> sse_surface::top_layer::Plasma {
+        sse_surface::top_layer::Plasma {
+            trailing_w_m2: self.trailing_w_m2,
+            leading_w_m2: self.leading_w_m2,
+            cold_ions_kg_m2_s: self.cold_ions_trailing_kg_m2_s,
+            cold_ion_mass_u: self.cold_ion_mass_u,
+            locked: false,
+        }
+    }
+}
+
+/// The field's particles onto a moon, None when it circles no magnetised
+/// planet or nothing reaches it.
 pub(crate) fn belt_power_at(
     bodies: &[sse_surface::Body],
     envelopes: &[sse_surface::SurfaceEnvelope],
     b: &sse_surface::Body,
     host_name: Option<&str>,
     column_kg_m2: f64,
-) -> Option<(f64, String)> {
+) -> Option<BeltPower> {
     let o = b
         .orbit
         .as_ref()
@@ -32,71 +63,107 @@ pub(crate) fn belt_power_at(
     let name = host_name.unwrap_or(&host.label);
     // The Solar System's measured fields (the field op's fixture), by name,
     // when the moon is one of the measured planet's moons (its orbit there).
-    if let Some((belts, dose)) = sol_fields(set)
+    let sol = sol_fields(set)
         .iter()
         .filter(|f| f.name.eq_ignore_ascii_case(name))
-        .filter_map(|f| f.read.belts.as_ref())
-        .find_map(|bl| {
-            bl.orbits
-                .iter()
-                .find(|x| near(x.distance_m))
-                .map(|x| (bl, x))
-        })
-    {
-        let w = belts.layer_power_w_m2(dose, column_kg_m2);
-        return (w > 0.0).then(|| {
-            (
-                w,
-                format!(
-                    "{name}'s measured field holds electron belts; at this orbit they put {w:.2e} W/m² into the top {column_kg_m2} kg/m² of ground."
-                ),
-            )
+        .find_map(|f| {
+            let g = f.read.moon_ground.iter().find(|g| near(g.distance_m))?;
+            Some((
+                f.read.belts.clone(),
+                g.clone(),
+                format!("{name}'s measured field"),
+            ))
         });
-    }
-    // Any other planet: from its own moment.
-    let env = envelopes.get(hi)?;
-    let moment = sse_surface::core::field_facts(env, host)?
-        .iter()
-        .find(|(k, _)| *k == "body.magnetic_moment")
-        .map(|x| x.1)
-        .filter(|m| *m > 0.0)?;
-    let star_au = crate::adopt::star_distance_au(bodies, host)?;
-    let wind = sse_physics::run("sse.light.stellar_wind", &[star_au.max(1e-3) * AU]).ok()?;
-    let fb = sse_field::Body {
-        address: host.address.to_string(),
-        radius_m: host.radius_earth * R_EARTH,
-        moment_a_m2: moment,
-        air: None,
-        wind: sse_field::Wind {
-            density_kg_m3: wind[0],
-            speed_m_s: wind[1],
-            bz_t: 0.0,
-        },
-        host: None,
-        layers: vec![],
-        surface_gravity_m_s2: env.gravity_m_s2,
-        free_space_dose_msv_day: None,
-        orbits_m: vec![d],
-        magnetic_tilt_deg: 0.0,
-        plasma_source_kg_s: 0.0,
-        pedersen_conductance_s: 0.0,
-        moons: vec![],
-        spin_period_s: host.spin_hours.map(|h| h.abs() * 3600.0).unwrap_or(0.0),
-        upper_air: None,
-        rings_outer_m: 0.0,
+    let (belts, g, from) = match sol {
+        Some(x) => x,
+        None => {
+            // Any other planet: from its own moment.
+            let env = envelopes.get(hi)?;
+            let moment = sse_surface::core::field_facts(env, host)?
+                .iter()
+                .find(|(k, _)| *k == "body.magnetic_moment")
+                .map(|x| x.1)
+                .filter(|m| *m > 0.0)?;
+            let star_au = crate::adopt::star_distance_au(bodies, host)?;
+            let wind =
+                sse_physics::run("sse.light.stellar_wind", &[star_au.max(1e-3) * AU]).ok()?;
+            let fb = sse_field::Body {
+                address: host.address.to_string(),
+                radius_m: host.radius_earth * R_EARTH,
+                moment_a_m2: moment,
+                air: None,
+                wind: sse_field::Wind {
+                    density_kg_m3: wind[0],
+                    speed_m_s: wind[1],
+                    bz_t: 0.0,
+                },
+                host: None,
+                layers: vec![],
+                surface_gravity_m_s2: env.gravity_m_s2,
+                free_space_dose_msv_day: None,
+                orbits_m: vec![d],
+                magnetic_tilt_deg: 0.0,
+                plasma_source_kg_s: 0.0,
+                pedersen_conductance_s: 0.0,
+                moons: vec![sse_field::MoonOrbit {
+                    address: b.address.to_string(),
+                    orbit_m: d,
+                    radius_m: b.radius_earth * R_EARTH,
+                    gas_kg_s: 0.0,
+                    ion_mass_u: 0.0,
+                    surface_field_t: 0.0,
+                }],
+                spin_period_s: host.spin_hours.map(|h| h.abs() * 3600.0).unwrap_or(0.0),
+                upper_air: None,
+                rings_outer_m: 0.0,
+                gm_m3_s2: env.gravity_m_s2 * m::pow(host.radius_earth * R_EARTH, 2.0),
+                radial_diffusion_d0_per_s: 0.0,
+                polarity: 0.0,
+            };
+            let r = sse_field::read(&fb, set).ok()?;
+            let g = r.moon_ground.iter().find(|g| near(g.distance_m))?.clone();
+            (
+                r.belts.clone(),
+                g,
+                format!("{name}'s field ({moment:.2e} A m²), fed by the star's wind,"),
+            )
+        }
     };
-    let r = sse_field::read(&fb, set).ok()?;
-    let belts = r.belts.as_ref()?;
-    let dose = belts.orbits.first()?;
-    let w = belts.layer_power_w_m2(dose, column_kg_m2);
-    (w > 0.0).then(|| {
-        (
-            w,
-            format!(
-                "{name}'s field ({moment:.2e} A m²) holds electron belts fed by the star's wind; at this orbit they put {w:.2e} W/m² into the top {column_kg_m2} kg/m² of ground."
-            ),
-        )
-    })
+    // The share of the electrons' energy the top layer keeps.
+    let kept = belts
+        .as_ref()
+        .and_then(|bl| {
+            let dose = bl.orbits.iter().find(|x| near(x.distance_m))?;
+            let e = sse_field::energy_bands(
+                bl,
+                &set.belts,
+                dose.distance_m,
+                &[1.0, 1.0e5],
+                column_kg_m2,
+            );
+            let (inc, kept): (f64, f64) = e.iter().fold((0.0, 0.0), |a, x| {
+                (a.0 + x.incident_kev_cm2_s, a.1 + x.in_layer_kev_cm2_s)
+            });
+            (inc > 0.0).then(|| (kept / inc).clamp(0.0, 1.0))
+        })
+        .unwrap_or(0.0);
+    let layer = |e: f64, i: f64| kept * e + i;
+    let p = BeltPower {
+        layer_w_m2: layer(g.electrons_w_m2, g.ions_w_m2),
+        trailing_w_m2: layer(g.electrons_trailing_w_m2, g.ions_trailing_w_m2),
+        leading_w_m2: layer(g.electrons_leading_w_m2, g.ions_leading_w_m2),
+        cold_ions_trailing_kg_m2_s: g.cold_ions_trailing_kg_m2_s,
+        cold_ion_mass_u: g.cold_ion_mass_u,
+        why: String::new(),
+    };
+    if p.layer_w_m2 <= 0.0 && p.cold_ions_trailing_kg_m2_s <= 0.0 {
+        return None;
+    }
+    let why = format!(
+        "{from} puts {:.2e} W/m² into the top {column_kg_m2} kg/m² of ground: hot ions {:.2e}, belt electrons {:.2e} of the {:.2e} arriving; its trailing face takes {:.2e}, its leading face {:.2e}.",
+        p.layer_w_m2, g.ions_w_m2, kept * g.electrons_w_m2, g.electrons_w_m2, p.trailing_w_m2, p.leading_w_m2
+    );
+    Some(BeltPower { why, ..p })
 }
 
 /// The field settings with the electron's constants from the shipped sheet.

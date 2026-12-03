@@ -892,6 +892,106 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ship.stage_dv",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "exhaust_speed",
+     "letter": "v"
+    },
+    {
+     "port": "start_mass",
+     "letter": "m0"
+    },
+    {
+     "port": "burnout_mass",
+     "letter": "m1"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "delta_v",
+     "letter": "dv"
+    }
+   ],
+   "checks": [
+    {
+     "port": "exhaust_speed",
+     "min": 0,
+     "finite": true,
+     "says": "exhaust speed must be zero or more, got {}"
+    },
+    {
+     "port": "start_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass at lighting must be more than zero, got {}"
+    },
+    {
+     "port": "burnout_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass at burnout must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, section 4.1 (the ideal rocket equation, Δv = v_e ln(m0/mf), for each stage of a multistage vehicle in turn, section 4.7). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+   ],
+   "shown": "Δv = v_e ln(m₀ / m₁)",
+   "equation": {
+    "name": "How much speed one stage's burn gives",
+    "formula": "dv = if m0 <= 0 or m1 <= 0 or m1 >= m0 then 0 else v * ln(m0 / m1)",
+    "inputs": {
+     "v": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "exhaust speed"
+     },
+     "m0": {
+      "kind": "ship.start_mass",
+      "unit": "kg",
+      "name": "whole mass when the stage lights"
+     },
+     "m1": {
+      "kind": "ship.burnout_mass",
+      "unit": "kg",
+      "name": "whole mass when its propellant is spent"
+     }
+    },
+    "outputs": {
+     "dv": {
+      "kind": "ship.delta_v",
+      "unit": "m s-1",
+      "name": "change of speed"
+     }
+    },
+    "source": {
+     "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
+     "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+     "where": "sections 4.1 and 4.7"
+    },
+    "explain": {
+     "curious": "A rocket that throws half its mass out the back gains about seven tenths of its exhaust speed. Dropping empty stages is how a rocket keeps that going: each stage starts lighter than the whole would have been.",
+     "science": "Tsiolkovsky's equation for one stage: the whole stack's mass at lighting over its mass at burnout, the log of that times the exhaust speed. A multistage burn is the sum over the stages, each stage's dry mass dropped before the next lights (staging is the kernel's bookkeeping; the physics is this block). No mass left to burn gives no change of speed."
+    },
+    "examples": [
+     {
+      "v": 4200.0,
+      "m0": 1000.0,
+      "m1": 500.0,
+      "dv": 2911.2181583517704
+     },
+     {
+      "v": 3000.0,
+      "m0": 1000.0,
+      "m1": 1000.0,
+      "dv": 0.0
+     }
+    ]
+   }
   }
  ]
 }

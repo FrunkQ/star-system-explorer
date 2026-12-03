@@ -2,5 +2,8 @@
 # Build the kernel to WebAssembly and generate its JS glue for the client.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build -p sse-wasm --release --target wasm32-unknown-unknown
-wasm-bindgen --target web --out-dir packages/kernel-client/wasm target/wasm32-unknown-unknown/release/sse_wasm.wasm
+# Its own profile (Cargo.toml, profile.wasm-release), then wasm-opt and the size check: Cloudflare refuses any file over 25 MiB.
+cargo build -p sse-wasm --profile wasm-release --target wasm32-unknown-unknown
+wasm-bindgen --target web --remove-name-section --out-dir packages/kernel-client/wasm target/wasm32-unknown-unknown/wasm-release/sse_wasm.wasm
+scripts/wasm-opt.sh packages/kernel-client/wasm/sse_wasm_bg.wasm
+scripts/check-kernel-size.sh packages/kernel-client/wasm/sse_wasm_bg.wasm

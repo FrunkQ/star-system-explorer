@@ -1752,6 +1752,20 @@
        "src": "mcdonough2003",
        "check": "unverified"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 7.26e-08,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.72e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -1794,6 +1808,20 @@
       "src": "lodders2003",
       "check": "unverified",
       "note": "no 50% condensation temperature: stays in the gas"
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 5.64e-08,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.68e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -1867,6 +1895,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 0.000197,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 0.000207,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2079,6 +2121,22 @@
        "check": "unverified",
        "note": "primitive mantle (pyrolite)"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 5.63e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance",
+       "note": "ground state C(3P)"
+      },
+      "rate_1au_active": {
+       "v": 1.26e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance",
+       "note": "ground state C(3P)"
+      }
      }
     },
     {
@@ -2157,6 +2215,20 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.31e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 5.9e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2212,6 +2284,22 @@
       "src": "palme-oneill2014",
       "check": "unverified",
       "note": "CI chondrite by mass; from Palme and O'Neill 2014 (pyrolite 0.3.9 CH_PalmeONeill2014.csv, one copy); neither copy of McDonough and Sun 1995 carries it"
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.44e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance",
+       "note": "ground state O(3P)"
+      },
+      "rate_1au_active": {
+       "v": 6.59e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance",
+       "note": "ground state O(3P)"
+      }
      }
     },
     {
@@ -2334,6 +2422,20 @@
        "note": "50% condensed from a gas of solar make-up at 1e-4 bar (Table 8)"
       },
       "note": "condenses only below any disc's temperature"
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 1.84e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 5.87e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2405,6 +2507,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 7.26e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 7.91e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2479,6 +2595,20 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 6.49e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.17e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2549,6 +2679,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 0.0012,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 0.0013,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2628,6 +2772,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.29e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 4.81e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -2785,6 +2943,22 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 1.37e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance",
+       "note": "ground state S(3P)"
+      },
+      "rate_1au_active": {
+       "v": 3e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance",
+       "note": "ground state S(3P)"
+      }
      }
     },
     {
@@ -2912,6 +3086,20 @@
        "at_pa": 10.0,
        "note": "50% condensed from a gas of solar make-up at 1e-4 bar (Table 8)"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 3.42e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 7.74e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -2982,6 +3170,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 2.7e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 2.79e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -3054,6 +3256,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 0.000305,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 0.000325,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -3431,6 +3647,20 @@
        "check": "unverified",
        "note": "bulk continental crust"
       }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 5.76e-07,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.17e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
+      }
      }
     },
     {
@@ -3508,6 +3738,20 @@
        "src": "rudnick-gao2003",
        "check": "unverified",
        "note": "bulk continental crust"
+      }
+     },
+     "photoionisation": {
+      "rate_1au_quiet": {
+       "v": 8.2e-06,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from a quiet Sun; scales as the inverse square of the distance"
+      },
+      "rate_1au_active": {
+       "v": 1.95e-05,
+       "unit": "s-1",
+       "src": "huebner2015",
+       "at_place": "1 au from an active Sun; scales as the inverse square of the distance"
       }
      }
     },
@@ -12340,8 +12584,7 @@
       "lifetime_1au": {
        "v": 83000.0,
        "unit": "s",
-       "src": "huebner1992",
-       "check": "unverified",
+       "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (mostly H2O to H + OH); about a day. The active Sun's is about half"
       }
@@ -12588,8 +12831,7 @@
       "lifetime_1au": {
        "v": 500000.0,
        "unit": "s",
-       "src": "huebner1992",
-       "check": "unverified",
+       "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (mostly CO2 to CO + O)"
       }
@@ -14162,6 +14404,28 @@
        "src": "nist-handbook-na",
        "note": "41449.451 cm-1, Baugh et al. 1998"
       }
+     },
+     "desorption": {
+      "photon_cross_section": {
+       "v": 3e-24,
+       "unit": "m2",
+       "src": "yakshinskiy2000",
+       "note": "3e-20 cm2 for photons of about 5 eV (threshold about 4 eV), Na on amorphous SiO2 as a model mineral surface"
+      },
+      "electron_cross_section": {
+       "v": 1e-23,
+       "unit": "m2",
+       "src": "yakshinskiy2000",
+       "note": "1e-19 cm2 for 11 eV electrons (threshold about 4 eV); at Mercury's cusps this release is negligible (Killen et al. 2025: at most about 6e18 Na+ per second)"
+      }
+     },
+     "sputtering": {
+      "binding_energy_feldspar": {
+       "v": 7.9,
+       "unit": "eV",
+       "src": "killen2022",
+       "note": "Na in albite, from molecular dynamics (Morrissey et al. 2022); exosphere models long used 0.27 eV. A higher binding energy gives fewer, faster sputtered atoms"
+      }
      }
     },
     {
@@ -14291,6 +14555,12 @@
        ],
        "src": "fudge-register",
        "check": "authored"
+      },
+      "visible_clear": {
+       "v": true,
+       "src": "vandaele2009",
+       "check": "unverified",
+       "note": "absorbs below about 320 nm, its tail fading by 400 nm (a faint yellowing in very thick columns is left out)"
       }
      }
     },
@@ -14424,8 +14694,7 @@
       "lifetime_1au": {
        "v": 1300000.0,
        "unit": "s",
-       "src": "huebner1992",
-       "check": "unverified",
+       "src": "huebner2015",
        "at_place": "1 au from a quiet Sun; scales as the distance squared",
        "note": "quiet Sun, all branches (dissociation and ionisation to CO+)"
       }
@@ -14507,6 +14776,12 @@
        "src": "fudge-register",
        "check": "authored",
        "note": "H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet"
+      },
+      "visible_clear": {
+       "v": true,
+       "src": "wu1998",
+       "check": "unverified",
+       "note": "absorbs below about 260 nm only"
       }
      },
      "chemical": {
@@ -15656,6 +15931,99 @@
      }
     },
     {
+     "id": "ph3",
+     "formula": {
+      "p": 1,
+      "h": 3
+     },
+     "names": {
+      "physics": "phosphine",
+      "plain": "phosphine",
+      "story": "phosphine"
+     },
+     "phases": {
+      "boiling_point_k": {
+       "v": 185.4,
+       "unit": "K",
+       "src": "crc-ph3",
+       "check": "unverified",
+       "note": "at one atmosphere"
+      }
+     },
+     "optical": {
+      "visible_clear": {
+       "v": true,
+       "src": "chen1991",
+       "check": "unverified",
+       "note": "absorbs below about 235 nm only"
+      }
+     }
+    },
+    {
+     "id": "p2h4",
+     "formula": {
+      "p": 2,
+      "h": 4
+     },
+     "names": {
+      "physics": "diphosphine (P2H4)",
+      "plain": "phosphorus haze",
+      "story": "phosphorus haze"
+     },
+     "phases": {
+      "density_solid": {
+       "v": 1010.0,
+       "unit": "kg m-3",
+       "src": "crc-ph3",
+       "check": "unverified",
+       "note": "the liquid's density, standing in for the solid"
+      }
+     },
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        225.0,
+        336.0,
+        410.0,
+        502.0,
+        547.0,
+        689.0,
+        727.0,
+        750.0,
+        889.0,
+        937.0
+       ],
+       "n": [
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74
+       ],
+       "k": [
+        0.006,
+        0.016,
+        0.026,
+        0.008,
+        0.003,
+        0.0013,
+        0.0005,
+        0.0005,
+        0.0005,
+        0.0005
+       ],
+       "src": "sanzrequena2019",
+       "check": "authored",
+       "note": "n 1.74 at 195 K (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); k as Sanz-Requena et al. 2019 retrieve it for Saturn's upper tropospheric haze (table 3, region 1, 60 N; their n held at 1.43, their radius 0.15 um), the haze diphosphine is the leading candidate for; diphosphine's own k is not measured (fudge register, giant colourants)"
+      }
+     }
+    },
+    {
      "id": "o+2",
      "formula": {
       "o": 1
@@ -15950,6 +16318,65 @@
      }
     },
     {
+     "id": "chromophore",
+     "names": {
+      "physics": "Jovian red chromophore (photolysed ammonia with acetylene)",
+      "plain": "giant-planet red colouring",
+      "story": "red cloud stain"
+     },
+     "recipe": {},
+     "by": "mass",
+     "src": "braude2020",
+     "check": "verified",
+     "note": "the red colour-carrier in Jupiter's clouds; its make-up is unknown (Carlson et al. 2016 propose photolysed ammonia reacting with acetylene)",
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        650.0,
+        700.0,
+        750.0,
+        800.0,
+        850.0,
+        900.0,
+        950.0
+       ],
+       "n": [
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4
+       ],
+       "k": [
+        0.033,
+        0.023,
+        0.016,
+        0.0107,
+        0.0077,
+        0.0081,
+        0.0078,
+        0.0065,
+        0.0091,
+        0.0083,
+        0.007
+       ],
+       "src": "braude2020",
+       "retrieved_radius_um": 0.05,
+       "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"
+      }
+     }
+    },
+    {
      "id": "fuel-hydrogen",
      "names": {
       "physics": "liquid hydrogen",
@@ -16083,6 +16510,20 @@
       "src": "turcotte2014",
       "check": "unverified",
       "note": "typical of the continental crust's granites and gneisses near the surface (about 2 to 3); read by the life suite's deep-crust warming"
+     },
+     "faults": {
+      "displacement_length_ratio": {
+       "v": 0.0065,
+       "unit": "1",
+       "src": "watters2000",
+       "note": "lobate-scarp thrusts on Mercury, 6.5 +/- 3.2e-3 (n = 10); Mars 5.9 +/- 2.0e-3; terrestrial thrusts about ten times more"
+      },
+      "thrust_dip": {
+       "v": 30.0,
+       "unit": "deg",
+       "src": "broquet2026",
+       "note": "25 to 35 degrees argued, about 20% on the contraction; dips below 25 degrees not supported (watters2021); weak graphite-lined faults can be shallower (Vergara Sassarini et al. 2026), which is a material property, not this row"
+      }
      }
     },
     {
@@ -16155,6 +16596,23 @@
        "src": "morschhauser2011",
        "check": "unverified",
        "note": "at 20% melt taken"
+      },
+      "solidus_rise_depleted_at": {
+       "v": 0.2,
+       "unit": "1",
+       "src": "morschhauser2011",
+       "check": "unverified",
+       "note": "share of the mantle taken as melt at which the solidus has risen by solidus_rise_depleted (linear)"
+      },
+      "solidus_water_drop": {
+       "fit": "dT = a X^b, dT in K, X water in the melt in wt%",
+       "coeffs": [
+        43.0,
+        0.75
+       ],
+       "src": "katz2003",
+       "check": "unverified",
+       "note": "hydrous peridotite melting"
       }
      },
      "rigidity": {
@@ -16184,12 +16642,26 @@
        "src": "hirth-kohlstedt2003",
        "check": "unverified"
       },
-      "dry_factor": {
-       "v": 100.0,
+      "water_exponent": {
+       "v": 1.2,
        "unit": "1",
        "src": "hirth-kohlstedt2003",
        "check": "unverified",
-       "note": "dry over wet; water weakens olivine 10 to 100 times"
+       "note": "r: about 1 for diffusion creep, 1.2 for dislocation creep"
+      },
+      "water_ref": {
+       "v": 0.000125,
+       "unit": "1",
+       "src": "hirth-kohlstedt1996",
+       "check": "unverified",
+       "note": "mass fraction of water in the mantle viscosity_ref was calibrated on (Earth's upper mantle, 50 to 200 ppm)"
+      },
+      "water_floor": {
+       "v": 1e-05,
+       "unit": "1",
+       "src": "hirth-kohlstedt1996",
+       "check": "unverified",
+       "note": "mass fraction below which rock creeps as dry (nominally anhydrous minerals keep about 10 ppm)"
       },
       "melt_weakening": {
        "v": 26.0,
@@ -16589,6 +17061,13 @@
       "check": "unverified",
       "note": "chondritic and basaltic rock about 100 MPa; recalled, not read"
      },
+     "yield_strength": {
+      "v": 40000000.0,
+      "unit": "Pa",
+      "src": "slyuta1997",
+      "check": "authored",
+      "note": "what rock holds against its own weight over geological time, the middle of 16 to 60 MPa read from the shapes of Pallas and Ceres; sets the round size (sse-small round_km, fudge SB-round-mix)"
+     },
      "rubble_cohesion": {
       "v": 25.0,
       "unit": "Pa",
@@ -16671,6 +17150,13 @@
       "src": "fudge-register",
       "check": "unverified",
       "note": "cold water ice about 10 MPa; recalled, not read"
+     },
+     "yield_strength": {
+      "v": 1000000.0,
+      "unit": "Pa",
+      "src": "slyuta1997",
+      "check": "authored",
+      "note": "what ice holds against its own weight over geological time at about 70 K, the middle of 0.38 to 1.4 MPa read from the shapes of Mimas and Hyperion; colder ice is stronger (Proteus 1.62 MPa at 30 to 40 K), not yet weighed; sets the round size (sse-small round_km, fudge SB-round-mix)"
      }
     },
     {
@@ -17716,6 +18202,12 @@
       "check": "unverified",
       "at_place": "Earth's core-mantle boundary",
       "note": "pure liquid iron, Table 1 in parentheses; 1.56e6 at the inner-core boundary"
+     },
+     "expansivity_liquid": {
+      "v": 0.000242,
+      "unit": "K-1",
+      "src": "kamiya2021",
+      "note": "liquid iron at 1 bar, 1818 to 1998 K (the paper also gives alpha = 1.37e-3 - 6.0e-7 T). Deep in a core the pressure makes it several times smaller; the radius history takes it from here at low pressure only"
      }
     },
     {
@@ -17919,6 +18411,12 @@
       "at_k": 5700.0,
       "at_place": "Earth's inner-core boundary",
       "note": "Table 1, density jump 0.6 g/cm3"
+     },
+     "density_step_freezing": {
+      "v": 600.0,
+      "unit": "kg m-3",
+      "src": "cao2004",
+      "note": "PREM's jump at Earth's inner core boundary, as Cao and Romanowicz 2004 quote it; reflected-wave studies find more, up to above 1000; Shearer and Masters 1990 bound it below 1000 (shearer1990)"
      }
     },
     {
@@ -18901,6 +19399,36 @@
       "src": "giordano2008",
       "check": "unverified",
       "note": "10 to 100 Pa s"
+     },
+     "regassing": {
+      "hydrated_thickness": {
+       "v": 3000.0,
+       "unit": "m",
+       "src": "cowan-abbot2014",
+       "check": "unverified",
+       "note": "depth cracks let seawater into the crust"
+      },
+      "hydrated_water": {
+       "v": 0.05,
+       "unit": "1",
+       "src": "cowan-abbot2014",
+       "check": "unverified",
+       "note": "mass fraction of water in hydrated crust"
+      },
+      "efficiency": {
+       "v": 0.1,
+       "unit": "1",
+       "src": "cerpa2022",
+       "check": "unverified",
+       "note": "share of the slab's water that survives dehydration into the deep mantle: 10 to 20 per cent (Cerpa et al. 2022); about 9 per cent averaged over time (van Keken et al. 2011)"
+      },
+      "ridge_per_circumference": {
+       "v": 1.5,
+       "unit": "1",
+       "src": "cowan-abbot2014",
+       "check": "unverified",
+       "note": "spreading ridge length over the world's circumference (Earth's about 65,000 km)"
+      }
      }
     },
     {
@@ -19636,6 +20164,77 @@
      }
     },
     {
+     "id": "sulfur-haze",
+     "names": {
+      "physics": "orthorhombic sulphur (S8) haze",
+      "plain": "sulphur haze",
+      "story": "yellow sulphur smog"
+     },
+     "recipe": {
+      "s": 1.0
+     },
+     "by": "mass",
+     "src": "gao2017",
+     "check": "authored",
+     "note": "the yellow haze a temperate giant's hydrogen sulphide becomes in starlight (Gao et al. 2017)",
+     "density": {
+      "v": 2070.0,
+      "unit": "kg m-3",
+      "src": "crc-sulfur",
+      "check": "unverified",
+      "note": "rhombic sulphur"
+     },
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        380.0,
+        400.0,
+        420.0,
+        440.0,
+        460.0,
+        480.0,
+        500.0,
+        550.0,
+        600.0,
+        700.0,
+        800.0,
+        950.0
+       ],
+       "n": [
+        2.35,
+        2.3,
+        2.25,
+        2.2,
+        2.16,
+        2.13,
+        2.11,
+        2.07,
+        2.04,
+        2.01,
+        1.99,
+        1.97
+       ],
+       "k": [
+        0.05,
+        0.02,
+        0.006,
+        0.0015,
+        0.0003,
+        5e-05,
+        1e-05,
+        2e-06,
+        1e-06,
+        1e-06,
+        1e-06,
+        1e-06
+       ],
+       "src": "fuller1998",
+       "check": "authored",
+       "note": "an estimate of Fuller et al. 1998's curve as Gao et al. 2017 plot and describe it (k rising below 0.45 um from vibrational modes, scattering beyond, n near 2); not read from the handbook's table (fudge register, giant colourants)"
+      }
+     }
+    },
+    {
      "id": "interplanetary-dust",
      "names": {
       "physics": "interplanetary dust particles",
@@ -20324,16 +20923,40 @@
      "doi": "10.1017/CBO9781139165327"
     },
     {
+     "id": "braude2020",
+     "text": "Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Icarus 338, 113589: colour and tropospheric cloud structure of Jupiter from MUSE/VLT, retrieving a universal chromophore (table 3, retrieved imaginary index of the chromophore)",
+     "status": "verified",
+     "url": "https://arxiv.org/abs/1912.00918"
+    },
+    {
+     "id": "broquet2026",
+     "text": "Broquet, A. and Andrews-Hanna, J. C. 2026, JGR Planets: Mercury's tectonic and geodynamic history 1, contractional landforms and strain by machine learning; fault dip 30 degrees, 25 to 35 degrees moves the contraction by about 20%",
+     "status": "verified",
+     "doi": "10.1029/2025JE009584"
+    },
+    {
      "id": "buecker-wagner2006",
      "text": "Buecker, D. and Wagner, W. 2006, J. Phys. Chem. Ref. Data 35, 205: a reference equation of state for the thermodynamic properties of ethane from the melting line to 675 K and pressures up to 900 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1063/1.1859286"
     },
     {
+     "id": "cao2004",
+     "text": "Cao, A. and Romanowicz, B. 2004, Geophysical Journal International 157, 1146: constraints on density and shear velocity contrasts at the inner core boundary; PREM's density jump 0.60 g/cm3 against PKiKP/PcP studies that find more, sometimes above 1.0 g/cm3",
+     "status": "verified",
+     "doi": "10.1111/j.1365-246X.2004.02330.x"
+    },
+    {
      "id": "carrillosanchez2016",
      "text": "Carrillo-Sánchez, J. D., Nesvorný, D., Pokorný, P., Janches, D. and Plane, J. M. C. 2016, Geophysical Research Letters 43, 11979: sources of cosmic dust in the Earth's atmosphere; 43 ± 14 t/day, dust grains of 2.2 g/cm³",
      "status": "unverified",
      "doi": "10.1002/2016GL071697"
+    },
+    {
+     "id": "cerpa2022",
+     "text": "Cerpa, N. G., Arcay, D. and Padron-Navarta, J. A. 2022, Nature Geoscience: sea-level stability over geological time owing to limited deep subduction of hydrated mantle (10 to 20 per cent of subducted water reaches the deep mantle)",
+     "status": "unverified",
+     "doi": "10.1038/s41561-022-00924-3"
     },
     {
      "id": "cezairliyan1977",
@@ -20364,6 +20987,12 @@
      "text": "Chaplin, M., Water Structure and Science (London South Bank University): the water phase diagram page (triple points, with its references) and the ice phases page (structural table: densities, ordering, space groups). A curated secondary source; each triple point cites a primary paper there",
      "status": "verified",
      "url": "https://water.lsbu.ac.uk/water/water_phase_diagram.html"
+    },
+    {
+     "id": "chen1991",
+     "text": "Chen, F., Judge, D. L., Wu, C. Y. R., Caldwell, J., White, H. P. and Wagener, R. 1991, J. Geophys. Res. 96, 17519: high-resolution, low-temperature photoabsorption cross sections of C2H2, PH3, AsH3 and GeH4",
+     "status": "unverified",
+     "doi": "10.1029/91JE01687"
     },
     {
      "id": "cheng2021",
@@ -20416,10 +21045,26 @@
      "doi": "10.1029/2008GC002138"
     },
     {
+     "id": "cowan-abbot2014",
+     "text": "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27: water cycling between ocean and mantle, super-Earths need not be waterworlds (regassing by hydrated oceanic crust at spreading ridges)",
+     "status": "unverified",
+     "doi": "10.1088/0004-637X/781/1/27"
+    },
+    {
      "id": "crc-handbook",
      "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, CRC Press (quartz 2650 kg/m3)",
      "status": "unverified",
      "doi": "10.1201/9781315380476"
+    },
+    {
+     "id": "crc-ph3",
+     "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: phosphine (boiling point -87.75 C) and diphosphine (density 1.01 g/cm3)",
+     "status": "unverified"
+    },
+    {
+     "id": "crc-sulfur",
+     "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: sulfur (rhombic), density 2.07 g/cm3",
+     "status": "unverified"
     },
     {
      "id": "dabrowska2015",
@@ -20532,6 +21177,17 @@
      "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/docs/fudges.md"
     },
     {
+     "id": "fuller1998",
+     "text": "Fuller, K. A., Downing, H. D. and Querry, M. R. 1998, Orthorhombic sulfur (alpha-S), in Handbook of Optical Constants of Solids III, ed. E. D. Palik, Academic Press, 899; as plotted by Gao et al. 2017, figure 3",
+     "status": "unverified"
+    },
+    {
+     "id": "gao2017",
+     "text": "Gao, P., Marley, M. S., Zahnle, K., Robinson, T. D. and Lewis, N. K. 2017, AJ 153, 139: sulfur hazes in giant exoplanet atmospheres, impacts on reflected light spectra",
+     "status": "verified",
+     "doi": "10.3847/1538-3881/aa5fab"
+    },
+    {
      "id": "gao2023-ammonia",
      "text": "Gao, K., Wu, J., Bell, I. H., Harvey, A. H. and Lemmon, E. W. 2023, J. Phys. Chem. Ref. Data 52, 013102: a reference equation of state with an associating term for the thermodynamic properties of ammonia; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
@@ -20597,6 +21253,12 @@
      "text": "Huebner, W. F., Keady, J. J. and Lyon, S. P. 1992, Astrophysics and Space Science 195, 1: solar photo rates for planetary atmospheres and atmospheric pollutants (quiet- and active-Sun rate coefficients at 1 au for every photodissociation and photoionisation branch)",
      "status": "unverified",
      "doi": "10.1007/BF00644558"
+    },
+    {
+     "id": "huebner2015",
+     "text": "Huebner, W. F. and Mukherjee, J. 2015, Planetary and Space Science 106, 11: photoionization and photodissociation rates in solar and blackbody radiation fields (quiet- and active-Sun rate coefficients at 1 au, Tables 1 to 10; read in the accepted manuscript)",
+     "status": "verified",
+     "doi": "10.1016/j.pss.2014.11.022"
     },
     {
      "id": "hui2017",
@@ -20680,6 +21342,12 @@
      "url": "https://ntrs.nasa.gov/api/citations/19790020174/downloads/19790020174.pdf"
     },
     {
+     "id": "kamiya2021",
+     "text": "Kamiya, A., Terasaki, H. and Kondo, T. 2021, American Mineralogist 106: precise determination of the effect of temperature on the density of solid and liquid iron, nickel and tin; liquid Fe 1818 to 1998 K at 1 bar, alpha = 2.42(1)e-4 K-1 taken as constant",
+     "status": "verified",
+     "doi": "10.2138/am-2021-7509"
+    },
+    {
      "id": "kaplinghat2016",
      "text": "Kaplinghat, M., Tulin, S. and Yu, H.-B. 2016, Phys. Rev. Lett. 116, 041302: dark matter halos as particle colliders",
      "status": "verified",
@@ -20722,6 +21390,12 @@
      "text": "Kibbey, T. P., New solid propellant additives: evaluation for NASA mission use cases, NASA Marshall Space Flight Center (JANNAF), Table 1 (STAR-48BV): aluminium 18% by mass, polymer 22% by volume, theoretical bulk density 1.813 g/cm3, propellant Isp 294.2 s at expansion ratio 54.8",
      "status": "unverified",
      "url": "https://ntrs.nasa.gov/api/citations/20240015535/downloads/JANNAF%209871%20Propellants%20for%20Space%20Kibbey.pdf"
+    },
+    {
+     "id": "killen2022",
+     "text": "Killen, R. M., Morrissey, L. S. et al. 2022, Planetary Science Journal 3, 139 (and erratum): the influence of surface binding energy on sputtering in models of the sodium exosphere of Mercury; binding energies 0.27 to 7.9 eV, 7.9 eV from molecular dynamics for albite",
+     "status": "verified",
+     "doi": "10.3847/PSJ/ac67de"
     },
     {
      "id": "kim1975",
@@ -21286,6 +21960,12 @@
      "doi": "10.1063/1.5085163"
     },
     {
+     "id": "sanzrequena2019",
+     "text": "Sanz-Requena, J. F., Perez-Hoyos, S., Sanchez-Lavega, A., del Rio-Gaztelurrutia, T. and Irwin, P. G. J. 2019, Icarus 333, 22: hazes and clouds in a singular triple vortex in Saturn's atmosphere from HST/WFC3 multispectral imaging, table 3",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2019.05.037"
+    },
+    {
      "id": "schlegel1979",
      "text": "Schlegel, A., Alvarado, S. F. and Wachter, P. 1979, Journal of Physics C: Solid State Physics 12, 1157-1164: optical properties of magnetite (Fe3O4); n and k as read from the University of Waterloo Natural Phenomena Simulation Group's files riMag.txt and ecMag.txt (interpolated to 1 nm, 310 to 1230 nm) on 24 Nov 2026",
      "status": "unverified",
@@ -21328,6 +22008,12 @@
      "doi": "10.1063/1.555898"
     },
     {
+     "id": "shearer1990",
+     "text": "Shearer, P. M. and Masters, G. 1990, Geophysical Journal International 102, 491: the density and shear velocity contrast at the inner core boundary; PKiKP amplitudes bound the jump below 1.0 g/cm3",
+     "status": "verified",
+     "doi": "10.1111/j.1365-246X.1990.tb04481.x"
+    },
+    {
      "id": "sher-beck1981",
      "text": "Sher, R. and Beck, C. 1981, Fission energy release for 16 fissioning nuclides, EPRI NP-1771, Stanford University, Table VI (U-235, thermal): 202.48 MeV in all, fragments 169.12, prompt neutrons 4.79, prompt gammas 6.97, delayed betas 6.50, delayed gammas 6.33, neutrinos 8.75 MeV per fission",
      "status": "unverified",
@@ -21350,6 +22036,12 @@
      "text": "Astronomy and Astrophysics 694, A133 (2025), table B.5: [S II] effective collision strengths at 10,000 K and Einstein A, a fit to Tayal, S. S. and Zatsarinny, O. 2010, ApJS 188, 32 (doi:10.1088/0067-0049/188/1/32)",
      "status": "unverified",
      "doi": "10.1051/0004-6361/202451865"
+    },
+    {
+     "id": "slyuta1997",
+     "text": "Slyuta, E. N. and Voropaev, S. A. 1997, Icarus 129, 401: gravitational deformation in shaping asteroids and small satellites; the yield strength a body needs to keep a non-equilibrium figure, read from the shapes of bodies in the transition: icy Mimas and Hyperion 0.38 to 1.4 MPa at 70 K, Proteus 1.62 MPa at 30 to 40 K, Pallas and Ceres 16.0 to 60.2 MPa (abstract)",
+     "status": "verified",
+     "doi": "10.1006/icar.1997.5776"
     },
     {
      "id": "smc-inconel718",
@@ -21380,6 +22072,18 @@
      "text": "Span, R., Lemmon, E. W., Jacobsen, R. T., Wagner, W. and Yokozeki, A. 2000, J. Phys. Chem. Ref. Data 29, 1361: a reference equation of state for the thermodynamic properties of nitrogen from 63.151 to 1000 K and pressures to 2200 MPa; read through CoolProp 8.1.0 (handover/packages/MP32-data/sat-liquids.csv)",
      "status": "unverified",
      "doi": "10.1063/1.1349047"
+    },
+    {
+     "id": "sromovsky2019",
+     "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2020, Icarus 344, 113398: Saturn's south polar cloud composition and structure inferred from 2006 Cassini/VIMS spectra and ISS images",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2019.113398"
+    },
+    {
+     "id": "sromovsky2021",
+     "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2021.114409"
     },
     {
      "id": "sse-light-bands",
@@ -21479,6 +22183,12 @@
      "url": "https://ntrs.nasa.gov/citations/19770009539"
     },
     {
+     "id": "vandaele2009",
+     "text": "Vandaele, A. C., Hermans, C. and Fally, S. 2009, J. Quant. Spectrosc. Radiat. Transfer 110, 2115: Fourier transform measurements of SO2 absorption cross sections, 227 to 420 nm",
+     "status": "unverified",
+     "doi": "10.1016/j.jqsrt.2009.05.006"
+    },
+    {
      "id": "verner1996",
      "text": "Verner, D. A., Ferland, G. J., Korista, K. T. and Yakovlev, D. G. 1996, ApJ 465, 487: analytic fits for partial photoionisation cross-sections (table 1)",
      "status": "unverified",
@@ -21516,16 +22226,45 @@
      "url": "https://atmos.uw.edu/ice_optical_constants/"
     },
     {
+     "id": "watters2000",
+     "text": "Watters, T. R., Schultz, R. A. and Robinson, M. S. 2000, Geophysical Research Letters 27, 3659: displacement-length relations of thrust faults associated with lobate scarps on Mercury and Mars; gamma Mercury 6.5 +/- 3.2e-3, Mars 5.9 +/- 2.0e-3, about ten times below terrestrial thrusts",
+     "status": "verified",
+     "doi": "10.1029/2000GL011554"
+    },
+    {
+     "id": "watters2021",
+     "text": "Watters, T. R. 2021, Communications Earth and Environment 2, 9: a case for limited global contraction of Mercury; dips below 25 degrees not supported by terrestrial analogues or forward models",
+     "status": "verified",
+     "doi": "10.1038/s43247-020-00076-5"
+    },
+    {
      "id": "wikipedia-ice-phases",
      "text": "Wikipedia, Phases of ice (read 22 Nov 2026): table of phases with formation conditions; used only where it agrees with the LSBU tables",
      "status": "verified",
      "url": "https://en.wikipedia.org/wiki/Phases_of_ice"
     },
     {
+     "id": "wohlfarth2008",
+     "text": "Wohlfarth, C. 2008, Refractive index of diphosphine, in Landolt-Boernstein III/47, Optical Constants, Springer; as quoted by Sromovsky et al. 2019, section 3.4.2",
+     "status": "unverified"
+    },
+    {
+     "id": "wu1998",
+     "text": "Wu, C. Y. R. and Chen, F. Z. 1998, J. Quant. Spectrosc. Radiat. Transfer 60, 17: temperature-dependent photoabsorption cross sections of H2S, 160 to 260 nm",
+     "status": "unverified",
+     "doi": "10.1016/S0022-4073(97)00151-6"
+    },
+    {
      "id": "wu2024-ce5",
      "text": "Wu, Y. Z., Chai, Y. M., Lu, Y., Chen, X. J., Wang, W. W. and Jin, Q. 2024, Astronomy and Astrophysics 682, A112: visible and near-infrared spectral results of Chang'E-5 surficial and subsurface soils; Table 1 lists the Is/FeO maturity of the LSCC Apollo soils (<45 micron, from Taylor et al. 2001) and the classes immature < 30, submature 30 to 60, mature > 60 (Morris 1976, 1978)",
      "status": "unverified",
      "doi": "10.1051/0004-6361/202347577"
+    },
+    {
+     "id": "yakshinskiy2000",
+     "text": "Yakshinskiy, B. V. and Madey, T. E. 2000, Surface Science 451, 160: desorption induced by electronic transitions of Na from SiO2; ESD threshold about 4 eV, cross-section about 1e-19 cm2 at 11 eV; PSD threshold about 4 eV, cross-section about 3e-20 cm2 at 5 eV",
+     "status": "verified",
+     "doi": "10.1016/S0039-6028(00)00022-4"
     },
     {
      "id": "yu2000",

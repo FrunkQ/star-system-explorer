@@ -559,6 +559,20 @@ pub fn signatures_golden() -> serde_json::Value {
     serde_json::Value::Object(out)
 }
 
+/// The fixture Earth's heat by age against today's,
+/// `tests/fixtures/life/earth-heat.json` (Myr, ratio).
+pub fn earth_heat_rel() -> Vec<(f64, f64)> {
+    let v: serde_json::Value =
+        serde_json::from_str(include_str!("../../../tests/fixtures/life/earth-heat.json"))
+            .expect("earth heat fixture");
+    v["heat_rel"]
+        .as_array()
+        .expect("heat_rel")
+        .iter()
+        .map(|x| (x[0].as_f64().unwrap_or(0.0), x[1].as_f64().unwrap_or(0.0)))
+        .collect()
+}
+
 /// L2 fixtures: Earth with no dated oxygen (the air box decides), and a
 /// small, reduced, volcanically busy world on the same habitats.
 pub fn coupled_manifest(name: &str) -> crate::feedback::CoupledManifest {
@@ -574,7 +588,15 @@ pub fn coupled_manifest(name: &str) -> crate::feedback::CoupledManifest {
             reductant_mol_yr: 3.0e13,
             ..AirParams::default()
         },
-        _ => AirParams::default(),
+        // Earth's gases follow its own heat by age (the shape of catalogued
+        // Earth's thermal history, today's at 1), not the e-fold stand-in.
+        _ => AirParams {
+            reductant_by_myr: earth_heat_rel()
+                .into_iter()
+                .map(|(t, q)| (t, AirParams::default().reductant_mol_yr * q))
+                .collect(),
+            ..AirParams::default()
+        },
     };
     CoupledManifest {
         format: MANIFEST_FORMAT.into(),

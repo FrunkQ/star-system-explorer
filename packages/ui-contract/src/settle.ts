@@ -246,6 +246,21 @@ export function settleWeight(since_ms: number): number {
   return Math.min(1, since_ms / SETTLE_FADE_MS);
 }
 
+/** The eye's fade-in for new light, ms: the sky's stars as each step arrives, and Land's stars as night falls. */
+export const EYE_FADE_MS = 1200;
+
+/**
+ * The eye adapting (sky backdrop design section 3, Alex 2 Dec: "they gradually fade up resolving more detail"): the
+ * weight on light that has just become available, 0 to 1, `since_ms` after it arrived, eased in and out so faint
+ * stars swim up rather than pop. The seam kind of stand-in (design 4.2), presentation only: the stars are all there
+ * once read, and a place already kept shows its whole sky at once. One rule for every view, Land's night included.
+ */
+export function eyeAdapts(since_ms: number): number {
+  if (!(since_ms > 0)) return 0;
+  const x = Math.min(1, since_ms / EYE_FADE_MS);
+  return x * x * (3 - 2 * x);
+}
+
 /**
  * Which kept picture a drag on the ruler shows at `t_s` (design 4.3): within one lattice step of a kept picture, carry
  * that one (forwards or backwards); further, the nearest kept picture held; none kept, the Too fast picture.
@@ -452,6 +467,11 @@ export class WarmCache {
 
   has(key: string): boolean {
     return this.#kept.has(key);
+  }
+
+  /** Give up one kept picture (its subject left the view's world, PQ0). */
+  forget(key: string): void {
+    this.#kept.delete(key);
   }
 
   /** Mark a kept picture as on screen (no longer warm) or back to warm. */
