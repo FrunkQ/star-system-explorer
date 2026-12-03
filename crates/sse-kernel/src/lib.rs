@@ -81,6 +81,8 @@ mod life;
 #[cfg(test)]
 mod life_tests;
 #[cfg(test)]
+mod light_curve_tests;
+#[cfg(test)]
 mod matter_tests;
 pub mod motion;
 #[cfg(test)]
@@ -5040,6 +5042,21 @@ impl Kernel {
                 window,
                 prominences,
             } => systems::read_activity(stars, seed.as_deref(), at_s, window, prominences)?,
+            Request::ReadLightCurve {
+                stars,
+                seed,
+                at_s,
+                from_s,
+                to_s,
+                samples,
+            } => systems::read_light_curve(
+                stars,
+                seed.as_deref(),
+                at_s.map(|t| t.0),
+                from_s.map(|t| t.0),
+                to_s.map(|t| t.0),
+                samples.unwrap_or(0),
+            )?,
             Request::ReadField {
                 bodies,
                 fixture,

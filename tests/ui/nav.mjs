@@ -114,3 +114,11 @@ export function pinClock(browser, at = SKY_DATE_MS) {
   };
   return browser;
 }
+
+/** Voyages draws the orbits in a line rather than the system chart in pick mode (TV20), for tests that press its places. */
+export async function orbitsInALine(page) {
+  await page.waitForSelector(".insys [data-picture='line'], .insys svg.axis", { timeout: 60000 });
+  const b = page.locator(".insys [data-picture='line']");
+  if ((await b.count()) && (await b.getAttribute("aria-pressed")) !== "true") await b.click();
+  await page.waitForSelector(".insys svg.axis", { timeout: 10000 });
+}

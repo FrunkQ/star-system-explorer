@@ -22,6 +22,8 @@ export interface PartyShip {
   voyage?: { from: string; to: string; days: number; depart_yr?: number };
   /** The flight it is on (TV10): `at` follows it on the campaign clock, empty while the ship is between places. */
   flight?: import("./flight.ts").Flight;
+  /** The GM has handed the players the flight controls (TV15): a player seat may pick a course. */
+  flight_controls?: boolean;
 }
 
 /** The nav ship a construct names (`construct.nav_ship`), among the picker's rows; null when it names none known. */

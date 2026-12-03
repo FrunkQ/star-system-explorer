@@ -6,7 +6,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { desk as toDesk, go, pinClock } from "./nav.mjs";
+import { desk as toDesk, go, pinClock, orbitsInALine } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -53,6 +53,7 @@ try {
 
   // Gap 9: the picked world is the start.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   const ins = gm.locator(".insys");
   await ins.waitFor({ timeout: 30000 });
   await gm.waitForFunction(() => Number(document.querySelector(".insys")?.getAttribute("data-legs") ?? 0) >= 1, null, { timeout: 60000 });
@@ -93,6 +94,7 @@ try {
 
   // Voyages flies it from Earth to Mars, and offers Land there.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
   await gm.waitForFunction(() => [...document.querySelectorAll(".insys [data-place]")].some((e) => e.getAttribute("aria-label") === "Mars"), null, { timeout: 60000 });
   const mars = await gm.evaluate(() => [...document.querySelectorAll(".insys [data-place]")].find((e) => e.getAttribute("aria-label") === "Mars")?.getAttribute("data-place"));
@@ -165,6 +167,7 @@ try {
 
   // Between the stars: the party's ship is picked, flies on by jump, logs it and burns jump fuel; the players see where it went.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   await gm.locator("[data-scale-pick=stars]").click();
   const voy = gm.locator(".voy");
   await gm.waitForFunction(() => (document.querySelector(".voy [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
