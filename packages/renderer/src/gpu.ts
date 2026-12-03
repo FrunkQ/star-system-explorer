@@ -2,7 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
-import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -18,6 +18,7 @@ import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
 
 /** Clouds are drawn this far out (over the radius) until the weather op gives their height: a hair, so they do not fight the ground. */
@@ -176,10 +177,24 @@ export interface GpuStars {
   dirs: Float32Array;
   share: Float32Array;
   gain?: number;
+  /**
+   * Each star's weight while the eye adapts (Y5c, stars-behind.ts `adaptingWeights`), 0 to 1 a star; absent, all 1.
+   * `version` changes with it, so the colours are rewritten only when a weight has moved.
+   */
+  weight?: Float32Array;
+  version?: string;
+  /**
+   * Y5d: the dome behind the stars (sky-dome.ts): the glow and the galaxies as one equirectangular picture in the
+   * same units, drawn on a sphere round the eye at the stars' gain, times `dome_weight` while it eases in.
+   */
+  dome?: { key: string; width: number; height: number; data: Float32Array };
+  dome_weight?: number;
+  /** The dome's own gain at a long exposure (sky-dome.ts `domeGain`); absent, the stars' `gain`. */
+  dome_gain?: number;
 }
 
-/** The brightest a star's pixel may be at a long exposure, as a share of white. */
-export const LONG_CLIP = 4;
+import { LONG_CLIP } from "./stars-behind.ts";
+export { LONG_CLIP };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -188,7 +203,7 @@ export interface Gpu {
    * queries (VP4: the governor's signal); null otherwise, and the view times its own work instead.
    */
   readonly gpuMs: number | null;
-  draw(o: { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, AgX, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number }): void;
+  draw(o: { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number }): void;
   dispose(): void;
 }
 
@@ -232,6 +247,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   starPoints.renderOrder = -1;
   starPoints.frustumCulled = false;
   let starSig = "";
+  // The sky's dome (Y5d): one sphere, its texture replaced when the dome's key changes. Half floats hold the dome
+  // over its brightest texel; that scale rides on the material's colour with the gain.
+  const domeMat = new MeshBasicMaterial({ side: BackSide, depthWrite: false, depthTest: false });
+  const domeMesh = new Mesh(new SphereGeometry(8e3, 64, 32), domeMat);
+  domeMesh.renderOrder = -2;
+  domeMesh.frustumCulled = false;
+  let domeKey = "";
+  let domeScale = 0;
   const camera = new PerspectiveCamera(50, 1, 1e-3, 1e4);
   const flat = new OrthographicCamera(-1, 1, 1, -1, 1e-3, 1e4);
   const turned = new Matrix4();
@@ -379,7 +402,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
-  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0) };
+  const lamps = { point: new PointLight(0xffffff, STAR_LIGHT, 0, 0), sun: new DirectionalLight(0xffffff, STAR_LIGHT), ambient: new AmbientLight(0xffffff, 0) };
   const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean }>();
   // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
   // any zoom, however few texels the face has (the GPU check of 28 Nov 2026 found the texture's edge stepped).
@@ -666,7 +689,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           if (!sh) shells.set(it.air.key, (sh = makeAirShell(it.air.shape, it.air.luts)));
           const toStar: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           // The point light's strength (3), as the lit globe gets.
-          sh.set(it.rel, it.radius, toStar, 3);
+          sh.set(it.rel, it.radius, toStar, STAR_LIGHT);
           const am = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, sh.material);
           am.position.copy(m.position);
           am.scale.setScalar(it.radius * sh.top);
@@ -745,7 +768,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
         const pixel = o.fovY / Math.max(1, o.height) / Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1));
         const k = (Math.PI / (pixel * pixel)) * (o.stars.gain ?? 1);
-        const sig = `${o.stars.key}|${k}`;
+        const sig = `${o.stars.key}|${k}|${o.stars.version ?? ""}`;
         if (sig !== starSig) {
           if (!starSig.startsWith(`${o.stars.key}|`)) {
             // Far out along each direction, inside the camera's far plane: behind every body, never in front.
@@ -757,11 +780,33 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           // A long exposure clips each star at a few times white, as a photograph's sensor fills: lifted, the nearest
           // bright stars would otherwise outshine the system's own star and glare over it.
           const cap = (o.stars.gain ?? 1) > 1 ? LONG_CLIP : Infinity;
-          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, o.stars.share[i]! * k);
+          const wt = o.stars.weight;
+          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, o.stars.share[i]! * k) * (wt ? (wt[(i / 3) | 0] ?? 1) : 1);
           starGeom.setAttribute("color", new Float32BufferAttribute(col, 3));
           starSig = sig;
         }
         scene.add(starPoints);
+        const dome = o.stars.dome;
+        if (dome) {
+          if (dome.key !== domeKey) {
+            let max = 0;
+            for (let i = 0; i < dome.data.length; i++) if ((i & 3) !== 3 && dome.data[i]! > max) max = dome.data[i]!;
+            domeScale = max > 0 ? max : 1;
+            const half = new Uint16Array(dome.data.length);
+            for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat((i & 3) === 3 ? 1 : dome.data[i]! / domeScale);
+            const tex = new DataTexture(half, dome.width, dome.height, RGBAFormat, HalfFloatType);
+            tex.magFilter = LinearFilter;
+            tex.minFilter = LinearFilter;
+            tex.wrapS = RepeatWrapping;
+            tex.needsUpdate = true;
+            domeMat.map?.dispose();
+            domeMat.map = tex;
+            domeMat.needsUpdate = true;
+            domeKey = dome.key;
+          }
+          domeMat.color.setScalar(domeScale * (o.stars.dome_gain ?? o.stars.gain ?? 1) * (o.stars.dome_weight ?? 1));
+          scene.add(domeMesh);
+        }
       }
       const cam = o.ortho ? flat : camera;
       if (o.ortho) {
@@ -817,6 +862,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       finish?.dispose();
       starGeom.dispose();
       starMat.dispose();
+      domeMat.map?.dispose();
+      domeMat.dispose();
+      domeMesh.geometry.dispose();
       renderer.dispose();
     },
   };

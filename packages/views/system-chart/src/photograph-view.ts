@@ -65,14 +65,17 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
   const worldRead = () => {
     const r = read();
     if (r === "") return true;
-    const [done, of] = r.split("/").map(Number);
-    return (done ?? 0) >= 1 || of === 0;
+    const [, of] = r.split("/").map(Number);
+    // Its own face, not just any world's (the chart marks it, SystemChart.svelte `chosenRead`).
+    return of === 0 || host.querySelector("[data-true-chosen]")?.getAttribute("data-true-chosen") === "read";
   };
+  // Every world in the picture read: the chart reads worlds off screen or too small to see only when the page is quiet
+  // (SystemChart.svelte, first faces), so the picture waits for the ones it shows, not for all of them.
   const allRead = () => {
     const r = read();
     if (r === "") return true;
     const [done, of] = r.split("/").map(Number);
-    return done === of;
+    return done === of || (worldRead() && !host.querySelector("[data-true-in-view]"));
   };
   let taking = false;
   let k = 0;

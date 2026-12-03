@@ -9,6 +9,40 @@
  "licence": "Apache-2.0",
  "provides": {
   "other": {
+   "water_zone": {
+    "about": "The liquid-water zone round a star (world histories design 2E; the system edit screen's strip): the starlight, in Earth's, at which an Earth-mass world with water tips into a runaway greenhouse (the inner edge) and at which a thick carbon-dioxide air can no longer keep it warm (the outer edge, maximum greenhouse). Each is S_eff = s_sun + a T + b T^2 + c T^3 + d T^4 with T the star's temperature less t_origin (the fit's own origin, in kelvin, as Kopparapu et al. write it; not the sheet's solar temperature), read at the nearer end of teff_k outside it. The kernel's star_zones turns each into a distance through the light door.",
+    "t_origin": 5780.0, "t_origin_why": "# not-sheet: the fit's own origin as Kopparapu et al. write it, not the Sun's measured temperature",
+    "teff_k": [
+     2600.0,
+     7200.0
+    ],
+    "inner": {
+     "name": "runaway greenhouse, one Earth mass",
+     "s_sun": 1.107,
+     "coefficients": [
+      0.0001332,
+      1.58e-08,
+      -8.308e-12,
+      -1.931e-15
+     ]
+    },
+    "outer": {
+     "name": "maximum greenhouse",
+     "s_sun": 0.356,
+     "coefficients": [
+      6.171e-05,
+      1.698e-09,
+      -3.198e-12,
+      -5.575e-16
+     ]
+    },
+    "references": [
+     {
+      "text": "Kopparapu, R. K., Ramirez, R. M., SchottelKotte, J., Kasting, J. F., Domagal-Goldman, S. and Eymet, V. 2014, Habitable zones around main-sequence stars: dependence on planetary mass, ApJL 787, L29, table 1 (runaway greenhouse for 1 Earth mass; maximum greenhouse)",
+      "doi": "10.1088/2041-8205/787/2/L29"
+     }
+    ]
+   },
    "climate": {
     "about": "The one climate under geology and weather (W7a): a diffusive energy balance in latitude and season (North 1975) with the moisture, cloud and wind it implies, plus the Held and Hou and Rhines numbers every reader shares. Surface wear and cover and both weather blocks read this and nothing else.",
     "bands": 36,
@@ -389,7 +423,8 @@
      "ddf_snow_mm": 3.2,
      "ddf_ice_mm": 8.0,
      "fu_omega": 2.6,
-     "source": "Snow below freezing + 1.0 K, the mean 50% rain-snow threshold over 6883 Northern Hemisphere stations (Jennings et al. 2018). Air temperature scatters 5 K about a season's mean, the value of Calov and Greve 2005's Greenland example. Melt by positive degree days (Calov and Greve 2005), 8 mm per K per day on ice and 3.2 on snow (Braithwaite 1995: ice about 8, snow 36-44% of ice). Evaporation and runoff by Fu's Budyko curve, omega 2.6 (Zhang et al. 2004). Potential evaporation is the energy-limited flux of supply.latent_share (docs/fudges.md)."
+     "snow_settled_share": 0.25,
+     "source": "Snow below freezing + 1.0 K, the mean 50% rain-snow threshold over 6883 Northern Hemisphere stations (Jennings et al. 2018). Air temperature scatters 5 K about a season's mean, the value of Calov and Greve 2005's Greenland example. Melt by positive degree days (Calov and Greve 2005), 8 mm per K per day on ice and 3.2 on snow (Braithwaite 1995: ice about 8, snow 36-44% of ice). Evaporation and runoff by Fu's Budyko curve, omega 2.6 (Zhang et al. 2004). Potential evaporation is the energy-limited flux of supply.latent_share (docs/fudges.md). PQ15: lying snow is carried season by season (snow in, degree-day melt out) and hides the ground by its depth (block sse.surface.snow_cover_fraction, Niu and Yang 2007, JGR 112, D21101 doi:10.1029/2007JD008674); settled snow is 0.25 of its liquid's density (250/1000), used for any condensate's frost (fudge pq15-frost-packing)."
     },
     "saltation": {
      "a_n": 0.111,

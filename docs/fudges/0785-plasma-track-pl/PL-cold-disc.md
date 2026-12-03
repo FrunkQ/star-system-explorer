@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| PL-cold-disc | `sse.plasma.cold_delivery` params `sheet_share` 0.11, `deflection` 5, and the radial speed in `plasma.rs` | The cold disc's thickness is a cited share of distance (Io's torus), its outward speed rises in proportion to distance, and one deflection factor (Europa's 5) serves every moon | Gives 65 ions per cm³ at Europa against about 110 (Bagenal et al. 2015); Ganymede's measured 3 not used; Io's torus comes out several times thin | The thickness from the ions' temperature (PL1b), the outward speed from interchange | Open |

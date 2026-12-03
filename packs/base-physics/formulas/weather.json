@@ -5,7 +5,7 @@
  "atoms": [
   {
    "id": "sse.weather.eddy_power",
-   "version": "1.0.0",
+   "version": "1.1.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -31,12 +31,12 @@
     {
      "param": "efficiency",
      "letter": "eta",
-     "default": 0.0068,
+     "default": 0.0022,
      "range": [
       0.0,
       1.0
      ],
-     "description": "share of the heat flowing through the air that ends up as eddy motion. Fitted (WS2): set so Jupiter's eddies at band width at 45 degrees run at the 17 m/s its bands already use, with the cascade constant 3"
+     "description": "share of the heat flowing through the air that ends up as eddy motion. Set from a measurement (EP1): Jupiter's eddy power from Cassini's cloud winds, 0.5 to 1.0e-5 W/kg (Galperin et al. 2014), taken at the middle, 0.75e-5, over Jupiter's heat out, gravity and 1 bar weather layer. It was 0.0068, fitted so Jupiter's eddies at band width ran at 17 m/s (WS2)"
     }
    ],
    "checks": [
@@ -61,7 +61,8 @@
    ],
    "references": [
     "Kraichnan, R. H. 1967, Inertial ranges in two-dimensional turbulence, Phys. Fluids 10, 1417: energy passed from small eddies to large, speed as the cube root of size times the energy rate (unverified until the citations check, paper search out until 1 Dec 2026). doi:10.1063/1.1762301",
-    "Salyk, C., Ingersoll, A. P., Lorre, J., Vasavada, A. and Del Genio, A. D. 2006, Interaction between eddies and mean flow in Jupiter's atmosphere: analysis of Cassini imaging data, Icarus 185, 430: the power eddies put into Jupiter's jets (unverified). doi:10.1016/j.icarus.2006.08.007"
+    "Salyk, C., Ingersoll, A. P., Lorre, J., Vasavada, A. and Del Genio, A. D. 2006, Interaction between eddies and mean flow in Jupiter's atmosphere: analysis of Cassini imaging data, Icarus 185, 430: the power eddies put into Jupiter's jets (unverified). doi:10.1016/j.icarus.2006.08.007",
+    "Galperin, B., Young, R. M. B., Sukoriansky, S., Dikovskaya, N., Read, P. L., Lancaster, A. J. and Armstrong, D. 2014, Cassini observations reveal a regime of zonostrophic macroturbulence on Jupiter, Icarus 229, 295: the rate of energy into Jupiter's eddies is 0.5 to 1.0e-5 W/kg, and its north-south spreading agrees with the 1994 comet's debris. doi:10.1016/j.icarus.2013.08.030"
    ],
    "shown": "ε = η F g / p₀",
    "equation": {
@@ -97,20 +98,20 @@
      }
     },
     "source": {
-     "text": "Kraichnan 1967, Phys. Fluids 10, 1417; efficiency fitted on Jupiter (Salyk et al. 2006 give eddy power of this order)",
+     "text": "Kraichnan 1967, Phys. Fluids 10, 1417; efficiency set from Jupiter's measured eddy power (Galperin et al. 2014, doi:10.1016/j.icarus.2013.08.030)",
      "doi": "10.1063/1.1762301",
      "where": "the energy rate of two-dimensional turbulence"
     },
     "explain": {
      "curious": "Heat leaving a giant has to stir its air on the way out; the more heat, the harder its storms and eddies churn.",
-     "science": "The heat flux F through a layer of mass p0/g per square metre, times an efficiency, is the energy rate per unit mass fed to the eddies. The efficiency is fitted once on Jupiter; every other giant follows from its own heat and gravity."
+     "science": "The heat flux F through a layer of mass p0/g per square metre, times an efficiency, is the energy rate per unit mass fed to the eddies. The efficiency is set once from Jupiter's eddy power as Cassini measured it; every other giant follows from its own heat and gravity."
     },
     "examples": [
      {
       "F": 13.655,
       "g": 24.79,
       "p0": 100000.0,
-      "eps": 2.30185066e-05
+      "eps": 7.4471639e-06
      }
     ]
    }
@@ -2059,6 +2060,246 @@
       "lo": 0.9,
       "hi": 1.1,
       "h": 0.15624999999999964
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.stir_horizon",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "strain",
+     "letter": "lam"
+    },
+    {
+     "port": "renewal",
+     "letter": "tau"
+    },
+    {
+     "port": "doublings",
+     "letter": "nd"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "horizon",
+     "letter": "ah"
+    }
+   ],
+   "checks": [
+    {
+     "port": "strain",
+     "min": 0,
+     "finite": true,
+     "says": "the eddies' strain must not be negative, got {}"
+    },
+    {
+     "port": "renewal",
+     "min": 0,
+     "finite": true,
+     "says": "a deck's renewal time must not be negative, got {}"
+    },
+    {
+     "port": "doublings",
+     "min": 0,
+     "finite": true,
+     "says": "the doublings to a pixel must not be negative, got {}"
+    }
+   ],
+   "references": [
+    "Stir horizon of the jet barriers design (SSE4-jet-barriers-design.md 5.2): cloud older than the time the eddies take to fold a band's width down to a pixel is stirred finer than the picture shows, so the picture follows only younger cloud and reads the rest as the band's mixed mean. Line stretching by a field of eddies doubles a length every ln 2 over their strain rate.",
+    "Aref, H. 1984, Stirring by chaotic advection, J. Fluid Mech. 143, 1: a stirred line's length grows exponentially, doubling at a steady rate (from memory, unverified). doi:10.1017/S0022112084001233"
+   ],
+   "shown": "a_h = min(n_d ln 2 / λ, 2τ)",
+   "equation": {
+    "name": "How far back a giant's picture follows its cloud",
+    "formula": "t2 = if lam > 0 then ln(2) / lam else 2 * tau\nah = min(nd * t2, 2 * tau)",
+    "inputs": {
+     "lam": {
+      "kind": "weather.strain_rate",
+      "unit": "s-1",
+      "name": "the eddies' mean strain: each size's share of the area times its speed over its radius, summed"
+     },
+     "tau": {
+      "kind": "weather.renewal_time",
+      "unit": "s",
+      "name": "how long the top deck takes to be made anew"
+     },
+     "nd": {
+      "kind": "weather.doublings",
+      "unit": "1",
+      "name": "doublings of length from a band's width down to one pixel of the picture"
+     }
+    },
+    "outputs": {
+     "ah": {
+      "kind": "weather.stir_horizon",
+      "unit": "s",
+      "name": "the age beyond which cloud is stirred finer than a pixel"
+     }
+    },
+    "source": {
+     "text": "Aref 1984, Stirring by chaotic advection, J. Fluid Mech. 143, 1 (stretching doubles a line's length at a steady rate; from memory, unverified); horizon from SSE4-jet-barriers-design.md 5.2",
+     "doi": "10.1017/S0022112084001233",
+     "where": "line stretching by stirring"
+    },
+    "explain": {
+     "curious": "Old cloud on a giant has been stretched into threads too fine to see, so its picture only needs to follow the young cloud closely; the rest shows as each band's blended colour.",
+     "science": "Eddies of strain λ double a line's length every ln 2 / λ. After n_d doublings a band's width is folded down to a pixel, so cloud older than n_d ln 2 / λ (and never more than two lifetimes) shows as the band's mixed mean."
+    },
+    "examples": [
+     {
+      "lam": 2.17e-06,
+      "tau": 5572800.0,
+      "nd": 4.0,
+      "ah": 1277690.6554100374
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.weather.eddy_mixing",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "share",
+     "letter": "s"
+    },
+    {
+     "port": "speed",
+     "letter": "u"
+    },
+    {
+     "port": "width",
+     "letter": "W"
+    },
+    {
+     "port": "shear",
+     "letter": "z"
+    },
+    {
+     "port": "hold_taper",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "mixing",
+     "letter": "K"
+    }
+   ],
+   "params": [
+    {
+     "param": "mixing_constant",
+     "letter": "cK",
+     "default": 0.22,
+     "range": [
+      0.0,
+      10.0
+     ],
+     "description": "the share of an eddy's speed times its mixing length that spreads cloud north and south. Fitted (JB3) on the kernel's own paths: 0.41 on Jupiter, 0.12 on Neptune, their geometric mean taken; Saturn's paths circle its storms and were left out. Fudge register row 'the mixed face's spreading rate'"
+    }
+   ],
+   "checks": [
+    {
+     "port": "share",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy size's share of the area must not be negative, got {}"
+    },
+    {
+     "port": "speed",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's speed must not be negative, got {}"
+    },
+    {
+     "port": "width",
+     "min": 0,
+     "finite": true,
+     "says": "an eddy's width must not be negative, got {}"
+    },
+    {
+     "port": "shear",
+     "min": 0,
+     "finite": true,
+     "says": "the band's shear must not be negative, got {}"
+    },
+    {
+     "port": "hold_taper",
+     "min": 0,
+     "max": 1,
+     "finite": true,
+     "says": "the jets' taper must be between 0 and 1, got {}"
+    }
+   ],
+   "references": [
+    "Ferrari, R. and Nikurashin, M. 2010, Suppression of eddy diffusivity across jets in the Southern Ocean, J. Phys. Oceanogr. 40, 1501: a mean flow cuts eddy mixing across it. doi:10.1175/2010JPO4278.1",
+    "Mixing length shortened by shear: an eddy mixes over the distance its own wind covers before the band's shear draws it out, u / shear, and never more than its own radius (the jet barriers thread's reading of the kernel's paths, JB3)."
+   ],
+   "shown": "K = c_K s u min(u/ζ, W/2) B²",
+   "equation": {
+    "name": "How fast one size of a giant's eddies spreads cloud north and south",
+    "formula": "L = if z > 0 then min(u / z, W / 2) else W / 2\nK = cK * s * u * L * B * B",
+    "inputs": {
+     "s": {
+      "kind": "weather.eddy_share",
+      "unit": "1",
+      "name": "share of the band's area this size of eddy covers"
+     },
+     "u": {
+      "kind": "weather.eddy_speed",
+      "unit": "m s-1",
+      "name": "the eddies' peak wind"
+     },
+     "W": {
+      "kind": "weather.eddy_width",
+      "unit": "m",
+      "name": "the eddies' width"
+     },
+     "z": {
+      "kind": "weather.shear",
+      "unit": "s-1",
+      "name": "the band's shear where the cloud is (the size of its own vorticity)"
+     },
+     "B": {
+      "kind": "weather.jet_taper",
+      "unit": "1",
+      "name": "how much the jets in reach let through: 1 none held, 0 a fully held jet"
+     },
+     "cK": {
+      "kind": "model.mixing_constant",
+      "unit": "1",
+      "name": "share of speed times mixing length that spreads cloud"
+     }
+    },
+    "outputs": {
+     "K": {
+      "kind": "weather.meridional_mixing",
+      "unit": "m2 s-1",
+      "name": "how fast these eddies spread cloud north and south"
+     }
+    },
+    "source": {
+     "text": "Ferrari and Nikurashin 2010 for mixing cut by a mean flow; the constant fitted on the kernel's own paths (JB3)",
+     "doi": "10.1175/2010JPO4278.1",
+     "where": "eddy diffusivity suppressed by a mean flow"
+    },
+    "explain": {
+     "curious": "A giant's eddies shuffle cloud north and south, but a strong jet's shear drags each swirl out before it can carry cloud far, and a jet that holds stops it altogether.",
+     "science": "An eddy of speed u spreads cloud over a mixing length: its own radius, or less where the band's shear ζ draws it out first, u/ζ. The rate is a share of u times that length, times the area the eddies cover, times the square of the taper with which the jets in reach hold them."
+    },
+    "examples": [
+     {
+      "s": 0.25,
+      "u": 9.0,
+      "W": 2800000.0,
+      "z": 1.2e-05,
+      "B": 1.0,
+      "K": 371250.0
      }
     ]
    }

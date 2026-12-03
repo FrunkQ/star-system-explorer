@@ -195,10 +195,12 @@
       }),
   );
 
-  // The Makeup handle's figure (ED9): its two largest parts, or "Earth's" when none is set (the physics' own default).
+  // The Makeup handle's figure (ED9): its two largest parts. With none set the physics does not take Earth's makeup: it
+  // takes Earth's core share and, for a small world, reads its ice from its density (sse-surface ice_ground::water_share,
+  // kernel adopt.rs), so an icy catalogued moon is not "like Earth". Say it is not set and what stands in.
   function makeupWords(f: Record<string, Json>): string {
     const m = makeupOf(f).filter((g) => g.share > 0).sort((a, b) => b.share - a.share);
-    if (!m.length) return depth === "curious" ? "like Earth" : "Earth's (not set)";
+    if (!m.length) return depth === "curious" ? "not set: worked out from its size and mass" : "not set: Earth's core share, and for a small world its ice read from its density";
     return m
       .slice(0, 2)
       .map((g) => `${PART_WORDS[g.gas as MakeupPart][depth === "curious" ? "curious" : "science"]} ${say(g.share, "share", { class: cls }, { depth }).text}`)
