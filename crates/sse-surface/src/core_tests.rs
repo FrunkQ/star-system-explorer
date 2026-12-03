@@ -215,7 +215,7 @@ fn a_young_lid_cools_as_a_half_space() {
         ..Default::default()
     };
     let env = crate::envelope(&settings(), &b);
-    let c = crate::core::core_history(&s, &b, &env, &|_| (0.02, 0.0)).expect("core");
+    let c = crate::core::core_history(&s, &b, &env, &|_| (0.02, 0.0), None).expect("core");
     assert!(c.steps.iter().take(40).all(|s| s.melt_made == 0.0));
     let t0 = c.steps[0].t_gyr;
     let at = |dt: f64| {
@@ -314,7 +314,7 @@ fn a_world_with_no_heat_makes_no_melt() {
         ..Default::default()
     };
     let env = crate::envelope(&settings(), &b);
-    let c = crate::core::core_history(&s, &b, &env, &|_| (0.0, 0.0)).expect("core");
+    let c = crate::core::core_history(&s, &b, &env, &|_| (0.0, 0.0), None).expect("core");
     for st in &c.steps {
         assert_eq!(st.melt_made, 0.0, "melt at {} Gyr", st.t_gyr);
         assert_eq!(st.heat_erupted, 0.0);
