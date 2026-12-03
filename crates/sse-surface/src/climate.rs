@@ -146,6 +146,16 @@ pub fn conditions(
             }
         });
     let wet = liquid.is_some();
+    // GH1: a giant's own heat, measured or from its cooling.
+    let own_heat = crate::giant_field::own_heat_w_m2(b, b.age_gyr);
+    if x.internal_flux_w_m2.is_none() && own_heat > 0.0 {
+        assumed.push(match b.own_heat_w_m2 {
+            Some(_) => format!("own heat {own_heat:.3} W/m² (measured)"),
+            None => format!(
+                "own heat {own_heat:.3} W/m² (left from its formation, by the cooling law at its mass and age)"
+            ),
+        });
+    }
     let c = Conditions {
         address: b.address.clone(),
         label: b.label.clone(),
@@ -171,7 +181,7 @@ pub fn conditions(
         colourants: x.colourants.clone().unwrap_or_default(),
         liquid,
         ocean_fraction,
-        internal_flux_w_m2: x.internal_flux_w_m2.unwrap_or(0.0),
+        internal_flux_w_m2: x.internal_flux_w_m2.unwrap_or(own_heat),
         ground_ice_kg_m2: Default::default(),
         land_by_lat: if wet {
             x.land_by_lat.clone().unwrap_or_default()

@@ -279,6 +279,18 @@ impl RuleBlock {
         crate::stirred::carry_table(&self.giants, &self.settings.climate, c, &l, date.day)
     }
 
+    /// How a giant's old cloud is mixed and how far back its picture follows its cloud (JB3, `want: "mixing"`):
+    /// the spreading rate by latitude, the stir horizon, the read ages and their shares; `None` for a world that is
+    /// not a giant, or whose deck has no renewal time.
+    pub fn mixing(&self, c: &Conditions, date: Date) -> Option<crate::mixing::MixingProfile> {
+        let p = self.prepare(c, date);
+        if !Self::is_giant(&p) {
+            return None;
+        }
+        let l = giants::layout(&self.giants, c);
+        crate::mixing::mixing_profile(&self.giants, &self.settings.climate, c, &l)
+    }
+
     /// A giant's cloud over a patch, carried back along its winds (WS4, `want: "stirred"`): where each cell's two
     /// generations of cloud were made and how stretched; `None` for a world that is not a giant.
     #[allow(clippy::too_many_arguments)]

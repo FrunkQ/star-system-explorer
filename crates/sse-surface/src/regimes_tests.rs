@@ -207,6 +207,59 @@ fn titan_dunes_lie_low_and_lakes_lie_north() {
     assert!(north * 2 > count(&t, "lake"));
 }
 
+/// KR5: a giant's cloud deck with its storms' reach worked out once gives
+/// the albedo it always gave, bit for bit, walking out from every storm.
+#[test]
+fn storm_reach_changes_no_bit() {
+    use sse_core::math as m;
+    let (j, _) = surface_of("Jupiter", Some(9.93));
+    let c = j.clouds.as_ref().unwrap();
+    let rk = 69_911.0;
+    // The deck as it was worked out before KR5.
+    let before = |v: [f64; 3]| {
+        let nb = c.band_edges_deg.len() - 1;
+        let x = (v[2].abs().min(1.0) + 1.0) * 0.5 * nb as f64;
+        let sign = if (c.jets as usize).is_multiple_of(2) {
+            1.0
+        } else {
+            -1.0
+        };
+        let w = 0.5 + 0.5 * sign * m::sin(m::PI * x);
+        let mut albedo = c.belt_albedo + (c.zone_albedo - c.belt_albedo) * w;
+        for s in &c.storms {
+            let (la, lo) = (s.lat_deg.to_radians(), s.lon_deg.to_radians());
+            let d = [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)];
+            let dist = m::acos((d[0] * v[0] + d[1] * v[1] + d[2] * v[2]).clamp(-1.0, 1.0)) * rk;
+            let r = dist / (0.5 * s.size_km).max(1e-9);
+            albedo += s.albedo_shift * m::exp(-r * r);
+        }
+        albedo.clamp(0.0, 1.0)
+    };
+    let reach = c.storm_reach(rk);
+    assert!(!c.storms.is_empty());
+    let mut cut = 0;
+    for s in &c.storms {
+        let (la, lo) = (s.lat_deg.to_radians(), s.lon_deg.to_radians());
+        for k in 0..3000 {
+            // Out along a meridian from the storm, densest around 28 half sizes.
+            let dla = (0.5 * s.size_km / rk) * 40.0 * k as f64 / 3000.0;
+            let (a, b) = (la + dla, lo + 1e-3 * k as f64);
+            let v = [m::cos(a) * m::cos(b), m::cos(a) * m::sin(b), m::sin(a)];
+            assert_eq!(
+                before(v).to_bits(),
+                c.at_with(v, rk, &reach).0.to_bits(),
+                "{} at {k}",
+                s.id
+            );
+            cut += reach
+                .iter()
+                .filter(|(d, cc)| d[0] * v[0] + d[1] * v[1] + d[2] * v[2] < *cc)
+                .count();
+        }
+    }
+    assert!(cut > 0);
+}
+
 #[test]
 fn giants_band_by_rotation() {
     let (j, _) = surface_of("Jupiter", Some(9.93));
@@ -303,8 +356,12 @@ fn every_landform_answers_why() {
 }
 
 fn regime_atlas(name: &str, rot: Option<f64>) -> crate::atlas::Atlas {
+    regime_atlas_at(name, rot, 32)
+}
+
+fn regime_atlas_at(name: &str, rot: Option<f64>, samples: u32) -> crate::atlas::Atlas {
     let mut s = settings();
-    s.atlas.tile_samples = 32;
+    s.atlas.tile_samples = samples;
     let b = body(name);
     let e = envelope(&s, &b);
     let seed = Seed::from_text("sse4-regimes-tests");
@@ -316,6 +373,29 @@ fn regime_atlas(name: &str, rot: Option<f64>) -> crate::atlas::Atlas {
     };
     let rs = regime_surface(&s, &e, &seed, &inp, b.age_gyr);
     crate::atlas::Atlas::new(&s, &e, &seed, b.age_gyr, vec![]).with_regime(rs)
+}
+
+/// KR5: a tile's samples visit only their block's landforms, with the same
+/// relief bit for bit and the same landforms covering them.
+#[test]
+fn landform_blocks_change_no_bit() {
+    use crate::atlas::TileKey;
+    let (mut made, mut skipped) = (0, 0);
+    for (name, rot) in [
+        ("Europa", None),
+        ("Io", None),
+        ("Venus", None),
+        ("Titan", None),
+        ("Mars", None),
+    ] {
+        let a = regime_atlas_at(name, rot, 128);
+        for (face, level, x, y) in [(0, 0, 0, 0), (2, 0, 0, 0), (4, 1, 0, 1), (5, 3, 4, 5)] {
+            let (m, k) = a.check_landform_blocks(TileKey::new(face, level, x, y).unwrap());
+            made += m;
+            skipped += k;
+        }
+    }
+    assert!(skipped > 4 * made, "visited {made}, skipped {skipped}");
 }
 
 #[test]

@@ -106,7 +106,7 @@ range_bands?: unknown[], } | { "op": "read_air_optics", airs: unknown[], wavelen
 /**
  * BX2: keys where on the orbit a death falls and its kick ("sse4" if left out).
  */
-seed?: string, } | { "op": "read_novae", node: unknown, from_myr: number, to_myr: number, z?: number, seed?: string, limit?: number, } | { "op": "pair_flow", node: unknown, age_myr: number, z?: number, seed?: string, } | { "op": "read_white_dwarf", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, belt?: unknown, seed?: string, } | { "op": "read_neutron_star", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, glitches?: unknown, bursts?: unknown, seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "read_shadow_light", items: unknown[], } | { "op": "formation_record", system: string, } | { "op": "describe_star", mass_msun: number, age_yr: number, feh?: number, } | { "op": "fog_of_war", seats: unknown[], } | { "op": "read_limb", discs: unknown[], } | { "op": "effect_at_range", asks: unknown[], } | { "op": "hazard_map", asks: unknown[], fixture?: string, body?: string, ship?: unknown, line?: string, } | { "op": "read_spectrum", targets: unknown[], observer?: unknown, } | { "op": "read_activity", stars: unknown[], seed?: string, 
+seed?: string, } | { "op": "read_novae", node: unknown, from_myr: number, to_myr: number, z?: number, seed?: string, limit?: number, } | { "op": "pair_flow", node: unknown, age_myr: number, z?: number, seed?: string, } | { "op": "read_white_dwarf", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, belt?: unknown, seed?: string, } | { "op": "read_neutron_star", mass_msun: number, z?: number, ages_myr: Array<number>, address: string, glitches?: unknown, bursts?: unknown, seed?: string, } | { "op": "read_scattering", items: unknown[], } | { "op": "read_shadow_light", items: unknown[], } | { "op": "formation_record", system: string, } | { "op": "describe_star", mass_msun: number, age_yr: number, feh?: number, } | { "op": "star_zones", luminosity_w: number, teff_k: number, offered?: unknown, } | { "op": "fog_of_war", seats: unknown[], } | { "op": "read_limb", discs: unknown[], } | { "op": "effect_at_range", asks: unknown[], } | { "op": "hazard_map", asks: unknown[], fixture?: string, body?: string, ship?: unknown, line?: string, } | { "op": "read_spectrum", targets: unknown[], observer?: unknown, } | { "op": "read_activity", stars: unknown[], seed?: string, 
 /**
  * A date in seconds: a whole number is read exactly (TP1).
  */
@@ -149,7 +149,24 @@ young?: unknown[], } | { "op": "adopt", import_v3?: string, formation?: Formatio
  * line: the line it was cut from plus its own edits. Nothing is
  * committed (editing design ED1: the exact answer on a pause).
  */
-branch?: string, } | { "op": "reference_tiles", body: string, tiles: Array<ReferenceTile>, } | { "op": "classify_preview", packs: unknown[], scheme: string, scope?: string, at_s?: number, } | { "op": "elements_in", address: string, semi_major_axis_m: number, eccentricity: number, inclination_rad: number, ascending_node_rad: number, argument_of_periapsis_rad: number, mean_anomaly_at_epoch_rad?: number, measured_from?: unknown, centred_on?: string, host?: string, mass_kg?: number, true_on_s?: number, } | { "op": "expects", system: string, address: string, fields: Array<string>, at_s?: number, } | { "op": "class_sample", packs: unknown[], classes: Array<string>, } | { "op": "lab_giants", base?: string, base_age_myr?: number, cells: unknown[], } | { "op": "plan_route", fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<string>, ship: unknown, from: unknown, to?: unknown, depart_s?: number, window_days?: number, prefer?: string, rescue?: unknown, } | { "op": "ship_at_world", fixture?: string, nav?: unknown, system?: string, at_s?: number, ship: unknown, worlds: Array<string>, v_inf_m_s?: number, } | { "op": "jump_map", fixture?: string, nav?: unknown, system?: string, at_s?: number, rule: unknown, end?: boolean, } | { "op": "sift", scope?: string, at_s?: number, sifters?: unknown[], audience?: string, } | { "op": "window_view", fixture?: string, nav?: unknown, at_s?: number, from?: string, at_au?: [number, number, number], sensor?: string, 
+branch?: string, 
+/**
+ * PQ0: answer with the tiles (and refusals) alone: no facts,
+ * evidence or surface records, and only the asked worlds' envelopes
+ * built. The tiles are the same as in the full answer.
+ */
+tiles_only?: boolean, 
+/**
+ * KR5 (the kernel side of WP5): each tile's channels as packed
+ * numbers instead of JSON arrays. The tile then carries no channel
+ * arrays and a `packed` object instead: per channel, base64 of its
+ * values little-endian at its width (`elevation_dm` and
+ * `surface_age_myr` 4-byte signed and unsigned, `colour` 4-byte
+ * unsigned, `slope_ddeg` and `albedo` 2-byte unsigned, the rest one
+ * byte). The same numbers, about a fifth of the text, and no JSON
+ * arrays to parse.
+ */
+packed?: boolean, } | { "op": "reference_tiles", body: string, tiles: Array<ReferenceTile>, } | { "op": "classify_preview", packs: unknown[], scheme: string, scope?: string, at_s?: number, } | { "op": "elements_in", address: string, semi_major_axis_m: number, eccentricity: number, inclination_rad: number, ascending_node_rad: number, argument_of_periapsis_rad: number, mean_anomaly_at_epoch_rad?: number, measured_from?: unknown, centred_on?: string, host?: string, mass_kg?: number, true_on_s?: number, } | { "op": "expects", system: string, address: string, fields: Array<string>, at_s?: number, } | { "op": "class_sample", packs: unknown[], classes: Array<string>, } | { "op": "lab_giants", base?: string, base_age_myr?: number, cells: unknown[], } | { "op": "plan_route", fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<string>, ship: unknown, from: unknown, to?: unknown, depart_s?: number, window_days?: number, prefer?: string, rescue?: unknown, } | { "op": "ship_at_world", fixture?: string, nav?: unknown, system?: string, at_s?: number, ship: unknown, worlds: Array<string>, v_inf_m_s?: number, } | { "op": "jump_map", fixture?: string, nav?: unknown, system?: string, at_s?: number, rule: unknown, end?: boolean, } | { "op": "sift", scope?: string, at_s?: number, sifters?: unknown[], audience?: string, } | { "op": "window_view", fixture?: string, nav?: unknown, at_s?: number, from?: string, at_au?: [number, number, number], sensor?: string, 
 /**
  * The system an inline `nav` is, so the view's `frame` can be
  * keyed (needs an open universe); the Sol fixture's is measured.
@@ -271,7 +288,17 @@ min_halo_msun?: number,
  * most the sky's own reach (the default). Fewer halo cells are
  * read, which is most of a first read's cost.
  */
-galaxy_reach_mpc?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
+galaxy_reach_mpc?: number, 
+/**
+ * Y5b: the stars as columns for drawing (default false): `points`
+ * in place of `stars`, each column one number a star (address,
+ * galactic direction, distance, light time, temperature, luminosity,
+ * double or not, Vega magnitude per band), about a tenth of the
+ * bytes; with `sun_mag`,
+ * the Sun at 1 au in each band (the exposure's white), and
+ * `system_frame` when the observer is a system.
+ */
+points?: boolean, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
 /**
  * In-system voyages (part 3b): give one of a NAV `fixture`, an
  * inline `nav` system or an adopted `system` (read at `at_s`, with

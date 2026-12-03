@@ -12,8 +12,5 @@ narrow packages/views/galaxy-3d/src/Galaxy3D.svelte 1
 narrow packages/views/system-3d/src/System3D.svelte 4
 words packages/renderer/src/light-path.ts 1
 letters packages/renderer/src/sky.ts 4
-letters packages/views/black-hole/src/BlackHole.svelte 1
-letters packages/views/surface/src/Surface.svelte 1
-letters packages/views/system-chart/src/SystemChart.svelte 1
 letters packages/views/window/src/SkyBeyond.svelte 3
 letters packages/views/window/src/Window.svelte 1

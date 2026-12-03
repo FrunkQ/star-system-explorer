@@ -48,6 +48,7 @@ import emission_rows  # noqa: E402
 import melt_rows  # noqa: E402
 import colourant_rows  # noqa: E402
 import dust_rows  # noqa: E402
+import shrink_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -83,6 +84,7 @@ SOURCES = {
     "iau2015b2": ("IAU 2015 Resolution B2: the parsec is 648000/π au", None, "https://www.iau.org/static/resolutions/IAU2015_English.pdf", "unverified"),
     "iupac2021": ("Prohaska, T. et al. 2022, Pure Appl. Chem. 94, 573: standard atomic weights of the elements 2021 (IUPAC Technical Report)", "10.1515/pac-2019-0603", None, "verified"),
     "lodders2021": ("Lodders, K. 2021, Space Sci. Rev. 217, 44: relative atomic solar system abundances, mass fractions, and atomic masses of the elements and their isotopes (Table 3, proto-solar columns)", "10.1007/s11214-021-00825-8", None, "verified"),
+    "slyuta1997": ("Slyuta, E. N. and Voropaev, S. A. 1997, Icarus 129, 401: gravitational deformation in shaping asteroids and small satellites; the yield strength a body needs to keep a non-equilibrium figure, read from the shapes of bodies in the transition: icy Mimas and Hyperion 0.38 to 1.4 MPa at 70 K, Proteus 1.62 MPa at 30 to 40 K, Pallas and Ceres 16.0 to 60.2 MPa (abstract)", "10.1006/icar.1997.5776", None, "verified"),
     "lodders2003": ("Lodders, K. 2003, ApJ 591, 1220: solar system abundances and condensation temperatures of the elements", "10.1086/375492", None, "verified"),
     "oberg2011": ("Öberg, K. I., Murray-Clay, R. and Bergin, E. A. 2011, ApJL 743, L16: the effects of snowlines on C/O in planetary atmospheres (H2O 135 K, CO2 47 K, CO 20 K)", "10.1088/2041-8205/743/1/L16", None, "unverified"),
     "nubase2020": ("Kondev, F. G., Wang, M., Huang, W. J., Naimi, S. and Audi, G. 2021, Chinese Phys. C 45, 030001: the NUBASE2020 evaluation of nuclear physics properties", "10.1088/1674-1137/abddae", None, "verified"),
@@ -857,11 +859,13 @@ _STRENGTH = {
     "formation-rock": {
         "tensile_strength": val(1.0e6, "Pa", "fudge-register", "unverified", note="rock at the scale of a small asteroid, about 1 MPa (Holsapple 2007, Icarus 187, 500); laboratory samples are ten times stronger, large bodies weaker; recalled, not read"),
         "compressive_strength": val(1.0e8, "Pa", "fudge-register", "unverified", note="chondritic and basaltic rock about 100 MPa; recalled, not read"),
+        "yield_strength": val(4.0e7, "Pa", "slyuta1997", "authored", note="what rock holds against its own weight over geological time, the middle of 16 to 60 MPa read from the shapes of Pallas and Ceres; sets the round size (sse-small round_km, fudge SB-round-mix)"),
         "rubble_cohesion": val(25.0, "Pa", "fudge-register", "unverified", note="van der Waals cohesion among the fine grains of a rubble pile, tens of pascals (Sanchez and Scheeres 2014, Meteorit. Planet. Sci. 49, 788); recalled, not read"),
     },
     "formation-water": {
         "tensile_strength": val(1.0e5, "Pa", "fudge-register", "unverified", note="water ice at the scale of a small body, about a tenth of rock's (Holsapple 2007); recalled, not read"),
         "compressive_strength": val(1.0e7, "Pa", "fudge-register", "unverified", note="cold water ice about 10 MPa; recalled, not read"),
+        "yield_strength": val(1.0e6, "Pa", "slyuta1997", "authored", note="what ice holds against its own weight over geological time at about 70 K, the middle of 0.38 to 1.4 MPa read from the shapes of Mimas and Hyperion; colder ice is stronger (Proteus 1.62 MPa at 30 to 40 K), not yet weighed; sets the round size (sse-small round_km, fudge SB-round-mix)"),
     },
 }
 for _id, _kv in _STRENGTH.items():
@@ -975,6 +979,11 @@ for _k, _v in dust_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 dust_rows.apply(MIXTURES, val)
+# TX0: shrinking worlds and thin air from the ground (scripts/shrink_rows.py).
+for _k, _v in shrink_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+shrink_rows.apply(MIXTURES, SUBSTANCES, val)
 # Lifetimes of gases in sunlight, for the ice ground and the comets (scripts/photo_rows.py).
 for _k, _v in photo_rows.SOURCES.items():
     assert _k not in SOURCES, _k
@@ -1065,7 +1074,7 @@ def build():
                 "groups": GROUPS,
                 "units": units(),
                 "origin_legend": [{"id": k, "physics": v[0], "plain": v[1], "story": v[2]} for k, v in element_origins.SOURCE_NAMES.items()],
-                "elements": elements(),
+                "elements": photo_rows.apply_elements(elements(), val),
                 "isotopes": ISOTOPES,
                 "substances": add_widening_figures(SUBSTANCES),
                 "mixtures": MIXTURES,

@@ -81,6 +81,12 @@
         "value": 0.0
       },
       {
+        "kind": "early.giant_impact_share",
+        "read_by": "surface (S) thermal history: the core's starting heat",
+        "unit": "one",
+        "value": 0.0
+      },
+      {
         "kind": "early.insolation",
         "read_by": "climate",
         "unit": "w_m2",
@@ -123,6 +129,7 @@
         "value": 0.0005635827539350128
       }
     ],
+    "giant_impact_share": 0.0,
     "magma_ocean_end_myr": 54.0,
     "mantle_water_kg": 3.5178190286406425e+20,
     "mass_earth": 1.0,
@@ -221,6 +228,12 @@
         "value": 1.0
       },
       {
+        "kind": "early.giant_impact_share",
+        "read_by": "surface (S) thermal history: the core's starting heat",
+        "unit": "one",
+        "value": 0.0
+      },
+      {
         "kind": "early.insolation",
         "read_by": "climate",
         "unit": "w_m2",
@@ -263,6 +276,7 @@
         "value": 0.0
       }
     ],
+    "giant_impact_share": 0.0,
     "magma_ocean_end_myr": 150.0,
     "mantle_water_kg": 1.3594508317173816e+20,
     "mass_earth": 0.815,
@@ -361,6 +375,12 @@
         "value": 0.0
       },
       {
+        "kind": "early.giant_impact_share",
+        "read_by": "surface (S) thermal history: the core's starting heat",
+        "unit": "one",
+        "value": 0.0
+      },
+      {
         "kind": "early.insolation",
         "read_by": "climate",
         "unit": "w_m2",
@@ -403,6 +423,7 @@
         "value": 9.45660503261723e-6
       }
     ],
+    "giant_impact_share": 0.0,
     "magma_ocean_end_myr": 54.0,
     "mantle_water_kg": 2.3402705874386956e+19,
     "mass_earth": 0.107,
@@ -501,6 +522,12 @@
         "value": 1.0
       },
       {
+        "kind": "early.giant_impact_share",
+        "read_by": "surface (S) thermal history: the core's starting heat",
+        "unit": "one",
+        "value": 0.0
+      },
+      {
         "kind": "early.insolation",
         "read_by": "climate",
         "unit": "w_m2",
@@ -543,6 +570,7 @@
         "value": 0.0
       }
     ],
+    "giant_impact_share": 0.0,
     "magma_ocean_end_myr": 150.0,
     "mantle_water_kg": 0.0,
     "mass_earth": 5.15,
@@ -641,6 +669,12 @@
         "value": 0.0
       },
       {
+        "kind": "early.giant_impact_share",
+        "read_by": "surface (S) thermal history: the core's starting heat",
+        "unit": "one",
+        "value": 0.0
+      },
+      {
         "kind": "early.insolation",
         "read_by": "climate",
         "unit": "w_m2",
@@ -683,6 +717,7 @@
         "value": 0.0
       }
     ],
+    "giant_impact_share": 0.0,
     "magma_ocean_end_myr": 54.0,
     "mantle_water_kg": 0.0,
     "mass_earth": 5.15,
@@ -781,6 +816,12 @@
         "value": 0.0
       },
       {
+        "kind": "early.giant_impact_share",
+        "read_by": "surface (S) thermal history: the core's starting heat",
+        "unit": "one",
+        "value": 0.0
+      },
+      {
         "kind": "early.insolation",
         "read_by": "climate",
         "unit": "w_m2",
@@ -823,6 +864,7 @@
         "value": 0.00003327665783904688
       }
     ],
+    "giant_impact_share": 0.0,
     "magma_ocean_end_myr": 54.0,
     "mantle_water_kg": 1.1463729971648713e+23,
     "mass_earth": 2.0,

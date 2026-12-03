@@ -16,6 +16,7 @@ pub mod eddies;
 pub mod formations;
 pub mod giants;
 pub mod hooks;
+pub mod mixing;
 pub mod rules;
 pub mod scenario;
 pub mod settings;

@@ -152,14 +152,15 @@ test("the sky behind keeps each star's light: radiance times solid angle is π t
   // A star a little off the hole's direction, and one far round behind the camera.
   const near: [number, number, number] = [toward[0] + 0.01 * fr.right[0], toward[1] + 0.01 * fr.right[1], toward[2] + 0.01 * fr.right[2]];
   const l = Math.hypot(...near);
-  const star = { dir: [near[0] / l, near[1] / l, near[2] / l] as [number, number, number], luminosity_lsun: 1, distance_pc: 10, teff_k: 5800 };
-  const far = { dir: [-toward[0], -toward[1], -toward[2]] as [number, number, number], luminosity_lsun: 1, distance_pc: 10, teff_k: 5800 };
+  const auPerPc = constant("pc") / constant("au");
+  const share = 1 / (10 * auPerPc) ** 2;
+  const lit: [number, number, number] = [share, share, share];
+  const star = { dir: [near[0] / l, near[1] / l, near[2] / l] as [number, number, number], share: lit };
+  const far = { dir: [-toward[0], -toward[1], -toward[2]] as [number, number, number], share: lit };
   const { sky } = holeSky("t", toward, [star], [star, far], { size: 256, half: 0.1, wholeW: 256 });
   const texel = (2 * 0.1) / 256;
   let sum = 0;
   for (let i = 0; i < sky.patch.data.length; i += 4) sum += sky.patch.data[i]! + sky.patch.data[i + 1]! + sky.patch.data[i + 2]!;
-  const auPerPc = constant("pc") / constant("au");
-  const share = 1 / (10 * auPerPc) ** 2;
   assert.ok(Math.abs((sum * texel * texel) / (3 * Math.PI * share) - 1) < 0.02, `patch keeps the light: ${(sum * texel * texel) / (3 * Math.PI * share)}`);
   let behind = 0;
   for (let i = 0; i < sky.whole.data.length; i += 4) behind += sky.whole.data[i]!;
