@@ -1,0 +1,133 @@
+// One store of every world's True look for the page (world pictures, "one picture, drawn once"): the face, its clouds
+// and air, its shape and plumes, each read once from the kernel (renderer true-air.ts `readTrueFace`) and kept by
+// system and world. The system chart's True and the body card's globe both draw from it, so the card shows the very
+// faces the main view wears, finer ground and all, and a world either reads is never read again by the other. Before
+// this the card built its own picture from the level-0 tiles with a renderer of its own (Alex, 2 Dec: Callisto's card
+// globe "should be identical" to the main view).
+import { plumeFacts, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
+import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
+import { finerTiles } from "./finer-tiles.ts";
+
+/** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening and its seas' glint. */
+export type TrueAir = { ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+
+const watchers = new Map<string, Set<() => void>>();
+const note = (key: string) => {
+  for (const f of watchers.get(key) ?? []) f();
+};
+/** A Map that tells its watchers when an entry changes, so a second view drawing the same world follows it. */
+class Watched<V> extends Map<string, V> {
+  override set(key: string, value: V): this {
+    const was = super.get(key);
+    super.set(key, value);
+    if (was !== value) note(key);
+    return this;
+  }
+  override delete(key: string): boolean {
+    const had = super.delete(key);
+    if (had) note(key);
+    return had;
+  }
+}
+
+/** Faces read for True, by `system|world` (a string: why the world has none to show). */
+export const trueSurfaces = new Watched<TrueTexture | string>();
+/** Plume facts from the same reads (the world's surface record). */
+export const truePlumes = new Watched<PlumeFacts>();
+/** What a world's True face could not show as it is (renderer true-air.ts). */
+export const trueSaid = new Watched<string[]>();
+/** Its clouds, ground under them, air and shape. */
+export const trueAirs = new Watched<TrueAir>();
+
+/** Call `f` whenever `system|world`'s look changes; returns the way to stop. */
+export function onTrue(key: string, f: () => void): () => void {
+  let s = watchers.get(key);
+  if (!s) watchers.set(key, (s = new Set()));
+  s.add(f);
+  return () => {
+    s!.delete(f);
+    if (!s!.size) watchers.delete(key);
+  };
+}
+
+/** Lays finer tiles (VP3 part 2) over the ground under a world's clouds; the new entry, or null when nothing changed. */
+export function finerGround(key: string, fine: readonly SurfaceTile[]): TrueAir | null {
+  const a = trueAirs.get(key);
+  if (!a?.ground?.faces || !fine.length) return null;
+  const ground = withFiner(a.ground, fine);
+  if (ground === a.ground) return null;
+  const next = { ...a, ground };
+  trueAirs.set(key, next);
+  return next;
+}
+
+const reading = new Map<string, Promise<void>>();
+/** What a reader of one world's look may want to know on the way (the system chart's season and stirred-still hooks). */
+export interface TrueReadHooks {
+  /** Each surface tile answer as it arrives. */
+  tiles?: (r: { tiles: SurfaceTile[] }) => void;
+  /** A giant's stirred still, when its GPU has built it (WS5), after it has taken the unstirred face's place. */
+  stirred?: (was: TrueTexture, still: TrueTexture) => void;
+}
+
+/**
+ * Read one world's True look into the store, once: its face (ground, clouds and air, or a giant's decks), plumes,
+ * shape and seas' glint, with any finer ground already read laid over it. Concurrent asks share the read; a world
+ * already in the store is not read again.
+ */
+export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string, address: string, label: string, hooks: TrueReadHooks = {}): Promise<void> {
+  const key = `${system}|${address}`;
+  if (trueSurfaces.has(key)) return Promise.resolve();
+  const on = reading.get(key);
+  if (on) return on;
+  const p = (async () => {
+    // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts). The surface record
+    // read on the way carries the world's plume facts (renderer plumes.ts).
+    let record: unknown = null;
+    const k = ctx.session as unknown as FaceReader;
+    // The session's own methods, bound to it (they use its private state), with its tile read noting the record.
+    const reader = new Proxy(k, {
+      get: (t, p) =>
+        p === "surfaceTiles"
+          ? async (a: string, b: string) => {
+              const r = await ctx.session.surfaceTiles(a, b);
+              if (r.ok) record = r.record ?? null;
+              if (r.ok) hooks.tiles?.(r);
+              return r;
+            }
+          : typeof (t as unknown as Record<string | symbol, unknown>)[p] === "function"
+            ? ((t as unknown as Record<string | symbol, (...x: unknown[]) => unknown>)[p]!).bind(t)
+            : (t as unknown as Record<string | symbol, unknown>)[p],
+    });
+    const f = await readTrueFace(reader, system, address);
+    if (typeof f !== "string") trueSaid.set(key, f.said);
+    let stored: TrueTexture | string | undefined;
+    // A giant's stirred still, when its GPU has built it (WS5): it takes the unstirred face's place.
+    if (typeof f !== "string" && f.stirred) {
+      void f.stirred.then((still) => {
+        const was = stored;
+        if (!still || !was || typeof was === "string" || trueSurfaces.get(key) !== was) return;
+        trueSurfaces.set(key, still);
+        hooks.stirred?.(was, still);
+      });
+    }
+    const pf = plumeFacts(record);
+    if (pf) truePlumes.set(key, pf);
+    // How much its spin flattens it (TA6), or a locked moon's three axes (P10b).
+    const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, address);
+    if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label}: ${shape.said}.`]);
+    const flat = typeof shape === "string" ? {} : shape.stretch ? { stretch: shape.stretch } : { flatten: shape.f };
+    // Its seas' glint, from the kernel (EC2): only a face that shows liquid ground asks.
+    const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x && x.liquid.some((v) => v > 0));
+    const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, system, address) : null;
+    const seaOf = sea ? { sea } : {};
+    if (typeof f !== "string" && (f.clouds || f.air || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
+    // The face last, with finer tiles already read on this page (VP3 part 2) laid over it, so a watcher that sees the
+    // face sees its air and shape with it.
+    stored = typeof f === "string" ? f : withFiner(f.tex, finerTiles(key));
+    trueSurfaces.set(key, stored);
+    finerGround(key, finerTiles(key));
+  })().finally(() => reading.delete(key));
+  reading.set(key, p);
+  return p;
+}
