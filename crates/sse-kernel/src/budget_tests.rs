@@ -273,3 +273,101 @@ fn a_burn_cannot_draw_past_a_mount_with_no_line_or_more_than_it_says() {
     let log = send(&mut k, json!({"op":"flight_log","construct":TANKER}));
     assert!(!log.to_string().contains("\"kind\":\"burn\""), "{log}");
 }
+
+fn staging(k: &mut crate::Kernel, q: Value) -> Value {
+    let mut q = q;
+    q["op"] = "staging_dv".into();
+    send(k, q)
+}
+
+fn near(a: f64, b: f64) -> bool {
+    (a - b).abs() <= 1e-12 * b.abs().max(1.0)
+}
+
+#[test]
+fn a_stack_drops_each_stage_as_it_empties() {
+    let mut k = depot();
+    // Three stages of round numbers and a 45 t payload, burned in turn.
+    let stages = json!([
+        {"dry_kg":130000.0,"propellant_kg":2100000.0,"exhaust_m_s":2600.0},
+        {"dry_kg":40000.0,"propellant_kg":450000.0,"exhaust_m_s":4200.0},
+        {"dry_kg":12000.0,"propellant_kg":110000.0,"exhaust_m_s":4200.0}]);
+    let r = staging(
+        &mut k,
+        json!({"stages":stages,"payload_kg":45000.0,"at_s":300}),
+    );
+    assert_eq!(r["type"], "staging_worked", "{r}");
+    assert_eq!(r["block"], "sse.ship.stage_dv");
+    let s = r["stages"].as_array().unwrap();
+    // Masses to the kilogram: each stage lights with what is left after the last dropped.
+    let m: Vec<(f64, f64, f64)> = s
+        .iter()
+        .map(|x| {
+            (
+                x["start_kg"].as_f64().unwrap(),
+                x["burnout_kg"].as_f64().unwrap(),
+                x["dropped_kg"].as_f64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        m,
+        vec![
+            (2887000.0, 787000.0, 130000.0),
+            (657000.0, 207000.0, 40000.0),
+            (167000.0, 57000.0, 12000.0)
+        ]
+    );
+    for (x, want) in s
+        .iter()
+        .zip([3379.3368212383825, 4850.853945920814, 4514.758687245261])
+    {
+        assert!(near(x["dv_m_s"].as_f64().unwrap(), want), "{x}");
+    }
+    let total = r["dv_m_s"].as_f64().unwrap();
+    assert!(near(total, 12744.949454404457), "{total}");
+    // Carrying every empty stage to the end gives less: staging is why rockets have stages.
+    let mut kept = stages.clone();
+    for x in kept.as_array_mut().unwrap() {
+        x["drops"] = false.into();
+    }
+    let r2 = staging(
+        &mut k,
+        json!({"stages":kept,"payload_kg":45000.0,"at_s":300}),
+    );
+    let held = r2["dv_m_s"].as_f64().unwrap();
+    assert!(held < total - 2000.0, "kept {held} vs dropped {total}");
+}
+
+#[test]
+fn a_stage_can_be_a_construct_read_at_its_date() {
+    let mut k = depot();
+    // The tanker: 30 t in all, 5 t of it propellant; the ship rides on top.
+    let r = staging(
+        &mut k,
+        json!({"stages":[{"construct":TANKER,"exhaust_m_s":3000.0}],"payload":[SHIP],"at_s":300}),
+    );
+    assert_eq!(r["type"], "staging_worked", "{r}");
+    let s = &r["stages"][0];
+    assert_eq!(s["start_kg"], 42000.0);
+    assert_eq!(s["burnout_kg"], 37000.0);
+    assert!(
+        near(
+            s["dv_m_s"].as_f64().unwrap(),
+            3000.0 * sse_core::math::ln(42000.0 / 37000.0)
+        ),
+        "{s}"
+    );
+    // A construct with no kept level names the fix.
+    let other = "u:cm3/sys:0/ship:other";
+    send(
+        &mut k,
+        json!({"op":"set_authored_batch","occurred_at_s":100,"edits":[
+            {"address":other,"field":"construct.mass_kg","value":1000.0}]}),
+    );
+    let r = staging(
+        &mut k,
+        json!({"stages":[{"construct":other,"exhaust_m_s":3000.0}],"at_s":300}),
+    );
+    assert!(r["message"].as_str().unwrap().contains("set it"), "{r}");
+}

@@ -7722,6 +7722,15 @@ impl Kernel {
                     state_hash: latest_hash(&u.chronicle),
                 }
             }
+            Request::StagingDv {
+                stages,
+                payload,
+                payload_kg,
+                at_s,
+            } => {
+                let u = self.universe()?;
+                budgets::staging_dv(u, &stages, payload.as_deref(), payload_kg, at_s)?
+            }
             Request::TransferPropellant {
                 from,
                 to,

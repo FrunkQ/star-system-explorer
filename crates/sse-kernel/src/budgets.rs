@@ -262,3 +262,136 @@ pub fn take_burn(
     }
     Ok((ids, ev.map(|e| e.hex())))
 }
+
+/// The staging block (CM5 part 2): one stage's burn, Tsiolkovsky.
+pub const STAGE_BLOCK: &str = "sse.ship.stage_dv";
+
+/// One stage of a `staging_dv` ask.
+#[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
+pub struct StageIn {
+    #[serde(default)]
+    pub construct: Option<String>,
+    #[serde(default)]
+    pub dry_kg: Option<f64>,
+    #[serde(default)]
+    pub propellant_kg: Option<f64>,
+    pub exhaust_m_s: f64,
+    #[serde(default)]
+    pub drops: Option<bool>,
+}
+
+/// The delta-v of a stack burned stage by stage (design 6.5): stage k
+/// lights with everything not yet dropped, burns its propellant, and its
+/// dry mass is dropped when it `drops`; each burn runs [`STAGE_BLOCK`].
+pub fn staging_dv(
+    u: &Universe,
+    stages: &[StageIn],
+    payload: Option<&[String]>,
+    payload_kg: Option<f64>,
+    at_s: i64,
+) -> Result<Response, Response> {
+    let bad = |m: String| err("bad_value", m);
+    if stages.is_empty() {
+        return Err(bad("name at least one stage".into()));
+    }
+    let at = UniverseTime::seconds(at_s);
+    let st = u.chronicle.state_at(at);
+    let rec = u.record.state_at(at);
+    let mut notes = vec![];
+    let whole = |a: &Address| -> Result<f64, Response> {
+        level(st.get(a, sse_trigger::split::MASS)).ok_or_else(|| {
+            err(
+                "no_mass",
+                format!("{a} has no construct.mass_kg at that second: give it one"),
+            )
+        })
+    };
+    // Each stage's dry and propellant mass, kg.
+    let mut parts: Vec<(Option<Address>, f64, f64, f64, bool)> = vec![];
+    for (i, s) in stages.iter().enumerate() {
+        let n = i + 1;
+        if !(s.exhaust_m_s.is_finite() && s.exhaust_m_s >= 0.0) {
+            return Err(bad(format!(
+                "stage {n}: exhaust_m_s is a speed of zero or more"
+            )));
+        }
+        let (addr, dry, prop) = match &s.construct {
+            Some(c) => {
+                let a = crate::in_universe(&u.root, c)?;
+                let m = whole(&a)?;
+                let p = match (s.propellant_kg, level(rec.get(&a, "fuel.propellant_t"))) {
+                    (Some(p), _) => p,
+                    (None, Some(t)) => t * 1000.0,
+                    (None, None) => {
+                        return Err(err(
+                            "no_level",
+                            format!("stage {n}: {a} has no kept fuel.propellant_t; set it (set_kept) or give propellant_kg"),
+                        ))
+                    }
+                };
+                if p > m {
+                    return Err(bad(format!(
+                        "stage {n}: {a} holds {p} kg of propellant in a whole mass of {m} kg"
+                    )));
+                }
+                (Some(a), m - p, p)
+            }
+            None => match (s.dry_kg, s.propellant_kg) {
+                (Some(d), Some(p)) => (None, d, p),
+                _ => {
+                    return Err(bad(format!(
+                        "stage {n}: give a construct, or dry_kg and propellant_kg"
+                    )))
+                }
+            },
+        };
+        if !(dry.is_finite() && dry >= 0.0 && prop.is_finite() && prop >= 0.0) {
+            return Err(bad(format!("stage {n}: masses of zero or more")));
+        }
+        parts.push((addr, dry, prop, s.exhaust_m_s, s.drops.unwrap_or(true)));
+    }
+    let mut top = payload_kg.unwrap_or(0.0);
+    if !(top.is_finite() && top >= 0.0) {
+        return Err(bad("payload_kg: a mass of zero or more".into()));
+    }
+    for p in payload.unwrap_or(&[]) {
+        let a = crate::in_universe(&u.root, p)?;
+        top += whole(&a)?;
+    }
+    // Everything aboard when the first stage lights.
+    let mut aboard: f64 = top + parts.iter().map(|(_, d, p, _, _)| d + p).sum::<f64>();
+    let mut out = vec![];
+    let mut sum = 0.0;
+    for (i, (addr, dry, prop, v, drops)) in parts.iter().enumerate() {
+        let m0 = aboard;
+        let m1 = m0 - prop;
+        let dv = sse_physics::run(STAGE_BLOCK, &[*v, m0, m1])
+            .map_err(|e| err("physics", format!("stage {}: {e}", i + 1)))?[0];
+        sum += dv;
+        aboard = m1;
+        let dropped = if *drops { *dry } else { 0.0 };
+        aboard -= dropped;
+        if *prop == 0.0 {
+            notes.push(format!(
+                "stage {} carries no propellant, so it gives no speed",
+                i + 1
+            ));
+        }
+        let mut row = serde_json::json!({
+            "dv_m_s": dv, "start_kg": m0, "burnout_kg": m1, "dropped_kg": dropped,
+        });
+        if let Some(a) = addr {
+            row["construct"] = a.to_string().into();
+        }
+        out.push(row);
+    }
+    if top == 0.0 {
+        notes.push("no payload: the last stage carries only itself".into());
+    }
+    Ok(Response::StagingWorked {
+        stages: out,
+        dv_m_s: sum,
+        block: STAGE_BLOCK.into(),
+        notes,
+    })
+}

@@ -319,6 +319,7 @@
      "mount_construct",
      "release_construct",
        "transfer_propellant",
+       "staging_dv",
        "intent_decide",
        "programs",
        "attach_program",

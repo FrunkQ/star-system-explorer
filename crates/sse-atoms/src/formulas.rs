@@ -176,6 +176,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/remnant.json"),
     ),
     (
+        "redox",
+        include_str!("../../../packs/base-physics/formulas/redox.json"),
+    ),
+    (
         "dust",
         include_str!("../../../packs/base-physics/formulas/dust.json"),
     ),
