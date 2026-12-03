@@ -33,10 +33,36 @@
       }
     },
     {
+      "id": "more",
+      "size": "phone",
+      "caption": "On a phone, Depth and Ask live in More.",
+      "target": {
+        "name": "More"
+      },
+      "turn": "Your turn: press More.",
+      "done": {
+        "shows": ".menu .ask-more"
+      }
+    },
+    {
       "id": "depth",
       "caption": "Depth sets how much is said: Science shows the numbers behind the words.",
       "target": {
         "within": "[aria-label=\"Depth\"]",
+        "name": "Science"
+      },
+      "turn": "Your turn: press Science.",
+      "done": {
+        "pressed": true
+      },
+      "size": "wide"
+    },
+    {
+      "id": "depth-phone",
+      "size": "phone",
+      "caption": "Depth sets how much is said: Science shows the numbers behind the words.",
+      "target": {
+        "within": "[aria-label=\"Depth in More\"]",
         "name": "Science"
       },
       "turn": "Your turn: press Science.",
@@ -51,6 +77,19 @@
         "css": ".barbtn.ask"
       },
       "turn": "Your turn: press Ask.",
+      "done": {
+        "shows": "dialog[open]"
+      },
+      "size": "wide"
+    },
+    {
+      "id": "ask-phone",
+      "size": "phone",
+      "caption": "Ask opens Tars, Orac and Minerva. Tars answers questions about what is in front of you.",
+      "target": {
+        "css": ".menu .ask-more"
+      },
+      "turn": "Your turn: press Ask Tars, Orac or Minerva.",
       "done": {
         "shows": "dialog[open]"
       }

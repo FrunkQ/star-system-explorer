@@ -1647,9 +1647,23 @@
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
     chooseDesk(deskFor(desk, (d) => startShows(a, d)));
     // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
-    // that opens a place's screen enters the Solar System first.
+    // that opens a place's screen enters the Solar System first. With one, it opens in the system the last visit was
+    // in (Carry on's place), so a person who was in the Solar System is not sent back to the base system (GW6).
     const placed = "screen" in a || "world" in a || "desk" in a || "control" in a;
-    const first = placed && !carryOn && built("sol") && viewing?.system !== SOL ? openSol() : Promise.resolve();
+    const back = carryOn && carryTo ? carryTo.system : null;
+    const first = !placed
+      ? Promise.resolve()
+      : !carryOn
+        ? built("sol") && viewing?.system !== SOL
+          ? openSol()
+          : Promise.resolve()
+        : back !== null && back !== (viewing?.system ?? "")
+          ? back === SOL && built("sol")
+            ? openSol()
+            : adoptedSystems.some((x) => x.system === back)
+              ? (showSystem(back), tick())
+              : Promise.resolve()
+          : Promise.resolve();
     // After the desk's parts are drawn, so a control such as Light is there to press.
     void first.then(tick).then(() => {
       if ("door" in a) {
