@@ -25,6 +25,7 @@ pub mod ledger;
 pub mod light;
 pub mod magnetic;
 pub mod matter;
+pub mod melt;
 pub mod mie;
 pub mod nebula;
 pub mod orbit;
@@ -62,6 +63,7 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
         .chain(belts::atoms())
         .chain(chem::atoms())
         .chain(water::atoms())
+        .chain(melt::atoms())
         .collect()
 }
 
@@ -622,6 +624,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ring.swept_area", "the moons' cross-sections a ring meets, each times the ring's density at its orbit"),
     ("surface.ring_deposit_flux", "ring grains landing on a moon, per square metre each second"),
     ("surface.air_mass_reach", "distance the prevailing wind carries air near the ground before it takes on the temperature of the ground beneath"),
+    ("surface.lying_depth", "depth of snow or of an air's frost lying on the ground (m)"),
+    ("surface.snow_cover_fraction", "share of the ground hidden by lying snow or frost, 0 to 1"),
+    ("surface.dust_lift_ratio", "dust the wind lifts from a piece of ground, as a share of the dust that falls on it"),
+    ("surface.dust_mantle_depth", "mean depth of the dust settled on the ground between the wind's strippings (m)"),
+    ("surface.dust_mantle_cover", "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1"),
     ("surface.wet_share", "share of the time ground had liquid water on it, 0 to 1"),
     ("surface.creep_diffusivity", "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)"),
     ("material.creep_diffusivity", "a ground's downslope creep under one process, as a topographic diffusivity (m² s⁻¹)"),
@@ -695,6 +702,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("plasma.corotation_speed", "speed of the spinning field's plasma at its source orbit"),
     ("plasma.disc_mass", "mass of plasma held in a magnetosphere's spinning disc"),
     ("plasma.rotation_energy", "energy of rotation of a magnetosphere's plasma disc"),
+    // plasma ledger (PL2): hot ions
+    ("plasma.hot_energy", "energy held by a magnetosphere's hot (suprathermal) ions"),
+    ("plasma.hot_typical_energy", "typical energy of one hot ion where it is"),
+    ("plasma.hot_pressure", "pressure of a magnetosphere's hot ions at a place"),
+    ("plasma.hot_energy_flux", "energy hot ions bring onto a surface from one side, per area"),
+    ("plasma.charge_exchange_cross_section", "target area for a fast ion to take an electron from a neutral atom"),
+    ("plasma.radial_speed", "speed a plasma disc moves outward from its source at a place"),
+    ("plasma.flow_relative_speed", "speed of the spinning plasma past a moon (corotation less orbit)"),
+    ("plasma.cold_density", "mass density of a magnetosphere's cold plasma disc at a place"),
+    ("plasma.cold_ion_mass_flux", "mass of cold disc ions landing per area per second, over a moon's trailing hemisphere"),
     ("belts.latitude_share", "share of a belt's equatorial dose left at a magnetic latitude along its field line"),
     ("constant.m_e", "electron mass, read from the master data sheet"),
     ("constant.e", "elementary charge, read from the master data sheet"),
@@ -915,6 +932,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),
     ("weather.condensed_column", "mass of cloud held above each square metre (kg/m²)"),
+    ("weather.cloud_density", "mass of cloud particles in each cubic metre of air (kg/m³)"),
+    ("weather.cloud_depth", "how deep a cloud layer is, in pressure scale heights"),
     ("material.latent_heat", "heat given out when a kilogram of a substance condenses (J/kg)"),
     ("weather.tear_time", "how long a torn eddy lasts: one shear time, 0 when it holds (s)"),
     ("body.spin_rate", "how fast a world spins, as an angular rate (s⁻¹)"),
@@ -955,6 +974,15 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("heat.boundary_layer_temperature_drop", "temperature drop across the mantle's top boundary layer"),
     ("interior.convection_speed", "typical speed of the mantle's flow"),
     ("melt.zone_mean_fraction", "mean molten share across the melting zone"),
+    ("melt.zone_thickness", "thickness of the melting zone: every depth where the rock is partly molten"),
+    ("melt.zone_base_depth", "depth of the melting zone's base below the surface"),
+    ("melt.solidus_square_term", "the solidus's term in pressure squared (K per Pa²)"),
+    ("melt.solidus_slope_term", "the solidus's rise per unit pressure (K per Pa)"),
+    ("melt.solidus_surface_term", "the solidus at no pressure"),
+    ("melt.liquidus_square_term", "the liquidus's term in pressure squared (K per Pa²)"),
+    ("melt.liquidus_slope_term", "the liquidus's rise per unit pressure (K per Pa)"),
+    ("melt.liquidus_surface_term", "the liquidus at no pressure"),
+    ("melt.solidus_rise", "how far melting has raised the solidus of the rock left behind (depletion)"),
     ("melt.zone_volume", "volume of the melting zone under the lid"),
     ("melt.fertile_share", "share of the rock that can still melt (falls as basalt is taken)"),
     ("melt.production_rate", "melt made, volume per second"),
@@ -978,6 +1006,34 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("early.desiccated", "1 when the world's magma ocean was inside the runaway limit and its steam escaped to space, else 0"),
     ("early.surface_water", "water a young world's magma ocean left in its air and oceans"),
     ("interior.mantle_water", "water held in the mantle's rock"),
+    ("early.giant_impact_share", "the largest share of a world's mass that one merger brought: a giant impact melts the mantle and heats the core"),
+    ("interior.mantle_water_share", "water in the mantle, mass fraction"),
+    ("melt.water_floor", "water content below which rock creeps as dry"),
+    ("melt.water_ref", "water content the reference viscosity is quoted at"),
+    ("melt.water_exponent", "how strongly water speeds creep (the power of the water content)"),
+    ("melt.water_creep_factor", "the rock's viscosity over its viscosity at the reference water"),
+    ("melt.water_lost", "water the melt took from the mantle in a step, mass fraction of the mantle"),
+    ("melt.water_concentration", "water in the melt, mass fraction"),
+    ("melt.freezing_pressure", "pressure where intrusions freeze"),
+    ("atmosphere.surface_pressure_total", "pressure on lava at the surface, air and any sea"),
+    ("melt.water_to_crust", "of the water lost, the part bound in the crust, mass fraction of the mantle"),
+    ("heat.plate_speed", "speed of the plates"),
+    ("melt.ridge_per_circumference", "spreading ridge length over the world's circumference"),
+    ("melt.hydrated_thickness", "depth seawater reaches into the crust"),
+    ("melt.crust_density", "density of the crust"),
+    ("melt.hydrated_water", "water in hydrated crust, mass fraction"),
+    ("melt.regassing_efficiency", "share of a sinking slab's water that survives into the deep mantle"),
+    ("melt.regassing_rate", "ocean water carried into the mantle per second"),
+    ("interior.cmb_pressure", "pressure at the top of the core"),
+    ("melt.liquidus_deep_t0", "the deep rock liquidus fit's temperature"),
+    ("melt.liquidus_deep_p0", "the deep rock liquidus fit's pressure scale"),
+    ("melt.liquidus_deep_c", "the deep rock liquidus fit's exponent"),
+    ("core.thermal_expansion", "the core alloy's thermal expansion"),
+    ("core.density", "the core's mean density"),
+    ("core.heat_capacity", "the core alloy's heat capacity"),
+    ("core.start_temperature", "the core's temperature at its top when the thermal history starts"),
+    ("interior.lower_mantle_temperature", "the mantle adiabat's temperature at the core's top"),
+    ("interior.boundary_stiffness", "the core-mantle boundary layer's viscosity over the upper mantle's"),
     ("melt.water_kept_share", "share of a melt's water concentration that rock freezing from it keeps (mineral partition plus trapped melt)"),
     ("melt.water_solubility_ref", "water's solubility in the melt, mass fraction, at the reference pressure"),
     ("melt.water_solubility_pressure", "the reference steam pressure the solubility is quoted at"),
@@ -991,6 +1047,21 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // TC1: a grown giant's own air (formulas/atmosphere.json).
+    ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
+    ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),
+    // HF6.1: the orbit side of tidal heat (formulas/tide-orbits.json).
+    ("tides.host_spin_rate", "how fast the host turns against the moon's way round, rad/s (negative for a moon going backwards)"),
+    ("tides.host_torque", "the push of the host's tide on a moon's orbit, N m (outward when positive)"),
+    ("tides.torque_sum", "the host's push on all the moons of a set held in step, added up"),
+    ("tides.angular_momentum_sum", "the orbital angular momentum of the moons of a set held in step, added up"),
+    ("tides.power_sum", "each moon's push times its orbital rate, added up: the work the host's spin does on the set"),
+    ("tides.orbit_energy_rate_sum", "each moon's orbital angular momentum times its orbital rate, added up"),
+    ("tides.set_heat", "heat a set of moons held in step must shed to stay in step, paid for by the host's spin"),
+    ("tides.drift_rate", "how fast a moon or a set of moons moves out, (da/dt)/a"),
+    ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
+    // HF6.2: a lone moon's heat dies away as its orbit rounds off.
+    ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

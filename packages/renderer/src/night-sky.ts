@@ -1,30 +1,27 @@
-// The stars over a landing site, and the eye that adapts to see them (Land, night): the kernel's sky from this system
-// (`sky_from_here`, galactic directions, luminosity and distance per star) turned onto the site's sky by the same
-// conventions that place the sun there (surface-sky.ts `sunAt`, `sunDirection`), and an exposure that follows the
-// light about the eye, so a dark sky shows its stars and a lit one hides them, as an eye's does.
+// The stars over a landing site, and the eye that adapts to see them (Land, night): the sky store's stars (Y5b, one
+// copy for every view; their light from the kernel's V magnitudes, stars-behind.ts `seenLights`) turned onto the
+// site's sky by the same conventions that place the sun there (surface-sky.ts `sunAt`, `sunDirection`), and an exposure
+// that follows the light about the eye, so a dark sky shows its stars and a lit one hides them, as an eye's does.
 import { constant } from "../../ui-contract/src/index.ts";
 import { skyRadiance, sunDirection, sunTransmittance } from "./surface-sky.ts";
 import { toSystem, type SystemFrame } from "./sky.ts";
 
 type V3 = [number, number, number];
 
-/** The system's frame from the kernel (`frame` in the sky reply): only its matrix to galactic is read here. */
+/** The system's frame from the kernel: only its matrix to galactic is read here. */
 export type SiteSkyFrame = Pick<SystemFrame, "to_galactic">;
 
-/** A star as the kernel gives it: galactic unit direction, luminosity in suns, distance in parsecs, temperature. */
+/** A star as the sky store gives it (stars-behind.ts `SeenLight`): galactic unit direction, and its light per channel as a share of the Sun's from 1 au. */
 export interface SiteSkyStar {
   dir: V3;
-  luminosity_lsun: number;
-  distance_pc: number;
-  teff_k: number;
+  share: V3;
 }
 
 export interface SiteStar {
   /** Direction in the site's frame (x east, y north, z up). */
   dir: V3;
-  /** Its light at the site as a share of the home star's at the top of the air (bolometric: fudge register). */
-  share: number;
-  teff_k: number;
+  /** Its light at the site per channel, as a share of the home star's at the top of the air. */
+  light: V3;
 }
 
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -34,7 +31,7 @@ const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * the sun's declination assumes (`sunAt`); each star's declination is its angle from the world's equator and its hour
  * angle the sun's plus the difference of their right ascensions, so the stars turn with the sun round the same pole.
  * A world turning backwards (`retrograde`) runs its sky the other way. `host_lsun` and `orbit_m` set the home star's
- * light at the world, against which each star's share is taken.
+ * light at the world, against which each star's light is taken.
  */
 export function starsOverSite(o: {
   stars: readonly SiteSkyStar[];
@@ -55,16 +52,17 @@ export function starsOverSite(o: {
   const sun: V3 = [-Math.cos(phi), -Math.sin(phi), 0];
   const ra = (v: V3) => Math.atan2(dot(v, e2), dot(v, e1));
   const raSun = ra(sun);
-  const pc = constant("pc");
   const sign = o.retrograde ? -1 : 1;
-  const home = o.host_lsun / (o.orbit_m * o.orbit_m);
+  // The home star's light at the world as a share of the Sun's from 1 au (the reference the stars' shares are in).
+  const au = constant("au") / o.orbit_m;
+  const home = o.host_lsun * au * au;
   const out: SiteStar[] = [];
   for (const s of o.stars) {
     const v = toSystem(o.frame as SystemFrame, s.dir) as V3;
     const dec = (Math.asin(Math.max(-1, Math.min(1, dot(v, pole)))) * 180) / Math.PI;
     const hour = o.sun_hour_deg + (sign * (raSun - ra(v)) * 180) / Math.PI;
-    const d = s.distance_pc * pc;
-    out.push({ dir: sunDirection(o.lat_deg, hour, dec), share: home > 0 && d > 0 ? s.luminosity_lsun / (d * d) / home : 0, teff_k: s.teff_k });
+    const k = home > 0 ? 1 / home : 0;
+    out.push({ dir: sunDirection(o.lat_deg, hour, dec), light: [s.share[0] * k, s.share[1] * k, s.share[2] * k] });
   }
   return out;
 }

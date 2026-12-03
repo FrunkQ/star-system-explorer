@@ -58,11 +58,11 @@ try {
     const start = Number(await cmp.getAttribute("data-compare"));
     assert.ok(start >= 5, `starts with the system's bodies: ${start}`);
 
-    // The giant lab (parity P4, row A7): six sweep rows, every giant made by the kernel from a mix and one dial; a giant
+    // The giant lab (parity P4, row A7; TC1 added star metals and chance): eight sweep rows, every giant made by the kernel from a mix and one dial; a giant
     // pressed says what formed; Copy air keeps its air for the Air box. The lab closed, the lineup is back.
     await cmp.locator("[data-giant-lab-button]").click();
     await gm.waitForFunction(() => Number(document.querySelector("[data-giant-lab]")?.getAttribute("data-giant-lab")) >= 30, null, { timeout: 30000 });
-    assert.equal(await cmp.locator("[data-lab-row]").count(), 6);
+    assert.equal(await cmp.locator("[data-lab-row]").count(), 8);
     await cmp.locator('[data-lab-cell="lab|methane-on|60 K, 2.3% CH₄"]').click();
     const labCard = cmp.locator("[data-lab-card]");
     assert.match(await labCard.innerText(), /60 K at 1 bar.*Decks, deepest first: .*methane/s);

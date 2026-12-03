@@ -11,7 +11,7 @@ import type { TrueTexture } from "./true-look.ts";
 import { badge, Governor, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
-import { lightDir, narrate, prepare, type Prepared } from "./surface.ts";
+import { lightDir, narrate, prepare, relief as reliefOf, type Prepared } from "./surface.ts";
 import type { GlobeGpu } from "./gpu-globe.ts";
 import { air as airOf, type Air, type AirFacts } from "./atmosphere.ts";
 import { place, type Placement, type ProbeResult } from "./probe.ts";
@@ -28,6 +28,7 @@ export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
 export const TRUE_RELIEF = 0;
 import type { AirRender } from "./gpu-air.ts";
 import { exposeAurora, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
+import { STAR_LIGHT } from "./star-light.ts";
 
 /** The Sun's light at 1 au, W/m² (Kopp and Lean 2011), when a world's own is not handed in. */
 const SOLAR_FLUX_1AU = constant("S_sun");
@@ -115,6 +116,17 @@ export interface GlobeRun {
   /** The weather at a point: the cell's layers and rain, and a storm over it (radius sizes the storms). */
   weatherAt(lon_deg: number, lat_deg: number, radius_km: number): ReturnType<typeof weatherAt>;
   setView(lon: number, lat: number): void;
+  /**
+   * The surface this runtime already worked out for a globe and colouring, re-tilted to the relief asked for, or null
+   * when it holds none that matches (KR1: a photograph reuses it instead of working the same world out twice).
+   * Read only: never change it.
+   */
+  preparedFor(globe: Globe, colour: string, exaggeration: number): Prepared | null;
+  /**
+   * Hold drawing (KR1): while held the live globe draws nothing and does not sharpen, so a photograph taken off
+   * screen has the device to itself; released, it draws again from where it was.
+   */
+  hold(on: boolean): void;
   update(o: Partial<GlobeRunOptions>): void;
   /** Recent frame times in ms, newest last (for tests and the badge). */
   frameTimes(): readonly number[];
@@ -182,6 +194,8 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let restLayer: RestLayer | null = null;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
   let restRaf = 0;
+  /** Drawing held while a photograph is taken (`hold`). */
+  let held = false;
   const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const stopRest = () => {
     if (restTimer) (clearTimeout(restTimer), (restTimer = null));
@@ -194,7 +208,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   function restStep() {
     restTimer = null;
     restRaf = 0;
-    if (disposed || o.spin || !canvas || !globe || !shown || switching) return;
+    if (disposed || held || o.spin || !canvas || !globe || !shown || switching) return;
     const now = performance.now();
     const step = rest.next(now);
     if (!step) {
@@ -335,7 +349,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
 
   function frame(now: number) {
     raf = 0;
-    if (disposed) return;
+    if (disposed || held) return;
     const cur = current();
     if (!cur || !globe) return;
     if (o.spin) {
@@ -345,7 +359,14 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const pl = cur.plan;
     const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
     const pkey = `${String(relief.colour ?? "survey")}|${String(relief.exaggeration ?? 12)}`;
-    if (!prepared || preparedKey !== pkey || prepared.globe !== globe) ((prepared = prepare(globe, String(relief.colour ?? "survey"), Number(relief.exaggeration ?? 12))), (preparedKey = pkey));
+    if (!prepared || preparedKey !== pkey || prepared.globe !== globe) {
+      const colour = String(relief.colour ?? "survey");
+      const exaggeration = Number(relief.exaggeration ?? 12);
+      // A recipe that only changes the relief re-tilts the normals of the surface already worked out (KR1): the
+      // colours stay, and a slow device is not held for seconds working the whole world out again.
+      prepared = prepared && prepared.globe === globe && prepared.colour === colour ? reliefOf(prepared, exaggeration) : prepare(globe, colour, exaggeration);
+      preparedKey = pkey;
+    }
     // A time lapse recolours the same samples (both tiers draw from them); recoloured once per layer and time.
     if (lapse) {
       const k = `${preparedKey}|${lapseLayer}|${lapseT}`;
@@ -366,7 +387,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const airNow = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? 6), o.aurora.flux_w_m2 ?? SOLAR_FLUX_1AU, Number(auPass.lift_target ?? 0.6)) : null;
+    const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? SOLAR_FLUX_1AU, Number(auPass.lift_target ?? 0.6)) : null;
     ensureSurface(want);
     const t0 = performance.now();
     let drew = false;
@@ -456,6 +477,16 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let ready = chooseTier().then(() => ((dirty = true), kick()));
 
   return {
+    hold(on) {
+      if (held === on) return;
+      held = on;
+      if (on) return void stopRest();
+      dirty = true;
+      kick();
+    },
+    preparedFor(g, colour, exaggeration) {
+      return prepared && prepared.globe === g && prepared.colour === colour ? reliefOf(prepared, exaggeration) : null;
+    },
     setGlobe(g) {
       globe = g;
       dirty = true;

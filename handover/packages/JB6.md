@@ -29,6 +29,17 @@ Check 7 first measured how far each pixel's source moved: on Saturn's equatorial
 
 The processor version at 256 × 128 on the container: Jupiter 1.2 s (4,748 turners, at most 691 a degree), Saturn 0.41 s, Neptune 0.26 s. The design's estimate for the canvas tier ("a few milliseconds") is far too low on Jupiter. The GPU on a software device: 64 × 32 on Saturn in 2.5 s for three ages. Real-GPU times come from AC-ProArt in the side-by-side.
 
+## AC-ProArt, 2 Dec (RTX 4070, WebGPU, 1024 x 512)
+
+Folds drew a plain grey disc on all three giants. Cause: each band of rows is its own render pass, and WebGPU clears the
+whole target at the start of a pass whatever the scissor, so every band wiped the ones before it and their places read
+(0, 0). WebGL2 clears inside the scissor only, which is why the cloud's checks passed. Fixed by drawing the bands with
+auto-clear off; a minimal two-band probe on SwiftShader's WebGPU showed the wipe with clearing on and none with it
+off. The e2e now draws several bands on WebGPU too (SwiftShader's WebGPU runs out of memory on the full shader here,
+so it skips in the cloud). GPU fold times: Jupiter 865 ms, Saturn 807 ms, Neptune 3.7 s with the first shader build.
+The traced still now takes 6.7 s (Jupiter), 15.5 s (Saturn), 9.9 s (Neptune) after JB4. Mixed loses the Great Red
+Spot; trace keeps its oval but pales its red. Every giant on the page is stirred, Neptune first, whichever is viewed.
+
 ## Not yet
 
 - Check 5; the side-by-side on AC-ProArt (12.7) with the quick still's times; the clock running the folds every frame (today each date's fold is built once and kept); 12.3 steps 5 and 8 (fudge row "a giant's folds by eddies acting in turn").

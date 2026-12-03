@@ -347,6 +347,30 @@ pub fn from_value<T: serde::de::DeserializeOwned>(v: &Value) -> Result<T, CborEr
         .map_err(|e| CborError::Serde(e.to_string()))
 }
 
+/// Streaming writers for the commonest bulky shape: arrays of integers (a
+/// surface tile's channels). They write exactly the bytes [`to_canonical`]
+/// writes for the same nesting of tuples and `Vec`s of integers, without the
+/// two value trees it builds on the way (KR5).
+pub mod stream {
+    /// The head of an array of `n` items.
+    pub fn array_head(out: &mut Vec<u8>, n: usize) {
+        super::head(out, 4, n as u64);
+    }
+
+    /// An array of integers, as `to_canonical(&xs.to_vec())` writes it.
+    pub fn int_array<T: Copy + Into<i64>>(out: &mut Vec<u8>, xs: &[T]) {
+        array_head(out, xs.len());
+        for &x in xs {
+            let x: i64 = x.into();
+            if x >= 0 {
+                super::head(out, 0, x as u64);
+            } else {
+                super::head(out, 1, (-1 - x) as u64);
+            }
+        }
+    }
+}
+
 /// Canonical bytes of any serde value.
 pub fn to_canonical<T: serde::Serialize + ?Sized>(t: &T) -> Result<Vec<u8>, CborError> {
     encode(&to_value(t)?)
@@ -506,6 +530,48 @@ impl<'de> serde::Deserialize<'de> for Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// KR5: the streaming writers write `to_canonical`'s bytes, across every
+    /// head size and sign.
+    #[test]
+    fn streamed_int_arrays_are_canonical() {
+        let edges: Vec<i32> = vec![
+            0,
+            1,
+            23,
+            24,
+            255,
+            256,
+            65535,
+            65536,
+            -1,
+            -24,
+            -25,
+            -256,
+            -257,
+            -65536,
+            -65537,
+            i32::MAX,
+            i32::MIN,
+        ];
+        let u16s: Vec<u16> = vec![0, 23, 24, 255, 256, u16::MAX];
+        let u8s: Vec<u8> = (0..=255).collect();
+        let u32s: Vec<u32> = vec![0, 24, 70_000, u32::MAX];
+        let empty: Vec<u8> = vec![];
+        let long: Vec<i32> = (0..300).map(|i| i * 7919 - 1_000_000).collect();
+        let want = to_canonical(&((&edges, &u16s), (&u8s, &u32s, &empty), &long)).unwrap();
+        let mut got = vec![];
+        stream::array_head(&mut got, 3);
+        stream::array_head(&mut got, 2);
+        stream::int_array(&mut got, &edges);
+        stream::int_array(&mut got, &u16s);
+        stream::array_head(&mut got, 3);
+        stream::int_array(&mut got, &u8s);
+        stream::int_array(&mut got, &u32s);
+        stream::int_array(&mut got, &empty);
+        stream::int_array(&mut got, &long);
+        assert_eq!(got, want);
+    }
 
     #[test]
     fn json_numbers_decode_by_value_as_javascript_writes_them() {

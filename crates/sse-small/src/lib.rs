@@ -33,7 +33,7 @@ pub use figure::{jacobi_axes, maclaurin_c_over_a, Q_BIFURCATION, Q_JACOBI_END, Q
 pub use member::{
     designed_field, made_field, makeup_for_density, makeup_for_density_and_size, mass_for_diameter,
     mass_for_makeup, nearest_cloud, notables, rank_of, relaxed_strength_of, resolve,
-    resolve_pinned, round_km, Notable, Pins,
+    resolve_pinned, room_for_lumps, round_km, Notable, Pins,
 };
 pub use settings::Settings;
 pub use takes::{takes, Take};
@@ -49,6 +49,8 @@ mod design_tests;
 mod dust_tests;
 #[cfg(test)]
 mod ring_tests;
+#[cfg(test)]
+mod shape_tests;
 #[cfg(test)]
 mod tests;
 

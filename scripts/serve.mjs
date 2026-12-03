@@ -6,8 +6,10 @@ const root = resolve(process.argv[2] ?? ".");
 const port = Number(process.argv[3] ?? 8080);
 const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm", ".json": "application/json", ".jsonl": "text/plain", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff" };
 createServer(async (req, res) => {
-  const p = normalize(join(root, decodeURIComponent(new URL(req.url, "http://x").pathname)));
-  const file = p.endsWith("/") ? join(p, "index.html") : p;
+  const path = decodeURIComponent(new URL(req.url, "http://x").pathname);
+  const p = normalize(join(root, path));
+  // A folder's address (ending in "/") serves its index.html; on Windows `normalize` turns that slash into a backslash.
+  const file = path.endsWith("/") ? join(p, "index.html") : p;
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   let body;
   try { body = await readFile(file); } catch { res.writeHead(404).end(); return; }

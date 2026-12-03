@@ -3,7 +3,7 @@
 # happened from 27 Nov to 2 Dec 2026). Fails above 25 MiB, and warns from 23 MiB so there is time to make room
 # (moving built-in packs out of the kernel) before it bites. Usage: scripts/check-kernel-size.sh path/to/x_bg.wasm
 set -euo pipefail
-size=$(stat -c %s "$1")
+size=$(wc -c <"$1" | tr -d ' ') # wc, not stat -c: macOS stat takes other flags
 limit=26214400 # 25 MiB, Cloudflare's per-file limit
 warn=24117248  # 23 MiB
 mib=$(awk "BEGIN { printf \"%.2f\", $size / 1048576 }")

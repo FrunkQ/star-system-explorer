@@ -285,6 +285,13 @@
         "note": "C = I/(M R^2)",
         "check": "unverified"
        },
+       "early.giant_impact_share": {
+        "v": 0.1,
+        "unit": "1",
+        "src": "marchi2023",
+        "note": "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025",
+        "check": "unverified"
+       },
        "orbit.motion": {
         "v": "vsop87a.ven",
         "unit": "model",
@@ -438,6 +445,20 @@
         "unit": "1",
         "src": "yoder1995",
         "note": "C = I/(M R^2)",
+        "check": "unverified"
+       },
+       "early.giant_impact_share": {
+        "v": 0.11,
+        "unit": "1",
+        "src": "canup-asphaug2001",
+        "note": "the Moon-forming impact",
+        "check": "unverified"
+       },
+       "interior.tidal_k2_over_q": {
+        "v": 0.025,
+        "unit": "1",
+        "src": "williams-boggs2016",
+        "note": "today's, at the Moon's tide: what its measured 3.82 cm/yr recession needs; the long-run mean is about a third",
         "check": "unverified"
        },
        "orbit.motion": {
@@ -669,6 +690,13 @@
         "note": "C = I/(M R^2)",
         "check": "unverified"
        },
+       "interior.core_light_fraction": {
+        "v": 0.21,
+        "unit": "1",
+        "src": "irving2023",
+        "note": "a median 20 to 22 wt% S, O, C and H from the core's seismic density and speed",
+        "check": "unverified"
+       },
        "orbit.motion": {
         "v": "vsop87a.mar",
         "unit": "model",
@@ -758,16 +786,38 @@
         "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
        },
        "atmosphere.composition.nh3": {
-        "v": 0.00026,
+        "v": 0.000596272,
         "unit": "1",
-        "src": "nssdca-jupiter",
-        "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
+        "src": "wong2004",
+        "note": "by volume, the deep air below 8 bar (NH3/H2 6.64e-4 times H2); about 260 ppm at 1 bar",
+        "check": "unverified"
        },
        "atmosphere.composition.h2o": {
-        "v": 4e-06,
+        "v": 0.0025,
         "unit": "1",
-        "src": "nssdca-jupiter",
-        "note": "by volume, at the 1 bar level; HD (28 ppm) and ethane (5.8 ppm) left out; water varies with pressure"
+        "src": "li2020",
+        "note": "by volume, the deep air below the water cloud; about 4 ppm at 1 bar",
+        "check": "unverified"
+       },
+       "atmosphere.composition.h2s": {
+        "v": 7.9922e-05,
+        "unit": "1",
+        "src": "wong2004",
+        "note": "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)",
+        "check": "unverified"
+       },
+       "interior.internal_heat_flux": {
+        "v": 5.444,
+        "unit": "W/m2",
+        "src": "hanel1981",
+        "note": "averaged over the sphere; Voyager IRIS: 5.444 +/- 0.425 W/m2 with Bond albedo 0.343"
+       },
+       "interior.tidal_k2_over_q": {
+        "v": 1.102e-05,
+        "unit": "1",
+        "src": "lainey2009",
+        "note": "from a century of the Galilean moons' positions",
+        "check": "unverified"
        },
        "orbit.motion": {
         "v": "vsop87a.jup",
@@ -865,10 +915,37 @@
         "note": "by volume, at the 1 bar level; HD (110 ppm) and ethane (7 ppm) left out"
        },
        "atmosphere.composition.nh3": {
-        "v": 0.000125,
+        "v": 0.0005,
         "unit": "1",
-        "src": "nssdca-saturn",
-        "note": "by volume, at the 1 bar level; HD (110 ppm) and ethane (7 ppm) left out"
+        "src": "briggs-sackett1989",
+        "note": "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar",
+        "check": "unverified"
+       },
+       "atmosphere.composition.h2s": {
+        "v": 0.00029853,
+        "unit": "1",
+        "src": "briggs-sackett1989",
+        "note": "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2",
+        "check": "unverified"
+       },
+       "atmosphere.composition.ph3": {
+        "v": 5e-06,
+        "unit": "1",
+        "src": "sromovsky2021-sol",
+        "note": "by volume, the deep abundance under the main cloud; it falls off above the cloud top near 300 mbar, where sunlight breaks it into the upper haze"
+       },
+       "interior.internal_heat_flux": {
+        "v": 2.01,
+        "unit": "W/m2",
+        "src": "hanel1983",
+        "note": "averaged over the sphere; Voyager IRIS: 2.01 +/- 0.14 W/m2 with Bond albedo 0.342"
+       },
+       "interior.tidal_k2_over_q": {
+        "v": 0.000159,
+        "unit": "1",
+        "src": "lainey2017",
+        "note": "from Cassini and a century of the main moons' positions",
+        "check": "unverified"
        },
        "orbit.motion": {
         "v": "vsop87a.sat",
@@ -959,6 +1036,12 @@
         "src": "nssdca-uranus",
         "note": "by volume, at the 1 bar level; HD (148 ppm) left out"
        },
+       "interior.internal_heat_flux": {
+        "v": 0.0412,
+        "unit": "W/m2",
+        "src": "pearl1990",
+        "note": "averaged over the sphere; from Voyager IRIS T_eff 59.1 +/- 0.3 K and T_eq 58.2 +/- 1.0 K (Bond albedo 0.300); barely above zero"
+       },
        "orbit.motion": {
         "v": "vsop87a.ura",
         "unit": "model",
@@ -1047,6 +1130,12 @@
         "unit": "1",
         "src": "nssdca-neptune",
         "note": "by volume, at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"
+       },
+       "interior.internal_heat_flux": {
+        "v": 0.4338,
+        "unit": "W/m2",
+        "src": "pearl-conrath1991",
+        "note": "averaged over the sphere; from Voyager IRIS T_eff 59.3 +/- 0.8 K and T_eq 46.6 +/- 1.1 K (Bond albedo 0.290)"
        },
        "orbit.motion": {
         "v": "vsop87a.nep",
@@ -1277,6 +1366,13 @@
         "unit": "1",
         "src": "nssdca-jovian-sats"
        },
+       "interior.heat_flow": {
+        "v": 2.24,
+        "unit": "W/m2",
+        "src": "lainey2009",
+        "note": "2.24 +/- 0.45 W/m2 from Io's tidal dissipation, close to its infrared emission",
+        "check": "unverified"
+       },
        "spin.model": {
         "v": "iau-wgccre:io",
         "unit": "model",
@@ -1496,6 +1592,13 @@
         "v": 1.0,
         "unit": "1",
         "src": "nssdca-saturnian-sats"
+       },
+       "interior.heat_flow": {
+        "v": 0.01978342730938692,
+        "unit": "W/m2",
+        "src": "howett2011",
+        "note": "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit",
+        "check": "unverified"
        },
        "spin.model": {
         "v": "iau-wgccre:enceladus",
@@ -2702,6 +2805,24 @@
       "url": "https://ui.adsabs.harvard.edu/abs/1988A&A...202..309B"
      },
      {
+      "id": "briggs-sackett1989",
+      "text": "Briggs, F. H. and Sackett, P. D. 1989, Icarus 80, 77: Radio observations of Saturn as a probe of its atmosphere and cloud structure (deep NH3 4 to 6e-4 near 25 bar; H2S about 10 times solar)",
+      "status": "verified",
+      "doi": "10.1016/0019-1035(89)90162-0"
+     },
+     {
+      "id": "bussmann2025",
+      "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus",
+      "status": "unverified",
+      "doi": "10.1051/0004-6361/202555802"
+     },
+     {
+      "id": "canup-asphaug2001",
+      "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)",
+      "status": "unverified",
+      "doi": "10.1038/35089010"
+     },
+     {
       "id": "chapront-francou2003",
       "text": "Chapront, J. and Francou, G. 2003, A&A 404, 735: The lunar theory ELP revisited. Introduction of new planetary perturbations (ELP/MPP02)",
       "status": "verified",
@@ -2732,6 +2853,18 @@
       "doi": "10.1038/nature04314"
      },
      {
+      "id": "hanel1981",
+      "text": "Hanel, R. et al. 1981, JGR 86, 8705: Albedo, internal heat, and energy balance of Jupiter: preliminary results of the Voyager infrared investigation (internal heat 5.444 +/- 0.425 W/m2, Bond albedo 0.343 +/- 0.032)",
+      "status": "verified",
+      "doi": "10.1029/JA086iA10p08705"
+     },
+     {
+      "id": "hanel1983",
+      "text": "Hanel, R. et al. 1983, Icarus 53, 262: Albedo, internal heat flux, and energy balance of Saturn (2.01 +/- 0.14 W/m2, Bond albedo 0.342 +/- 0.030)",
+      "status": "verified",
+      "doi": "10.1016/0019-1035(83)90147-1"
+     },
+     {
       "id": "hauck2013",
       "text": "Hauck, S. A. et al. 2013, JGR Planets 118, 1204: the curious case of Mercury's internal structure (core radius 2020 +/- 30 km)",
       "status": "unverified",
@@ -2750,6 +2883,12 @@
       "url": "https://www.cosmos.esa.int/documents/532822/552851/vol1_all.pdf"
      },
      {
+      "id": "howett2011",
+      "text": "Howett, C. J. A., Spencer, J. R., Pearl, J. and Segura, M. 2011, JGR 116, E03003: High heat flow from Enceladus' south polar region measured using 10-600 cm-1 Cassini/CIRS data (15.8 +/- 3.1 GW from the south polar terrain)",
+      "status": "verified",
+      "doi": "10.1029/2010JE003718"
+     },
+     {
       "id": "iau2015b3",
       "text": "Prša, A. et al. 2016, AJ 152, 41: Nominal values for selected solar and planetary quantities, IAU 2015 Resolution B3",
       "status": "verified",
@@ -2760,6 +2899,12 @@
       "text": "Petit, G. and Luzum, B. (eds.) 2010, IERS Conventions (2010), IERS Technical Note 36, chapter 5: the Earth rotation angle and Greenwich mean sidereal time",
       "status": "unverified",
       "url": "https://iers-conventions.obspm.fr/"
+     },
+     {
+      "id": "irving2023",
+      "text": "Irving, J. C. E. et al. 2023, PNAS 120, e2217090120: First observations of core-transiting seismic phases on Mars (core radius 1,780 to 1,810 km, density 6.2 to 6.3 g/cm3, a median 20 to 22 wt% light elements)",
+      "status": "unverified",
+      "doi": "10.1073/pnas.2217090120"
      },
      {
       "id": "kaib-volk2022",
@@ -2780,10 +2925,34 @@
       "doi": "10.1016/j.icarus.2010.10.004"
      },
      {
+      "id": "lainey2009",
+      "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)",
+      "status": "unverified",
+      "doi": "10.1038/nature08108"
+     },
+     {
+      "id": "lainey2017",
+      "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)",
+      "status": "verified",
+      "doi": "10.1016/j.icarus.2016.07.014"
+     },
+     {
       "id": "li2016",
       "text": "Li, J.-Y. et al. 2016, ApJL 817, L22: surface albedo and spectral variability of Ceres (0.034 ± 0.001 for the Ceres average, Dawn FC clear filter)",
       "status": "verified",
       "doi": "10.3847/2041-8205/817/2/L22"
+     },
+     {
+      "id": "li2020",
+      "text": "Li, C. et al. 2020, Nature Astronomy 4, 609: The water abundance in Jupiter's equatorial zone (2.5 +2.2/-1.6 e3 ppm)",
+      "status": "verified",
+      "doi": "10.1038/s41550-020-1009-3"
+     },
+     {
+      "id": "marchi2023",
+      "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions",
+      "status": "unverified",
+      "doi": "10.1038/s41550-023-02037-2"
      },
      {
       "id": "margot2012",
@@ -2802,6 +2971,12 @@
       "text": "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: compositional model for the Earth's core (the core is 32.5% of Earth's mass)",
       "status": "unverified",
       "doi": "10.1016/B0-08-043751-6/02015-6"
+     },
+     {
+      "id": "niemann1998",
+      "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
+      "status": "verified",
+      "doi": "10.1029/98JE01050"
      },
      {
       "id": "niemann2005",
@@ -2936,10 +3111,28 @@
       "doi": "10.1038/nature18955"
      },
      {
+      "id": "pearl-conrath1991",
+      "text": "Pearl, J. C. and Conrath, B. J. 1991, JGR 96, 18921: The albedo, effective temperature, and energy balance of Neptune, as determined from Voyager data (T_eff 59.3 +/- 0.8 K, T_eq 46.6 +/- 1.1 K, Bond albedo 0.290 +/- 0.067)",
+      "status": "verified",
+      "doi": "10.1029/91JA01087"
+     },
+     {
+      "id": "pearl1990",
+      "text": "Pearl, J. C. et al. 1990, Icarus 84, 12: The albedo, effective temperature, and energy balance of Uranus, as determined from Voyager IRIS data (T_eff 59.1 +/- 0.3 K, T_eq 58.2 +/- 1.0 K, Bond albedo 0.300 +/- 0.049)",
+      "status": "verified",
+      "doi": "10.1016/0019-1035(90)90155-3"
+     },
+     {
       "id": "russell2016",
       "text": "Russell, C. T. et al. 2016, Science 353, 1008: Dawn arrives at Ceres, exploration of a small, volatile-rich world (mean radius 469.7 km, mass 9.384e20 kg, obliquity 4°)",
       "status": "verified",
       "doi": "10.1126/science.aaf4219"
+     },
+     {
+      "id": "sromovsky2021-sol",
+      "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS (deep PH3 about 5e-6, abstract)",
+      "status": "verified",
+      "doi": "10.1016/j.icarus.2021.114409"
      },
      {
       "id": "sse-sol-clock",
@@ -2964,6 +3157,18 @@
       "text": "Weber, R. C. et al. 2011, Science 331, 309: seismic detection of the lunar core (radius about 330 km)",
       "status": "unverified",
       "doi": "10.1126/science.1199375"
+     },
+     {
+      "id": "williams-boggs2016",
+      "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)",
+      "status": "unverified",
+      "doi": "10.1007/s10569-016-9702-3"
+     },
+     {
+      "id": "wong2004",
+      "text": "Wong, M. H. et al. 2004, Icarus 171, 153: Updated Galileo probe mass spectrometer measurements of carbon, oxygen, nitrogen, and sulfur on Jupiter (H2S/H2 8.9 +/- 2.1 e-5 below 16 bar, NH3/H2 6.64e-4 below 8 bar)",
+      "status": "verified",
+      "doi": "10.1016/j.icarus.2004.04.010"
      },
      {
       "id": "yoder1995",

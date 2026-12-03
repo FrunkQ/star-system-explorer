@@ -1,0 +1,1 @@
+{"key": "denevi2013", "citation": "Denevi et al. 2013", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/impacts_tests.rs"], "claims": ["// (Denevi et al. 2013) and the fixture gives about 8%: the eruption"], "tier": 3}

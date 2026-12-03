@@ -34,18 +34,22 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { pressFrames, KM_PER_AU, gearing, nearestCatch, resonanceCatches, roundFigures, chosenReading, sayText, sheetUnitFactor, isShell, asPlayers, distanceWords, lightWords, separation, hasLayer, hasTool, childrenOf, commitEdit, factEdit, formsHere, roundTo, sayNumber, frameFor, legendFor, primaryOf, sig, subjectOf, viewOptions, lightConditions, wholeBodyLevels, type BodyLightRead, type ViewBand, hudShows, placeLabels, textWidth, DEFAULT_VIEW, readShapes, skyStore, type KeptSky, type SmallShape, type Box, type Json, type SceneSubject, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { SYSTEM_CHART_CONTROLS } from "./controls.ts";
   import RangeRings from "./RangeRings.svelte";
+  import SkyCard from "./SkyCard.svelte";
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
   import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
   import { clockAt, constant as sheetConstant } from "../../../ui-contract/src/index.ts";
-  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
-  import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, groundDepthNow, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
+  import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
+  import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
   import { quality as qualityNow } from "../../../renderer/src/device.ts";
+  import { dropFiner } from "../../body/src/finer-tiles.ts";
+  import { warmOrder, worldUses } from "../../body/src/warm-worlds.ts";
+  import { campaignAt, seasonal, seasonKey, yearOf } from "../../body/src/ground-season.ts";
   import { ChartGround, CompositeStack, HatchDefs, Hatch, Ink, Legend, Mark, Pencilled, PEN_WORDS, penOf, penStyle, Stamp, markExtent, distanceAt, scaleRings, easing, fitScale, motionMs, polar, radius } from "../../../chart-grammar/src/index.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -385,9 +389,41 @@
   );
   // What lies over the chart (the view controls, tools, card, key and zoom: anything marked data-chart-overlay), in the
   // chart's own pixels, measured after each layout change: no name or scale figure is put underneath.
+  // A press in progress holds the chart still: overlays measured meanwhile (the "Moons of" button a choice brings, on a
+  // phone) would move the system under the finger between the tap and the click the browser makes from it, and that
+  // click then landed on another world's name (the walk on one core, 2 Dec 2026: a tap on Earth chose Uranus). The
+  // measure waits until the press has ended in its click (or been let go without one), then runs.
+  let pressing = false;
+  let measureHeld = false;
+  $effect(() => {
+    let lift: ReturnType<typeof setTimeout> | undefined;
+    const end = () => {
+      clearTimeout(lift);
+      if (!pressing) return;
+      pressing = false;
+      if (measureHeld) (measureHeld = false), measureOverlays();
+    };
+    const down = () => (clearTimeout(lift), (pressing = true));
+    // A press that never becomes a click (a drag, a press let go elsewhere) ends a moment after it is let go.
+    const up = () => (clearTimeout(lift), (lift = setTimeout(end, 350)));
+    const clicked = () => setTimeout(end, 0);
+    const opts = { capture: true, passive: true };
+    addEventListener("pointerdown", down, opts);
+    addEventListener("pointerup", up, opts);
+    addEventListener("pointercancel", end, opts);
+    addEventListener("click", clicked, opts);
+    return () => {
+      clearTimeout(lift);
+      removeEventListener("pointerdown", down, opts);
+      removeEventListener("pointerup", up, opts);
+      removeEventListener("pointercancel", end, opts);
+      removeEventListener("click", clicked, opts);
+    };
+  });
   function measureOverlays() {
     const svg = svgEl;
     if (!svg) return;
+    if (pressing) return void (measureHeld = true);
     const sb = svg.getBoundingClientRect();
     const root = svg.closest(".stage") ?? svg.parentElement ?? document;
     overlays = [...root.querySelectorAll("[data-chart-overlay]")]
@@ -446,66 +482,148 @@
   // True (V10a): each world's surface is read from its level-0 tiles (the Body globe's own, about 3 s a world in the
   // kernel), one at a time, the selected world first, and kept for this page. Only on the GM's seat, which reads tiles.
   const looksTrue = $derived(shownView.style === "true");
-  // True (VP2): the sky's stars from this system's place, read once per system and drawn behind everything; from the
-  // Sun's place, laid square on the system's frame, when the system has none yet (fudge register).
-  const SKY_LIMIT = 6.5;
-  const SQUARE = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [[number, number, number], [number, number, number], [number, number, number]] };
-  let skyBehind = $state<{ key: string; dirs: Float32Array; share: Float32Array } | null>(null);
+  /** A world drawn at least this wide (pixels) has its first face read at once; a smaller one waits for a quiet page. */
+  const FIRST_FACE_PX = 6;
+  /** How long the first-face reader waits for the first frame to say how large each world is drawn. */
+  const FIRST_DRAW_WAIT_MS = 1500;
+  // True (VP2, Y5b, Y5c): the sky's stars from this system's place, from the one sky store every view shares, drawn
+  // behind everything. The brightest few hundred come at once (a fraction of a second); the naked-eye sky follows once
+  // the worlds in view have their faces, since they share the kernel and a world's face matters more than its fainter
+  // stars. Worlds off screen or too small to see are read later, when the page is quiet, so the sky does not wait for
+  // them (2.5 minutes for all 42 of Sol on Alex's PC, 2 Dec).
+  // Each step fades up as an eye adapts; a place already kept shows its whole sky at once.
+  let keptSky = $state.raw<KeptSky | null>(null);
+  let skyOpened = 0;
+  let skyNow = $state(0);
+  // The sky waits behind the worlds in view: on the GM's seat nothing is asked of the kernel for it until their faces
+  // are read (the speed assessment, 2 Dec: a first visit's sky reads take about 33 s on the one kernel thread), then it
+  // fills in brightest first. A place already kept shows at once whatever is reading.
+  const skyWaits = $derived.by(() => ctx.session.seat.authority === "gm" && (!reading || reading.inView));
   $effect(() => {
     const sys = scene.system;
-    if (!looksTrue || skyBehind?.key === sys) return;
-    // The worlds' surfaces first: they share the kernel with the sky, and a world's face matters more than its stars.
-    if (ctx.session.seat.authority === "gm" && (!reading || reading.done < reading.of)) return;
-    untrack(() =>
-      void (async () => {
-        const ask = { limit_mag: SKY_LIMIT, band: "V", bands: ["B", "V"] };
-        let r = await ctx.session.skyFromHere({ ...ask, observer: sys });
-        if (!r.ok) r = await ctx.session.skyFromHere(ask);
-        const sky = r.ok ? (r.sky as { frame?: unknown; stars?: { dir: number[]; luminosity_lsun: number; distance_pc: number; teff_k?: number; components?: { teff_k: number }[] }[] }) : null;
-        if (!sky?.stars || scene.system !== sys) return;
-        const f = sky.frame as { to_galactic?: unknown } | null | undefined;
-        const frame = f && typeof f === "object" && Array.isArray(f.to_galactic) ? (f as typeof SQUARE) : SQUARE;
-        const stars = sky.stars.map((x) => ({ dir: [x.dir[0]!, x.dir[1]!, x.dir[2]!] as [number, number, number], luminosity_lsun: x.luminosity_lsun, distance_pc: x.distance_pc, teff_k: x.teff_k ?? x.components?.[0]?.teff_k ?? 5800 }));
-        skyBehind = { key: sys, ...starsBehind(stars, frame) };
-      })(),
-    );
+    const waits = skyWaits;
+    if (!looksTrue || ctx.workspace.held) return;
+    return untrack(() => {
+      if (keptSky?.observer !== sys) ((keptSky = null), (skyOpened = performance.now()));
+      if (waits) return void (keptSky = skyStore.peek(ctx.session, sys) ?? keptSky);
+      return skyStore.read(ctx.session, sys, (s) => void (scene.system === sys && (keptSky = s)), { dome: true });
+    });
+  });
+  $effect(() => {
+    const s = keptSky;
+    if (!s || typeof requestAnimationFrame !== "function") return;
+    let raf = 0;
+    const tick = (t: number) => {
+      skyNow = t;
+      if (!adaptingWeights(s, t, skyOpened).settled) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  });
+  const skyBase = $derived(keptSky ? { key: `${keptSky.key}|${keptSky.points.n}`, ...starsBehind(keptSky), ...(keptSky.galaxies ? { galaxies: galaxiesBehind(keptSky) } : {}) } : null);
+  // Y5e: a star or galaxy pressed in the sky, for its card; let go when the system changes.
+  let skyHit = $state<{ kind: "star" | "galaxy"; i: number; x: number; y: number } | null>(null);
+  $effect(() => void (scene.system, (skyHit = null)));
+  // Y5d: the band and the galaxies behind the stars, baked once per kept sky (sky-dome.ts).
+  const skyDomeNow = $derived(keptSky ? skyDome(keptSky) : null);
+  const skyBehind = $derived.by(() => {
+    if (!skyBase || !keptSky) return null;
+    const w = adaptingWeights(keptSky, skyNow, skyOpened);
+    const dome = skyDomeNow ? { dome: skyDomeNow, dome_weight: w.dome } : {};
+    return w.weight ? { ...skyBase, ...dome, weight: w.weight, version: w.version } : { ...skyBase, ...dome };
   });
   let surfaces = $state<Map<string, TrueTexture>>(new Map());
   // Each world's plume facts from the same read (its surface record), for plumes above the limb.
   let plumes = $state<Map<string, PlumeFacts>>(new Map());
   let airs = $state<Map<string, TrueAir>>(new Map());
-  let reading = $state<{ done: number; of: number; none: number; why: string } | null>(null);
+  /** First faces: `inView` while a world drawn on screen (or the chosen one) is still to read; `ahead` the worlds left for quiet. */
+  let reading = $state<{ done: number; of: number; none: number; why: string; inView: boolean; ahead: number } | null>(null);
+  // The chosen world's own face has been read (or refused): a postcard of it, and the reference shots, wait for this,
+  // not for "some world read" (on 9222b168 Jupiter's postcard was taken grey on its stand-in while Hollow counted).
+  const chosenRead = $derived.by(() => {
+    void reading;
+    void surfaces;
+    const sel = ctx.workspace.selection;
+    return !sel || !scene.subjects.some((x) => x.address === sel && x.orbit && x.kind !== "star" && x.kind !== "belt") || trueSurfaces.has(`${scene.system}|${sel}`);
+  });
   let trueGen = 0;
+  // PQ15b: the season (ground-season.ts) each kept face was read for, and the worlds whose ground has something seasonal
+  // on it (ice, lying snow or frost). Once the campaign's now has moved into another of a world's seasons, only such a
+  // world's face is read again, its old face shown until then; a bare world keeps its face whatever the date. During
+  // Play the campaign's date reaches the kernel only when the clock rests, so nothing is rebuilt while it runs.
+  const trueSeasons = new Map<string, string>();
+  const trueSeasonal = new Set<string>();
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
+    // The campaign's clock moving tells the kernel, then bumps the revision.
+    void ctx.workspace.revision;
     const g = ++trueGen;
     // Held (the start sheet covers the stage, or a door is entering a system): no faces read for a system nobody can
     // see yet, so the door's own kernel calls are not queued behind them (AF3: the Solar System took 13.6 s to open in
     // True on a Radeon 890M, 0.27 s on Chart, while the hidden base system's faces were read).
     if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held) return void (reading = null);
     const worlds = scene.subjects.filter((s) => s.orbit && s.kind !== "star" && s.kind !== "belt");
-    const order = [...worlds.filter((s) => s.address === sel), ...worlds.filter((s) => s.address !== sel)];
+    // The chosen world first, then the most chosen, then planets nearest the star (views/body warm-worlds.ts): the
+    // same order the background pictures use, so worlds off screen come in most used first.
+    const ordered = warmOrder(scene.subjects, sys, sel, worldUses());
+    const order = [...ordered.filter((s) => worlds.includes(s)), ...worlds.filter((s) => !ordered.includes(s))];
     keepSystem(sys);
     // The reader runs untracked: worlds already kept are put in `surfaces` without waiting, so a tracked read of
     // `surfaces` here would make the effect depend on what it writes and run again without end (the tab froze on
     // choosing a world once one surface was kept, Alex 23 Nov).
     untrack(() => void (async () => {
+      const now = await campaignAt(ctx.session);
+      if (g !== trueGen) return;
+      const seasonOf = (address: string) => seasonKey(now, yearOf(scene.subjects, address));
+      for (const w of worlds) {
+        const key = `${sys}|${w.address}`;
+        const was = trueSeasons.get(key);
+        if (was === undefined || was === seasonOf(w.address)) continue;
+        if (!trueSeasonal.has(key)) {
+          trueSeasons.set(key, seasonOf(w.address));
+          continue;
+        }
+        trueSurfaces.delete(key), trueAirs.delete(key), truePlumes.delete(key), trueSaid.delete(key);
+        trueSeasons.delete(key), trueSeasonal.delete(key);
+        dropFiner(key);
+      }
       let none = 0;
       let noneWhy = "";
       let done = 0;
       const left = [...order];
+      const began = performance.now();
+      const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
       while (left.length) {
+        // Stop between worlds as soon as the system, the choice or True has changed (or the stage is held).
+        if (g !== trueGen) return;
         // PQ0: the next world read is the largest drawn now (the chosen one first while nothing is drawn yet), so the
         // worlds filling the screen get their faces, and then their finer ground, before the specks do.
         let at = 0;
         for (let i = 1; i < left.length; i++) if (drawnSize(left[i]!.address) > drawnSize(left[at]!.address)) at = i;
+        const next = left[at]!;
+        const had = trueSurfaces.has(`${sys}|${next.address}`);
+        const inView = next.address === ctx.workspace.selection || drawnSize(next.address) >= FIRST_FACE_PX;
+        // The rest (off screen, or a speck a few pixels wide) wait for a quiet page with nothing in view still reading
+        // (finer-tiles.ts `mayReadAhead`), or until the camera brings them near. Before the first frame has noted any
+        // sizes, a moment's wait for it.
+        if (!had && !inView) {
+          const drawn = left.some((x) => drawnSize(x.address) > 0) || done > 0;
+          if (!drawn && performance.now() - began < FIRST_DRAW_WAIT_MS) {
+            await pause(150);
+            continue;
+          }
+          if (!mayReadAhead()) {
+            const r = { done, of: order.length, none, why: noneWhy, inView: false, ahead: left.length };
+            if (!reading || reading.inView || reading.ahead !== r.ahead || reading.done !== r.done) reading = r;
+            await pause(500);
+            continue;
+          }
+        }
         const s = left.splice(at, 1)[0]!;
-        // Stop between worlds as soon as the system, the choice or True has changed (or the stage is held).
-        if (g !== trueGen) return;
         const key = `${sys}|${s.address}`;
         if (!trueSurfaces.has(key)) {
-          reading = { done, of: order.length, none, why: noneWhy };
+          reading = { done, of: order.length, none, why: noneWhy, inView, ahead: left.length };
           // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts). The surface record
           // read on the way carries the world's plume facts (renderer plumes.ts).
           let record: unknown = null;
@@ -517,6 +635,7 @@
                 ? async (a: string, b: string) => {
                     const r = await ctx.session.surfaceTiles(a, b);
                     if (r.ok) record = r.record ?? null;
+                    if (r.ok && seasonal(r.tiles)) trueSeasonal.add(key);
                     return r;
                   }
                 : typeof (t as unknown as Record<string | symbol, unknown>)[p] === "function"
@@ -525,6 +644,7 @@
           });
           const f = await readTrueFace(reader, sys, s.address);
           trueSurfaces.set(key, typeof f === "string" ? f : f.tex);
+          trueSeasons.set(key, seasonOf(s.address));
           if (typeof f !== "string") trueSaid.set(key, f.said);
           // A giant's stirred still, when its GPU has built it (WS5): it takes the unstirred face's place.
           if (typeof f !== "string" && f.stirred) {
@@ -563,7 +683,7 @@
         if (a && airs.get(s.address) !== a) airs = new Map(airs).set(s.address, a);
         done++;
       }
-      reading = { done, of: order.length, none, why: noneWhy };
+      reading = { done, of: order.length, none, why: noneWhy, inView: false, ahead: 0 };
     })());
   });
   // PQ-CL2: the chosen world's clouds follow the clock (Alex, 1 Dec: "cheat using shaders ... just let it roll"). The
@@ -667,16 +787,20 @@
     };
     const tick = () => {
       setGroundHost({ data_saver: !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData }, qualityNow());
-      const lvl = groundDepthNow().level;
       const busy: string[] = [];
       const seen = new Set<string>();
       for (const w of groundWants()) {
         if (!addresses.has(w.id) || !hasFaces(w.id)) continue;
         seen.add(w.id);
-        if (Math.min(w.level, lvl) > w.have) busy.push(w.id);
+        if (readLevel(w.level, w.disc_px) > w.have) busy.push(w.id);
         wantFiner(ctx.session, sys, w.id, w.level, w.toward, w.disc_px, (fine) => laidFiner(sys, w.id, fine));
       }
-      for (const address of addresses) if (!seen.has(address) && hasFaces(address)) wantFiner(ctx.session, sys, address, WARM_LEVEL, [1, 0, 0], 0, (fine) => laidFiner(sys, address, fine));
+      for (const address of addresses) {
+        if (seen.has(address)) continue;
+        // Drawn, but too small for finer ground: drop any ask made while it was larger; off screen: warmed when idle.
+        if (drawnSize(address) > 0) finerNotWanted(sys, address);
+        else if (hasFaces(address)) wantFiner(ctx.session, sys, address, WARM_LEVEL, [1, 0, 0], 0, (fine) => laidFiner(sys, address, fine));
+      }
       if (busy.join() !== focussing.join()) focussing = busy;
     };
     untrack(tick);
@@ -808,17 +932,25 @@
       ? "Worlds are drawn plain: their surfaces are read on the GM's seat."
       : !reading
         ? ""
-        : reading.done < reading.of
-          ? `Reading surfaces: ${reading.done} of ${reading.of} worlds (a few seconds each).`
-          : reading.none
-            ? `${reading.none} of ${reading.of} worlds are drawn plain, with no surface to show (the kernel: ${reading.why}).`
-            : "",
+        : reading.inView || !chosenRead
+          ? `Reading surfaces in view: ${reading.done} of ${reading.of} worlds (a few seconds each).`
+          : reading.done < reading.of
+            ? ""
+            : reading.none
+              ? `${reading.none} of ${reading.of} worlds are drawn plain, with no surface to show (the kernel: ${reading.why}).`
+              : "",
   );
   // The long exposure (the default, Alex 24 Nov) says its lift, so the picture never claims to be what an eye sees;
   // at the eye's exposure the faint stars speak for themselves.
   const skyNote = $derived(skyBehind && shownView.exposure === "long" ? "Long exposure: faint light is lifted, a composite." : "");
-  // Each thing a face could not show, said once for the system (a colour the sheet lacks, a giant's dark deep air).
-  const airNote = $derived(reading && reading.done >= reading.of ? [...new Set([...trueSaid].filter(([k]) => k.startsWith(`${scene.system}|`)).flatMap(([, v]) => v))].join(" ") : "");
+  // What the chosen world's face could not show (a colour the sheet lacks, a giant's dark deep air, its shape's
+  // source), said for that world alone: every world's lines at once ran to 8,700 characters over the whole picture on
+  // Sol (the PQ0 shoot, 2 Dec).
+  const airNote = $derived.by(() => {
+    const sel = ctx.workspace.selection;
+    const lines = sel && reading ? trueSaid.get(`${scene.system}|${sel}`) : undefined;
+    return lines ? [...new Set(lines)].join(" ") : "";
+  });
   // PQ0 (Alex, "Focussing"): while a world drawn large is still being read finer, the note says so; the soft globe
   // sharpening is the camera focusing, and it is the coarser ground read so far, never an invented one.
   const focusNote = $derived.by(() => {
@@ -836,7 +968,7 @@
   $effect(() => {
     const sys = scene.system;
     if (!looksTrue || ctx.session.seat.authority !== "gm" || smalls?.key === sys || smallsAsking === sys) return;
-    if (!reading || reading.done < reading.of) return;
+    if (!reading || reading.inView) return;
     const star = primaryOf(scene)?.address;
     const belts = scene.subjects.filter((s) => s.kind === "belt" && s.shape !== "sphere" && s.band_au && (!s.parent || s.parent === star)).map((s) => ({ address: s.address, name: s.label }));
     smallsAsking = sys;
@@ -1023,10 +1155,13 @@
   const peeked = $derived(peek && peek.address !== ctx.workspace.selection && !drag && !measuring ? all.find((s) => s.address === peek!.address) : undefined);
 </script>
 
-<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined}>
+<div class="chart" bind:clientWidth={w} bind:clientHeight={h} data-deep-level={deepLevel ?? undefined} data-true-read={reading ? `${reading.done}/${reading.of}` : undefined} data-true-in-view={reading?.inView ? "reading" : undefined} data-true-chosen={reading ? (chosenRead ? "read" : "reading") : undefined}>
+  {#if skyHit && keptSky && dims === "3d" && looksTrue}
+    <SkyCard sky={keptSky} hit={skyHit} session={ctx.session} onclose={() => (skyHit = null)} ongrown={(system, title, note, hash) => (ctx.adopted?.([{ system, title }], note, hash), (skyHit = null), ctx.showSystem?.(system))} />
+  {/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->

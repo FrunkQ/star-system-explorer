@@ -1267,6 +1267,17 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         tiles_only: Option<bool>,
+        /// KR5 (the kernel side of WP5): each tile's channels as packed
+        /// numbers instead of JSON arrays. The tile then carries no channel
+        /// arrays and a `packed` object instead: per channel, base64 of its
+        /// values little-endian at its width (`elevation_dm` and
+        /// `surface_age_myr` 4-byte signed and unsigned, `colour` 4-byte
+        /// unsigned, `slope_ddeg` and `albedo` 2-byte unsigned, the rest one
+        /// byte). The same numbers, about a fifth of the text, and no JSON
+        /// arrays to parse.
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
@@ -2849,6 +2860,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         galaxy_reach_mpc: Option<f64>,
+        /// Y5b: the stars as columns for drawing (default false): `points`
+        /// in place of `stars`, each column one number a star (address,
+        /// galactic direction, distance, light time, temperature, luminosity,
+        /// double or not, Vega magnitude per band), about a tenth of the
+        /// bytes; with `sun_mag`,
+        /// the Sun at 1 au in each band (the exposure's white), and
+        /// `system_frame` when the observer is a system.
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<bool>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
