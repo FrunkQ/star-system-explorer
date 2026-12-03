@@ -48,7 +48,11 @@ const pixelsOf = async (page, loc) => {
       for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) m[k] += d[i + k];
       return m.map((x) => Math.round(x / (d.length / 4)));
     };
-    return { centre: mean(0.5, 0.5), upper: mean(0.4, 0.35), corner: mean(0.03, 0.03) };
+    // A 5 by 5 grid over the disc, for a change anywhere on the face (the face's centre longitude varies: the globe
+    // opens facing the largest storm).
+    const grid = [];
+    for (let j = 1; j <= 5; j++) for (let i = 1; i <= 5; i++) grid.push(mean(0.2 + 0.1 * i, 0.2 + 0.1 * j));
+    return { centre: mean(0.5, 0.5), upper: mean(0.4, 0.35), corner: mean(0.03, 0.03), grid };
   }, b64);
 };
 
@@ -253,7 +257,7 @@ try {
       await gm.waitForTimeout(800);
       const iceEarly = await pixelsOf(gm, globe(gm));
       await shot(gm, `render-lapse-ice-early-${name}`);
-      assert.notDeepEqual(iceEarly.centre, today.centre, "the past is drawn, not today's surface");
+      assert.notDeepEqual(iceEarly.grid, today.grid, "the past is drawn, not today's surface");
       const label = await globe(gm).getAttribute("aria-label");
       assert.match(label, /billion years ago, ice and glaciers: land \d+% of the surface/, label);
       // U22: the events are marked on the scrubber; a mark moves time to it and opens the why card with what lay there.
