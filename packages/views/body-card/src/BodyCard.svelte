@@ -35,13 +35,13 @@
   const rule = $derived(cardFor(L, subject?.kind ?? "*"));
   const shown = $derived(subject ? cardFacts(rule, subject.facts.filter((f) => (f.field !== "name" || ws.mode === "edit") && !PICTURE_FIELDS.includes(f.field))) : []);
   // Depth (top-level design 2.4): Curious leads with a sentence and four headline facts in words, one tap from the rest;
-  // Science is every value; Engine adds addresses and who published each value. On the Build desk the card keeps every
+  // Science is every value; Engine adds addresses and who published each value. On the Edit desk the card keeps every
   // field it can edit, in the units you type, whatever the depth.
   const depth = $derived(ws.depth ?? "science");
   const curious = $derived(depth === "curious" && ws.mode !== "edit");
   let allFacts = $state(false);
   // Pictures (Alex, 24 Nov: "same as a ship"): a world's map and globe drawn from its surface, a star's disc, and the
-  // GM's own pictures; the GM adds them and the one last chosen is kept on the Build desk (views/pictures).
+  // GM's own pictures; the GM adds them and the one last chosen is kept on the Edit desk (views/pictures).
   const drawnViews = $derived(
     subject?.kind === "star" ? [{ id: "disc", label: "Visible" }, { id: "x-ray", label: "X-ray" }] : subject?.kind === "planet" || subject?.kind === "moon" ? [{ id: "globe", label: "Globe" }, { id: "map", label: "Map" }] : [],
   );
@@ -53,7 +53,7 @@
     return namesOnStack([...st.base, ...(st.campaign ? [st.campaign] : [])]).schemes.length > 0;
   });
   let namesOpen = $state(false);
-  // Known to (SV2): who knows this body, read from the kernel on the GM's Build and Run desks. The eye shows once
+  // Known to (SV2): who knows this body, read from the kernel on the GM's Edit and Play desks. The eye shows once
   // secrecy matters here (something held back, or the campaign shared); a press reveals or hides through set_known.
   // A reread after a change keeps the eye in place (its slip carries the Undo); only another body clears it.
   let known = $state.raw<KnownRead | null>(null);

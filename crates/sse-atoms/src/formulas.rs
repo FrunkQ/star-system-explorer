@@ -100,6 +100,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/chem.json"),
     ),
     (
+        "plasma",
+        include_str!("../../../packs/base-physics/formulas/plasma.json"),
+    ),
+    (
         "belts",
         include_str!("../../../packs/base-physics/formulas/belts.json"),
     ),
@@ -152,6 +156,10 @@ pub const FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/melt.json"),
     ),
     (
+        "tide-orbits",
+        include_str!("../../../packs/base-physics/formulas/tide-orbits.json"),
+    ),
+    (
         "ship",
         include_str!("../../../packs/base-physics/formulas/ship.json"),
     ),
@@ -166,6 +174,10 @@ pub const FILES: &[(&str, &str)] = &[
     (
         "remnant",
         include_str!("../../../packs/base-physics/formulas/remnant.json"),
+    ),
+    (
+        "dust",
+        include_str!("../../../packs/base-physics/formulas/dust.json"),
     ),
 ];
 

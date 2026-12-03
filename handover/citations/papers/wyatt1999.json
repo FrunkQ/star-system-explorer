@@ -1,0 +1,1 @@
+{"key": "wyatt1999", "citation": "Wyatt et al. 1999", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-atoms/src/dust.rs"], "claims": ["/// are broken in a time t_orbit / (4π τ X) with τ = κ Σ (Wyatt et al. 1999),"], "tier": 3}

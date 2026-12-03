@@ -493,6 +493,7 @@ impl Plan {
             star_pins: sse_formation::stars::StarPins {
                 primary_mass: self.stars.first().map(|s| s.mass),
                 count: Some((self.stars.len().clamp(1, 3)) as u32),
+                ..Default::default()
             },
             pins: Pins {
                 worlds: vec![self.pin.clone()],

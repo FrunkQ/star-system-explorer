@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { forgetGroundOptics, groundReflectance, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
+import { cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundUnderSnow, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
 import { sampleColour, SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -44,23 +44,32 @@ test("weathering darkens and reddens: fresh soil at 0, the mature row at 1, betw
   assert.equal(groundReflectance(o, "granite", 1), null);
 });
 
-test("bare ground takes the measured colour on every world, drawn mature without a weathering age; the sea keeps its own", async () => {
+test("bare ground takes its hue from the sheet and its brightness from the kernel's albedo; the sea keeps its own", async () => {
   forgetGroundOptics();
   const o = await readGroundOptics(sheet);
   const basalt = SURFACE_MATERIALS.indexOf("basalt");
-  const tile = (maturity?: number[]): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [basalt, basalt, basalt, basalt], cover: [0, 0, 1, 0], albedo: [300, 300, 300, 300], slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", ...(maturity ? { maturity } : {}) });
+  const granite = SURFACE_MATERIALS.indexOf("granite");
+  const tile = (albedo: number, maturity?: number[], material = basalt): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [material, material, material, material], cover: [0, 0, 1, 0], albedo: [albedo, albedo, albedo, albedo], slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", ...(maturity ? { maturity } : {}) });
+  const lin = (c: readonly number[]) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4)));
   // Whole tiles of one maturity, so the softening over neighbours (natural outlines) leaves each colour as it is.
-  const [airy, airless, young] = withGround([tile(), tile([255, 255, 255, 255]), tile([0, 0, 0, 0])], o);
+  const [airy, airless, young, bright, rock] = withGround([tile(57), tile(57, [255, 255, 255, 255]), tile(57, [0, 0, 0, 0]), tile(600, [255, 255, 255, 255]), tile(200, undefined, granite)], o);
   // No weathering age from the kernel yet: drawn fully mature (fudge register), never the typed palette.
   assert.deepEqual(sampleColour(airy!, 0), sampleColour(airless!, 0), "no maturity: drawn mature");
-  const mature = sampleColour(airless!, 0);
-  const fresh = sampleColour(young!, 1);
-  // Mature mare soil is about 6 % reflective: dark grey, a touch warm, nowhere near the palette's 158, 148, 132 beige.
-  assert.ok(mature[1] > 55 && mature[1] < 80, `mature ${mature}`);
-  assert.ok(mature[0] >= mature[2] && mature[0] - mature[2] < 30, `mature ${mature}`);
-  assert.ok(fresh[1] > mature[1] + 30, `fresh ${fresh} brighter than mature ${mature}`);
+  // PQ3, absolute: the 550 nm band is the kernel's albedo, whatever the row's own brightness.
+  for (const [t, a] of [[airless, 0.057], [young, 0.057], [bright, 0.6], [rock, 0.2]] as const) {
+    const g = lin(sampleColour(t!, 0))[1]!;
+    assert.ok(Math.abs(g - a) < 0.01, `green ${g.toFixed(3)} for albedo ${a}`);
+  }
+  // The hue is the rows': mature soil redder than fresh (weathering), both a touch warm.
+  const m = lin(sampleColour(airless!, 0));
+  const f = lin(sampleColour(young!, 0));
+  assert.ok(m[2]! / m[0]! < f[2]! / f[0]!, `mature ${m} redder than fresh ${f}`);
+  assert.ok(m[0]! >= m[2]!, `mature ${m} warm`);
+  // A material the sheet has no row for keeps the palette's hue at the kernel's brightness.
+  const p = lin(sampleColour(rock!, 0));
+  assert.ok(p[0]! > p[2]!, `granite ${p} keeps its warm palette hue`);
   // A sea sample is not ground.
-  assert.deepEqual(sampleColour(airless!, 2), sampleColour(tile(), 2));
+  assert.deepEqual(sampleColour(airless!, 2), sampleColour(tile(57), 2));
 });
 
 test("the rows ground-rows.json names are on the kernel's data sheet, read through readMatter", async () => {
@@ -87,4 +96,35 @@ test("a row with only a refractive index is drawn as a thick layer of its grains
   const dark = rowBands({ optical: { refractive_index: { lambda_nm: [400, 700], n: [1.7, 1.7], k: [0.01, 0.01] } } })!;
   for (const v of dark) assert.ok(v < 0.2, `dark ${dark}`);
   assert.equal(rowBands({ optical: {} }), null);
+});
+
+test("PQ15d: under snow the kernel's albedo mixes ground and snow by area; the ground is drawn at its own", async () => {
+  // The kernel's place albedo is (1 - f) ground + f snow, the snow never darker than its ground; its clean snow is read off the fully hidden samples.
+  const mixed = (ground: number, f: number, snow: number) => (1 - f) * ground + f * Math.max(ground, snow);
+  for (const [g, f] of [[0.3, 0.1], [0.3, 0.5], [0.3, 0.9], [0.057, 0.42]] as const) {
+    const back = groundUnderSnow(mixed(g, f, 0.6), f, 0.6);
+    assert.ok(Math.abs(back - g) < 1e-9, `ground ${g} under ${f} of snow read back as ${back}`);
+  }
+  assert.equal(groundUnderSnow(0.7, 0.5, 0.6), 0.7, "ground brighter than the snow: the place is the ground's");
+  assert.equal(groundUnderSnow(0.45, 0.5, undefined), 0.45, "no clean snow to read: the place's own");
+  assert.equal(groundUnderSnow(0.3, 0, 0.6), 0.3, "no snow: as before");
+  const basalt = SURFACE_MATERIALS.indexOf("basalt");
+  const snowTile = (albedo: number[], snow: number[], cover: number[]): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [basalt, basalt, basalt, basalt], cover, albedo, slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", snow });
+  // Whole tiles of one kind each (softening over neighbours leaves them as they are): the snow hiding all (its 600),
+  // bare ground, and the ground part hidden either side of half (the cover turns to ice at half).
+  const f1 = 100 / 255;
+  const f2 = 160 / 255;
+  const all = (v: number) => [v, v, v, v];
+  const clean = snowTile(all(600), all(255), all(4));
+  const bare = snowTile(all(300), all(0), all(0));
+  const thin = snowTile(all(Math.round(1000 * mixed(0.3, f1, 0.6))), all(100), all(0));
+  const thick = snowTile(all(Math.round(1000 * mixed(0.3, f2, 0.6))), all(160), all(4));
+  assert.equal(cleanSnowAlbedo([clean, bare, thin, thick]), 0.6);
+  forgetGroundOptics();
+  const o = await readGroundOptics(sheet);
+  const [, b, t1, t2] = withGround([clean, bare, thin, thick], o);
+  // The ground under the snow is laid at the bare ground's brightness, either side of half alike (it was laid at the
+  // mixed albedo, brighter, and dropped under the ice side).
+  const green = (t: SurfaceTile | undefined) => t!.ground_rgb![1]!;
+  assert.ok(Math.abs(green(t1) - green(b)) <= 1 && Math.abs(green(t2) - green(b)) <= 1, `ground under snow ${green(t1)}, ${green(t2)} against bare ${green(b)}`);
 });

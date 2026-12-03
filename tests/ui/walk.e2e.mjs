@@ -1,7 +1,7 @@
 // The stage 1 test drive (handover/design/SSE4-coming-together.md, section 3), in a real browser against the built
 // shell (scripts/build-shell.sh first), on a desktop and on a phone. Usage: node tests/ui/walk.e2e.mjs [--screens <dir>]
 //
-// One walk a tester can do: open the Solar System, pick Earth and ask why, change a world on the Build desk and see a
+// One walk a tester can do: open the Solar System, pick Earth and ask why, change a world on the Edit desk and see a
 // derived value follow, open it as a globe, its magnetic field and a cutaway, run time, go out to the cosmic web and
 // come straight back down, and look up an element. Each step counts the presses it took (clicks, taps and choices
 // from a list; typing a value is not counted) against the most it may take, so a later change that buries a common
@@ -28,7 +28,7 @@ const BUDGET = {
   "open the Solar System": 1,
   "pick a world": 1,
   "ask why": 1,
-  "change a world": 2, // the Build desk, then the value (typed)
+  "change a world": 2, // the Edit desk, then the value (typed)
   "see what followed": 1,
   "add a world": { desktop: 4, phone: 5 }, // pick the star, Add here (in More on a phone), press where on the chart (the ghost, ED4), then one of what forms there
   "open the globe": 1,
@@ -45,6 +45,25 @@ async function walk(browser, vp) {
   const page = await (await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : { viewport: { width: 1440, height: 900 } })).newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // The page's last words, for a step that times out (CI, 2 Dec: the Earth card never came; not seen locally).
+  const said = [];
+  page.on("console", (m) => (said.push(`${m.type()}: ${m.text()}`.slice(0, 300)), said.length > 40 && said.shift()));
+  page.on("crash", () => said.push("PAGE CRASHED"));
+  /** What the page shows now, printed when a wait times out, then the timeout is thrown as it was. */
+  const telling = async (e) => {
+    const state = await page
+      .evaluate(() => ({
+        sections: [...document.querySelectorAll("section[aria-label]")].map((x) => `${x.getAttribute("aria-label")} ${JSON.stringify(x.getBoundingClientRect())}`),
+        dialogs: [...document.querySelectorAll("dialog[open], [role=dialog]")].map((x) => x.getAttribute("aria-label") ?? x.tagName),
+        active: document.activeElement?.outerHTML.slice(0, 200),
+        warming: document.documentElement.dataset.warming ?? null,
+        note: document.querySelector("[data-clip-note]")?.textContent ?? null,
+        heap: performance.memory?.usedJSHeapSize ?? null,
+      }))
+      .catch((x) => ({ unreadable: String(x) }));
+    console.error(`${vp}: the page when the wait timed out:\n${JSON.stringify(state, null, 1)}\nlast console lines:\n${said.join("\n")}`);
+    throw e;
+  };
   // Presses: trusted pointer presses, and a choice made from a list (a select's change).
   await page.addInitScript(() => {
     window.__presses = 0;
@@ -104,7 +123,7 @@ async function walk(browser, vp) {
     await page.getByText(/real catalogue/).first().waitFor();
   });
 
-  // Change Mars: the Build desk, then type a nearer orbit. Its surface, worked out by the physics, warms.
+  // Change Mars: the Edit desk, then type a nearer orbit. Its surface, worked out by the physics, warms.
   await tap(page.locator(".area-chart [role=button][aria-label^='Mars']").first());
   await card("Mars").waitFor();
   const surfaceK = async () => {
@@ -112,7 +131,7 @@ async function walk(browser, vp) {
     return (await card("Mars").innerText()).match(/(-?\d+(?:\.\d+)?)\s*(K|°C)/g);
   };
   await step("change a world", async () => {
-    const b = page.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Build", exact: true });
+    const b = page.getByRole("group", { name: "Desk" }).getByRole("button", { name: "Edit", exact: true });
     await tap(b);
     const orbit = field("Mars", "orbit").locator("input");
     await tap(orbit);
@@ -155,15 +174,29 @@ async function walk(browser, vp) {
   assert.notEqual(await page.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "the edit is in the universe");
 
   // The world itself: back to Earth, then its globe, its field and a cut through it.
+  // Where Earth is, and what lies under its centre, just before and after the press (for a timeout's report).
+  const under = () =>
+    page.evaluate(() => {
+      const e = document.querySelector(".area-chart [role=button][aria-label^='Earth'] .hit") ?? document.querySelector(".area-chart [role=button][aria-label^='Earth']");
+      const r = e?.getBoundingClientRect();
+      if (!r) return "no Earth";
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest("[aria-label]");
+      return `${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)} under: ${top?.getAttribute("aria-label")?.slice(0, 40)} selected: ${document.querySelector(".area-card section[aria-label]")?.getAttribute("aria-label")}`;
+    });
+  const before = await under();
   await tap(page.locator(".area-chart [role=button][aria-label^='Earth']").first());
-  await card("Earth").waitFor();
+  const after = await under();
+  await card("Earth").waitFor().catch(async (e) => {
+    console.error(`${vp}: Earth before the press ${before}; just after ${after}; now ${await under()}`);
+    return telling(e);
+  });
   await step("open the globe", async () => {
     await tap(page.getByRole("button", { name: "Open Earth ›" }));
     await page.locator("[data-body] [data-tier]").first().waitFor({ timeout: 30000 });
     await page.waitForFunction(() => Number(document.querySelector("[data-body] [data-tier]")?.getAttribute("data-frames") ?? 0) > 0, null, { timeout: 30000 });
   });
   await step("its magnetic field", async () => {
-    await view(page, "Band", "Mag");
+    await view(page, "Field", "On");
     await page.getByText(/Field \d+(\.\d+)? µT at the equator/).waitFor({ timeout: 20000 });
   });
   await step("cut it open", async () => {

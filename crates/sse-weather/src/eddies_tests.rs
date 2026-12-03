@@ -24,12 +24,19 @@ fn band_speed(name: &str) -> f64 {
 
 #[test]
 fn ws2_eddies_run_at_the_speed_their_heat_gives() {
-    // Fitted on Jupiter: 17 m/s at band width (absolute).
+    // Jupiter's eddy power is what Cassini measured, 0.5 to 1.0e-5 W/kg (Galperin et al. 2014; absolute, EP1).
+    let gs0 = base_settings();
+    let eps = eddy_power(&gs0, &world("Jupiter"));
+    assert!(
+        (0.5e-5..=1.0e-5).contains(&eps),
+        "Jupiter's eddy power {eps} W/kg"
+    );
+    // At band width that is about 12 m/s on Jupiter (17 m/s when the efficiency was fitted to it, WS2), and
+    // Saturn follows from its own heat, gravity and band width at about 5.5 m/s.
     let j = band_speed("Jupiter");
-    assert!((j - 17.0).abs() < 0.3, "Jupiter {j}");
-    // Saturn follows from its own heat, gravity and band width: about 8 m/s (design section 5).
+    assert!((j / 11.7 - 1.0).abs() < 0.05, "Jupiter {j}");
     let s = band_speed("Saturn");
-    assert!((s / 8.0 - 1.0).abs() < 0.1, "Saturn {s}");
+    assert!((s / 5.5 - 1.0).abs() < 0.1, "Saturn {s}");
     // Every world follows the cube-root law in its heat, gravity and band width, from Jupiter's fit. (The ice
     // giants' three bands are about 21,000 km wide, so their eddies come out at 6 to 7 m/s, not the design's
     // "about 3": still sixty times slower than their 400 m/s jets.)

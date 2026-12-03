@@ -57,6 +57,11 @@ pub struct SurveyOptions {
     /// planet's); from its own orbit or climate when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub star_distance_au: Option<f64>,
+    /// PQ12: fresh ice settling on the ground from plume fallout and ring
+    /// grains, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`, worked out by the kernel from
+    /// the world's siblings); none settles when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh_ice_kg_m2_s: Option<f64>,
 }
 
 impl SurveyOptions {
@@ -211,11 +216,13 @@ fn chain(
     let w = wear_world(s, &e, seed, &h, &water, &climate, body.magma_end_myr);
     let atlas = Atlas::from_worn(s, &e, seed, &h, &w, vec![]);
     let hist = ImpactHistory::lunar();
+    let flood = |d: [f64; 3], km: f64| atlas.flood_ground(d, km);
     let ii = ImpactInputs {
         history: &hist,
         water: &water,
         pressure_bar: body.pressure_bar,
         plates: Some(&h),
+        ground: Some(crate::impacts::FloodGround(&flood)),
     };
     let (mut feat, field) = impacts(s, &e, seed, &ii, epoch_gyr)?;
     let tubes = {
@@ -281,7 +288,10 @@ fn chain(
     };
     let ly = layers(s, &e, seed, &atlas, &inp);
     let weathering = crate::weathering::weathering(body, &e, opts.star_distance_au);
-    let atlas = atlas.with_layers(ly).with_weathering(weathering.clone());
+    let atlas = atlas
+        .with_layers(ly)
+        .with_weathering(weathering.clone())
+        .with_fresh_ice(opts.fresh_ice_kg_m2_s);
     if !named {
         let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
         return Ok(Survey {

@@ -7,6 +7,7 @@
 <script lang="ts">
   import {
     checkPackDoc,
+    layeringOf,
     packSummary,
     percentWords,
     previewStack,
@@ -36,6 +37,13 @@
     ...[...opening].reverse().map((p) => ({ p, role: "opening" as const })),
   ]);
   const editable = $derived(ws.mode === "edit" && session.seat.authority === "gm");
+  // SP2 (warnings first): where two packs define one thing differently, which wins; and which calendar is in force.
+  const overlap = $derived(layeringOf([...info.base, ...(info.campaign ? [info.campaign] : [])]));
+  const silent = $derived(overlap.clashes.filter((c) => !c.on_purpose));
+  const titleOf = (id: string) => {
+    const p = [...info.base, ...(info.campaign ? [info.campaign] : [])].find((x) => x.id === id);
+    return p ? (packSummary(p).title ?? id) : id;
+  };
 
   let check = $state<StackPreview | null>(null);
   let checking = $state(false);
@@ -130,6 +138,19 @@
         </li>
       {/each}
     </ol>
+    {#if silent.length || overlap.one_at_a_time.length}
+      <div class="overlap" data-pack-overlap={silent.length}>
+        <div class="k">Where packs overlap</div>
+        <ul class="plain">
+          {#each silent as c (c.thing)}
+            <li data-clash={c.thing}><span class="m">{c.thing}</span>: {titleOf(c.wins)} wins over {c.packs.slice(0, -1).map(titleOf).join(", ")}. Not marked as on purpose; the higher pack can name it in <span class="m">replaces</span>.</li>
+          {/each}
+          {#each overlap.one_at_a_time as o (o.family)}
+            <li data-one-at-a-time={o.family}>One {o.family} at a time: {titleOf(o.in_force)}'s is in force (also in {o.packs.slice(0, -1).map(titleOf).join(", ")}).</li>
+          {/each}
+        </ul>
+      </div>
+    {/if}
     <p class="fic"><Stamp kind="fictional" tilt={false} /> Anything a fictional pack touches carries this stamp, so real and invented physics never get mixed up.</p>
     {#if editable}
       <div class="add">
@@ -346,6 +367,13 @@
   }
   .touches .phys {
     color: var(--sse-alert);
+  }
+  .overlap {
+    margin: 10px 0;
+    font-size: 12px;
+  }
+  .overlap .m {
+    font-family: var(--sse-font-mono);
   }
   .rep {
     font-family: var(--sse-font-mono);

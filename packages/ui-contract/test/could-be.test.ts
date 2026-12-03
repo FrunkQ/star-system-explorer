@@ -40,7 +40,9 @@ test("Mars could have a field of its own: a heavier Mars, the smallest move firs
     const steps = await recipeFor(s, offered.find((c) => c.id === "field")!, { system: sys, address: mars, facts, at_yr: 4.5673e9 });
     assert.ok(steps.length >= 1, "at least one way");
     assert.equal(steps[0]!.handle.id, "mass");
-    assert.ok(steps[0]!.ratio > 1 && steps[0]!.ratio < 2, `a modest change: ${steps[0]!.ratio}`);
+    // HF7.2: with the core's start heat from how Mars formed (no giant impact), a Mars about 2.2 times heavier is
+    // the lightest that keeps a field today.
+    assert.ok(steps[0]!.ratio > 1 && steps[0]!.ratio < 3, `a modest change: ${steps[0]!.ratio}`);
     assert.equal(await s.stateHash(), h0, "nothing written");
   } finally {
     await k.close();

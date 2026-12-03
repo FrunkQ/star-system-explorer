@@ -516,6 +516,1218 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.neutron_star_inertia",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "compactness",
+     "letter": "b"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "c": "constants/c"
+   },
+   "models": {
+    "k": {
+     "value": 0.237,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12: the leading factor of their fit"
+    },
+    "c1": {
+     "value": 4.2,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12"
+    },
+    "c4": {
+     "value": 90.0,
+     "grade": "fitted",
+     "source": "Lattimer and Schutz 2005 eq. 12"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Lattimer, J. M. and Schutz, B. F. 2005, Constraining the equation of state with moment of inertia measurements, ApJ 629, 979: I = 0.237 M R² (1 + 4.2 β + 90 β⁴) fits realistic equations of state. https://doi.org/10.1086/431543"
+   ],
+   "shown": "I = 0.237 M R² (1 + 4.2β + 90β⁴),  β = GM/(Rc²)",
+   "equation": {
+    "name": "How hard a neutron star is to spin up or slow down",
+    "formula": "b = G * M / (R * c^2)\nI = k * M * R^2 * (1 + c1 * b + c4 * b^4)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "neutron star's mass"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "neutron star's radius"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "k": {
+      "kind": "model.inertia_factor",
+      "unit": "1",
+      "name": "leading factor"
+     },
+     "c1": {
+      "kind": "model.inertia_linear",
+      "unit": "1",
+      "name": "first-order term"
+     },
+     "c4": {
+      "kind": "model.inertia_quartic",
+      "unit": "1",
+      "name": "fourth-order term"
+     }
+    },
+    "outputs": {
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "b": {
+      "kind": "remnant.compactness",
+      "unit": "1",
+      "name": "compactness GM/(Rc²)"
+     }
+    },
+    "source": {
+     "text": "Lattimer, J. M. and Schutz, B. F. 2005, ApJ 629, 979",
+     "url": "https://doi.org/10.1086/431543",
+     "where": "eq. 12"
+    },
+    "explain": {
+     "curious": "A neutron star packs more than the Sun's mass into a city-sized ball. How much it resists changes to its spin sets how fast its pulses slow.",
+     "science": "For realistic equations of state the moment of inertia follows the compactness closely; the fit is good to a few percent across them. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "M": 2.783773818977271e+30,
+      "R": 12400.0,
+      "I": 1.7952843480011548e+38,
+      "b": 0.1667157301024334
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.dipole_spindown",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_period",
+     "letter": "P0"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "period_derivative",
+     "letter": "Pd"
+    },
+    {
+     "port": "spin_down_power",
+     "letter": "E"
+    },
+    {
+     "port": "characteristic_age",
+     "letter": "tau"
+    },
+    {
+     "port": "light_cylinder",
+     "letter": "Rl"
+    }
+   ],
+   "constants": {
+    "c": "constants/c",
+    "mu0": "sheet/mu0"
+   },
+   "positive": [
+    {
+     "port": "birth_period",
+     "says": "birth period"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "moment_of_inertia",
+     "says": "moment of inertia"
+    }
+   ],
+   "references": [
+    "Ostriker, J. P. and Gunn, J. E. 1969, On the nature of pulsars I, ApJ 157, 1395: a spinning magnetic dipole loses its spin as radiation. https://doi.org/10.1086/150160",
+    "Lorimer, D. R. and Kramer, M. 2005, Handbook of Pulsar Astronomy, Cambridge University Press: B = 3.2e19 √(P Ṗ) G, τ = P / 2Ṗ, Ė = 4π² I Ṗ / P³. https://ui.adsabs.harvard.edu/abs/2004hpa..book.....L"
+   ],
+   "shown": "P Ṗ = 32π³ R⁶ B² / (3 μ₀ c³ I),  P(t) = √(P₀² + 2 P Ṗ t)",
+   "equation": {
+    "name": "How a pulsar's spin slows as its magnetic field drags on it",
+    "formula": "K = 32 * pi^3 * R^6 * B^2 / (3 * mu0 * c^3 * I)\nP = sqrt(P0^2 + 2 * K * t)\nPd = K / P\nE = 4 * pi^2 * I * Pd / P^3\ntau = P / (2 * Pd)\nRl = c * P / (2 * pi)",
+    "inputs": {
+     "P0": {
+      "kind": "remnant.birth_period",
+      "unit": "s",
+      "name": "spin period at birth"
+     },
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "t": {
+      "kind": "remnant.age",
+      "unit": "s",
+      "name": "time since birth"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m/s",
+      "name": "speed of light"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period now"
+     },
+     "Pd": {
+      "kind": "remnant.period_derivative",
+      "unit": "1",
+      "name": "how fast the period grows (s per s)"
+     },
+     "E": {
+      "kind": "remnant.spin_down_power",
+      "unit": "W",
+      "name": "spin energy lost each second"
+     },
+     "tau": {
+      "kind": "remnant.characteristic_age",
+      "unit": "s",
+      "name": "age read off P and Ṗ"
+     },
+     "Rl": {
+      "kind": "remnant.light_cylinder",
+      "unit": "m",
+      "name": "where keeping up with the spin would need light speed"
+     }
+    },
+    "source": {
+     "text": "Lorimer, D. R. and Kramer, M. 2005, Handbook of Pulsar Astronomy",
+     "url": "https://ui.adsabs.harvard.edu/abs/2004hpa..book.....L",
+     "where": "section 3.1"
+    },
+    "explain": {
+     "curious": "A pulsar is a spinning magnet. Its field drags on the space around it, carrying spin energy away, so it slows: fast when young, then ever more gently.",
+     "science": "Magnetic dipole braking with a constant field keeps P Ṗ fixed, so P² grows linearly with age. The characteristic age P/2Ṗ equals the true age only once P has grown well past its birth value. The field is the equatorial surface field of the usual B = 3.2e19 √(PṖ) G convention."
+    },
+    "examples": [
+     {
+      "P0": 0.3,
+      "B": 450000000.0,
+      "R": 12400.0,
+      "I": 1.7e+38,
+      "t": 0.0,
+      "P": 0.3,
+      "Pd": 1.4099098059287864e-13,
+      "E": 3.504581991666289e+28,
+      "tau": 1063897842040.9425,
+      "Rl": 14314035.477710826
+     },
+     {
+      "P0": 0.02,
+      "B": 450000000.0,
+      "R": 12400.0,
+      "I": 1.7e+38,
+      "t": 31557600000.0,
+      "P": 0.05540399066398283,
+      "Pd": 7.634340716427911e-13,
+      "E": 3.0127080938191585e+31,
+      "tau": 36286034853.5153,
+      "Rl": 2643515.626570032
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.death_line",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "death_margin",
+     "letter": "D"
+    }
+   ],
+   "models": {
+    "Bd": {
+     "value": 17000000.0,
+     "grade": "fitted",
+     "source": "Chen and Ruderman 1993: radio emission stops below about B / P² = 0.17e12 G s^-2 (1.7e7 T s^-2), where the polar gap can no longer make pairs"
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Chen, K. and Ruderman, M. 1993, Pulsar death lines and death valley, ApJ 402, 264. https://doi.org/10.1086/172129"
+   ],
+   "shown": "D = B / (P² B_d);  a radio pulsar while D ≥ 1",
+   "equation": {
+    "name": "Whether a neutron star still shines as a radio pulsar",
+    "formula": "D = B / (P^2 * Bd)",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period"
+     },
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "Bd": {
+      "kind": "model.death_line_field",
+      "unit": "T/s2",
+      "name": "field over period squared at the death line"
+     }
+    },
+    "outputs": {
+     "D": {
+      "kind": "remnant.death_margin",
+      "unit": "1",
+      "name": "how far above the death line (1 on it)"
+     }
+    },
+    "source": {
+     "text": "Chen, K. and Ruderman, M. 1993, ApJ 402, 264",
+     "url": "https://doi.org/10.1086/172129",
+     "where": "eq. 9"
+    },
+    "explain": {
+     "curious": "A pulsar's radio beam needs a strong field turning fast enough to tear electron and positron pairs out of the vacuum over its poles. Slow down enough and the beam switches off for good.",
+     "science": "The voltage across the polar gap goes as B / P²; below a critical value no pair cascade starts and the radio pulsar dies. The line's place is uncertain by a factor of a few, a death valley rather than a line. Values from memory, unverified until the paper search returns (1 Dec 2026)."
+    },
+    "examples": [
+     {
+      "P": 0.5,
+      "B": 450000000.0,
+      "D": 105.88235294117646
+     },
+     {
+      "P": 10.0,
+      "B": 100000000.0,
+      "D": 0.058823529411764705
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.pulsar.glitch",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "period_derivative",
+     "letter": "Pd"
+    },
+    {
+     "port": "step_log_mean",
+     "letter": "mu"
+    },
+    {
+     "port": "step_log_spread",
+     "letter": "sg"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "glitch_rate",
+     "letter": "N"
+    },
+    {
+     "port": "mean_step",
+     "letter": "s"
+    }
+   ],
+   "models": {
+    "Gs": {
+     "value": 0.014,
+     "grade": "fitted",
+     "source": "Link, Epstein and Lattimer 1999: glitches give back about 1.4 percent of the spin a young pulsar loses (Vela), the share of the star's moment of inertia held by the crust's superfluid; Lyne et al. 2000 find about 1.7 percent across the population"
+    }
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    }
+   ],
+   "references": [
+    "Anderson, P. W. and Itoh, N. 1975, Pulsar glitches and restlessness as a hard superfluidity phenomenon, Nature 256, 25: the superfluid's vortices pin to the crust and let go together. https://doi.org/10.1038/256025a0",
+    "Link, B., Epstein, R. I. and Lattimer, J. M. 1999, Pulsar constraints on neutron star structure and equation of state, PRL 83, 3362: Vela's glitches reverse about 1.4 percent of its spin-down. https://doi.org/10.1103/PhysRevLett.83.3362",
+    "Espinoza, C. M., Lyne, A. G., Stappers, B. W. and Kramer, M. 2011, A study of 315 glitches in the rotation of 102 pulsars, MNRAS 414, 1679: glitch activity grows with the spin-down rate. https://doi.org/10.1111/j.1365-2966.2011.18503.x"
+   ],
+   "shown": "N = G_s Ṗ / (P ⟨Δν/ν⟩),  ⟨Δν/ν⟩ = 10^(μ + σ² ln 10 / 2)",
+   "equation": {
+    "name": "How often a pulsar's spin jumps",
+    "formula": "s = exp(ln(10) * mu + (ln(10) * sg)^2 / 2)\nN = Gs * Pd / (P * s)",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period"
+     },
+     "Pd": {
+      "kind": "remnant.period_derivative",
+      "unit": "1",
+      "name": "how fast the period grows (s per s)"
+     },
+     "mu": {
+      "kind": "remnant.glitch_step_log_mean",
+      "unit": "1",
+      "name": "log10 of the typical jump, as a share of the spin rate"
+     },
+     "sg": {
+      "kind": "remnant.glitch_step_log_spread",
+      "unit": "1",
+      "name": "spread of that log10"
+     },
+     "Gs": {
+      "kind": "model.superfluid_share",
+      "unit": "1",
+      "name": "share of the lost spin the jumps give back"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "remnant.glitch_rate",
+      "unit": "1/s",
+      "name": "jumps per second"
+     },
+     "s": {
+      "kind": "remnant.glitch_mean_step",
+      "unit": "1",
+      "name": "mean jump, as a share of the spin rate"
+     }
+    },
+    "source": {
+     "text": "Link, B., Epstein, R. I. and Lattimer, J. M. 1999, PRL 83, 3362",
+     "url": "https://doi.org/10.1103/PhysRevLett.83.3362",
+     "where": "the glitch activity parameter"
+    },
+    "explain": {
+     "curious": "Inside a neutron star the neutrons flow without friction, so they do not slow down with the crust. Every so often they catch up with a jerk and the pulsar suddenly spins a little faster.",
+     "science": "The crust's superfluid keeps its spin while the crust is braked, then hands angular momentum back in glitches. Over time the jumps give back a fixed share G_s of the spin lost, so the rate is G_s |ν̇| over the mean jump ⟨Δν⟩ = ⟨Δν/ν⟩ / P, with |ν̇| = Ṗ / P². Jump sizes are drawn from a log-normal (mean of a log-normal in the first line). Vela, with jumps of about two parts in a million, glitches about every three years; a pulsar a hundred million years old almost never. Values from memory, unverified until the paper search returns."
+    },
+    "examples": [
+     {
+      "P": 0.0893,
+      "Pd": 1.25e-13,
+      "mu": -6.0,
+      "sg": 0.5,
+      "N": 1.0100978650329366e-08,
+      "s": 1.9400956263817792e-06
+     },
+     {
+      "P": 2.0,
+      "Pd": 1e-15,
+      "mu": -6.0,
+      "sg": 0.5,
+      "N": 3.6080695738976503e-12,
+      "s": 1.9400956263817792e-06
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.field_decay",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_field",
+     "letter": "B0"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "field_loss_rate",
+     "letter": "dBdt"
+    },
+    {
+     "port": "field_weighted_age",
+     "letter": "tB"
+    }
+   ],
+   "models": {
+    "Bf": {
+     "value": 1000000000.0,
+     "grade": "fitted",
+     "source": "Viganò et al. 2013: once the crust's currents have decayed a magnetar keeps a field of about 1e13 G (1e9 T), anchored deeper; weaker fields barely change"
+    },
+    "Bh": {
+     "value": 100000000000.0,
+     "grade": "assumed",
+     "source": "the field (T, 1e15 G) the Hall time tH0 is quoted at"
+    },
+    "tH0": {
+     "value": 315576000000.0,
+     "grade": "fitted",
+     "source": "Cumming, Arras and Zweibel 2004; Kaspi and Beloborodov 2017: the crust's Hall time is about 1e4 years at 1e15 G and inversely proportional to the field (s)"
+    }
+   },
+   "positive": [
+    {
+     "port": "birth_field",
+     "says": "birth field"
+    }
+   ],
+   "references": [
+    "Goldreich, P. and Reisenegger, A. 1992, Magnetic field decay in isolated neutron stars, ApJ 395, 250: Hall drift in the crust cascades a strong field to small scales where it dissipates, faster the stronger it is. https://doi.org/10.1086/171646",
+    "Cumming, A., Arras, P. and Zweibel, E. 2004, Magnetic field evolution in neutron star crusts due to the Hall effect and Ohmic decay, ApJ 609, 999. https://doi.org/10.1086/421324",
+    "Viganò, D. et al. 2013, Unifying the observational diversity of isolated neutron stars via magneto-thermal evolution models, MNRAS 434, 123. https://doi.org/10.1093/mnras/stt1008"
+   ],
+   "shown": "B = B∞ + (B₀ − B∞) / (1 + t/τ_H),  τ_H = τ_H0 B_h / B₀,  B∞ = min(B₀, B_f)",
+   "equation": {
+    "name": "How a neutron star's magnetic field wears away",
+    "formula": "Bi = min(B0, Bf)\nb = Bi / B0\ntH = tH0 * Bh / B0\nx = t / tH\nB = Bi + (B0 - Bi) / (1 + x)\ndBdt = (B0 - Bi) / (tH * (1 + x)^2)\ntB = b^2 * t + 2 * b * (1 - b) * tH * ln(1 + x) + (1 - b)^2 * t / (1 + x)",
+    "inputs": {
+     "B0": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at birth"
+     },
+     "t": {
+      "kind": "remnant.age",
+      "unit": "s",
+      "name": "time since birth"
+     },
+     "Bf": {
+      "kind": "model.lasting_field",
+      "unit": "T",
+      "name": "field the deep currents keep"
+     },
+     "Bh": {
+      "kind": "model.hall_reference_field",
+      "unit": "T",
+      "name": "field the Hall time is quoted at"
+     },
+     "tH0": {
+      "kind": "model.hall_time",
+      "unit": "s",
+      "name": "Hall time at that field"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field now"
+     },
+     "dBdt": {
+      "kind": "remnant.field_loss_rate",
+      "unit": "T/s",
+      "name": "field lost each second"
+     },
+     "tB": {
+      "kind": "remnant.field_weighted_age",
+      "unit": "s",
+      "name": "age weighted by the field's strength squared, for the spin-down"
+     }
+    },
+    "source": {
+     "text": "Goldreich, P. and Reisenegger, A. 1992, ApJ 395, 250",
+     "url": "https://doi.org/10.1086/171646",
+     "where": "section 4, the Hall cascade"
+    },
+    "explain": {
+     "curious": "The strongest magnets in the universe wear out. A magnetar's field drives currents through its crust that tangle and heat it, and in ten thousand to a million years most of the field is gone. An ordinary pulsar's weaker field hardly changes.",
+     "science": "Hall drift in the crust carries the field to small scales on a time inversely proportional to the field, so B falls as 1/(1 + t/τ_H) towards what deeper currents keep. The loss rate powers the magnetar's glow, bursts and flares. The last line integrates (B/B₀)² over time, so magnetic braking with a fading field is braking with the birth field for that shorter time. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B0": 450000000.0,
+      "t": 31557600000.0,
+      "B": 450000000.0,
+      "dBdt": 0.0,
+      "tB": 31557600000.0
+     },
+     {
+      "B0": 100000000000.0,
+      "t": 0.0,
+      "B": 100000000000.0,
+      "dBdt": 0.3137120693588866,
+      "tB": 0.0
+     },
+     {
+      "B0": 100000000000.0,
+      "t": 31557600000000.0,
+      "B": 1980198019.8019803,
+      "dBdt": 3.075307022437865e-05,
+      "tB": 338226601784.0688
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.magnetar.burst_rate",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "field_loss_rate",
+     "letter": "dBdt"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "energy",
+     "letter": "E"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field_power",
+     "letter": "L"
+    },
+    {
+     "port": "burst_rate",
+     "letter": "N"
+    }
+   ],
+   "constants": {
+    "mu0": "sheet/mu0"
+   },
+   "models": {
+    "eta": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "Kaspi and Beloborodov 2017: bursts and giant flares carry a large share of the energy the decaying field gives up; a half stands in"
+    },
+    "a": {
+     "value": 1.66,
+     "grade": "fitted",
+     "source": "Cheng et al. 1996; Göğüş et al. 2000: magnetar burst energies follow dN/dE ∝ E^-1.66, like earthquakes"
+    },
+    "Emin": {
+     "value": 1e+29,
+     "grade": "assumed",
+     "source": "the faintest bursts counted, about 1e36 erg (J)"
+    },
+    "Emax": {
+     "value": 1e+39,
+     "grade": "fitted",
+     "source": "Hurley et al. 2005; Palmer et al. 2005: the 2004 giant flare of SGR 1806-20 gave out about 2e46 erg (2e39 J if beamed less), the largest seen (J)"
+    }
+   },
+   "positive": [
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "references": [
+    "Kaspi, V. M. and Beloborodov, A. M. 2017, Magnetars, ARA&A 55, 261. https://doi.org/10.1146/annurev-astro-081915-023329",
+    "Cheng, B., Epstein, R. I., Guyer, R. A. and Young, A. C. 1996, Earthquake-like behaviour of soft gamma-ray repeaters, Nature 382, 518. https://doi.org/10.1038/382518a0",
+    "Göğüş, E. et al. 2000, Statistical properties of SGR 1900+14 bursts, ApJ 532, L121. https://doi.org/10.1086/312583",
+    "Hurley, K. et al. 2005, An exceptionally bright flare from SGR 1806-20 and the origins of short-duration gamma-ray bursts, Nature 434, 1098. https://doi.org/10.1038/nature03519"
+   ],
+   "shown": "L = 8π R³ B |Ḃ| / (3μ₀),  N(>E) = C (E^(1−α) − E_max^(1−α)),  η L = ∫ E dN",
+   "equation": {
+    "name": "How often a magnetar bursts and flares",
+    "formula": "L = 8 * pi * R^3 * B * dBdt / (3 * mu0)\nN = if E >= Emax then 0 else eta * L * (2 - a) / ((a - 1) * Emax * (1 - (Emin / Emax)^(2 - a))) * ((max(E, Emin) / Emax)^(1 - a) - 1)",
+    "inputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator now"
+     },
+     "dBdt": {
+      "kind": "remnant.field_loss_rate",
+      "unit": "T/s",
+      "name": "field lost each second"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "E": {
+      "kind": "remnant.burst_energy",
+      "unit": "J",
+      "name": "count bursts at least this energetic"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     },
+     "eta": {
+      "kind": "model.burst_share",
+      "unit": "1",
+      "name": "share of the field's lost energy that comes out in bursts"
+     },
+     "a": {
+      "kind": "model.burst_exponent",
+      "unit": "1",
+      "name": "slope of the burst energies"
+     },
+     "Emin": {
+      "kind": "model.smallest_burst",
+      "unit": "J",
+      "name": "faintest burst counted"
+     },
+     "Emax": {
+      "kind": "model.largest_burst",
+      "unit": "J",
+      "name": "largest possible flare"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "remnant.field_power",
+      "unit": "W",
+      "name": "energy the decaying outer field gives up each second"
+     },
+     "N": {
+      "kind": "remnant.burst_rate",
+      "unit": "1/s",
+      "name": "bursts per second at least E"
+     }
+    },
+    "source": {
+     "text": "Kaspi, V. M. and Beloborodov, A. M. 2017, ARA&A 55, 261",
+     "url": "https://doi.org/10.1146/annurev-astro-081915-023329",
+     "where": "sections 3 and 5"
+    },
+    "explain": {
+     "curious": "As a magnetar's field wears away, its crust cracks and its field snaps into new shapes. Small bursts come often; now and then a giant flare outshines the whole galaxy for a tenth of a second.",
+     "science": "The outer dipole holds 4π R³ B² / (3μ₀) of energy, so a fading field gives up L each second. A share η comes out in bursts whose energies follow a power law, like earthquakes; integrating E over that law fixes its normalisation, so the rate above any energy follows the field's decay. Few large flares carry most of the energy. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B": 100000000000.0,
+      "dBdt": 0.03,
+      "R": 12400.0,
+      "E": 1e+29,
+      "L": 3.81324799792416e+28,
+      "N": 3.911765912014972e-05
+     },
+     {
+      "B": 100000000000.0,
+      "dBdt": 0.03,
+      "R": 12400.0,
+      "E": 1e+37,
+      "L": 3.81324799792416e+28,
+      "N": 1.9546653071896207e-10
+     },
+     {
+      "B": 450000000.0,
+      "dBdt": 0.0,
+      "R": 12400.0,
+      "E": 1e+29,
+      "L": 0.0,
+      "N": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.magnetosphere",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "accretion_rate",
+     "letter": "Md"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "magnetospheric_radius",
+     "letter": "rm"
+    },
+    {
+     "port": "equilibrium_period",
+     "letter": "Peq"
+    }
+   ],
+   "constants": {
+    "G": "constants/G",
+    "mu0": "sheet/mu0"
+   },
+   "models": {
+    "xi": {
+     "value": 0.5,
+     "grade": "fitted",
+     "source": "Ghosh and Lamb 1979: a disc is stopped at about half the spherical Alfvén radius"
+    }
+   },
+   "positive": [
+    {
+     "port": "field",
+     "says": "field"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    },
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "accretion_rate",
+     "says": "accretion rate"
+    }
+   ],
+   "references": [
+    "Ghosh, P. and Lamb, F. K. 1979, Accretion by rotating magnetic neutron stars III, ApJ 234, 296: the disc is cut off near half the Alfvén radius, and the star spins towards the period at which that edge co-rotates. https://doi.org/10.1086/157498",
+    "Bhattacharya, D. and van den Heuvel, E. P. J. 1991, Formation and evolution of binary and millisecond radio pulsars, Physics Reports 203, 1: the spin-up line. https://doi.org/10.1016/0370-1573(91)90064-S"
+   ],
+   "shown": "r_m = max(R, ξ (μ⁴ / (2GMṀ²))^(1/7)),  μ² = 4π B² R⁶ / μ₀,  P_eq = 2π √(r_m³ / GM)",
+   "equation": {
+    "name": "Where a neutron star's field stops the gas, and the spin it is pushed to",
+    "formula": "rm = max(R, xi * (16 * pi^2 * B^4 * R^12 / (mu0^2 * 2 * G * M * Md^2))^(1/7))\nPeq = 2 * pi * sqrt(rm^3 / (G * M))",
+    "inputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field at the magnetic equator"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "Md": {
+      "kind": "debris.accretion_rate",
+      "unit": "kg/s",
+      "name": "gas it keeps each second"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     },
+     "mu0": {
+      "kind": "constant.mu0",
+      "unit": "N A-2",
+      "name": "magnetic constant"
+     },
+     "xi": {
+      "kind": "model.disc_cutoff_share",
+      "unit": "1",
+      "name": "disc edge over the Alfvén radius"
+     }
+    },
+    "outputs": {
+     "rm": {
+      "kind": "remnant.magnetospheric_radius",
+      "unit": "m",
+      "name": "where the field stops the disc"
+     },
+     "Peq": {
+      "kind": "remnant.equilibrium_period",
+      "unit": "s",
+      "name": "spin period the gas pushes it towards"
+     }
+    },
+    "source": {
+     "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
+     "url": "https://doi.org/10.1086/157498",
+     "where": "section II"
+    },
+    "explain": {
+     "curious": "Gas from a companion spirals in until the neutron star's magnetic field grabs it and drags it along. The gas spins the star up until its field turns as fast as the gas at that edge: a weak field and a strong feed make a star spinning hundreds of times a second.",
+     "science": "The disc is stopped where the field's pressure matches the infalling gas's, near half the spherical Alfvén radius. Gas joining the field there brings its orbital spin, so the star spins up towards the period at which the field co-rotates with the disc's edge (the spin-up line). A field too weak to hold the gas off lets the disc reach the surface, so the fastest spin is the orbit at the surface itself, about half a millisecond. The field is the equatorial surface field, so μ² = 4π B² R⁶ / μ₀ in SI. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B": 10000.0,
+      "R": 12400.0,
+      "M": 2.783773818977271e+30,
+      "Md": 6300890659296.179,
+      "rm": 25493.252226683653,
+      "Peq": 0.0018762810735893651
+     },
+     {
+      "B": 450000000.0,
+      "R": 12400.0,
+      "M": 2.783773818977271e+30,
+      "Md": 63008906592961.79,
+      "rm": 6021289.889629753,
+      "Peq": 6.810740576307225
+     },
+     {
+      "B": 10.0,
+      "R": 12400.0,
+      "M": 2.783773818977271e+30,
+      "Md": 630089065929617.9,
+      "rm": 12400.0,
+      "Peq": 0.0006364914311074307
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.accretion_spin_up",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "period",
+     "letter": "P"
+    },
+    {
+     "port": "moment_of_inertia",
+     "letter": "I"
+    },
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "magnetospheric_radius",
+     "letter": "rm"
+    },
+    {
+     "port": "equilibrium_period",
+     "letter": "Peq"
+    },
+    {
+     "port": "accreted_mass",
+     "letter": "dm"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "period_after",
+     "letter": "Pn"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "positive": [
+    {
+     "port": "period",
+     "says": "period"
+    },
+    {
+     "port": "moment_of_inertia",
+     "says": "moment of inertia"
+    },
+    {
+     "port": "equilibrium_period",
+     "says": "equilibrium period"
+    }
+   ],
+   "references": [
+    "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296. https://doi.org/10.1086/157498",
+    "Alpar, M. A., Cheng, A. F., Ruderman, M. A. and Shaham, J. 1982, A new class of radio pulsars, Nature 300, 728: old neutron stars spun up by accretion become millisecond pulsars. https://doi.org/10.1038/300728a0"
+   ],
+   "shown": "J' = 2πI/P + Δm √(G M r_m),  P' = max(P_eq, 2πI / J')",
+   "equation": {
+    "name": "How much a neutron star spins up as it swallows gas",
+    "formula": "J = 2 * pi * I / P\nPn = if P < Peq then P else max(Peq, 2 * pi * I / (J + dm * sqrt(G * M * rm)))",
+    "inputs": {
+     "P": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period before"
+     },
+     "I": {
+      "kind": "body.moment_of_inertia",
+      "unit": "kg m2",
+      "name": "moment of inertia"
+     },
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass"
+     },
+     "rm": {
+      "kind": "remnant.magnetospheric_radius",
+      "unit": "m",
+      "name": "where the field stops the disc"
+     },
+     "Peq": {
+      "kind": "remnant.equilibrium_period",
+      "unit": "s",
+      "name": "spin period the gas pushes it towards"
+     },
+     "dm": {
+      "kind": "remnant.accreted_mass",
+      "unit": "kg",
+      "name": "gas swallowed"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "Pn": {
+      "kind": "remnant.spin_period",
+      "unit": "s",
+      "name": "spin period after"
+     }
+    },
+    "source": {
+     "text": "Ghosh, P. and Lamb, F. K. 1979, ApJ 234, 296",
+     "url": "https://doi.org/10.1086/157498",
+     "where": "the material torque"
+    },
+    "explain": {
+     "curious": "Each lump of gas that lands carries the spin it had orbiting at the edge of the field. About a tenth of the Sun's mass is enough to spin a dead pulsar up to hundreds of turns a second.",
+     "science": "Gas joining the field at r_m brings specific angular momentum √(G M r_m), so the star's spin angular momentum 2πI/P grows by that times the mass swallowed, until the period reaches the equilibrium one; a star already faster than equilibrium is not spun up (its slowing by the propeller effect is left to the dipole braking). Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "P": 5.0,
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Peq": 0.0019,
+      "dm": 1.988409870698051e+27,
+      "Pn": 0.25067910414707323
+     },
+     {
+      "P": 5.0,
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Peq": 0.0019,
+      "dm": 5.965229612094153e+29,
+      "Pn": 0.0019
+     },
+     {
+      "P": 0.001,
+      "I": 1.8e+38,
+      "M": 2.783773818977271e+30,
+      "rm": 25000.0,
+      "Peq": 0.0019,
+      "dm": 1.988409870698051e+27,
+      "Pn": 0.001
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.field_burial",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "field_before",
+     "letter": "B0"
+    },
+    {
+     "port": "accreted_mass",
+     "letter": "dM"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "field",
+     "letter": "B"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun"
+   },
+   "models": {
+    "Mb": {
+     "value": 0.0001,
+     "grade": "fitted",
+     "source": "Shibazaki et al. 1989: the field falls inversely with accreted mass beyond about 1e-4 solar masses, giving the 1e8 G fields of millisecond pulsars after a tenth of a solar mass (solar masses)"
+    }
+   },
+   "positive": [],
+   "references": [
+    "Shibazaki, N., Murakami, T., Shaham, J. and Nomoto, K. 1989, Does mass accretion lead to field decay in neutron stars?, Nature 342, 656. https://doi.org/10.1038/342656a0",
+    "Payne, D. J. B. and Melatos, A. 2004, Burial of the polar magnetic field of an accreting neutron star, MNRAS 351, 569. https://doi.org/10.1111/j.1365-2966.2004.07798.x"
+   ],
+   "shown": "B = B₀ / (1 + ΔM / M_b)",
+   "equation": {
+    "name": "How swallowed gas buries a neutron star's field",
+    "formula": "B = B0 / (1 + dM / (Mb * Ms))",
+    "inputs": {
+     "B0": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field before it was fed"
+     },
+     "dM": {
+      "kind": "remnant.accreted_mass",
+      "unit": "kg",
+      "name": "gas swallowed so far"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "Mb": {
+      "kind": "model.burial_mass",
+      "unit": "1",
+      "name": "mass that halves the field, solar masses"
+     }
+    },
+    "outputs": {
+     "B": {
+      "kind": "remnant.surface_field",
+      "unit": "T",
+      "name": "field now"
+     }
+    },
+    "source": {
+     "text": "Shibazaki, N. et al. 1989, Nature 342, 656",
+     "url": "https://doi.org/10.1038/342656a0",
+     "where": "eq. 1"
+    },
+    "explain": {
+     "curious": "Gas piling onto a neutron star's poles spreads sideways and buries its field. A recycled pulsar ends with a field ten thousand times weaker than it was born with.",
+     "science": "An empirical inverse law in the accreted mass stands in for the burial and screening of the field by accreted matter (Payne and Melatos 2004). With a weaker field the disc reaches closer, so the star can spin faster: the field and the spin end together near the millisecond pulsars'. Values from memory, unverified until the paper search is redone."
+    },
+    "examples": [
+     {
+      "B0": 450000000.0,
+      "dM": 0.0,
+      "B": 450000000.0
+     },
+     {
+      "B0": 450000000.0,
+      "dM": 1.988409870698051e+29,
+      "B": 449550.44955044956
+     }
+    ]
+   }
   }
  ]
 }

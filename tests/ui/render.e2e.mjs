@@ -101,7 +101,7 @@ try {
       await gm.waitForTimeout(400);
       if (t === "text") {
         const words = await gm.locator("[data-narration]").innerText();
-        assert.match(words, /^Earth \(sample\), the face centred on 20° N, 0° E: \d+% under water/);
+        assert.match(words, /^Earth \(sample\), the face centred on 30° N, 0° E: \d+% under water/);
         assert.equal(await gm.locator("[data-body] [data-tier] canvas").count(), 0, "words only: no canvas");
       } else {
         assert.equal(await gm.locator(`[data-body] [data-tier] canvas[data-surface="${got === "gpu-basic" ? "gpu" : "canvas"}"]`).count(), 1);
@@ -147,7 +147,11 @@ try {
         const at = (x, y) => [...g.getImageData(Math.round(x * b.width), Math.round(y * b.height), 1, 1).data];
         return { w: b.width, centre: at(0.5, 0.5), corner: at(0.02, 0.02) };
       });
-      assert.equal(px.w, 1024, "photographs are 1024 px across");
+      // KR1: the side follows the device's measured speed (1024 px where it can afford it, never under 512), and the
+      // caption says the side it was drawn at.
+      const side = Number(/averaged at (\d+) px|drawn at twice/.exec(note)?.[1] ?? 1024);
+      assert.equal(px.w, side, `the photograph is as wide as its caption says: ${px.w} px against ${side}`);
+      assert.ok(px.w >= 512 && px.w <= 1024, `photographs are 512 to 1024 px across: ${px.w}`);
       assert.ok(px.centre[3] > 250 && px.centre[0] + px.centre[1] + px.centre[2] > 30, `the world is in the picture: ${px.centre}`);
       assert.ok(px.corner[3] < 10, `space around it is clear: ${px.corner}`);
       if (screens) {

@@ -95,6 +95,14 @@ pub struct EventParams {
     /// unverified until the paper search). One angle for every burst: fudge register.
     #[serde(default = "default_jet_half_angle")]
     pub grb_jet_half_angle_deg: f64,
+    /// TF3: the Sun's metal mass fraction, which turns another galaxy's gas metals
+    /// into the [Fe/H]-like ratio the burst cut reads (Asplund et al. 2009, 0.0134).
+    #[serde(default = "default_galaxy_z_sun")]
+    pub galaxy_z_sun: f64,
+}
+
+fn default_galaxy_z_sun() -> f64 {
+    0.0134
 }
 
 fn default_jet_half_angle() -> f64 {
@@ -162,6 +170,7 @@ impl Default for EventParams {
             arm_step_myr: 1.0,
             arm_cos: 0.5,
             grb_jet_half_angle_deg: default_jet_half_angle(),
+            galaxy_z_sun: default_galaxy_z_sun(),
         }
     }
 }

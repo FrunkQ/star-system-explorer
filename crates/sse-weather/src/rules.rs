@@ -187,13 +187,7 @@ impl RuleBlock {
         if Self::is_giant(p) {
             let gp = giants::prepare(&self.giants, c, date);
             let mut cell = giants::giant_cell(&self.giants, c, &gp, lat, lon);
-            giants::set_heights(
-                &self.giants,
-                &self.settings.climate,
-                c,
-                &gp.layout,
-                &mut cell,
-            );
+            giants::set_heights(&self.giants, c, &gp.layout, &mut cell);
             return cell;
         }
         let mut cell = self.zonal_cell(c, p, lat, lon);
@@ -244,7 +238,7 @@ impl RuleBlock {
             let mut tile = giants::giant_tile(&self.giants, c, date, key, n);
             let l = giants::layout(&self.giants, c);
             for cell in &mut tile.cells {
-                giants::set_heights(&self.giants, &self.settings.climate, c, &l, cell);
+                giants::set_heights(&self.giants, c, &l, cell);
             }
             return tile;
         }
@@ -283,6 +277,18 @@ impl RuleBlock {
         }
         let l = giants::layout(&self.giants, c);
         crate::stirred::carry_table(&self.giants, &self.settings.climate, c, &l, date.day)
+    }
+
+    /// How a giant's old cloud is mixed and how far back its picture follows its cloud (JB3, `want: "mixing"`):
+    /// the spreading rate by latitude, the stir horizon, the read ages and their shares; `None` for a world that is
+    /// not a giant, or whose deck has no renewal time.
+    pub fn mixing(&self, c: &Conditions, date: Date) -> Option<crate::mixing::MixingProfile> {
+        let p = self.prepare(c, date);
+        if !Self::is_giant(&p) {
+            return None;
+        }
+        let l = giants::layout(&self.giants, c);
+        crate::mixing::mixing_profile(&self.giants, &self.settings.climate, c, &l)
     }
 
     /// A giant's cloud over a patch, carried back along its winds (WS4, `want: "stirred"`): where each cell's two
@@ -342,7 +348,7 @@ impl RuleBlock {
                 .map(|d| {
                     let (lat, lon) = lat_lon(d);
                     let mut cell = giants::giant_cell(&self.giants, c, &gp, lat, lon);
-                    giants::set_heights(&self.giants, &self.settings.climate, c, &l, &mut cell);
+                    giants::set_heights(&self.giants, c, &l, &mut cell);
                     cell
                 })
                 .collect()
@@ -564,6 +570,7 @@ pub fn haze_from(list: &[crate::settings::Photochemical], c: &Conditions) -> Vec
             optical_depth: p.optical_depth,
             colour: p.colour,
             particle_radius_um: p.particle_radius_um,
+            at_nm: 0.0,
         })
         .collect()
 }

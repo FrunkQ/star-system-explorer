@@ -1,0 +1,76 @@
+{
+  "schema": "sse.guide/1",
+  "id": "build-a-world",
+  "title": "Build a world",
+  "summary": "Move a world and change what it is, then undo it",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "desk",
+      "caption": "Changes are made on the Edit desk. Explore only looks; Edit changes the campaign.",
+      "target": {
+        "within": "[aria-label=\"Desk\"]",
+        "name": "Edit"
+      },
+      "turn": "Your turn: switch to Edit.",
+      "done": {
+        "desk": "build"
+      }
+    },
+    {
+      "id": "pick",
+      "caption": "Pick a world on the chart. Mars will do.",
+      "target": {
+        "css": "[data-address$=\"sys:sol/body:3\"]"
+      },
+      "turn": "Your turn: press Mars.",
+      "done": {
+        "selected": true
+      }
+    },
+    {
+      "id": "handle",
+      "caption": "The card's handles are the few things that make a world. How far out is the first.",
+      "target": {
+        "css": "[data-handle=\"orbit\"]"
+      },
+      "turn": "Your turn: press How far out.",
+      "done": {
+        "shows": "[data-strip]"
+      }
+    },
+    {
+      "id": "drag",
+      "caption": "Drag along the line to move Mars in or out. The figures that follow from it are worked out again.",
+      "target": {
+        "css": "[data-strip] .track"
+      },
+      "gesture": "drag",
+      "drag": [
+        -90,
+        0
+      ],
+      "turn": "Your turn: drag along the line, then let go.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "undo",
+      "caption": "Nothing is lost: Undo puts it back, one change at a time.",
+      "target": {
+        "name": "Undo"
+      },
+      "turn": "Your turn: press Undo.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "Every handle works the same way: how heavy, what it is made of, the seas, the air, the day and tilt."
+}

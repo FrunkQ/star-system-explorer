@@ -5,7 +5,7 @@
 // stopped the picture is still. Rates come from the physics (an orbit's period, a spin, a cell's life), never from here.
 //
 // The time is counted in seconds since the campaign's epoch (its start), not as years: years near the age of a star
-// only resolve about 30 s in a 64-bit float, which would make real-time motion stutter. The ruler and the Run desk's
+// only resolve about 30 s in a 64-bit float, which would make real-time motion stutter. The ruler and the Play desk's
 // clock set the rate; between their updates (ten a second) the picture runs on smoothly from the last anchor.
 import { YEAR_S } from "./intent.ts";
 import { constant } from "./sheet.ts";

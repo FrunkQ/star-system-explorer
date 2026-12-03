@@ -17,21 +17,23 @@
 </script>
 
 <script lang="ts">
-  import { addBookmark, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
+  import { addBookmark, isStamp, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { BODY_CONTROLS, GLOBE_LAT } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
-  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
+  import { loadAurora, type AuroraPlan, applyEdits, editableSettings, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import Cutaway from "../../cutaway/src/Cutaway.svelte";
   import StarDisc from "./StarDisc.svelte";
+  import SpaceBehind from "./SpaceBehind.svelte";
   import ClimateWhy from "./ClimateWhy.svelte";
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
-  import { decksKept, isDecks, loadDecks, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { seasonal, yearOf } from "./ground-season.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -39,7 +41,7 @@
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
   const size = $derived(Math.round(Math.min(640, Math.max(160, Number(params.size_px ?? 320)))));
 
-  // Pencil and ink (SV3): on the GM's Build and Run desks a world the table does not know is drawn in pencil, its globe
+  // Pencil and ink (SV3): on the GM's Edit and Play desks a world the table does not know is drawn in pencil, its globe
   // inside a dotted ring (heard of: a thin solid one), as on the charts. Players never see pencil.
   let pen = $state<Pen>("ink");
   $effect(() => {
@@ -57,24 +59,46 @@
   let loading = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
+  // Which world `got` is (so a new season of the same world keeps the old picture until the new one is built), and the
+  // surface it was last given: `got` is only set again when the picture really changed, so asking again on a revision
+  // (a moved clock, a "Go there") never rebuilds the globe or loses its camera.
+  let gotFor = "";
+  let shown: Surface | null = null;
+  const show = (v: Surface | null) => {
+    if (v === shown) return;
+    shown = v;
+    got = v;
+  };
   $effect(() => {
     const sub = subject;
     const sys = scene.system;
+    // The campaign's clock moving tells the kernel, then bumps the revision: the ground is asked again, and is read
+    // again only if the season it draws has changed (PQ15b, ground-season.ts).
+    void ws.revision;
     const g = ++gen;
-    got = null;
     failed = null;
+    const at = sub ? `${sys}|${sub.address}` : "";
+    if (at !== gotFor) show(null);
+    gotFor = at;
     if (!sub || sub.kind === "star") return;
     const hit = surfaceKept(ctx, sys, sub.address);
-    if (hit) {
-      got = hit;
-      return;
-    }
-    loading = true;
-    void loadSurface(ctx, sys, sub.address).then((v) => {
+    if (hit) show(hit);
+    // A world whose air is read and whose ground has nothing seasonal on it is final; any other is asked again.
+    if (hit && airRead(ctx, sys, sub.address) && !seasonal(hit.tiles)) return;
+    const year = yearOf(untrack(() => scene.subjects), sub.address);
+    // The globe draws from the world's own ground as soon as it is read; its air is laid on after (surface.ts).
+    loading = !shown;
+    if (!hit)
+      void loadGround(ctx, sys, sub.address, year).then((v) => {
+        if (g !== gen || typeof v === "string" || got) return;
+        loading = false;
+        show(v);
+      });
+    void loadSurface(ctx, sys, sub.address, year).then((v) => {
       if (g !== gen) return;
       loading = false;
       if (typeof v === "string") failed = v;
-      else got = v;
+      else show(v);
     });
   });
 
@@ -260,7 +284,8 @@
     library: LIBRARY,
     recipe: draft?.ok ? draft.doc.id : (ovRecipe ?? styleRecipe),
     tier: (ovTier ?? String(params.tier ?? "auto")) as GlobeRunOptions["tier"],
-    knobs: { relief: Number(params.relief ?? 0.5), detail: Number(params.detail ?? 0.5) },
+    // One relief rule (WP4): True draws true slopes unless the person turns relief up; the survey styles keep their raised default.
+    knobs: { relief: Number(params.relief ?? ((ovRecipe ?? styleRecipe) === "true-colour" ? TRUE_RELIEF : 0.5)), detail: Number(params.detail ?? 0.5) },
     budget_ms: Number(params.budget_ms ?? 33.3),
     governor: params.governor !== false,
     spin: ovSpin ?? params.spin === true,
@@ -444,6 +469,16 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
+    // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
+    // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
+    // first frame echoed the runtime's own start camera back over the aimed one. The view goes first, then the globe.
+    // The globe handover also runs only when the picture changes (PQ15b), so it may never run again for this runtime.
+    untrack(() => {
+      sentLons = [...sentLons.slice(-15), lon];
+      r.setView(lon, lat);
+      if (has) r.setGlobe(globe);
+    });
     untrack(() => attachLapse());
     if (wxData) r.setWeather(wxData);
     if (decks) r.setFace(faceOf(decks));
@@ -472,16 +507,17 @@
   // R3: take a photograph (the still tier, off screen), keep it on this device, save it as a PNG.
   let shooting = $state<string | null>(null);
   let shotNote = $state<string | null>(null);
-  // PC3: "Keep as postcard" beside the photograph just taken: a bookmark here with its camera and the date fixed, kept
+  // PC3, and since 30 Nov part of Take a postcard: a bookmark here with its camera and the date fixed, kept
   // with the campaign's bookmarks (one store); its stamp is kept on this device.
   let lastShot = $state<{ canvas: HTMLCanvasElement; address: string } | null>(null);
   let keptAsPostcard = $state<string | null>(null);
   function keepAsPostcard() {
     const shot = lastShot;
     if (!shot || !ws.markHere || !ws.camera) return;
-    const b = fixDate(ws.markHere(), ws.now_yr);
-    ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
     const s = stampOf(shot.canvas, STAMP_SIDE);
+    // The stamp rides on the card, so it is saved with the campaign (FC1b); the device copy is a quick cache.
+    const b = { ...fixDate(ws.markHere(), ws.now_yr), ...(s && isStamp(s) ? { stamp: s } : {}) };
+    ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
     if (s) keepStamp(b.scope, b.id, s);
     keptAsPostcard = `Kept as the postcard "${b.name}". Postcards are on the rail under Look.`;
   }
@@ -502,12 +538,27 @@
   const stamp = (d: Date) => d.toISOString().slice(0, 16).replace("T", " ");
   async function takePhoto() {
     const s = subject;
-    if (!s || !has || shooting) return;
-    shooting = "Starting…";
+    if (!s || shooting) return;
     shotNote = null;
+    // Pressed before the world's ground has arrived (a first visit on a slow device): wait for it rather than drop
+    // the press, which left the button looking ready and nothing happening.
+    if (!has) {
+      shooting = "Waiting for the ground…";
+      const until = performance.now() + 60_000;
+      while (!has && subject === s && performance.now() < until) await new Promise((r) => setTimeout(r, 100));
+      if (!has || subject !== s) {
+        shooting = null;
+        shotNote = subject === s ? "No postcard: the world's ground did not arrive in a minute. Try again in a moment." : null;
+        return;
+      }
+    }
+    shooting = "Starting…";
+    // The live globe holds still while the photograph is drawn off screen, so the two do not share a slow device's time.
+    const live = run;
+    live?.hold(true);
     try {
       const o = runOpts;
-      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, label: s.label, lon, lat, size: 1024, frames: 16, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
+      const shot = await photograph({ registry: o.registry, library: o.library, recipe: o.recipe, knobs: o.knobs, globe, air: o.air, aurora: o.aurora, label: s.label, lon, lat, size: stillSide(), frames: 16, prepared: (g, c, x) => run?.preparedFor(g, c, x) ?? null, onProgress: (d, n) => (shooting = `Refining ${d} of ${n}…`) });
       const png = await new Promise<Blob>((res, rej) => shot.canvas.toBlob((b) => (b ? res(b) : rej(new Error("the browser would not encode the picture"))), "image/png"));
       const now = new Date();
       const caption = `${s.label}, centred on ${lat.toFixed(0)}° ${lon.toFixed(0)}°. ${shot.note} Made in ${(shot.ms / 1000).toFixed(1)} s.`;
@@ -517,9 +568,14 @@
       lastShot = { canvas: shot.canvas, address: s.address };
       keptAsPostcard = null;
       shotNote = `${caption} ${where === "device" ? "Kept on this device." : "This browser will not keep it after the page closes: save it."}`;
+      // A postcard is the one carrier of a picture and where, when and how it was taken (Alex, 30 Nov 2026: "A
+      // postcard is just a sent photo"): one press takes it and keeps it as a postcard.
+      keepAsPostcard();
+      if (!keptAsPostcard) shotNote += " It could not be made a postcard here: no place and camera to fix it to.";
     } catch (e) {
-      shotNote = `No photograph: ${e instanceof Error ? e.message : String(e)}`;
+      shotNote = `No postcard: ${e instanceof Error ? e.message : String(e)}`;
     } finally {
+      live?.hold(false);
       shooting = null;
     }
   }
@@ -579,7 +635,11 @@
     <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} />
   {:else}
     <div class="top">
-      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
+      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
+        {#if has && shownView.style === "true"}
+          <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec). -->
+          <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} axes={subject.orbit?.axes ?? null} />
+        {/if}
         {#if loading}
           <p class="note">Building the surface of {subject.label}… (about a second)</p>
         {:else if has}
@@ -697,13 +757,11 @@
               </div>
             {/if}
           </dd>
-          <dt>Photograph</dt>
+          <dt>Postcard</dt>
           <dd data-photo>
-            <button class="badge" data-take-photo disabled={!!shooting} onclick={takePhoto}>{shooting ?? "Take photograph"}</button>
+            <button class="badge" data-take-photo disabled={!!shooting} onclick={takePhoto}>{shooting ?? "Take a postcard"}</button>
             {#if shotNote}<p class="shot-note" data-photo-note>{shotNote}</p>{/if}
-            {#if lastShot && lastShot.address === subject?.address && ws.markHere && ws.camera}
-              {#if keptAsPostcard}<p class="shot-note" data-kept-postcard>{keptAsPostcard}</p>{:else}<button class="badge" data-keep-postcard onclick={keepAsPostcard}>Keep as postcard</button>{/if}
-            {/if}
+            {#if keptAsPostcard && lastShot?.address === subject?.address}<p class="shot-note" data-kept-postcard>{keptAsPostcard}</p>{/if}
             {#if photos.length}
               <ul class="photos" data-photos>
                 {#each photos.slice(0, 6) as p (p.item.id)}
@@ -790,6 +848,15 @@
     align-items: center;
     justify-content: center;
     border-radius: 50%;
+  }
+  /* In True the globe sits in a square of black space (SpaceBehind), drawn above it. */
+  .globe.in-space {
+    position: relative;
+    border-radius: 0;
+  }
+  .globe.in-space .surface {
+    position: relative;
+    z-index: 1;
   }
   /* Pencil (SV3): the shared look, a dotted ring for not known, a thin solid one for heard of. */
   .globe.pencil {

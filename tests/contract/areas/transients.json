@@ -5,5 +5,9 @@
  {"op": "read_galaxy_events", "from_myr": 13690.0, "to_myr": 13700.0, "kinds": ["gamma_ray_burst"]},
  {"op": "read_galaxy_events", "from_myr": 13000.0, "to_myr": 13100.0},
  {"op": "read_galaxy_events", "from_myr": 13700.0, "to_myr": 13700.5, "centre_pc": [8200.0, 0.0, 0.0], "radius_pc": 500.0},
- {"op": "read_galaxy_events", "from_myr": 5.0, "to_myr": 4.0}
+ {"op": "read_galaxy_events", "from_myr": 5.0, "to_myr": 4.0},
+ {"op": "read_cell_events", "from_myr": 13790.0, "to_myr": 13790.0002, "min_mass_msun": 1.0e11, "galaxies": 20},
+ {"op": "read_cell_events", "from_myr": 13698.0, "to_myr": 13700.0, "min_mass_msun": 1.0e11, "galaxies": 20, "kinds": ["gamma_ray_burst"]},
+ {"op": "read_cell_events", "from_myr": 13000.0, "to_myr": 13700.0, "min_mass_msun": 1.0e11, "galaxies": 20},
+ {"op": "read_cell_events", "from_myr": 1.0, "to_myr": 2.0, "kinds": ["nova"]}
 ]

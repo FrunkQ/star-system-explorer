@@ -5,28 +5,29 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
+  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
+  import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
   import { clearStored, download, fullSave, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
-  import { clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
+  import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, checkPackDoc, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
-  import LightControl from "./LightControl.svelte";
+  import LightLegend from "./LightLegend.svelte";
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
-  import { walkById } from "./guide/walks.ts";
-  import { WALKED_PREF, withWalked, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
+  import { WALKS, walkById } from "./guide/walks.ts";
+  import { WALKED_PREF, withWalked, walkedList, guideShown, type GuideDoc, type GuideSeen } from "../../ui-contract/src/index.ts";
   import HelpDoor, { markNewsSeen, unseenNews, type HelpPage } from "./HelpDoor.svelte";
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
@@ -34,8 +35,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import lightDoc from "./documents/light.recipes.json";
-  import { SYMBOLS, checkLightRecipe, describeLight, lightForBand, litFromSystem, paint, readLight, recipeBand, baseBand, type ViewBand, type BandRecipe, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -107,6 +107,7 @@
   import { EXOTIC_SCREENS } from "./screens.exotic.ts";
   import { FORMATION_SCREENS } from "./screens.formation.ts";
   import { SMALL_SCREENS } from "./screens.small.ts";
+  import { SYSTEM_EDIT_SCREENS } from "./screens.system-edit.ts";
   import { BUILDER_SCREENS } from "./screens.builder.ts";
   import { RUN_SCREENS } from "./run/screens.run.ts";
   import { ATLAS_SCREENS } from "./atlas/screens.atlas.ts";
@@ -120,6 +121,9 @@
   import { loadPref, savePref } from "./prefs.ts";
   import { createSymbols } from "./symbols.svelte.ts";
   import PerfReadout from "./PerfReadout.svelte";
+  import { noteWorldChosen, pictureWorlds, warmCount, warmWorlds } from "../../views/body/src/warm-worlds.ts";
+  import { keepSurfaces } from "../../views/body/src/surface.ts";
+  import { mayReadAhead, noteInput } from "../../views/body/src/finer-tiles.ts";
   import { perf } from "../../ui-contract/src/index.ts";
   import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
 
@@ -131,11 +135,16 @@
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
   // diagram; a view turned by hand becomes Free.
   // Nothing chosen yet: the first view (True during the alpha, firstView in view-controls.ts).
-  ws.view = readViewChoice(loadPref("view"), firstView());
+  // The lens (LN1, Alex 30 Nov 2026: one per device) follows the viewer across levels and desks until it is changed,
+  // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
+  // recipe and a band before LN1 starts on the lens they meant.
+  const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
+  ws.view = withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens());
   function setView(c: ViewChoice) {
     ws.view = c;
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", deskLevelOf(railScale))) savePref(k, JSON.stringify(c));
+    savePref("lens", JSON.stringify(deviceLens(c)));
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -147,7 +156,7 @@
   let scene = $state<SystemScene>(base);
 
   // Each screen document is checked before anything mounts; the GM switches between them.
-  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, route: routeDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
+  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, route: routeDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
   const checks = Object.fromEntries(Object.entries(SCREENS).map(([k, d]) => [k, checkScreen(d, REGISTRY)]));
   const badScreens = Object.values(checks).flatMap((c) => (c.ok ? [] : c.errors));
   const screen = $derived.by((): CheckedScreen | null => {
@@ -240,6 +249,16 @@
     if (first && !scalesOf(SCREENS[ws.screen] ?? {}).includes(scale)) ws.screen = first;
   }
 
+  /** FC1: each ask to frame something is new, so the same step pressed twice is two asks. */
+  let frameAsks = 0;
+  /** FC1: a body pressed on the place line's trail or picked from a level or Find: at a system, select it and frame it
+   * in the view in front (design 4.8: "the picker frames what you pick, in the view you are in"); elsewhere, go to it. */
+  function pickBody(v: string) {
+    if (railScale !== "system") return goTo(v);
+    if (v === "@system") ws.select(null);
+    else ws.select(v);
+    ws.frameAsk = { id: v, ...(v === "@system" ? { step: "system" as const } : {}), n: ++frameAsks };
+  }
   function goTo(v: string) {
     if (v === "@system") return toSystem();
     if (v) toWorld(v);
@@ -553,6 +572,27 @@
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
+  // The "this needs" sheet (SP4): what the pack needs that the stack lacks, Explorers' plan for it, and, once fetched
+  // and checked, the packs that go below it.
+  let needSheet = $state<{ plan: NeedsPlan | null; why: string | null; suggests: string[]; busy: boolean; docs: PackDoc[] | null } | null>(null);
+  function stackDocs(): PackDoc[] {
+    const info = session!.stack();
+    return [...info.base, ...(info.campaign ? [info.campaign] : []), ...(info.added as PackDoc[])] as PackDoc[];
+  }
+  async function fetchNeeds() {
+    const o = given;
+    if (!needSheet?.plan || !session || o?.sniffed.kind !== "pack") return;
+    needSheet.busy = true;
+    const r = await fetchPlanned($state.snapshot(needSheet.plan) as NeedsPlan, stackDocs(), timedFetch);
+    if (!r.ok) {
+      needSheet = { ...needSheet, busy: false, why: r.why };
+      return;
+    }
+    const docs = r.packs.map((x) => x.doc);
+    needSheet = { ...needSheet, busy: false, docs, why: null };
+    packCheck = null;
+    packCheck = await previewStack(session, scene, [...(session.stack().added as PackDoc[]), ...docs, o.sniffed.doc as PackDoc], { report: (o.sniffed.doc as PackDoc).id });
+  }
   async function offerFile(name: string, bytes: Uint8Array, from?: ExplorersListing) {
     const text = new TextDecoder().decode(bytes);
     const sniffed = sniffFile(name, text, bytes);
@@ -560,6 +600,7 @@
     offered = null;
     packCheck = null;
     packNote = null;
+    needSheet = null;
     if (sniffed.kind === "v4-campaign") {
       const problems = checkCampaignSave(sniffed.doc, ROOT);
       offered = { save: problems.length ? null : (sniffed.doc as CampaignSave), problems, name };
@@ -567,6 +608,14 @@
     if (sniffed.kind === "pack" && session) {
       const info = session.stack();
       const bad = checkPackDoc(sniffed.doc, [...info.base, ...(info.campaign ? [info.campaign] : [])].map((p) => p.id));
+      if (!bad) {
+        const unmet = unmetNeeds(sniffed.doc as PackDoc, stackDocs());
+        if (unmet.needs.length) {
+          needSheet = { plan: null, why: null, suggests: unmet.suggests.map((n) => n.id), busy: true, docs: null };
+          const r = await askPlan(unmet.needs, timedFetch);
+          needSheet = { ...needSheet, busy: false, ...(r.ok ? { plan: r.plan } : { why: r.why }) };
+        }
+      }
       packCheck = bad ? { ok: false, problems: [bad], changes: [] } : await previewStack(session, scene, [...(info.added as PackDoc[]), sniffed.doc as PackDoc], { report: (sniffed.doc as PackDoc).id });
     }
   }
@@ -602,7 +651,7 @@
       return openMake("import");
     }
     if (k === "pack" && session && packCheck?.ok) {
-      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), o.sniffed.doc as PackDoc]) as PackDoc[]);
+      const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), ...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
       packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
     }
   }
@@ -735,7 +784,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView());
+      const v = withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens());
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
@@ -780,7 +829,7 @@
     const st = s?.stack();
     return allLenses(mine, st ? [...st.base, ...st.added] : [], st ? observeOf(st.base)?.setup : undefined, share?.state.plan);
   });
-  // On Run, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
+  // On Play, See as offers three kinds only (design 3.1): an override kept from before that is not one of them gives way.
   const lensChoices = $derived(partShows("see-as", desk, "every-lens") ? lenses : tableLenses(lenses));
   const lens = $derived(lensChoices.find((l) => l.id === lensId) ?? lensChoices.find((l) => l.id === deskLensDefault(desk)) ?? lenses.find((l) => l.id === defaultLens(session?.device()?.tier))!);
   $effect(() => {
@@ -814,7 +863,7 @@
     void ws.revision;
     const l = lens;
     const s = session;
-    // Pencil and ink (track SV): on the Build and Run desks the GM's chart always knows what the table knows, so an
+    // Pencil and ink (track SV): on the Edit and Play desks the GM's chart always knows what the table knows, so an
     // unknown body is drawn in pencil whatever the lens; a player lens looks through its own audience.
     const aud = lensAudience(l) ?? (desk === "build" || desk === "run" ? EVERYONE : null);
     const g = ++lensGen;
@@ -843,21 +892,14 @@
     return out;
   });
   // N1: the sound bed for the frame in view (off until the GM turns it on; never touches the session).
-  // Light (O1): which band recipe paints the marks. Presentation only, on this device.
-  const LIGHT_RECIPES = (lightDoc.recipes as unknown as BandRecipe[]).filter((r) => !checkLightRecipe(r).length);
-  let lightId = $state(readLight(loadPref("light.gm"), LIGHT_RECIPES.map((r) => r.id)));
-  // Band (one set of controls, Alex 23 Nov): chosen in the view controls; the Light panel paints within it. A choice
-  // kept before the Band switch takes its band from the light it kept.
-  if (ws.view && !ws.view.band) ws.view = { ...ws.view, band: recipeBand(LIGHT_RECIPES.find((r) => r.id === lightId)) };
-  const band = $derived<ViewBand>(baseBand(ws.view));
-  const lastLight: Partial<Record<ViewBand, string>> = {};
-  $effect(() => {
-    const b = band;
-    const now = untrack(() => lightId);
-    const from = recipeBand(LIGHT_RECIPES.find((r) => r.id === now));
-    if (from === b) return;
-    lastLight[from] = now;
-    lightId = lightForBand(LIGHT_RECIPES, b, now, lastLight);
+  // The lens (LN1) paints the marks: the one chosen, whatever this style shows (a mark is a chart's, and a composite or
+  // a field paints none). Presentation only, on this device.
+  // The lens paints only in True (Alex, 1 Dec 2026): a chart, 3D or Wireframe keeps its own marks.
+  // In True the chart's own colours are not a picture: nothing chosen yet shows as the eye, as the view controls say.
+  const markLens = $derived.by(() => {
+    if (ws.view?.style !== "true") return viewLensById(SYMBOLS_LENS)!;
+    const l = chosenLens(ws.view);
+    return l.mode === "symbols" ? viewLensById(EYE_LENS)! : l;
   });
   // U4 part 2: with a look-ahead open, the views show the snapshot the scrubber is on.
   let ahead = $state<LookedAhead | null>(null);
@@ -939,6 +981,37 @@
     const held = sc.system === SOL ? (folder ? { key: folder, read: folderRead(folder) } : (() => { const h = heldRoll(s.stack().base); return h ? { key: `stack:${s.stack().hash}`, read: h.read } : null; })()) : null;
     untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held));
   });
+  // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
+  // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn
+  // one at a time, most chosen first, in any view, so a world chosen later shows its picture at once
+  // (views/body warm-worlds.ts). How many, and how many are kept, follow the device's memory.
+  const warmN = warmCount((typeof navigator !== "undefined" ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory : undefined));
+  keepSurfaces(warmN + 6);
+  // Only a new system (or seat, or the stage held) restarts it: the scene object itself is replaced as bodies move.
+  const warmSystem = $derived(scene.fixture ? null : scene.system);
+  $effect(() => {
+    const s = session;
+    const system = warmSystem;
+    if (!s || system === null || s.seat.authority !== "gm" || ws.held) return;
+    s.keepGround?.(warmN + 2);
+    let stop = false;
+    const input = () => noteInput();
+    for (const e of ["pointerdown", "keydown", "wheel"]) addEventListener(e, input, { passive: true });
+    const subjects = untrack(() => scene.subjects);
+    untrack(() => void warmWorlds({ session: s }, system, subjects, { stopped: () => stop, mayRead: () => mayReadAhead(), pause: (ms) => new Promise((r) => setTimeout(r, ms)), selected: () => ws.selection, count: warmN, building: (a) => (a ? (document.documentElement.dataset.warming = a) : delete document.documentElement.dataset.warming) }));
+    return () => {
+      stop = true;
+      for (const e of ["pointerdown", "keydown", "wheel"]) removeEventListener(e, input);
+    };
+  });
+  // A world chosen counts toward "most used", for the order above.
+  $effect(() => {
+    const sel = ws.selection;
+    const sc = untrack(() => scene);
+    if (!sel || sc.fixture || !pictureWorlds(sc.subjects).some((x) => x.address === sel)) return;
+    const t = setTimeout(() => noteWorldChosen(sc.system, sel), 1000);
+    return () => clearTimeout(t);
+  });
   // A pack's calendar (kernel calendar), read again whenever the pack stack changes.
   $effect(() => {
     const s = session;
@@ -965,8 +1038,9 @@
   const lit = $derived(describeLight(litFromSystem(shown)));
   const lightNames = $derived(new Map(shown.subjects.map((x) => [x.address, x.label])));
   const lightColours = $derived.by(() => {
-    const r = LIGHT_RECIPES.find((x) => x.id === lightId);
-    return r ? paint(r, lit.lights) : null;
+    const r = lensRecipe(markLens);
+    // A composite of whole view bands is a picture's, not a mark's: the marks keep the chart's own colours under it.
+    return r && !markLens.layers.some((l) => "view" in l.source) ? paint(r, lit.lights) : null;
   });
   // Stars that show what they do (V3 gap 19): each star's power and activity, read once per system, for its mark.
   let starFacts = $state<Map<string, StarFacts>>(new Map());
@@ -1012,15 +1086,15 @@
     if (share?.state.link) share.setClock(campaignYr);
   });
   // The picture's clock (CLK1) follows the time in view however it was moved (a step, a bookmark, a save opened, a
-  // campaign shifted to another system's present); play and the Run desk's clock set its rate.
+  // campaign shifted to another system's present); play and the Play desk's clock set its rate.
   $effect(() => ws.followClock?.());
   // Physics changes over thousands of years, not hours: scenes re-derive when the viewed time moves by a kyr or more,
   // so stepping and playing through days does not call the kernel's derivations at every frame.
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
-  // The Run desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
+  // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
   const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
-  /** The Run desk's clock moved the campaign to this second (whole seconds, TP3b). */
+  /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
   }
@@ -1291,6 +1365,11 @@
         if (railScale === p.scale) openings++;
       }
       toScale(p.scale);
+      // The whole galaxy from its Local galaxy: back on the galaxy's first instrument.
+      if (p.scale === "galaxy" && !p.screen && ws.screen === LOCAL_GALAXY_SCREEN) {
+        const first = railOf(SCREENS, "galaxy")[0]?.lines[0]?.screen;
+        if (first) ws.screen = first;
+      }
     }
     if (p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale)) ws.screen = p.screen;
     // A landing site in the link (Voyages' "Land here"): the Land screen picks it up once it has read the world.
@@ -1298,11 +1377,13 @@
   }
   /** Up one scale, from above the system (Esc); at a world, up to its system. */
   function upAStep() {
+    // From the Local galaxy, up is the whole galaxy.
+    if (isLocalGalaxy(place)) return goPlace({ scale: "galaxy", system: place!.system, ...(place!.id ? { id: place!.id } : {}) });
     const i = placeRank(railScale as PlaceScale);
     if (i > 0 && railScale !== "system") toScale(PLACE_SCALES[i - 1]!);
   }
   const recentElsewhere = $derived(place ? recent.filter((r) => !samePlace(r, place)) : recent);
-  // Fill the screen (TM9a, three desks design question 11): on the Run desk F leaves the picture alone, full screen when
+  // Fill the screen (TM9a, three desks design question 11): on the Play desk F leaves the picture alone, full screen when
   // the browser allows. The bar comes back while the pointer is at the top edge; F or Esc brings everything back.
   let filled = $state(false);
   let peek = $state(false);
@@ -1477,6 +1558,38 @@
     ws.screen = "system";
     showSystem(SOL);
   }
+  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri and Kepler-16 as measured, entered
+  // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
+  // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", kepler_16: "Kepler-16" } as const;
+  async function openStarter(id: keyof typeof STARTER_TITLES) {
+    const s = session;
+    if (!s) return;
+    const address = `u:${base.universe.id}/sys:${id.replace(/_/g, "-")}`;
+    const title = STARTER_TITLES[id];
+    if (!adoptedSystems.some((x) => x.system === address)) {
+      whatNote = `Entering ${title} from its catalogue…`;
+      entering = true;
+      try {
+        const doc = (await (await fetch(new URL(stackDoc.catalogues.starters, document.baseURI))).json()) as { provides?: { other?: Record<string, unknown> } };
+        const sheet = readSol({ provides: { other: { sol: doc.provides?.other?.[id] } } });
+        if (!sheet) throw new Error(`the ${title} sheet could not be read`);
+        for (const b of solBatches(sheet, address, title).batches) {
+          const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
+          if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
+        }
+      } catch (e) {
+        return void (whatNote = `Could not open ${title}: ${e instanceof Error ? e.message : String(e)}`);
+      } finally {
+        entering = false;
+      }
+      adoptedSystems = [...adoptedSystems, { system: address, title }];
+      whatNote = `${title}, as measured.`;
+    }
+    railScale = "system";
+    ws.screen = "system";
+    showSystem(address);
+  }
   // The spaceflight front door (SH8 part 1, spaceflight history design section 7): an address with ?spaceflight=<a
   // "Sol today" folder> opens the Solar System and lands in Roll call, with no start sheet. A linked place (#...) wins.
   const spaceflightDoor = packFolder() !== null && typeof location !== "undefined" && !parsePlaceHash(location.hash);
@@ -1525,17 +1638,28 @@
   }
   function fromStart(a: StartAction) {
     startOpen = false;
+    // A guided walk (GW3): it opens where it begins, then plays.
+    if ("walk" in a) {
+      const g = walkById(a.walk);
+      if (g) startWalk(g);
+      return;
+    }
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
     chooseDesk(deskFor(desk, (d) => startShows(a, d)));
+    // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
+    // that opens a place's screen enters the Solar System first.
+    const placed = "screen" in a || "world" in a || "desk" in a || "control" in a;
+    const first = placed && !carryOn && built("sol") && viewing?.system !== SOL ? openSol() : Promise.resolve();
     // After the desk's parts are drawn, so a control such as Light is there to press.
-    void tick().then(() => {
+    void first.then(tick).then(() => {
       if ("door" in a) {
         if (a.door === "sol") ((ageSunPending = a.then === "ahead"), void openSol());
+        else if (a.door === "starter" && "starter" in a) void openStarter(a.starter);
         else if (a.door === "grow") openMake("generate");
         else if (a.door === "bring") openCampaign();
         else if (a.door === "carry" && carryOn && carryTo) pendingPlace = carryTo;
       } else if ("desk" in a) chooseDesk(a.desk);
-      else if ("screen" in a) (toSystem(), go(a.screen));
+      else if ("screen" in a) (scalesOf(SCREENS[a.screen] ?? {}).includes("workshop") ? toWorkshop() : toSystem(), go(a.screen));
       else if ("world" in a) (toWorld(someWorld()), (ws.screen = a.world));
       else if ("dialog" in a) {
         if (a.dialog === "ask" && a.orac) askOrac(a.orac);
@@ -1543,21 +1667,30 @@
         else if (a.dialog === "grow") openMake("generate");
         else if (a.dialog === "bring") openCampaign();
         else if (a.dialog === "share" && share) window.open(share.start(here()), "_blank", "noopener");
-      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? ".light .toggle" : ".sound .toggle")?.click();
+      } else if ("control" in a) document.querySelector<HTMLButtonElement>(a.control === "light" ? "[data-view-controls] [data-view-more]" : ".sound .toggle")?.click();
       else if ("link" in a) window.open(a.link, "_blank", "noopener");
     });
   }
   // Guided walks (GW1, top-level design 3.2 and 10): a walk begins where it says (a start sheet action), then plays
   // its steps on the real app. Finishing or leaving it marks it walked on this device.
   let walking = $state<GuideDoc | null>(null);
+  const WALKS_SHOWN: ReadonlySet<string> = new Set(WALKS.filter((w) => guideShown(w, STARTED)).map((w) => w.id));
+  const built = (f: string) => STARTED.has(f);
   const walkSeen = $derived<GuideSeen>({ screen: ws.screen, desk, scale: railScale, selected: ws.selection ?? null, branch: !!ws.branch, time: `${ws.time?.now_s ?? 0}:${ws.time?.view_s ?? 0}` });
   function startWalk(g: GuideDoc) {
     if (!guideShown(g, STARTED)) return;
     walking = null;
     if (g.opens) fromStart(g.opens);
     else startOpen = false;
-    void tick().then(() => (walking = g));
+    // A walk that opens the Solar System begins once it is on the chart, so its first step is not undone by the door.
+    if (g.opens && "door" in g.opens && g.opens.door === "sol") walkWaiting = g;
+    else void tick().then(() => (walking = g));
   }
+  let walkWaiting = $state<GuideDoc | null>(null);
+  $effect(() => {
+    const g = walkWaiting;
+    if (g && viewing?.system === SOL && !entering && railScale === "system") untrack(() => ((walkWaiting = null), (walking = g)));
+  });
   function endWalk() {
     if (walking) savePref(WALKED_PREF, withWalked(loadPref(WALKED_PREF), walking.id));
     walking = null;
@@ -1704,7 +1837,7 @@
   }
 
   // Copy and paste (top-level design 8.2). Copy takes the selected body and everything under it as a clip on the
-  // clipboard; Paste reads one on the Build desk, shows where it would land, and places it as one change (the kernel's
+  // clipboard; Paste reads one on the Edit desk, shows where it would land, and places it as one change (the kernel's
   // batch edit), so one Undo takes the whole paste back. Cut is Copy, then the body is withdrawn, as one change too.
   let clipNote = $state<string | null>(null);
   let clipDialog: HTMLDialogElement | undefined = $state();
@@ -1718,7 +1851,7 @@
     return c ? { text: c.text, words: c.words, left: c.left } : null;
   }
   function copiedNote(c: { words: string; left: string[] }) {
-    clipNote = `Copied ${c.words}. Paste it on the Build desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
+    clipNote = `Copied ${c.words}. Paste it on the Edit desk of any campaign${c.left.length ? `; ${c.left.slice(0, 3).join(", ").toLowerCase()}${c.left.length > 3 ? " and more" : ""} will be worked out again where it lands` : ""}.`;
   }
   async function copyBody() {
     const c = copyText();
@@ -1754,7 +1887,7 @@
     void withdrawBodies(session!, ws, { roots: [a], words: c.words }).then((r) => {
       if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
       ws.select(null);
-      clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+      clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
     });
   }
   function onpaste(e: ClipboardEvent) {
@@ -1780,8 +1913,8 @@
   }
   function pasteText(text: string) {
     const r = readClip(text);
-    if (desk === "explore") return void (clipNote = "Paste works on the Build desk. Press E to switch to Build.");
-    if (desk === "run") return void (clipNote = "On the Run desk only ships and stations from stock can be pasted. Press E to paste on the Build desk.");
+    if (desk === "explore") return void (clipNote = "Paste works on the Edit desk. Press E to switch to Edit.");
+    if (desk === "run") return void (clipNote = "On the Play desk only ships and stations from stock can be pasted. Press E to paste on the Edit desk.");
     if (!r.ok) return void (clipNote = r.why);
     const sel = scene.subjects.find((x) => x.address === ws.selection);
     const primary = primaryOf(scene);
@@ -1902,7 +2035,7 @@
     const r = await withdrawBodies(session, ws, { roots: [a], words: c.words });
     if (r.status !== "applied") return void (clipNote = `Could not cut it: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`);
     ws.select(null);
-    clipNote = `Cut ${c.words}. Paste it anywhere on the Build desk; Undo puts it back.`;
+    clipNote = `Cut ${c.words}. Paste it anywhere on the Edit desk; Undo puts it back.`;
   }
 
   // The menu on any object (V3 gap 38): right-click, or press and hold, on anything carrying `data-address`. Its items
@@ -1956,7 +2089,7 @@
   }
 
   function view(node: HTMLElement, m: { module: ViewModule; params: Record<string, Json> }) {
-    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
+    const h = m.module.mount(node, { session: session!, workspace: ws, params: m.params, mark: (s) => lightMark(symbols.marker().mark(withStarFacts(subjectOf(s), starFacts.get(s.address))), s.address), symbology: symbols, styles: styleHost, solSheet: solSheetForViews, adopted: (sys, note, hash) => adopted([...sys], note, hash), showSystem: (sys) => showSystem(sys), ships: () => shipsFeed.view(), ...(minervaHost ? { describe } : {}) }, shown);
     handles.push(h);
     return {
       destroy: () => {
@@ -2027,6 +2160,10 @@
       },
       b: () => document.querySelector<HTMLElement>("[data-bookmarks] > button")?.click(),
       f: () => canFill && setFilled(!filled),
+      // FC1: "." frames the selection in the view in front and steps its ladder, as pressing it again would (Blender's
+      // "frame selected" key); "/" opens Find on the place line.
+      ".": () => ws.selection && (ws.frameAsk = { id: ws.selection, n: ++frameAsks }),
+      "/": () => document.querySelector<HTMLElement>(".place [data-picker-chip]")?.click(),
       "?": () => openHelp("keys"),
       // Esc clears the selection, then goes up a step.
       Escape: () => (filled ? setFilled(false) : ws.selection ? ws.select(null) : railScale === "world" || railScale === "workshop" ? toSystem() : upAStep()),
@@ -2043,7 +2180,7 @@
 
 {#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
-{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} onopen={fromStart} onfresh={openFresh} />{/if}
+{#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
   {#if filled}
     <!-- The top edge: the pointer there brings the bar back over the picture. -->
@@ -2073,6 +2210,11 @@
       {toScale}
       switchSystem={(sys) => (showSystem(sys), toSystem())}
       stepper={partShows("stepper", desk)}
+      framing={ws.framing ?? null}
+      onframe={(step) => ws.framing && (ws.frameAsk = { id: ws.framing.subject, step, n: ++frameAsks })}
+      {pickBody}
+      postcards={(ws.bookmarks ?? []).map((b) => ({ id: b.id, label: b.name }))}
+      onpostcard={(id) => { const b = ws.bookmarks?.find((x) => x.id === id); if (b) goBookmark(b); }}
     />
     <!-- The system's subtitle belongs to the system; above it the line itself says where. -->
     {#if railScale === "system" || railScale === "world" || railScale === "workshop"}<div class="kicker" class:gone={kickerW < 140} bind:clientWidth={kickerW} title="{scene.subtitle} · {formatYears(ws.now_yr)}">{scene.subtitle} · {formatYears(ws.now_yr)}</div>{/if}
@@ -2140,7 +2282,7 @@
     <main class="problem" aria-busy="true"><p>Opening the chart…</p></main>
   {:else}
     <!-- How (2.2): every way of looking at the place in view, in words, built from the screens' own rail entries. On the
-         Run desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
+         Play desk the same rail is folded into one button at the head of the view controls (three desks design 3.1). -->
     {#snippet railNav(inMenu: boolean)}
       <Rail
         {railScale}
@@ -2194,10 +2336,10 @@
       {#if partShows("ruler", desk)}
         {#key ws.screen}<div class="ruler-view">{#if mountFor("ruler")}<div class="fill" use:view={mountFor("ruler")!}></div>{/if}</div>{/key}
       {:else}
-        <!-- The Run desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
+        <!-- The Play desk's clock in the ruler's place (three desks design 7.3): the campaign's now in human time. Above the system nothing moves in human time, so it shows the date only. -->
         <div class="ruler-view"><CampaignClock campaignNow={ws.time!.now_s} calendar={clockCalendar} moving={railScale === "system" || railScale === "world"} onstep={stepCampaign} onrate={(r) => ws.setRate?.(r)} /></div>
       {/if}
-      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Run only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
+      <!-- What if and Look ahead live on the ruler (2.7): both are about time. Light and Sound sit with them, as modifiers of any instrument. On Play only Sound stays, beside the clock; a what-if left open elsewhere still shows, so it can be kept or thrown away. -->
       <div class="ruler-side" aria-label="Time tools" role="group">
         {#if partShows("ruler", desk) || ws.branch}<span class="whatif" data-branch={ws.branch?.id}>
           {#if ws.branch}
@@ -2216,7 +2358,7 @@
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
-          {#if partShows("light", desk)}<LightControl recipes={LIGHT_RECIPES} lights={lit.lights} missing={lit.missing} names={lightNames} {band} bind:value={lightId} key="light.gm" />{/if}
+          {#if partShows("light", desk) && lightColours}<LightLegend lens={markLens} lights={lit.lights} missing={lit.missing} names={lightNames} />{/if}
           <SoundControl scene={soundScene} deviceTier={status.tier} seed={base.universe.seed} key="sound.gm" />
         </span>
       </div>
@@ -2225,6 +2367,7 @@
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
     {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
     {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" onclick={() => downloadText(setAsideText() ?? "", "sse4-set-aside-campaign.json")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
+    {#if session && ws.party?.flight}<FlightFollower {session} {ws} subjects={scene.subjects} />{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
@@ -2346,11 +2489,27 @@
       {:else if given.sniffed.kind === "v3-save"}
         <p class="row"><button type="button" data-bring-v3 onclick={openOpened}>Bring it in</button></p>
       {:else if given.sniffed.kind === "pack"}
+        {#if needSheet}
+          <div class="needs" data-needs>
+            {#if needSheet.busy && !needSheet.plan}<p class="hint">It needs other packs. Asking Explorers where they are…</p>
+            {:else if needSheet.plan}
+              <p data-needs-words><b>{sheetWords((given.sniffed.doc as PackDoc).id, needSheet.plan, session ? stackDocs() : [], bytesWords)}</b>{needSheet.docs ? ". Fetched, and every file matches its listing." : "."}</p>
+              {#if needSheet.plan.packs.length}<ul class="hint">
+                {#each needSheet.plan.packs as p (p.id)}<li data-needs-pack={p.id}>{p.id} {p.version}{p.maker ? `, by ${p.maker.name}` : ""}, {p.licence ?? "no licence given"}, {p.price === "free" ? "free" : p.price}, {bytesWords(p.byteSize)}{p.listed ? "" : ", withdrawn from Explorers by its maker"}</li>{/each}
+              </ul>{/if}
+              {#each needSheet.plan.missing as m (m.id + m.range)}<p role="alert" data-needs-missing={m.id}>{m.id} {m.range}, needed by {m.neededBy}: {m.why}</p>{/each}
+              {#if needSheet.plan.cut}<p class="hint">The plan stopped at Explorers' limit of 32 packs or 8 levels, so it may not be complete.</p>{/if}
+              {#if !needSheet.docs && needSheet.plan.packs.length}<p class="row"><button type="button" data-needs-fetch disabled={needSheet.busy} onclick={fetchNeeds}>{needSheet.busy ? "Fetching…" : "Fetch them and check"}</button></p>{/if}
+            {/if}
+            {#if needSheet.why}<p role="alert" data-needs-problem>{needSheet.why}</p>{/if}
+            {#if needSheet.suggests.length}<p class="hint">It also suggests {needSheet.suggests.join(", ")}; those are not fetched.</p>{/if}
+          </div>
+        {/if}
         {#if !packCheck}<p class="hint">Checking it with the kernel…</p>
         {:else if packCheck.ok}
           <p data-pack-check>The kernel accepts it. It would change {packCheck.changes.length} {packCheck.changes.length === 1 ? "value" : "values"} on this chart{packCheck.changes.length ? `, such as ${packCheck.changes.slice(0, 3).map((c) => c.label).join(", ")}` : ""}.</p>
           {#if packCheck.report}<p data-pack-report={packCheck.report.pack}>It brings {reportWords(packCheck.report)}{packCheck.report.sources.length ? `, citing ${packCheck.report.sources.map((x) => x.text).slice(0, 2).join(" and ")}${packCheck.report.sources.length > 2 ? " and more" : ""}` : ""}.</p>{/if}
-          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>Add it to this campaign</button></p>{/if}
+          {#if packNote}<p role="status">{packNote}</p>{:else}<p class="row"><button type="button" onclick={openOpened}>{needSheet?.docs?.length ? `Add it and the ${needSheet.docs.length} it needs` : "Add it to this campaign"}</button></p>{/if}
         {:else}<p role="alert" data-pack-problem>It cannot be added: {packCheck.problems.join("; ")}.</p>{/if}
       {:else if given.sniffed.kind === "other-app"}
         <p class="row"><a class="linkbtn" href={CONVERTER_URL} target="_blank" rel="noopener">Open the converter</a></p>
@@ -2583,7 +2742,7 @@
     grid-template-columns: 172px minmax(0, 1fr);
     min-height: 0;
   }
-  /* The Run desk's rail is folded into the view controls: the picture gets the width. */
+  /* The Play desk's rail is folded into the view controls: the picture gets the width. */
   .middle[data-rail-folded] {
     grid-template-columns: minmax(0, 1fr);
   }

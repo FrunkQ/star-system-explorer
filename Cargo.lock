@@ -674,6 +674,7 @@ dependencies = [
  "sse-core",
  "sse-field",
  "sse-flow",
+ "sse-light-door",
  "sse-physics",
  "sse-reference",
 ]
@@ -715,6 +716,7 @@ dependencies = [
  "sse-import-v3",
  "sse-life",
  "sse-light",
+ "sse-light-door",
  "sse-logic",
  "sse-names",
  "sse-nav",
@@ -767,9 +769,17 @@ dependencies = [
  "sse-flow",
  "sse-formula",
  "sse-gravity",
+ "sse-light-door",
  "sse-pack",
  "sse-physics",
  "sse-reference",
+]
+
+[[package]]
+name = "sse-light-door"
+version = "0.1.0"
+dependencies = [
+ "sse-core",
 ]
 
 [[package]]
@@ -803,6 +813,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-light-door",
  "sse-pack",
  "sse-physics",
 ]
@@ -870,6 +881,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-life",
+ "sse-light-door",
  "sse-pack",
  "sse-physics",
  "sse-sift",
@@ -928,6 +940,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-light",
+ "sse-light-door",
  "sse-nav",
  "sse-physics",
  "sse-reference",
@@ -966,7 +979,9 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-core",
+ "sse-flow",
  "sse-formation",
+ "sse-physics",
  "sse-reference",
 ]
 
@@ -991,6 +1006,7 @@ dependencies = [
  "sse-climate",
  "sse-core",
  "sse-formation",
+ "sse-light-door",
  "sse-pack",
  "sse-physics",
  "sse-reference",

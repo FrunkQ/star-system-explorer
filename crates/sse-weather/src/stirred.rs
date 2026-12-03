@@ -20,6 +20,7 @@
 //! (WS5). Eddies are round here: their steady ellipse is what the band's shear does to a round vortex, so giving
 //! them their shape and the shear as well would count the shear twice.
 
+use crate::barriers::{eddy_holds, hold_factor, jet_cores, EddyHold, JetCore};
 use crate::conditions::Conditions;
 use crate::contract::Date;
 use crate::contract::WeatherSystem;
@@ -159,6 +160,9 @@ pub struct Carrier<'a> {
     dt_poly_s: f64,
     /// Poleward of this |latitude| a pole's polygon is near, degrees (90 where there is none).
     poly_lat: f64,
+    /// The jet cores (JB1), and per eddy the cores that hold it back.
+    cores: Vec<JetCore>,
+    holds: Vec<Vec<EddyHold>>,
 }
 
 fn unit(lat: f64, lon: f64) -> [f64; 3] {
@@ -320,7 +324,12 @@ impl<'a> Carrier<'a> {
         });
         let eq = (90.0 / PSI_STEP_DEG) as usize;
         let psi_south = psi_band[0][eq] + psi_band[1][eq];
+        // The jets that hold eddies back (JB1), and which hold each eddy.
+        let cores = jet_cores(gs, c, l);
+        let holds = eddies.iter().map(|e| eddy_holds(&cores, e, a)).collect();
         Carrier {
+            cores,
+            holds,
             gs,
             l,
             a,
@@ -504,6 +513,7 @@ impl<'a> Carrier<'a> {
             };
             let mut visit = |x: &(f64, u32)| {
                 let ed = &self.eddies[x.1 as usize];
+                let held = &self.holds[x.1 as usize];
                 let s = ed.strength_at(day);
                 if s <= 0.0 {
                     return;
@@ -521,15 +531,18 @@ impl<'a> Carrier<'a> {
                 let ex = m::exp(0.5 * (1.0 - x2));
                 let x = d / r;
                 let (w, dw) = taper(x);
-                psi += -q * ex * w;
+                // Held by the jets in reach (JB1): the stream function times B(φ), so no wind crosses a held core.
+                let (bb, dbb) = hold_factor(&self.cores, held, lat, a);
+                let psi_e = -q * ex * w;
+                psi += psi_e * bb;
                 let sn = m::sin(sigma);
                 if sn < 1e-12 {
                     return;
                 }
-                // d(Ψ w)/dd = (q e / R)(x w − w').
+                // d(Ψ w)/dd = (q e / R)(x w − w'); east is −∂(Ψ B)/∂y, north ∂(Ψ B)/∂x.
                 let dphi = q * ex / r * (x * w - dw);
-                let u = dphi * dot(n, c) / sn;
-                let v = -dphi * dot(e, c) / sn;
+                let u = dphi * dot(n, c) / sn * bb - psi_e * dbb;
+                let v = -dphi * dot(e, c) / sn * bb;
                 for i in 0..3 {
                     ve[i] += u * e[i] + v * n[i];
                 }
@@ -953,6 +966,17 @@ pub struct CarryTable {
     pub poles: Vec<crate::eddies::FlowPole>,
     pub storms: Vec<CarryStorm>,
     pub eddies: Vec<Eddy>,
+    /// The jet cores (JB1), south to north, and per eddy (in `eddies`' order) the cores that hold it back.
+    pub cores: Vec<JetCore>,
+    pub eddy_holds: Vec<Vec<EddyHold>>,
+    /// The stir horizon, days, and the young cloud's read ages (days) with each one's share, and the old cloud's
+    /// share, read from the mixed face (JB3; `mixing::MixingProfile`).
+    pub stir_horizon_days: f64,
+    pub read_ages_days: Vec<f64>,
+    pub read_weights: Vec<f64>,
+    pub old_weight: f64,
+    /// The clock's rolling rate, campaign days per second of screen time (JB6, design 12.4).
+    pub roll_days_per_second: f64,
 }
 
 /// The step of [`CarryTable::u_m_s`], degrees.
@@ -963,6 +987,14 @@ impl<'a> Carrier<'a> {
     pub fn table(&self, c: &Conditions, day: f64, tau: f64) -> CarryTable {
         let n = (180.0 / U_STEP_DEG) as usize;
         let jets = self.l.jets.max(1);
+        // The stir horizon and the read ages (JB3), as the mixing profile gives them.
+        let st = &self.gs.stirring;
+        let a_h = crate::mixing::stir_horizon(
+            crate::mixing::blocks_strain(self.gs, c, self.l),
+            tau * DAY_S,
+            crate::mixing::doublings(self.l, self.a, st.stir_face_px),
+        );
+        let (ages, weights, old) = crate::mixing::read_ages(a_h, tau * DAY_S, st.stir_reads);
         CarryTable {
             day,
             day0: self.day0,
@@ -1014,6 +1046,13 @@ impl<'a> Carrier<'a> {
                 })
                 .collect(),
             eddies: self.eddies.clone(),
+            cores: self.cores.clone(),
+            eddy_holds: self.holds.clone(),
+            stir_horizon_days: a_h / DAY_S,
+            read_ages_days: ages.iter().map(|x| x / DAY_S).collect(),
+            read_weights: weights,
+            old_weight: old,
+            roll_days_per_second: crate::mixing::roll_days_per_second(self.gs, c, self.l),
         }
     }
 }

@@ -78,7 +78,7 @@ fn index(a: u64, b: u64, slot: u64) -> u64 {
 
 /// A keyed binomial draw: exact by Bernoulli trials or the inverse CDF while the
 /// spread is small, the normal approximation (as `poisson` above 50) once it is wide.
-fn binomial(d: &Draws, i: u64, n: u64, p: f64) -> u64 {
+pub(crate) fn binomial(d: &Draws, i: u64, n: u64, p: f64) -> u64 {
     if n == 0 || p <= 0.0 {
         return 0;
     }

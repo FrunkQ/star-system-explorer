@@ -42,6 +42,7 @@
         "colours",
         "constants",
         "climate",
+        "water_zone",
         "surface",
         "habitat_rules",
         "gas_mixes",
@@ -176,6 +177,10 @@
     "notice",
     "sources",
     "contents"
+  ],
+  "one_at_a_time": [
+    "calendar",
+    "vocabulary"
   ],
   "shelves": [
     {

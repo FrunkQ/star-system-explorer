@@ -7,13 +7,16 @@
 //! - [`rules`]: the rule-based block, `sse.weather.rules`.
 
 pub mod aerosols;
+pub mod barriers;
 pub mod circulation;
+pub mod colourants;
 pub mod conditions;
 pub mod contract;
 pub mod eddies;
 pub mod formations;
 pub mod giants;
 pub mod hooks;
+pub mod mixing;
 pub mod rules;
 pub mod scenario;
 pub mod settings;
@@ -29,5 +32,7 @@ pub use settings::WeatherSettings;
 
 pub const WEATHER_VERSION: &str = "weather-v1";
 
+#[cfg(test)]
+mod colourants_tests;
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,5 @@
 <!-- On air (Switchboard PB2): one chip that says how many screens are on, how many held, and what the table sees, and
-     opens the Switchboard. In the top bar on the Run desk (chart room, 24 Nov); on the status line on other desks. -->
+     opens the Switchboard. In the top bar on the Play desk (chart room, 24 Nov); on the status line on other desks. -->
 <script lang="ts">
   import type { Share } from "../share.svelte.ts";
 

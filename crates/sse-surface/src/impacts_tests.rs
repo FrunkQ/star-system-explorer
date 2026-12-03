@@ -28,6 +28,7 @@ fn run_with(
         water: &w,
         pressure_bar: b.pressure_bar,
         plates: Some(&plates),
+        ground: None,
     };
     impacts(s, &e, &seed, &inp, b.age_gyr)
 }
@@ -246,10 +247,13 @@ fn small_craters_resolve_per_cell_and_respect_the_air() {
     let (lo, hi) = field.band(f.listed_d_km, 6);
     let n = field.band_cells(hi);
     let mut total = 0usize;
-    for i in 0..n.min(20) {
-        let c = field.cell_craters(f.listed_d_km, 6, 2, i, 0);
-        assert!(c.iter().all(|x| x.d_km >= lo && x.d_km < hi));
-        total += c.len();
+    // Rows across the face (a lava plain may have buried any one of them).
+    for j in [0, n / 3, 2 * n / 3] {
+        for i in 0..n.min(20) {
+            let c = field.cell_craters(f.listed_d_km, 6, 2, i, j);
+            assert!(c.iter().all(|x| x.d_km >= lo && x.d_km < hi));
+            total += c.len();
+        }
     }
     assert!(total > 0);
     // Venus's thick air stops anything under about 3 km.
@@ -297,14 +301,17 @@ fn cratered_atlas(name: &str, samples: u32) -> crate::atlas::Atlas {
     let seed = Seed::from_text("sse4-impacts-tests");
     let w = WaterHistory::steady(b.oceans, b.pressure_bar, b.age_gyr);
     let plates = crate::plates::history(&s, &e, &seed, b.age_gyr);
+    let a = crate::atlas::Atlas::new(&s, &e, &seed, b.age_gyr, vec![]);
+    let flood = |d: [f64; 3], km: f64| a.flood_ground(d, km);
     let inp = ImpactInputs {
         history: &ImpactHistory::lunar(),
         water: &w,
         pressure_bar: b.pressure_bar,
         plates: Some(&plates),
+        ground: Some(crate::impacts::FloodGround(&flood)),
     };
     let (f, field) = impacts(&s, &e, &seed, &inp, b.age_gyr).unwrap();
-    crate::atlas::Atlas::new(&s, &e, &seed, b.age_gyr, vec![]).with_impacts(f, field)
+    a.with_impacts(f, field)
 }
 
 #[test]
@@ -450,4 +457,153 @@ fn cold_ice_lids_keep_their_craters_and_young_shells_lose_them() {
         "Triton kept {}",
         tr.craters.len()
     );
+}
+
+/// KR5: a tile's samples visit only their block's craters, and get the same
+/// heights and crater ages, bit for bit, as from all the tile's craters.
+#[test]
+fn crater_blocks_change_no_bit() {
+    let mut skipped = 0;
+    let mut made = 0;
+    for name in ["Moon", "Mercury"] {
+        let a = cratered_atlas(name, 48);
+        for (face, level, x, y) in [(0, 0, 0, 0), (3, 0, 0, 0), (4, 1, 1, 0), (5, 2, 3, 2)] {
+            let (m, k) =
+                a.check_crater_blocks(crate::atlas::TileKey::new(face, level, x, y).unwrap());
+            made += m;
+            skipped += k;
+        }
+    }
+    // It must do its job: most craters are left out of most samples.
+    assert!(skipped > 4 * made, "visited {made}, skipped {skipped}");
+}
+
+/// KR5: the flood's ground cuts each crater at a cosine where its height is
+/// certainly zero, so the cut changes no bit, even right at the rim's edge.
+#[test]
+fn the_exact_crater_cut_changes_no_bit() {
+    let a = cratered_atlas("Moon", 32);
+    let f = a.features().unwrap();
+    let rk = 1737.4;
+    let mut cut_some = 0;
+    for c in f.craters.iter().take(200) {
+        let cut = crater_reach_cos_exact(c, rk);
+        // Directions along a bearing from the centre, densest at 2.2 radii.
+        let (e1, e2) = {
+            let t = if c.dir[2].abs() < 0.9 {
+                [0.0, 0.0, 1.0]
+            } else {
+                [1.0, 0.0, 0.0]
+            };
+            let x = [
+                c.dir[1] * t[2] - c.dir[2] * t[1],
+                c.dir[2] * t[0] - c.dir[0] * t[2],
+                c.dir[0] * t[1] - c.dir[1] * t[0],
+            ];
+            let l = sse_core::math::sqrt(x[0] * x[0] + x[1] * x[1] + x[2] * x[2]);
+            let x = [x[0] / l, x[1] / l, x[2] / l];
+            (
+                x,
+                [
+                    c.dir[1] * x[2] - c.dir[2] * x[1],
+                    c.dir[2] * x[0] - c.dir[0] * x[2],
+                    c.dir[0] * x[1] - c.dir[1] * x[0],
+                ],
+            )
+        };
+        let edge = 1.1 * c.d_km / rk;
+        for k in 0..400 {
+            let ang = edge * (0.9 + 0.2 * k as f64 / 400.0) + (k as f64 - 200.0) * 1e-15;
+            let (ca, sa) = (sse_core::math::cos(ang), sse_core::math::sin(ang));
+            let v = [
+                c.dir[0] * ca + (e1[0] + e2[0]) * 0.5f64.sqrt() * sa,
+                c.dir[1] * ca + (e1[1] + e2[1]) * 0.5f64.sqrt() * sa,
+                c.dir[2] * ca + (e1[2] + e2[2]) * 0.5f64.sqrt() * sa,
+            ];
+            let full = crater_height(c, v, rk);
+            let quick = crater_height_within(c, v, rk, cut);
+            assert_eq!(full.to_bits(), quick.to_bits(), "{} at {ang}", c.id);
+            if crate::sketch::dot(c.dir, v) < cut {
+                cut_some += 1;
+            }
+        }
+    }
+    assert!(cut_some > 1000, "the cut skipped only {cut_some}");
+}
+
+/// PQ7: lava plains follow the ground. On level ground every flood is the
+/// disc of its unit's area; on a real world's ground the same rule gives
+/// edges with bays and headlands, each flood still covering π r².
+#[test]
+fn lava_plains_follow_the_ground() {
+    let s = settings();
+    let v = &s.impacts.volcanism;
+    // Level ground: a disc.
+    let flat = crate::impacts::flood_reach(v, [0.0, 0.0, 1.0], 200.0, 1737.0, &|_, _| 0.0);
+    assert!(flat.iter().all(|x| (x - 200.0).abs() < 0.5), "{flat:?}");
+    for name in ["Moon", "Mercury", "Mars"] {
+        let a = cratered_atlas(name, 32);
+        let f = a.features().unwrap();
+        assert!(!f.plains.is_empty(), "{name}: no plains");
+        let mut cvs = vec![];
+        for p in &f.plains {
+            let n = p.reach_km.len() as f64;
+            let area: f64 = p.reach_km.iter().map(|x| x * x).sum::<f64>() * sse_core::math::PI / n;
+            let want = sse_core::math::PI * p.radius_km * p.radius_km;
+            assert!(
+                (area / want - 1.0).abs() < 1e-6,
+                "{name} {}: area {area} against {want}",
+                p.id
+            );
+            let mean = p.reach_km.iter().sum::<f64>() / n;
+            let var = p
+                .reach_km
+                .iter()
+                .map(|x| (x - mean) * (x - mean))
+                .sum::<f64>()
+                / n;
+            cvs.push(sse_core::math::sqrt(var) / mean.max(1e-9));
+        }
+        // Share of the surface under lava plains, from evenly spread points.
+        let rk = envelope(&settings(), &body(name)).reference_radius_m / 1000.0;
+        let pts = 20_000;
+        let under = (0..pts)
+            .filter(|i| {
+                let z = 1.0 - 2.0 * (*i as f64 + 0.5) / pts as f64;
+                let rr = sse_core::math::sqrt(1.0 - z * z);
+                let ph = 2.399_963_229_728_653 * *i as f64;
+                let d = [
+                    rr * sse_core::math::cos(ph),
+                    rr * sse_core::math::sin(ph),
+                    z,
+                ];
+                f.plains.iter().any(|p| p.covers(d, rk))
+            })
+            .count();
+        let share = under as f64 / pts as f64;
+        cvs.sort_by(f64::total_cmp);
+        let median = cvs[cvs.len() / 2];
+        eprintln!(
+            "{name}: {} plains, reach spread median {:.2}, least {:.2}, {:.1}% of the surface",
+            cvs.len(),
+            median,
+            cvs[0],
+            100.0 * share
+        );
+        // The Moon's maria cover about 17% of it (Head 1976); held to within
+        // a factor of two, absolutely. Mercury's smooth plains are about 27%
+        // (Denevi et al. 2013) and the fixture gives about 8%: the eruption
+        // rate is the pack's rule of thumb (fudge register), not PQ7's.
+        if name == "Moon" {
+            assert!(
+                (0.085..0.34).contains(&share),
+                "Moon plains cover {share:.3}"
+            );
+        }
+        // A disc has none; the old discs fail this.
+        assert!(
+            median > 0.15,
+            "{name}: floods still nearly round ({median:.2})"
+        );
+    }
 }

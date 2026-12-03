@@ -532,7 +532,7 @@
   },
   {
    "id": "sse.surface.ice_dust_lag",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
     {
@@ -546,6 +546,10 @@
     {
      "port": "dust_reflectance",
      "letter": "rd"
+    },
+    {
+     "port": "fresh_ice_flux",
+     "letter": "f"
     }
    ],
    "outputs": [
@@ -567,17 +571,30 @@
       1000000000000000.0,
       1e+18
      ],
-     "description": "time for open ice ground to come within 1/e of a full dark lag (fitted to Callisto and Ganymede's old ground, Moore et al. 1999)"
+     "description": "time for open ice ground with nothing settling on it to come within 1/e of a full dark lag (fitted to Callisto and Ganymede's old ground, Moore et al. 1999)"
+    },
+    {
+     "param": "dark_infall",
+     "letter": "fd",
+     "default": 1.4e-16,
+     "range": [
+      1e-18,
+      1e-14
+     ],
+     "description": "mass of dark dust falling in from space per square metre each second, against which fresh ice is weighed: 6.9e-17 to 2.7e-16 kg m⁻² s⁻¹ at Saturn (Kempf et al. 2023); the geometric middle is taken, one number at every distance (fudge register)"
     }
    ],
    "references": [
     "Moore, J. M. et al. 1999, Icarus 140, 294: mass movement and landform degradation on the icy Galilean satellites; sublimation leaves a dark lag of rock and dust over Callisto's ice, which shows bright in fresh craters. doi:10.1006/icar.1999.6132",
-    "Spencer, J. R. 1987, Icarus 69, 297: thermal segregation of water ice on the Galilean satellites; sublimed ice leaves a dark lag on the warm ground and frosts the cold. doi:10.1016/0019-1035(87)90107-8"
+    "Spencer, J. R. 1987, Icarus 69, 297: thermal segregation of water ice on the Galilean satellites; sublimed ice leaves a dark lag on the warm ground and frosts the cold. doi:10.1016/0019-1035(87)90107-8",
+    "Verbiscer, A., French, R., Showalter, M. and Helfenstein, P. 2007, Science 315, 815: Saturn's moons inside the E ring are as bright as fresh snow (geometric albedos near or above 1), coated by Enceladus's plume grains, and their brightness follows the ring's density with distance. doi:10.1126/science.1134681",
+    "Le Gall, A., West, R. D. and Bonnefoy, L. 2019, Geophysical Research Letters 46, 11747: radar brightness of Mimas, Enceladus and Tethys needs a snow cover of clean E-ring ice at least decimetres thick; Phoebe's ring coats Iapetus's leading side dark. doi:10.1029/2019GL084218",
+    "Kempf, S. et al. 2023, Science Advances 9, eadf8537: Cassini's dust analyser measures the micrometeoroid mass flux into the Saturn system, 6.9e-17 to 2.7e-16 kg m⁻² s⁻¹, mostly slow grains from the Kuiper belt; the non-ice pollution they bring darkens the rings with exposure time. doi:10.1126/sciadv.adf8537"
    ],
-   "shown": "D = 1 − e^(−t/τ), R = (1 − D) R_ice + D R_dust",
+   "shown": "D = k/(k + r) (1 − e^(−(k + r) t)), k = 1/τ, r = k f/f_d; R = (1 − D) R_ice + D R_dust",
    "equation": {
-    "name": "How old icy ground goes dark",
-    "formula": "D = if tau <= 0 then 0 else 1 - exp(-max(t, 0) / tau)\nR = (1 - D) * ri + D * rd",
+    "name": "How old icy ground goes dark, and what keeps it bright",
+    "formula": "k = if tau <= 0 then 0 else 1 / tau\nr = if fd <= 0 then 0 else k * max(f, 0) / fd\ns = k + r\nD = if s <= 0 then 0 else k / s * (1 - exp(-max(t, 0) * s))\nR = (1 - D) * ri + D * rd",
     "inputs": {
      "t": {
       "kind": "surface.exposure_age",
@@ -598,6 +615,16 @@
       "kind": "model.lag_time",
       "unit": "s",
       "name": "time to build a dark lag"
+     },
+     "f": {
+      "kind": "surface.fresh_ice_flux",
+      "unit": "kg m-2 s-1",
+      "name": "fresh ice settling, per square metre each second"
+     },
+     "fd": {
+      "kind": "model.dark_infall",
+      "unit": "kg m-2 s-1",
+      "name": "dark dust falling in from space"
      }
     },
     "outputs": {
@@ -618,13 +645,15 @@
      "where": "the dark lag left on icy ground"
     },
     "explain": {
-     "curious": "Icy moons are not all white. Old icy ground slowly gathers a dark skin of dust and rock left behind as the ice turns to vapour and grains rain in from space. Young ground, like Europa's or a fresh crater's, is still clean bright ice; Callisto's ancient ground is dark.",
-     "science": "The lag's areal share approaches 1 exponentially with exposure age, with one time fitted to Callisto and Ganymede; the ground's reflectance mixes clean ice and dark dust by area. Sublimation's dependence on temperature and the infall rate's on distance are folded into the one fitted time."
+     "curious": "Icy moons are not all white. Old icy ground slowly gathers a dark skin of dust and rock left behind as the ice turns to vapour and grains rain in from space. Young ground, like Europa's or a fresh crater's, is still clean bright ice; Callisto's ancient ground is dark. But fresh snow can win: Enceladus's geysers rain ice back onto it and feed a ring of ice grains that the moons beside it sweep up, so Saturn's inner moons stay as bright as fresh snow however old they are.",
+     "science": "The lag's areal share grows at a rate k = 1/τ on what is still clean, one time fitted to Callisto and Ganymede (sublimation's dependence on temperature and the infall rate's on distance are folded in). The lag is made by dark dust falling in at f_d; fresh ice settling at f dilutes it and buries it at the rate r = k f/f_d, so dD/dt = k(1 − D) − rD and D = k/(k + r)(1 − e^(−(k + r)t)). With nothing settling it is the old law; old ground settles at D = f_d/(f_d + f), the dust's share of what lands, so where fresh ice outweighs the infall the ground stays near clean ice at any age. The ground's reflectance mixes clean ice and dark dust by area."
     },
     "examples": [
      {
       "t": 1.4e+17,
+      "f": 0.0,
       "tau": 7.3e+16,
+      "fd": 1.4e-16,
       "ri": 0.95,
       "rd": 0.0572,
       "D": 0.8530713551414535,
@@ -632,7 +661,9 @@
      },
      {
       "t": 6.3e+16,
+      "f": 0.0,
       "tau": 7.3e+16,
+      "fd": 1.4e-16,
       "ri": 0.95,
       "rd": 0.0572,
       "D": 0.5781112809397418,
@@ -640,7 +671,9 @@
      },
      {
       "t": 1900000000000000.0,
+      "f": 0.0,
       "tau": 7.3e+16,
+      "fd": 1.4e-16,
       "ri": 0.95,
       "rd": 0.0572,
       "D": 0.02569160413762528,
@@ -648,11 +681,368 @@
      },
      {
       "t": 0.0,
+      "f": 0.0,
       "tau": 7.3e+16,
+      "fd": 1.4e-16,
       "ri": 0.95,
       "rd": 0.0572,
       "D": 0.0,
       "R": 0.95
+     },
+     {
+      "t": 1.4e+17,
+      "f": 1.4e-16,
+      "tau": 7.3e+16,
+      "fd": 1.4e-16,
+      "ri": 0.95,
+      "rd": 0.0572,
+      "D": 0.4892059866600155,
+      "R": 0.5132368951099381
+     },
+     {
+      "t": 1.4e+17,
+      "f": 1e-13,
+      "tau": 7.3e+16,
+      "fd": 1.4e-16,
+      "ri": 0.95,
+      "rd": 0.0572,
+      "D": 0.0013980427401637705,
+      "R": 0.9487518274415818
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.plume_fallout",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "vapour_rate",
+     "letter": "Mv"
+    },
+    {
+     "port": "grain_speed",
+     "letter": "vg"
+    },
+    {
+     "port": "escape_speed",
+     "letter": "ve"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "escaping_ice",
+     "letter": "E"
+    },
+    {
+     "port": "fallout_flux",
+     "letter": "F"
+    }
+   ],
+   "params": [
+    {
+     "param": "ice_to_vapour",
+     "letter": "chi",
+     "default": 0.5,
+     "range": [
+      0.05,
+      1.0
+     ],
+     "description": "mass of ice grains a plume carries for each unit of vapour: 0.35 to 0.70 from Enceladus's plume seen against the Sun (Ingersoll and Ewald 2011); the middle is taken"
+    }
+   ],
+   "references": [
+    "Ingersoll, A. P. and Ewald, S. P. 2011, Icarus 216, 492: Enceladus's plume carries 51 ± 18 kg/s of ice grains, an ice-to-vapour mass ratio of 0.35 to 0.70; about 9% of the grains escape the moon and feed the E ring. doi:10.1016/j.icarus.2011.09.018",
+    "Howett, C. J. A., Miles, G. M. and Quick, L. C. 2025, Space Science Reviews 221: review of Enceladus's mass loss; 3 to 65 kg/s of solids ejected, of which 90 to 95% fall back on the moon. doi:10.1007/s11214-025-01181-7",
+    "Kempf, S., Beckmann, U. and Schmidt, J. 2010, Icarus 206, 446: how the Enceladus dust plume feeds Saturn's E ring; grains that leave the moon's Hill sphere move on near-circular orbits beside it, and many hit it again. doi:10.1016/j.icarus.2009.09.016"
+   ],
+   "shown": "E = χ Ṁ_v e^(−v_esc/v_g), F = χ Ṁ_v (1 − e^(−v_esc/v_g)) / 4πR²",
+   "equation": {
+    "name": "Where a plume's ice grains go",
+    "formula": "sol = chi * max(Mv, 0)\nesc = if vg <= 0 then 0 else exp(-max(ve, 0) / vg)\nE = sol * esc\nF = if R <= 0 then 0 else sol * (1 - esc) / (4 * pi * R * R)",
+    "inputs": {
+     "Mv": {
+      "kind": "plume.vapour_rate",
+      "unit": "kg s-1",
+      "name": "vapour the plumes vent each second"
+     },
+     "vg": {
+      "kind": "plume.grain_speed",
+      "unit": "m s-1",
+      "name": "grains' typical launch speed"
+     },
+     "ve": {
+      "kind": "body.escape_velocity",
+      "unit": "m s-1",
+      "name": "escape speed"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius"
+     },
+     "chi": {
+      "kind": "model.ice_to_vapour",
+      "unit": "1",
+      "name": "ice grains per unit of vapour"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "plume.escaping_ice",
+      "unit": "kg s-1",
+      "name": "ice grains thrown off faster than escape"
+     },
+     "F": {
+      "kind": "surface.fallout_flux",
+      "unit": "kg m-2 s-1",
+      "name": "plume ice falling back, per square metre"
+     }
+    },
+    "source": {
+     "text": "Ingersoll, A. P. and Ewald, S. P. 2011, Icarus 216, 492",
+     "doi": "10.1016/j.icarus.2011.09.018",
+     "where": "the plume's ice grains and the share that escapes"
+    },
+    "explain": {
+     "curious": "A geyser on a small moon throws up ice grains as well as vapour. Most are too slow to get away and snow back down over the moon, burying its old dark dust in fresh white frost. The fastest few escape and spread round the planet as a faint ring.",
+     "science": "The plumes carry χ kilograms of grains per kilogram of vapour. Launch speeds are spread about the typical speed v_g; taken as an exponential spread, the share faster than escape is e^(−v_esc/v_g) (about 14% on Enceladus against the 9% Ingersoll and Ewald infer, and 90 to 95% falling back in Howett et al. 2025's review). The rest falls back, spread over the whole moon here though the real fall is heaviest near the vents."
+    },
+    "examples": [
+     {
+      "Mv": 230.0,
+      "vg": 121.0,
+      "ve": 239.0,
+      "R": 252100.0,
+      "chi": 0.5,
+      "E": 15.954254233866681,
+      "F": 1.2401672858660224e-10
+     },
+     {
+      "Mv": 1000.0,
+      "vg": 121.0,
+      "ve": 2025.0,
+      "R": 1560800.0,
+      "chi": 0.5,
+      "E": 2.6966125475569112e-05,
+      "F": 1.6332986538283533e-11
+     },
+     {
+      "Mv": 0.0,
+      "vg": 121.0,
+      "ve": 239.0,
+      "R": 252100.0,
+      "chi": 0.5,
+      "E": 0.0,
+      "F": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.ring_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "orbit",
+     "letter": "a"
+    },
+    {
+     "port": "source_orbit",
+     "letter": "a0"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ring_reach",
+     "letter": "w"
+    }
+   ],
+   "params": [
+    {
+     "param": "ring_width",
+     "letter": "sigma",
+     "default": 0.42,
+     "range": [
+      0.05,
+      2.0
+     ],
+     "description": "spread of a ring fed from one moon, as a standard deviation in the logarithm of orbital distance: Saturn's E ring, fed at Enceladus's 3.95 planet radii, runs from about 3 to 8 (Srama et al. 2011; Nouzák et al. 2026), half-maximum width ln(8/3) taken as 2.355 σ. A model value"
+    }
+   ],
+   "references": [
+    "Nouzák, L. et al. 2026, Journal of Geophysical Research: Planets: Cassini RPWS dust impacts; the E ring's dust density peaks at Enceladus's orbit and falls with distance from it. doi:10.1029/2025JE009583",
+    "Verbiscer, A., French, R., Showalter, M. and Helfenstein, P. 2007, Science 315, 815: Saturn's moons inside the E ring are as bright as fresh snow (geometric albedos near or above 1), coated by Enceladus's plume grains, and their brightness follows the ring's density with distance. doi:10.1126/science.1134681",
+    "Srama, R. et al. 2011, CEAS Space Journal 2, 3: the Cosmic Dust Analyser at Saturn; the E ring extends at least twice as far as predicted, from inside Mimas's orbit to beyond Rhea's. doi:10.1007/s12567-011-0014-x"
+   ],
+   "shown": "w = e^(−(ln(a/a₀))²/2σ²)",
+   "equation": {
+    "name": "How far a ring of ice grains reaches",
+    "formula": "x = if a <= 0 or a0 <= 0 or sigma <= 0 then 32 else ln(a / a0) / sigma\nw = exp(-x * x / 2)",
+    "inputs": {
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "orbit of the moon met"
+     },
+     "a0": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "orbit of the moon feeding the ring"
+     },
+     "sigma": {
+      "kind": "model.ring_width",
+      "unit": "1",
+      "name": "ring's width in log distance"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "ring.reach",
+      "unit": "1",
+      "name": "ring's density at that orbit against its peak"
+     }
+    },
+    "source": {
+     "text": "Verbiscer, A. et al. 2007, Science 315, 815",
+     "doi": "10.1126/science.1134681",
+     "where": "the moons' brightness follows the E ring's density with distance"
+    },
+    "explain": {
+     "curious": "Ice grains that escape a geysering moon do not stay on its orbit: the planet's magnetised gas drags them outwards and their orbits spread, so the ring is densest where it is fed and thins out on either side.",
+     "science": "The ring's density through the orbital plane is taken as a Gaussian in ln a about the feeding moon's orbit, one width for every ring; the grains' real drift by plasma drag and their charging are not modelled."
+    },
+    "examples": [
+     {
+      "a": 1.0,
+      "a0": 1.0,
+      "sigma": 0.42,
+      "w": 1.0
+     },
+     {
+      "a": 1.236,
+      "a0": 1.0,
+      "sigma": 0.42,
+      "w": 0.8805147981746589
+     },
+     {
+      "a": 1.585,
+      "a0": 1.0,
+      "sigma": 0.42,
+      "w": 0.5480996445835152
+     },
+     {
+      "a": 2.213,
+      "a0": 1.0,
+      "sigma": 0.42,
+      "w": 0.16720718123037837
+     },
+     {
+      "a": 14.9,
+      "a0": 1.0,
+      "sigma": 0.42,
+      "w": 1.0399372624063367e-09
+     },
+     {
+      "a": 0.0,
+      "a0": 1.0,
+      "sigma": 0.42,
+      "w": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.ring_deposit",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "escaping_ice",
+     "letter": "E"
+    },
+    {
+     "port": "ring_reach",
+     "letter": "w"
+    },
+    {
+     "port": "swept_area",
+     "letter": "S"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ring_deposit_flux",
+     "letter": "F"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Verbiscer, A., French, R., Showalter, M. and Helfenstein, P. 2007, Science 315, 815: Saturn's moons inside the E ring are as bright as fresh snow (geometric albedos near or above 1), coated by Enceladus's plume grains, and their brightness follows the ring's density with distance. doi:10.1126/science.1134681",
+    "Kempf, S., Beckmann, U. and Schmidt, J. 2010, Icarus 206, 446: how the Enceladus dust plume feeds Saturn's E ring; grains that leave the moon's Hill sphere move on near-circular orbits beside it, and many hit it again. doi:10.1016/j.icarus.2009.09.016",
+    "Ingersoll, A. P. and Ewald, S. P. 2011, Icarus 216, 492: Enceladus's plume carries 51 ± 18 kg/s of ice grains, an ice-to-vapour mass ratio of 0.35 to 0.70; about 9% of the grains escape the moon and feed the E ring. doi:10.1016/j.icarus.2011.09.018"
+   ],
+   "shown": "F = E w / 4S, S = Σ w_j πR_j²",
+   "equation": {
+    "name": "How much of a ring lands on each moon",
+    "formula": "F = if S <= 0 then 0 else max(E, 0) * max(w, 0) / (4 * S)",
+    "inputs": {
+     "E": {
+      "kind": "plume.escaping_ice",
+      "unit": "kg s-1",
+      "name": "ice fed into the ring each second"
+     },
+     "w": {
+      "kind": "ring.reach",
+      "unit": "1",
+      "name": "ring's density at this moon's orbit against its peak"
+     },
+     "S": {
+      "kind": "ring.swept_area",
+      "unit": "m2",
+      "name": "all the moons' cross-sections, each times the ring's density there"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "surface.ring_deposit_flux",
+      "unit": "kg m-2 s-1",
+      "name": "ring ice landing, per square metre"
+     }
+    },
+    "source": {
+     "text": "Verbiscer, A. et al. 2007, Science 315, 815",
+     "doi": "10.1126/science.1134681",
+     "where": "E-ring grains coat the moons inside the ring"
+    },
+    "explain": {
+     "curious": "A ring of ice grains is swept up by the moons that orbit through it, the big ones and the ones where the ring is densest taking the most. Saturn's inner moons are frosted white this way by Enceladus's grains.",
+     "science": "In a steady state the grains fed into the ring end on the moons it reaches, each moon taking a share in proportion to its cross-section πR² times the ring's density at its orbit; spread over its whole surface 4πR² that is E w / 4S per square metre. Grains lost to sputtering or to the planet are not taken off, so this is an upper bound (Ingersoll and Ewald give the E ring's grains a life of about 8 years)."
+    },
+    "examples": [
+     {
+      "E": 4.6,
+      "w": 0.17,
+      "S": 1980000000000.0,
+      "F": 9.873737373737374e-14
+     },
+     {
+      "E": 4.6,
+      "w": 1.0,
+      "S": 1980000000000.0,
+      "F": 5.808080808080808e-13
+     },
+     {
+      "E": 4.6,
+      "w": 1.0,
+      "S": 0.0,
+      "F": 0.0
      }
     ]
    }
@@ -773,6 +1163,508 @@
       "kw": 1.5844043907014474e-09,
       "ka": 3.168808781402895e-17,
       "K": 3.96275382158339e-10
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.rust_iron_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "core_mass_fraction",
+     "letter": "f"
+    },
+    {
+     "port": "iron_molar_mass",
+     "letter": "mfe"
+    },
+    {
+     "port": "feo_molar_mass",
+     "letter": "mfeo"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rock_feo",
+     "letter": "w"
+    },
+    {
+     "port": "rust_strength",
+     "letter": "s"
+    }
+   ],
+   "params": [
+    {
+     "param": "bulk_iron",
+     "letter": "fe",
+     "default": 0.32,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "iron's share of the rock and metal by mass (bulk Earth 0.32, McDonough 2003; the same default as the redox block)"
+    },
+    {
+     "param": "core_iron",
+     "letter": "fc",
+     "default": 0.85,
+     "range": [
+      0.5,
+      1.0
+     ],
+     "description": "iron's share of the core by mass (Earth 0.85, McDonough 2003)"
+    },
+    {
+     "param": "sample_feo",
+     "letter": "xs",
+     "default": 0.184,
+     "range": [
+      0.01,
+      0.6
+     ],
+     "description": "FeO (total iron) by mass in the soil whose measured optics colour the rust on the data sheet (MMS-2, 18.4 wt%, Martikainen et al. 2023, Table 1)"
+    }
+   ],
+   "references": [
+    "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: bulk Earth 32 wt% iron, the core 85 wt% iron (tables 3 and 4). doi:10.1016/B0-08-043751-6/02015-6",
+    "McDonough, W. F. and Sun, S.-s. 1995, Chemical Geology 120, 223: pyrolite, the silicate Earth's oxides (FeO 8.05 wt%). doi:10.1016/0009-2541(94)00140-4",
+    "Martikainen, J., Muñoz, O., Jardiel, T. et al. 2023, The Astrophysical Journal Supplement Series 268, 47: optical constants of Martian dust analogs at UV-visible-near-infrared wavelengths; Table 1, the MMS-2 simulant holds 18.4 wt% FeO (total iron); of the three analogs its reflectance best matches the Martian regolith seen by NOMAD (section 5.3). doi:10.3847/1538-4365/acf0be",
+    "Morris, R. V., Golden, D. C., Bell, J. F. III et al. 1993, Geochimica et Cosmochimica Acta 57, 4597: pigmenting agents in martian soils; the red colour comes from nanophase ferric oxide made from the iron in weathered basaltic glass. doi:10.1016/0016-7037(93)90185-Y",
+    "Khan, A., Sossi, P. A. et al. 2022, Earth and Planetary Science Letters 578, 117330: geophysical and cosmochemical evidence for a volatile-rich Mars; the Martian mantle holds 13.7 ± 0.4 wt% FeO, core mass fraction 0.250. doi:10.1016/j.epsl.2021.117330",
+    "Lodders, K. and Fegley, B. 1997, Icarus 126: an oxygen isotope model for the composition of Mars; the mantle holds 17.2 wt% FeO. doi:10.1006/icar.1996.5653",
+    "Bell, J. F. III, McSween, H. Y., Crisp, J. A. et al. 2000, Journal of Geophysical Research 105, 1721: Mars Pathfinder soils hold 17.5 wt% iron as Fe2O3 (Table 1); bright soils have red over blue reflectance above 2.5 (Table 5). doi:10.1029/1999JE001060"
+   ],
+   "shown": "w = (f_Fe − f_c f) (M_FeO/M_Fe) / (1 − f), s = min(w / w_sample, 1)",
+   "equation": {
+    "name": "How much iron a world's rock has to rust",
+    "formula": "fem = max(fe - fc * f, 0)\nw = if f >= 1 then 0 else fem * mfeo / mfe / (1 - f)\ns = if xs <= 0 then 0 else min(w / xs, 1)",
+    "inputs": {
+     "f": {
+      "kind": "interior.core_mass_fraction",
+      "unit": "1",
+      "name": "the core's share of the rock and metal",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "mfe": {
+      "kind": "matter.molar_mass_fe",
+      "unit": "kg mol-1",
+      "name": "molar mass of iron"
+     },
+     "mfeo": {
+      "kind": "matter.molar_mass_feo",
+      "unit": "kg mol-1",
+      "name": "molar mass of iron oxide, FeO"
+     },
+     "fe": {
+      "kind": "model.bulk_iron_share",
+      "unit": "1",
+      "name": "iron's share of the rock and metal"
+     },
+     "fc": {
+      "kind": "model.core_iron_share",
+      "unit": "1",
+      "name": "iron's share of the core"
+     },
+     "xs": {
+      "kind": "model.rust_sample_feo",
+      "unit": "1",
+      "name": "FeO in the measured rusty soil"
+     }
+    },
+    "outputs": {
+     "w": {
+      "kind": "surface.rock_feo_share",
+      "unit": "1",
+      "name": "FeO's share of the rock by mass (the iron the core did not take)"
+     },
+     "s": {
+      "kind": "surface.rust_strength",
+      "unit": "1",
+      "name": "how strongly fully rusted ground takes the measured rust's colour, 0 to 1"
+     }
+    },
+    "source": {
+     "text": "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547",
+     "doi": "10.1016/B0-08-043751-6/02015-6",
+     "where": "the iron the core takes, and so the iron left in the rock"
+    },
+    "explain": {
+     "curious": "Rust needs iron. A world whose core took most of its iron, as Earth's did, has rock with little iron left to rust, and its dry ground goes tan or orange; a world with a small core keeps far more iron in its rock, and its dust rusts deep red, as Mars's does.",
+     "science": "The iron the core did not take stays in the rock as FeO: its mass share is the bulk iron less the core's, recast as FeO, over the silicate's mass (the redox block's mass balance). Earth comes out 8 wt% (pyrolite 8.05, McDonough and Sun 1995). Mars comes out 20 wt%, high: the older models give 17 to 18 (Wänke and Dreibus 1994; Lodders and Fegley 1997, 17.2) and the newer 13.7 to 14.7 (Yoshizaki and McDonough 2020; Khan et al. 2021, with InSight), because one bulk iron share serves every world; Mars's soil holds about 16 wt% FeO (Bell et al. 2000, from Pathfinder), near the sample's. The rust's colour is a measured iron-rich soil's (MMS-2, 18.4 wt% FeO), so the strength with which fully rusted ground takes that colour is the rock's FeO over the sample's, at most 1: taken as linear (fudge register), on the reading that the colour comes from nanophase ferric oxide made from the iron of the weathered rock (Morris et al. 1993), so a soil with half the iron has about half the pigment."
+    },
+    "examples": [
+     {
+      "f": 0.325,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.08338357159200568,
+      "s": 0.45317158473916136
+     },
+     {
+      "f": 0.24,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.1963589069369637,
+      "s": 1
+     },
+     {
+      "f": 0.69,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.0,
+      "s": 0.0
+     },
+     {
+      "f": 0.0,
+      "mfe": 0.055845,
+      "mfeo": 0.071844,
+      "fe": 0.32,
+      "fc": 0.85,
+      "xs": 0.184,
+      "w": 0.4116766048885308,
+      "s": 1
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.air_mass_reach",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "wind_speed_10m",
+     "letter": "u"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "air_mass_reach",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "air_mass_time",
+     "letter": "tau",
+     "default": 216000.0,
+     "range": [
+      21600.0,
+      1728000.0
+     ],
+     "description": "time air near the ground takes to take on the temperature of new ground beneath it, s: 2.5 days. Cold continental air crossing a warmer sea is most transformed within 2 to 3 days of meeting it (Kanno et al. 2026, 39 Januaries of trajectories over the northwest Pacific). A model value read off Earth's air"
+    }
+   ],
+   "references": [
+    "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852: the time air parcels have spent over land and over ocean, weighted back along their paths, explains 84% of the extratropical annual cycle's variance; an energy balance with land and ocean and an advecting atmosphere reproduces it. doi:10.1175/JCLI-D-13-00021.1",
+    "Kanno, Y., Yamamoto, A. et al. 2026, Journal of Climate, Wintertime marine cold air outbreaks over the northwest Pacific: Lagrangian climatology and downstream impacts; the most pronounced air-mass transformation occurs within 2 to 3 days of the air first meeting the ocean. doi:10.1175/JCLI-D-25-0620.1"
+   ],
+   "shown": "L = |u| τ",
+   "equation": {
+    "name": "How far the wind carries air before the ground below remakes it",
+    "formula": "L = abs(u) * tau",
+    "inputs": {
+     "u": {
+      "kind": "weather.wind_speed_10m",
+      "unit": "m/s",
+      "name": "prevailing wind near the ground"
+     },
+     "tau": {
+      "kind": "model.air_mass_time",
+      "unit": "s",
+      "name": "time the ground takes to remake the air"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "surface.air_mass_reach",
+      "unit": "m",
+      "name": "distance downwind over which air takes on the ground's temperature"
+     }
+    },
+    "source": {
+     "text": "McKinnon, K. A., Stine, A. and Huybers, P. 2013, Journal of Climate 26, 7852",
+     "doi": "10.1175/JCLI-D-13-00021.1",
+     "where": "a place's temperature mixes its land and ocean end members by how long its air has been over each"
+    },
+    "explain": {
+     "curious": "Air coming off the sea keeps the sea's mild temperature for a while after it crosses the coast, and air coming off a frozen continent keeps its cold out over the sea. That is why west coasts in the westerlies are mild and east coasts are bitter.",
+     "science": "Air carried by the band's prevailing wind relaxes to the ground beneath with one e-folding time; the share of a place's air that has come over land weights the climate's land and sea temperatures there. One time for every world."
+    },
+    "examples": [
+     {
+      "u": 10.0,
+      "tau": 216000.0,
+      "L": 2160000.0
+     },
+     {
+      "u": -5.0,
+      "tau": 216000.0,
+      "L": 1080000.0
+     },
+     {
+      "u": 0.0,
+      "tau": 216000.0,
+      "L": 0.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.snow_cover_fraction",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "lying_depth",
+     "letter": "d"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "snow_cover_fraction",
+     "letter": "f"
+    }
+   ],
+   "params": [
+    {
+     "param": "snow_roughness_length",
+     "letter": "z0",
+     "default": 0.01,
+     "range": [
+      0.001,
+      0.1
+     ],
+     "description": "roughness length of the ground the snow lies on, m: 0.01 m, the value Niu and Yang (2007) fitted with over North America's bare ground. A model value read off Earth's snow"
+    },
+    {
+     "param": "cover_fraction_scale",
+     "letter": "k",
+     "default": 2.5,
+     "range": [
+      1.0,
+      5.0
+     ],
+     "description": "how many roughness lengths of fresh snow half bury the ground's bumps: 2.5 (Niu and Yang 2007, fitted to MODIS snow cover). A model value read off Earth's snow"
+    },
+    {
+     "param": "settled_over_new",
+     "letter": "r",
+     "default": 2.5,
+     "range": [
+      1.0,
+      10.0
+     ],
+     "description": "density of settled snow over fresh snow: 250 over 100 kg/m3 (Niu and Yang 2007's fresh-snow density, and settled snow at a quarter of water's density, water.snow_settled_share)"
+    }
+   ],
+   "references": [
+    "Niu, G.-Y. and Yang, Z.-L. 2007, Journal of Geophysical Research 112, D21101: snow cover fraction over the ground is tanh(h / (2.5 z0 (rho_snow / rho_new)^m)), fitted to satellite snow cover over North America with z0 = 0.01 m, rho_new = 100 kg/m3 and m = 1. doi:10.1029/2007JD008674"
+   ],
+   "shown": "f = tanh(d / (k z0 r))",
+   "equation": {
+    "name": "How much of the ground lying snow or frost hides",
+    "formula": "f = 1 - 2 / (exp(2 * d / (k * z0 * r)) + 1)",
+    "inputs": {
+     "d": {
+      "kind": "surface.lying_depth",
+      "unit": "m",
+      "name": "depth of snow or frost lying on the ground"
+     },
+     "z0": {
+      "kind": "model.snow_roughness_length",
+      "unit": "m",
+      "name": "roughness length of the ground beneath"
+     },
+     "k": {
+      "kind": "model.cover_fraction_scale",
+      "unit": "1",
+      "name": "roughness lengths of fresh snow that half bury the ground"
+     },
+     "r": {
+      "kind": "model.settled_over_new",
+      "unit": "1",
+      "name": "settled snow's density over fresh snow's"
+     }
+    },
+    "outputs": {
+     "f": {
+      "kind": "surface.snow_cover_fraction",
+      "unit": "1",
+      "name": "share of the ground hidden by lying snow or frost"
+     }
+    },
+    "source": {
+     "text": "Niu, G.-Y. and Yang, Z.-L. 2007, Journal of Geophysical Research 112, D21101",
+     "doi": "10.1029/2007JD008674",
+     "where": "snow cover fraction from snow depth, density and the ground's roughness"
+    },
+    "explain": {
+     "curious": "A dusting of snow leaves the ground's bumps showing through; a few tens of centimetres hide them all. So the edge of a snowfield, or of Mars's frost cap, thins out into patches rather than ending at a line.",
+     "science": "The share of ground hidden rises as the hyperbolic tangent of depth over a scale of a few roughness lengths, stretched as the snow settles and packs. Half the ground is hidden at about 3.4 cm on Earth's ground. One rule for snow and for an air's own frost."
+    },
+    "examples": [
+     {
+      "d": 0.0,
+      "z0": 0.01,
+      "k": 2.5,
+      "r": 2.5,
+      "f": 0.0
+     },
+     {
+      "d": 0.0343,
+      "z0": 0.01,
+      "k": 2.5,
+      "r": 2.5,
+      "f": 0.49962
+     },
+     {
+      "d": 0.2,
+      "z0": 0.01,
+      "k": 2.5,
+      "r": 2.5,
+      "f": 0.996682
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.dust_mantle",
+   "version": "2.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "dust_lift_ratio",
+     "letter": "r"
+    },
+    {
+     "port": "exposure_age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "dust_mantle_depth",
+     "letter": "h"
+    },
+    {
+     "port": "dust_mantle_cover",
+     "letter": "c"
+    }
+   ],
+   "params": [
+    {
+     "param": "dust_fallout_rate",
+     "letter": "F",
+     "default": 3.38e-13,
+     "range": [
+      1e-15,
+      1e-10
+     ],
+     "description": "thickness of dust settling out of the air onto the ground each second, m/s: one airfall grain diameter in about 100 sols on the Mars Exploration Rovers' calibration targets (Kinch et al. 2007; Viking's landers saw a few micrometres a year, Arvidson et al. 1983). Measured on Mars; one fallout for every dusty world until the air's own dust load sets it (fudge register)"
+    },
+    {
+     "param": "dust_optical_thickness",
+     "letter": "htau",
+     "default": 1.02e-05,
+     "range": [
+      1e-06,
+      0.0001
+     ],
+     "description": "thickness of settled dust per unit of its optical depth, m: optical depth 0.44 after about one and a half grain diameters (3 micrometre grains, 80% pore space) on the rovers' targets (Kinch et al. 2007)"
+    }
+   ],
+   "references": [
+    "Kinch, K. M. et al. 2007, Journal of Geophysical Research 112, E06S03: dust settling on the Mars Exploration Rovers' Pancam calibration targets reached optical depth 0.44 by sol 150 on Spirit, the layer growing one grain diameter per about 100 sols. doi:10.1029/2006JE002807",
+    "Christensen, P. R. 1986, Journal of Geophysical Research 91, 3533: dust from global storms settles evenly over the equatorial region and is later removed only from the dark regions, so it accumulates, 0.1 to 2 m deep, in the bright ones (Tharsis, Arabia, Elysium). doi:10.1029/JB091iB03p03533",
+    "Henley, T. L. J. et al. 2025, Journal of Geophysical Research Planets: dust coverage on rocks in Gale crater is lowest beside active sand, where saltating grains strike and lift the dust. doi:10.1029/2023JE008184",
+    "Lorenz, R. D. et al. 2021, Planetary and Space Science 207, 105337: landers' solar arrays gather dust at about 0.2% a sol until wind events clean them; how often they are cleaned depends on the local winds. doi:10.1016/j.pss.2021.105337"
+   ],
+   "shown": "h = F max(1 − r, 0) t; c = 1 − e^(−2h/h_τ)",
+   "equation": {
+    "name": "How thick a dust mantle lies where the wind lifts dust again",
+    "formula": "tt = max(t, 0)\nh = F * max(1 - r, 0) * tt\nc = if htau <= 0 then 0 else 1 - exp(-2 * h / htau)",
+    "inputs": {
+     "r": {
+      "kind": "surface.dust_lift_ratio",
+      "unit": "1",
+      "name": "dust the wind lifts from this ground, as a share of the dust that falls on it"
+     },
+     "t": {
+      "kind": "surface.exposure_age",
+      "unit": "s",
+      "name": "time the ground has lain open"
+     },
+     "F": {
+      "kind": "model.dust_fallout_rate",
+      "unit": "m s-1",
+      "name": "dust settling out of the air"
+     },
+     "htau": {
+      "kind": "model.dust_optical_thickness",
+      "unit": "m",
+      "name": "settled dust per unit optical depth"
+     }
+    },
+    "outputs": {
+     "h": {
+      "kind": "surface.dust_mantle_depth",
+      "unit": "m",
+      "name": "mean depth of the dust mantle"
+     },
+     "c": {
+      "kind": "surface.dust_mantle_cover",
+      "unit": "1",
+      "name": "share of the ground's light the dust mantle sends back in place of the rock's"
+     }
+    },
+    "source": {
+     "text": "Kinch, K. M. et al. 2007, Journal of Geophysical Research 112, E06S03",
+     "doi": "10.1029/2006JE002807",
+     "where": "airfall dust settling, and its optical depth, on the rovers' calibration targets"
+    },
+    "explain": {
+     "curious": "Fine dust drifts down out of a dusty sky everywhere, all the time. The same dust was lifted somewhere: where strong winds set sand hopping, the grains knock it off again faster than it falls, so the dark rock beneath shows; where the wind seldom gets that strong, the dust piles up into a bright blanket. That is why Mars has dark markings on a bright orange world.",
+     "science": "Dust settles evenly at F (Christensen 1986). Saltating grains lift it where the wind passes the threshold that starts sand moving (Henley et al. 2025); the dust is conserved, so the ground lifts r times what falls on it, r its rate of lifting over the mean. Ground that lifts less than it gets (r < 1) gathers a mantle F (1 − r) t deep in the time t it has lain open; ground that lifts more is swept bare. Light makes two passes through the mantle, so the share of the light it sends back in place of the rock's is 1 − exp(−2h/h_τ)."
+    },
+    "examples": [
+     {
+      "r": 0.0,
+      "t": 100000000.0,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 3.38e-05,
+      "c": 0.9986764675
+     },
+     {
+      "r": 1.5,
+      "t": 1.420092e+17,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 0.0,
+      "c": 0.0
+     },
+     {
+      "r": 0.5,
+      "t": 20000000.0,
+      "F": 3.38e-13,
+      "htau": 1.02e-05,
+      "h": 3.38e-06,
+      "c": 0.484565527491
      }
     ]
    }

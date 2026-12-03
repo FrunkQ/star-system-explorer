@@ -22,9 +22,16 @@ use sse_flow::Reference;
 
 mod belts;
 pub mod glow;
+mod hot;
+mod plasma;
 mod sol;
-pub use belts::{BeltDose, BeltGap, BeltSettings, BeltShell, Belts, ShieldData};
+pub use belts::{
+    energy_bands, BeltDose, BeltGap, BeltSettings, BeltShell, Belts, EnergyBand, MoonGround,
+    ShieldData,
+};
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
+pub use hot::{HotAtMoon, HotIons, HotSettings};
+pub use plasma::{PlasmaDisc, PlasmaSource};
 pub use sol::{solar_system, MeasuredField, SolField, WindField};
 pub use sse_atoms::belts::Electron;
 
@@ -129,6 +136,20 @@ pub struct Body {
     /// Outer edge of rings dense enough to absorb trapped particles, m (0: none).
     #[serde(default)]
     pub rings_outer_m: f64,
+    /// G times the body's mass, m³/s² (0 if unknown): moons' orbital speeds
+    /// for the plasma ledger.
+    #[serde(default)]
+    pub gm_m3_s2: f64,
+    /// Radial diffusion of trapped electrons, D_LL = D0 L³, D0 in planet
+    /// radii squared per second (0 if unknown: moons then sweep no gap
+    /// below the belt's limit).
+    #[serde(default)]
+    pub radial_diffusion_d0_per_s: f64,
+    /// Which way the dipole points against the spin: +1 along it (Jupiter,
+    /// Saturn), -1 against it (Earth); 0 if unknown, taken as along it.
+    /// It sets which way trapped electrons drift against the plasma.
+    #[serde(default)]
+    pub polarity: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -137,6 +158,16 @@ pub struct MoonOrbit {
     pub orbit_m: f64,
     #[serde(default)]
     pub radius_m: f64,
+    /// Gas the moon gives off into the field, kg/s (plumes, volcanoes, its
+    /// air stripped), and the mean mass of its ions once broken up, u.
+    #[serde(default)]
+    pub gas_kg_s: f64,
+    #[serde(default)]
+    pub ion_mass_u: f64,
+    /// The moon's own dipole field at its surface on its magnetic equator,
+    /// T (0 for none): it shields its low latitudes (Ganymede).
+    #[serde(default)]
+    pub surface_field_t: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -162,6 +193,8 @@ pub struct Settings {
     pub muon_share: f64,
     /// MF7 part 2: radiation belts.
     pub belts: BeltSettings,
+    /// PL2: the hot ions' shape rows.
+    pub hot: HotSettings,
     /// MF9 part 2b: the energy of the electrons each driver rains in.
     pub aurora: AuroraSettings,
     /// Electron mass, charge and ε₀, read from the master data sheet by the
@@ -184,6 +217,7 @@ impl Default for Settings {
             lambda_mu_kg_m2: 6000.0,
             muon_share: 0.0045,
             belts: BeltSettings::default(),
+            hot: HotSettings::default(),
             aurora: AuroraSettings::default(),
             electron: None,
         }
@@ -247,6 +281,15 @@ pub struct Oval {
     pub edges_deg: [f64; 2],
     /// Full width, degrees of latitude.
     pub width_deg: f64,
+    /// A wind oval's centre, moved from the magnetic pole toward midnight,
+    /// degrees (block `sse.glow.oval_night_side`; the star's wind stretches
+    /// the field into a tail on the night side). Absent for a spin oval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub night_shift_deg: Option<f64>,
+    /// A wind oval's power by magnetic local time φ (0 at midnight) goes as
+    /// 1 + b cos φ: this is b (same block). Absent for a spin oval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub midnight_bias: Option<f64>,
     /// Its power, lines, heights and colour (absent without a power).
     #[serde(flatten, default, skip_serializing_if = "Option::is_none")]
     pub glow: Option<Glow>,
@@ -329,6 +372,15 @@ pub struct FieldRead {
     pub aurora: Option<Aurora>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub belts: Option<Belts>,
+    /// PL2: belt electrons onto each moon's ground, by face.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub moon_ground: Vec<MoonGround>,
+    /// PL2: the hot ions the disc's spin energy heats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hot: Option<HotIons>,
+    /// PL1: the plasma disc the moons' gas fills.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plasma: Option<PlasmaDisc>,
     pub why: Vec<String>,
     pub stand_ins: Vec<String>,
     pub references: Vec<Reference>,
@@ -359,6 +411,15 @@ const FIELD_BLOCKS: &[&str] = &[
     "sse.glow.wind_power",
     "sse.glow.spin_power",
     "sse.glow.line_survival",
+    "sse.plasma.hot_energy",
+    "sse.plasma.hot_ion_energy",
+    "sse.plasma.hot_ion_flux",
+    "sse.plasma.charge_exchange",
+    "sse.plasma.cold_delivery",
+    "sse.plasma.pickup",
+    "sse.plasma.ionised_share",
+    "sse.plasma.gas_lifetime",
+    "sse.plasma.disc",
 ];
 
 fn refs_of(ids: &[&str]) -> Vec<Reference> {
@@ -373,6 +434,17 @@ fn refs_of(ids: &[&str]) -> Vec<Reference> {
         }
     }
     out
+}
+
+/// A constant of the sheet in force (the shipped sheet outside a call).
+pub(crate) fn constant(id: &str) -> f64 {
+    static BASE: std::sync::OnceLock<sse_reference::Reference> = std::sync::OnceLock::new();
+    sse_physics::constant(id)
+        .or_else(|| {
+            BASE.get_or_init(sse_reference::Reference::base)
+                .constant(id)
+        })
+        .unwrap_or(f64::NAN)
 }
 
 fn radii(x: f64, r: f64) -> String {
@@ -552,6 +624,20 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
             "sse.shield.air_dose",
         ]);
     }
+    // PL1: the moons' gas fills a plasma disc; its rate, not a typed one,
+    // drives the spin oval and the belts' spectrum.
+    let plasma = plasma::disc_of(b, own_reach, &mut why, &mut stand_ins, &mut used);
+    let with_disc;
+    let b = match &plasma {
+        Some(d) => {
+            with_disc = Body {
+                plasma_source_kg_s: d.plasma_kg_s,
+                ..b.clone()
+            };
+            &with_disc
+        }
+        None => b,
+    };
     let aurora = aurora_of(
         b,
         set,
@@ -566,10 +652,53 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         set,
         own_reach,
         set.electron.as_ref(),
+        plasma.as_ref(),
         &mut why,
         &mut stand_ins,
         &mut used,
     );
+    let hot = hot::hot_of(
+        b,
+        set,
+        plasma.as_ref(),
+        own_reach,
+        &mut why,
+        &mut stand_ins,
+        &mut used,
+    );
+    let mut moon_ground = match (&belts, set.electron.as_ref()) {
+        (Some(bl), Some(q)) => belts::moon_grounds(b, &set.belts, bl, q),
+        _ => vec![],
+    };
+    for h in hot.iter().flat_map(|x| x.moons.iter()) {
+        let i = match moon_ground.iter().position(|g| g.moon == h.moon) {
+            Some(i) => i,
+            None => {
+                moon_ground.push(MoonGround {
+                    moon: h.moon.clone(),
+                    distance_m: h.distance_m,
+                    ..MoonGround::default()
+                });
+                moon_ground.len() - 1
+            }
+        };
+        let g = &mut moon_ground[i];
+        g.ions_w_m2 = h.ions_w_m2;
+        g.ions_trailing_w_m2 = h.ions_trailing_w_m2;
+        g.ions_leading_w_m2 = h.ions_leading_w_m2;
+    }
+    own_shields(b, &mut moon_ground, &mut why, &mut stand_ins);
+    if let Some(d) = plasma.as_ref() {
+        plasma::cold_onto_moons(
+            b,
+            d,
+            own_reach,
+            &mut moon_ground,
+            &mut why,
+            &mut stand_ins,
+            &mut used,
+        );
+    }
     Ok(FieldRead {
         address: b.address.clone(),
         pressed_by: pressed_by.into(),
@@ -582,6 +711,9 @@ pub fn read(b: &Body, set: &Settings) -> Result<FieldRead, String> {
         shield,
         aurora,
         belts,
+        moon_ground,
+        hot,
+        plasma,
         why,
         stand_ins,
         references: refs_of(&used),
@@ -748,6 +880,13 @@ fn aurora_of(
             },
         });
     }
+    // The night side (offset circle): where the oval's middle sits toward
+    // midnight and how much brighter it is there, through the block in force.
+    used.push("sse.glow.oval_night_side");
+    let mid = 0.5 * (we[0] + we[1]);
+    let night = glow::run("sse.glow.oval_night_side", &[mid * m::PI / 180.0])?;
+    let (night_shift, bias) = (deg(night[0]), night[1]);
+    why.push(format!("The star's wind stretches the field into a tail on the night side, so the oval's centre sits about {:.1}° toward midnight and it shines brightest there.", night_shift));
     ovals.push(Oval {
         driver: "wind".into(),
         maps_to_m: nose,
@@ -756,6 +895,8 @@ fn aurora_of(
         spin_latitude_range_deg: spin_range(lat),
         edges_deg: we,
         width_deg: we[1] - we[0],
+        night_shift_deg: Some(night_shift),
+        midnight_bias: Some(bias),
         glow: wind_glow,
     });
     if b.plasma_source_kg_s > 0.0 && b.pedersen_conductance_s > 0.0 {
@@ -804,6 +945,8 @@ fn aurora_of(
                 spin_latitude_range_deg: spin_range(l),
                 edges_deg: se,
                 width_deg: se[1] - se[0],
+                night_shift_deg: None,
+                midnight_bias: None,
                 glow: spin_glow,
             });
         }
@@ -957,3 +1100,64 @@ fn shield_of(
 
 #[cfg(test)]
 mod tests;
+
+/// A moon with a field of its own (Ganymede) holds a small magnetosphere
+/// inside its host's: its nose stands where the two fields' pressures meet,
+/// r/R = (2 B_moon / B_host)^(1/3), and a dipole line through the nose
+/// meets the ground at cos²λ = R/r. Below that latitude the moon's lines
+/// close and the host's particles cannot reach the ground; above it the
+/// polar caps take them as an unshielded moon would.
+fn own_shields(
+    b: &Body,
+    grounds: &mut [MoonGround],
+    why: &mut Vec<String>,
+    stand_ins: &mut Vec<String>,
+) {
+    let r = b.radius_m;
+    if b.moment_a_m2 <= 0.0 || r <= 0.0 {
+        return;
+    }
+    let b0 = MU0 * b.moment_a_m2 / (4.0 * m::PI * r * r * r);
+    let mut any = false;
+    for g in grounds.iter_mut() {
+        let Some(mo) = b.moons.iter().find(|mo| mo.address == g.moon) else {
+            continue;
+        };
+        if mo.surface_field_t <= 0.0 || mo.radius_m <= 0.0 || g.distance_m <= r {
+            continue;
+        }
+        let host = b0 * m::pow(r / g.distance_m, 3.0);
+        let nose = m::cbrt(2.0 * mo.surface_field_t / host);
+        if nose <= 1.0 {
+            continue;
+        }
+        let lat = m::acos(m::sqrt(1.0 / nose));
+        let shielded = m::sin(lat);
+        let open = 1.0 - shielded;
+        for v in [
+            &mut g.electrons_w_m2,
+            &mut g.electrons_trailing_w_m2,
+            &mut g.electrons_leading_w_m2,
+            &mut g.ions_w_m2,
+            &mut g.ions_trailing_w_m2,
+            &mut g.ions_leading_w_m2,
+        ] {
+            *v *= open;
+        }
+        g.shield_latitude_deg = lat * 180.0 / m::PI;
+        g.shielded_share = shielded;
+        any = true;
+        why.push(format!(
+            "{}'s own field ({:.0} nT at its equator against its host's {:.0} nT) stands {:.1} of its radii out and closes its lines below {:.0}° latitude: {:.0}% of its ground is shielded, and the poles take the rest.",
+            g.moon,
+            mo.surface_field_t * 1e9,
+            host * 1e9,
+            nose,
+            g.shield_latitude_deg,
+            shielded * 100.0
+        ));
+    }
+    if any {
+        stand_ins.push("own shields: the moon's dipole and its host's field meet by pressure alone with no current sheet or tilt, and one boundary latitude serves every energy and both electrons and ions (Ganymede's is measured nearer 40° for electrons and 30° for ions)".into());
+    }
+}

@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| RW-spin-cut | `packs/base-sol/motion/iau-wgccre.json` | The rotation elements leave out terms below 0.01 degree (Mercury's librations, Jupiter's pole wobble, the Moon's d² term), and take Phobos and Deimos from the 2009 report | Below what any screen can show; Phobos's and Deimos's 2009 elements were the ones at hand (both are turned by the lock until their places are measured) | The full 2015 report's terms, read at source (the moons' and Ceres's entries are typed from memory: unverified; the planets', the Moon's and Pluto's are checked against a transcription) | Partly verified |

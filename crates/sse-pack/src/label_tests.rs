@@ -135,3 +135,76 @@ fn an_about_block_reads_and_moves_no_hash_when_absent() {
     assert_eq!(a.downloaded_data, vec!["gcat"]);
     assert_eq!(full.suggests[0].id, "acme.parts");
 }
+
+// ------------------------------------------------------------- SP2 layering
+
+#[derive(Deserialize)]
+struct LPack {
+    id: String,
+    other: serde_json::Value,
+    #[serde(default)]
+    replaces: serde_json::Value,
+}
+
+#[derive(Deserialize)]
+struct LCase {
+    name: String,
+    stack: Vec<LPack>,
+    clashes: serde_json::Value,
+    one_at_a_time: serde_json::Value,
+}
+
+#[derive(Deserialize)]
+struct LCases {
+    cases: Vec<LCase>,
+}
+
+fn lpack(p: &LPack) -> PackManifest {
+    let mut v = serde_json::json!({
+        "format": "sse.pack/1", "id": p.id, "version": "1.0.0", "kind": ["universe"],
+        "kernel_range": "^0.1", "licence": "CC-BY-4.0", "provides": {"other": p.other}
+    });
+    if !p.replaces.is_null() {
+        v["replaces"] = p.replaces.clone();
+    }
+    PackManifest::from_value(&v).unwrap()
+}
+
+#[test]
+fn shared_layering_cases_hold() {
+    let c: LCases = serde_json::from_str(include_str!("../pack-layering-cases.json")).unwrap();
+    assert!(c.cases.len() >= 6);
+    for x in c.cases {
+        let stack: Vec<PackManifest> = x.stack.iter().map(lpack).collect();
+        let l = crate::layering(&stack);
+        let got = serde_json::to_value(&l).unwrap();
+        assert_eq!(got["clashes"], x.clashes, "{}: clashes", x.name);
+        assert_eq!(
+            got["one_at_a_time"], x.one_at_a_time,
+            "{}: one at a time",
+            x.name
+        );
+    }
+}
+
+#[test]
+fn a_data_replacement_resolves_and_names_a_lower_pack() {
+    let c: LCases = serde_json::from_str(include_str!("../pack-layering-cases.json")).unwrap();
+    let on_purpose = &c.cases[1];
+    let stack: Vec<PackManifest> = on_purpose.stack.iter().map(lpack).collect();
+    assert!(crate::resolve(&stack, "0.1.0").is_ok());
+    // Naming a pack that is not lower in the stack is refused in words.
+    let wrong = crate::resolve(&stack[1..], "0.1.0").unwrap_err();
+    assert!(
+        wrong[0].message.contains("not lower in the stack"),
+        "{wrong:?}"
+    );
+}
+
+#[test]
+fn the_shipped_packs_stacked_together_clash_nowhere_silently() {
+    let all: Vec<PackManifest> = shipped().into_iter().map(|(_, p)| p).collect();
+    let l = crate::layering(&all);
+    let silent: Vec<&str> = l.silent().map(|c| c.thing.as_str()).collect();
+    assert!(silent.is_empty(), "{silent:?}");
+}

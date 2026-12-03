@@ -1,7 +1,7 @@
 {
  "format": "sse.formulas/1",
  "family": "sse.shape",
- "about": "A body's shape from its spin (and, later, a companion's pull): XO design, 'shape from spin and a companion's pull for every body'. The tidal part (sse.shape.spin_and_pull, Roche model) will take this block's output.",
+ "about": "A body's shape from its spin and a companion's pull: XO design, 'shape from spin and a companion's pull for every body'. The tidal part, sse.shape.spin_and_pull, gives a moon that always faces its world its triaxial figure (P10b).",
  "atoms": [
   {
    "id": "sse.shape.spin_flattening",
@@ -155,6 +155,175 @@
       "Re": 71602250.65647323,
       "Rp": 66902257.54978947,
       "q": 0.08913312543998453
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.shape.spin_and_pull",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "mean_radius",
+     "letter": "R"
+    },
+    {
+     "port": "inertia_factor",
+     "letter": "C"
+    },
+    {
+     "port": "host_mass",
+     "letter": "Mp"
+    },
+    {
+     "port": "semi_major_axis",
+     "letter": "a"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "long_radius",
+     "letter": "A"
+    },
+    {
+     "port": "middle_radius",
+     "letter": "B"
+    },
+    {
+     "port": "polar_radius",
+     "letter": "Cp"
+    },
+    {
+     "port": "spin_parameter",
+     "letter": "q"
+    }
+   ],
+   "constants": {
+    "G": "sheet/G"
+   },
+   "checks": [
+    {
+     "port": "mass",
+     "min": 0,
+     "finite": true,
+     "says": "mass must be more than zero, got {}"
+    },
+    {
+     "port": "mean_radius",
+     "min": 0,
+     "finite": true,
+     "says": "radius must be more than zero, got {}"
+    },
+    {
+     "port": "inertia_factor",
+     "min": 0,
+     "max": 0.4,
+     "says": "the moment of inertia factor lies between 0 (all mass at the centre) and 0.4 (uniform), got {}"
+    },
+    {
+     "port": "host_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass of what it circles must be more than zero, got {}"
+    },
+    {
+     "port": "semi_major_axis",
+     "min": 0,
+     "finite": true,
+     "says": "the orbit's size must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Dermott, S. F. and Thomas, P. C. 1988, The shape and internal structure of Mimas, Icarus 73, 25: a synchronous satellite in hydrostatic equilibrium is a triaxial ellipsoid with (b - c)/(a - c) = 1/4. doi:10.1016/0019-1035(88)90082-1",
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press, sections 4.5 and 4.6 (the tidal and spin potentials, the fluid Love number h and the Darwin-Radau relation). doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "ω² = G(M_p + M)/a³ (it turns once an orbit), q = ω²R³/GM; h = 5 / (1 + (25/4)(1 − (3/2)C)²) (Darwin-Radau); a = R(1 + 7hq/6) toward what it circles, b = R(1 − hq/3) along its orbit, c = R(1 − 5hq/6) at the poles",
+   "equation": {
+    "name": "How a moon that always faces its world is stretched toward it",
+    "formula": "w2 = G * (Mp + M) / (a * a * a)\nd = 1 - 3 / 2 * C\nh = 5 / (1 + 25 / 4 * d * d)\nq = w2 * R * R * R / (G * M)\nA = R * (1 + 7 / 6 * h * q)\nB = R * (1 - 1 / 3 * h * q)\nCp = R * (1 - 5 / 6 * h * q)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the moon"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "mean radius of the moon (a sphere of the same volume)"
+     },
+     "C": {
+      "kind": "model.moment_of_inertia_factor",
+      "unit": "1",
+      "name": "moment of inertia over M R² (0.4 uniform, lower when mass sinks to the centre)",
+      "valid": [
+       0.0,
+       0.4
+      ]
+     },
+     "Mp": {
+      "kind": "orbit.host_mass",
+      "unit": "kg",
+      "name": "mass of what it circles"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the orbit"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "shape.long_radius",
+      "unit": "m",
+      "name": "radius toward what it circles (the longest)"
+     },
+     "B": {
+      "kind": "shape.middle_radius",
+      "unit": "m",
+      "name": "radius along its orbit"
+     },
+     "Cp": {
+      "kind": "shape.short_radius",
+      "unit": "m",
+      "name": "radius at the poles, its shortest"
+     },
+     "q": {
+      "kind": "shape.spin_parameter",
+      "unit": "1",
+      "name": "spin's pull outward at the equator over gravity's pull in"
+     }
+    },
+    "source": {
+     "text": "Dermott, S. F. and Thomas, P. C. 1988, Icarus 73, 25",
+     "doi": "10.1016/0019-1035(88)90082-1",
+     "where": "the hydrostatic figure of a synchronous satellite"
+    },
+    "explain": {
+     "curious": "A moon that always shows its world the same face is pulled into an egg pointing at it: the pull is three times the spin's fling, so its long axis outgrows the poles' shortening. Mimas comes out 206 by 197 by 193 km; Cassini measured 208 by 197 by 191.",
+     "science": "First-order hydrostatic figure under the spin and tidal potentials of a synchronous orbit (ω² = G(M_p+M)/a³): radial displacement h q R times the degree-2 potential's shape, h the fluid Love number from Darwin-Radau (h = 2f/q). Gives (b − c)/(a − c) = 1/4 and keeps the volume to first order. Good for small q; a body with a frozen-in bulge (the Moon's) or one not relaxed is not described."
+    },
+    "examples": [
+     {
+      "M": 3.79e+19,
+      "R": 198667.0,
+      "C": 0.3016,
+      "Mp": 5.683e+26,
+      "a": 185520000.0,
+      "A": 206091.63152178802,
+      "B": 196545.67670806055,
+      "Cp": 193363.69177015143,
+      "q": 0.018413802012666222
      }
     ]
    }

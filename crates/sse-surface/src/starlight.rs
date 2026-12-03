@@ -7,8 +7,10 @@
 //!   (`Anchor::luminosity_lsun`), carried through time by its life line;
 //!   for a generated star, the life line itself. Companion stars add their
 //!   own light ([`crate::OtherLight`]).
-//! - The arithmetic is the formula blocks `sse.climate.insolation`
-//!   (S = L / 4πd²) and `sse.orbit.period` (Kepler), and the Sun's
+//! - The light arriving comes through the light door (LD1,
+//!   `sse-light-door`), every star a source, spread by the formula block
+//!   `sse.climate.insolation` (S = L / 4πd²) in force; the year is the
+//!   block `sse.orbit.period` (Kepler), and the Sun's
 //!   luminosity and the masses come from the data sheet, all read through
 //!   the physics in force (ER). Outside a kernel call nothing is in force,
 //!   and the climate says it assumed a sun-like star instead.
@@ -115,19 +117,23 @@ pub fn orbit_days(b: &Body) -> Option<(f64, bool)> {
     Some(period_days(o.a_au, o.host_msun, b.mass_earth))
 }
 
+/// The spreading law in force: the block `sse.climate.insolation`, handed
+/// to the light door.
+pub fn law_in_force(l_w: f64, d_m: f64) -> Option<f64> {
+    block("sse.climate.insolation", &[l_w, d_m])
+}
+
 /// Starlight arriving at `b`, W/m² facing the star, at `t_gyr` after the
-/// world formed: each star's own luminosity at that age over its distance
-/// squared (`sse.climate.insolation`). None when nothing says how bright
-/// the star is.
+/// world formed: each star's own luminosity at that age, through the light
+/// door (LD1) with the law in force (`sse.climate.insolation`). None when
+/// nothing says how bright the star is.
 pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
     let l_sun = sse_physics::constant("L_sun")?;
     // Nothing in force: no block to run, so say so rather than guess.
     block("sse.climate.insolation", &[l_sun, AU])?;
-    let at = |l_lsun: f64, d_au: f64| -> f64 {
-        if l_lsun <= 0.0 || d_au <= 0.0 {
-            return 0.0;
-        }
-        block("sse.climate.insolation", &[l_lsun * l_sun, d_au * AU]).unwrap_or(0.0)
+    let star = |l_lsun: f64, d_au: f64| sse_light_door::Source::new(l_lsun * l_sun, d_au * AU);
+    let door = |sources: &[sse_light_door::Source]| {
+        sse_light_door::Door::open().whole_w_m2(sources, &law_in_force)
     };
     match &b.climate {
         Climate::Star {
@@ -141,11 +147,11 @@ pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
             let fits = Fits::new(*z);
             let age = formed_myr + t_gyr * 1000.0;
             let d = b.star_au.unwrap_or(*a_au);
-            let mut s = at(life.state_at(&fits, age).luminosity, d);
+            let mut sources = vec![star(life.state_at(&fits, age).luminosity, d)];
             for o in others {
-                s += at(o.life.state_at(&fits, age).luminosity, o.d_au);
+                sources.push(star(o.life.state_at(&fits, age).luminosity, o.d_au));
             }
-            Some(s)
+            Some(door(&sources))
         }
         Climate::Fixed { then: Some(an), .. } => {
             let fits = Fits::new(an.z);
@@ -160,7 +166,7 @@ pub fn starlight_w_m2(b: &Body, t_gyr: f64) -> Option<f64> {
                 Some(l) => l,
                 None => now,
             };
-            Some(at(l, star_place(b)?.d_au))
+            Some(door(&[star(l, star_place(b)?.d_au)]))
         }
         Climate::Fixed { then: None, .. } => None,
     }

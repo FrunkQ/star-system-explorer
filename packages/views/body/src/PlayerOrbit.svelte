@@ -16,7 +16,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { subjectName, type Globe, type Json, type PlayerContext, type PlayerScene } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, mountGlobe, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
+  import { LIBRARY, mountGlobe, TRUE_RELIEF, type AirFacts, type GlobeRun, type GlobeRunOptions } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 
   let { ctx, scene, params }: { ctx: PlayerContext; scene: PlayerScene; params: Record<string, Json> } = $props();
@@ -72,7 +72,7 @@
     library: LIBRARY,
     recipe: "true-colour",
     tier: String(params.tier ?? "auto") as GlobeRunOptions["tier"],
-    knobs: { relief: 0.5, detail: 0.5 },
+    knobs: { relief: TRUE_RELIEF, detail: 0.5 },
     budget_ms: 33.3,
     governor: true,
     spin: params.spin !== false,

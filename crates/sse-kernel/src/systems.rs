@@ -1208,7 +1208,10 @@ pub(crate) fn pair_flow(
         &[],
         &time.star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1290,7 +1293,10 @@ pub(crate) fn age_pair(
         &planets,
         &star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1332,7 +1338,10 @@ pub(crate) fn read_novae(
         &[],
         &time.star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &seed,
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1383,5 +1392,53 @@ pub(crate) fn read_white_dwarf(
         .map_err(|e| err("bad_white_dwarf", e))?;
     Ok(Response::WhiteDwarfRead {
         white_dwarf: serde_json::to_value(r).expect("plain data"),
+    })
+}
+
+/// B3c: a neutron star's spin and field at its ages.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn read_neutron_star(
+    mass_msun: f64,
+    z: Option<f64>,
+    ages_myr: Vec<f64>,
+    address: String,
+    glitches: Option<serde_json::Value>,
+    bursts: Option<serde_json::Value>,
+    seed: Option<String>,
+    time: Option<&sse_time::epoch::TimeSettings>,
+) -> Out {
+    use sse_time::neutron_star::*;
+    let glitches: Option<GlitchWindowIn> = match glitches {
+        Some(g) => Some(
+            serde_json::from_value(g)
+                .map_err(|e| err("bad_neutron_star", format!("glitches: {e}")))?,
+        ),
+        None => None,
+    };
+    let bursts: Option<BurstWindowIn> = match bursts {
+        Some(b) => Some(
+            serde_json::from_value(b)
+                .map_err(|e| err("bad_neutron_star", format!("bursts: {e}")))?,
+        ),
+        None => None,
+    };
+    let time = time.ok_or_else(|| {
+        err(
+            "no_time_settings",
+            "no pack in the stack provides time settings",
+        )
+    })?;
+    let input = NeutronStarIn {
+        mass_msun,
+        z: z.unwrap_or(crate::adopt::DEFAULT_Z),
+        ages_myr,
+        address,
+        glitches,
+        bursts,
+    };
+    let seed = sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4"));
+    let r = read(&input, &seed, &time.neutron_star).map_err(|e| err("bad_neutron_star", e))?;
+    Ok(Response::NeutronStarRead {
+        neutron_star: serde_json::to_value(r).expect("plain data"),
     })
 }
