@@ -36,6 +36,7 @@ packs/base-physics/formulas/orbit.json
 packs/base-physics/formulas/outflow.json
 packs/base-physics/formulas/planet.json
 packs/base-physics/formulas/plasma.json
+packs/base-physics/formulas/pulse.json
 packs/base-physics/formulas/range.json
 packs/base-physics/formulas/redox.json
 packs/base-physics/formulas/remnant.json

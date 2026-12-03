@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 29 Nov 2026 | The star census's B2 to B6 come back as a status file with owners (`handover/status/star-census.md`), with XO19 (pulsating stars) folded into B2 and BX4 (novae and Type Ia) into B3 and B4, so the same work is not planned twice. B3 first: white dwarf atmospheres for Orac's coloured white dwarf test (ND1), supernova and nova events for the flashes, pulsars for track XO. Alex 12:49 UTC on the systems audit, "Agree to all your recs. But let's fold in other missing stuff before continuing" (cmsg_01GfHXPYo5jriztTyorb19BHNAXNcvVZuepsWqTVzS3G4T), question 8. | `handover/design/SSE4-star-census.md`, `status/star-census.md`, XO, BX, ND |
