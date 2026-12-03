@@ -58,6 +58,10 @@ export interface TrueBody {
   ring_kernel?: KernelRing;
   /** How much its spin flattens it (true-shape.ts `readTrueShape`, TA6). */
   flatten?: number;
+  /** A locked moon's three semi-axes over its mean radius, x toward its host (true-shape.ts `readTrueShape`, P10b). */
+  stretch?: [number, number, number];
+  /** Toward its host in the drawing's space, for `stretch` when the view gives no spin frame. */
+  toward?: Vec3;
   /** Its aurora under the view's exposure (aurora.ts `exposeAurora`), drawn as shells round its pole. */
   aurora?: AuroraDraw | null;
   /** Its seas' glint, as the kernel works it out (weather op `glint`: slope variance and reflectance), when read. */
@@ -65,7 +69,7 @@ export interface TrueBody {
 }
 
 /** The GPU fields of a body's True face. */
-export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "pole" | "glint" | "aurora">;
+export type TrueLook = Pick<GpuItem, "colour" | "shines" | "surface" | "rings" | "face" | "mesh" | "clouds" | "air" | "glow" | "plumes" | "flatten" | "stretch" | "toward" | "pole" | "glint" | "aurora">;
 
 // Whether a surface has any liquid ground, worked out once per picture.
 const wetSeen = new WeakMap<object, boolean>();
@@ -128,6 +132,17 @@ export function ringsAssumed(b: TrueBody): boolean {
   return ringsOf(b)?.assumed ?? false;
 }
 
+// Each picture handed in gets a number of its own, so a new picture under the same key is uploaded (gpu.ts keeps one
+// texture a key and uploads again only when the version changes): a giant's stirred still arriving after its first
+// face was never shown (AC-ProArt, 28 Nov).
+const pictureIds = new WeakMap<TrueTexture, number>();
+let pictures = 0;
+const pictureId = (t: TrueTexture): number => {
+  let n = pictureIds.get(t);
+  if (n === undefined) pictureIds.set(t, (n = ++pictures));
+  return n;
+};
+
 /** A body's face in True. */
 export function trueLook(b: TrueBody): TrueLook {
   const out: TrueLook = { colour: b.colour };
@@ -137,15 +152,20 @@ export function trueLook(b: TrueBody): TrueLook {
     const f = b.flow;
     // Carried by its winds: a new picture each time asked, uploaded into the same texture by its version.
     if (f && f.dt_s && b.radius_m && b.radius_m > 0)
-      out.surface = { key: b.key, texture: flowFace(b.surface, f.flow, { radius_m: b.radius_m, dt_s: f.dt_s }), version: f.dt_s };
-    else out.surface = { key: b.key, texture: b.surface };
+      out.surface = { key: b.key, texture: flowFace(b.surface, f.flow, { radius_m: b.radius_m, dt_s: f.dt_s }), version: `${pictureId(b.surface)}:${f.dt_s}` };
+    else out.surface = { key: b.key, texture: b.surface, version: pictureId(b.surface) };
   }
   // Liquid ground glints in its star's light (gpu-shade.ts): drawn on the face pictures, which carry where it is wet.
   if (!b.star && b.surface && hasLiquid(b.surface)) out.glint = { ...(b.sea?.slope_variance !== undefined ? { slope_variance: b.sea.slope_variance } : {}), ...(b.sea?.normal_reflectance !== undefined ? { normal_reflectance: b.sea.normal_reflectance } : {}) };
   if (!b.star && b.flatten && b.flatten > 0) ((out.flatten = b.flatten), (out.pole = b.pole));
+  if (!b.star && b.stretch && !b.figure) {
+    out.stretch = b.stretch;
+    out.pole = b.pole;
+    if (b.toward) out.toward = b.toward;
+  }
   if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds };
   if (!b.star && b.air) {
-    const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}`;
+    const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;
     if (!tables.has(key)) tables.set(key, airLuts(b.air));
     out.air = { key, shape: b.air, luts: tables.get(key)! };
   }

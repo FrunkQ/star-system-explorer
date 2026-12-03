@@ -15,11 +15,15 @@ rm -rf packages/shell/public/packs && mkdir -p packages/shell/public/packs
 cp packs/base-physics/pack.json packages/shell/public/packs/base-physics.json
 cp packs/base-time/pack.json packages/shell/public/packs/base-time.json
 cp packs/base-sol/pack.json packages/shell/public/packs/base-sol.json
+# Measured double stars for the start sheet (Alpha Centauri, Kepler-16), in base-sol's sheet shape (BC1).
+cp packs/base-starters/pack.json packages/shell/public/packs/base-starters.json
 cp packs/base-reference/pack.json packages/shell/public/packs/base-reference.json
 # The base names pack, offered on the Names page while no pack on the stack carries names (NM6).
 cp packs/base-names/pack.json packages/shell/public/packs/base-names.json
 # The class atlases the Classes page shows while no pack on the stack carries classes (the class gallery).
 cp packs/base-atlas/pack.json packages/shell/public/packs/base-atlas.json
+# The liquid-water zone's fits, offered to star_zones while no pack on the stack gives them (system edit, WH8).
+cp packs/base-climate/pack.json packages/shell/public/packs/base-climate.json
 cp packs/sse3-classic/pack.json packages/shell/public/packs/sse3-classic.json
 cp packs/base-ships/pack.json packages/shell/public/packs/base-ships.json
 cp packs/base-parts/pack.json packages/shell/public/packs/base-parts.json

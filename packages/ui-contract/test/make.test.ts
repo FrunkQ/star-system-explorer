@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
-import { beltBand, cloudShape, cloudSubjects, v3BeltShape, importedSystems, noWorldsWhy, reportSummary, sceneFromFormation, sceneFromImport } from "../src/make.ts";
+import { beltBand, cloudShape, cloudSubjects, v3BeltShape, importedSystems, noWorldsWhy, reportSummary, sceneFromFormation, sceneFromImport, sceneFromResolved, type SystemResolved } from "../src/make.ts";
+import { childrenOf, primaryOf } from "../src/scene.ts";
 import { describeLight, litFromSystem } from "../src/light.ts";
 import { nodeKernel } from "./node-kernel.ts";
 
@@ -64,9 +65,11 @@ test("a generated system is a scene; the same seed gives the same system", async
     assert.deepEqual(sceneFromFormation(a.result, "kernel-form-6"), sceneFromFormation(b.result, "kernel-form-6"));
     const scene = sceneFromFormation(a.result, "kernel-form-6");
     assert.equal(scene.subjects[0]!.kind, "star");
-    assert.equal(scene.subjects.length, a.result.run.worlds.length + 1);
+    // Every star (this seed grows a pair; the companion was left out of the preview before) and every world.
+    assert.equal(scene.subjects.filter((x) => x.kind === "star").length, a.result.run.history.stars.length);
+    assert.equal(scene.subjects.length, a.result.run.worlds.length + a.result.run.history.stars.length);
     if (a.result.run.worlds.length) {
-      const w = scene.subjects[1]!;
+      const w = scene.subjects.find((x) => x.kind === "planet")!;
       assert.ok(w.orbit && w.orbit.a_au > 0);
       assert.ok(w.facts.some((x) => x.field === "surface_k"));
     } else assert.match(noWorldsWhy(a.result)!, /No worlds/);
@@ -128,4 +131,28 @@ test("a V3 Oort cloud imports as a sphere round the system, its asteroid belt as
   } finally {
     await k.close();
   }
+});
+
+test("a catalogued pair: the star that goes round nothing is the primary, whatever the address order", () => {
+  // As the double-star door enters Alpha Centauri: A at star:0; B and Proxima at body:N, each with only an orbit host.
+  const sys = "u:t/sys:alpha-centauri";
+  const r = {
+    type: "system_resolved",
+    system: sys,
+    source: "facts",
+    facts: {
+      [sys]: { name: "Alpha Centauri" },
+      // The kernel's facts come in address order, so A comes after its companions.
+      [`${sys}/body:0`]: { name: "Alpha Centauri B", "body.kind": "star", "body.mass": 1.86e30, "orbit.host": `${sys}/star:0`, "orbit.semi_major_axis": 3.52e12 },
+      [`${sys}/body:1`]: { name: "Proxima Centauri", "body.kind": "star", "body.mass": 2.4e29, "orbit.host": `${sys}/star:0`, "orbit.semi_major_axis": 1.3e15 },
+      [`${sys}/star:0`]: { name: "Alpha Centauri A", "body.kind": "star", "body.mass": 2.2e30 },
+    },
+    surfaces: [],
+    tiles: [],
+    refused: [],
+  } as unknown as SystemResolved;
+  const scene = sceneFromResolved(r);
+  const primary = primaryOf(scene)!;
+  assert.equal(primary.label, "Alpha Centauri A");
+  assert.deepEqual(childrenOf(scene, primary.address).map((x) => x.label), ["Alpha Centauri B", "Proxima Centauri"]);
 });

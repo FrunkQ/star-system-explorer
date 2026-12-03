@@ -19,6 +19,12 @@ export interface TrueTexture {
   faces?: Composite;
   /** VP3 part 4: the deep patch under a close camera, laid over the bake (texture-ladder.ts `composePatch`). */
   patch?: PatchPicture;
+  /**
+   * PQ4, a clouds layer only (true-air.ts `AirLook.clouds`): what the air lets through to the ground, colour by colour,
+   * over what the layer's alpha already lets through, linear 0..255 RGBA. The GPU multiplies the ground by it before
+   * laying the layer on, so the ground under an orange haze is lit orange: C + (1 - α) F G = C + T G.
+   */
+  filter?: Uint8Array;
 }
 
 /**

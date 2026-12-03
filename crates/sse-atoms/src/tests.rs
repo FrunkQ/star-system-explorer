@@ -1811,16 +1811,41 @@ fn ice_ground_blocks_match_their_sums() {
     assert!(ig::open_loss_m(76.0, 250.0, mw, 1.62, 2380.0, 1.0, 1.4e17, ri, tau) > 1e6);
     assert!(ig::open_loss_m(2.0e-6, 130.0, mw, 1.24, 2440.0, 5.2, 1.4e17, ri, tau) < 1e3);
     let _ = density_solid::H2O;
+    // PQ12: the lag with nothing settling on it is IG1's old law
+    // (1 − e^(−t/τ)); fresh ice settling faster than the lag forms keeps
+    // old ground bright. Absolute, not ratios.
+    let lag = |t: f64, f: f64| run("sse.surface.ice_dust_lag", &[t, 0.95, 0.0572, f]);
     for t in [1.4e17, 6.3e16, 1.9e15, 0.0] {
-        let got = run("sse.surface.ice_dust_lag", &[t, 0.95, 0.0572]);
-        let d = ig::lag_share(t, ig::LAG_TAU_S);
+        let got = lag(t, 0.0);
+        let d = 1.0 - m::exp(-t / 7.3e16);
         assert!((got[0] - d).abs() < 1e-12, "{t}: {got:?}");
-        let r = ig::lagged_reflectance(0.95, 0.0572, d);
-        assert!((got[1] - r).abs() < 1e-12, "{t}: {got:?}");
     }
     // Callisto's old ground is dark, Europa's young ground bright.
-    assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.4e17, ig::LAG_TAU_S)) < 0.25);
-    assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.9e15, ig::LAG_TAU_S)) > 0.9);
+    assert!(lag(1.4e17, 0.0)[1] < 0.25);
+    assert!(lag(1.9e15, 0.0)[1] > 0.9);
+    // 4.5 Gyr old ground under a millimetre a thousand years of snow (about
+    // 3e-11 kg m⁻² s⁻¹) stays clean ice; as much ice as dark dust lands
+    // leaves half the ground dark.
+    assert!(lag(1.4e17, 3.0e-11)[1] > 0.94);
+    let half = lag(1.4e17, 1.4e-16)[0];
+    assert!(half > 0.45 && half < 0.5, "{half}");
+    // Plume grains: most fall back on a small moon, almost none escape a big one.
+    let pf = run(
+        "sse.surface.plume_fallout",
+        &[230.0, 121.0, 239.0, 252_100.0],
+    );
+    assert!(pf[0] > 5.0 && pf[0] < 30.0, "{pf:?}");
+    assert!(pf[1] > 1.0e-11, "{pf:?}");
+    let big = run(
+        "sse.surface.plume_fallout",
+        &[230.0, 121.0, 2025.0, 1_560_800.0],
+    );
+    assert!(big[0] < 1e-4, "{big:?}");
+    // A ring is densest at its source and gone by Iapetus's distance.
+    assert_eq!(run("sse.surface.ring_reach", &[1.0, 1.0])[0], 1.0);
+    assert!(run("sse.surface.ring_reach", &[14.9, 1.0])[0] < 1e-6);
+    let f = run("sse.surface.ring_deposit", &[4.6, 0.17, 1.98e12])[0];
+    assert!((f - 4.6 * 0.17 / (4.0 * 1.98e12)).abs() < 1e-25, "{f}");
 }
 
 #[test]
@@ -2116,4 +2141,60 @@ fn hot_spot_mirror_matches_its_block() {
         assert_eq!(got[0], crate::binary::hot_spot(x[0], x[1]), "{x:?}");
     }
     assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
+}
+
+/// PL1: the plasma ledger's compiled sums are their blocks' sums, and the
+/// cited rows hold their anchors (Io's 370 eV gives 0.42 and 0.65 days;
+/// Enceladus's 60 eV gives 0.27 and 58 days) and stay flat outside them.
+#[test]
+fn plasma_mirrors_match_their_blocks() {
+    use crate::plasma as pl;
+    let ev = sse_core::sheet::E;
+    // Io: Jupiter's spin and mass, Io's orbit, a 22 u ion.
+    let (p, a, gm, mi) = (
+        35730.0,
+        4.218e8,
+        1.266_865_34e17,
+        22.0 * sse_core::sheet::M_U,
+    );
+    let got = run("sse.plasma.pickup", &[p, a, gm, mi]);
+    let v = pl::pickup_speed(p, a, gm);
+    assert!((got[0] / v - 1.0).abs() <= 1e-12, "{got:?} {v}");
+    assert!((got[1] / pl::pickup_energy(mi, v) - 1.0).abs() <= 1e-12);
+    // Absolute: Delamere et al. 2007 give 57 km/s at Io.
+    assert!((55e3..=59e3).contains(&v), "{v}");
+    for e_ev in [10.0, 60.0, 150.0, 370.0, 2000.0] {
+        let e = e_ev * ev;
+        let s = run("sse.plasma.ionised_share", &[e])[0];
+        let want = pl::ionised_share(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::SHARE_LOW,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::SHARE_HIGH,
+        );
+        assert!((s - want).abs() <= 1e-12, "{e_ev} eV: {s} {want}");
+        let t = run("sse.plasma.gas_lifetime", &[e])[0];
+        let want = pl::gas_lifetime(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::LIFETIME_LOW_S,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::LIFETIME_HIGH_S,
+        );
+        assert!((t / want - 1.0).abs() <= 1e-12, "{e_ev} eV: {t} {want}");
+    }
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[10.0 * ev])[0],
+        pl::SHARE_LOW
+    );
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[2000.0 * ev])[0],
+        pl::SHARE_HIGH
+    );
+    let d = run("sse.plasma.disc", &[500.0, 7.4e4]);
+    let (m, e) = pl::disc(500.0, pl::TRANSPORT_S, 7.4e4);
+    assert!((d[0] / m - 1.0).abs() <= 1e-12 && (d[1] / e - 1.0).abs() <= 1e-12);
+    // Absolute: 500 kg/s for forty days is 1.73 million tonnes.
+    assert!((m - 1.728e9).abs() < 1e6, "{m}");
 }

@@ -15,7 +15,7 @@
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
 
-  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" };
+  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" } | { door: "starter"; starter: "alpha_centauri" | "kepler_16" };
   interface AtlasEntry {
     verb: string;
     hint: string;
@@ -96,7 +96,7 @@
   });
 
   function open(a: StartAction) {
-    if (!("door" in a && ["sol", "carry", "grow", "bring", "chart"].includes(a.door))) {
+    if (!("door" in a && ["sol", "starter", "carry", "grow", "bring", "chart"].includes(a.door))) {
       const seen = readList("start.opened");
       const k = opensKey(a);
       if (!seen.includes(k)) savePref("start.opened", JSON.stringify([...seen, k]));
@@ -142,6 +142,11 @@
         <h2 id="begin-h">Begin</h2>
         {#if built.has("sol")}
           <button type="button" class="door" class:primary={!carryOn} data-door="sol" disabled={!ready} onclick={() => open({ door: "sol" })}><b>Open the Solar System</b><span>{#if !carryOn}<em class="here">Start here.</em> {/if}The Sun, its planets and belts, as measured</span></button>
+          <p class="doubles" data-doubles>Or a double star, as measured:
+            <button type="button" class="linkbtn" data-door="starter" data-starter="alpha_centauri" disabled={!ready} onclick={() => open({ door: "starter", starter: "alpha_centauri" })}>Alpha Centauri</button>
+            ·
+            <button type="button" class="linkbtn" data-door="starter" data-starter="kepler_16" disabled={!ready} onclick={() => open({ door: "starter", starter: "kepler_16" })}>Kepler-16</button>
+          </p>
         {/if}
         {#if carryOn}
           <button type="button" class="door primary" data-door="carry" onclick={() => open({ door: "carry" })}><b>Carry on: {carryOn.title}</b><span>kept {carryOn.when}</span></button>
@@ -350,6 +355,15 @@
   }
   .door:disabled,
   .atlas button:disabled {
+    opacity: 0.5;
+    cursor: progress;
+  }
+  .doubles {
+    margin: -4px 0 0;
+    font-size: 13px;
+    color: var(--sse-ink-muted);
+  }
+  .doubles .linkbtn:disabled {
     opacity: 0.5;
     cursor: progress;
   }

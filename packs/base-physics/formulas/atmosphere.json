@@ -688,6 +688,171 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.atmosphere.giant_enrichment",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "star_metals",
+     "letter": "Zs"
+    },
+    {
+     "port": "own_share",
+     "letter": "r"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "enrichment",
+     "letter": "E"
+    }
+   ],
+   "constants": {
+    "MJ": "sheet/M_jup"
+   },
+   "params": [
+    {
+     "param": "jupiter_log",
+     "letter": "c",
+     "default": 0.38,
+     "range": [
+      -2.0,
+      3.0
+     ],
+     "description": "log10 of a Jupiter-mass giant's air enrichment over its star's (Welbanks et al. 2019's fit to the Solar System giants' methane, 0.38 plus 0.06 or minus 0.06)"
+    },
+    {
+     "param": "slope",
+     "letter": "s",
+     "default": 1.11,
+     "range": [
+      0.0,
+      3.0
+     ],
+     "description": "how fast the enrichment rises as the mass falls (Welbanks et al. 2019: 1.11 plus 0.11 or minus 0.10)"
+    },
+    {
+     "param": "z_sun",
+     "letter": "Zsun",
+     "default": 0.0142,
+     "range": [
+      0.001,
+      0.1
+     ],
+     "description": "the Sun's birth share of heavy elements by mass the fit is measured against (Asplund et al. 2009 protosolar, the share formation's stars use)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    }
+   ],
+   "references": [
+    "Welbanks, L., Madhusudhan, N., Allard, N. F., Hubeny, I., Spiegelman, F. and Leininger, T. 2019, ApJL 887, L20: mass-metallicity trends in transiting exoplanets from atmospheric abundances of H2O, Na and K; section 5.2, the Solar System giants' methane fit log(CH4/H) = -1.11 log(M/MJ) + 0.38 (Atreya et al. 2016's abundances). doi:10.3847/2041-8213/ab5a89",
+    "Bean, J. L. et al. 2023, Nature 618, 43: high atmospheric metal enrichment for a Saturn-mass planet; the air's metals follow the bulk's more closely than the mass. doi:10.1038/s41586-023-05984-y"
+   ],
+   "shown": "E = 10^c · (M / M_Jup)^−s · (Z_star / Z_sun) · r",
+   "equation": {
+    "name": "How many times richer in heavy elements a giant's air is than the Sun's",
+    "formula": "E = 10 ^ c * (M / MJ) ^ (0 - s) * (Zs / Zsun) * r",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the giant"
+     },
+     "Zs": {
+      "kind": "star.metallicity_z",
+      "unit": "1",
+      "name": "its star's share of heavy elements by mass",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "r": {
+      "kind": "interior.formed_heavy_ratio",
+      "unit": "1",
+      "name": "how much richer in heavy elements the giant formed than a typical giant of its mass round its star (1 when not known)",
+      "valid": [
+       0.0,
+       100.0
+      ]
+     },
+     "MJ": {
+      "kind": "constant.M_jup",
+      "unit": "kg",
+      "name": "Jupiter's mass"
+     },
+     "c": {
+      "kind": "model.giant_air_jupiter_log",
+      "unit": "1",
+      "name": "log10 of a Jupiter's air enrichment"
+     },
+     "s": {
+      "kind": "model.giant_air_slope",
+      "unit": "1",
+      "name": "how fast it rises as the mass falls"
+     },
+     "Zsun": {
+      "kind": "model.z_sun",
+      "unit": "1",
+      "name": "the Sun's birth share of heavy elements by mass"
+     }
+    },
+    "outputs": {
+     "E": {
+      "kind": "atmosphere.giant_enrichment",
+      "unit": "1",
+      "name": "the air's heavy elements over the protosolar mix's, by number against hydrogen"
+     }
+    },
+    "source": {
+     "text": "Welbanks, L. et al. 2019, ApJL 887, L20",
+     "doi": "10.3847/2041-8213/ab5a89",
+     "where": "section 5.2: the linear fit to the Solar System giants' methane abundances against mass"
+    },
+    "explain": {
+     "curious": "Small giants are richer in heavy elements than big ones: Uranus and Neptune's air holds tens of times more methane per hydrogen than the Sun, Jupiter's only a few times. A giant round a metal-rich star starts richer still. More heavy elements means more cloud and more colour.",
+     "science": "The Solar System giants' carbon (their methane) against mass, fitted by Welbanks et al. 2019 as log(CH4/H) = -1.11 log(M/MJ) + 0.38, scaled by the star's metal share against the Sun's, and by how much richer than the typical giant of its mass formation made this one (its own heavy share over the Thorngren et al. 2016 mass-metallicity relation's). Bean et al. 2023 find a giant's air follows its bulk metals more closely than its mass, which is why the formed ratio enters. The fit spans Uranus to Jupiter (0.045 to 1 Jupiter masses); beyond it is an extrapolation (fudge register)."
+    },
+    "examples": [
+     {
+      "M": 5.683e+26,
+      "Zs": 0.0142,
+      "r": 1.0,
+      "c": 0.38,
+      "s": 1.11,
+      "Zsun": 0.0142,
+      "E": 9.148696864700291
+     },
+     {
+      "M": 8.681e+25,
+      "Zs": 0.0142,
+      "r": 1.0,
+      "c": 0.38,
+      "s": 1.11,
+      "Zsun": 0.0142,
+      "E": 73.64241236586682
+     },
+     {
+      "M": 5.683e+26,
+      "Zs": 0.00142,
+      "r": 2.0,
+      "c": 0.38,
+      "s": 1.11,
+      "Zsun": 0.0142,
+      "E": 1.8297393729400584
+     }
+    ]
+   }
   }
  ]
 }

@@ -86,7 +86,7 @@ export interface SolBatch {
  * value the sheet marks unverified (address#field), for the GM's honesty marks.
  */
 /** SI units the kernel's facts are held in: a value printed in one of these goes in as it is. */
-const SI_UNITS: ReadonlySet<string> = new Set(["1", "m", "kg", "s", "K", "W", "Pa", "m/s", "kg/m3", "rad"]);
+const SI_UNITS: ReadonlySet<string> = new Set(["1", "m", "kg", "s", "K", "W", "W/m2", "Pa", "m/s", "kg/m3", "rad"]);
 /**
  * A value as the kernel holds it, in SI. The sheet keeps each value in the unit it was printed in; the door converts
  * by that unit. Angles printed in degrees become radians (a matter of geometry, not a measured constant). A unit the
@@ -108,7 +108,7 @@ function factValue(x: SolValue, what: string): Json {
   return KERNEL_UNITS.has(x.unit) ? x.v : toSI(x, what);
 }
 
-export function solBatches(sheet: SolSheet, system: string): { batches: SolBatch[]; addresses: Record<string, string>; unverified: string[]; names: Record<string, string> } {
+export function solBatches(sheet: SolSheet, system: string, title: string = SOL_TITLE): { batches: SolBatch[]; addresses: Record<string, string>; unverified: string[]; names: Record<string, string> } {
   const addr: Record<string, string> = {};
   const count = new Map<string, number>();
   const next = (under: string, seg: string) => {
@@ -142,7 +142,7 @@ export function solBatches(sheet: SolSheet, system: string): { batches: SolBatch
     put(first, a, "name", b.name);
     put(first, a, "body.kind", b.kind);
     if (b.host !== null) put(first, a, "orbit.host", addr[b.host]!);
-    else put(first, system, "name", SOL_TITLE);
+    else put(first, system, "name", title);
     for (const [field, x] of Object.entries(b.values)) {
       if (field === "system.age_gyr") {
         // Gyr to seconds through the Julian year the time ruler uses.

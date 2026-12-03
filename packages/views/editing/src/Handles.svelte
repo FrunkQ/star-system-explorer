@@ -195,10 +195,12 @@
       }),
   );
 
-  // The Makeup handle's figure (ED9): its two largest parts, or "Earth's" when none is set (the physics' own default).
+  // The Makeup handle's figure (ED9): its two largest parts. With none set the physics does not take Earth's makeup: it
+  // takes Earth's core share and, for a small world, reads its ice from its density (sse-surface ice_ground::water_share,
+  // kernel adopt.rs), so an icy catalogued moon is not "like Earth". Say it is not set and what stands in.
   function makeupWords(f: Record<string, Json>): string {
     const m = makeupOf(f).filter((g) => g.share > 0).sort((a, b) => b.share - a.share);
-    if (!m.length) return depth === "curious" ? "like Earth" : "Earth's (not set)";
+    if (!m.length) return depth === "curious" ? "not set: worked out from its size and mass" : "not set: Earth's core share, and for a small world its ice read from its density";
     return m
       .slice(0, 2)
       .map((g) => `${PART_WORDS[g.gas as MakeupPart][depth === "curious" ? "curious" : "science"]} ${say(g.share, "share", { class: cls }, { depth }).text}`)
@@ -302,7 +304,8 @@
       {:else}
       <Strip handle={h} reading={pick(h)} value={handleValue(h, mine)} dots={dotsFor(h.id)} marks={sweptFor(h)} {cls} {depth} {editable} {trying} onpause={(si) => pause(h, si)} oncommit={(si, how) => commit(h, si, how)} onclose={() => (open = null)} />
       {#if h.id === "air" && h.on === "world"}
-        <AirBox {ctx} handle={h} facts={mine} {cls} {depth} {editable} {sol} {commitMix} />
+        {@const res = resultsOf(surfaces, subject.address)}
+        <AirBox {ctx} handle={h} facts={mine} {cls} {depth} {editable} {sol} {commitMix} label={subject.label} tK={typeof res.t_surface_now_k === "number" ? res.t_surface_now_k : null} system={scene.system ?? null} address={subject.address} deck={res.kind === "cloud-deck"} />
       {/if}
       {/if}
       {#if h.reach?.length && keeps && !ws.branch && scene.system && handleValue(h, mine) !== null}

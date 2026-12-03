@@ -37,7 +37,9 @@ try {
     for (const [i, s] of steps.entries()) {
       await gm.waitForSelector(`[data-walk-step="${s.id}"]`, { timeout: 60000 }).catch(() => assert.fail(`${id}: never reached step ${s.id}`));
       if (screens) (mkdirSync(screens, { recursive: true }), await gm.waitForTimeout(600), await gm.screenshot({ path: `${screens}/${id}-${i + 1}.png` }));
-      const phase = await gm.locator(".guide-walk").getAttribute("data-walk-phase");
+      // Read together: a step done while it ran moves on by itself 450 ms later (data-walk-auto), so pressing Next then
+      // would land on the step after it and skip that step (send-a-postcard skipped "postcard" 1 run in 3, 2 Dec 2026).
+      const [phase, auto] = await gm.locator(".guide-walk").evaluate((e) => [e.getAttribute("data-walk-phase"), e.hasAttribute("data-walk-auto")]);
       if (phase !== "done" && s.target) {
         const t = gm.locator("[data-walk-target]").first();
         await t.waitFor({ timeout: 30000 }).catch(() => assert.fail(`${id}: step ${s.id} found no control on the page`));
@@ -60,7 +62,7 @@ try {
           await gm.mouse.up();
         } else await t.click({ button: g === "menu" ? "right" : "left" });
       }
-      if (!s.done || phase === "done") await gm.locator("[data-walk-next]").click();
+      if (!s.done || (phase === "done" && !auto)) await gm.locator("[data-walk-next]").click();
     }
     await gm.waitForSelector('[data-walk-step="end"]', { timeout: 60000 }).catch(() => assert.fail(`${id}: the last step never finished`));
     if (screens) await gm.screenshot({ path: `${screens}/${id}-end.png` });

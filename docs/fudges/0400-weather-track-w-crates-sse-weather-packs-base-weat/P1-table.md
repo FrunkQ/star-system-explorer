@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `weather_giants.clouds.chemistry` (P1): the temperature table of decks (Sudarsky et al. 2000) with its fixed covers and depths, used only where nothing on the data sheet in the air condenses (hot giants whose air lists no iron, silicate or alkali gas) | Decks from the mix for hot giants | The sheet has no iron, enstatite, Na₂S or KCl rows yet, and grown giants' airs list none of those gases (P3) | Sheet rows with their vapour curves (Ackerman and Marley 2001 appendix A gives iron and enstatite; Morley et al. 2012 the sulphides) and every giant's own air (P3) | cited fallback |

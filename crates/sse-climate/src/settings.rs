@@ -202,16 +202,21 @@ fn num(v: Option<&serde_json::Value>) -> Option<f64> {
     v?.get("v")?.as_f64()
 }
 
-/// The volatile species (`sse.volatile.species`): every substance on the
-/// sheet with a triple point and a vapour curve, in id order. A stack with
-/// no sheet reads the base one.
-pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substance>, String> {
-    let r = if stack.iter().any(|p| !p.provides.reference.is_empty()) {
+/// The master data sheet in the stack, or the base one when the stack carries none.
+pub fn sheet(stack: &[sse_pack::PackManifest]) -> Result<sse_reference::Reference, String> {
+    if stack.iter().any(|p| !p.provides.reference.is_empty()) {
         sse_reference::Reference::from_packs(stack)
     } else {
         sse_reference::Reference::from_packs(&[base_reference_pack()])
     }
-    .map_err(|e| format!("master data sheet: {}", e.join("; ")))?;
+    .map_err(|e| format!("master data sheet: {}", e.join("; ")))
+}
+
+/// The volatile species (`sse.volatile.species`): every substance on the
+/// sheet with a triple point and a vapour curve, in id order. A stack with
+/// no sheet reads the base one.
+pub fn volatile_species(stack: &[sse_pack::PackManifest]) -> Result<Vec<Substance>, String> {
+    let r = sheet(stack)?;
     let mut out = vec![];
     let Some(rows) = r.tables.get("substances") else {
         return Ok(out);
@@ -525,7 +530,15 @@ pub struct WaterSettings {
     pub ddf_ice_mm: f64,
     /// Fu's ω (2.6 matches Budyko's curve, Zhang et al. 2004).
     pub fu_omega: f64,
+    /// PQ15: settled snow's density over its condensate's (250 kg/m³ of
+    /// snow over 1000 of water), used for any condensate's frost.
+    #[serde(default = "default_snow_settled_share")]
+    pub snow_settled_share: f64,
     pub source: String,
+}
+
+fn default_snow_settled_share() -> f64 {
+    0.25
 }
 
 /// Orbital forcing and ice ages (W9 part 2, `forcing.rs`).

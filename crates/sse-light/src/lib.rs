@@ -20,6 +20,7 @@
 pub mod air;
 pub mod bows;
 pub mod colour;
+pub mod column;
 pub mod disc_image;
 pub mod disc_table;
 pub mod emit;
@@ -36,6 +37,8 @@ pub mod shadow;
 pub mod shift;
 pub mod table;
 
+#[cfg(test)]
+mod column_tests;
 #[cfg(test)]
 mod disc_table_tests;
 #[cfg(test)]

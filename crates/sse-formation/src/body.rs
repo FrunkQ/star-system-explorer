@@ -8,7 +8,7 @@
 //! - Between deuterium burning (about 13 Jupiter masses) and hydrogen
 //!   burning: a brown dwarf, burning deuterium while young and then cooling.
 //! - Below that, with a deep hydrogen and helium envelope: a giant planet,
-//!   cooling and contracting on the same law (Burrows et al. 2001 eq. 3 is
+//!   cooling and contracting on the same law (Burrows et al. 2001 eq. 1 is
 //!   one fit across brown dwarfs and giant planets), so the two meet with no
 //!   seam at the deuterium limit.
 //! - Without an envelope: no light of its own beyond heat flow, which the
@@ -17,7 +17,6 @@
 use crate::hurley::Fits;
 use crate::lifeline::{teff, LifeLine, Phase, BROWN_DWARF_MIN, MASS_RANGE};
 use serde::{Deserialize, Serialize};
-use sse_core::math as m;
 
 /// Mass above which a world keeps a deep hydrogen and helium envelope and
 /// cools like a giant: about 10 Earth masses, solar masses (the core mass
@@ -147,11 +146,26 @@ pub fn deuterium_myr(mass_msun: f64) -> f64 {
     DEUTERIUM_MYR_AT_LIMIT * x * x
 }
 
-/// Burrows et al. 2001 eq. 3 for brown dwarfs and giant planets, solar
-/// luminosities: L = 4×10⁻⁵ (t / Gyr)^−1.3 (M / 0.05 M_sun)^2.64.
+/// Burrows et al. 2001 eq. 1 for brown dwarfs and giant planets, solar
+/// luminosities: L = 4×10⁻⁵ (t / Gyr)^−1.3 (M / 0.05 M_sun)^2.64. The maths
+/// is the block `sse.light.giant_cooling`; the radius it is given only sets
+/// the flux it also returns, not the luminosity.
 pub fn cooling_luminosity(mass_msun: f64, age_myr: f64) -> f64 {
-    let gyr = (age_myr / 1000.0).max(0.001);
-    4.0e-5 * m::pow(gyr, -1.3) * m::pow(mass_msun / 0.05, 2.64)
+    let k = |id: &str| {
+        sse_physics::constant_or_shipped(id).unwrap_or_else(|| panic!("the sheet's {id}"))
+    };
+    // Massless, or cooled for ever (a life line read at an age past what a
+    // number holds): no light left, as the law gives in its limits.
+    let age_s = age_myr.max(0.0) * 1.0e6 * k("yr_julian");
+    if mass_msun.is_nan() || mass_msun <= 0.0 || !age_s.is_finite() {
+        return 0.0;
+    }
+    let out = sse_physics::run(
+        "sse.light.giant_cooling",
+        &[mass_msun * k("M_sun"), age_s, k("R_jup_equatorial")],
+    )
+    .unwrap_or_else(|e| panic!("sse.light.giant_cooling: {e}"));
+    out[0] / k("L_sun")
 }
 
 #[cfg(test)]

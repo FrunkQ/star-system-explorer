@@ -36,7 +36,8 @@
       "ops": [
        "describe_star",
        "set_system_age",
-       "age_pair"
+       "age_pair",
+       "lab_giants"
       ],
       "how": "Drawn once when the star resolves (sse-time star.rs state_at and mass_at); any age is a read of the curve. Its own time is how long it burns hydrogen. Until TP2 the anchor is the star's age in years, read through dated's convention."
      },
@@ -365,9 +366,23 @@
      "birth_period_s": [0.3, 0.15],
      "shortest_birth_period_s": 0.01,
      "log_field_t": [8.65, 0.55],
+     "magnetar_share": 0.1,
+     "magnetar_log_field_t": [10.5, 0.3],
+     "magnetar_label_field_t": 4414000000.0,
+     "giant_flare_j": 1e37,
+     "glitch_log_step": [-6.0, 0.5],
+     "glitch_heals_share": 0.1,
+     "glitch_heals_days": 30.0,
      "sources": {
       "birth_period_s": "Faucher-Giguère and Kaspi 2006 (ApJ 643, 332): birth periods normal with mean 300 ms and spread 150 ms. Unverified",
+      "giant_flare_j": "Hurley et al. 2005; Kaspi and Beloborodov 2017: the three giant flares seen gave out 1e44 to 2e46 erg; bursts from 1e37 J (1e44 erg) up are labelled giant flares, a label only",
+      "glitch_heals_days": "Vela's recoveries run from hours to months; one time scale of a month stands in. Unverified",
+      "glitch_heals_share": "Espinoza et al. 2011; Lyne et al. 2000: after a large glitch a part of the jump heals back, a few percent for Vela-like glitches and most of it for the Crab's; one share for all. Unverified",
+      "glitch_log_step": "Espinoza et al. 2011 (MNRAS 414, 1679): the large glitches that carry most of the spin given back cluster near one to a few parts in a million (Vela about two); one log-normal for every pulsar, so the small frequent glitches of the youngest (the Crab's, near 1e-8) are missing (fudge F-NS2). Unverified",
       "log_field_t": "Faucher-Giguère and Kaspi 2006: log10 of the birth field normal with mean 12.65 and spread 0.55 in gauss (8.65 in tesla). Unverified",
+      "magnetar_label_field_t": "the quantum critical field m_e² c² / (e ħ), 4.414e13 G, above which a neutron star is called a magnetar (Duncan and Thompson 1992): a label only, it feeds no physics",
+      "magnetar_log_field_t": "Olausen and Kaspi 2014 (ApJS 212, 6, the McGill magnetar catalogue): spin-down fields of 1e14 to 1e15 G; a birth field near 3e14 G (log10 10.5 in tesla) with a spread of 0.3 dex stands in. Unverified",
+      "magnetar_share": "Kaspi and Beloborodov 2017 (ARA&A 55, 261): at least a tenth of neutron stars are born as magnetars; drawn from the seed until the collapse's own spin and dynamo decide (fudge F-NS3). Unverified",
       "radius_m": "Miller et al. 2021 (ApJL 918, L28) and Riley et al. 2021 (ApJL 918, L27): NICER and XMM give about 12.4 km at 1.4 solar masses; a stand-in for an equation of state table (radius nearly flat with mass across 1 to 2 solar masses, Lattimer and Prakash 2001). Unverified",
       "shortest_birth_period_s": "a floor near the fastest young pulsars known (PSR J0537-6910, 16 ms) so the normal's tail gives no impossible spins. Unverified"
      }

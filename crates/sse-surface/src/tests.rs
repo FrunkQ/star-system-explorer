@@ -313,3 +313,53 @@ fn a_moon_gets_sunlight_at_its_planets_distance() {
         c.flux_w_m2
     );
 }
+
+/// GH1: a giant grown by formation carries the heat left from its birth: its
+/// weather reads it, and it is warmer young than old (before, every grown
+/// giant read no heat of its own and the same equilibrium temperature). A
+/// thin envelope on a small world holds none.
+#[test]
+fn grown_giants_carry_their_own_heat() {
+    let s = settings();
+    let bodies: Vec<Body> = sse_formation::scenario::solar_patch()
+        .into_iter()
+        .flatten()
+        .take(12)
+        .flat_map(|h| {
+            let run = sse_formation::pipeline::run(h, sse_formation::pipeline::Block::Modern);
+            bodies_of(&run, &s)
+        })
+        .collect();
+    // A small world keeping a thin envelope has no giant's heat.
+    let small = bodies
+        .iter()
+        .find(|b| b.deep_envelope && b.mass_earth < 5.0)
+        .expect("a small world with a thin envelope");
+    assert_eq!(crate::giant_field::own_heat_w_m2(small, small.age_gyr), 0.0);
+    // A grown world, grown on into Jupiter's mass and radius.
+    let mut b = bodies.last().expect("a world").clone();
+    b.deep_envelope = true;
+    b.mass_earth = 317.8;
+    b.radius_earth = 11.21;
+    b.age_gyr = 4.57;
+    let q = crate::giant_field::own_heat_w_m2(&b, b.age_gyr);
+    // Burrows et al. 2001 eq. 1 gives Jupiter about a fifth of its measured
+    // 5.4 W/m² (fudge register): between 0.5 and 2.
+    assert!(q > 0.5 && q < 2.0, "{q}");
+    let young = crate::giant_field::own_heat_w_m2(&b, 0.01);
+    let want = sse_core::math::pow(b.age_gyr / 0.01, 1.3);
+    assert!((young / q / want - 1.0).abs() < 1e-9, "{young} {q}");
+    let e = envelope(&s, &b);
+    let (c, said) = crate::climate::conditions(&s, &b, &e, &Default::default());
+    assert_eq!(c.internal_flux_w_m2, q);
+    assert!(said.iter().any(|x| x.contains("own heat")), "{said:?}");
+    let now = t_surface_at(&s, &b, b.age_gyr);
+    let then = t_surface_at(&s, &b, 0.01);
+    assert!(then > now + 100.0, "{then} K at 10 Myr, {now} K now");
+    let mut cold = b.clone();
+    cold.deep_envelope = false;
+    assert!(
+        now > t_surface_at(&s, &cold, cold.age_gyr),
+        "own heat warms it today too"
+    );
+}

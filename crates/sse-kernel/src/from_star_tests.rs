@@ -129,3 +129,52 @@ fn a_grown_system_is_as_old_as_its_star() {
         "{age} vs the drawn {drawn_age}"
     );
 }
+
+/// A drawn star's companions are the grown system's: a pair on the galaxy
+/// map grows as that pair (same masses, same separations) and a lone star
+/// stays alone. Before, formation drew the companions a second time.
+#[test]
+fn a_drawn_star_keeps_its_own_companions() {
+    let mut k = crate::Kernel::new();
+    ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"g3","seed":"g3"}),
+    );
+    let sky = ask(
+        &mut k,
+        serde_json::json!({"op":"sky_from_here","limit_mag":4,"galaxies":false,
+            "cone":{"l_deg":90,"b_deg":0,"half_angle_deg":60}}),
+    );
+    let stars = sky["sky"]["stars"].as_array().unwrap();
+    let (mut pairs, mut lone) = (0, 0);
+    for s in stars.iter().take(40) {
+        let star = s["address"].as_str().unwrap().to_string();
+        let p = ask(
+            &mut k,
+            serde_json::json!({"op":"promote_star","address":star}),
+        );
+        let theirs = p["description"]["companions"].as_array().unwrap().clone();
+        let run = ask(
+            &mut k,
+            serde_json::json!({"op":"run_formation","seed":"keep","from_star":star}),
+        );
+        if run["type"] != "formation_ran" {
+            continue;
+        }
+        let grown = run["run"]["history"]["stars"].as_array().unwrap();
+        assert_eq!(grown.len(), 1 + theirs.len().min(2), "{star}");
+        for (c, g) in theirs.iter().zip(grown.iter().skip(1)) {
+            let m = |v: &serde_json::Value| v.as_f64().unwrap();
+            assert!((m(&c["mass_msun"]) - m(&g["mass"])).abs() < 1e-9, "{star}");
+            // The separation is the drawn one, unless a triple's outer orbit had
+            // to be raised to stay stable.
+            assert!(m(&g["orbit"]["semi_major_axis_au"]) >= m(&c["a_au"]) - 1e-9);
+        }
+        if theirs.is_empty() {
+            lone += 1;
+        } else {
+            pairs += 1;
+        }
+    }
+    assert!(pairs > 0 && lone > 0, "pairs {pairs}, lone {lone}");
+}

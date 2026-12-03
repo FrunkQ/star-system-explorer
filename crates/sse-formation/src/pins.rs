@@ -199,6 +199,7 @@ pub fn solve(
                     formed_myr: 50.0,
                     by_group: [0.32, 0.68, 0.0, 0.0, 0.0, 0.0],
                     gas: 0.0,
+                    giant_share: 0.0,
                 });
                 p.address = address.clone();
                 apply(&mut p, pin);
