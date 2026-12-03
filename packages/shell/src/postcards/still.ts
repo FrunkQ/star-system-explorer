@@ -76,24 +76,25 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const { lon, lat } = globeOfPose(pose);
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
   const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
-  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, view.exposure !== "eye");
+  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, view.exposure !== "eye", where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null);
   return { ok: true, photo, lon, lat };
 }
 
 /**
  * A true-colour globe's front in black space with the sky's stars behind it, as the Body screen draws it (Alex, 2 Dec;
- * renderer space-behind.ts). A sky that cannot be read leaves plain black space.
+ * renderer space-behind.ts), tilted by the world's own axes.
  */
-async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, long: boolean): Promise<void> {
+async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, long: boolean, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null): Promise<void> {
   const fg = photo.canvas;
-  const sky = await skyStore.until(ctx.session, system).catch(() => null);
+  // The stars and the band behind them (the same dome as True's); a sky that cannot be read leaves black space.
+  const sky = await skyStore.untilDome(ctx.session, system).catch(() => null);
   const back = document.createElement("canvas");
   back.width = fg.width;
   back.height = fg.height;
   const g = back.getContext("2d");
   if (!g) return;
   const img = g.createImageData(back.width, back.height);
-  paintSpaceBehind(img, sky, lon, lat, { long });
+  paintSpaceBehind(img, sky, lon, lat, { long, axes });
   g.putImageData(img, 0, 0);
   g.drawImage(fg, 0, 0);
   photo.canvas = back;
