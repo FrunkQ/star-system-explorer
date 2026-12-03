@@ -132,7 +132,9 @@ fn tile_hashes_stream_as_tuples() {
         );
         let layered = !t.wetness.is_empty();
         let rest = (&t.flow, &t.wetness, &t.deposit, &t.structure, &t.colour);
-        if layered && !t.snow.is_empty() {
+        if layered && !t.dust.is_empty() {
+            sse_core::ContentHash::of(&((e, mat, cov, sl, age, al), rest, (&t.snow, &t.dust)))
+        } else if layered && !t.snow.is_empty() {
             sse_core::ContentHash::of(&((e, mat, cov, sl, age, al), rest, &t.snow))
         } else if layered {
             sse_core::ContentHash::of(&((e, mat, cov, sl, age, al), rest))
@@ -156,6 +158,7 @@ fn tile_hashes_stream_as_tuples() {
                 !t.wetness.is_empty(),
                 !t.flow.is_empty(),
                 !t.snow.is_empty(),
+                !t.dust.is_empty(),
             ));
         }
     };

@@ -1872,6 +1872,7 @@ pub(crate) const PACKED_CHANNELS: &[(&str, usize, bool)] = &[
     ("colour", 4, false),
     ("maturity", 1, false),
     ("snow", 1, false),
+    ("dust", 1, false),
 ];
 
 /// KR5: a tile with its channels as packed numbers (see the `packed` field
@@ -1883,7 +1884,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         base64(&xs.iter().flat_map(|&x| f(x)).collect::<Vec<u8>>())
     }
     let t = &mut tile;
-    let chans: [(&str, String, bool); 13] = [
+    let chans: [(&str, String, bool); 14] = [
         ("elevation_dm", le(&t.elevation_dm, i32::to_le_bytes), false),
         ("material", base64(&t.material), false),
         ("cover", base64(&t.cover), false),
@@ -1905,6 +1906,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         ),
         ("maturity", base64(&t.maturity), t.maturity.is_empty()),
         ("snow", base64(&t.snow), t.snow.is_empty()),
+        ("dust", base64(&t.dust), t.dust.is_empty()),
     ];
     let mut packed = serde_json::Map::new();
     for (k, v, empty) in chans {
@@ -1920,6 +1922,7 @@ pub(crate) fn packed_tile(mut tile: sse_surface::atlas::Tile) -> serde_json::Val
         &mut t.structure,
         &mut t.maturity,
         &mut t.snow,
+        &mut t.dust,
     ] {
         *v = vec![];
     }
