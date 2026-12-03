@@ -5,7 +5,7 @@
   main line until the GM keeps it (as history, or moving "now" too).
   Ages past the predictability horizon are one plausible future and say so.
   On Explore a look-ahead can be looked at and thrown away; keeping it is a Build act (three desks design 7.1), so
-  Explore's button reads "Keep on Build…": it switches desk with the look-ahead still open, and Build offers the keeps.
+  Explore's button reads "Keep on Edit…": it switches desk with the look-ahead still open, and Edit offers the keeps.
 -->
 <script lang="ts">
   import { KIND_WORDS, fmtAge, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -20,6 +20,8 @@
     writeBack = false,
     canKeep = true,
     onbuild,
+    open = $bindable(false),
+    target = $bindable(0),
   }: {
     session: ViewSession;
     scene: SystemScene;
@@ -28,38 +30,47 @@
     onkept: (note: string, now_myr: number | null, state_hash: string) => void;
     given?: SystemSpec | null;
     writeBack?: boolean;
-    /** False on a desk that only looks (Explore): the keeps give way to "Keep on Build…". */
+    /** False on a desk that only looks (Explore): the keeps give way to "Keep on Edit…". */
     canKeep?: boolean;
-    /** Switch to the Build desk, leaving this look-ahead open there. */
+    /** Switch to the Edit desk, leaving this look-ahead open there. */
     onbuild?: () => void;
+    /** Whether the panel is open: the shell opens it for "Age the Sun" and from the ruler's note. */
+    open?: boolean;
+    /** The age to look ahead to, Gyr; 0 means five billion years on from now. */
+    target?: number;
   } = $props();
 
-  let open = $state(false);
   let busy = $state(false);
   let problem = $state<string | null>(null);
   // A system the universe holds brings the kernel's own spec (resolved_system); the fixture chart builds one from its facts.
   const prepared = $derived(given ? { spec: given, assumed: ["the system as the universe holds it"] } : specFromScene(scene));
-  const nowGyr = $derived(scene.now_yr / 1e9);
-  let target = $state(0);
+  // The system's own present: the kernel's spec when the universe holds it (the chart's time follows the ruler, which
+  // can be anywhere), else the chart's.
+  const nowGyr = $derived(given ? given.age_myr / 1000 : scene.now_yr / 1e9);
   $effect(() => {
     if (!target) target = Math.round((nowGyr + 5) * 100) / 100;
   });
   let why = $state<number | null>(null);
   const id = $props.id();
 
-  async function run() {
+  /** Run the look-ahead to `target`; `showEnd` puts the scrubber on the target age rather than on now. */
+  export async function run(showEnd = false) {
     if ("error" in prepared) return void (problem = prepared.error);
     busy = true;
     problem = null;
     if (ahead) await session.discardBranch(ahead.branch);
     const r = await session.lookAhead(prepared.spec, target * 1000);
     busy = false;
-    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(scene.now_yr / 1e6)}).` : r.message), (ahead = null));
+    if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
     ahead = r.result;
-    at = 0;
+    at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
+  // Throwing away waits its turn on the kernel (behind a system's surfaces, it can take seconds): say so meanwhile.
+  let dropping = $state(false);
   async function drop() {
+    dropping = true;
     if (ahead) await session.discardBranch(ahead.branch);
+    dropping = false;
     ahead = null;
     at = 0;
   }
@@ -96,10 +107,10 @@
         <span class="presets">
           {#each [1, 5, 20] as d (d)}<button type="button" class="chip" onclick={() => (target = Math.round((nowGyr + d) * 100) / 100)}>+{d} Gyr</button>{/each}
         </span>
-        <button type="button" class="go" onclick={run} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
+        <button type="button" class="go" onclick={() => run()} disabled={busy || "error" in prepared}>{busy ? "Ageing…" : ahead ? "Run again" : "Look ahead"}</button>
       </div>
       <p class="note">
-        Now {fmtAge(scene.now_yr / 1e6)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
+        Now {fmtAge(nowGyr * 1000)}. One run of the ageing model (medium cost, about a second). {#if !("error" in prepared)}Assumed: {prepared.assumed.join("; ")}.{/if}
       </p>
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       {#if ahead && snap}
@@ -112,7 +123,7 @@
           {#each ahead.events as e, i (i)}
             <li data-kind={e.kind}>
               <button type="button" class="linkbtn" onclick={() => jump(e.age_myr)}>{fmtAge(e.age_myr)}</button>
-              {KIND_WORDS[e.kind] ?? e.kind}{#if e.kind === "engulfed" || e.kind === "oceans_lost"}: {subjectNames(scene, e).filter((n) => n !== scene.subjects[0]?.label).join(", ")}{/if}
+              {KIND_WORDS[e.kind] ?? e.kind}{#if e.kind === "engulfed" || e.kind === "oceans_lost"}: {subjectNames(scene, e).join(", ")}{/if}
               {#if e.plausible_future}<span class="pf">plausible</span>{/if}
               <button type="button" class="linkbtn" aria-label="Why: {KIND_WORDS[e.kind] ?? e.kind} at {fmtAge(e.age_myr)}" onclick={() => (why = why === i ? null : i)}>why?</button>
               {#if why === i}<p class="why">{e.why}</p>{/if}
@@ -120,12 +131,12 @@
           {/each}
         </ol>
         <div class="row actions">
-          <button type="button" class="linkbtn" onclick={drop}>Throw away</button>
+          <button type="button" class="linkbtn" onclick={drop} disabled={dropping}>{dropping ? "Throwing away…" : "Throw away"}</button>
           {#if canKeep}
             <button type="button" class="linkbtn" onclick={() => keep(false)} title="The future events join the chronicle; now stays where it is">Keep as history</button>
             <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {fmtAge(snap.age_myr)}</button>
           {:else}
-            <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Build desk: this switches to Build with the look-ahead still open">Keep on Build…</button>
+            <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Edit desk: this switches to Edit with the look-ahead still open">Keep on Edit…</button>
           {/if}
         </div>
       {/if}

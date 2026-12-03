@@ -6,7 +6,7 @@
 // Space weathering darkens and reddens soil (nanophase iron, Hapke 2001): blend in log space, so a mature fraction m
 // gives fresh^(1-m) * mature^m, the same as fresh * (mature/fresh)^m.
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
+import { bareColour, softenGround, SURFACE_MATERIALS as MATERIALS, SURFACE_COVERS as COVERS } from "../../ui-contract/src/index.ts";
 import ROWS from "./ground-rows.json" with { type: "json" };
 import { GRAIN_UM, grainAlbedo, indexAt, indexTableOf, layerReflectance } from "./sheet-optics.ts";
 
@@ -48,7 +48,8 @@ export interface MatterReader {
 /**
  * A sheet row's reflectance at the three bands: its measured spectrum (`optical.reflectance`) where it has one, else a
  * thick layer of its grains from its refractive index n + ik (Hapke's equivalent slab, sheet-optics.ts, at the same
- * grain size the stains use for regolith, GRAIN_UM), or null when it has neither.
+ * grain size the stains use for regolith, GRAIN_UM, or the row's own `grain_um` when its k was retrieved at one), or null
+ * when it has neither.
  */
 export function rowBands(row: unknown): V3 | null {
   const t = (row as { optical?: { reflectance?: ReflectanceTable } } | null)?.optical?.reflectance;
@@ -57,7 +58,7 @@ export function rowBands(row: unknown): V3 | null {
   if (!ix) return null;
   return GROUND_BANDS_NM.map((nm) => {
     const { n, k } = indexAt(ix, nm);
-    return layerReflectance(grainAlbedo(n, k, nm, GRAIN_UM));
+    return layerReflectance(grainAlbedo(n, k, nm, ix.grain_um ?? GRAIN_UM));
   }) as V3;
 }
 
@@ -105,34 +106,86 @@ export function groundReflectance(o: GroundOptics, material: string, m: number):
   return (f ?? a)!.slice() as V3;
 }
 
-const enc = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.max(0, v), 1 / 2.4) - 0.055);
+const enc = (v: number) => 255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(Math.min(1, Math.max(0, v)), 1 / 2.4) - 0.055);
+const dec = (c: number) => {
+  const x = c / 255;
+  return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+};
 
 /**
- * The tiles with their measured ground colour laid on (`ground_rgb`, sRGB 0..255): bare ground whose material the
- * sheet has a row for, on every world (MATCH1, 25 Nov: one typed tan palette made Mercury, Mars, Io, Europa and Pluto
- * alike). A tile that carries `maturity` blends fresh to mature by it; one without (no weathering age from the kernel
- * yet) is drawn fully mature, as old exposed ground mostly is (fudge register: 'Ground with no weathering age drawn
- * mature'). Other samples keep the palette. The reflectance is the colour's linear value, so True's physical lighting
- * shows the soil as dark as it is.
+ * PQ3: one sample's linear reflectance at the three bands, its brightness the kernel's and its hue the sheet's. The
+ * kernel's `albedo` is the ground's reflectance at 550 nm (ice_ground.rs `ground_optics` reads every row there), with
+ * its weathering, its dust lag and its stains already in; the sheet row (or, for a material with none, the palette)
+ * says only how the three bands stand to one another. So the row is scaled until its 550 nm band is the kernel's
+ * number: Callisto's lagged ice is as dark as the kernel says, Europa's clean ice as bright. Null where there is no
+ * hue to scale (a black row) or no albedo.
+ */
+export function groundAtAlbedo(hue: readonly number[], albedo: number): V3 | null {
+  const g = hue[1]!;
+  if (!(g > 0) || !Number.isFinite(albedo)) return null;
+  const k = Math.min(1, Math.max(0, albedo)) / g;
+  return [hue[0]! * k, g * k, hue[2]! * k].map((v) => Math.min(1, v)) as V3;
+}
+
+/**
+ * The tiles with their ground colour laid on (`ground_rgb`, sRGB 0..255) for every bare sample, on every world
+ * (MATCH1, 25 Nov: one typed tan palette made Mercury, Mars, Io, Europa and Pluto alike). The hue comes from the
+ * material's measured rows on the sheet, blended fresh to mature by the tile's `maturity` (one without is drawn
+ * mature, fudge register 'Ground with no weathering age drawn mature'), or from the palette where the sheet has no
+ * row; the brightness is the kernel's own albedo for that sample (PQ3, `groundAtAlbedo`). The reflectance is the
+ * colour's linear value, so True's physical lighting shows the ground as dark as the kernel says it is.
  */
 export function withGround(tiles: readonly SurfaceTile[], o: GroundOptics): SurfaceTile[] {
   // Then softened over its neighbours (natural outlines, ui-contract softenGround), so ground colour has no square patches.
-  if (!Object.keys(o).length) return tiles.map((t) => softenGround(t));
-  return tiles.map((t) => softenGround(withRows(t, o)));
+  const clean = cleanSnowAlbedo(tiles);
+  return tiles.map((t) => softenGround(withRows(t, o, clean)));
 }
 
-function withRows(t: SurfaceTile, o: GroundOptics): SurfaceTile {
+/**
+ * The albedo of the world's snow where it hides all the ground: the kernel gives a fully hidden sample the clean
+ * snow's albedo (or its ground's, if that is brighter), so the darkest of them is the snow's own. Undefined where no
+ * sample on the world is fully hidden.
+ */
+export function cleanSnowAlbedo(tiles: readonly SurfaceTile[]): number | undefined {
+  let a = Infinity;
+  for (const t of tiles) {
+    if (!t.snow?.length) continue;
+    for (let i = 0; i < t.snow.length; i++) if (t.snow[i] === 255) a = Math.min(a, t.albedo[i]! / 1000);
+  }
+  return Number.isFinite(a) ? a : undefined;
+}
+
+/**
+ * The ground's own albedo under snow hiding `f` of it (PQ15d): the kernel's albedo for the place mixes the two by
+ * area, A = (1 - f) ground + f snow, with the snow never darker than its ground. With no fully hidden sample to read
+ * the snow's albedo from, the place's own albedo stands in (the ground drawn a little bright under thin snow).
+ */
+export function groundUnderSnow(a: number, f: number, clean: number | undefined): number {
+  if (clean === undefined || f <= 0 || a >= clean) return a;
+  if (f >= 1) return a;
+  return Math.max(0, (a - f * clean) / (1 - f));
+}
+
+function withRows(t: SurfaceTile, o: GroundOptics, clean?: number): SurfaceTile {
   const n = t.material.length;
-    const rgb = new Float32Array(n * 3).fill(NaN);
-    let any = false;
-    for (let i = 0; i < n; i++) {
-      if ((COVERS[t.cover[i]!] ?? "none") !== "none") continue;
-      const r = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
-      if (!r) continue;
-      rgb[i * 3] = enc(r[0]);
-      rgb[i * 3 + 1] = enc(r[1]);
-      rgb[i * 3 + 2] = enc(r[2]);
-      any = true;
-    }
+  const rgb = new Float32Array(n * 3).fill(NaN);
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    // Bare ground, and the ground under snow or frost that does not hide it all (PQ15c: the picture fades between them).
+    const cover = COVERS[t.cover[i]!] ?? "none";
+    const under = cover === "ice" && (t.snow?.[i] ?? 0) > 0 && t.snow![i]! < 255;
+    if (cover !== "none" && !under) continue;
+    const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
+    const hue = row ?? bareColour(t, i).map((x) => dec(Math.round(x)));
+    const a = (t.albedo[i] ?? NaN) / 1000;
+    // Under lying snow or frost the kernel's albedo is the place's, ground and snow mixed: the ground takes its own.
+    const f = (t.snow?.[i] ?? 0) / 255;
+    const r = groundAtAlbedo(hue, f > 0 ? groundUnderSnow(a, f, clean) : a);
+    if (!r) continue;
+    rgb[i * 3] = enc(r[0]);
+    rgb[i * 3 + 1] = enc(r[1]);
+    rgb[i * 3 + 2] = enc(r[2]);
+    any = true;
+  }
   return any ? { ...t, ground_rgb: rgb } : t;
 }

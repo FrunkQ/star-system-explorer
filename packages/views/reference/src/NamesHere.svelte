@@ -3,7 +3,7 @@
   and everything beneath it. Self-contained, for any card that shows a system as one thing (the sector and galaxy
   charts' system card, the place line): mount it with the session, the workspace, the place's address and label, and
   the depth. It reads the place's own names (read_names) to say where each layer's names come from now, and on the
-  Build desk sends set_naming per layer: a scheme, or "As set above" to take the setting away; optionally for one
+  Edit desk sends set_naming per layer: a scheme, or "As set above" to take the setting away; optionally for one
   kind of thing only, and optionally renaming names already kept. A typed name always wins and is never touched.
   Names never reach the physics.
 -->
@@ -98,7 +98,7 @@
         <label><input type="checkbox" bind:checked={renameKept} data-names-here-kept /> rename names already kept</label>
       </div>
     {/if}
-    {#if !editable}<p class="muted small">Choose the Build desk to name {label} and everything in it from a scheme.</p>{:else if full}<p class="muted small">A choice here names {label} and everything beneath it; a typed name always wins.</p>{/if}
+    {#if !editable}<p class="muted small">Choose the Edit desk to name {label} and everything in it from a scheme.</p>{:else if full}<p class="muted small">A choice here names {label} and everything beneath it; a typed name always wins.</p>{/if}
   {/if}
   {#if note}<p class="muted small" role="status" data-names-here-note>{note}</p>{/if}
 </div>

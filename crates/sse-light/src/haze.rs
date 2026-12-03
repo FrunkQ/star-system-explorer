@@ -29,6 +29,11 @@ pub struct IndexTable {
     pub k: Vec<f64>,
     #[serde(default)]
     pub src: String,
+    /// The particle radius the index was retrieved for, when it is a fit to
+    /// a planet's spectra rather than a laboratory measurement: the index
+    /// and the size were found together, so the haze is drawn at this size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retrieved_radius_um: Option<f64>,
 }
 
 impl IndexTable {

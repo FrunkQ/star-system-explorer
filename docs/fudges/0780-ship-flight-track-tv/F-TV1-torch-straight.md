@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV1-torch-straight | `flightplan.rs` `torch_shape`, `torch_profile` | A torch flight is a straight line, accelerating to halfway and braking after, ignoring the star's pull and the worlds' motion during the flight; when the ship's acceleration is unknown or too weak for the time given, the acceleration the time implies (4D/T²) is used | Torch drives at a tenth of a g and more make the star's pull a small bend; the ship's own figure is not always in the log | A powered flight integrated with gravity, from the ship's real thrust and mass as fuel burns | approximation |

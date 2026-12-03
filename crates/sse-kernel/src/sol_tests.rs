@@ -86,6 +86,160 @@ fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
         .unwrap_or_else(|| panic!("no surface for {name}: {r}"))
 }
 
+/// PQ0: a read for tiles alone gives the very tiles of the full answer (and
+/// the same refusals), without the facts and surface records, and faster.
+#[test]
+fn tiles_alone_are_the_full_answers_tiles() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let moon = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Moon")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles = serde_json::json!([
+        {"body":moon,"face":0,"level":1,"x":1,"y":0},
+        {"body":moon,"face":3,"level":0,"x":0,"y":0},
+        {"body":moon,"face":9,"level":0,"x":0,"y":0},
+        {"body":"u:home/sys:sol/body:99","face":0,"level":0,"x":0,"y":0}
+    ]);
+    let full = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+    );
+    let alone = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    assert_eq!(alone["type"], "system_resolved", "{alone}");
+    assert_eq!(full["tiles"].as_array().unwrap().len(), 2);
+    assert_eq!(alone["tiles"], full["tiles"]);
+    assert_eq!(alone["refused"], full["refused"]);
+    assert_eq!(alone["refused"].as_array().unwrap().len(), 2);
+    assert!(alone["surfaces"].as_array().unwrap().is_empty());
+    assert!(alone["facts"].as_object().unwrap().is_empty());
+}
+
+/// KR5: packed tiles carry the same numbers as plain ones, every channel of
+/// them, and nothing else changes. A new array channel on a tile fails here
+/// until `packed_tile` packs it.
+#[test]
+fn packed_tiles_carry_the_same_numbers() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let of = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let tiles = serde_json::json!([
+        {"body":of("Moon"),"face":3,"level":0,"x":0,"y":0},
+        {"body":of("Earth"),"face":4,"level":1,"x":0,"y":1},
+        {"body":of("Mars"),"face":0,"level":0,"x":0,"y":0},
+        {"body":of("Jupiter"),"face":2,"level":0,"x":0,"y":0}
+    ]);
+    let plain = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true}),
+    );
+    let packed = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"tiles_only":true,"packed":true}),
+    );
+    let unb64 = |t: &str| -> Vec<u8> {
+        let val = |c: u8| match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => panic!("not base64: {c}"),
+        } as u32;
+        let mut out = vec![];
+        for q in t.as_bytes().chunks(4) {
+            let pad = q.iter().filter(|c| **c == b'=').count();
+            let n = q.iter().take(4 - pad).fold(0u32, |a, c| a << 6 | val(*c)) << (6 * pad);
+            out.extend_from_slice(&n.to_be_bytes()[1..4 - pad]);
+        }
+        out
+    };
+    let (pt, kt) = (
+        plain["tiles"].as_array().unwrap(),
+        packed["tiles"].as_array().unwrap(),
+    );
+    assert_eq!(pt.len(), 4);
+    assert_eq!(pt.len(), kt.len());
+    let mut channels = std::collections::BTreeSet::new();
+    for (p, q) in pt.iter().zip(kt) {
+        let (p, q) = (p.as_object().unwrap(), q.as_object().unwrap());
+        let pk = q["packed"].as_object().unwrap();
+        for (key, v) in p {
+            if v.is_array() && v.as_array().unwrap().iter().all(|x| x.is_number()) && key != "tags"
+            {
+                let (_, width, signed) = crate::adopt::PACKED_CHANNELS
+                    .iter()
+                    .find(|c| c.0 == key)
+                    .unwrap_or_else(|| panic!("channel {key} is not packed"));
+                let bytes = unb64(pk[key].as_str().unwrap());
+                let got: Vec<i64> = bytes
+                    .chunks(*width)
+                    .map(|c| {
+                        let mut b = [0u8; 8];
+                        b[..*width].copy_from_slice(c);
+                        let u = u64::from_le_bytes(b);
+                        if *signed && c[width - 1] & 0x80 != 0 {
+                            (u | !0u64 << (8 * width)) as i64
+                        } else {
+                            u as i64
+                        }
+                    })
+                    .collect();
+                let want: Vec<i64> = v
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|x| x.as_i64().unwrap())
+                    .collect();
+                assert_eq!(got, want, "{key}");
+                assert!(!q.contains_key(key), "{key} sent twice");
+                channels.insert(key.clone());
+            } else {
+                assert_eq!(q.get(key), Some(v), "{key}");
+            }
+        }
+        // Nothing added but `packed`, and it holds only the plain tile's channels.
+        assert!(q.keys().all(|k| k == "packed" || p.contains_key(k)));
+        assert!(pk.keys().all(|k| p.contains_key(k)));
+    }
+    // Every channel seen at least once across these worlds, colour and snow included.
+    for c in [
+        "elevation_dm",
+        "material",
+        "colour",
+        "wetness",
+        "maturity",
+        "flow",
+    ] {
+        assert!(channels.contains(c), "{c} never seen: {channels:?}");
+    }
+    // Less text too (most values are one or two digits, so the gain is in
+    // the work: a few strings to decode instead of a million numbers to parse).
+    let (a, b) = (plain.to_string().len(), packed.to_string().len());
+    assert!(b * 5 < a * 4, "packed {b} against plain {a}");
+}
+
 /// base-sol as it ships: measured air, temperature and water reach the
 /// chain, which then gives the planets we know. Plates and a field on Earth;
 /// a still lid and no field on Venus and Mars.
@@ -104,6 +258,25 @@ fn sol_from_its_catalogue_alone() {
     assert_eq!(m["t_surface_now_k"], 214.0, "{m}");
     assert_eq!(m["regime_now"], "stagnant-lid", "{m}");
     assert_eq!(m["core"]["dynamo_now"], false, "{m}");
+}
+
+/// Catalogued Sol reads the measured fields of its planets (`sse_field::solar_system`).
+/// A catalogued system's spec is named by its address, so the match is on the address's
+/// `sys:sol`, as the renderer's aurora does.
+#[test]
+fn catalogued_sol_reads_its_measured_fields() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op": "read_field", "system": SOL}),
+    );
+    assert_eq!(r["type"], "field_read", "{r}");
+    let bodies = r["bodies"]
+        .as_array()
+        .or_else(|| r["worlds"].as_array())
+        .expect("bodies");
+    let earth = bodies.iter().find(|b| b["name"] == "Earth").expect("Earth");
+    assert_eq!(earth["glance"]["field"], "measured", "{earth}");
 }
 
 /// A world with no catalogued temperature (the Moon: NSSDCA prints only a
@@ -1199,8 +1372,19 @@ fn airless_ground_weathers_with_exposure_age() {
     let mercury = survey(&mut k, "Mercury");
     let w = &mercury["survey"]["weathering"];
     assert_eq!(w["active"], true, "{w}");
-    // Closer in, the wind is stronger, so Mercury's soil matures faster.
-    assert!(w["tau_myr"].as_f64().unwrap() < moon_tau, "{w}");
+    // Closer in, the wind is stronger, so Mercury's soil matures faster where
+    // the wind reaches it. HF7.2: Mercury's dynamo runs today (as measured),
+    // and the weathering reads its field as holding the whole wind off, so
+    // only micrometeorites weather it; the cusps that let wind down, and the
+    // stronger micrometeorite rain closer in, are not modelled yet.
+    if w["wind_reaches_ground"] == true {
+        assert!(w["tau_myr"].as_f64().unwrap() < moon_tau, "{w}");
+    } else {
+        assert!(
+            w["why"][0].as_str().unwrap().contains("magnetic field"),
+            "{w}"
+        );
+    }
 }
 
 /// The giants carry their measured 1 bar temperatures, so Saturn's top deck
@@ -1561,5 +1745,525 @@ fn catalogued_earth_goes_into_a_look_ahead_with_its_oceans() {
             .any(|a| a == earth_addr),
         "{}",
         lost[0]
+    );
+}
+
+/// TP11 (time scales design section 6, march rule point 1): a catalogued
+/// system read at another date than the one it was measured at. The
+/// measured star is a line anchored at its measured date: its light, size
+/// and temperature follow its own life line from the catalogue's values, and
+/// each world's mean temperature answers to that light. Moving the campaign
+/// 3 Gyr on brightens the Sun and warms Earth; moving it back gives the
+/// catalogue to the bit.
+#[test]
+fn the_catalogued_sun_ages_and_earth_warms_with_the_campaign() {
+    let mut k = open_sol(&[]);
+    let read = |k: &mut crate::Kernel| {
+        let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
+        assert_eq!(r["type"], "system_resolved", "{r}");
+        let facts = r["facts"].as_object().unwrap().clone();
+        let sun = facts
+            .values()
+            .find(|f| f.get("star.effective_temperature").is_some())
+            .cloned()
+            .expect("the Sun");
+        let earth = facts
+            .values()
+            .find(|f| f["name"] == "Earth")
+            .cloned()
+            .expect("Earth");
+        let n = |f: &serde_json::Value, k: &str| f[k].as_f64().unwrap_or(f64::NAN);
+        (
+            n(&sun, "star.luminosity"),
+            n(&sun, "body.radius"),
+            n(&sun, "star.effective_temperature"),
+            n(&earth, "planet.surface_temperature"),
+        )
+    };
+    let today = read(&mut k);
+    assert!(today.0 > 0.0 && today.3 > 250.0, "{today:?}");
+    let start = 63_115_200_000_i64;
+    let gyr3 = 3_000_000_000_i64 * 31_557_600;
+    for at in [start, start + gyr3] {
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"set_campaign_now","at_s":at}),
+        );
+        assert_eq!(r["type"], "campaign_now_is", "{r}");
+    }
+    let later = read(&mut k);
+    assert!(
+        later.0 > 1.2 * today.0,
+        "the Sun brightens: {today:?} then {later:?}"
+    );
+    assert!(later.1 > today.1, "and grows: {today:?} then {later:?}");
+    assert!(
+        later.3 > today.3 + 10.0,
+        "Earth warms: {today:?} then {later:?}"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"set_campaign_now","at_s":start}),
+    );
+    assert_eq!(r["type"], "campaign_now_is", "{r}");
+    let back = read(&mut k);
+    assert_eq!(
+        (
+            back.0.to_bits(),
+            back.1.to_bits(),
+            back.2.to_bits(),
+            back.3.to_bits()
+        ),
+        (
+            today.0.to_bits(),
+            today.1.to_bits(),
+            today.2.to_bits(),
+            today.3.to_bits()
+        ),
+        "back at the measured date, the catalogue to the bit"
+    );
+}
+
+/// PQ12 (picture quality plan): old open ice keeps its brightness where
+/// fresh ice settles on it. Enceladus's plumes snow back over it and feed a
+/// ring that Saturn's inner moons sweep up, so they stay near clean ice;
+/// Callisto and the Uranian moons have nothing settling and keep their
+/// dark lag. One rule, read from plumes and orbits, no world named in the
+/// physics. Absolute bounds, not ratios. Prints the kernel's mean albedo of
+/// bare ground against the catalogue's geometric albedo (the package log's
+/// table). Reads the Orbit atlas tiles the pictures read.
+#[test]
+fn fresh_ice_keeps_icy_ground_bright() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let mut mean = |name: &str| -> Option<(f64, Option<f64>, f64)> {
+        let (a, f) = facts.iter().find(|(_, f)| f["name"] == name)?;
+        let tiles: Vec<serde_json::Value> = (0..6)
+            .map(|face| serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}))
+            .collect();
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        let (mut al, mut n) = (0.0, 0.0);
+        for tile in t["tiles"].as_array()? {
+            for (i, x) in tile["albedo"].as_array().unwrap().iter().enumerate() {
+                if tile["cover"][i] != 0 {
+                    continue;
+                }
+                al += x.as_f64().unwrap() / 1000.0;
+                n += 1.0;
+            }
+        }
+        let fresh = t["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|s| s["address"] == a.as_str())
+            .and_then(|s| s["fresh_ice"]["kg_m2_s"].as_f64())
+            .unwrap_or(0.0);
+        (n > 0.0).then(|| (al / n, f["body.albedo_geometric"].as_f64(), fresh))
+    };
+    let mut rows = vec![
+        "| World | Kernel mean albedo | Measured geometric albedo | Fresh ice, mm per kyr |"
+            .to_string(),
+    ];
+    let mut got = std::collections::BTreeMap::new();
+    for w in [
+        "Europa",
+        "Ganymede",
+        "Callisto",
+        "Mimas",
+        "Enceladus",
+        "Tethys",
+        "Dione",
+        "Rhea",
+        "Iapetus",
+        "Miranda",
+        "Ariel",
+        "Umbriel",
+        "Titania",
+        "Oberon",
+        "Triton",
+        "Pluto",
+        "Charon",
+    ] {
+        let Some((al, g, f)) = mean(w) else { continue };
+        rows.push(format!(
+            "| {w} | {al:.3} | {} | {:.3} |",
+            g.map_or("none".to_string(), |x| format!("{x:.2}")),
+            f / 930.0 * 1.0e6 * sse_core::sheet::YR_JULIAN * 1000.0
+        ));
+        got.insert(w, al);
+    }
+    println!("{}", rows.join("\n"));
+    assert!(got["Enceladus"] > 0.8, "{}", rows.join("\n"));
+    assert!(got["Callisto"] < 0.3, "{}", rows.join("\n"));
+    // Nothing feeds a ring round Uranus: its moons keep their lag.
+    assert!(got["Umbriel"] < 0.35, "{}", rows.join("\n"));
+    // The E ring reaches Tethys; by Iapetus it is gone.
+    assert!(got["Tethys"] > 0.7, "{}", rows.join("\n"));
+    assert!(got["Iapetus"] < 0.35, "{}", rows.join("\n"));
+}
+
+/// GH1: the giants' weather reads their measured own heat (Voyager energy
+/// balances), not nothing: Jupiter 5.444 W/m², Neptune 0.434, Uranus barely
+/// any; Earth has none. The measured 1 bar temperatures stand as measured.
+#[test]
+fn giants_weather_reads_their_measured_own_heat() {
+    let mut k = open_sol(&[]);
+    let heat = |k: &mut crate::Kernel, name: &str| {
+        let w = world(k, name);
+        let c = send(
+            k,
+            serde_json::json!({"op":"weather","want":"climate","system":SOL,"body":w["address"]}),
+        );
+        (
+            c["data"]["core"]["conditions"]["internal_flux_w_m2"]
+                .as_f64()
+                .unwrap_or_else(|| panic!("{name}: {c:.400}")),
+            c["data"]["core"]["conditions"]["t_surface_k"]
+                .as_f64()
+                .unwrap(),
+        )
+    };
+    let (jq, jt) = heat(&mut k, "Jupiter");
+    assert!((jq - 5.444).abs() < 1e-9, "Jupiter {jq}");
+    assert_eq!(jt, 165.0);
+    let (nq, nt) = heat(&mut k, "Neptune");
+    assert!((nq - 0.4338).abs() < 1e-9, "Neptune {nq}");
+    assert_eq!(nt, 72.0);
+    let (uq, _) = heat(&mut k, "Uranus");
+    assert!(uq > 0.0 && uq < 0.1, "Uranus {uq}");
+    let (sq, _) = heat(&mut k, "Saturn");
+    assert!((sq - 2.01).abs() < 1e-9, "Saturn {sq}");
+    let (eq, _) = heat(&mut k, "Earth");
+    assert_eq!(eq, 0.0);
+}
+
+/// PQ15: snow, sea ice and frost follow the date. In the quarter of the
+/// year when Earth's northern sea ice reaches furthest, no land beside
+/// frozen sea is bare (the thin dark loops of the PQ2b shots were bare low
+/// land between the sea-ice and land-ice limits, because nothing laid
+/// seasonal snow on it); Mars's northern frost cap reaches far south in its
+/// winter and shrinks to the pole in summer. Run with the year phase left
+/// out (`set_year_mean_anomaly(None)`) both go red.
+#[test]
+fn snow_and_frost_follow_the_date() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    // Any year will do: the dates step through it by quarters.
+    let now = r["at_s"]
+        .as_i64()
+        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let facts = r["facts"].as_object().unwrap().clone();
+    // By 2° band of the north: [sea, frozen sea, land, white land] samples.
+    // PQ15c: ground samples where lying snow or frost hides only part of the
+    // ground (0 < snow < 255), per world: the edge fades rather than ends.
+    let fading = std::cell::RefCell::new(std::collections::BTreeMap::<String, usize>::new());
+    let mut look = |name: &str, day: f64| -> Vec<[f64; 4]> {
+        let (a, _) = facts.iter().find(|(_, f)| f["name"] == name).unwrap();
+        let mut tiles = vec![];
+        for face in 0..6 {
+            for x in 0..2 {
+                for y in 0..2 {
+                    tiles.push(serde_json::json!({"body":a,"face":face,"level":1,"x":x,"y":y}));
+                }
+            }
+        }
+        let at = now + (day * 86400.0) as i64;
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"at_s":at}),
+        );
+        let mut bands = vec![[0.0; 4]; 45];
+        for tile in t["tiles"].as_array().unwrap() {
+            let key = &tile["key"];
+            let face = key["face"].as_u64().unwrap() as u8;
+            let (x, y) = (key["x"].as_u64().unwrap(), key["y"].as_u64().unwrap());
+            let s = tile["samples"].as_u64().unwrap();
+            let total = (s * 2) as f64;
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    let u = -1.0 + 2.0 * ((x * s + i) as f64 + 0.5) / total;
+                    let v = -1.0 + 2.0 * ((y * s + j) as f64 + 0.5) / total;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let la = sse_core::math::asin(d[2]).to_degrees();
+                    if la < 0.0 {
+                        continue;
+                    }
+                    let b = &mut bands[((la / 2.0) as usize).min(44)];
+                    let cov = tile["cover"][idx].as_u64().unwrap();
+                    let sea = cov == 1 || tile["elevation_dm"][idx].as_i64().unwrap() < 0;
+                    let white = (cov == 4) as u8 as f64;
+                    let part = tile["snow"][idx].as_u64().is_some_and(|v| v > 0 && v < 255);
+                    if part && !sea {
+                        *fading.borrow_mut().entry(name.to_string()).or_default() += 1;
+                    }
+                    if sea {
+                        b[0] += 1.0;
+                        b[1] += white;
+                    } else {
+                        b[2] += 1.0;
+                        b[3] += white;
+                    }
+                }
+            }
+        }
+        bands
+    };
+    // Bare land in the bands whose sea is mostly frozen, as a share of their
+    // land; and the lowest band with white ground.
+    let ring = |b: &[[f64; 4]]| {
+        let (bare, land) = b
+            .iter()
+            .filter(|x| x[0] > 0.0 && x[1] > 0.5 * x[0])
+            .fold((0.0, 0.0), |a, x| (a.0 + x[2] - x[3], a.1 + x[2]));
+        bare / land.max(1.0)
+    };
+    let frozen = |b: &[[f64; 4]]| b.iter().map(|x| x[1]).sum::<f64>();
+    let edge = |b: &[[f64; 4]]| {
+        b.iter()
+            .position(|x| x[1] + x[3] > 0.5 * (x[0] + x[2]))
+            .map(|i| 2.0 * i as f64)
+            .unwrap_or(90.0)
+    };
+    let quarters = |len: f64| (0..4).map(move |q| q as f64 * len / 4.0);
+    let earth: Vec<Vec<[f64; 4]>> = quarters(365.25).map(|d| look("Earth", d)).collect();
+    let winter = earth
+        .iter()
+        .max_by(|a, b| frozen(a).total_cmp(&frozen(b)))
+        .unwrap();
+    let rings: Vec<f64> = earth.iter().map(|b| ring(b)).collect();
+    let mars: Vec<f64> = quarters(686.98).map(|d| edge(&look("Mars", d))).collect();
+    eprintln!("Earth: bare land beside frozen sea by quarter {rings:?}");
+    eprintln!("Mars: lowest mostly white band by quarter {mars:?}");
+    assert!(
+        ring(winter) < 0.05,
+        "bare land beside frozen sea in winter: {rings:?}"
+    );
+    let low = mars.iter().cloned().fold(90.0, f64::min);
+    let high = mars.iter().cloned().fold(0.0, f64::max);
+    assert!(low < 60.0, "Mars's northern cap never grows: {mars:?}");
+    assert!(high > 75.0, "Mars's northern cap never shrinks: {mars:?}");
+    let fading = fading.borrow();
+    eprintln!("ground partly hidden by snow or frost, samples: {fading:?}");
+    for w in ["Earth", "Mars"] {
+        assert!(
+            fading.get(w).copied().unwrap_or(0) > 0,
+            "{w}'s snow or frost ends at a hard line: {fading:?}"
+        );
+    }
+}
+
+/// PQ15d: Mars's frost cap thins into its ground smoothly. A place under
+/// frost reflects ground and frost mixed by the share the frost hides, so its
+/// albedo has no jump where that share crosses half and the cover turns to
+/// ice (it jumped from the ground's 0.3 to the ice's 0.6 there, which drew
+/// the cap's edge as a staircase one sample to a step). Run with the albedo
+/// taken from the cover class alone it goes red.
+#[test]
+fn frost_edge_mixes_ground_and_frost() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let now = r["at_s"]
+        .as_i64()
+        .unwrap_or(sse_core::math::round(2026.0 * sse_core::sheet::YR_JULIAN) as i64);
+    let facts = r["facts"].as_object().unwrap().clone();
+    let (mars, _) = facts.iter().find(|(_, f)| f["name"] == "Mars").unwrap();
+    // [snow share 0-255, albedo] of each northern sample.
+    let read = |k: &mut crate::Kernel, day: f64| -> Vec<[f64; 2]> {
+        let mut tiles = vec![];
+        for face in 0..6 {
+            for x in 0..2 {
+                for y in 0..2 {
+                    tiles.push(serde_json::json!({"body":mars,"face":face,"level":1,"x":x,"y":y}));
+                }
+            }
+        }
+        let at = now + (day * 86400.0) as i64;
+        let t = send(
+            k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles,"at_s":at}),
+        );
+        let mut out = vec![];
+        for tile in t["tiles"].as_array().unwrap() {
+            let key = &tile["key"];
+            let face = key["face"].as_u64().unwrap() as u8;
+            let (x, y) = (key["x"].as_u64().unwrap(), key["y"].as_u64().unwrap());
+            let s = tile["samples"].as_u64().unwrap();
+            let total = (s * 2) as f64;
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    let u = -1.0 + 2.0 * ((x * s + i) as f64 + 0.5) / total;
+                    let v = -1.0 + 2.0 * ((y * s + j) as f64 + 0.5) / total;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let la = sse_core::math::asin(d[2]).to_degrees();
+                    if la < 0.0 {
+                        continue;
+                    }
+                    out.push([
+                        tile["snow"][idx].as_u64().unwrap_or(0) as f64,
+                        tile["albedo"][idx].as_u64().unwrap() as f64 / 1000.0,
+                    ]);
+                }
+            }
+        }
+        out
+    };
+    // The date in Mars's year with the most ground partly under frost.
+    let edge = |v: &[[f64; 2]]| v.iter().filter(|x| x[0] > 0.0 && x[0] < 255.0).count();
+    let samples = (0..4)
+        .map(|q| read(&mut k, q as f64 * 686.98 / 4.0))
+        .max_by_key(|v| edge(v))
+        .unwrap();
+    assert!(edge(&samples) > 1000, "Mars's frost has an edge to read");
+    // No jump in albedo where the share crosses half (the cover turns to ice
+    // there): just under against just over.
+    let mean = |lo: f64, hi: f64| {
+        let v: Vec<f64> = samples
+            .iter()
+            .filter(|x| x[0] >= lo && x[0] < hi)
+            .map(|x| x[1])
+            .collect();
+        (v.iter().sum::<f64>() / v.len().max(1) as f64, v.len())
+    };
+    let (under, nu) = mean(112.0, 128.0);
+    let (over, no) = mean(128.0, 144.0);
+    eprintln!("albedo either side of half cover: {under:.3} ({nu}) and {over:.3} ({no})");
+    assert!(nu > 0 && no > 0, "samples either side of half cover");
+    assert!(
+        (over - under).abs() < 0.05,
+        "albedo jumps at half cover: {under:.3} to {over:.3}"
+    );
+}
+
+/// PQ19: Mars's dust mantle follows its winds. Dust settles everywhere and
+/// the wind strips it where sand moves (block `sse.surface.dust_mantle`),
+/// so some of Mars's bare ground is swept rock, darker than the mantled
+/// ground and without the air's rust; the Moon, with no air, has no mantle.
+/// With the mantle forced to 1 everywhere (the old even stain) both the
+/// dark share and the darkness go red.
+#[test]
+fn mars_dust_mantle_leaves_swept_rock_dark() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let mut look = |name: &str| -> (f64, f64, f64, f64, bool) {
+        let (a, _) = facts.iter().find(|(_, f)| f["name"] == name).unwrap();
+        let mut tiles = vec![];
+        for face in 0..6 {
+            tiles.push(serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}));
+        }
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        // Area-weighted bare ground, the part under less than half a
+        // mantle, and the mean albedo of each.
+        let (mut bare, mut dark, mut a_dark, mut a_dust) = (0.0, 0.0, 0.0, 0.0);
+        let mut any = false;
+        for tile in t["tiles"].as_array().unwrap() {
+            let face = tile["key"]["face"].as_u64().unwrap() as u8;
+            let s = tile["samples"].as_u64().unwrap();
+            any |= tile.get("dust").is_some();
+            for j in 0..s {
+                for i in 0..s {
+                    let idx = (j * s + i) as usize;
+                    if tile["cover"][idx].as_u64().unwrap() != 0 {
+                        continue;
+                    }
+                    let u = -1.0 + 2.0 * (i as f64 + 0.5) / s as f64;
+                    let v = -1.0 + 2.0 * (j as f64 + 0.5) / s as f64;
+                    let d = sse_surface::atlas::direction(face, u, v);
+                    let w = m::cos(m::asin(d[2]));
+                    let dust = tile["dust"]
+                        .get(idx)
+                        .and_then(|x| x.as_u64())
+                        .unwrap_or(255) as f64
+                        / 255.0;
+                    let al = tile["albedo"][idx].as_u64().unwrap() as f64 / 1000.0;
+                    bare += w;
+                    if dust < 0.5 {
+                        dark += w;
+                        a_dark += w * al;
+                    } else {
+                        a_dust += w * al;
+                    }
+                }
+            }
+        }
+        (bare, dark, a_dark, a_dust, any)
+    };
+    let (bare, dark, a_dark, a_dust, _) = look("Mars");
+    let share = dark / bare;
+    let (ad, am) = (a_dark / dark.max(1e-9), a_dust / (bare - dark).max(1e-9));
+    eprintln!("Mars: swept share of bare ground {share:.3}; albedo swept {ad:.3}, mantled {am:.3}");
+    // Measured: about a third of Mars is dark (the target in the PQ19 row).
+    // PQ19b's seasons' winds and conserved dust give 34%; the annual band
+    // winds alone gave 10%. Absolute floors.
+    assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
+    assert!(
+        ad < am - 0.03,
+        "swept rock {ad} is not darker than dust {am}"
+    );
+    let (_, _, _, _, moon_dust) = look("Moon");
+    assert!(!moon_dust, "the airless Moon has a dust mantle");
+}
+
+/// P2: each giant's colour seen from above, worked out layer by layer from
+/// its own gas mix, decks and hazes. The ice giants come out bluer than
+/// the gas giants, whose chromophore warms them.
+#[test]
+fn giants_colours_come_from_their_gas_mix() {
+    let mut k = open_sol(&[]);
+    let mut mean = |name: &str| -> [f64; 3] {
+        let a = world(&mut k, name)["address"].as_str().unwrap().to_string();
+        let w = send(
+            &mut k,
+            serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8}),
+        );
+        let cells = w["data"]["cells"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{w:.600}"));
+        let mut s = [0.0; 3];
+        for c in cells {
+            let v = c["seen_rgb"]
+                .as_array()
+                .unwrap_or_else(|| panic!("{c:.400}"));
+            for k in 0..3 {
+                s[k] += v[k].as_f64().unwrap() / cells.len() as f64;
+            }
+        }
+        eprintln!("{name} {s:?} said {}", w["data"]["colour_said"]);
+        s
+    };
+    let jupiter = mean("Jupiter");
+    let saturn = mean("Saturn");
+    let uranus = mean("Uranus");
+    let neptune = mean("Neptune");
+    let blue = |c: [f64; 3]| c[2] / c[0].max(1e-9);
+    assert!(
+        blue(uranus) > 1.0 && blue(neptune) > 1.0,
+        "ice giants are blue: {uranus:?} {neptune:?}"
+    );
+    assert!(
+        blue(jupiter) < 1.0 && blue(saturn) < 1.0,
+        "gas giants are warm: {jupiter:?} {saturn:?}"
     );
 }

@@ -972,16 +972,30 @@ pub fn declination_deg(c: &Conditions, year_phase: f64) -> f64 {
 /// solar longitude (degrees from that equinox) and the sunlight factor
 /// (a / r)². Kepler's equation M = E − e sin E by Newton's method (a fixed
 /// 12 steps, so every device gets the same answer).
-pub fn orbit_at(c: &Conditions, year_phase: f64) -> (f64, f64) {
+/// Mean anomaly at the northern spring equinox, where the true anomaly is
+/// −ϖ, radians.
+pub fn equinox_mean_anomaly(c: &Conditions) -> f64 {
     let e = c.eccentricity.clamp(0.0, 0.95);
-    // Mean anomaly at the equinox, where the true anomaly is −ϖ.
     let nu0 = -rad(c.perihelion_lon_deg);
     let e0 = 2.0
         * m::atan2(
             m::sqrt(1.0 - e) * m::sin(nu0 / 2.0),
             m::sqrt(1.0 + e) * m::cos(nu0 / 2.0),
         );
-    let mm = e0 - e * m::sin(e0) + 2.0 * m::PI * year_phase;
+    e0 - e * m::sin(e0)
+}
+
+/// PQ15: the phase of the year (0 = northern spring) at a mean anomaly of
+/// the orbit that makes the year, radians: the inverse of [`orbit_at`]'s
+/// reading of a phase.
+pub fn year_phase_at(c: &Conditions, mean_anomaly: f64) -> f64 {
+    let p = (mean_anomaly - equinox_mean_anomaly(c)) / (2.0 * m::PI);
+    p - m::floor(p)
+}
+
+pub fn orbit_at(c: &Conditions, year_phase: f64) -> (f64, f64) {
+    let e = c.eccentricity.clamp(0.0, 0.95);
+    let mm = equinox_mean_anomaly(c) + 2.0 * m::PI * year_phase;
     let mut ea = if e > 0.8 { m::PI } else { mm };
     for _ in 0..12 {
         ea -= (ea - e * m::sin(ea) - mm) / (1.0 - e * m::cos(ea));

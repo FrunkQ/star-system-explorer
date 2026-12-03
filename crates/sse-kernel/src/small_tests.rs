@@ -279,3 +279,31 @@ fn a_ring_from_its_stated_inputs_answers_and_a_bad_one_says_why() {
     let neither = send(&mut k, serde_json::json!({"op":"ring_structure"}));
     assert_eq!(neither["code"], "bad_request", "{neither}");
 }
+
+/// Icy moons yield as ice once ice fills most of their volume (Handy 1994
+/// on the weak phase), and a body big enough to go round has closed its pores:
+/// Enceladus (504 km, 1,610 kg/m^3) and Miranda (472 km, 1,200) are round,
+/// as Cassini and Voyager saw, and so is Mimas (396 km, 1,150), right at the
+/// line; Hyperion (270 km) keeps a lumpy figure; rocky Vesta (525 km) is not
+/// round either. Proteus (420 km at Neptune) is as far off round as Mimas
+/// (c/a 0.92 both) and comes out round: colder ice is stronger
+/// (Slyuta and Voropaev 1997), which the rule does not yet weigh (fudge SB-round-mix).
+#[test]
+fn icy_moons_go_round_by_the_volume_of_their_ice() {
+    let mut k = open();
+    let sys = "u:small/sys:2";
+    let mut ask = |name: &str, d_km: f64, rho: f64| {
+        let mass = rho * sse_core::math::PI / 6.0 * sse_core::math::pow(d_km * 1000.0, 3.0);
+        let r = send(
+            &mut k,
+            serde_json::json!({"op":"small_shape","system":sys,"address":format!("{sys}/body:{name}"),"diameter_km":d_km,"mass_kg":mass}),
+        );
+        assert_eq!(r["type"], "small_body_is", "{r}");
+        r["body"]["round"].as_bool().unwrap()
+    };
+    assert!(ask("enceladus", 504.2, 1609.0), "Enceladus is round");
+    assert!(ask("miranda", 471.6, 1200.0), "Miranda is round");
+    assert!(!ask("hyperion", 270.0, 544.0), "Hyperion is a lump");
+    assert!(ask("mimas", 396.4, 1150.0), "Mimas is round");
+    assert!(!ask("vesta", 525.4, 3456.0), "Vesta is not round");
+}

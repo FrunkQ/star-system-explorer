@@ -4,7 +4,9 @@
 // ground per wavelength and the scale height, atmosphere.ts), on the processor, then read by the shader of the air's
 // shell (gpu-air-shell.ts) in a few texture reads a step instead of a march towards the light at every step.
 // Nothing here is typed in: the air is the kernel's, and the shell's top is where the density has fallen to e^-10.
-// Rayleigh only for now (no haze or droplets: VP-A5), and no light bounced off the ground (docs/fudges.md).
+// Rayleigh, plus the weather's haze where it has one (PQ4, VP-A5): the haze's optical depth and colour are the weather
+// op's, spread up with the gas's own scale height (the op gives no haze height yet); no droplets, and no light bounced
+// off the ground (docs/fudges.md).
 
 /** One world's air in units of its own radius (radius 1). */
 export interface AirShape {
@@ -12,7 +14,20 @@ export interface AirShape {
   beta: [number, number, number];
   /** Scale height over the radius. */
   scale_height: number;
+  /**
+   * PQ4: the weather's haze, spread up with the same scale height. `tau` its vertical optical depth from the ground
+   * (grey: the same at every colour), `albedo` each colour's single-scattering albedo (read back from the haze's
+   * colour, true-air.ts `albedoOfColour`), `g` its Henyey-Greenstein asymmetry.
+   */
+  haze?: { tau: number; albedo: [number, number, number]; g: number };
 }
+
+/** The haze's extinction at the ground per radius (its vertical depth over the scale height), 0 with none. */
+export const hazeExt = (a: AirShape): number => (a.haze && a.haze.tau > 0 ? a.haze.tau / a.scale_height : 0);
+/** Extinction per radius at relative density rho, one colour: Rayleigh scattering plus the haze's extinction. */
+const extinction = (a: AirShape, c: number, rho: number) => (a.beta[c]! + hazeExt(a)) * rho;
+/** Scattering per radius at relative density rho, one colour: Rayleigh plus the haze's scattered share. */
+const scattering = (a: AirShape, c: number, rho: number) => (a.beta[c]! + hazeExt(a) * (a.haze?.albedo[c] ?? 1)) * rho;
 
 /** Scale heights from the ground to the top of the shell (the density there is e^-TOP_H of the ground's). */
 export const TOP_H = 10;
@@ -89,7 +104,7 @@ export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
     for (let i = 0; i < TRANS_W; i++) {
       const mu = (i / (TRANS_W - 1)) * 2 - 1;
       const col = column(a, r, mu, top);
-      for (let c = 0; c < 3; c++) transmittance[(j * TRANS_W + i) * 4 + c] = Number.isFinite(col) ? Math.exp(-a.beta[c]! * col) : 0;
+      for (let c = 0; c < 3; c++) transmittance[(j * TRANS_W + i) * 4 + c] = Number.isFinite(col) ? Math.exp(-extinction(a, c, col)) : 0;
       transmittance[(j * TRANS_W + i) * 4 + 3] = 1;
     }
   }
@@ -130,12 +145,14 @@ export function airLuts(a: AirShape, dirs = 64, steps = 20): AirLuts {
           const mu = (x * sun[0] + y * sun[1] + z * sun[2]) / r;
           readTransmittance(luts, h, mu, Ts);
           for (let c = 0; c < 3; c++) {
-            const sigma = a.beta[c]! * rho;
-            const half = tau[c]! + 0.5 * sigma * ds;
+            // What scatters sends light on; what absorbs (the haze's coloured share) only takes it out.
+            const sigma = scattering(a, c, rho);
+            const ext = extinction(a, c, rho);
+            const half = tau[c]! + 0.5 * ext * ds;
             const tv = Math.exp(-half);
             l2[c]! += tv * sigma * Ts[c]! * iso * ds;
             f[c]! += tv * sigma * ds;
-            tau[c]! += sigma * ds;
+            tau[c]! += ext * ds;
           }
         }
         for (let c = 0; c < 3; c++) {

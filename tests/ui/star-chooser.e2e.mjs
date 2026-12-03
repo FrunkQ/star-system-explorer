@@ -2,7 +2,7 @@
 // Usage: node tests/ui/star-chooser.e2e.mjs [--screens <dir>]
 // Open the Solar System, pick the Sun, open its Mass handle: the strip is painted in star colours with letters and the
 // walls, the life bar marks the Sun's age, and the Kinds offer what can exist at 4.57 billion years (no blue giant).
-// On Build, Red giant is one change: the card says what was set, the Sun's light changes, and Undo puts it back. On
+// On Edit, Red giant is one change: the card says what was set, the Sun's light changes, and Undo puts it back. On
 // Explore, a kind is a try (TM4): the what-if opens by itself and the main line does not move.
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
@@ -38,7 +38,7 @@ try {
     await sun.locator(".hit").click();
     const row = gm.locator('[data-handles="star"]');
     await row.waitFor({ timeout: 20000 });
-    await desk(gm, "Build");
+    await desk(gm, "Edit");
     await row.locator('[data-handle="mass"]').click();
     const chooser = gm.locator("[data-star-chooser]");
     await chooser.waitFor({ timeout: 20000 });

@@ -107,18 +107,22 @@ try {
     const max = Number(await scrub.getAttribute("max"));
     await scrub.fill(String(max));
     const h1 = await hash();
-    // On Explore a look-ahead is only looked at; keeping is a Build act (three desks design 7.1): "Keep on Build…"
+    // On Explore a look-ahead is only looked at; keeping is a Build act (three desks design 7.1): "Keep on Edit…"
     // switches desk with the look-ahead still open, and Build offers the keeps.
     assert.equal(await panel.getByRole("button", { name: /^Keep and move now/ }).count(), 0, "no keeps on Explore");
-    await panel.getByRole("button", { name: "Keep on Build…" }).click();
-    await gm.waitForFunction(() => document.querySelector('[role=group][aria-label="Desk"] button[aria-pressed="true"]')?.textContent?.trim() === "Build");
-    assert.equal(await gm.locator(".ahead").getAttribute("data-ahead"), "open", "the look-ahead is still open on Build");
+    await panel.getByRole("button", { name: "Keep on Edit…" }).click();
+    await gm.waitForFunction(() => document.querySelector('[role=group][aria-label="Desk"] button[aria-pressed="true"]')?.textContent?.trim() === "Edit");
+    assert.equal(await gm.locator(".ahead").getAttribute("data-ahead"), "open", "the look-ahead is still open on Edit");
     await panel.getByRole("button", { name: /^Keep and move now/ }).click();
     await gm.waitForSelector(".ahead:not([data-ahead])", { timeout: 15000 });
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, h1);
     assert.match(await gm.locator(".ruler-side [role=status]").innerText(), /written back/);
-    await gm.waitForTimeout(500);
-    const l1 = await sunLum();
+    // The card reads the written-back star asynchronously; a slow runner can show the old value for a while.
+    let l1 = await sunLum();
+    for (let i = 0; i < 30 && !(l1 > l0 * 1.2); i++) {
+      await gm.waitForTimeout(500);
+      l1 = await sunLum();
+    }
     assert.ok(l1 > l0 * 1.2, `the Sun read back has aged: ${l0} -> ${l1}`);
     const card = await gm.locator(".area-card").innerText();
     assert.match(card, /aged by a kept look-ahead/);

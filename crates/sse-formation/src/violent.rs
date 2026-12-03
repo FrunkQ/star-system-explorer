@@ -226,6 +226,9 @@ pub struct World {
     pub resonance: Option<(String, u32, u32)>,
     pub impacts: u32,
     pub last_impact_myr: Option<f64>,
+    /// The largest share of the merged mass one merger brought (HF7.2).
+    #[serde(default)]
+    pub giant_share: f64,
     pub scattered: bool,
     pub spin_hours: f64,
     pub obliquity_deg: f64,
@@ -960,6 +963,7 @@ impl Ctx<'_> {
         w.e = e_new;
         w.impacts += 1;
         w.last_impact_myr = Some(t);
+        w.giant_share = w.giant_share.max(small_w.giant_share).max(gamma);
         w.scattered |= small_w.scattered;
         let e_after = w.energy();
         self.dy.energy_heat += e_before - e_after;
@@ -1415,6 +1419,7 @@ pub fn upheave(seed: &Seed, system: &Address, disc: &Disc, g: &Growth) -> Upheav
             resonance: b.resonance.map(|(j, p, q)| (g.bodies[j].id.clone(), p, q)),
             impacts: 0,
             last_impact_myr: None,
+            giant_share: 0.0,
             scattered: false,
             spin_hours: 0.0,
             obliquity_deg: 0.0,
@@ -1771,6 +1776,7 @@ pub fn protoplanets_of(worlds: &[World], system: &Address) -> Vec<crate::early::
                 formed_myr: w.last_impact_myr.unwrap_or(grown).max(grown),
                 by_group: by,
                 gas: w.gas as f64 * k,
+                giant_share: w.giant_share,
             }
         })
         .collect()

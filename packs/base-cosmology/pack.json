@@ -251,8 +251,14 @@
     },
     "events": {
      "grid_rotation_kms_kpc": 26.83,
-     "sn_cell_pc": 100.0,
      "sn_bin_myr": 10.0,
+     "tree_root_myr": 100.0,
+     "tree_pc_per_myr": 20.0,
+     "tree_space_leaf": 64.0,
+     "tree_min_pc": 25.0,
+     "tree_min_myr": 1e-06,
+     "tree_arm_pc": 2000.0,
+     "tree_tries": 256,
      "remnant_pc": 50.0,
      "remnant_kms": 200.0,
      "remnant_myr": 1.0,
@@ -262,7 +268,9 @@
      "encounter_bin_myr": 10.0,
      "shower_pc": 0.05,
      "arm_step_myr": 1.0,
-     "arm_cos": 0.5
+     "arm_cos": 0.5,
+     "grb_jet_half_angle_deg": 5.0,
+     "galaxy_z_sun": 0.0134
     },
     "nucleus": {
      "radiative_efficiency": 0.1,

@@ -1,4 +1,4 @@
-// What is due on the Run desk's clock (TM3b), read from the shape of the kernel's happenings reply (TP6).
+// What is due on the Play desk's clock (TM3b), read from the shape of the kernel's happenings reply (TP6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NO_HAPPENINGS, checkHappenings, dueAhead, passedWords, type Happenings, type TimeMark } from "../src/due.ts";

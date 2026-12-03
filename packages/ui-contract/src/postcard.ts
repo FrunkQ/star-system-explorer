@@ -274,13 +274,16 @@ export function postcardId(rand: () => number = Math.random): string {
 /** Wrap a bookmark in the envelope it travels in. The bookmark's date must be fixed. */
 export function envelope(b: Bookmark & { at_yr: number }, world: PostcardWorld, opts: { id?: string; name?: string; caption?: string; credit?: readonly string[]; stamp?: string | null } = {}): Postcard {
   const caption = opts.caption ? plain(opts.caption).slice(0, CAPTION_MAX) : "";
-  const stamp = opts.stamp && checkPicture(opts.stamp) === null ? opts.stamp : undefined;
+  // The campaign's own stamp (FC1b) travels on the envelope, never inside the bookmark, so a link stays light.
+  const { stamp: kept, ...bare } = b;
+  const want = opts.stamp ?? kept;
+  const stamp = want && checkPicture(want) === null ? want : undefined;
   return {
     schema: POSTCARD_SCHEMA,
     id: opts.id ?? postcardId(),
     name: plain(opts.name ?? b.name).slice(0, NAME_MAX) || b.name,
     ...(caption ? { caption } : {}),
-    bookmark: { ...b, schema: BOOKMARK_SCHEMA },
+    bookmark: { ...bare, schema: BOOKMARK_SCHEMA },
     world,
     credit: (opts.credit ?? []).map(plain).filter(Boolean),
     ...(stamp ? { stamp } : {}),
@@ -467,4 +470,21 @@ export function clipAsSystem(c: Clip, system: string, taken: Iterable<string>, a
   rest.nodes.forEach((n, i) => addressOf.set(n.id, p.placed[i]!.address));
   edits.push(...p.edits);
   return { edits, addressOf };
+}
+
+/**
+ * The view a postcard's front is drawn in (LN4; one lens design 3.0): its own, where a lens is read only if it was
+ * taken in True (Chart, 3D and Wireframe keep their own look and carry none). `lens` draws the same card under another
+ * lens without changing it (reference postcards compared under every lens); `ev` is the camera's exposure amount.
+ */
+export function frontView(view: PostcardView | undefined, o: { lens?: string; ev?: number } = {}): PostcardView {
+  const base: PostcardView = { ...(view ?? { style: "true", seen: "free" }) };
+  const kept = base.style === "true";
+  if (!kept) {
+    delete base.lens;
+    delete base.lenses;
+    delete base.composite;
+    delete base.band;
+  }
+  return { ...base, ...(o.lens ? { lens: o.lens } : {}), ...(o.ev !== undefined && o.ev !== 0 ? { ev: o.ev } : {}) };
 }

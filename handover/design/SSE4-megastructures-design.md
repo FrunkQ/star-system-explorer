@@ -1,6 +1,6 @@
 # SSE4: megastructures, cities and terraforming gear as built things (track MG)
 
-Status: **PROPOSED, 29 Nov 2026.** Design only (Fable); nothing here is built. MG is a code only and is never shown in the product. Mock-up: https://claude.ai/artifact/8zgdUqSFeaVMx5k1GxP1Hu (the same structures in Chart, the four Wireframe looks and True, with the tweak controls); a copy sits in project files at `sse4/handover-screens/MG-mockup/`.
+Status: **ACCEPTED by Alex, 29 Nov 2026 19:24 UTC** ("Yes to all mega structures - they sound great"), all fourteen questions of section 16 as recommended; rulings in section 16A. Design only (Fable); nothing here is built. MG is a code only and is never shown in the product. Mock-up: https://claude.ai/artifact/8zgdUqSFeaVMx5k1GxP1Hu (the same structures in Chart, the four Wireframe looks and True, with the tweak controls); a copy sits in project files at `sse4/handover-screens/MG-mockup/`.
 
 Alex's asks (29 Nov 2026, 12:50 to 12:54 UTC):
 
@@ -441,6 +441,26 @@ Order: **LD1 and WF1 can start now** and need nothing else; LD1 also carries the
 12. **Ruins: let abandoned structures decay over deep time (a swarm grinding into dust)?** Recommend yes, later and cheap once building over time exists.
 13. **Wireframe looks: pressing Wireframe again cycles Lines, Vector, Flat and Flat lit; one device preference; one renderer module every view uses, so it is universal?** Recommend yes, as section 13 (WF1, WF2). The mock-up shows all four.
 14. **The 1 % line for the megastructure label (star's light, a world's heat or air): right reading?** Recommend 1 % as editable pack data; it is a label only.
+
+
+### 16A. Alex's answers (29 Nov 2026, 19:24 UTC): "Yes to all mega structures - they sound great"
+
+Every question as recommended:
+
+1. A megastructure is a built thing carrying components; "megastructure" is a label read off its effects. Cities, factories, ships and swarms are one mechanism.
+2. The light door (LD1) is built now, before any megastructure work, and "no new code works out starlight for itself" is a standing rule with a shrink-only ledger. Owner: the thread "Build one shared light door".
+3. The light door is per band.
+4. Past the megastructure line, a structure's mass comes by dated transfers from named bodies; unsourced mass is allowed and marked "from nowhere".
+5. The next atmosphere owner keeps each world's air as a per-gas inventory with dated sources and sinks, and the climate's heat terms become named sums, as a row on that owner's next package.
+6. Ships' sails, panels and radiators use the same component verbs in new code; old ship code moves only as it is touched.
+7. ER3 gets an owner (the kernel thread, after the core lane frees).
+8. Inside-out ground waits (4.1 or after); new surface and climate code takes the ground's shape as an input now.
+9. Generic names only; originators credited in citations.
+10. Terraforming gear and Cities join the Megastructures example pack as example sets, realistic by default.
+11. Release: LD1, WF1 and the section 10 rules now; MG1 to MG13 late in stage 5; MG7b, MG14, MG15 in 4.1.
+12. Abandoned structures decay over deep time (MG15, later).
+13. Wireframe: pressing it again cycles Lines, Vector, Flat and Flat lit; one device preference; one renderer module every view uses (WF1, WF2).
+14. The megastructure label's line is 1 %, as editable pack data.
 
 ## 17. Not in this design
 

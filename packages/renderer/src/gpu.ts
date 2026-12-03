@@ -2,7 +2,7 @@
 // device has no WebGPU). It is handed camera-relative positions only, already
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
-import { AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
+import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
 import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
@@ -10,12 +10,16 @@ import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
-import { flattenScale } from "./true-shape.ts";
+import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
-import { BAKE_BUDGET, faceSize } from "./texture-ladder.ts";
+import { BAKE_BUDGET, faceSize, levelFor } from "./texture-ladder.ts";
+import { noteGroundWant } from "./ground-wants.ts";
 import { createTextureBaker } from "./texture-ladder-gpu.ts";
 import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
+import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
+import { STAR_LIGHT } from "./star-light.ts";
+import type { AuroraDraw } from "./aurora.ts";
 
 /** Clouds are drawn this far out (over the radius) until the weather op gives their height: a hair, so they do not fight the ground. */
 const CLOUD_LIFT = 1.002;
@@ -29,10 +33,10 @@ export interface GpuItem {
   ring?: boolean;
   selected?: boolean;
   /**
-   * True look: the world's own surface (true-look.ts), keyed so it is uploaded once. A new `version` uploads new
-   * pixels of the same size (a giant's face carried by its winds, true-air.ts `flowFace`).
+   * True look: the world's own surface (true-look.ts), keyed so it is uploaded once. A new `version` uploads its
+   * pixels again (a giant's face carried by its winds, true-air.ts `flowFace`; a new picture, true-body.ts).
    */
-  surface?: { key: string; texture: TrueTexture; version?: number };
+  surface?: { key: string; texture: TrueTexture; version?: number | string };
   /** True look: a star, drawn by its own light (not lit). */
   shines?: boolean;
   /**
@@ -83,6 +87,18 @@ export interface GpuItem {
   /** The world's north pole in camera space, for `flatten` when no `frame` is given. */
   pole?: Vec3;
   /**
+   * True look, P10b: a locked moon's three semi-axes over its mean radius on its own x (toward its host), y and z (its
+   * pole), from true-shape.ts. With a `frame` they lie on the frame's axes; without one, on `pole` and `toward`.
+   */
+  stretch?: [number, number, number];
+  /** Toward the body's host in camera space, for `stretch` when no `frame` is given. */
+  toward?: Vec3;
+  /**
+   * True look: the world's aurora shells (aurora.ts `exposeAurora`, drawn by gpu-aurora.ts as on the Body globe), keyed
+   * by world; `pole` its spin pole in the drawing's frame (the plan's magnetic axis is in the globe's own frame, z the pole).
+   */
+  aurora?: { key: string; draw: AuroraDraw; pole: Vec3 };
+  /**
    * True look: the bodies that may shadow this world, where they really are, in its drawn radii (eclipse.ts
    * `shadeFor`), and its star's angular radius. Its rings' shadow and its own on its rings need nothing more.
    */
@@ -96,7 +112,11 @@ export interface GpuItem {
 export interface GpuLight {
   at?: Vec3;
   from?: Vec3;
-  /** Light from everywhere, as a share of the star's (a trace when left out): a shaded chart globe gets more. */
+  /**
+   * A fill lamp, light from everywhere as a share of the star's. None when left out: in True a night side gets only the
+   * light that is really there (PQ14), so it is black until reflected light from a neighbour (planetshine, the light
+   * door's SH3) is added. An illustrative view names its own fill (the 3D chart style's shaded globes).
+   */
   ambient?: number;
   /** Keep the chart's ground behind instead of black space (3D style: shaded, but a chart). */
   ground?: boolean;
@@ -157,10 +177,24 @@ export interface GpuStars {
   dirs: Float32Array;
   share: Float32Array;
   gain?: number;
+  /**
+   * Each star's weight while the eye adapts (Y5c, stars-behind.ts `adaptingWeights`), 0 to 1 a star; absent, all 1.
+   * `version` changes with it, so the colours are rewritten only when a weight has moved.
+   */
+  weight?: Float32Array;
+  version?: string;
+  /**
+   * Y5d: the dome behind the stars (sky-dome.ts): the glow and the galaxies as one equirectangular picture in the
+   * same units, drawn on a sphere round the eye at the stars' gain, times `dome_weight` while it eases in.
+   */
+  dome?: { key: string; width: number; height: number; data: Float32Array };
+  dome_weight?: number;
+  /** The dome's own gain at a long exposure (sky-dome.ts `domeGain`); absent, the stars' `gain`. */
+  dome_gain?: number;
 }
 
-/** The brightest a star's pixel may be at a long exposure, as a share of white. */
-export const LONG_CLIP = 4;
+import { LONG_CLIP } from "./stars-behind.ts";
+export { LONG_CLIP };
 
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
@@ -169,7 +203,7 @@ export interface Gpu {
    * queries (VP4: the governor's signal); null otherwise, and the view times its own work instead.
    */
   readonly gpuMs: number | null;
-  draw(o: { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, AgX, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number }): void;
+  draw(o: { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number }): void;
   dispose(): void;
 }
 
@@ -213,6 +247,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   starPoints.renderOrder = -1;
   starPoints.frustumCulled = false;
   let starSig = "";
+  // The sky's dome (Y5d): one sphere, its texture replaced when the dome's key changes. Half floats hold the dome
+  // over its brightest texel; that scale rides on the material's colour with the gain.
+  const domeMat = new MeshBasicMaterial({ side: BackSide, depthWrite: false, depthTest: false });
+  const domeMesh = new Mesh(new SphereGeometry(8e3, 64, 32), domeMat);
+  domeMesh.renderOrder = -2;
+  domeMesh.frustumCulled = false;
+  let domeKey = "";
+  let domeScale = 0;
   const camera = new PerspectiveCamera(50, 1, 1e-3, 1e4);
   const flat = new OrthographicCamera(-1, 1, 1, -1, 1e-3, 1e4);
   const turned = new Matrix4();
@@ -224,6 +266,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   const fineGlobe = new SphereGeometry(1, 512, 256).rotateX(Math.PI / 2);
   const textures = new Map<string, DataTexture>();
   const shells = new Map<string, AirShell>();
+  // Aurora shells, one set per world (each holds its own light and centre).
+  const auroras = new Map<string, AuroraGpu>();
   // Clouds over a surface: lit like the ground, premultiplied, so the ground shows through where they are thin.
   const cloudMats = new Map<string, MeshStandardNodeMaterial>();
   const cloudMat = (c: NonNullable<GpuItem["clouds"]>, id: string) => {
@@ -247,6 +291,28 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     cloudMats.set(c.key, m);
     return m;
   };
+  // PQ4: what the air lets through to the ground, colour by colour (true-look.ts `filter`): the ground behind is
+  // multiplied by it, unlit, before the clouds layer is laid on, so the ground under an orange haze is lit orange.
+  const filterMats = new Map<string, MeshBasicNodeMaterial>();
+  const filterMat = (c: NonNullable<GpuItem["clouds"]>, filter: Uint8Array) => {
+    const key = `${c.key}|filter`;
+    const hit = filterMats.get(key);
+    if (hit) return hit;
+    const map = new DataTexture(filter.slice(), c.texture.width, c.texture.height, RGBAFormat);
+    map.magFilter = LinearFilter;
+    map.minFilter = LinearFilter;
+    map.needsUpdate = true;
+    textures.set(key, map);
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    m.colorNode = textureNode(map);
+    m.blending = CustomBlending;
+    m.blendSrc = ZeroFactor;
+    m.blendDst = SrcColorFactor;
+    m.blendSrcAlpha = ZeroFactor;
+    m.blendDstAlpha = OneFactor;
+    filterMats.set(key, m);
+    return m;
+  };
   const meshGeoms = new Map<string, BufferGeometry>();
   const meshGeom = (mesh: NonNullable<GpuItem["mesh"]>) => {
     let g = meshGeoms.get(mesh.key);
@@ -260,7 +326,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     return g;
   };
-  const versions = new Map<string, number>();
+  const versions = new Map<string, number | string>();
   // Each world's shadow uniforms (gpu-shade.ts), shared by its surface, cloud and ring materials; set every frame.
   const shades = new Map<string, ShadeState>();
   const shadeOf = (id: string) => shades.get(id) ?? (shades.set(id, makeShade()), shades.get(id)!);
@@ -292,6 +358,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     return b.material;
   };
+  const surfaceTexture = (t: TrueTexture): DataTexture => {
+    const map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
+    map.colorSpace = SRGBColorSpace;
+    map.magFilter = LinearFilter;
+    map.minFilter = LinearFilter;
+    map.needsUpdate = true;
+    return map;
+  };
   const litMat = (it: GpuItem) => {
     // One material per world: its shadows are its own.
     const key = it.surface?.key ?? `plain:${it.colour}:${it.id}`;
@@ -299,21 +373,26 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (hit) {
       const map = textures.get(key);
       const v = it.surface?.version ?? 0;
-      if (map && it.surface && versions.get(key) !== v && map.image.width === it.surface.texture.width && map.image.height === it.surface.texture.height) {
-        (map.image.data as Uint8Array).set(it.surface.texture.data);
-        map.needsUpdate = true;
+      if (map && it.surface && versions.get(key) !== v) {
+        const t = it.surface.texture;
+        if (map.image.width === t.width && map.image.height === t.height) {
+          (map.image.data as Uint8Array).set(t.data);
+          map.needsUpdate = true;
+        } else {
+          // A picture of another size: a texture of its own, the old one let go.
+          const next = surfaceTexture(t);
+          map.dispose();
+          textures.set(key, next);
+          hit.map = next;
+          hit.needsUpdate = true;
+        }
         versions.set(key, v);
       }
       return hit;
     }
     let map: DataTexture | null = null;
     if (it.surface) {
-      const t = it.surface.texture;
-      map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
-      map.colorSpace = SRGBColorSpace;
-      map.magFilter = LinearFilter;
-      map.minFilter = LinearFilter;
-      map.needsUpdate = true;
+      map = surfaceTexture(it.surface.texture);
       textures.set(key, map);
       versions.set(key, it.surface.version ?? 0);
     }
@@ -323,7 +402,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     return m;
   };
   // A star's face: one texture and material per star, its pixels replaced when the moment drawn changes.
-  const lamps = { point: new PointLight(0xffffff, 3, 0, 0), sun: new DirectionalLight(0xffffff, 3), ambient: new AmbientLight(0xffffff, 0.04) };
+  const lamps = { point: new PointLight(0xffffff, STAR_LIGHT, 0, 0), sun: new DirectionalLight(0xffffff, STAR_LIGHT), ambient: new AmbientLight(0xffffff, 0) };
   const faces = new Map<string, { tex: DataTexture; mat: SpriteMaterial | SpriteNodeMaterial; version: number; width: number; round: boolean }>();
   // A round limb is cut on the screen, not in the picture: its edge is as sharp and smooth as the screen's pixels at
   // any zoom, however few texels the face has (the GPU check of 28 Nov 2026 found the texture's edge stepped).
@@ -512,7 +591,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       scene.background = new Color((o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
       if (o.light) {
         // The star lights its worlds with no fall-off across the frame (the distances are drawn on a log scale);
-        // a trace of ambient keeps a night side from vanishing against space.
+        // no fill unless the view names one (an illustrative style): True's night sides are as dark as they are.
         // The same light objects every draw: three keys its compiled materials by the lights' ids, so new lights
         // each frame rebuilt every lit material on every frame.
         if (o.light.at) {
@@ -522,8 +601,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           lamps.sun.position.set(o.light.from[0], o.light.from[1], o.light.from[2]);
           scene.add(lamps.sun);
         }
-        lamps.ambient.intensity = o.light.ambient ?? 0.04;
-        scene.add(lamps.ambient);
+        if (o.light.ambient) {
+          lamps.ambient.intensity = o.light.ambient;
+          scene.add(lamps.ambient);
+        }
       }
       for (const it of o.items) {
         if (o.light && it.face) {
@@ -550,12 +631,28 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           const [x, y, z] = it.frame;
           m.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
         } else if (it.flatten && it.pole) m.quaternion.setFromUnitVectors(zAxis, new Vector3(...it.pole).normalize());
-        if (it.flatten) {
+        if (it.stretch) {
+          // A locked moon (P10b): longest toward its host on its own x, shortest along its pole on z, the volume kept.
+          if (!it.frame && it.pole && it.toward) {
+            const [x, y, z] = towardBasis(it.pole, it.toward);
+            m.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+          }
+          m.scale.set(it.radius * it.stretch[0], it.radius * it.stretch[1], it.radius * it.stretch[2]);
+        } else if (it.flatten) {
           // The globe's poles are on its own z: shorter along it, wider round it, the volume kept.
           const s = flattenScale(it.flatten);
           m.scale.set(it.radius * s.equator, it.radius * s.equator, it.radius * s.pole);
         }
         scene.add(m);
+        // PQ0: what ground this world wants at its size on screen, and which way it is seen from, in its own frame
+        // (the face pictures turn with the mesh), for the finer-ground reader.
+        // A lit world with no faces yet is noted too (have -1), so its first face is read in order of size.
+        const fc = surfaceMat ? it.surface?.texture.faces : undefined;
+        if (lit && !it.mesh && dist > 0) {
+          const t = new Vector3(-it.rel[0] / dist, -it.rel[1] / dist, -it.rel[2] / dist).applyQuaternion(m.quaternion.clone().invert());
+          const have = fc ? Math.max(0, ...fc.faces.map((f) => f?.level ?? 0)) : -1;
+          noteGroundWant({ id: it.id, disc_px, level: levelFor(faceSize(disc_px, ladderTier)), have, toward: [t.x, t.y, t.z], at: performance.now() });
+        }
         // A hot world's own light: a second skin added over the globe (hot-glow.ts).
         if (o.light && it.glow && Math.max(...it.glow) > 0) {
           const gm = new Mesh(globe, glowMat(it.glow));
@@ -571,6 +668,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           pp.scale.setScalar(it.radius);
           scene.add(pp);
         }
+        if (lit && it.clouds?.texture.filter) {
+          const fm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, filterMat(it.clouds, it.clouds.texture.filter));
+          fm.position.copy(m.position);
+          fm.quaternion.copy(m.quaternion);
+          fm.scale.copy(m.scale).multiplyScalar(CLOUD_LIFT);
+          fm.renderOrder = 0.5;
+          scene.add(fm);
+        }
         if (lit && it.clouds) {
           const cm = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, cloudMat(it.clouds, it.id));
           cm.position.copy(m.position);
@@ -584,12 +689,22 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           if (!sh) shells.set(it.air.key, (sh = makeAirShell(it.air.shape, it.air.luts)));
           const toStar: Vec3 = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
           // The point light's strength (3), as the lit globe gets.
-          sh.set(it.rel, it.radius, toStar, 3);
+          sh.set(it.rel, it.radius, toStar, STAR_LIGHT);
           const am = new Mesh(dist < 1.5 * it.radius ? fineGlobe : globe, sh.material);
           am.position.copy(m.position);
           am.scale.setScalar(it.radius * sh.top);
           am.renderOrder = 1;
           scene.add(am);
+        }
+        if (o.light && it.aurora && !it.shines && it.emit === undefined) {
+          let au = auroras.get(it.aurora.key);
+          if (!au) auroras.set(it.aurora.key, (au = makeAurora()));
+          const t = o.light.at ? [o.light.at[0] - it.rel[0], o.light.at[1] - it.rel[1], o.light.at[2] - it.rel[2]] : (o.light.from ?? [0, 0, 1]);
+          const tl = Math.hypot(t[0]!, t[1]!, t[2]!) || 1;
+          const p = it.aurora.pole;
+          const turn = new Matrix4().compose(new Vector3(it.rel[0], it.rel[1], it.rel[2]), new Quaternion().setFromUnitVectors(zAxis, new Vector3(p[0], p[1], p[2]).normalize()), new Vector3(it.radius, it.radius, it.radius));
+          au.set(it.aurora.draw, [t[0]! / tl, t[1]! / tl, t[2]! / tl], turn, it.rel);
+          scene.add(au.group);
         }
         if (o.light && it.rings) {
           const rs = ringSet(it.rings, it.id);
@@ -653,7 +768,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
         // One drawn pixel's angle: drawn smaller than the view (the tier's render scale), each spans more sky.
         const pixel = o.fovY / Math.max(1, o.height) / Math.max(0.25, Math.min(1, o.finish?.render_scale ?? 1));
         const k = (Math.PI / (pixel * pixel)) * (o.stars.gain ?? 1);
-        const sig = `${o.stars.key}|${k}`;
+        const sig = `${o.stars.key}|${k}|${o.stars.version ?? ""}`;
         if (sig !== starSig) {
           if (!starSig.startsWith(`${o.stars.key}|`)) {
             // Far out along each direction, inside the camera's far plane: behind every body, never in front.
@@ -665,11 +780,33 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           // A long exposure clips each star at a few times white, as a photograph's sensor fills: lifted, the nearest
           // bright stars would otherwise outshine the system's own star and glare over it.
           const cap = (o.stars.gain ?? 1) > 1 ? LONG_CLIP : Infinity;
-          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, o.stars.share[i]! * k);
+          const wt = o.stars.weight;
+          for (let i = 0; i < col.length; i++) col[i] = Math.min(cap, o.stars.share[i]! * k) * (wt ? (wt[(i / 3) | 0] ?? 1) : 1);
           starGeom.setAttribute("color", new Float32BufferAttribute(col, 3));
           starSig = sig;
         }
         scene.add(starPoints);
+        const dome = o.stars.dome;
+        if (dome) {
+          if (dome.key !== domeKey) {
+            let max = 0;
+            for (let i = 0; i < dome.data.length; i++) if ((i & 3) !== 3 && dome.data[i]! > max) max = dome.data[i]!;
+            domeScale = max > 0 ? max : 1;
+            const half = new Uint16Array(dome.data.length);
+            for (let i = 0; i < half.length; i++) half[i] = DataUtils.toHalfFloat((i & 3) === 3 ? 1 : dome.data[i]! / domeScale);
+            const tex = new DataTexture(half, dome.width, dome.height, RGBAFormat, HalfFloatType);
+            tex.magFilter = LinearFilter;
+            tex.minFilter = LinearFilter;
+            tex.wrapS = RepeatWrapping;
+            tex.needsUpdate = true;
+            domeMat.map?.dispose();
+            domeMat.map = tex;
+            domeMat.needsUpdate = true;
+            domeKey = dome.key;
+          }
+          domeMat.color.setScalar(domeScale * (o.stars.dome_gain ?? o.stars.gain ?? 1) * (o.stars.dome_weight ?? 1));
+          scene.add(domeMesh);
+        }
       }
       const cam = o.ortho ? flat : camera;
       if (o.ortho) {
@@ -705,7 +842,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       torus.dispose();
       textures.forEach((t) => t.dispose());
       shells.forEach((x) => x.dispose());
+      auroras.forEach((x) => x.dispose());
       cloudMats.forEach((m) => m.dispose());
+      filterMats.forEach((m) => m.dispose());
       meshGeoms.forEach((g) => g.dispose());
       faces.forEach((e) => (e.tex.dispose(), e.mat.dispose()));
       litMats.forEach((m) => m.dispose());
@@ -723,6 +862,9 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       finish?.dispose();
       starGeom.dispose();
       starMat.dispose();
+      domeMat.map?.dispose();
+      domeMat.dispose();
+      domeMesh.geometry.dispose();
       renderer.dispose();
     },
   };

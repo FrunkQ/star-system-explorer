@@ -99,8 +99,8 @@ try {
     assert.equal(await hash(), h0);
     await shot(gm, "u9-through-scanned");
 
-    // Honesty: an authored value keeps its stamp in a lens with evidence stamps off (typed on the Build desk).
-    await desk(gm, "Build");
+    // Honesty: an authored value keeps its stamp in a lens with evidence stamps off (typed on the Edit desk).
+    await desk(gm, "Edit");
     await choose("advanced");
     const mass = gm.locator(".area-card .field", { hasText: "Mass" }).locator("input");
     await mass.fill("0.95");

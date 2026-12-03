@@ -59,24 +59,7 @@ pub fn open_loss_m(
     flux * share * age_s.max(0.0) / rho_ice
 }
 
-/// Time for open ice ground to come within 1/e of a full dark lag of
-/// dust and rock left by infall and sublimation, s (about 2.3 Gyr; fitted
-/// so Callisto's 4.5 Gyr-old ground reflects about 0.19 and Ganymede's
-/// about 2 Gyr-old ground about 0.43, Moore et al. 1999). A stand-in in the
-/// fudge register.
-pub const LAG_TAU_S: f64 = 7.3e16;
-
-/// Share of open ice ground covered by a dark lag after `t_s` seconds open.
-pub fn lag_share(t_s: f64, tau_s: f64) -> f64 {
-    if tau_s <= 0.0 {
-        return 0.0;
-    }
-    1.0 - m::exp(-t_s.max(0.0) / tau_s)
-}
-
-/// Reflectance of ice ground with a lag share `d` of dust of reflectance
-/// `r_dust` over ice of reflectance `r_ice` (an areal mix).
-pub fn lagged_reflectance(r_ice: f64, r_dust: f64, d: f64) -> f64 {
-    let x = d.clamp(0.0, 1.0);
-    (1.0 - x) * r_ice + x * r_dust
-}
+// The dark lag on old ice and what keeps it bright (IG1, PQ12) are the
+// blocks `sse.surface.ice_dust_lag`, `sse.surface.plume_fallout`,
+// `sse.surface.ring_reach` and `sse.surface.ring_deposit`, run by the
+// surface tiles and the kernel; there is no Rust copy of their sums.

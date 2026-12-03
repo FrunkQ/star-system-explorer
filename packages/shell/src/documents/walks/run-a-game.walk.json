@@ -1,0 +1,49 @@
+{
+  "schema": "sse.guide/1",
+  "id": "run-a-game",
+  "title": "Run a game",
+  "summary": "The Play desk, the campaign clock and the players' screen",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "desk",
+      "caption": "The Play desk is the table: the picture, a clock, and what you show your players.",
+      "target": {
+        "within": "[aria-label=\"Desk\"]",
+        "name": "Play"
+      },
+      "turn": "Your turn: switch to Play.",
+      "done": {
+        "desk": "run"
+      }
+    },
+    {
+      "id": "clock",
+      "caption": "This clock is the campaign's. Moving it on moves everyone's now.",
+      "target": {
+        "css": "[data-clock-step=\"day\"]"
+      },
+      "turn": "Your turn: press + 1 day.",
+      "done": {
+        "moved": true
+      }
+    },
+    {
+      "id": "share",
+      "caption": "The players' screen opens in a new tab and shows only what they have found. Send them the same link.",
+      "target": {
+        "css": ".share > button.linkbtn:not([data-roles]):not([data-send-view]), .share [data-players-link]"
+      },
+      "turn": "Your turn: open the players' screen.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "To show them a world, right-click it and choose Show the players. Their screen fills in as they explore."
+}

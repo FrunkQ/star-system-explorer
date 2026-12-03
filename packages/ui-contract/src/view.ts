@@ -95,7 +95,7 @@ export interface Workspace {
   time?: import("./clock.ts").SessionClock;
   /** Put the whole clock (a save reopened, a campaign moved to another system's present, a kept look-ahead). */
   setClock?(c: import("./clock.ts").SessionClock): void;
-  /** Move the campaign's now by a span in whole seconds and look at it there (the Run desk's clock). */
+  /** Move the campaign's now by a span in whole seconds and look at it there (the Play desk's clock). */
   stepCampaign?(span_s: bigint): void;
   /** The time being viewed (the ruler's stroke), in years for display: the clock's `view_s`. Views derive and draw at it. */
   readonly now_yr: number;
@@ -109,7 +109,7 @@ export interface Workspace {
   readonly campaign_epoch_yr?: number;
   /**
    * The picture's clock (CLK1, picture-clock.ts): what every moving thing on screen reads its time from, and how fast
-   * time is passing (0 while stopped). Follows the time in view; the ruler's play and the Run desk's clock set its rate.
+   * time is passing (0 while stopped). Follows the time in view; the ruler's play and the Play desk's clock set its rate.
    */
   clock?: import("./picture-clock.ts").PictureClock;
   /** Bring the picture's clock to the time in view (a step, a bookmark, a save opened, a moved epoch): reactive on that time. */
@@ -124,7 +124,7 @@ export interface Workspace {
    */
   birth_s?: bigint | null;
   mode: "edit" | "view";
-  /** The GM's desk (Explore, Build, Run): the "Known to" eyes show on Build and Run only (SV2). */
+  /** The GM's desk (Explore, Edit, Play): the "Known to" eyes show on Edit and Play only (SV2). */
   desk?: "explore" | "build" | "run";
   /** Players' screens connected now (the share's count): while any are, a reveal is held two seconds (SV2). */
   players_online?: number;
@@ -147,6 +147,11 @@ export interface Workspace {
   /** The camera of the view in front (PC1), kept current by a view that has one (the globe, a True view); the shell
    * puts it on a bookmark made here. Null or absent: the view has no camera of its own to keep. */
   camera?: import("./pose.ts").Pose | null;
+  /** FC1: what the view in front says about framing the selection (its ladder's steps and the one in view), for the
+   * strip on the place line; null or absent where the view has no framing. */
+  framing?: import("./framing.ts").Framing | null;
+  /** FC1: frame an object in the view in front (the strip, the picker). The view takes it once and clears it. */
+  frameAsk?: import("./framing.ts").FrameAsk | null;
   /** A camera to go to, set by the shell when a bookmark with a pose is opened. The view whose camera it is about
    * takes it once and clears it. */
   aim?: import("./pose.ts").Pose | null;
@@ -219,10 +224,17 @@ export interface ViewContext {
   describe?(address: string): void;
   /** A view adopted systems into the campaign (e.g. "Grow a system here"): the shell puts them on its list so they open like any other. */
   adopted?(systems: readonly { system: string; title: string }[], note: string, state_hash: string): void;
+  /** Open a system in the chart (Y5e: Go there on a star in the sky, once it has grown into a system). */
+  showSystem?(system: string): void;
   /** The catalogued Solar System (packs/base-sol, read once by the shell), for reference worlds; null where it cannot be read. */
   solSheet?(): Promise<import("./sol.ts").SolSheet | null>;
   /** Range rings to draw (RK12): who holds the weapon (a body's address), its name, and the rings from `rangeRings`. Absent or empty: none. A pack's weapons feed it; the chart draws it under the HUD (layer `range`). */
   rangeRings?(): readonly { holder: string; label: string; rings: readonly import("./range-rings.ts").RangeRing[] }[];
+  /**
+   * Ships on the chart (TV5): every ship in the system shown, at the date shown (kernel `ships_at`, read by the shell
+   * as the clock moves), and the tracks asked for so far (kernel `flight_track`), by construct. Null: none to draw.
+   */
+  ships?(): { now: import("./ships.ts").ShipsAt; at_s: number; tracks: ReadonlyMap<string, import("./ships.ts").Track> } | null;
 }
 
 /** What a shell offers views about style documents. Presentation only: kept on the device, never in the universe. */

@@ -55,7 +55,10 @@ jobs:
       fail-fast: false
       matrix:
         # x86-64 Linux, arm64 macOS, x86-64 Windows: native golden hashes must agree.
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macOS runs on main (every merge, nightly, manual), not on pull requests (Alex, 1 Dec 19:56 UTC: "Run the Mac
+        # check after merge"), because GitHub's macOS runners often never arrived. A red macOS run on main is fixed at once
+        # by whoever merged last (handover/START-HERE.md).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -84,7 +87,33 @@ jobs:
           git fetch --depth=1 origin main
           python3 scripts/test-audit-side-doors.py
           python3 scripts/audit-side-doors.py --check --base FETCH_HEAD
+      - if: matrix.os == 'ubuntu-latest'
+        name: no new code works out starlight for itself (LD1 light-door ledger, may only shrink)
+        run: |
+          git fetch --depth=1 origin main
+          python3 scripts/test-audit-light-door.py
+          python3 scripts/audit-light-door.py --check --base FETCH_HEAD
+      - if: matrix.os == 'ubuntu-latest'
+        name: no new private band lists (LN1, one list of lenses; ledger may only shrink)
+        run: |
+          git fetch --depth=1 origin main
+          python3 scripts/test-audit-band-lists.py
+          python3 scripts/audit-band-lists.py --check --base FETCH_HEAD
+      - if: matrix.os == 'ubuntu-latest'
+        name: no new Rust copies of formula blocks (ledger may only shrink)
+        run: |
+          git fetch --depth=1 origin main
+          python3 scripts/test-audit-block-copies.py
+          python3 scripts/audit-block-copies.py --check --base FETCH_HEAD
       - run: cargo run -q -p sse-cli --release -- harness
+      # SP9 (Alex, 30 Nov: "And the CI pack. Good to check."): every store pack's shape, files and kernel resolve,
+      # using the sse binary the harness step just built. No npm install: the script needs only Node.
+      - if: matrix.os == 'ubuntu-latest'
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: matrix.os == 'ubuntu-latest'
+        name: every store pack checks, kernel resolve included (SP9)
+        run: node scripts/pack.mjs check
       - if: matrix.os == 'ubuntu-latest'
         name: the Solar System catalogue build (RW7) on its invented fixture
         run: python3 scripts/test-build-sol-catalogues.py --sse target/release/sse
@@ -139,6 +168,8 @@ jobs:
       - run: node tests/ui/styles.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/p2p.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/system3d.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/ships.e2e.mjs --screens ui-screens
+      - run: node tests/ui/flight.e2e.mjs --screens ui-screens
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
@@ -149,6 +180,7 @@ jobs:
       - run: node tests/ui/make.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/lookahead.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/cutaway.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/earth-spin.e2e.mjs --screens ui-screens
       - run: node tests/ui/adopt.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/globe.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/compare.e2e.mjs chromium firefox --screens ui-screens
@@ -170,6 +202,7 @@ jobs:
       - run: node tests/ui/enlarge.e2e.mjs
       - run: node tests/ui/ladder-gpu.e2e.mjs
       - run: node tests/ui/stirred-gpu.e2e.mjs
+      - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
       - run: node tests/ui/aurora.e2e.mjs --screens ui-screens
       - run: node tests/ui/composite.e2e.mjs --screens ui-screens
@@ -193,5 +226,9 @@ jobs:
       - run: node tests/ui/star-chooser.e2e.mjs --screens ui-screens/star-chooser
       # The star class gallery and star picker (SC1): every kind live in True, both sizes, a giant's cells, Make a system's picker.
       - run: SCREENS=ui-screens/star-gallery node tests/ui/star-gallery.e2e.mjs
+      # Guided walks (GW1): a walk plays on the real app, caption beside the control, pointer, your turn, desktop and phone.
+      - run: node tests/ui/guide.e2e.mjs --screens ui-screens/guide
+      # Every shipped walk played to its end on the build (GW2), so no walk promises what the app does not do.
+      - run: node tests/ui/walks.e2e.mjs --screens ui-screens/walks
       - uses: actions/upload-artifact@v4
         with: { name: ui-screens, path: ui-screens }

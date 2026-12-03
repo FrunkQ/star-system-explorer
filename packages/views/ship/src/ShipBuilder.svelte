@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
-  import { eraOf, navFromScene, paletteByUse, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
+  import { constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -28,7 +28,7 @@
     ship?: DesignShip | null;
     /** A build kept before. */
     saved?: BuildRecipe | null;
-    /** Keep the build with its ship (offered on the Build desk). */
+    /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
     onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
     /** The picture alone: a card off its edit desk. */
@@ -246,6 +246,26 @@
   // --- fit-out (Alex 29 Nov 02:17: couches, sensors, shields and weapons are fitted on the designer) ---
   const seats = $derived(Object.values(recipe.fittings ?? {}).reduce((a, n) => a + n, 0) - (recipe.fittings?.berth ?? 0));
   const sensors = $derived((layout?.placed ?? []).filter((q) => q.part.kind === "dish"));
+  // Weapons: their rings against a ship like this one, worked out by the kernel's reach block (effect_at_range).
+  const weapons = $derived((layout?.placed ?? []).filter((q) => q.part.kind === "weapon" && q.part.weapon));
+  let weaponSaid = $state<Record<string, string[]>>({});
+  $effect(() => {
+    const ws = weapons;
+    const t = layout?.totals;
+    const g = layout?.record.accel_g ?? 0;
+    const target = palette?.weapon_target;
+    if (tab !== "fit" || !ws.length || !t || !target) return;
+    const tgt = { skin: { material: target.material, thickness_m: target.thickness_m }, radius_m: Math.max(1, t.across_m / 2), accel_m_s2: g * constant("g0") };
+    void ctx.session.effectAtRange(ws.map((q) => ({ weapon: q.part.weapon!, target: tgt, distance_m: 1e5 }))).then((r) => {
+      if (!r.ok) return void (weaponSaid = Object.fromEntries(ws.map((q) => [q.key, [r.message]])));
+      weaponSaid = Object.fromEntries(ws.map((q, i) => {
+        const e = r.effects[i]!;
+        const said = rangeRings(e, q.part.name).map((x) => x.words);
+        if (e.load) said.push(`It draws ${sayNumber(e.load.electric_w / 1e6, 3)} MW while it fires.`);
+        return [q.key, [...said, ...e.missing]];
+      }));
+    });
+  });
   function setShield(g: number) {
     recipe = { ...recipe, shield_g_cm2: g > 0 ? g : undefined };
   }
@@ -922,11 +942,14 @@
             <span class="lbl">Sensors and comms</span>
             {#each sensors as q (q.key)}
               <p class="note">{q.part.name}{q.part.figures.aperture_m ? `, ${sayNumber(q.part.figures.aperture_m.v, 3, { decimals: 2 })} m across` : ""}</p>
-            {:else}<p class="note">None fitted: clip a dish on the hull from the parts list (Sensors and comms).</p>{/each}
+            {:else}<p class="note">None fitted: clip a dish on the hull from the parts list (Sensors and dishes).</p>{/each}
           </div>
           <div class="sect" data-fit-weapons>
             <span class="lbl">Weapons</span>
-            <p class="note">The base parts carry no weapons yet. A weapon will be a part with its beam, burst or projectile figures, and the chart draws its range rings from them.</p>
+            {#each weapons as q (q.key)}
+              <div data-weapon={q.key}>{#each weaponSaid[q.key] ?? ["Working out its range…"] as w, i (i)}<p class="note">{w}</p>{/each}</div>
+            {:else}<p class="note">None fitted: clip a laser turret or coilgun on the hull from the parts list (Weapons).</p>{/each}
+            {#if weapons.length && palette?.weapon_target}<p class="note">Read against {palette.weapon_target.why}.</p>{/if}
           </div>
         {:else}
           <div class="sect">

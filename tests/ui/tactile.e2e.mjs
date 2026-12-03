@@ -130,7 +130,7 @@ try {
         assert.deepEqual(await switchesClear(`${width} px`), []);
       }
       await page.setViewportSize({ width: 1440, height: 900 });
-      for (const d of ["Build", "Run", "Explore"]) {
+      for (const d of ["Edit", "Play", "Explore"]) {
         await desk(page, d);
         await page.waitForTimeout(500);
         assert.deepEqual(await switchesClear(`after ${d}`), []);

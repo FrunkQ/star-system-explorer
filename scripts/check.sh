@@ -41,6 +41,31 @@ if git rev-parse -q --verify origin/main >/dev/null; then
 else
   python3 scripts/audit-side-doors.py --check
 fi
+# LD1: no new code works out light at a place for itself; it asks the light door
+# (crates/sse-light-door). The ledger of sites still doing so may only shrink: move a
+# site to the door, then run `python3 scripts/audit-light-door.py --shrink`.
+python3 scripts/test-audit-light-door.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-light-door.py --check --base origin/main
+else
+  python3 scripts/audit-light-door.py --check
+fi
+# LN1: one list of lenses. A view reads the lens it draws from the view controls; the ledger of views that
+# still keep a band list of their own may only shrink: move one, then `python3 scripts/audit-band-lists.py --shrink`.
+python3 scripts/test-audit-band-lists.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-band-lists.py --check --base origin/main
+else
+  python3 scripts/audit-band-lists.py --check
+fi
+# Block copies (equation blocks audit, ruling 1, 29 Nov): no new Rust copy of a formula block; the
+# ledger may only shrink. Run the block through sse_physics::run, then `audit-block-copies.py --shrink`.
+python3 scripts/test-audit-block-copies.py >/dev/null
+if git rev-parse -q --verify origin/main >/dev/null; then
+  python3 scripts/audit-block-copies.py --check --base origin/main
+else
+  python3 scripts/audit-block-copies.py --check
+fi
 # Every cited paper is on the citation run-through's master list (add new ones with --add).
 # Warning only until Alex says the check may fail (and join CI).
 python3 scripts/test-citations.py >/dev/null

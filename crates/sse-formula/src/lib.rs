@@ -48,6 +48,8 @@
 
 pub mod atom;
 pub use atom::FormulaAtom;
+pub mod compiled;
+pub use compiled::Compiled;
 
 use serde::Deserialize;
 use serde_json::Value as J;
@@ -221,6 +223,9 @@ pub struct Parsed {
     pub zero_dims: BTreeMap<usize, Dimension>,
     pub ops: usize,
     pub list: bool,
+    /// The same steps compiled at load (design 8B; [`compiled`]); `None`
+    /// for a formula too large to compile, which then runs by the walk.
+    pub compiled: Option<std::sync::Arc<Compiled>>,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -893,6 +898,11 @@ impl Parsed {
             zero_dims: zero,
             ops,
             list,
+            compiled: None,
+        };
+        let parsed = Parsed {
+            compiled: Compiled::new(&parsed).map(std::sync::Arc::new),
+            ..parsed
         };
         parsed.run_examples()?;
         Ok(parsed)
@@ -1058,11 +1068,29 @@ impl Parsed {
     /// Run on single numbers (SI), the outputs in order: the physics atoms'
     /// path, with no record of which inputs were read.
     pub fn run_numbers(&self, x: &[f64]) -> Result<Vec<f64>, String> {
+        if let Some(c) = &self.compiled {
+            return c.run(x).map(|(outs, _)| outs);
+        }
+        self.walk_numbers(x)
+    }
+
+    /// The walk down the parsed steps, never the compiled form: what the
+    /// compiled form is held to, bit for bit (`compiled_matches_the_walk`).
+    pub fn walk_numbers(&self, x: &[f64]) -> Result<Vec<f64>, String> {
         let mut used = BTreeSet::new();
-        self.run_one(x, &mut used)
+        self.walk_one(x, &mut used)
     }
 
     fn run_one(&self, x: &[f64], used: &mut BTreeSet<usize>) -> Result<Vec<f64>, String> {
+        if let Some(c) = &self.compiled {
+            let (outs, bits) = c.run(x)?;
+            used.extend((0..self.inputs.len()).filter(|i| bits & (1u64 << i) != 0));
+            return Ok(outs);
+        }
+        self.walk_one(x, used)
+    }
+
+    fn walk_one(&self, x: &[f64], used: &mut BTreeSet<usize>) -> Result<Vec<f64>, String> {
         let mut memo: Vec<Option<f64>> = vec![None; self.lines.len()];
         let mut outs = vec![0.0; self.outputs.len()];
         for (k, (_, _, o)) in self.lines.iter().enumerate() {

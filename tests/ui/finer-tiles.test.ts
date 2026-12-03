@@ -1,17 +1,24 @@
-// VP3 part 2: finer tiles are read four at a time, stop as soon as they are not wanted, are kept for the page, and
-// are not asked for again.
+// VP3 part 2 and PQ0: finer tiles are read four at a time for the worlds drawn large, largest first, kept for the
+// system in view, and not asked for again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FINER_BATCH, finerTiles, readFiner } from "../../packages/views/body/src/finer-tiles.ts";
+import { FINER_BATCH, IDLE_MS, SLOW_MS, TOO_SLOW_MS, WARM_LEVEL, finerSettled, finerTiles, FOCUS_PX, groundDepth, setGroundHost, keepSystem, mayReadAhead, noteInput, onFinerDropped, resetFiner, wantFiner, finerNotWanted } from "../../packages/views/body/src/finer-tiles.ts";
+import { faceDirection } from "../../packages/renderer/src/texture-ladder.ts";
 import type { SurfaceTile } from "../../packages/ui-contract/src/index.ts";
 
 const fake = (refuseFace = -1) => {
   const asked: number[] = [];
+  const keys_: { face: number; level: number; x: number; y: number }[] = [];
+  const bodies: string[] = [];
   return {
     asked,
+    keys: keys_,
+    bodies,
     session: {
-      async surfaceTilesAt(_s: string, _b: string, keys: readonly { face: number; level: number; x: number; y: number }[]) {
+      async surfaceTilesAt(_s: string, b: string, keys: readonly { face: number; level: number; x: number; y: number }[]) {
         asked.push(keys.length);
+        keys_.push(...keys);
+        bodies.push(b);
         const tiles = keys.filter((k) => k.face !== refuseFace).map((k) => ({ key: { ...k }, samples: 32, spacing_m: 1, hash: "h" }) as unknown as SurfaceTile);
         return { ok: true as const, tiles };
       },
@@ -19,25 +26,119 @@ const fake = (refuseFace = -1) => {
   };
 };
 
-test("reads both levels four tiles at a time, keeps them, and asks nothing twice", async () => {
-  const f = fake(5);
+// PQ0: one reader for the page, largest world on screen first, nearest the viewer first, at once.
+const settle = () => new Promise((r) => setTimeout(r, 30));
+const drained = () => finerSettled();
+
+test("a world on screen is read at once to the level its size wants, near side first, four tiles a request", async () => {
+  resetFiner();
+  const f = fake();
   let calls = 0;
-  const n = await readFiner(f.session, "s", "a", () => true, () => calls++);
-  assert.equal(n, 24 + 96 - 4 - 16);
+  wantFiner(f.session, "s", "a", 2, [1, 0, 0], 600, () => calls++);
+  await settle();
+  assert.ok(f.asked.length > 0, "no settling pause");
+  await drained();
   assert.ok(f.asked.every((k) => k <= FINER_BATCH));
-  assert.equal(finerTiles("s|a").length, n);
+  const got = finerTiles("s|a");
+  // The side in view only (not the far side) at levels 1 and 2.
+  const l1 = got.filter((t) => t.key.level === 1).length;
+  const l2 = got.filter((t) => t.key.level === 2).length;
+  assert.ok(l1 > 0 && l1 < 24, `level 1: ${l1}`);
+  assert.ok(l2 > 0 && l2 < 96, `level 2: ${l2}`);
+  assert.ok(got.every((t) => faceDirection(t.key.face, -1 + (2 * (t.key.x + 0.5)) / (1 << t.key.level), -1 + (2 * (t.key.y + 0.5)) / (1 << t.key.level))[0] > -0.2), "nothing from the far side");
   assert.ok(calls > 0);
-  const again = fake(5);
-  assert.equal(await readFiner(again.session, "s", "a", () => true, () => {}), 0);
-  assert.equal(again.asked.length, 0, "refused and kept tiles are not asked again");
+  // Level 1 of the near side is read before any level 2 tile.
+  const order = f.keys.map((k) => k.level);
+  assert.ok(order.lastIndexOf(1) < order.indexOf(2), order.join());
+  // Asked again: nothing read twice.
+  const again = fake();
+  wantFiner(again.session, "s", "a", 2, [1, 0, 0], 600, () => {});
+  await drained();
+  assert.equal(again.asked.length, 0);
 });
 
-test("stops between requests once it is no longer wanted", async () => {
+test("the larger world on screen is served first, and a small one wants no more than level 1", async () => {
+  resetFiner();
   const f = fake();
-  let left = 3;
-  const n = await readFiner(f.session, "s", "b", () => left-- > 0, () => {});
-  assert.ok(n <= 2 * FINER_BATCH, `read ${n}`);
-  assert.ok(f.asked.length <= 2);
+  wantFiner(f.session, "s", "small", 1, [0, 0, 1], 200, () => {});
+  wantFiner(f.session, "s", "big", 2, [0, 0, 1], 900, () => {});
+  await drained();
+  assert.equal(f.bodies[0], "big");
+  assert.ok(finerTiles("s|small").every((t) => t.key.level === 1));
+  assert.ok(finerTiles("s|small").length > 0);
+});
+
+test("worlds off screen are warmed only when idle, to level 1, the whole globe", async () => {
+  resetFiner();
+  const f = fake();
+  noteInput(performance.now());
+  wantFiner(f.session, "s", "off", 2, [1, 0, 0], 0, () => {});
+  await settle();
+  assert.equal(f.asked.length, 0, "not while the page is in use");
+  noteInput(performance.now() - IDLE_MS - 1);
+  await drained();
+  const got = finerTiles("s|off");
+  assert.equal(got.length, 24, "the whole globe at level 1");
+  assert.ok(got.every((t) => t.key.level === WARM_LEVEL));
+});
+
+test("a world off screen has its first face read only when the page is quiet and nothing in view is still reading", async () => {
+  resetFiner();
+  noteInput(performance.now());
+  assert.equal(mayReadAhead(), false, "not while the page is in use");
+  noteInput(performance.now() - IDLE_MS - 1);
+  assert.equal(mayReadAhead(), true, "quiet, nothing waiting");
+  // A world on screen with finer ground still to read: the worlds ahead wait for it.
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  const f = fake();
+  const slow = { async surfaceTilesAt(s: string, b: string, k: readonly { face: number; level: number; x: number; y: number }[]) { await held; return f.session.surfaceTilesAt(s, b, k); } };
+  wantFiner(slow, "s", "big", 1, [0, 0, 1], 600, () => {});
+  await settle();
+  assert.equal(mayReadAhead(), false, "a world in view is still reading");
+  release();
+  await drained();
+  assert.equal(mayReadAhead(), true, "its ground read, the rest may go");
+});
+
+test("a world zoomed in on reads one level deeper than its pixels want, except on Light", async () => {
+  resetFiner();
+  const f = fake();
+  wantFiner(f.session, "s", "near", 1, [0, 0, 1], FOCUS_PX + 60, () => {});
+  await drained();
+  assert.ok(finerTiles("s|near").some((t) => t.key.level === 2), "in focus: level 2 as well");
+  resetFiner();
+  setGroundHost({}, "light");
+  const g = fake();
+  wantFiner(g.session, "s", "near", 1, [0, 0, 1], FOCUS_PX + 60, () => {});
+  await drained();
+  assert.ok(finerTiles("s|near").length > 0 && finerTiles("s|near").every((t) => t.key.level === 1), "Light keeps level 1");
+  resetFiner();
+});
+
+test("a new system lets the old one's ground go", async () => {
+  resetFiner();
+  const f = fake();
+  const gone: string[] = [];
+  const off = onFinerDropped((k) => gone.push(k));
+  wantFiner(f.session, "one", "a", 1, [1, 0, 0], 500, () => {});
+  await drained();
+  assert.ok(finerTiles("one|a").length > 0);
+  keepSystem("two");
+  assert.equal(finerTiles("one|a").length, 0);
+  assert.deepEqual(gone, ["one|a"]);
+  off();
+});
+
+test("the depth follows Quality, and on Auto this device's measured reads", () => {
+  assert.equal(groundDepth("light", null).level, 1);
+  assert.equal(groundDepth("full", 99999).level, 2);
+  assert.equal(groundDepth("auto", null).level, 2);
+  assert.equal(groundDepth("auto", 2000).level, 2);
+  assert.equal(groundDepth("auto", SLOW_MS + 1).level, 1);
+  assert.equal(groundDepth("auto", SLOW_MS + 1).warm, false);
+  assert.equal(groundDepth("auto", TOO_SLOW_MS + 1).level, 0);
+  assert.match(groundDepth("auto", TOO_SLOW_MS + 1).why, /took 12\.0 s/);
 });
 
 test("the deep patch: read round the point at the level the pixels need, dropping to the fact floor a refusal names", async () => {
@@ -67,4 +168,36 @@ test("the deep patch: read round the point at the level the pixels need, droppin
   assert.equal(asked.length, before);
   // From far off, the globe's faces do: no patch.
   assert.equal(await readDeep(session, "s", "deep", { toward: [1, 0, 0], m_per_px: 1e5 }, R, S, () => true), null);
+});
+
+test("laying finer tiles recomposes only the faces they touch, and the picture is the same as composing afresh", async () => {
+  const { composeFaces, withFiner } = await import("../../packages/renderer/src/texture-ladder.ts");
+  const S = 8;
+  const tile = (face: number, level: number, x: number, y: number, h: number) =>
+    ({ key: { face, level, x, y }, samples: S, spacing_m: 1, hash: `${face}${level}${x}${y}`, elevation_dm: Array.from({ length: S * S }, (_, i) => h + i), cover: new Array(S * S).fill(0), material: new Array(S * S).fill(0), albedo: new Array(S * S).fill(300) }) as unknown as SurfaceTile;
+  const base = [0, 1, 2, 3, 4, 5].map((f) => tile(f, 0, 0, 0, 10 * f));
+  const tex = { faces: composeFaces(base) };
+  const fine = [tile(2, 1, 0, 0, 500), tile(2, 1, 1, 1, 700)];
+  const laid = withFiner(tex, fine);
+  const fresh = composeFaces([...base, ...fine]);
+  assert.equal(laid.faces!.signature, fresh.signature);
+  for (let f = 0; f < 6; f++) {
+    assert.deepEqual(laid.faces!.faces[f]!.height_m, fresh.faces[f]!.height_m, `face ${f}`);
+    assert.deepEqual(laid.faces!.faces[f]!.rgb, fresh.faces[f]!.rgb, `face ${f}`);
+  }
+  assert.equal(laid.faces!.faces[0], tex.faces.faces[0], "an untouched face is the same picture");
+  assert.notEqual(laid.faces!.faces[2], tex.faces.faces[2]);
+});
+
+test("a world that shrinks on screen stops reading the deep ground it wanted while large", async () => {
+  resetFiner();
+  const f = fake();
+  const asked: number[] = [];
+  const counting = { async surfaceTilesAt(s: string, b: string, k: readonly { face: number; level: number; x: number; y: number }[]) { asked.push(...k.map((x) => x.level)); return f.session.surfaceTilesAt(s, b, k); } };
+  // Large during a fly-in: level 2 wanted. Then it shrinks to a few dozen pixels (its note wants level 0).
+  wantFiner(counting, "s", "mars", 2, [0, 0, 1], 1400, () => {});
+  finerNotWanted("s", "mars");
+  await drained();
+  assert.equal(asked.filter((l) => l === 2).length, 0, "no level-2 tile read once it is drawn small");
+  assert.equal(mayReadAhead(), true, "nothing on screen left waiting");
 });

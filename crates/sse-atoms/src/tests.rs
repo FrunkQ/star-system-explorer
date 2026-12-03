@@ -1811,16 +1811,41 @@ fn ice_ground_blocks_match_their_sums() {
     assert!(ig::open_loss_m(76.0, 250.0, mw, 1.62, 2380.0, 1.0, 1.4e17, ri, tau) > 1e6);
     assert!(ig::open_loss_m(2.0e-6, 130.0, mw, 1.24, 2440.0, 5.2, 1.4e17, ri, tau) < 1e3);
     let _ = density_solid::H2O;
+    // PQ12: the lag with nothing settling on it is IG1's old law
+    // (1 − e^(−t/τ)); fresh ice settling faster than the lag forms keeps
+    // old ground bright. Absolute, not ratios.
+    let lag = |t: f64, f: f64| run("sse.surface.ice_dust_lag", &[t, 0.95, 0.0572, f]);
     for t in [1.4e17, 6.3e16, 1.9e15, 0.0] {
-        let got = run("sse.surface.ice_dust_lag", &[t, 0.95, 0.0572]);
-        let d = ig::lag_share(t, ig::LAG_TAU_S);
+        let got = lag(t, 0.0);
+        let d = 1.0 - m::exp(-t / 7.3e16);
         assert!((got[0] - d).abs() < 1e-12, "{t}: {got:?}");
-        let r = ig::lagged_reflectance(0.95, 0.0572, d);
-        assert!((got[1] - r).abs() < 1e-12, "{t}: {got:?}");
     }
     // Callisto's old ground is dark, Europa's young ground bright.
-    assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.4e17, ig::LAG_TAU_S)) < 0.25);
-    assert!(ig::lagged_reflectance(0.95, 0.0572, ig::lag_share(1.9e15, ig::LAG_TAU_S)) > 0.9);
+    assert!(lag(1.4e17, 0.0)[1] < 0.25);
+    assert!(lag(1.9e15, 0.0)[1] > 0.9);
+    // 4.5 Gyr old ground under a millimetre a thousand years of snow (about
+    // 3e-11 kg m⁻² s⁻¹) stays clean ice; as much ice as dark dust lands
+    // leaves half the ground dark.
+    assert!(lag(1.4e17, 3.0e-11)[1] > 0.94);
+    let half = lag(1.4e17, 1.4e-16)[0];
+    assert!(half > 0.45 && half < 0.5, "{half}");
+    // Plume grains: most fall back on a small moon, almost none escape a big one.
+    let pf = run(
+        "sse.surface.plume_fallout",
+        &[230.0, 121.0, 239.0, 252_100.0],
+    );
+    assert!(pf[0] > 5.0 && pf[0] < 30.0, "{pf:?}");
+    assert!(pf[1] > 1.0e-11, "{pf:?}");
+    let big = run(
+        "sse.surface.plume_fallout",
+        &[230.0, 121.0, 2025.0, 1_560_800.0],
+    );
+    assert!(big[0] < 1e-4, "{big:?}");
+    // A ring is densest at its source and gone by Iapetus's distance.
+    assert_eq!(run("sse.surface.ring_reach", &[1.0, 1.0])[0], 1.0);
+    assert!(run("sse.surface.ring_reach", &[14.9, 1.0])[0] < 1e-6);
+    let f = run("sse.surface.ring_deposit", &[4.6, 0.17, 1.98e12])[0];
+    assert!((f - 4.6 * 0.17 / (4.0 * 1.98e12)).abs() < 1e-25, "{f}");
 }
 
 #[test]
@@ -1998,4 +2023,178 @@ fn kick_jump_block_matches_its_sum() {
     let v0 = circ(4e31, 1e11);
     let (a3, _) = b::kick_jump(1.9e31, 1e11, v0, 0.0, [-0.4 * v0, 0.0, 0.0]);
     assert!(a3 > 0.0, "{a3}");
+}
+
+#[test]
+fn nova_blocks_match_their_sums() {
+    use crate::binary as b;
+    for x in [
+        [1.6e30, 8.5e6, 3e15],
+        [2.6e30, 4.0e6, 6e16],
+        [2.0e30, 7.0e6, 0.0],
+    ] {
+        let got = run("sse.star.nova_ignition", &x);
+        let (dm, t) = b::nova_ignition(x[0], x[1], x[2], b::NOVA_IGNITION_PA);
+        assert!((got[0] - dm).abs() <= 1e-12 * dm, "{got:?} against {dm}");
+        assert!(
+            (got[1] - t).abs() <= 1e-12 * t.abs().max(1.0),
+            "{got:?} against {t}"
+        );
+    }
+    for mass in [1.2e30, 2.0e30, 2.6e30] {
+        let got = run("sse.star.nova_peak", &[mass]);
+        let (mb, t3, lp) = b::nova_peak(mass, b::NOVA_PEAK);
+        assert!((got[0] - mb).abs() <= 1e-12, "{got:?} against {mb}");
+        assert!(
+            (got[1] - t3).abs() <= 1e-12 * t3.max(1.0),
+            "{got:?} against {t3}"
+        );
+        assert!((got[2] - lp).abs() <= 1e-12 * lp, "{got:?} against {lp}");
+    }
+    // Absolute: the layer's weight over its area is the ignition pressure.
+    let g = sse_core::quantity::consts::G;
+    let (m, r) = (2.0e30, 5.6e6);
+    let (dm, t) = b::nova_ignition(m, r, 1e16, 2e18);
+    let p = g * m * dm / (4.0 * sse_core::math::PI * r * r * r * r);
+    assert!((p / 2e18 - 1.0).abs() < 1e-12, "{p}");
+    assert!((t - dm / 1e16).abs() < 1e-6 * t);
+    // Livio 1992 at one solar mass: magnitude -8.3, fading three magnitudes in
+    // 51.3 d ((1/1.4)^-2/3 - (1/1.4)^2/3)^1.5, about 15.6 days.
+    let msun = sse_core::sheet::M_SUN;
+    let (mb, t3, _) = b::nova_peak(msun, b::NOVA_PEAK);
+    assert!((mb + 8.3).abs() < 1e-12, "{mb}");
+    assert!((t3 / 86400.0 - 15.610).abs() < 0.001, "{}", t3 / 86400.0);
+    // Heavier white dwarfs flare brighter and fade faster.
+    let (mb2, t32, _) = b::nova_peak(1.3 * msun, b::NOVA_PEAK);
+    assert!(mb2 < mb && t32 < t3);
+}
+
+#[test]
+fn white_dwarf_burning_block_matches_its_sum() {
+    use crate::binary as b;
+    let msun = sse_core::sheet::M_SUN;
+    let yr = sse_core::sheet::YR_JULIAN;
+    for x in [
+        [1.6e30, 1e14],
+        [2.0e30, 1.6e16],
+        [2.4e30, 1e17],
+        [1.9e30, 0.0],
+    ] {
+        let got = run("sse.star.white_dwarf_burning", &x);
+        let (eta, regime) = b::white_dwarf_burning(x[0], x[1], b::WHITE_DWARF_BURNING);
+        assert!((got[0] - eta).abs() <= 1e-12, "{got:?} against {eta}");
+        assert_eq!(got[1], f64::from(regime), "{got:?}");
+    }
+    // Absolute: a 1.0 solar mass white dwarf burns steadily up to 4.5e-7
+    // solar masses a year and from 2.25e-7; at twice the top it keeps half.
+    let rate = |msun_yr: f64| msun_yr * msun / yr;
+    assert_eq!(
+        b::white_dwarf_burning(msun, rate(1e-9), b::WHITE_DWARF_BURNING),
+        (0.0, 0)
+    );
+    assert_eq!(
+        b::white_dwarf_burning(msun, rate(3e-7), b::WHITE_DWARF_BURNING),
+        (1.0, 1)
+    );
+    let (eta, r) = b::white_dwarf_burning(msun, rate(9e-7), b::WHITE_DWARF_BURNING);
+    assert!((eta - 0.5).abs() < 1e-12 && r == 2, "{eta} {r}");
+}
+
+/// BX4: the pair stepper's Eddington mirror is `sse.feed.eddington`'s sum.
+#[test]
+fn eddington_mirror_matches_its_block() {
+    let msun = sse_core::sheet::M_SUN;
+    for x in [[1.4 * msun, 0.1], [10.0 * msun, 0.057], [msun, 0.0]] {
+        let got = run("sse.feed.eddington", &x);
+        let (le, me) = crate::binary::eddington(x[0], x[1]);
+        assert!((got[0] / le - 1.0).abs() <= 1e-12, "{got:?} against {le}");
+        assert!(
+            (got[1] - me).abs() <= 1e-12 * me.abs().max(1.0),
+            "{got:?} against {me}"
+        );
+    }
+    // Absolute: one solar mass shines at most about 1.26e31 W.
+    let (le, _) = crate::binary::eddington(msun, 0.1);
+    assert!((le / 1.257e31 - 1.0).abs() < 0.01, "{le}");
+}
+
+/// BX5: the circularisation mirror is its block's sum.
+#[test]
+fn circularisation_mirror_matches_its_block() {
+    for x in [[0.5, 1e10, 5e9], [0.1, 3e9, 2.1e9], [2.0, 1e11, 4.1e10]] {
+        let got = run("sse.orbit.circularisation_radius", &x);
+        let want = crate::binary::circularisation_radius(x[0], x[1], x[2]);
+        assert!(
+            (got[0] / want - 1.0).abs() <= 1e-12,
+            "{got:?} against {want}"
+        );
+    }
+    // Absolute: L1 halfway between equal stars gives a ring at an eighth of the separation.
+    assert_eq!(crate::binary::circularisation_radius(1.0, 8.0, 4.0), 1.0);
+}
+
+/// BX5: the hot spot mirror is its block's sum.
+#[test]
+fn hot_spot_mirror_matches_its_block() {
+    for x in [[1e14, 1e6], [3e12, 4.5e5], [0.0, 1e6]] {
+        let got = run("sse.feed.hot_spot", &x);
+        assert_eq!(got[0], crate::binary::hot_spot(x[0], x[1]), "{x:?}");
+    }
+    assert_eq!(crate::binary::hot_spot(2.0, 3.0), 9.0);
+}
+
+/// PL1: the plasma ledger's compiled sums are their blocks' sums, and the
+/// cited rows hold their anchors (Io's 370 eV gives 0.42 and 0.65 days;
+/// Enceladus's 60 eV gives 0.27 and 58 days) and stay flat outside them.
+#[test]
+fn plasma_mirrors_match_their_blocks() {
+    use crate::plasma as pl;
+    let ev = sse_core::sheet::E;
+    // Io: Jupiter's spin and mass, Io's orbit, a 22 u ion.
+    let (p, a, gm, mi) = (
+        35730.0,
+        4.218e8,
+        1.266_865_34e17,
+        22.0 * sse_core::sheet::M_U,
+    );
+    let got = run("sse.plasma.pickup", &[p, a, gm, mi]);
+    let v = pl::pickup_speed(p, a, gm);
+    assert!((got[0] / v - 1.0).abs() <= 1e-12, "{got:?} {v}");
+    assert!((got[1] / pl::pickup_energy(mi, v) - 1.0).abs() <= 1e-12);
+    // Absolute: Delamere et al. 2007 give 57 km/s at Io.
+    assert!((55e3..=59e3).contains(&v), "{v}");
+    for e_ev in [10.0, 60.0, 150.0, 370.0, 2000.0] {
+        let e = e_ev * ev;
+        let s = run("sse.plasma.ionised_share", &[e])[0];
+        let want = pl::ionised_share(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::SHARE_LOW,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::SHARE_HIGH,
+        );
+        assert!((s - want).abs() <= 1e-12, "{e_ev} eV: {s} {want}");
+        let t = run("sse.plasma.gas_lifetime", &[e])[0];
+        let want = pl::gas_lifetime(
+            e,
+            pl::ANCHOR_LOW_EV * ev,
+            pl::LIFETIME_LOW_S,
+            pl::ANCHOR_HIGH_EV * ev,
+            pl::LIFETIME_HIGH_S,
+        );
+        assert!((t / want - 1.0).abs() <= 1e-12, "{e_ev} eV: {t} {want}");
+    }
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[10.0 * ev])[0],
+        pl::SHARE_LOW
+    );
+    assert_eq!(
+        run("sse.plasma.ionised_share", &[2000.0 * ev])[0],
+        pl::SHARE_HIGH
+    );
+    let d = run("sse.plasma.disc", &[500.0, 7.4e4]);
+    let (m, e) = pl::disc(500.0, pl::TRANSPORT_S, 7.4e4);
+    assert!((d[0] / m - 1.0).abs() <= 1e-12 && (d[1] / e - 1.0).abs() <= 1e-12);
+    // Absolute: 500 kg/s for forty days is 1.73 million tonnes.
+    assert!((m - 1.728e9).abs() < 1e6, "{m}");
 }

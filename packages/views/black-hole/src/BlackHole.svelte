@@ -8,10 +8,11 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { COMPOSITE, DEFAULT_VIEW, LAYER_COLOURS, sayNumber, viewOptions, type Json, type SystemScene, type Table, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, LAYER_COLOURS, sayNumber, viewOptions, skyStore, SKY_LIMIT, type Json, type SystemScene, type Table, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { Card } from "../../../chart-grammar/src/index.ts";
   import { B_CRIT, PICTURE_BANDS, brightest, discOf, discSubject, marksOf, type BendTable, type HoleView, type LightPathsRead, type PictureBand } from "../../../renderer/src/light-path.ts";
   import { galactic, holeSky, type HoleSkyStar } from "../../../renderer/src/hole-sky.ts";
+  import { seenLights } from "../../../renderer/src/stars-behind.ts";
   import type { HoleLayer, HolePicture, HoleSky } from "../../../renderer/src/gpu-light-path.ts";
   import { BLACK_HOLE_CONTROLS } from "./controls.ts";
   import { BACKDROPS, bandShares, GREY, isNatural, layersFor, sci, SEEN_TILT_DEG, tiltWords, whiteLog } from "./picture.ts";
@@ -21,7 +22,6 @@
   const ws = $derived(ctx.workspace);
   const opts = $derived(viewOptions(BLACK_HOLE_CONTROLS, ws.view ?? DEFAULT_VIEW));
   const shown = $derived(opts.shown);
-  const pickedBand = $derived(ws.view?.band ?? "visible");
   const hud = $derived(shown.hud);
   const long = $derived(shown.exposure !== "eye");
 
@@ -87,29 +87,21 @@
   // Each band's brightest at this tilt (the CPU trace of the same rays), and the disc's share of each band's light.
   const bright = $derived(table && disc ? brightest(table, disc, view.tilt, turning) : null);
   const shares = $derived(hole ? bandShares(hole) : null);
-  const layers = $derived<HoleLayer[]>(layersFor(pickedBand === COMPOSITE ? opts.layers : [{ band: shown.band, colour: shown.band === "visible" ? "natural" : shown.band === "radio" ? LAYER_COLOURS.radio : GREY }], bright, shares));
+  const layers = $derived<HoleLayer[]>(layersFor(opts.composite ? opts.layers : [{ band: shown.band, colour: shown.band === "visible" ? "natural" : shown.band === "radio" ? LAYER_COLOURS.radio : GREY }], bright, shares));
   const mapped = $derived(layers.some((l) => !isNatural(l)));
 
   // The sky behind: the kernel's sky from this system's place (the Sun's when it has none), to the same depth as the
   // system's True (VP2). Read once; rays near the shadow are turned by tens of degrees, so the whole sky matters, and the
   // stars round the hole's direction are laid finer.
-  const SKY_LIMIT = 6.5;
   let stars = $state.raw<{ list: HoleSkyStar[]; place: string } | null>(null);
   let skyWhy = $state("");
   $effect(() => {
     const sys = scene.system;
     untrack(() =>
-      void (async () => {
-        const ask = { limit_mag: SKY_LIMIT, band: "V", bands: ["B", "V"] };
-        let r = await ctx.session.skyFromHere({ ...ask, observer: sys });
-        let place = "this system's place";
-        if (!r.ok) ((r = await ctx.session.skyFromHere(ask)), (place = "the Sun's place"));
-        if (!r.ok) return void (skyWhy = `The stars behind could not be read: ${r.message}`);
-        const list = ((r.sky as { stars?: { dir: number[]; luminosity_lsun: number; distance_pc: number; teff_k?: number; components?: { teff_k: number }[] }[] }).stars ?? []).map(
-          (x): HoleSkyStar => ({ dir: [x.dir[0]!, x.dir[1]!, x.dir[2]!], luminosity_lsun: x.luminosity_lsun, distance_pc: x.distance_pc, teff_k: x.teff_k ?? x.components?.[0]?.teff_k ?? 5800 }),
-        );
-        stars = { list, place };
-      })(),
+      void skyStore.until(ctx.session, sys, SKY_LIMIT).then(
+        (k) => void (stars = { list: seenLights(k), place: k.from === "system" ? "this system's place" : "the Sun's place" }),
+        (e: Error) => void (skyWhy = `The stars behind could not be read: ${e.message}`),
+      ),
     );
   });
   const sky = $derived.by(() => {

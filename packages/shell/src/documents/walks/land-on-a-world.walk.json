@@ -1,0 +1,71 @@
+{
+  "schema": "sse.guide/1",
+  "id": "land-on-a-world",
+  "title": "Land on a world",
+  "summary": "Pick a spot on a world and go down to it",
+  "opens": {
+    "door": "sol"
+  },
+  "needs": [
+    "sol"
+  ],
+  "steps": [
+    {
+      "id": "menu",
+      "caption": "Every object has its own menu of what you can do with it.",
+      "target": {
+        "css": "[data-address$=\"sys:sol/body:3\"]"
+      },
+      "gesture": "menu",
+      "turn": "Your turn: right-click Mars.",
+      "done": {
+        "shows": "[data-action=\"land\"]"
+      }
+    },
+    {
+      "id": "land",
+      "caption": "Land picks a spot to go down to.",
+      "target": {
+        "css": "[data-action=\"land\"]"
+      },
+      "turn": "Your turn: press Land on Mars.",
+      "done": {
+        "screen": "surface"
+      }
+    },
+    {
+      "id": "site",
+      "caption": "Pick a landmark, or press anywhere on the map. Every spot is allowed; its dangers are shown.",
+      "target": {
+        "css": "[data-landmark-row]"
+      },
+      "turn": "Your turn: pick a landmark.",
+      "done": {
+        "shows": "[data-land]"
+      }
+    },
+    {
+      "id": "time",
+      "caption": "Choose the time of day you arrive.",
+      "target": {
+        "css": "[data-time=\"dusk\"]"
+      },
+      "turn": "Your turn: press Dusk.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
+      "id": "go",
+      "caption": "Then go down.",
+      "target": {
+        "css": "[data-land]"
+      },
+      "turn": "Your turn: press Land.",
+      "done": {
+        "pressed": true
+      }
+    }
+  ],
+  "end": "The same menu opens on any world, moon or star."
+}

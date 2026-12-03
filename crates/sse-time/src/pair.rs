@@ -58,7 +58,8 @@ use sse_core::quantity::consts::*;
 use sse_core::Address;
 use sse_flow::Reference;
 use sse_formation::lifeline::{
-    helium_star_luminosity, helium_star_mass, helium_star_radius, teff, LifeLine, Phase,
+    helium_star_luminosity, helium_star_mass, helium_star_radius, teff, white_dwarf_radius_rsun,
+    LifeLine, Phase,
 };
 use std::collections::BTreeMap;
 
@@ -111,6 +112,18 @@ pub struct PairSettings {
     /// BX2: a black hole's kick is the neutron star's spread scaled by this
     /// mass (solar) over its own (the same momentum, a stand-in for fallback).
     pub kick_reference_msun: f64,
+    /// BX4: a white dwarf grown to this mass (solar) ignites its carbon and
+    /// explodes as a type Ia supernova (just below the Chandrasekhar mass).
+    pub type_ia_msun: f64,
+    /// BX4: a neutron star's radius, km: the depth its gas falls, so the share
+    /// of the gas's rest energy given off as X-rays.
+    pub neutron_star_radius_km: f64,
+    /// BX4: the share of rest energy a black hole's disc gives off.
+    pub black_hole_efficiency: f64,
+    /// B3d: a neutron star's birth and size, for one a companion spins up.
+    /// The kernel passes the base-time pack's `time.neutron_star`.
+    #[serde(skip)]
+    pub neutron_star: crate::neutron_star::NeutronStarSettings,
 }
 
 impl Default for PairSettings {
@@ -135,6 +148,10 @@ impl Default for PairSettings {
             degenerate_radius_exponent: -1.0 / 3.0,
             kick_sigma_kms: 265.0,
             kick_reference_msun: 1.4,
+            type_ia_msun: 1.38,
+            neutron_star_radius_km: 12.0,
+            black_hole_efficiency: 0.1,
+            neutron_star: crate::neutron_star::NeutronStarSettings::default(),
         }
     }
 }
@@ -197,6 +214,45 @@ pub struct PairRow {
     /// BX2: true once a death has unbound the two; each then ages alone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub apart: bool,
+    /// BX4: what a white dwarf, neutron star or black hole does with the gas
+    /// it is given now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accretion: Option<Accretion>,
+}
+
+/// BX4: a compact star fed by its partner.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Accretion {
+    /// "novae", "steady_burning", "wind_burning" (a white dwarf) or "x_ray" (a
+    /// neutron star or black hole).
+    pub kind: String,
+    pub accretor: String,
+    /// Share of the gas it is given that it keeps.
+    pub kept_share: f64,
+    /// Novae: the time from one to the next, years; the hydrogen layer's mass
+    /// when it ignites, solar masses; the peak's absolute magnitude and
+    /// light (W); days to fade three magnitudes.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub recurrence_yr: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub ignition_msun: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub peak_magnitude: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub peak_luminosity_w: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub decline_days: f64,
+    /// X-rays: the disc's light, W.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub luminosity_w: f64,
+    /// B3d: a fed neutron star's spin period now and the period the gas
+    /// pushes it towards, s, and its field, T, as the gas buries it.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub spin_period_s: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub equilibrium_period_s: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub field_t: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -230,6 +286,10 @@ pub struct PairLine {
     pub references: Vec<Reference>,
 }
 
+/// BX3: the share of its mass a driven dwarf is probed at to read how its
+/// radius follows its mass from the star model.
+const DRIVEN_PROBE: f64 = 0.99;
+
 const G_AU: f64 = 4.0 * m::PI * m::PI; // au³ per solar mass per year², by Kepler's law in these units
 
 pub(crate) fn msun_kg() -> f64 {
@@ -262,6 +322,18 @@ struct Star {
     bare: Option<LifeLine>,
     /// BX2: its core has collapsed (its age is never before its line's end again).
     collapsed: bool,
+    /// B3d: a neutron star being spun up by its partner's gas.
+    recycle: Option<Recycle>,
+}
+
+/// B3d: a fed neutron star's spin and field.
+#[derive(Clone)]
+struct Recycle {
+    spinner: crate::neutron_star::Spinner,
+    period: f64,
+    /// The field when the feeding began, T.
+    field_before: f64,
+    accreted_kg: f64,
 }
 
 struct Now {
@@ -286,6 +358,7 @@ impl Star {
             built_at: mass,
             bare: None,
             collapsed: false,
+            recycle: None,
         })
     }
 
@@ -371,7 +444,18 @@ impl Star {
     /// keeping its share of the main sequence (`fresh` below 1 for an
     /// accretor whose core mixes in new fuel).
     fn rebuild(&mut self, t: f64, accreting: bool) -> Result<(), String> {
-        if self.bare.is_some() || (self.mass - self.built_at).abs() < 0.01 * self.built_at {
+        self.rebuild_past(t, accreting, 0.01)
+    }
+
+    /// `rebuild` once the mass has moved by more than `share` of it; a dwarf
+    /// fed to a compact star by the orbit's loss is rebuilt at every step
+    /// (share 0), so its radius never jumps at a rebuild and pulls it out of
+    /// its lobe (BX3).
+    fn rebuild_past(&mut self, t: f64, accreting: bool, share: f64) -> Result<(), String> {
+        if self.bare.is_some()
+            || self.mass == self.built_at
+            || (self.mass - self.built_at).abs() < share * self.built_at
+        {
             return Ok(());
         }
         let te = self.te(t);
@@ -392,6 +476,25 @@ impl Star {
         self.star = star;
         self.built_at = self.mass;
         Ok(())
+    }
+
+    /// BX3: the radius this star would have now if it were rebuilt at mass
+    /// `m` (a donor losing mass, not accreting); the radius at its mass on its
+    /// own line once it is past the main sequence.
+    fn radius_rebuilt(&self, t: f64, m: f64) -> Result<f64, String> {
+        let te = self.te(t);
+        if self.bare.is_some()
+            || !matches!(
+                self.star.line.phase_at(te),
+                Phase::MainSequence | Phase::PreMainSequence
+            )
+        {
+            return Ok(self.star.state_with_mass(te, m).radius);
+        }
+        let share = (te / self.star.line.t_tms).clamp(0.0, 1.0);
+        let star = AgeingStar::new(m, self.z, self.settings.clone())?;
+        let te_new = share.min(0.999) * star.line.t_tms;
+        Ok(star.state_with_mass(te_new, m).radius)
     }
 
     /// Bare the core: the rest of the envelope is gone. A core bound to become
@@ -461,6 +564,18 @@ impl Star {
             self.mass
         };
         m.max(0.0) / tau.max(1.0)
+    }
+}
+
+/// What a donor can give, solar masses: its envelope over its core, or the
+/// whole of a brown dwarf, which is degenerate through and through with no
+/// core apart from itself (BX-reach: taking its "envelope" as nothing held it
+/// to 1e-8 solar masses a step, so a period-bounce feed ran out of steps).
+fn givable(mass: f64, n: &Now) -> f64 {
+    if n.phase == Phase::BrownDwarf {
+        mass
+    } else {
+        (mass - n.core).max(0.0)
     }
 }
 
@@ -577,6 +692,155 @@ pub(crate) fn kick_on(k: [f64; 3], angle: f64, sign: f64) -> [f64; 3] {
     ]
 }
 
+/// BX4: what a compact accretor keeps of `dm` solar masses given over `step`
+/// Myr, and what it does with it: a white dwarf saves it for novae, burns it
+/// steadily or blows a wind (`sse.star.white_dwarf_burning`); a neutron star or
+/// black hole takes up to its Eddington rate and shines in X-rays.
+fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> (f64, Accretion) {
+    let secs = step * 1e6 * JULIAN_YEAR;
+    let m_kg = acc.mass * msun_kg();
+    let rate = dm * msun_kg() / secs.max(1e-30);
+    let phase = acc.now(t).phase;
+    let mut out = Accretion {
+        kind: String::new(),
+        accretor: acc.address.clone(),
+        kept_share: 0.0,
+        recurrence_yr: 0.0,
+        ignition_msun: 0.0,
+        peak_magnitude: 0.0,
+        peak_luminosity_w: 0.0,
+        decline_days: 0.0,
+        luminosity_w: 0.0,
+        spin_period_s: 0.0,
+        equilibrium_period_s: 0.0,
+        field_t: 0.0,
+    };
+    if phase == Phase::WhiteDwarf {
+        let (eta, regime) = bx::white_dwarf_burning(m_kg, rate, bx::WHITE_DWARF_BURNING);
+        out.kept_share = eta;
+        out.kind = match regime {
+            0 => "novae",
+            1 => "steady_burning",
+            _ => "wind_burning",
+        }
+        .into();
+        if regime == 0 {
+            let r = white_dwarf_radius_rsun(acc.mass) * R_SUN;
+            let (ign, trec) = bx::nova_ignition(m_kg, r, rate, bx::NOVA_IGNITION_PA);
+            let (mb, t3, lp) = bx::nova_peak(m_kg, bx::NOVA_PEAK);
+            out.recurrence_yr = trec / JULIAN_YEAR;
+            out.ignition_msun = ign / msun_kg();
+            out.peak_magnitude = mb;
+            out.peak_luminosity_w = lp;
+            out.decline_days = t3 / DAY;
+        }
+        return (dm * eta, out);
+    }
+    // A neutron star or black hole: the gas falls to its surface or its disc's
+    // inner edge, giving off a share of its rest energy; no faster than its
+    // own light allows (Eddington).
+    let c2 = C * C;
+    let eta = if phase == Phase::BlackHole {
+        set.black_hole_efficiency
+    } else {
+        G * m_kg / (set.neutron_star_radius_km * 1e3 * c2)
+    };
+    let (_, edd) = bx::eddington(m_kg, eta);
+    let kept_rate = rate.min(edd);
+    out.kind = "x_ray".into();
+    out.kept_share = if rate > 0.0 { kept_rate / rate } else { 0.0 };
+    out.luminosity_w = eta * kept_rate * c2;
+    (dm * out.kept_share, out)
+}
+
+/// B3d: a neutron star swallowing `kept` solar masses over `step` Myr is spun
+/// up by it and its field buried (`sse.remnant.field_burial`,
+/// `sse.remnant.magnetosphere`, `sse.remnant.accretion_spin_up`). It starts
+/// from its own birth and spin-down (`neutron_star::birth`) the first time it
+/// is fed. Its slowing between feeds is not yet carried.
+fn spin_up(
+    st: &mut Star,
+    t: f64,
+    kept: f64,
+    step: f64,
+    seed: &Seed,
+    set: &PairSettings,
+    acc: &mut Accretion,
+) -> Result<(), String> {
+    let run = sse_physics::run;
+    if st.recycle.is_none() {
+        let at: sse_core::Address = st.address.parse().map_err(|e| format!("address: {e:?}"))?;
+        let (sp, _, _) = crate::neutron_star::birth(&at, seed, st.mass, &set.neutron_star)?;
+        let since = (st.te(t) - st.line().t_end).max(0.0) * 1e6 * JULIAN_YEAR;
+        let now = sp.at(since)?;
+        st.recycle = Some(Recycle {
+            spinner: sp,
+            period: now.period,
+            field_before: now.field,
+            accreted_kg: 0.0,
+        });
+    }
+    let m_kg = st.mass * msun_kg();
+    let r = st.recycle.as_mut().expect("set above");
+    let dm = kept * msun_kg();
+    r.accreted_kg += dm;
+    let b = run("sse.remnant.field_burial", &[r.field_before, r.accreted_kg])?[0];
+    let rate = dm / (step * 1e6 * JULIAN_YEAR).max(1e-30);
+    if rate > 0.0 {
+        let mg = run("sse.remnant.magnetosphere", &[b, r.spinner.r, m_kg, rate])?;
+        r.period = run(
+            "sse.remnant.accretion_spin_up",
+            &[r.period, r.spinner.inertia, m_kg, mg[0], mg[1], dm],
+        )?[0];
+        acc.equilibrium_period_s = mg[1];
+    }
+    acc.spin_period_s = r.period;
+    acc.field_t = b;
+    Ok(())
+}
+
+/// BX4: the event kind and the words for what a compact accretor starts doing.
+fn accretion_words(acc: &Accretion, mass: f64, what: &str) -> (&'static str, String) {
+    match acc.kind.as_str() {
+        "novae" => {
+            let which = if acc.recurrence_yr < 100.0 { "recurrent novae" } else { "classical novae" };
+            ("novae", format!(
+                "The {mass:.2} solar mass white dwarf saves the gas it is given: at its busiest, every {} years its {:.1e} solar mass hydrogen layer ignites and it flares as a nova ({which}), peaking at absolute magnitude {:.1} and fading three magnitudes in {:.0} days, blowing off about what it gathered (Townsley and Bildsten 2004; Livio 1992).",
+                sig(acc.recurrence_yr), acc.ignition_msun, acc.peak_magnitude, acc.decline_days
+            ))
+        }
+        "steady_burning" => ("steady_burning", format!(
+            "The {mass:.2} solar mass white dwarf burns the hydrogen as it arrives and grows: a supersoft X-ray source (Nomoto et al. 2007)."
+        )),
+        "wind_burning" => ("wind_burning", format!(
+            "The {mass:.2} solar mass white dwarf is fed faster than it can burn: it keeps {:.0} per cent and a wind blows off the rest (Hachisu, Kato and Nomoto 1996).",
+            acc.kept_share * 100.0
+        )),
+        _ => ("x_ray_binary", format!(
+            "Gas falling onto the {mass:.2} solar mass {what} heats a disc that shines in X-rays, at its brightest {:.1e} W (an X-ray binary), keeping {:.0} per cent of what it is given (Frank, King and Raine 2002).{}",
+            acc.luminosity_w, acc.kept_share * 100.0,
+            if acc.spin_period_s > 0.0 {
+                format!(
+                    " The gas spins it up, to a period of {} ms then, towards {} ms, while burying its field to {:.1e} G (Ghosh and Lamb 1979; Shibazaki et al. 1989).",
+                    sig(acc.spin_period_s * 1e3), sig(acc.equilibrium_period_s * 1e3), acc.field_t * 1e4
+                )
+            } else {
+                String::new()
+            }
+        )),
+    }
+}
+
+/// Two significant figures, as words write a year count.
+fn sig(x: f64) -> String {
+    if x >= 100.0 {
+        let p = m::pow(10.0, m::floor(m::log10(x)) - 1.0);
+        format!("{:.0}", m::round(x / p) * p)
+    } else {
+        format!("{x:.1}")
+    }
+}
+
 /// A planet followed through the pair's life.
 struct World {
     p: PlanetIn,
@@ -586,6 +850,8 @@ struct World {
 }
 
 const REF_HOBBS: &str = "Hobbs, G., Lorimer, D. R., Lyne, A. G. and Kramer, M. 2005, A statistical study of 233 pulsar proper motions, MNRAS 360, 974: newborn neutron stars are kicked with a Maxwellian spread of 265 km/s in each direction. Unverified until the paper search returns. doi:10.1111/j.1365-2966.2005.09087.x";
+
+const REF_WHELAN_IBEN: &str = "Whelan, J. and Iben, I. Jr. 1973, Binaries and supernovae of type I, ApJ 186, 1007: a white dwarf fed by its companion to the Chandrasekhar mass explodes. doi:10.1086/152565";
 
 const REF_JEANS: &str = "Jeans, J. H. 1924, Cosmogonic problems associated with a secular decrease of mass, MNRAS 85, 2: an orbit widens as a·M stays constant while the pair slowly loses mass. doi:10.1093/mnras/85.1.2";
 
@@ -652,6 +918,10 @@ fn age_two(
     let mut braking = false;
     let mut loss_rate = 0.0;
     let mut a_episode = sep_au;
+    // BX4: what a compact accretor does with its gas now, and the kind last told.
+    let mut accreting: Option<Accretion> = None;
+    // Each kind told once: (kind, its event, the rate it was told at).
+    let mut told: Vec<(String, usize, f64)> = vec![];
     loop {
         // A row when something has moved enough.
         let fills = if merged || apart {
@@ -699,6 +969,7 @@ fn age_two(
                 donor: donor.map(|d| s[d].address.clone()),
                 lost_msun: lost,
                 apart,
+                accretion: accreting.clone(),
             });
             last_row = Some(key);
         }
@@ -747,6 +1018,7 @@ fn age_two(
             loss_rate = ((a0 - a) / a0).max(0.0) / (step * 1e6).max(1e-30);
         }
         rate_now = 0.0;
+        accreting = None;
         if let Some(k) = dying {
             let before = s[k].collapse();
             let rem = s[k].mass;
@@ -1012,27 +1284,49 @@ fn age_two(
                     } else {
                         over.min(s[di].thermal_rate(t1, false, set.thermal_share))
                     };
-                    let envelope = (md - nd.core).max(0.0);
+                    let envelope = givable(md, &nd);
                     let mut dm = (rate * step * 1e6).min(envelope);
                     // BX3: a dwarf fed to a compact star by the orbit's loss gives just
                     // what keeps it at its lobe: the gas lost from beside the accretor
                     // and the dwarf shrinking with its mass widen the lobe back to it.
-                    if !giant && s[ai].remnant(t1) {
-                        let r0 = nd.radius_rsun * rsun_au();
-                        let fill_after = |dm: f64| {
-                            let (md2, ma2) = (md - dm, ma);
-                            let mt = md + ma;
-                            let j = md * ma * m::sqrt(G_AU * a / mt);
-                            let jl = dm * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
-                            let mt2 = md2 + ma2;
-                            let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
-                            let a2 = x * x / (G_AU * mt2);
-                            // A brown dwarf is held up by degeneracy: it swells as it shrinks.
-                            let zeta = if dwarf {
-                                set.degenerate_radius_exponent
+                    let driven = !giant && s[ai].remnant(t1);
+                    if driven {
+                        // The dwarf's radius as the star model gives it at its new
+                        // mass (rebuilt, as it will be after the step), so the step
+                        // ends with it at its lobe by the same model the next step
+                        // reads. A brown dwarf is held up by degeneracy: it swells
+                        // as it shrinks.
+                        let (r0, zeta) = if dwarf {
+                            (nd.radius_rsun, set.degenerate_radius_exponent)
+                        } else {
+                            let r0 = s[di].radius_rebuilt(t1, md)?;
+                            let r1 = s[di].radius_rebuilt(t1, md * DRIVEN_PROBE)?;
+                            let z = if r0 > 0.0 && r1 > 0.0 {
+                                m::ln(r1 / r0) / m::ln(DRIVEN_PROBE)
                             } else {
                                 set.donor_radius_exponent
                             };
+                            (r0, z)
+                        };
+                        let r0 = r0 * rsun_au();
+                        let fill_after = |dm: f64| {
+                            // BX4: the share the fed star keeps stays with it; the
+                            // rest leaves from beside it.
+                            let kept = if matches!(
+                                s[ai].now(t1).phase,
+                                Phase::WhiteDwarf | Phase::NeutronStar | Phase::BlackHole
+                            ) {
+                                dm.min(compact_takes(&s[ai], t1, dm, step, set).0)
+                            } else {
+                                0.0
+                            };
+                            let (md2, ma2) = (md - dm, ma + kept);
+                            let mt = md + ma;
+                            let j = md * ma * m::sqrt(G_AU * a / mt);
+                            let jl = (dm - kept) * (md / mt) * (md / mt) * m::sqrt(G_AU * mt * a);
+                            let mt2 = md2 + ma2;
+                            let x = (j - jl).max(1e-12) * mt2 / (md2 * ma2);
+                            let a2 = x * x / (G_AU * mt2);
                             let r2 = r0 * m::pow(md2 / md, zeta);
                             r2 / bx::roche_lobe(md2 / ma2, a2)
                         };
@@ -1067,7 +1361,18 @@ fn age_two(
                         dm = most;
                     }
                     rate_now = dm / (step * 1e6);
-                    let take = if s[ai].remnant(t1) {
+                    let compact = matches!(
+                        s[ai].now(t1).phase,
+                        Phase::WhiteDwarf | Phase::NeutronStar | Phase::BlackHole
+                    );
+                    let take = if compact {
+                        let (kept, mut acc) = compact_takes(&s[ai], t1, dm, step, set);
+                        if s[ai].now(t1).phase == Phase::NeutronStar {
+                            spin_up(&mut s[ai], t1, dm.min(kept), step, seed, set, &mut acc)?;
+                        }
+                        accreting = Some(acc);
+                        kept
+                    } else if s[ai].remnant(t1) {
                         0.0
                     } else {
                         s[ai].thermal_rate(t1, false, set.thermal_share)
@@ -1089,8 +1394,77 @@ fn age_two(
                     s[di].mass = md2;
                     s[ai].mass = ma2;
                     lost += gone;
-                    s[di].rebuild(t1, false)?;
+                    s[di].rebuild_past(t1, false, if driven { 0.0 } else { 0.01 })?;
                     s[ai].rebuild(t1, true)?;
+                    // BX4: tell each thing a compact accretor does once, at its busiest.
+                    if let Some(acc) = accreting.as_ref() {
+                        let (kind, why) = accretion_words(acc, ma2, s[ai].now(t1).phase.label());
+                        let mut numbers = BTreeMap::new();
+                        numbers.insert("accretor_mass".into(), ma2);
+                        numbers.insert("transfer_msun_yr".into(), rate_now);
+                        numbers.insert("kept_share".into(), acc.kept_share);
+                        for (k, v) in [
+                            ("recurrence_yr", acc.recurrence_yr),
+                            ("ignition_msun", acc.ignition_msun),
+                            ("peak_magnitude", acc.peak_magnitude),
+                            ("peak_luminosity_w", acc.peak_luminosity_w),
+                            ("decline_days", acc.decline_days),
+                            ("luminosity_w", acc.luminosity_w),
+                            ("spin_period_s", acc.spin_period_s),
+                            ("equilibrium_period_s", acc.equilibrium_period_s),
+                            ("field_t", acc.field_t),
+                        ] {
+                            if v != 0.0 {
+                                numbers.insert(k.into(), v);
+                            }
+                        }
+                        let ev = event(t1, kind, &s[ai].address, &s[di].address, why, numbers);
+                        match told.iter().position(|(k, _, _)| *k == acc.kind) {
+                            None => {
+                                told.push((acc.kind.clone(), out.events.len(), rate_now));
+                                out.events.push(ev);
+                            }
+                            Some(i) if rate_now > told[i].2 => {
+                                // Busier than when told: the words and numbers at this rate,
+                                // dated when it began.
+                                let at = &mut out.events[told[i].1];
+                                at.why = ev.why;
+                                at.numbers = ev.numbers;
+                                told[i].2 = rate_now;
+                            }
+                            Some(_) => {}
+                        }
+                    }
+                    // BX4: a white dwarf grown to the Chandrasekhar mass explodes.
+                    if s[ai].now(t1).phase == Phase::WhiteDwarf && s[ai].mass >= set.type_ia_msun {
+                        let mt = s[ai].mass + s[di].mass;
+                        let v_rel = m::sqrt(G * mt * msun_kg() / (a * AU));
+                        let flung = v_rel * s[ai].mass / mt / 1e3;
+                        let mut numbers = BTreeMap::new();
+                        numbers.insert("white_dwarf_mass".into(), s[ai].mass);
+                        numbers.insert("companion_mass".into(), s[di].mass);
+                        numbers.insert("companion_speed_kms".into(), flung);
+                        out.events.push(event(
+                            t1,
+                            "type_ia",
+                            &s[ai].address,
+                            &s[di].address,
+                            format!(
+                                "The white dwarf, fed to {:.2} solar masses, ignited its carbon and blew itself apart as a type Ia supernova, leaving nothing behind (Whelan and Iben 1973). Its {:.2} solar mass companion flies off at the {flung:.0} km/s it was orbiting with.",
+                                s[ai].mass, s[di].mass
+                            ),
+                            numbers,
+                        ));
+                        lost += s[ai].mass;
+                        if di == 1 {
+                            s.swap(0, 1);
+                        }
+                        merged = true;
+                        donor = None;
+                        accreting = None;
+                        t = t1;
+                        continue;
+                    }
                     let core_now = s[di].now(t1).core;
                     if giant && s[di].mass - core_now < set.strip_share * core_now {
                         let core = core_now;
@@ -1160,7 +1534,7 @@ fn age_two(
         }) / f64::from(set.main_sequence_steps);
         dt = (step * grow.clamp(0.25, 2.0)).min(ms_step.max(1e-6));
         if let (Some(d), true) = (donor, rate_now > 0.0) {
-            let envelope = (s[d].mass - s[d].now(t1).core).max(1e-6);
+            let envelope = givable(s[d].mass, &s[d].now(t1)).max(1e-6);
             dt = dt.min(set.transfer_step * envelope / rate_now / 1e6);
         }
         if !merged && !apart && loss_rate > 0.0 {
@@ -1218,7 +1592,9 @@ fn stand_ins(set: &PairSettings) -> Vec<String> {
     vec![
         format!("steps keep each star's radius within {} and each transfer step within {} of the envelope; rows every {} change", set.radius_step, set.transfer_step, set.row_share),
         format!("the accretor keeps at most {} times its own thermal rate, the rest leaving from beside it with its orbital angular momentum", set.accretor_thermal_factor),
-        "a white dwarf, neutron star or black hole keeps none of the gas it is given (novae and X-ray binaries are BX4)".into(),
+        "a white dwarf below its steady band keeps none of the gas it is given: each nova blows off about what was gathered (Yaron et al. 2005 find a little more or less by rate and mass)".into(),
+        format!("a white dwarf explodes as a type Ia at {} solar masses; the steady band's floor is half its top (a stand-in); a neutron star of {} km and a black hole's disc at {} of rest energy take gas up to their Eddington rate", set.type_ia_msun, set.neutron_star_radius_km, set.black_hole_efficiency),
+        "a white dwarf's radius is a cold one's from its mass (Nauenberg-type law), smaller than a hot accreting one's".into(),
         "a donor stripped to its core is a white dwarf of that core from then (a helium star stage is left out)".into(),
         "a main-sequence star rebuilt at its new mass keeps its share of the main sequence; an accretor's share falls as the mass ratio (fresh fuel mixed into its core)".into(),
         "a pair acting as one body one level up trades no gas, and a death inside it is still slow mass loss to the orbit one level up (BX2 jumps only the pair the star is in)".into(),
@@ -1236,12 +1612,17 @@ fn references() -> Vec<Reference> {
         Reference::parse(crate::binary::REF_WEBBINK),
         Reference::parse(REF_JEANS),
         Reference::parse(REF_HOBBS),
+        Reference::parse(REF_WHELAN_IBEN),
     ];
     for d in sse_atoms::decls_of(&[
         "sse.orbit.roche_lobe",
         "sse.orbit.overflow_rate",
         "sse.star.thermal_timescale",
         "sse.orbit.kick_jump",
+        "sse.star.nova_ignition",
+        "sse.star.nova_peak",
+        "sse.star.white_dwarf_burning",
+        "sse.feed.eddington",
     ]) {
         for r in d.references {
             if !out.contains(&r) {
@@ -1310,6 +1691,7 @@ pub fn age_node(
                     donor: None,
                     lost_msun: 0.0,
                     apart: false,
+                    accretion: None,
                 });
             }
             Ok(out)
@@ -1400,6 +1782,7 @@ pub fn age_node(
                         donor: None,
                         lost_msun: 0.0,
                         apart: false,
+                        accretion: None,
                     });
                 }
                 for l in [la, lb] {
@@ -1410,5 +1793,152 @@ pub fn age_node(
                 Ok(out)
             }
         },
+    }
+}
+
+/// BX4: one nova going off.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Outburst {
+    /// The pair's age at the peak, Myr.
+    pub age_myr: f64,
+    pub white_dwarf: String,
+    pub peak_magnitude: f64,
+    pub peak_luminosity_w: f64,
+    pub decline_days: f64,
+    pub recurrence_yr: f64,
+}
+
+/// BX4: a span of a pair's line in which its white dwarf flares as novae.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NovaSpan {
+    pub from_myr: f64,
+    pub to_myr: f64,
+    pub white_dwarf: String,
+    pub recurrence_yr: f64,
+    pub peak_magnitude: f64,
+    pub peak_luminosity_w: f64,
+    pub decline_days: f64,
+    /// Novae that go off in the span.
+    pub count: u64,
+}
+
+/// BX4: the novae of a pair's line between two ages.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NovaRead {
+    pub from_myr: f64,
+    pub to_myr: f64,
+    /// Every span of novae inside the window, with its recurrence and peak.
+    pub spans: Vec<NovaSpan>,
+    /// The first `limit` novae in date order.
+    pub outbursts: Vec<Outburst>,
+    /// How many go off in the window in all.
+    pub total: u64,
+}
+
+/// BX4: the novae of `line` (and the pairs inside it) between `from_myr` and
+/// `to_myr`. Between two rows a white dwarf saving gas fills its layer at the
+/// first row's rate and goes off each time it is whole (once a recurrence);
+/// how full it starts is drawn from `seed` by the white dwarf's address
+/// (stream `time.pair.nova.v1`), and the layer carries from row to row.
+pub fn novae_in(
+    line: &PairLine,
+    from_myr: f64,
+    to_myr: f64,
+    seed: &Seed,
+    limit: usize,
+) -> NovaRead {
+    let mut spans: Vec<NovaSpan> = vec![];
+    let mut all: Vec<Outburst> = vec![];
+    let mut total = 0u64;
+    let mut stack = vec![line];
+    while let Some(l) = stack.pop() {
+        stack.extend(l.inner.iter());
+        // Each white dwarf's layer, as a share of what ignites, and the row it was
+        // last fed in: the layer grows by mass, so a nova follows the gas, not a clock.
+        let mut layer: Vec<(String, f64, usize)> = vec![];
+        for (i, w) in l.rows.windows(2).enumerate() {
+            let (r, r1) = (&w[0], &w[1]);
+            let Some(acc) = r
+                .accretion
+                .as_ref()
+                .filter(|a| a.kind == "novae" && a.recurrence_yr > 0.0)
+            else {
+                continue;
+            };
+            let rec = acc.recurrence_yr / 1e6;
+            let (t0, t1) = (r.age_myr, r1.age_myr);
+            let at = match layer.iter().position(|(a, _, _)| *a == acc.accretor) {
+                Some(j) => j,
+                None => {
+                    let u = draws_on(seed, &acc.accretor, "time.pair.nova.v1").unit(0);
+                    layer.push((acc.accretor.clone(), u, i));
+                    layer.len() - 1
+                }
+            };
+            // A pause in the saving (no flow, or burnt steadily): the layer starts again.
+            if layer[at].2 + 1 < i {
+                layer[at].1 = 0.0;
+            }
+            layer[at].2 = i;
+            let phi = layer[at].1;
+            let grown = phi + (t1 - t0) / rec;
+            let n = m::floor(grown) as u64;
+            // The k-th nova of the span (from 1) goes off when the layer is whole.
+            let date = |k: u64| t0 + (k as f64 - phi) * rec;
+            let lo = from_myr.max(t0);
+            let hi = to_myr.min(t1);
+            if hi > lo && n > 0 {
+                let k0 = (m::ceil((lo - t0) / rec + phi).max(1.0)) as u64;
+                let k1 = (m::ceil((hi - t0) / rec + phi) as u64).min(n + 1);
+                let count = k1.saturating_sub(k0);
+                if count > 0 {
+                    total += count;
+                    match spans
+                        .last_mut()
+                        .filter(|s| s.white_dwarf == acc.accretor && s.to_myr == lo)
+                    {
+                        Some(s) => {
+                            s.to_myr = hi;
+                            s.count += count;
+                            s.recurrence_yr = s.recurrence_yr.min(acc.recurrence_yr);
+                        }
+                        None => spans.push(NovaSpan {
+                            from_myr: lo,
+                            to_myr: hi,
+                            white_dwarf: acc.accretor.clone(),
+                            recurrence_yr: acc.recurrence_yr,
+                            peak_magnitude: acc.peak_magnitude,
+                            peak_luminosity_w: acc.peak_luminosity_w,
+                            decline_days: acc.decline_days,
+                            count,
+                        }),
+                    }
+                    for k in k0..k1.min(k0 + limit as u64) {
+                        all.push(Outburst {
+                            age_myr: date(k),
+                            white_dwarf: acc.accretor.clone(),
+                            peak_magnitude: acc.peak_magnitude,
+                            peak_luminosity_w: acc.peak_luminosity_w,
+                            decline_days: acc.decline_days,
+                            recurrence_yr: acc.recurrence_yr,
+                        });
+                    }
+                }
+            }
+            layer[at].1 = grown - n as f64;
+        }
+    }
+    all.sort_by(|a, b| {
+        a.age_myr
+            .total_cmp(&b.age_myr)
+            .then(a.white_dwarf.cmp(&b.white_dwarf))
+    });
+    all.truncate(limit);
+    NovaRead {
+        from_myr,
+        to_myr,
+        spans,
+        outbursts: all,
+        total,
     }
 }

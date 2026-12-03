@@ -31,8 +31,8 @@
 3 packages/agents/test/orac-sheet.test.ts
 3 packages/agents/test/orac-triggers.test.ts
 2 packages/agents/test/orac.test.ts
-39 packages/shell/src/App.svelte
-3 packages/shell/src/LookAhead.svelte
+38 packages/shell/src/App.svelte
+1 packages/shell/src/LookAhead.svelte
 1 packages/shell/src/MakeSystem.svelte
 1 packages/shell/src/Players.svelte
 3 packages/shell/src/postcards/Card.svelte
@@ -85,6 +85,5 @@
 4 packages/views/route/src/Route.svelte
 5 packages/views/surface/src/Surface.svelte
 6 packages/views/time-ruler/src/RulerView.svelte
-4 packages/views/voyage/src/InSystem.svelte
 4 packages/views/voyage/src/Stars.svelte
 2 packages/views/window/src/Window.svelte

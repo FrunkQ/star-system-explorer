@@ -49,6 +49,9 @@
   });
   const sending = $derived(flyingParty && party ? ((tanksShip as unknown as NavShip | null) ?? party.nav) : shipInfo ? shipToSend(shipInfo) : ship);
   const nowS = () => {
+    // The campaign's now in whole seconds when the clock keeps them (a year round trip loses seconds at this age).
+    const t = ctx.workspace.time?.now_s;
+    if (typeof t === "bigint") return Number(t);
     const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
     return typeof c === "number" && Number.isFinite(c) ? c * Number(YEAR_S) : 0;
   };
@@ -142,7 +145,7 @@
     if (!p || !ctx.workspace.setParty) return;
     const at_s = nowS();
     const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    ctx.workspace.setParty({ ...$state.snapshot(p), at: voyage.to, voyage: { from: voyage.from, to: voyage.to, days: voyage.home_days, ...(typeof c === "number" ? { depart_yr: c } : {}) } } as typeof p);
+    ctx.workspace.setParty({ ...$state.snapshot(p), flight: undefined, at: voyage.to, voyage: { from: voyage.from, to: voyage.to, days: voyage.home_days, ...(typeof c === "number" ? { depart_yr: c } : {}) } } as typeof p);
     arrived = voyage.to;
     logged = drawn = null;
     let n = 0;

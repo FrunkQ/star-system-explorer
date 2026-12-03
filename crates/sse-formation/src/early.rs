@@ -49,6 +49,10 @@ pub struct Protoplanet {
     pub by_group: [f64; 6],
     /// Gas captured from the disc, Earth masses.
     pub gas: f64,
+    /// The largest share of the merged mass any one merger brought, 0 if it
+    /// never merged with another embryo (HF7.2: a giant impact's heat in
+    /// the core).
+    pub giant_share: f64,
 }
 
 /// Fate of the primordial hydrogen air.
@@ -84,6 +88,10 @@ pub struct WorldStart {
     /// Water the magma ocean left in the mantle's rock, kg (HF7.0b).
     #[serde(default)]
     pub mantle_water_kg: f64,
+    /// The largest share of the merged mass one merger brought
+    /// (`early.giant_impact_share`, HF7.2).
+    #[serde(default)]
+    pub giant_impact_share: f64,
     /// Outgassed CO2, bar on this world.
     pub co2_bar: f64,
     /// Insolation when it formed, Earth units.
@@ -108,7 +116,7 @@ pub struct HandOff {
 
 /// The kinds this stage publishes, each with its unit and reader. Nothing else
 /// publishes them; the base-physics flows take some as inputs and derive the rest.
-pub const HAND_OFF_KINDS: [(&str, &str, &str); 19] = [
+pub const HAND_OFF_KINDS: [(&str, &str, &str); 20] = [
     (
         "body.mass",
         "kg",
@@ -148,6 +156,11 @@ pub const HAND_OFF_KINDS: [(&str, &str, &str); 19] = [
         "climate, surface (S) carbonate cycle",
     ),
     ("early.desiccated", "one", "climate, life (L)"),
+    (
+        "early.giant_impact_share",
+        "one",
+        "surface (S) thermal history: the core's starting heat",
+    ),
     (
         "interior.mantle_water",
         "kg",
@@ -404,6 +417,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         h("interior.mantle_water", mantle_water_kg),
         h("early.co2_partial_pressure", co2_pa),
         h("early.desiccated", if desiccated { 1.0 } else { 0.0 }),
+        h("early.giant_impact_share", p.giant_share),
         h("early.insolation", flux * sse_core::sheet::S_SUN),
         h("interior.redox_iw", redox_iw),
         h("early.outgas_h2", outgas[0]),
@@ -425,6 +439,7 @@ pub fn early_life(p: &Protoplanet, fits: &Fits, host: &LifeLine) -> WorldStart {
         desiccated,
         surface_water_oceans: surface_water_kg / EARTH_OCEAN_KG,
         mantle_water_kg,
+        giant_impact_share: p.giant_share,
         co2_bar: co2_pa / 1.0e5,
         early_insolation: flux,
         redox_iw,

@@ -237,3 +237,109 @@ pub fn area<'a>(cs: &'a ClimateSettings, w: &WaterSupply) -> (&'a str, &'a str) 
         .map(|r| (r.area.as_str(), r.because.as_str()))
         .unwrap_or(("unknown", ""))
 }
+
+/// PQ15: the rules lying snow follows on one world: the W9 settings and its
+/// liquid's freezing point and density, kept so a surface can read snow at
+/// any place and date without the whole settings sheet.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SnowRules {
+    pub snow_offset_k: f64,
+    pub sigma_k: f64,
+    pub ddf_snow_mm: f64,
+    pub freeze_k: f64,
+    pub liquid_kg_m3: f64,
+    pub year_days: f64,
+    /// Settled snow's share of its liquid's density.
+    pub snow_settled_share: f64,
+}
+
+/// The snow rules of a climate, or None without a surface liquid.
+pub fn snow_rules(cs: &ClimateSettings, cl: &Climate) -> Option<SnowRules> {
+    let ws = &cs.water;
+    let liq = ebm::liquid(cs, &cl.conditions)?;
+    Some(SnowRules {
+        snow_offset_k: ws.snow_offset_k,
+        sigma_k: ws.sigma_k,
+        ddf_snow_mm: ws.ddf_snow_mm,
+        freeze_k: liq.triple_k,
+        liquid_kg_m3: liq.condensed_kg_m3,
+        year_days: cl.conditions.year_days,
+        snow_settled_share: ws.snow_settled_share,
+    })
+}
+
+/// PQ15: what one place's seasons do to lying snow, ready to be read at any
+/// date: the snow each season brings and the most its degree days can melt,
+/// m of liquid, from the same rules as [`water_at`] at the place's own
+/// season temperatures.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct SnowYear {
+    pub snow_m: Vec<f64>,
+    pub melt_cap_m: Vec<f64>,
+}
+
+/// The seasons of lying snow at a place with season temperatures `temps`
+/// (K, one per season) and season precipitation `precip_m` (m of liquid
+/// falling in each season).
+pub fn snow_year(r: &SnowRules, temps: &[f64], precip_m: &[f64]) -> SnowYear {
+    let ns = temps.len().max(1);
+    let days = r.year_days.max(1e-6) / ns as f64;
+    let sig = r.sigma_k.max(1e-9);
+    let per_dd = r.ddf_snow_mm * 1.0e-3 * 1000.0 / r.liquid_kg_m3.max(1e-9);
+    SnowYear {
+        snow_m: temps
+            .iter()
+            .zip(precip_m)
+            .map(|(t, p)| p.max(0.0) * phi((r.freeze_k + r.snow_offset_k - t) / sig))
+            .collect(),
+        melt_cap_m: temps
+            .iter()
+            .map(|t| per_dd * degree_days_per_day(t - r.freeze_k, r.sigma_k) * days)
+            .collect(),
+    }
+}
+
+/// Depth of lying snow or frost, m, from its mass per square metre and the
+/// density of the condensate it is made of: settled snow is `snow_settled_share`
+/// of that density.
+pub fn lying_depth_m(snow_settled_share: f64, kg_m2: f64, condensed_kg_m3: f64) -> f64 {
+    kg_m2.max(0.0) / (condensed_kg_m3 * snow_settled_share).max(1e-9)
+}
+
+/// PQ15: the rain and snow falling in each season at a latitude, m of
+/// liquid, as [`water_at`] counts it (each season an equal share of the
+/// year's rate).
+pub fn season_precip_m(r: &SnowRules, cl: &Climate, lat_deg: f64) -> Vec<f64> {
+    let ns = cl.seasons.len().max(1) as f64;
+    cl.seasons
+        .iter()
+        .map(|s| cl.lerp(&s.precip, lat_deg).max(0.0) * YEAR_S / r.liquid_kg_m3.max(1e-9) / ns)
+        .collect()
+}
+
+/// Lying snow at a phase of the year (0 = northern spring; season k spans
+/// k/n to (k + 1)/n), m of liquid: each season adds its snow and melts what
+/// its degree days can, carried round the year twice so the autumn's snow
+/// is there in winter. Snow that outlasts the summer keeps piling up (a
+/// glacier's accumulation zone): it is reported as one more year's worth.
+pub fn snow_on_ground(y: &SnowYear, phase: f64) -> f64 {
+    let ns = y.snow_m.len();
+    if ns == 0 {
+        return 0.0;
+    }
+    let p = (phase - m::floor(phase)) * ns as f64;
+    let k = (m::floor(p) as usize).min(ns - 1);
+    let f = p - k as f64;
+    let mut pack = 0.0;
+    for lap in 0..2 {
+        for s in 0..ns {
+            let part = if lap == 1 && s == k { f } else { 1.0 };
+            pack += y.snow_m[s] * part;
+            pack -= pack.min(y.melt_cap_m[s] * part);
+            if lap == 1 && s == k {
+                return pack;
+            }
+        }
+    }
+    pack
+}

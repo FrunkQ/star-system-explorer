@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `sse.surface.ice_dust_lag` param `dark_infall` (PQ12) | Fresh ice is weighed against one dark infall, 1.4e-16 kg m⁻² s⁻¹, at every distance and round every host | Kempf et al. 2023 measured 6.9e-17 to 2.7e-16 at Saturn (the geometric middle taken); the infall at Jupiter, Uranus or round another star is not modelled, and the same flux is what the fitted lag time stands for | Infall by distance and by the host's gravitational focusing, with the lag time then worked out from it | Stand-in (PQ12) |

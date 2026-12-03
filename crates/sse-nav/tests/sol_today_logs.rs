@@ -741,3 +741,59 @@ fn memorials_are_real_with_two_sources() {
     assert!((a - 2.311).abs() < 0.01, "3350 Scobee at {a} au");
     assert_eq!(scobee["h_mag"], 14.72);
 }
+
+/// TV1 and TV3 (ship flight design 10B): with the pack's logs solved once
+/// against the Solar System, every recorded arc becomes its coast's elements
+/// (nothing is searched again on a read), Voyager 2 meets each of its four
+/// planets, and its track draws the whole cruise in ink with a mark at each
+/// flyby.
+#[test]
+fn the_pack_flies_from_its_logs_solved_once() {
+    use sse_nav::flightplan::Lenient;
+    let sys = sol();
+    let eph = Lenient { inner: &sys };
+    let all = logs();
+    let (mut arcs, mut kept) = (0, 0);
+    for l in all.values() {
+        let (s, _) = l.solved(&eph, Some(1.1), None);
+        for (a, b) in l.pieces.iter().zip(&s.pieces) {
+            if let State::Course {
+                course: Course::Lambert { .. },
+            } = &a.state
+            {
+                arcs += 1;
+                if matches!(
+                    b.state,
+                    State::Course {
+                        course: Course::Coast { .. }
+                    }
+                ) {
+                    kept += 1;
+                }
+            }
+        }
+    }
+    assert!(arcs >= 100, "{arcs} arcs");
+    // An arc whose world the NAV fixture lacks (Halley, Bennu) cannot be solved; the rest are.
+    assert!(kept * 10 >= arcs * 9, "{kept} of {arcs} arcs solved");
+    let v2 = &all["voyager-2"];
+    let (s, notes) = v2.solved(&eph, Some(1.1), None);
+    assert!(notes.is_empty(), "{notes:?}");
+    for e in &v2.events {
+        if let What::Flyby { body, .. } = &e.what {
+            // The arc in, a second before (the piece after it is the next arc, or the pack's own escape orbit).
+            let r = s.at(e.at_s - 1, &eph).r_m.expect("a place at the flyby");
+            let (rb, _, _) = eph
+                .body(body, sse_core::time::Instant::seconds(e.at_s))
+                .unwrap();
+            let miss = norm(sub(r, rb));
+            assert!(miss < 1.0e6, "{body}: {miss} m");
+        }
+    }
+    let first = s.pieces[2].from_s;
+    let last = s.pieces[5].to_s.unwrap();
+    let tr = s.track(&eph, first, last, last, 32);
+    assert_eq!(tr.runs.len(), 4);
+    assert!(tr.runs.iter().all(|r| r.pen == "ink" && r.recorded));
+    assert_eq!(tr.marks.iter().filter(|m| m.kind == "flyby").count(), 4);
+}

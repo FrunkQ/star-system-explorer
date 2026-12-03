@@ -116,6 +116,10 @@ MARS_SIMULANTS = [
     ("mms-2", "Enhanced Mojave Mars Simulant (MMS-2)", "Mars soil simulant (Mojave)", "Mars soil"),
     ("mgs-1", "Mars Global Simulant (MGS-1)", "Mars soil simulant (global)", "Mars soil"),
 ]
+# PQ6: the grain diameter, micron, each k was retrieved at: twice the measured effective radius of the 20 to 40 micron
+# sieved powder (Martikainen et al. 2023 Table 2: 17.64, 18.02, 20.78). A k retrieved at one grain size reproduces the
+# measured reflectance only at that size, so a view drawing these rows draws them at it (read 1 Dec 2026).
+MARS_SIMULANT_GRAIN_UM = {"jsc-mars-1": 35.3, "mms-2": 36.0, "mgs-1": 41.6}
 
 # Khare et al. 1984 Table I as read: (micron, k mantissa, k exponent b, n), k = a 10^-b.
 KHARE = [
@@ -302,7 +306,8 @@ def apply(mixtures):
             "optical": {"refractive_index": {
                 "kind": "table", "lambda_nm": lam_m, "n": [1.5] * len(lam_m), "k": [r[col] for r in MARTIKAINEN],
                 "src": "martikainen2023", "also": ["dabrowska2015"], "check": U,
-                "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; alpha = 4 pi k / lambda",
+                "grain_um": MARS_SIMULANT_GRAIN_UM[mid],
+                "note": "k retrieved from the powder's reflectance with irregular grains (GRS1) and n fixed at 1.5; n is assumed, not measured; reproduces the measured reflectance only at grain_um, the sieved powder's grain diameter (twice its effective radius, Table 2); alpha = 4 pi k / lambda",
             }},
         })
     lam_t = [round(r[0] * 1000.0, 1) for r in TROILITE]

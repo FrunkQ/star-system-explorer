@@ -276,7 +276,6 @@ fn braking_and_waves_make_a_cataclysmic_variable() {
     let top = above.fold(0.0, f64::max);
     assert!((1e-9..1e-7).contains(&top), "{top}");
     // Below it, gravitational waves alone: about 1e-11 to 1e-10.
-    // The rows catch the flow at moments of a step, so the middle value is read.
     let mut below: Vec<f64> = fed
         .iter()
         .filter(|r| mass(r) < 0.2 && mass(r) > 0.08)
@@ -532,4 +531,279 @@ fn a_stripped_star_explodes_and_the_kick_decides() {
         }
     }
     assert!(held > 0 && parted > 0, "{held} held, {parted} parted");
+}
+
+/// BX4: prints what compact accretors do (run with --ignored --nocapture).
+#[test]
+#[ignore]
+fn show_accretors() {
+    for (m1, m2, a) in [
+        (2.0, 0.4, 1.0),
+        (40.0, 8.0, 2.0),
+        (5.0, 2.0, 0.3),
+        (4.0, 2.0, 0.5),
+        (6.0, 2.5, 0.2),
+        (5.0, 1.8, 1.0),
+        (6.0, 2.0, 2.0),
+        (7.0, 2.5, 3.0),
+        (5.0, 2.2, 5.0),
+    ] {
+        let l = two(m1, m2, a, 0.0, 13_700.0, &[]);
+        println!("== {m1} + {m2} at {a} au: {} rows", l.rows.len());
+        for e in &l.events {
+            println!(
+                "{:9.2} {} {}",
+                e.age_myr,
+                e.kind,
+                &e.why[..e.why.len().min(260)]
+            );
+        }
+    }
+}
+
+/// BX4: a 5 + 2.2 solar mass pair 5 au apart. The 5 shares an envelope with
+/// its companion and leaves a white dwarf close by; when the companion swells
+/// it feeds the white dwarf, which saves gas for novae at first, then burns it
+/// steadily and with a wind as the flow grows, reaches the Chandrasekhar mass
+/// and explodes as a type Ia supernova, flinging its companion away.
+#[test]
+fn a_fed_white_dwarf_flares_grows_and_explodes() {
+    let l = two(5.0, 2.2, 5.0, 0.0, 13_700.0, &[]);
+    let kinds: Vec<&str> = l.events.iter().map(|e| e.kind.as_str()).collect();
+    for want in ["novae", "steady_burning", "type_ia"] {
+        assert!(kinds.contains(&want), "{want} missing from {kinds:?}");
+    }
+    let nova = l.events.iter().find(|e| e.kind == "novae").unwrap();
+    let rec = nova.numbers["recurrence_yr"];
+    assert!((10.0..1e7).contains(&rec), "{rec}");
+    let mb = nova.numbers["peak_magnitude"];
+    assert!((-10.0..-4.0).contains(&mb), "{mb}");
+    // Each kind is told once.
+    assert_eq!(kinds.iter().filter(|k| **k == "novae").count(), 1);
+    let ia = l.events.iter().find(|e| e.kind == "type_ia").unwrap();
+    assert!(ia.numbers["white_dwarf_mass"] >= 1.38);
+    assert!(ia.numbers["companion_speed_kms"] > 0.0);
+    // Nothing is left of the white dwarf: one star from then on.
+    let after: Vec<&PairRow> = l.rows.iter().filter(|r| r.age_myr > ia.age_myr).collect();
+    assert!(!after.is_empty() && after.iter().all(|r| r.b.is_none()));
+    // While fed, the rows say what the white dwarf does with the gas.
+    assert!(l.rows.iter().any(|r| r
+        .accretion
+        .as_ref()
+        .is_some_and(|a| a.kind == "novae" && a.recurrence_yr > 0.0)));
+}
+
+/// BX4: a cataclysmic variable's white dwarf flares as classical novae and
+/// keeps almost nothing; a black hole fed by its partner shines in X-rays no
+/// brighter than its Eddington limit.
+#[test]
+fn novae_on_a_cataclysmic_variable_and_x_rays_from_a_black_hole() {
+    let cv = two(2.0, 0.4, 1.0, 0.0, 13_700.0, &[]);
+    let n = cv.events.iter().find(|e| e.kind == "novae").expect("novae");
+    assert!(n.numbers["recurrence_yr"] > 1e3, "{:?}", n.numbers);
+    assert_eq!(n.numbers["kept_share"], 0.0);
+    let bh = two(40.0, 8.0, 2.0, 0.0, 60.0, &[]);
+    let x = bh
+        .events
+        .iter()
+        .find(|e| e.kind == "x_ray_binary")
+        .expect("an X-ray binary");
+    let m = x.numbers["accretor_mass"] * sse_core::sheet::M_SUN;
+    let l_edd = 4.0
+        * sse_core::math::PI
+        * sse_core::sheet::G
+        * m
+        * sse_core::sheet::M_P
+        * sse_core::sheet::C
+        / sse_core::sheet::SIGMA_T;
+    let l = x.numbers["luminosity_w"];
+    assert!(l > 0.0 && l <= l_edd * (1.0 + 1e-9), "{l} against {l_edd}");
+    assert!(x.numbers["kept_share"] <= 1.0);
+}
+
+/// BX4: the novae of a pair read between two ages: the spans with their
+/// recurrence, the first few dated, and how many in all.
+#[test]
+fn the_novae_of_a_pair_are_read_by_date() {
+    let l = two(5.0, 2.2, 5.0, 0.0, 13_700.0, &[]);
+    let seed = sse_core::Seed::from_text("sse4");
+    let all = novae_in(&l, 0.0, 13_700.0, &seed, 50);
+    assert!(all.total > 0 && !all.spans.is_empty());
+    assert_eq!(all.total, all.spans.iter().map(|s| s.count).sum::<u64>());
+    assert!(all.outbursts.len() == all.total.min(50) as usize);
+    // One after another, never closer than the shorter recurrence, and inside
+    // one span never further apart than the longer.
+    let span_of = |t: f64| {
+        all.spans
+            .iter()
+            .position(|s| t >= s.from_myr && t <= s.to_myr)
+    };
+    for w in all.outbursts.windows(2) {
+        let gap_yr = (w[1].age_myr - w[0].age_myr) * 1e6;
+        let (lo, hi) = (
+            w[0].recurrence_yr.min(w[1].recurrence_yr),
+            w[0].recurrence_yr.max(w[1].recurrence_yr),
+        );
+        assert!(gap_yr >= lo * (1.0 - 1e-6) - 1e-3, "{gap_yr} {lo}");
+        if span_of(w[0].age_myr) == span_of(w[1].age_myr) {
+            assert!(gap_yr <= hi * (1.0 + 1e-6) + 1e-3, "{gap_yr} {hi}");
+        }
+    }
+    // A window shorter than one recurrence holds at most one.
+    let first = all.outbursts[0].clone();
+    let win = first.recurrence_yr / 1e6 * 0.5;
+    let one = novae_in(
+        &l,
+        first.age_myr - win / 2.0,
+        first.age_myr + win / 2.0,
+        &seed,
+        50,
+    );
+    assert_eq!(one.total, 1);
+    assert!((one.outbursts[0].age_myr - first.age_myr).abs() < 1e-9);
+    // The same seed reads the same dates; another seed moves them.
+    assert_eq!(novae_in(&l, 0.0, 13_700.0, &seed, 50), all);
+    let other = novae_in(&l, 0.0, 13_700.0, &sse_core::Seed::from_text("other"), 50);
+    assert_ne!(other.outbursts[0].age_myr, first.age_myr);
+}
+
+/// BX3: a dwarf fed to a white dwarf by the orbit's loss stays at its lobe.
+/// Each step gives what leaves it there by the same star model the next step
+/// reads, so from first contact down to the hydrogen-burning limit it never
+/// comes away and the flow never stops (it once detached for about 47 Myr in
+/// every 58, each time the dwarf was rebuilt at a mass 1 percent lower).
+#[test]
+fn a_driven_dwarf_never_comes_away_from_its_lobe() {
+    let l = two(2.0, 0.4, 1.0, 0.0, 13_700.0, &[]);
+    let cv = l
+        .events
+        .iter()
+        .find(|e| e.kind == "cataclysmic-variable")
+        .expect("a cataclysmic variable");
+    let driven: Vec<&PairRow> = l
+        .rows
+        .iter()
+        .filter(|r| {
+            let m = r.b.as_ref().unwrap().mass_msun;
+            r.age_myr > cv.age_myr + 10.0 && m < 0.3 && m > 0.09
+        })
+        .collect();
+    assert!(driven.len() > 20, "{}", driven.len());
+    for r in &driven {
+        let b = r.b.as_ref().unwrap();
+        assert!(
+            r.transfer_msun_yr > 0.0,
+            "the flow stopped at {} Myr: {r:?}",
+            r.age_myr
+        );
+        assert!(
+            (b.lobe_fill - 1.0).abs() < 1e-3,
+            "fill {} at {} Myr",
+            b.lobe_fill,
+            r.age_myr
+        );
+    }
+}
+/// B3d: a neutron star its low-mass partner feeds after a common envelope
+/// is spun up to milliseconds while the gas buries its field: a recycled
+/// pulsar. Its spin never passes the period the gas pushes it towards, nor
+/// the orbit at its own surface.
+#[test]
+fn a_fed_neutron_star_is_recycled_to_milliseconds() {
+    let n = Node::Pair {
+        a: Box::new(Node::Star {
+            address: "u:t/sys:10/star:0".into(),
+            mass_msun: 15.0,
+        }),
+        b: Box::new(Node::Star {
+            address: "u:t/sys:10/star:1".into(),
+            mass_msun: 1.5,
+        }),
+        separation_au: 4.0,
+        eccentricity: 0.0,
+    };
+    let l = age_node(
+        &n,
+        sse_formation::hurley::Z_SUN,
+        13_700.0,
+        &[],
+        &star_set(),
+        &BinaryRules::default(),
+        &PairSettings::default(),
+        &sse_core::draw::Seed::from_text("sse4"),
+    )
+    .unwrap();
+    let fed: Vec<&Accretion> = l
+        .rows
+        .iter()
+        .filter_map(|r| r.accretion.as_ref())
+        .filter(|a| a.spin_period_s > 0.0)
+        .collect();
+    assert!(!fed.is_empty(), "{:?}", l.why);
+    let (first, last) = (fed[0], fed[fed.len() - 1]);
+    // Spun up from a slow old pulsar to a millisecond one; the field buried
+    // to the 1e8 to 1e10 G of the recycled pulsars.
+    assert!(last.spin_period_s < first.spin_period_s);
+    assert!(
+        last.spin_period_s > 5e-4 && last.spin_period_s < 0.03,
+        "{}",
+        last.spin_period_s
+    );
+    assert!(last.field_t > 1e3 && last.field_t < 1e6, "{}", last.field_t);
+    // Never faster than an orbit at its own surface (about half a
+    // millisecond for 12.4 km and 1.4 to 2 solar masses).
+    assert!(fed.iter().all(|a| a.spin_period_s > 4.5e-4));
+    let ev = l
+        .events
+        .iter()
+        .find(|e| e.kind == "x_ray_binary")
+        .expect("an X-ray binary event");
+    assert!(ev.numbers.contains_key("spin_period_s"));
+    assert!(ev.why.contains("spins it up"), "{}", ev.why);
+}
+
+/// BX-reach: a brown dwarf feeding a neutron star after the period bounce
+/// gives from its whole (degenerate) mass, so the feed runs to the end of
+/// the line instead of creeping at 1e-8 solar masses a step until the step
+/// limit stops it (it stopped at 11961 Myr before).
+#[test]
+fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
+    let n = Node::Pair {
+        a: Box::new(Node::Star {
+            address: "u:t/sys:7/star:0".into(),
+            mass_msun: 12.0,
+        }),
+        b: Box::new(Node::Star {
+            address: "u:t/sys:7/star:1".into(),
+            mass_msun: 1.2,
+        }),
+        separation_au: 3.0,
+        eccentricity: 0.0,
+    };
+    let l = age_node(
+        &n,
+        sse_formation::hurley::Z_SUN,
+        13_700.0,
+        &[],
+        &star_set(),
+        &BinaryRules::default(),
+        &PairSettings::default(),
+        &sse_core::draw::Seed::from_text("sse4"),
+    )
+    .unwrap();
+    assert!(
+        !l.why.iter().any(|w| w.contains("steps were needed")),
+        "{:?}",
+        l.why
+    );
+    let last = l.rows.last().unwrap();
+    assert_eq!(last.age_myr, 13_700.0);
+    let donor = last.b.as_ref().unwrap();
+    assert_eq!(donor.phase, "brown dwarf");
+    // Still giving, slowly, as gravitational waves shrink the orbit.
+    assert!(
+        donor.mass_msun < 0.032 && donor.mass_msun > 0.001,
+        "{}",
+        donor.mass_msun
+    );
 }

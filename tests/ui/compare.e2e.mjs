@@ -57,6 +57,22 @@ try {
     await cmp.waitFor();
     const start = Number(await cmp.getAttribute("data-compare"));
     assert.ok(start >= 5, `starts with the system's bodies: ${start}`);
+
+    // The giant lab (parity P4, row A7; TC1 added star metals and chance): eight sweep rows, every giant made by the kernel from a mix and one dial; a giant
+    // pressed says what formed; Copy air keeps its air for the Air box. The lab closed, the lineup is back.
+    await cmp.locator("[data-giant-lab-button]").click();
+    await gm.waitForFunction(() => Number(document.querySelector("[data-giant-lab]")?.getAttribute("data-giant-lab")) >= 30, null, { timeout: 30000 });
+    assert.equal(await cmp.locator("[data-lab-row]").count(), 8);
+    await cmp.locator('[data-lab-cell="lab|methane-on|60 K, 2.3% CH₄"]').click();
+    const labCard = cmp.locator("[data-lab-card]");
+    assert.match(await labCard.innerText(), /60 K at 1 bar.*Decks, deepest first: .*methane/s);
+    await labCard.locator("[data-lab-copy]").click();
+    const kept = await gm.evaluate(() => JSON.parse(localStorage.getItem("sse.air-clip") ?? "null"));
+    assert.equal(kept?.kind, "sse.air/1");
+    assert.ok(kept.mix.some((g) => g.gas === "ch4" && Math.abs(g.share - 0.023) < 1e-9), JSON.stringify(kept));
+    await shot(gm, `giant-lab-${name}`);
+    await cmp.locator("[data-giant-lab-button]").click();
+    await cmp.getByRole("table", { name: "Sizes in the lineup" }).waitFor();
     const rows = cmp.getByRole("table", { name: "Sizes in the lineup" }).locator("tbody tr");
     assert.equal(await rows.count(), start);
     assert.match(await cmp.locator('tr[data-row$="body:3"]').innerText(), /Tarn\s+III · temperate ocean world\s+Kestrel\s+6,052 km\s+0\.95 × Earth\s+fixture/);
@@ -156,6 +172,21 @@ try {
       await gm.waitForFunction(() => Number(document.querySelector("canvas[data-lineup-3d]")?.getAttribute("data-live-stars")) > 0, null, { timeout: 20000 });
       await gm.waitForTimeout(1500);
       await shot(gm, `globes-live-star-${name}`);
+      // Portraits (PQ1): every body of the system, moons too, at one disc size in a grid that needs no sideways scroll.
+      await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
+      await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
+      const grid = cmp2.locator("[data-portraits]");
+      await grid.waitFor();
+      const shown = Number(await grid.getAttribute("data-portraits"));
+      assert.ok(shown >= Number(await cmp2.getAttribute("data-compare")), `every body and the lineup: ${shown}`);
+      const radii = await grid.locator(".face").evaluateAll((cs) => cs.map((c) => Number(c.getAttribute("r"))));
+      assert.ok(radii.length === shown && radii.every((r) => r === 90), `one disc size, 180 px across: ${radii}`);
+      assert.match(await cmp2.locator('[data-hint="portraits"]').innerText(), /not a scale/);
+      assert.ok((await gm.evaluate(() => document.documentElement.scrollWidth)) <= 1440, "no sideways scroll");
+      await gm.waitForTimeout(4000);
+      await shot(gm, `portraits-true-${name}`);
+      await cmp2.getByRole("button", { name: "Portraits", exact: true }).click();
+      assert.equal(await cmp2.locator("[data-portraits]").count(), 0);
     }
     await scaleBar.getByRole("button", { name: "Real", exact: true }).click();
     await styleBar.getByRole("button", { name: "Chart", exact: true }).click();

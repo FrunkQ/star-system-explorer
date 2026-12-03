@@ -1,0 +1,16 @@
+# LN1 private band lists (scripts/audit-band-lists.py). It may only shrink.
+# kind  file  sites. Read the lens from the view controls (viewOptions) and the one list
+# (view-lenses.json), then run `python3 scripts/audit-band-lists.py --shrink`. Never add a line.
+narrow packages/renderer/src/galaxy-true.ts 2
+narrow packages/renderer/src/light-path.ts 3
+narrow packages/renderer/src/star-shells.ts 2
+narrow packages/renderer/src/star.ts 1
+narrow packages/shell/src/postcards/still.ts 1
+narrow packages/views/black-hole/src/BlackHole.svelte 2
+narrow packages/views/body/src/BodyPicture.svelte 1
+narrow packages/views/galaxy-3d/src/Galaxy3D.svelte 1
+narrow packages/views/system-3d/src/System3D.svelte 4
+words packages/renderer/src/light-path.ts 1
+letters packages/renderer/src/sky.ts 4
+letters packages/views/window/src/SkyBeyond.svelte 3
+letters packages/views/window/src/Window.svelte 1

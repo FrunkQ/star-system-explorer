@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface/src/lib.rs, the regime rules (`quantities`, `tidal_at`) read the shared k2/Q (HF4c.1) | The surface regime classifier still reads tidal heat from the pack's shared response (k2 0.3, Q 100); the thermal history, the envelope's tidal heat and everything after it read each world's own | The history reads the regimes (a mobile lid), so the regimes cannot yet read the history's heat without a second pass | Regimes read off the history's own heat, or one pass that settles both | Stand-in (HF4c.1) |
