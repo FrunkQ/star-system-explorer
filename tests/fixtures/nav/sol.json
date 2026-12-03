@@ -1,5 +1,5 @@
 {
- "about": "The Solar System for NAV tests: JPL approximate Keplerian elements at J2000 (Standish; https://ssd.jpl.nasa.gov/planets/approx_pos.html, values written from memory, to verify), masses in Earth masses and mean radii. t0 is J2000 in universe seconds since the year 0 (2000 Julian years). Magnetic dipole moments are read from tests/fixtures/magnetic/measured-fields.json (MF0) by name when the fixture loads. Air (pressure, temperature and mean molar mass at the ground, or at 1 bar on the giants, and the scale height) from the NASA planetary fact sheets (Williams, D. R., https://nssdc.gsfc.nasa.gov/planetary/factsheet/).",
+ "about": "The Solar System for NAV tests: JPL approximate Keplerian elements at J2000 (Standish; https://ssd.jpl.nasa.gov/planets/approx_pos.html, values written from memory, to verify), masses in Earth masses and mean radii. t0 is J2000 in universe seconds since the year 0 (2000 Julian years). Magnetic dipole moments are read from tests/fixtures/magnetic/measured-fields.json (MF0) by name when the fixture loads. Sidereal days (day_s, negative for a backwards turn) from the NASA planetary fact sheets. Air (pressure, temperature and mean molar mass at the ground, or at 1 bar on the giants, and the scale height) from the NASA planetary fact sheets (Williams, D. R., https://nssdc.gsfc.nasa.gov/planetary/factsheet/).",
  "name": "Sol",
  "star_mass_msun": 1.0,
  "star_luminosity_lsun": 1.0,
@@ -9,6 +9,7 @@
   {
    "address": "u:sol/sys:sun/body:mercury",
    "name": "Mercury",
+   "day_s": 5067360.0,
    "mass_earth": 0.0553,
    "radius_m": 2439700.0,
    "a_au": 0.38709927,
@@ -29,6 +30,7 @@
   {
    "address": "u:sol/sys:sun/body:venus",
    "name": "Venus",
+   "day_s": -20997000.0,
    "mass_earth": 0.815,
    "radius_m": 6051800.0,
    "a_au": 0.72333566,
@@ -50,6 +52,7 @@
   {
    "address": "u:sol/sys:sun/body:earth",
    "name": "Earth",
+   "day_s": 86164.2,
    "mass_earth": 1.0,
    "radius_m": 6371000.0,
    "a_au": 1.00000261,
@@ -71,6 +74,7 @@
   {
    "address": "u:sol/sys:sun/body:mars",
    "name": "Mars",
+   "day_s": 88642.4,
    "mass_earth": 0.107,
    "radius_m": 3389500.0,
    "a_au": 1.52371034,
@@ -92,6 +96,7 @@
   {
    "address": "u:sol/sys:sun/body:jupiter",
    "name": "Jupiter",
+   "day_s": 35730.0,
    "mass_earth": 317.8,
    "radius_m": 69911000.0,
    "a_au": 5.202887,
@@ -113,6 +118,7 @@
   {
    "address": "u:sol/sys:sun/body:saturn",
    "name": "Saturn",
+   "day_s": 38361.6,
    "mass_earth": 95.2,
    "radius_m": 58232000.0,
    "a_au": 9.53667594,
@@ -134,6 +140,7 @@
   {
    "address": "u:sol/sys:sun/body:uranus",
    "name": "Uranus",
+   "day_s": -62064.0,
    "mass_earth": 14.5,
    "radius_m": 25362000.0,
    "a_au": 19.18916464,
@@ -155,6 +162,7 @@
   {
    "address": "u:sol/sys:sun/body:neptune",
    "name": "Neptune",
+   "day_s": 57996.0,
    "mass_earth": 17.1,
    "radius_m": 24622000.0,
    "a_au": 30.06992276,

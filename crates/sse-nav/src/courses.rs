@@ -1,9 +1,10 @@
 //! Candidate courses: the textbook Hohmann transfer, Lambert arcs found on a
 //! grid of departure and flight times, and torch flights for sustained drives.
 
-use crate::hazards::{assess, Sample};
+use crate::hazards::{assess, belt_reach_radii, Sample};
 use crate::kepler::{self, add, norm, scale, sub, V3};
 use crate::{Burn, Course, Endpoint, NavBody, NavSettings, NavSystem, Refused, RouteRequest};
+use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use sse_core::quantity::consts::{AU, DAY};
 
@@ -141,6 +142,7 @@ impl Ctx<'_> {
             track: samples.iter().map(|x| x.r).collect(),
             // Set by each kind: a torch flight brakes on its drive and arrives at rest.
             arrive_v_inf_m_s: 0.0,
+            via: None,
         }
     }
 
@@ -579,7 +581,363 @@ pub(crate) fn candidates(
     if let Some(c) = spiral(&c, t0, window, max_share) {
         out.push(c);
     }
+    if req.flybys {
+        let (f, r) = flybys(&c, t0, window, fb, tb);
+        out.extend(f);
+        refused.extend(r);
+    }
     Ok((out, refused))
+}
+
+/// The slingshot search's settings (`provides.other.nav.flyby` in base-nav).
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct FlybySettings {
+    /// Departure dates searched over the window (0: no slingshots).
+    #[serde(default)]
+    pub departures: u32,
+    /// Flight times searched on each leg.
+    #[serde(default)]
+    pub tofs: u32,
+    /// Each leg's flight time as a share of its Hohmann time, least and most.
+    #[serde(default)]
+    pub tof_fractions: [f64; 2],
+    /// Refinement rounds around the best point.
+    #[serde(default)]
+    pub refine: u32,
+    /// The closest pass allowed, in the world's radii (0: the parking rule).
+    #[serde(default)]
+    pub min_radii: f64,
+}
+
+/// A slingshot's pass of a third world.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Via {
+    pub body: String,
+    pub name: String,
+    /// Seconds after departure of the closest approach.
+    pub at_s: f64,
+    /// Closest approach from the world's centre, m.
+    pub closest_m: f64,
+    /// Speed over escape coming in and going out, m/s.
+    pub v_in_m_s: f64,
+    pub v_out_m_s: f64,
+    /// How far the pass turns the course, degrees.
+    pub turn_deg: f64,
+    /// The push at closest approach, m/s (0: a free pass).
+    pub dv_m_s: f64,
+}
+
+fn asin(x: f64) -> f64 {
+    let x = x.clamp(-1.0, 1.0);
+    m::atan2(x, m::sqrt((1.0 - x * x).max(0.0)))
+}
+
+/// A pass at `mu` turning a course by `turn` (radians) from excess speed
+/// `vi` to `vo`: the closest approach and the push there (a powered flyby:
+/// both hyperbolas share the periapsis, and the burn there makes up the
+/// difference in speed). None where even the lowest pass, `r_min`, cannot
+/// turn it that far.
+pub fn powered_pass(
+    mu: f64,
+    vi: f64,
+    vo: f64,
+    turn: f64,
+    r_min: f64,
+    r_max: f64,
+) -> Option<(f64, f64)> {
+    let bend =
+        |rp: f64| asin(1.0 / (1.0 + rp * vi * vi / mu)) + asin(1.0 / (1.0 + rp * vo * vo / mu));
+    if vi <= 0.0 || vo <= 0.0 || bend(r_min) < turn {
+        return None;
+    }
+    let rp = if bend(r_max) >= turn {
+        r_max
+    } else {
+        let (mut lo, mut hi) = (r_min, r_max);
+        for _ in 0..80 {
+            let mid = 0.5 * (lo + hi);
+            if bend(mid) >= turn {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        lo
+    };
+    let dv = (m::sqrt(vo * vo + 2.0 * mu / rp) - m::sqrt(vi * vi + 2.0 * mu / rp)).abs();
+    Some((rp, dv))
+}
+
+/// Slingshots (TV16, ship flight design 8A): one pass of a third world on
+/// the way, two Lambert arcs joined at it, the pass a patched-conic flyby
+/// with a push at closest approach where the turn or the speeds need one.
+/// The search is over which world, the departure and each leg's time; the
+/// cheapest pass of each world that helps is offered.
+fn flybys(
+    c: &Ctx,
+    t0: f64,
+    window: f64,
+    fb: Option<&NavBody>,
+    tb: Option<&NavBody>,
+) -> (Vec<Course>, Vec<Refused>) {
+    let (s, sys, req) = (c.s, c.sys, c.req);
+    let f = &s.flyby;
+    let mut out = vec![];
+    let mut refused = vec![];
+    if f.departures == 0 || f.tofs < 2 {
+        return (out, refused);
+    }
+    let mu = sys.mu();
+    let (r1, _, _) = end_state(sys, &req.from, t0, t0);
+    let (r2, _, _) = end_state(sys, c.to, t0, t0);
+    let skip = |b: &NavBody| {
+        fb.is_some_and(|x| x.address == b.address) || tb.is_some_and(|x| x.address == b.address)
+    };
+    struct Pt {
+        td: f64,
+        t1: f64,
+        t2: f64,
+        dep: f64,
+        pass: f64,
+        arr: f64,
+        v_inf: f64,
+        rp: f64,
+        vi: f64,
+        vo: f64,
+        turn: f64,
+        r: V3,
+        v1: V3,
+        rv: V3,
+        vout: V3,
+    }
+    for b in sys.bodies.iter().filter(|b| !skip(b)) {
+        let mu_b = b.mu();
+        if mu_b <= 0.0 || b.radius_m <= 0.0 {
+            continue;
+        }
+        let r_min = b.radius_m
+            * if f.min_radii > 0.0 {
+                f.min_radii
+            } else {
+                s.parking_radii.max(1.0)
+            };
+        let soi = b.a_au
+            * AU
+            * m::pow(
+                b.mass_earth * crate::M_EARTH_KG / (sys.star_mass_msun * crate::M_SUN_KG),
+                0.4,
+            );
+        let a_v = b.a_au * AU;
+        let th1 = hohmann_time(mu, norm(r1), a_v);
+        let th2 = hohmann_time(mu, a_v, norm(r2));
+        let eval = |td: f64, t1: f64, t2: f64| -> Option<Pt> {
+            if t1 <= 0.0 || t2 <= 0.0 {
+                return None;
+            }
+            let (ra, va, _) = end_state(sys, &req.from, t0, td);
+            let (rv, vv) = sys.at(b, td + t1);
+            let (rb, vb, _) = end_state(sys, c.to, t0, td + t1 + t2);
+            let (v1, vin_h) = kepler::lambert(ra, rv, t1, mu)?;
+            let (vout_h, v2) = kepler::lambert(rv, rb, t2, mu)?;
+            let vin = sub(vin_h, vv);
+            let vout = sub(vout_h, vv);
+            let (vi, vo) = (norm(vin), norm(vout));
+            let cr = kepler::cross(vin, vout);
+            let turn = m::atan2(
+                norm(cr),
+                vin[0] * vout[0] + vin[1] * vout[1] + vin[2] * vout[2],
+            );
+            let (rp, pass) = powered_pass(mu_b, vi, vo, turn, r_min, soi.max(r_min))?;
+            Some(Pt {
+                td,
+                t1,
+                t2,
+                dep: end_burn(s, fb, norm(sub(v1, va))),
+                pass,
+                arr: end_burn(s, tb, norm(sub(v2, vb))),
+                v_inf: norm(sub(v2, vb)),
+                rp,
+                vi,
+                vo,
+                turn,
+                r: ra,
+                v1,
+                rv,
+                vout: vout_h,
+            })
+        };
+        let cost = |p: &Pt| p.dep + p.pass + p.arr;
+        let nd = f.departures.max(1);
+        let nt = f.tofs.max(2);
+        let [lo, hi] = f.tof_fractions;
+        let step_td = if nd > 1 {
+            window / (nd - 1) as f64
+        } else {
+            0.0
+        };
+        let s1 = th1 * (hi - lo) / (nt - 1) as f64;
+        let s2 = th2 * (hi - lo) / (nt - 1) as f64;
+        let mut best: Option<Pt> = None;
+        for i in 0..nd {
+            for j in 0..nt {
+                for k in 0..nt {
+                    let p = eval(
+                        t0 + step_td * i as f64,
+                        th1 * lo + s1 * j as f64,
+                        th2 * lo + s2 * k as f64,
+                    );
+                    if let Some(p) = p {
+                        if best.as_ref().is_none_or(|b| cost(&p) < cost(b)) {
+                            best = Some(p);
+                        }
+                    }
+                }
+            }
+        }
+        let Some(mut p) = best else {
+            refused.push(Refused {
+                kind: format!("flyby-{}", b.name.to_lowercase()),
+                why: format!("no pass of {} joins the two in the window", b.name),
+            });
+            continue;
+        };
+        // Refine: a 3 × 3 × 3 search around the best point, halving the steps.
+        let (mut h0, mut h1, mut h2) = (0.5 * step_td, 0.5 * s1, 0.5 * s2);
+        for _ in 0..f.refine {
+            let (ctd, c1, c2) = (p.td, p.t1, p.t2);
+            for a in -1i32..=1 {
+                for bb in -1i32..=1 {
+                    for cc in -1i32..=1 {
+                        let x = (ctd + h0 * a as f64).clamp(t0, t0 + window);
+                        if let Some(q) = eval(x, c1 + h1 * bb as f64, c2 + h2 * cc as f64) {
+                            if cost(&q) < cost(&p) {
+                                p = q;
+                            }
+                        }
+                    }
+                }
+            }
+            h0 *= 0.5;
+            h1 *= 0.5;
+            h2 *= 0.5;
+        }
+        let dv = cost(&p);
+        let tof = p.t1 + p.t2;
+        let a = req.ship.accel_m_s2().max(1e-9);
+        let mut burns = vec![Burn {
+            at_s: 0.0,
+            dv_m_s: p.dep,
+            duration_s: p.dep / a,
+            what: "departure burn".into(),
+        }];
+        if p.pass > 1.0 {
+            burns.push(Burn {
+                at_s: p.t1,
+                dv_m_s: p.pass,
+                duration_s: p.pass / a,
+                what: format!("push at closest approach to {}", b.name),
+            });
+        }
+        burns.push(Burn {
+            at_s: tof,
+            dv_m_s: p.arr,
+            duration_s: p.arr / a,
+            what: "arrival burn".into(),
+        });
+        // Samples along both arcs, the second timed on from the pass.
+        let n = (s.samples / 2).max(2);
+        let mut samples: Vec<Sample> = (0..n)
+            .map(|k| {
+                let tau = p.t1 * k as f64 / (n - 1) as f64;
+                let (rr, vv) = kepler::propagate(p.r, p.v1, mu, tau);
+                Sample {
+                    t: p.td + tau,
+                    tau,
+                    r: rr,
+                    v: vv,
+                }
+            })
+            .collect();
+        samples.extend((1..n).map(|k| {
+            let tau = p.t2 * k as f64 / (n - 1) as f64;
+            let (rr, vv) = kepler::propagate(p.rv, p.vout, mu, tau);
+            Sample {
+                t: p.td + p.t1 + tau,
+                tau: p.t1 + tau,
+                r: rr,
+                v: vv,
+            }
+        }));
+        let alt = p.rp - b.radius_m;
+        let why = vec![
+            format!(
+                "slingshot past {}: {:.0} days out, {:.0} days on; the pass turns the course {:.0}° at {:.0} km up",
+                b.name,
+                p.t1 / DAY,
+                p.t2 / DAY,
+                p.turn.to_degrees(),
+                alt / 1000.0
+            ),
+            if p.pass > 1.0 {
+                format!(
+                    "{:.2} km/s to leave, a {:.2} km/s push at the pass, {:.2} km/s to arrive",
+                    p.dep / 1000.0,
+                    p.pass / 1000.0,
+                    p.arr / 1000.0
+                )
+            } else {
+                format!(
+                    "{:.2} km/s to leave and {:.2} km/s to arrive; the pass is free",
+                    p.dep / 1000.0,
+                    p.arr / 1000.0
+                )
+            },
+        ];
+        let id = format!("flyby-{}", b.name.to_lowercase());
+        let mut course = c.course(
+            &id,
+            "flyby",
+            &format!("Slingshot past {}", b.name),
+            p.td,
+            p.td + tof,
+            dv,
+            req.ship.accel_g,
+            burns,
+            samples,
+            why,
+            false,
+        );
+        course.hazards.push(crate::Hazard {
+            kind: "flyby".into(),
+            text: format!(
+                "passes {} {:.0} km up at {:.1} km/s",
+                b.name,
+                alt / 1000.0,
+                m::sqrt(p.vi * p.vi + 2.0 * mu_b / p.rp) / 1000.0
+            ),
+            at_s: Some(p.t1),
+        });
+        if belt_reach_radii(b, &s.radiation).is_some_and(|k| p.rp < k * b.radius_m) {
+            course.hazards.push(crate::Hazard {
+                kind: "belts".into(),
+                text: format!("the pass crosses {}'s radiation belts", b.name),
+                at_s: Some(p.t1),
+            });
+        }
+        course.arrive_v_inf_m_s = p.v_inf;
+        course.via = Some(Via {
+            body: b.address.clone(),
+            name: b.name.clone(),
+            at_s: p.t1,
+            closest_m: p.rp,
+            v_in_m_s: p.vi,
+            v_out_m_s: p.vo,
+            turn_deg: p.turn.to_degrees(),
+            dv_m_s: p.pass,
+        });
+        out.push(course);
+    }
+    (out, refused)
 }
 
 /// Speed of a circular parking orbit about a body, m/s (zero with no body).
