@@ -11,6 +11,12 @@ of unowned items, and then the code itself: the kernel's op list (`crates/sse-ke
 Not done: no test suite was run, nothing was looked at in a browser, and the Explorers repo was not read. Where a
 line below says "checked", it was checked in the code; where it says "status says", it rests on a status file.
 
+**Answered 29 Nov 12:49 UTC: Alex said yes to all nine questions** ("Agree to all your recs. But let's fold in other
+missing stuff before continuing. We will stumble across additional things we will need to close out our physics
+loops and our render loops... we'll adopt those as we come to them", cmsg_01GfHXPYo5jriztTyorb19BHNAXNcvVZuepsWqTVzS3G4T).
+The nine rulings are rows `2026-11-29-audit-1` to `-9` in `handover/decisions/0020-rulings-during-the-build/`.
+Section 7 is now the living "settle before content" list: add to it as new gaps turn up.
+
 ## 1. The short answer
 
 - The **foundations are real and broad**: the kernel (packs, flows, chronicle, branches), formation, surfaces,
@@ -211,17 +217,19 @@ The old account's memory (`handover/memory/`, frozen 25 Nov) and some design not
 file carries as a row with an owner. These are the easiest things to forget. Each was checked against
 `handover/status/` and the code.
 
-| What Alex decided | Where it is written | State today |
-|---|---|---|
-| Every known star type, hypotheticals marked, appearing by themselves when conditions allow (19 Nov). Plan: star census packages B1 to B6 | `handover/memory/star-types-and-one-body.md`, `handover/design/SSE4-star-census.md` section 3 | Only B1 is a status row (proven core, "in progress"). **B2** (horizontal branch, AGB, carbon stars, Wolf-Rayet, LBV, **variables by instability strip**), **B3** (white dwarf types, neutron star physics, pulsars, magnetars, hole spin, **supernova and nova events**), B4 (blue stragglers, X-ray binaries, R CrB), B5 (protostars, Pop III, dark stars) and B6 (black dwarfs, iron stars) have no rows and no owner. XO19 and BX4 are partly the same work under other names. |
-| Coloured white dwarfs as Orac's real test (22 Nov) | see section 5 | ND1 inside B3 unowned. |
-| Megastructures: "constructs are just constructs"; a megastructure is a construct with physics blocks attached (thrust blocks for a stellar engine), no special case; a short design note by the Traveller thread with the kernel thread, late in stage 5 (23 Nov) | `handover/memory/sse4-megastructures.md` | No note written, no row. The current memory lists it only as "unowned". |
-| The Local Arm from measured positions (Reid et al. 2019), yes 25 Nov | old memory index | Referred to in four status files ("until a Local Arm lands", CC3 "before the Local Arm fix"), but no row, no package code and no owner. One code mention only. |
-| Life's evolution track E, accepted 21 Nov ("Evo - go for it"): soil "SO important" as first-class state with weatherers and decomposers (E4), guild traits, extinction and branching (E5), biomes forming naturally (E6), further chemistries (E7) | `handover/design/SSE4-evolution-design.md`, `handover/memory/sse4-evolution-design.md` | No status file. E0 and E3 are done (kernel status). E4 to E8 have no rows; the life from energy track (LE) covers some of the same ground and puts more in 4.1, but nobody has said which E packages it replaces. |
-| Repo tidy-ups, yes 23 Nov: split `sse-kernel/src/lib.rs` and `shell/src/App.svelte` once the run-through lands; remove `sse-atoms/src/test/` once golden checks are trusted | `handover/memory/sse4-repo-tidy.md` | Not done, no owner. `lib.rs` has grown from 5,900 to 8,917 lines and `App.svelte` from 2,700 to 2,854; the 16 old test copies are still there. The App split matters for the interface refresh (section 6). |
-| Older questions to come back "when work reaches them": class thresholds, a hycean class, colour per class, the Night chart accent (25 Nov) | old memory index, "Waiting on Alex" | Not in any current question list. |
-| Mappadux carry-over (24 Nov: the routing comes back into Mappadux one day) | playbook design section 16, `handover/memory/mappadux-carry-over.md` | Written down in a design; nothing to build now. Recorded here so it is not lost. |
-| A 4X game pack ("On the Expansion of Space"), assessed 19 Nov as needing a generic game layer (turns, sealed orders, ledgers, about ten packages) after the Traveller pack | `handover/memory/4x-pack-assessment.md` | Only J8 (turns and held orders) exists as a row; the rest is not planned. A 4.2 question. |
+Since 29 Nov (question 9) every row has an owner or a release in the last column.
+
+| What Alex decided | Where it is written | State today | Owner or release (29 Nov) |
+|---|---|---|---|
+| Every known star type, hypotheticals marked, appearing by themselves when conditions allow (19 Nov). Plan: star census packages B1 to B6 | `handover/memory/star-types-and-one-body.md`, `handover/design/SSE4-star-census.md` section 3 | Only B1 is a status row (proven core, "in progress"). **B2** (horizontal branch, AGB, carbon stars, Wolf-Rayet, LBV, **variables by instability strip**), **B3** (white dwarf types, neutron star physics, pulsars, magnetars, hole spin, **supernova and nova events**), B4 (blue stragglers, X-ray binaries, R CrB), B5 (protostars, Pop III, dark stars) and B6 (black dwarfs, iron stars) have no rows and no owner. XO19 and BX4 are partly the same work under other names. | `status/star-census.md` (opened 29 Nov): B2 variables with "Build pulsating variable stars" (XO19); B4 with "Draw binary mass transfer and flares" (BX2 part 2, BX4); B3 first, owner to be opened; B5 and B6 after. |
+| Coloured white dwarfs as Orac's real test (22 Nov) | see section 5 | ND1 inside B3 unowned. | ND1 stays with "Build SSE4 proven core" (`status/proven-core.md`), waiting on B3 in `status/star-census.md`. |
+| Megastructures: "constructs are just constructs"; a megastructure is a construct with physics blocks attached (thrust blocks for a stellar engine), no special case; a short design note by the Traveller thread with the kernel thread, late in stage 5 (23 Nov) | `handover/memory/sse4-megastructures.md` | No note written, no row. The current memory lists it only as "unowned". | Thread "Design megastructures as objects" (opened 29 Nov, question 7): the design note now, building later. |
+| The Local Arm from measured positions (Reid et al. 2019), yes 25 Nov | old memory index | Referred to in four status files ("until a Local Arm lands", CC3 "before the Local Arm fix"), but no row, no package code and no owner. One code mention only. | Thread "Fix Local Arm dust physics" (the thread that found CC3's offsets), with CC3 in `status/conserved-chain.md`; release 4.0, since the glow test and bright-star counts wait on it. |
+| Life's evolution track E, accepted 21 Nov ("Evo - go for it"): soil "SO important" as first-class state with weatherers and decomposers (E4), guild traits, extinction and branching (E5), biomes forming naturally (E6), further chemistries (E7) | `handover/design/SSE4-evolution-design.md`, `handover/memory/sse4-evolution-design.md` | No status file. E0 and E3 are done (kernel status). E4 to E8 have no rows; the life from energy track (LE) covers some of the same ground and puts more in 4.1, but nobody has said which E packages it replaces. | Release 4.1 (dynamic life). The life energy thread ("Build life's energy baseline") says which E packages LE replaces before 4.1 work starts. |
+| Repo tidy-ups, yes 23 Nov: split `sse-kernel/src/lib.rs` and `shell/src/App.svelte` once the run-through lands; remove `sse-atoms/src/test/` once golden checks are trusted | `handover/memory/sse4-repo-tidy.md` | Not done, no owner. `lib.rs` has grown from 5,900 to 8,917 lines and `App.svelte` from 2,700 to 2,854; the 16 old test copies are still there. The App split matters for the interface refresh (section 6). | Release 4.0 beta, as the first step of the interface refresh (section 7 item 10); the `sse-atoms` test copies go when the golden checks are trusted. No thread yet. |
+| Older questions to come back "when work reaches them": class thresholds, a hycean class, colour per class, the Night chart accent (25 Nov) | old memory index, "Waiting on Alex" | Not in any current question list. | The coordinator puts each back on Alex's list when its work starts: class thresholds and hycean with the star and planet class threads, the Night accent with the chart room. |
+| Mappadux carry-over (24 Nov: the routing comes back into Mappadux one day) | playbook design section 16, `handover/memory/mappadux-carry-over.md` | Written down in a design; nothing to build now. Recorded here so it is not lost. | After 4.2; nothing to build in SSE4. |
+| A 4X game pack ("On the Expansion of Space"), assessed 19 Nov as needing a generic game layer (turns, sealed orders, ledgers, about ten packages) after the Traveller pack | `handover/memory/4x-pack-assessment.md` | Only J8 (turns and held orders) exists as a row; the rest is not planned. A 4.2 question. | Release 4.2 (RPG): the generic game layer after the Traveller pack; J8 stays with the kernel thread. |
 
 ## 5. Orac, Minerva and Tars (the built-in agents)
 
@@ -312,10 +320,18 @@ ruler, clock, dialogs) as placeable pieces with their own contracts, so a GM lay
 (b) split the big views into named parts that a layout can place; (c) give the six non-module packages a
 ViewModule; (d) add GM screens, layouts and pieces as Orac targets with the same validator rule.
 
-## 7. What to settle before more content (in order), with my recommendation
+## 7. What to settle before more content (in order): the living list
 
 Content here means packs, historic craft, showcase pieces and trailer shots. The order puts first what the most
-content leans on.
+content leans on. Alex said yes to holding new content until items 1 to 6 are done (question 1), with the "safe to
+carry on" list below still open. **This list is living** (Alex, 29 Nov: "we will stumble across additional
+things... we'll adopt those as we come to them"): any thread that finds a missing system adds a line here in its
+own PR, with an owner, and the coordinator keeps the order.
+
+Owners as of 29 Nov: item 3 "Make time work between dates" (TP3, TP6, TP5, TP8); item 4 "Fix low heat flow in
+worlds"; item 5 "Build life's energy baseline and Earth's oxygen history"; item 6 store packs SP and ER3 (no
+builder thread yet); item 7 ship flight (no builder thread yet); item 8 XO19 "Build pulsating variable stars",
+BX2 part 2 and BX4 "Draw binary mass transfer and flares", B3 none yet (`status/star-census.md`); item 9 none yet.
 
 1. **Correct the status notes** (section 3). Half a day across the owner threads, no code. Until this is done,
    every new thread starts from wrong facts.
@@ -382,6 +398,10 @@ content leans on.
    the device clock in 1968 (Earthrise; PQ11 needs it); Vesta has no pin on the Solar System chart; on Windows
    `scripts/serve.mjs` answers "/" with 404 (a backslash path). The re-runnable shooter is
    `scripts/trailer/match-shots.mjs`; its round 2 sheets are in project files `sse4/handover-screens/MATCH2-screens/sheets2/`.
+14. **Controls that do not work** (added 29 Nov). Alex: "time sliders do not work. Eg age the earth... just shows
+    planets spinning with no physical changes." The thread "Find controls that don't work" is walking every control
+    and writes its table to `handover/status/`; its worst rows are folded in here when it reports, each under the
+    item that owns its cause (the time sliders under item 3).
 
 Also from the controls walk, with no owner yet: row 13, everything on the Solar System waits a minute or more
 behind its 42 surface reads, because the one kernel worker answers in order (a press should jump the queue, or
@@ -400,6 +420,14 @@ kernel numbers (giants, surfaces, weather, stars' faces), the Traveller pack's d
 crews, citations from 1 Dec, and design notes.
 
 ## 8. Questions for Alex
+
+All nine answered yes, 29 Nov 12:49 UTC (see the note at the top). Question 2 is done in CI: the `ui-more` job runs
+the 38 in three groups in Chromium. Run here on main 2e0e55ed, 34 passed and four were red, now expected failures
+with owners: `editing` (a locked handle never appears; "Build planet and star editing"), `view-controls` (Galaxies
+nearby is 3D now but the test still expects it flat; "Build galaxy charts and histories"), `galaxy` (the home
+galaxy from the web is not always a barred spiral, so the lede check fails; same owner) and `surface` (no stars
+over the Land screen at night; "Build photoreal renderer", SL-night); question 4's check is `scripts/status-vs-merges.py`, run by `scripts/check.sh` as a warning;
+question 8's file is `status/star-census.md`; question 9's owners are the last column of section 4A.
 
 1. Hold new content (packs, historic craft, showcase pieces, trailer shots) until items 1 to 6 of section 7 are
    done? Recommend yes, with the "safe to carry on" list above still open.
