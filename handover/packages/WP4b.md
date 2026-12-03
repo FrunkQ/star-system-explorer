@@ -1,0 +1,27 @@
+# WP4 part 2: the side Globe is the main view's picture
+
+Design: `sse4/designs/SSE4-world-pictures-design.md` ("one picture, drawn once"), package WP4. Thread "Show sharp
+craters on every large world".
+
+Alex, 2 Dec, with Callisto in True: the card globe and the main view "should be identical... we are duplicating some
+work". Cause: two drawing paths. The system view's True drew composed faces (finer ground laid on by PQ0, clouds, air,
+spin's flattening) through `gpu.ts` under the real Sun; the card built its own mesh from the level-0 tiles with
+`runtime.ts`/`gpu-globe.ts`, its own lamp and its own sky painted on a 2D canvas behind.
+
+What changes:
+- **One store** (`views/body/src/true-store.ts`). The faces, plumes, notes and air the system chart kept in its own
+  module maps now live in one module both views import. `readTrueWorld` reads a world's look once (face, plumes, shape,
+  seas' glint, finer ground already read laid on); concurrent asks share the read and a world already kept is never read
+  again. Each map tells its watchers when an entry changes (`onTrue`), so a finer ground laid on in the main view shows
+  on the card too. The chart's first-face loop calls it, with hooks for its season and stirred-still bookkeeping.
+- **One renderer** (`views/body/src/TrueGlobe.svelte`). The card's globe is one item through `trueLook` and `gpu.ts`,
+  in the system's own frame: the world's axes from the scene, lit from where its star really is, its rings framed
+  whole, a locked moon stretched toward its host, its own lump when small, and True's sky behind it (stars, band and
+  galaxies from the one sky store, drawn by the GPU, so they no longer show through the night side). At rest eight
+  jittered frames sharpen it, as True's finish does.
+- **The card** (`BodyPicture.svelte`). A world the main view has read shows its True globe at once; otherwise the card
+  reads its look into the store once its ground is in hand, the ground-only globe standing in meanwhile. A device with
+  no GPU for True keeps the old globe. The map tab is unchanged.
+
+Not in this part: the map, Sizes and postcard front from the same store; the background builder (WP7) warming the True
+store as well as the card's ground.
