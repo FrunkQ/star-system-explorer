@@ -231,6 +231,8 @@ jobs:
       - run: node tests/ui/guide.e2e.mjs --screens ui-screens/guide
       # Every shipped walk played to its end on the build (GW2), so no walk promises what the app does not do.
       - run: node tests/ui/walks.e2e.mjs --screens ui-screens/walks
+      # Editing on a phone (3 Dec 2026): the chart ends above the stuck ruler, Undo and Redo in More, Undo shows at once.
+      - run: node tests/ui/phone-edit.e2e.mjs --screens ui-screens/phone-edit
       - uses: actions/upload-artifact@v4
         with: { name: ui-screens, path: ui-screens }
 

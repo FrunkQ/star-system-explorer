@@ -9,7 +9,7 @@
   Values are the kernel's facts for the body (resolved_system), never the card's display strings.
 -->
 <script lang="ts">
-  import { aboutFor, sheetRows, chosenReading, commitEdit, commitFields, deskChanges, deskKeeps, deskTries, fieldValue, handleFigure, handlesFor, handleSubject, handleValue, referenceDots, resolveWith, resultsOf, say, makeupOf, PART_WORDS, type MakeupPart, scaleClass, stripDomain, sweepAsk, sweepMarks, atlasPacks, yearsToSeconds, classNamesIn, whatFollowed, type Followed, type PartMark, type Handle, type Json, type SceneSubject, type SolSheet, type StripDot, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { aboutFor, sheetRows, chosenReading, commitEdit, commitFields, FIELDS, PRESENCE, deskChanges, deskKeeps, deskTries, fieldValue, handleFigure, handlesFor, handleSubject, handleValue, referenceDots, resolveWith, resultsOf, say, makeupOf, PART_WORDS, type MakeupPart, scaleClass, stripDomain, sweepAsk, sweepMarks, atlasPacks, yearsToSeconds, classNamesIn, whatFollowed, type Followed, type PartMark, type Handle, type Json, type SceneSubject, type SolSheet, type StripDot, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { untrack } from "svelte";
   import Strip from "./Strip.svelte";
   import Box from "./Box.svelte";
@@ -44,18 +44,22 @@
   let reading = $state(false);
   // On a what-if, the branch's own line (kernel BC1): the exact figures and results there, nothing committed (ED1 part 3).
   const branchId = $derived(ws.branch?.id);
+  // The workspace revision the facts were read at: a read sent before a later change (an Undo pressed while the last
+  // change's read was still out) never lands over a newer one.
+  let readAt = $state(-1);
   $effect(() => {
     const sys = scene.system;
-    void ws.revision;
+    const rev = ws.revision;
     const b = branchId;
     void (b ? ws.branch?.edits.length : 0);
     if (!sys || scene.fixture) return;
     let live = true;
     reading = true;
     void ctx.session.resolvedSystem(sys, undefined, b).then((r) => {
-      if (!live) return;
+      if (!live || rev < untrack(() => readAt)) return;
       reading = false;
       if (!r.ok) return;
+      readAt = rev;
       facts = r.result.facts as Record<string, Record<string, Json>>;
       surfaces = (r.result as { surfaces?: unknown }).surfaces ?? null;
     });
@@ -63,14 +67,24 @@
   });
   // On a what-if, its own values over the line read (until the branch's own resolve has come back, and for a kernel
   // without BC1).
+  // On the main line, while the read after a change is still out (seconds in True, behind the surface reads), the
+  // values this workspace last wrote stand over the older read: an Undo shows the value it put back at once, not the
+  // undone one until the read lands (3 Dec 2026, the Build a world walk: Mars stayed at 0.256 AU after Undo).
   const seen = $derived.by(() => {
     const b = ws.branch;
-    if (!b) return facts;
+    if (!b && readAt >= ws.revision) return facts;
     const out: Record<string, Record<string, Json>> = { ...facts };
-    for (const [k, v] of Object.entries(b.applied)) {
+    const put = (k: string, v: Json) => {
       const i = k.lastIndexOf("#");
+      if (i < 0) return;
       const [a, f] = [k.slice(0, i), k.slice(i + 1)];
-      out[a] = { ...(out[a] ?? {}), [f]: v.value as Json };
+      out[a] = { ...(out[a] ?? {}), [f]: v };
+    };
+    for (const [k, v] of Object.entries(b ? b.applied : ws.applied)) {
+      if (k.endsWith(`#${PRESENCE}`)) continue;
+      if (k.endsWith(`#${FIELDS}`)) {
+        if (v.value && typeof v.value === "object" && !Array.isArray(v.value)) for (const [kk, vv] of Object.entries(v.value)) put(kk, vv as Json);
+      } else put(k, v.value as Json);
     }
     return out;
   });
@@ -213,8 +227,10 @@
     const before = resultsOf(surfaces, subject.address);
     const r = await commitFields(ctx.session, ws, { address: subject.address, edits, display, before_display, ...(source ? { evidence: "catalogued" as const, source } : {}) });
     if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
+    const rev = ws.revision;
     const again = await ctx.session.resolvedSystem(system, undefined, ws.branch?.id);
-    if (again.ok) {
+    if (again.ok && rev >= readAt) {
+      readAt = rev;
       facts = again.result.facts as Record<string, Record<string, Json>>;
       surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
     }
@@ -242,8 +258,10 @@
       before: { value: old === null ? null : fieldValue(h, old), display: old === null ? "not set" : sayIt(old) },
     });
     if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
+    const rev = ws.revision;
     const again = await ctx.session.resolvedSystem(system, undefined, ws.branch?.id);
-    if (again.ok) {
+    if (again.ok && rev >= readAt) {
+      readAt = rev;
       facts = again.result.facts as Record<string, Record<string, Json>>;
       surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
     }
