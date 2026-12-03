@@ -4,17 +4,14 @@ use crate::epoch::{SystemSpec, TimeSettings};
 use sse_pack::PackManifest;
 
 pub fn base_time_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-time/pack.json"))
-        .expect("base time pack")
+    PackManifest::from_json(sse_builtin::text("packs/base-time/pack.json")).expect("base time pack")
 }
 pub fn settings() -> TimeSettings {
     TimeSettings::from_packs(&[base_time_pack()]).expect("time settings")
 }
 pub fn solar_system() -> SystemSpec {
-    serde_json::from_str(include_str!(
-        "../../../tests/fixtures/time/solar-system.json"
-    ))
-    .expect("solar fixture")
+    serde_json::from_str(sse_builtin::text("tests/fixtures/time/solar-system.json"))
+        .expect("solar fixture")
 }
 
 use crate::branch::{self, LookAhead, Request};

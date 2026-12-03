@@ -61,7 +61,8 @@ pub fn holds_spin(id: &str) -> bool {
 pub fn spin_elements() -> &'static SpinTable {
     static CELL: OnceLock<SpinTable> = OnceLock::new();
     CELL.get_or_init(|| {
-        SpinTable::from_json(crate::scenario::SPIN_ELEMENTS).expect("built-in spin elements table")
+        SpinTable::from_json(crate::scenario::spin_elements())
+            .expect("built-in spin elements table")
     })
 }
 
@@ -71,7 +72,7 @@ pub fn models() -> &'static BTreeMap<String, Series> {
     CELL.get_or_init(|| {
         crate::scenario::MOTION_TABLES
             .iter()
-            .map(|t| Series::from_json(t).expect("built-in motion table"))
+            .map(|p| Series::from_json(sse_builtin::text(p)).expect("built-in motion table"))
             .map(|s| (s.id.clone(), s))
             .collect()
     })
@@ -86,7 +87,7 @@ pub fn model(id: &str) -> Option<&'static Series> {
 pub fn earth() -> &'static EarthOrientation {
     static CELL: OnceLock<EarthOrientation> = OnceLock::new();
     CELL.get_or_init(|| {
-        EarthOrientation::from_json(crate::scenario::EARTH_ORIENTATION)
+        EarthOrientation::from_json(crate::scenario::earth_orientation())
             .expect("built-in earth orientation table")
     })
 }

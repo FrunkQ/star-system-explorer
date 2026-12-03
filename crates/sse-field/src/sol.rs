@@ -10,8 +10,12 @@
 use super::*;
 use sse_core::quantity::consts::AU;
 
-const SOL: &str = include_str!("../../../packs/base-sol/pack.json");
-const MEASURED: &str = include_str!("../../../tests/fixtures/magnetic/measured-fields.json");
+fn sol_pack() -> &'static str {
+    sse_builtin::text("packs/base-sol/pack.json")
+}
+fn measured() -> &'static str {
+    sse_builtin::text("tests/fixtures/magnetic/measured-fields.json")
+}
 const EXTRA: &str = include_str!("../data/sol-field.json");
 
 /// A measured field as Gauss coefficients (degree 1 for now).
@@ -86,9 +90,10 @@ fn text(v: &serde_json::Value, key: &str) -> String {
 /// Every magnetised planet of the Solar System, read as measured.
 /// `proton_mass_kg` (from the data sheet) turns the wind's count into mass.
 pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>, String> {
-    let sol: serde_json::Value = serde_json::from_str(SOL).map_err(|e| format!("base-sol: {e}"))?;
+    let sol: serde_json::Value =
+        serde_json::from_str(sol_pack()).map_err(|e| format!("base-sol: {e}"))?;
     let measured: serde_json::Value =
-        serde_json::from_str(MEASURED).map_err(|e| format!("measured fields: {e}"))?;
+        serde_json::from_str(measured()).map_err(|e| format!("measured fields: {e}"))?;
     let extra: serde_json::Value =
         serde_json::from_str(EXTRA).map_err(|e| format!("sol-field data: {e}"))?;
     let sol_bodies = sol["provides"]["other"]["sol"]["bodies"]

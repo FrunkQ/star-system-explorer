@@ -3,7 +3,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-const PACK: &str = include_str!("../../../packs/base-small-bodies/pack.json");
+fn pack() -> &'static str {
+    sse_builtin::text("packs/base-small-bodies/pack.json")
+}
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct MakeupSettings {
@@ -382,6 +384,6 @@ impl Settings {
 impl Default for Settings {
     /// The base pack's numbers.
     fn default() -> Self {
-        Settings::from_pack_json(PACK).expect("base-small-bodies pack parses")
+        Settings::from_pack_json(pack()).expect("base-small-bodies pack parses")
     }
 }

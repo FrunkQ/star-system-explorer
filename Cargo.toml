@@ -21,6 +21,7 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 semver = { version = "1", features = ["serde"] }
 proptest = "1"
 sse-core = { path = "crates/sse-core" }
+sse-builtin = { path = "crates/sse-builtin" }
 sse-chronicle = { path = "crates/sse-chronicle" }
 sse-record = { path = "crates/sse-record" }
 sse-flow = { path = "crates/sse-flow" }

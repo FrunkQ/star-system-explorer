@@ -6,39 +6,37 @@ use sse_pack::PackManifest;
 use sse_world::WorldStack;
 use std::collections::BTreeMap;
 
-pub const WORLDS: [(&str, &str); 5] = [
-    (
-        "earth",
-        include_str!("../../../tests/fixtures/worlds/earth.json"),
-    ),
-    (
-        "mars",
-        include_str!("../../../tests/fixtures/worlds/mars.json"),
-    ),
-    (
-        "europa",
-        include_str!("../../../tests/fixtures/worlds/europa.json"),
-    ),
-    (
-        "titan",
-        include_str!("../../../tests/fixtures/worlds/titan.json"),
-    ),
-    (
-        "venus",
-        include_str!("../../../tests/fixtures/worlds/venus.json"),
-    ),
-];
+pub fn worlds() -> [(&'static str, &'static str); 5] {
+    [
+        (
+            "earth",
+            sse_builtin::text("tests/fixtures/worlds/earth.json"),
+        ),
+        ("mars", sse_builtin::text("tests/fixtures/worlds/mars.json")),
+        (
+            "europa",
+            sse_builtin::text("tests/fixtures/worlds/europa.json"),
+        ),
+        (
+            "titan",
+            sse_builtin::text("tests/fixtures/worlds/titan.json"),
+        ),
+        (
+            "venus",
+            sse_builtin::text("tests/fixtures/worlds/venus.json"),
+        ),
+    ]
+}
 
 pub fn base_life_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-life/pack.json"))
-        .expect("base life pack")
+    PackManifest::from_json(sse_builtin::text("packs/base-life/pack.json")).expect("base life pack")
 }
 pub fn base_rules() -> Vec<HabitatRule> {
     habitat::rules(&[base_life_pack()]).expect("base life rules")
 }
 pub fn world(name: &str) -> WorldStack {
-    let (_, s) = WORLDS
-        .iter()
+    let (_, s) = worlds()
+        .into_iter()
         .find(|(n, _)| *n == name)
         .expect("fixture world");
     WorldStack::from_json(s).expect("world stack")
@@ -48,8 +46,8 @@ pub fn graph(name: &str) -> HabitatGraph {
 }
 
 pub fn golden() -> serde_json::Value {
-    let worlds: serde_json::Map<String, serde_json::Value> = WORLDS
-        .iter()
+    let worlds: serde_json::Map<String, serde_json::Value> = worlds()
+        .into_iter()
         .map(|(n, _)| {
             let g = graph(n);
             (
@@ -94,7 +92,10 @@ pub fn archean_earth() -> HabitatGraph {
 /// al. 2005 put it near 1e12 to 1e13) and the Archean ocean's trace of
 /// sulfate (under 2.5 micromolar; Crowe et al. 2014).
 pub fn archean_with_hydrogen(h2_mol_yr: f64) -> HabitatGraph {
-    let (_, s) = WORLDS.iter().find(|(n, _)| *n == "earth").expect("earth");
+    let (_, s) = worlds()
+        .into_iter()
+        .find(|(n, _)| *n == "earth")
+        .expect("earth");
     let mut v: serde_json::Value = serde_json::from_str(s).expect("earth json");
     for sh in v["shells"].as_array_mut().expect("shells") {
         if sh["key"] == "ocean" {
@@ -109,7 +110,10 @@ pub fn archean_with_hydrogen(h2_mol_yr: f64) -> HabitatGraph {
 
 /// Earth's fixture with extra ocean supplies (mol per year).
 pub(crate) fn earth_with(extra: &[(&str, f64)]) -> HabitatGraph {
-    let (_, s) = WORLDS.iter().find(|(n, _)| *n == "earth").expect("earth");
+    let (_, s) = worlds()
+        .into_iter()
+        .find(|(n, _)| *n == "earth")
+        .expect("earth");
     let mut v: serde_json::Value = serde_json::from_str(s).expect("earth json");
     for sh in v["shells"].as_array_mut().expect("shells") {
         if sh["key"] == "ocean" {
@@ -127,8 +131,8 @@ pub(crate) fn earth_with(extra: &[(&str, f64)]) -> HabitatGraph {
 pub fn budgets() -> Vec<(String, crate::budget::WorldBudget)> {
     let bp = budget_params();
     let all = all_metabolisms();
-    let mut out: Vec<(String, crate::budget::WorldBudget)> = WORLDS
-        .iter()
+    let mut out: Vec<(String, crate::budget::WorldBudget)> = worlds()
+        .into_iter()
         .map(|(n, _)| {
             (
                 n.to_string(),
@@ -563,7 +567,7 @@ pub fn signatures_golden() -> serde_json::Value {
 /// `tests/fixtures/life/earth-heat.json` (Myr, ratio).
 pub fn earth_heat_rel() -> Vec<(f64, f64)> {
     let v: serde_json::Value =
-        serde_json::from_str(include_str!("../../../tests/fixtures/life/earth-heat.json"))
+        serde_json::from_str(sse_builtin::text("tests/fixtures/life/earth-heat.json"))
             .expect("earth heat fixture");
     v["heat_rel"]
         .as_array()

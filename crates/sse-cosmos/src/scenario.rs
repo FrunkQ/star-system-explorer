@@ -147,7 +147,7 @@ impl CosmologyPack {
 }
 
 pub fn base_cosmology_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-cosmology/pack.json"))
+    PackManifest::from_json(sse_builtin::text("packs/base-cosmology/pack.json"))
         .expect("base cosmology pack")
 }
 
@@ -434,10 +434,8 @@ pub fn stars_golden() -> serde_json::Value {
 
 /// The G6 "ink a merger" manifest (`tests/fixtures/cosmos/ink-a-merger.json`).
 pub fn ink_a_merger() -> crate::events::Manifest {
-    serde_json::from_str(include_str!(
-        "../../../tests/fixtures/cosmos/ink-a-merger.json"
-    ))
-    .expect("manifest")
+    serde_json::from_str(sse_builtin::text("tests/fixtures/cosmos/ink-a-merger.json"))
+        .expect("manifest")
 }
 
 /// G6 golden: the "ink a merger" scenario's report.
