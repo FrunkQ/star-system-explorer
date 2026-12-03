@@ -1674,6 +1674,250 @@
    }
   },
   {
+   "id": "sse.light.gas_column_between",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reference_pressure",
+     "letter": "p0"
+    },
+    {
+     "port": "height_low",
+     "letter": "z1"
+    },
+    {
+     "port": "height_high",
+     "letter": "z2"
+    },
+    {
+     "port": "scale_height",
+     "letter": "H"
+    },
+    {
+     "port": "molecule_mass",
+     "letter": "m"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "column",
+     "letter": "N"
+    }
+   ],
+   "checks": [
+    {
+     "port": "reference_pressure",
+     "min": 0,
+     "finite": true,
+     "says": "reference pressure must be zero or more, got {}"
+    },
+    {
+     "port": "scale_height",
+     "min": 1e-09,
+     "finite": true,
+     "says": "scale height must be more than zero, got {}"
+    },
+    {
+     "port": "molecule_mass",
+     "min": 1e-40,
+     "finite": true,
+     "says": "mean molecule mass must be more than zero, got {}"
+    },
+    {
+     "port": "gravity",
+     "min": 1e-12,
+     "finite": true,
+     "says": "gravity must be more than zero, got {}"
+    }
+   ],
+   "references": [
+    "Hydrostatic balance in an isothermal air: p(z) = p0 exp(-z/H), and the molecules over each square metre between two heights are the pressure difference over m g (any atmospheres text, e.g. Catling, D. C. and Kasting, J. F. 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge, ch. 1). doi:10.1017/9781139020558"
+   ],
+   "shown": "N = p₀ (e^(−z₁/H) − e^(−z₂/H)) / (m g)",
+   "equation": {
+    "name": "Molecules of gas over each square metre between two heights",
+    "formula": "N = p0 * max(exp(-z1 / H) - exp(-z2 / H), 0) / (m * g)",
+    "inputs": {
+     "p0": {
+      "kind": "air.reference_pressure",
+      "unit": "Pa",
+      "name": "pressure at height zero (a giant's 1 bar level)"
+     },
+     "z1": {
+      "kind": "air.height",
+      "unit": "m",
+      "name": "lower height, above the reference level"
+     },
+     "z2": {
+      "kind": "air.height",
+      "unit": "m",
+      "name": "upper height (a large number for the top of the air)"
+     },
+     "H": {
+      "kind": "atmosphere.scale_height",
+      "unit": "m",
+      "name": "pressure scale height"
+     },
+     "m": {
+      "kind": "atmosphere.mean_molecular_mass",
+      "unit": "kg",
+      "name": "mean mass of one molecule of the air"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity"
+     }
+    },
+    "outputs": {
+     "N": {
+      "kind": "gas.column",
+      "unit": "m-2",
+      "name": "molecules over each square metre between the two heights",
+      "valid": [
+       0.0,
+       1e+40
+      ]
+     }
+    },
+    "source": {
+     "text": "Hydrostatic balance, isothermal: dp = -n m g dz, so the column between two heights is the pressure difference over m g",
+     "where": "Catling and Kasting 2017, Atmospheric Evolution on Inhabited and Lifeless Worlds, Cambridge",
+     "doi": "10.1017/9781139020558"
+    },
+    "explain": {
+     "curious": "How much air lies between two heights: the deeper you start, the more there is, because the air's own weight squeezes it.",
+     "science": "Integral of the number density of an isothermal hydrostatic air between two heights; a giant's decks sit at heights above its 1 bar level, so the gas between them, and above the top one, is read from their heights."
+    },
+    "examples": [
+     {
+      "p0": 100000.0,
+      "z1": 0.0,
+      "z2": 27000.0,
+      "H": 27000.0,
+      "m": 3.85e-27,
+      "g": 24.8,
+      "N": 6.620449924890633e+29
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.light.add_layer",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "reflectance",
+     "letter": "R"
+    },
+    {
+     "port": "transmission",
+     "letter": "T"
+    },
+    {
+     "port": "reflectance_below",
+     "letter": "Rb"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reflectance_together",
+     "letter": "Rt"
+    }
+   ],
+   "checks": [
+    {
+     "port": "reflectance",
+     "min": 0,
+     "max": 1,
+     "says": "reflectance must lie between 0 and 1, got {}"
+    },
+    {
+     "port": "transmission",
+     "min": 0,
+     "max": 1,
+     "says": "transmission must lie between 0 and 1, got {}"
+    },
+    {
+     "port": "reflectance_below",
+     "min": 0,
+     "max": 1,
+     "says": "reflectance below must lie between 0 and 1, got {}"
+    }
+   ],
+   "references": [
+    "Adding method for diffuse layers: light bouncing between a layer and what lies below it (van de Hulst, H. C. 1980, Multiple Light Scattering, Academic Press; as in Liu, Q. and Weng, F. 2006, J. Atmos. Sci. 63, 3459). doi:10.1175/jas3808.1"
+   ],
+   "shown": "R_together = R + T² R_below / (1 − R R_below)",
+   "equation": {
+    "name": "Light a layer and what lies below it send back together",
+    "formula": "Rt = min(R + T * T * Rb / (1 - R * Rb), 1)",
+    "inputs": {
+     "R": {
+      "kind": "slab.reflectance",
+      "unit": "1",
+      "name": "share the layer sends back",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "T": {
+      "kind": "slab.transmission",
+      "unit": "1",
+      "name": "share the layer lets through",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "Rb": {
+      "kind": "slab.reflectance",
+      "unit": "1",
+      "name": "share what lies below sends back",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "outputs": {
+     "Rt": {
+      "kind": "slab.reflectance",
+      "unit": "1",
+      "name": "share the two send back together",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "The adding method for diffuse reflection and transmission of stacked layers",
+     "where": "Liu, Q. and Weng, F. 2006, Advanced doubling-adding method for radiative transfer in planetary atmospheres, J. Atmos. Sci. 63, 3459",
+     "doi": "10.1175/jas3808.1"
+    },
+    "explain": {
+     "curious": "A thin cloud over a bright floor looks brighter than either alone, because light bounces between them before it gets out.",
+     "science": "Diffuse adding: the geometric series of reflections between a layer (R, T) and a floor of reflectance R_below; used to build a giant's colour deck by deck, gas layer by gas layer."
+    },
+    "examples": [
+     {
+      "R": 0.3,
+      "T": 0.6,
+      "Rb": 0.5,
+      "Rt": 0.5117647058823529
+     }
+    ]
+   }
+  },
+  {
    "id": "sse.light.disc_shift",
    "version": "1.0.0",
    "cost": "trivial",
@@ -1793,6 +2037,211 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.light.giant_cooling",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    },
+    {
+     "port": "internal_flux",
+     "letter": "F"
+    }
+   ],
+   "constants": {
+    "L_sun": "sheet/L_sun",
+    "M_sun": "sheet/M_sun"
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass"
+    },
+    {
+     "port": "radius",
+     "says": "radius"
+    }
+   ],
+   "checks": [
+    {
+     "port": "age",
+     "min": 0,
+     "finite": true,
+     "says": "age must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Burrows, A., Hubbard, W. B., Lunine, J. I. and Liebert, J. 2001, The theory of brown dwarfs and extrasolar giant planets, Rev. Mod. Phys. 73, 719, eq. 1 (after Burrows and Liebert 1993 and Marley et al. 1996). doi:10.1103/RevModPhys.73.719"
+   ],
+   "shown": "L = 4×10⁻⁵ L_sun (t / Gyr)^−1.3 (M / 0.05 M_sun)^2.64;  F = L / 4πR²",
+   "equation": {
+    "name": "Heat a giant planet or brown dwarf still loses as it cools",
+    "formula": "g = max(t / Gyr, tmin)\nL = L0 * L_sun * g^(-at) * (M / (m0 * M_sun))^am\nF = L / (4 * pi * R * R)",
+    "inputs": {
+     "M": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the giant"
+     },
+     "t": {
+      "kind": "body.age",
+      "unit": "s",
+      "name": "time since it formed"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius it radiates from"
+     },
+     "L_sun": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's luminosity"
+     },
+     "M_sun": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "Gyr": {
+      "kind": "model.gigayear",
+      "unit": "s",
+      "name": "one billion Julian years"
+     },
+     "L0": {
+      "kind": "model.cooling_luminosity_1gyr",
+      "unit": "1",
+      "name": "luminosity at 1 Gyr of the reference mass, in Suns"
+     },
+     "at": {
+      "kind": "model.cooling_age_exponent",
+      "unit": "1",
+      "name": "how fast it fades with age"
+     },
+     "am": {
+      "kind": "model.cooling_mass_exponent",
+      "unit": "1",
+      "name": "how steeply it brightens with mass"
+     },
+     "m0": {
+      "kind": "model.cooling_reference_mass",
+      "unit": "1",
+      "name": "reference mass, in Suns"
+     },
+     "tmin": {
+      "kind": "model.cooling_youngest",
+      "unit": "1",
+      "name": "youngest age the law is read at, Gyr"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "body.luminosity",
+      "unit": "W",
+      "name": "heat it still loses"
+     },
+     "F": {
+      "kind": "body.internal_heat_flux",
+      "unit": "W m-2",
+      "name": "heat welling up through each square metre"
+     }
+    },
+    "source": {
+     "text": "Burrows, A. et al. 2001, Rev. Mod. Phys. 73, 719",
+     "doi": "10.1103/RevModPhys.73.719",
+     "where": "eq. 1, the late-time power law for solar metallicity with the atmosphere's mean opacity at 0.01 cm² g⁻¹"
+    },
+    "explain": {
+     "curious": "A giant planet is born hot from the squeeze of its own gravity and spends the rest of its life cooling. The young are bright, the old dim: ten times older, about twenty times fainter.",
+     "science": "Late-time cooling of substellar objects follows a power law in age and mass: L ∝ t^−1.3 M^2.64 (Burrows et al. 2001 eq. 1, the opacity factor (κ_R/0.01)^0.35 held at one). Spread over the sphere it is the internal heat flux the weather and the effective temperature read. Before a few Myr the law is held at its 1 Myr value. It gives Jupiter at 4.6 Gyr about a fifth of its measured 5.4 W m⁻² (helium rain and Jupiter's own history are not in it), so catalogued giants carry their measured heat instead."
+    },
+    "examples": [
+     {
+      "M": 2e+27,
+      "t": 1.4516496e+17,
+      "R": 70000000.0,
+      "L": 6.995673193688881e+16,
+      "F": 1.136118335745971
+     }
+    ]
+   },
+   "models": {
+    "Gyr": {
+     "value": 3.15576e+16,
+     "grade": "derived",
+     "source": "definition"
+    }
+   },
+   "params": [
+    {
+     "param": "luminosity_at_1gyr_lsun",
+     "letter": "L0",
+     "default": 4e-05,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "luminosity of a 0.05 solar-mass object at 1 Gyr, solar luminosities (Burrows et al. 2001 eq. 1: 4e-5)"
+    },
+    {
+     "param": "age_exponent",
+     "letter": "at",
+     "default": 1.3,
+     "range": [
+      0.0,
+      5.0
+     ],
+     "description": "how fast it fades with age, L ∝ t^-at (solar metallicity 1.3; zero metallicity 1.25)"
+    },
+    {
+     "param": "mass_exponent",
+     "letter": "am",
+     "default": 2.64,
+     "range": [
+      0.0,
+      5.0
+     ],
+     "description": "how much brighter a heavier one is, L ∝ M^am (solar metallicity 2.64; zero metallicity 2.4)"
+    },
+    {
+     "param": "reference_mass_msun",
+     "letter": "m0",
+     "default": 0.05,
+     "range": [
+      0.0001,
+      0.1
+     ],
+     "description": "the mass the fit is scaled to, solar masses (0.05)"
+    },
+    {
+     "param": "youngest_gyr",
+     "letter": "tmin",
+     "default": 0.001,
+     "range": [
+      0.0,
+      1.0
+     ],
+     "description": "ages below this read the law at this age, Gyr (the fit is for late times; 1 Myr)"
+    }
+   ]
   }
  ]
 }

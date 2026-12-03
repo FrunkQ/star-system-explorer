@@ -181,6 +181,7 @@ def moon_row(name, pid, host, mass, r_km, a_km, e, inc, geo, bond, src):
     if bond is not None:
         values["body.albedo"] = val(bond, "1", src, note="Bond albedo")
     values.update(MOON_SURFACE.get(pid, {}))
+    values.update(tide_facts(pid))
     row = {"id": pid, "name": name, "kind": "moon", "host": host, "values": values}
     if pid in MOON_NOTES:
         row["note"] = MOON_NOTES[pid]
@@ -253,7 +254,9 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     row = {"id": pid, "name": name, "kind": kind, "host": host, "values": values}
     values.update(surface_facts(pid, src))
     values.update(composition_facts(pid, src))
+    values.update(TRACE_GASES.get(pid, {}))
     values.update(interior_facts(pid))
+    values.update(tide_facts(pid))
     values.update(motion_facts(pid))
     if pid in NOTES:
         row["note"] = NOTES[pid]
@@ -336,6 +339,15 @@ COMPOSITION = {
     "neptune": ({"h2": 0.80, "he": 0.19, "ch4": 0.015}, "at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"),
 }
 
+# Trace gases the NSSDCA sheets leave out but a colourant is made from (TC1), each read from its paper.
+TRACE_GASES = {
+    "saturn": {"atmosphere.composition.ph3": val(5e-6, "1", "sromovsky2021-sol",
+                                                 note="by volume, the deep abundance under the main cloud; it falls off above the cloud top near 300 mbar, where sunlight breaks it into the upper haze")},
+}
+TRACE_SOURCES = [
+    {"id": "sromovsky2021-sol", "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS (deep PH3 about 5e-6, abstract)", "status": "verified", "doi": "10.1016/j.icarus.2021.114409"},
+]
+
 
 # Rocky worlds' measured interiors (proven core, 24 Nov 2026): the core's share
 # of the mass, and the moment of inertia factor C = I/(M R^2). Recalled from the
@@ -358,8 +370,65 @@ INTERIOR_SOURCES = [
     {"id": "konopliv1998", "text": "Konopliv, A. S. et al. 1998, Science 281, 1476: improved gravity field of the Moon from Lunar Prospector (C/MR^2 = 0.3932 +/- 0.0002)", "status": "unverified", "doi": "10.1126/science.281.5382.1476"},
     {"id": "staehler2021", "text": "Staehler, S. C. et al. 2021, Science 373, 443: seismic detection of the martian core (radius 1830 +/- 40 km)", "status": "unverified", "doi": "10.1126/science.abi7730"},
     {"id": "konopliv2011", "text": "Konopliv, A. S. et al. 2011, Icarus 211, 401: Mars high resolution gravity fields from MRO, Mars seasonal gravity and other dynamical parameters (C/MR^2 = 0.3644 +/- 0.0005)", "status": "unverified", "doi": "10.1016/j.icarus.2010.10.004"},
+    {"id": "irving2023", "text": "Irving, J. C. E. et al. 2023, PNAS 120, e2217090120: First observations of core-transiting seismic phases on Mars (core radius 1,780 to 1,810 km, density 6.2 to 6.3 g/cm3, a median 20 to 22 wt% light elements)", "status": "unverified", "doi": "10.1073/pnas.2217090120"},
+    {"id": "canup-asphaug2001", "text": "Canup, R. M. and Asphaug, E. 2001, Nature 412, 708: Origin of the Moon in a giant impact near the end of the Earth's formation (an impactor of about 0.11 Earth masses)", "status": "unverified", "doi": "10.1038/35089010"},
+    {"id": "marchi2023", "text": "Marchi, S., Rufu, R. and Korenaga, J. 2023, Nature Astronomy: Long-lived volcanic resurfacing of Venus driven by early collisions", "status": "unverified", "doi": "10.1038/s41550-023-02037-2"},
+    {"id": "bussmann2025", "text": "Bussmann, M., Reinhardt, C. et al. 2025, Astronomy & Astrophysics: The possibility of a giant impact on Venus", "status": "unverified", "doi": "10.1051/0004-6361/202555802"},
+    {"id": "lainey2009", "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)", "status": "unverified", "doi": "10.1038/nature08108"},
+    {"id": "lainey2017", "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)", "status": "verified", "doi": "10.1016/j.icarus.2016.07.014"},
+    {"id": "williams-boggs2016", "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)", "status": "unverified", "doi": "10.1007/s10569-016-9702-3"},
+    {"id": "howett2011", "text": "Howett, C. J. A., Spencer, J. R., Pearl, J. and Segura, M. 2011, JGR 116, E03003: High heat flow from Enceladus' south polar region measured using 10-600 cm-1 Cassini/CIRS data (15.8 +/- 3.1 GW from the south polar terrain)", "status": "verified", "doi": "10.1029/2010JE003718"},
 ]
 
+# The largest share of the world's mass one merger brought (HF7.2): from 0.1 a giant impact melted the whole mantle
+# and the core started hotter (block sse.core.start_temperature). Earth's is the Moon-forming impact; Venus's is a
+# modelled history after Marchi et al. 2023 and Bussmann et al. 2025 (Alex, 1 Dec 2026), not a measurement.
+# Light elements in the core, mass fraction (HF7.2): measured where seismology has seen the core. Without it the
+# thermal history takes 0.1, which makes Mars's core 8.5 g/cm3 and 1,630 km across against a measured 6.2 and 1,800.
+CORE_LIGHT = {"mars": (0.21, "irving2023", "a median 20 to 22 wt% S, O, C and H from the core's seismic density and speed")}
+# A host's tidal response at its moons' tides, k2/Q (HF6.1, block sse.tides.host_torque): measured from its moons'
+# motion. Earth's is today's, from the Moon's measured recession; its long-run mean is about a third (ocean basins
+# near resonance now), so it holds for today and not for the Moon's past.
+TIDAL_K2_OVER_Q = {"jupiter": (1.102e-5, "lainey2009", "from a century of the Galilean moons' positions"),
+                   "saturn": (1.59e-4, "lainey2017", "from Cassini and a century of the main moons' positions"),
+                   "earth": (0.025, "williams-boggs2016", "today's, at the Moon's tide: what its measured 3.82 cm/yr recession needs; the long-run mean is about a third")}
+# Measured heat a moon gives off, W/m2 of its whole surface (Alex, 26 Nov 2026: a measured heat flow sets the heat,
+# the model's own figure beside it). Io's is from its dissipation (Lainey et al. 2009), close to the 2.5 W/m2 of its
+# infrared emission; Enceladus's is the south polar terrain's 15.8 GW spread over the whole moon, a lower limit,
+# since its shell conducts more elsewhere (25 to 40 GW in shell models).
+HEAT_FLOW = {"io": (2.24, "lainey2009", "2.24 +/- 0.45 W/m2 from Io's tidal dissipation, close to its infrared emission"),
+             "enceladus": (15.8e9 / (4.0 * 3.141592653589793 * 252.1e3 ** 2), "howett2011",
+                           "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit")}
+GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
+                "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
+
+
+# Giant planets' own heat (GH1, 1 Dec 2026): the heat welling up from inside, W/m2 averaged over the sphere, from
+# the same Voyager energy balances as the Bond albedos these rows carry, so starlight absorbed plus own heat gives
+# the measured effective temperature. Read from the papers' abstracts on 1 Dec 2026 (Consensus). Jupiter and Saturn
+# state the flux; Uranus and Neptune state T_eff and T_eq, and the flux is sigma (T_eff^4 - T_eq^4). Cassini's later
+# budgets are larger (Jupiter 7.485 +/- 0.160 with Bond albedo 0.503, Li et al. 2018; Saturn 2.84 +/- 0.20 with
+# 0.41, Wang et al. 2024; Uranus 0.078 +/- 0.018, Wang et al. 2025): moving to them means moving each albedo with
+# its heat, a later package.
+SIGMA_SB = 5.670374419e-8
+GIANT_HEAT = {
+    "jupiter": (5.444, "hanel1981", "Voyager IRIS: 5.444 +/- 0.425 W/m2 with Bond albedo 0.343"),
+    "saturn": (2.01, "hanel1983", "Voyager IRIS: 2.01 +/- 0.14 W/m2 with Bond albedo 0.342"),
+    "uranus": (round(SIGMA_SB * (59.1 ** 4 - 58.2 ** 4), 4), "pearl1990",
+               "from Voyager IRIS T_eff 59.1 +/- 0.3 K and T_eq 58.2 +/- 1.0 K (Bond albedo 0.300); barely above zero"),
+    "neptune": (round(SIGMA_SB * (59.3 ** 4 - 46.6 ** 4), 4), "pearl-conrath1991",
+                "from Voyager IRIS T_eff 59.3 +/- 0.8 K and T_eq 46.6 +/- 1.1 K (Bond albedo 0.290)"),
+}
+GIANT_HEAT_SOURCES = [
+    {"id": "hanel1981", "text": "Hanel, R. et al. 1981, JGR 86, 8705: Albedo, internal heat, and energy balance of Jupiter: preliminary results of the Voyager infrared investigation (internal heat 5.444 +/- 0.425 W/m2, Bond albedo 0.343 +/- 0.032)",
+     "status": "verified", "doi": "10.1029/JA086iA10p08705"},
+    {"id": "hanel1983", "text": "Hanel, R. et al. 1983, Icarus 53, 262: Albedo, internal heat flux, and energy balance of Saturn (2.01 +/- 0.14 W/m2, Bond albedo 0.342 +/- 0.030)",
+     "status": "verified", "doi": "10.1016/0019-1035(83)90147-1"},
+    {"id": "pearl1990", "text": "Pearl, J. C. et al. 1990, Icarus 84, 12: The albedo, effective temperature, and energy balance of Uranus, as determined from Voyager IRIS data (T_eff 59.1 +/- 0.3 K, T_eq 58.2 +/- 1.0 K, Bond albedo 0.300 +/- 0.049)",
+     "status": "verified", "doi": "10.1016/0019-1035(90)90155-3"},
+    {"id": "pearl-conrath1991", "text": "Pearl, J. C. and Conrath, B. J. 1991, JGR 96, 18921: The albedo, effective temperature, and energy balance of Neptune, as determined from Voyager data (T_eff 59.3 +/- 0.8 K, T_eq 46.6 +/- 1.1 K, Bond albedo 0.290 +/- 0.067)",
+     "status": "verified", "doi": "10.1029/91JA01087"},
+]
 
 # Measured motion (RW17, real-catalogues design 6A.2): the published series each body follows inside its span, as
 # tables in packs/base-sol/motion (scripts/build-sol-motion.py). Earth's table gives the Earth-Moon barycentre, which
@@ -371,9 +440,14 @@ MOTION_SRC = {"vsop87a": "bretagnon-francou1988", "elpmpp02": "chapront-francou2
 # Universe seconds count TT; J2000.0 (2000 January 1, 12:00 TT) is at this second, the anchor the Sol today pack's
 # calendar uses (its 1 January 2000 00:00 is 43,200 s earlier).
 J2000_S = 63115200000
-# Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by
-# (packs/base-sol/motion/earth-orientation.json: the Earth rotation angle, GMST, precession and Delta T).
+# Which way a body faces at a date (RW17 part 3): the spin model the kernel reads it by. Earth turns by
+# packs/base-sol/motion/earth-orientation.json (the Earth rotation angle, GMST, precession and Delta T); every other
+# world the table holds by its published rotation elements (packs/base-sol/motion/iau-wgccre.json, "iau-wgccre:<id>").
+SPIN_ELEMENTS = os.path.join(ROOT, "packs", "base-sol", "motion", "iau-wgccre.json")
 SPIN = {"earth": "earth-orientation"}
+SPIN.update({b["id"]: "iau-wgccre:" + b["id"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]
+             if b["id"] != "earth"})
+SPIN_SRC = {b["id"]: b["src"] for b in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["bodies"]}
 MOTION_SOURCES = [
     {"id": "iers2010", "text": "Petit, G. and Luzum, B. (eds.) 2010, IERS Conventions (2010), IERS Technical Note 36, chapter 5: the Earth rotation angle and Greenwich mean sidereal time",
      "status": "unverified", "url": "https://iers-conventions.obspm.fr/"},
@@ -392,13 +466,33 @@ def motion_facts(pid):
     m = MOTION[pid]
     out = {"orbit.motion": val(m, "model", MOTION_SRC[m.split(".")[0]],
                                note="where it is comes from this published series inside its span (packs/base-sol/motion/%s.json)" % m)}
-    if pid in SPIN:
-        out["spin.model"] = val(SPIN[pid], "model", "iers2010",
-                                note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % SPIN[pid])
+    return out
+
+
+def spin_facts(pid):
+    if pid not in SPIN:
+        return {}
+    mid = SPIN[pid]
+    table = mid.split(":")[0]
+    return {"spin.model": val(mid, "model", "iers2010" if table == "earth-orientation" else SPIN_SRC[pid],
+                              note="which way it faces at a date comes from this model (packs/base-sol/motion/%s.json)" % table)}
+
+
+def tide_facts(pid):
+    out = {}
+    if pid in TIDAL_K2_OVER_Q:
+        t = TIDAL_K2_OVER_Q[pid]
+        out["interior.tidal_k2_over_q"] = val(t[0], "1", t[1], note=t[2], check="unverified")
+    if pid in HEAT_FLOW:
+        h = HEAT_FLOW[pid]
+        out["interior.heat_flow"] = val(h[0], "W/m2", h[1], note=h[2], check="unverified")
     return out
 
 
 def interior_facts(pid):
+    if pid in GIANT_HEAT:
+        q, src, note = GIANT_HEAT[pid]
+        return {"interior.internal_heat_flux": val(q, "W/m2", src, note="averaged over the sphere; " + note)}
     if pid not in INTERIOR:
         return {}
     core, moi = INTERIOR[pid]
@@ -406,15 +500,60 @@ def interior_facts(pid):
     if core is not None:
         out["interior.core_mass_fraction"] = val(core[0], "1", core[1], note=core[2], check="unverified")
     out["body.moment_of_inertia_factor"] = val(moi[0], "1", moi[1], note="C = I/(M R^2)", check="unverified")
+    if pid in CORE_LIGHT:
+        c = CORE_LIGHT[pid]
+        out["interior.core_light_fraction"] = val(c[0], "1", c[1], note=c[2], check="unverified")
+    if pid in GIANT_IMPACT:
+        g = GIANT_IMPACT[pid]
+        out["early.giant_impact_share"] = val(g[0], "1", g[1], note=g[2], check="unverified")
     return out
+
+
+# P3 (Sol part): the giants' deep air, below the clouds, where the NSSDCA
+# sheets' 1 bar shares miss a gas that has condensed out above. The cloud
+# decks are found searching up from deep air, so a gas's deep share is the one
+# that sets where its deck forms and how much it holds. Each row names its
+# own source and replaces the 1 bar share where both exist.
+#   Jupiter H2S: (8.9 +/- 2.1)e-5 relative to H2 from the Galileo probe mass
+#   spectrometer below 16 bar (Wong et al. 2004), times H2 0.898.
+#   Jupiter water: 2.5 (+2.2/-1.6)e3 ppm in the deep equatorial air from Juno's
+#   microwave radiometer (Li et al. 2020); the 1 bar share is about 4 ppm.
+#   Ammonia: the deep share too, since the NH4SH deck takes ammonia away below
+#   the ammonia ice; Jupiter NH3/H2 (6.64 +/- 2.54)e-4 (Wong et al. 2004),
+#   Saturn 4 to 6e-4 near 25 bar (Briggs and Sackett 1989).
+#   Saturn H2S: about 10 times solar from its microwave spectrum (Briggs and
+#   Sackett 1989), with solar H2S/H2 about 3.1e-5 (Niemann et al. 1998 give
+#   7.7e-5 as 2.5 solar), times H2 0.963: about 3.0e-4. Uncertain by a factor
+#   of two or so; Grossman et al. 1990 give 11 to 14 times solar.
+DEEP_SOURCES = [
+    {"id": "wong2004", "text": "Wong, M. H. et al. 2004, Icarus 171, 153: Updated Galileo probe mass spectrometer measurements of carbon, oxygen, nitrogen, and sulfur on Jupiter (H2S/H2 8.9 +/- 2.1 e-5 below 16 bar, NH3/H2 6.64e-4 below 8 bar)",
+     "status": "verified", "doi": "10.1016/j.icarus.2004.04.010"},
+    {"id": "li2020", "text": "Li, C. et al. 2020, Nature Astronomy 4, 609: The water abundance in Jupiter's equatorial zone (2.5 +2.2/-1.6 e3 ppm)",
+     "status": "verified", "doi": "10.1038/s41550-020-1009-3"},
+    {"id": "briggs-sackett1989", "text": "Briggs, F. H. and Sackett, P. D. 1989, Icarus 80, 77: Radio observations of Saturn as a probe of its atmosphere and cloud structure (deep NH3 4 to 6e-4 near 25 bar; H2S about 10 times solar)",
+     "status": "verified", "doi": "10.1016/0019-1035(89)90162-0"},
+    {"id": "niemann1998", "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
+     "status": "verified", "doi": "10.1029/98JE01050"},
+]
+DEEP = {
+    "jupiter": {"h2s": (8.9e-5 * 0.898, "wong2004", "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)"),
+                "nh3": (6.64e-4 * 0.898, "wong2004", "by volume, the deep air below 8 bar (NH3/H2 6.64e-4 times H2); about 260 ppm at 1 bar"),
+                "h2o": (2.5e-3, "li2020", "by volume, the deep air below the water cloud; about 4 ppm at 1 bar")},
+    "saturn": {"h2s": (10 * 3.1e-5 * 0.963, "briggs-sackett1989",
+                       "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2"),
+               "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar")},
+}
 
 
 def composition_facts(pid, src):
     if pid not in COMPOSITION:
         return {}
     mix, where = COMPOSITION[pid]
-    return {"atmosphere.composition." + g: val(float(f"{x:.6g}"), "1", src, note="by volume, " + where)
-            for g, x in mix.items()}
+    out = {"atmosphere.composition." + g: val(float(f"{x:.6g}"), "1", src, note="by volume, " + where)
+           for g, x in mix.items()}
+    for g, (x, s, note) in DEEP.get(pid, {}).items():
+        out["atmosphere.composition." + g] = val(float(f"{x:.6g}"), "1", s, note=note, check="unverified")
+    return out
 
 
 def build():
@@ -430,7 +569,11 @@ def build():
     sun["values"].update(sun_frame())
     sun["values"]["time.j2000_s"] = val(J2000_S, "s", "sse-sol-clock", note="the universe second of J2000.0 (2000 January 1, 12:00 TT): the date the motion tables count from")
     bodies = [sun] + [planet_row(*p) for p in PLANETS] + [moon_row(*x) for x in MOONS] + sol_extra.BODIES
-    sources = sorted(SOURCES + INTERIOR_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + sol_extra.SOURCES, key=lambda s: s["id"])
+    for b in bodies:
+        b["values"].update(spin_facts(b["id"]))
+    spin_sources = [{k: x[k] for k in ("id", "text", "doi")} | {"status": "unverified"}
+                    for x in json.load(open(SPIN_ELEMENTS, encoding="utf-8"))["sources"] if x["id"].startswith("archinal")]
+    sources = sorted(SOURCES + TRACE_SOURCES + DEEP_SOURCES + INTERIOR_SOURCES + GIANT_HEAT_SOURCES + MOON_SURFACE_SOURCES + MOTION_SOURCES + spin_sources + sol_extra.SOURCES, key=lambda s: s["id"])
     regions = sol_extra.regions({b["id"]: b for b in bodies})
     return {
         "format": "sse.pack/1", "id": "sse.base-sol", "version": "0.1.0", "kind": ["base-physics"],
@@ -459,7 +602,8 @@ def validate(pack):
                 assert k.rsplit(".", 1)[1] in subs, "%s %s: not a substance on the sheet" % (b["id"], k)
                 assert 0.0 < v["v"] <= 1.0, (b["id"], k)
             if v["unit"] == "model":
-                assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", v["v"] + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
+                table = v["v"].split(":")[0]
+                assert os.path.exists(os.path.join(ROOT, "packs", "base-sol", "motion", table + ".json")), "%s: no motion table %s" % (b["id"], v["v"])
                 continue
             if v["unit"] == "substance":
                 assert v["v"] in subs, "%s %s: %s is not a substance on the sheet" % (b["id"], k, v["v"])

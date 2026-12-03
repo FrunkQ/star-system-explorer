@@ -603,6 +603,18 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         block: Option<serde_json::Value>,
+        /// `want: "field"` or `"patch"` on a giant: each cell also carries
+        /// `seen_rgb`, its colour seen from above (linear sRGB as a
+        /// reflectance, 0 to 1), worked out layer by layer from the gas mix,
+        /// the decks and the hazes (picture quality P2).
+        #[serde(default)]
+        #[ts(optional)]
+        colour: Option<bool>,
+        /// The light's black-body temperature for `colour`, K; default the
+        /// Sun's.
+        #[serde(default)]
+        #[ts(optional)]
+        light_t_k: Option<f64>,
     },
     /// Light from bodies (O2): each body's spectrum (own glow, reflected
     /// light, auroral radio, discs, coronae, radiators, transmitters, lamps)
@@ -848,6 +860,21 @@ pub enum Request {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[ts(optional)]
         feh: Option<f64>,
+    },
+    /// The lines round one star (world histories design 2E, the system
+    /// edit screen's strip): where its present light gives each of
+    /// formation's condensation temperatures (rock, soot, water, CO2, CO),
+    /// and the liquid-water zone's two edges. `luminosity_w` and `teff_k`
+    /// are the star's now. Read-only, no system, no events. `offered` is
+    /// a `water_zone` block the caller offers for a stack that has none
+    /// (the shell offers the base climate pack's, as it offers the base
+    /// atlas and names); a stacked pack's block always wins over it.
+    StarZones {
+        luminosity_w: f64,
+        teff_k: f64,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        offered: Option<serde_json::Value>,
     },
     /// Fog of war from sensors (RK14, Atomic Rockets plan section 17), the
     /// sums: each seat gives `seat`, its instruments (`sensors`, or `fit`
@@ -1234,6 +1261,23 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         branch: Option<String>,
+        /// PQ0: answer with the tiles (and refusals) alone: no facts,
+        /// evidence or surface records, and only the asked worlds' envelopes
+        /// built. The tiles are the same as in the full answer.
+        #[serde(default)]
+        #[ts(optional)]
+        tiles_only: Option<bool>,
+        /// KR5 (the kernel side of WP5): each tile's channels as packed
+        /// numbers instead of JSON arrays. The tile then carries no channel
+        /// arrays and a `packed` object instead: per channel, base64 of its
+        /// values little-endian at its width (`elevation_dm` and
+        /// `surface_age_myr` 4-byte signed and unsigned, `colour` 4-byte
+        /// unsigned, `slope_ddeg` and `albedo` 2-byte unsigned, the rest one
+        /// byte). The same numbers, about a fifth of the text, and no JSON
+        /// arrays to parse.
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
     },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
@@ -1323,6 +1367,24 @@ pub enum Request {
         #[ts(type = "unknown[]")]
         packs: Vec<serde_json::Value>,
         classes: Vec<String>,
+    },
+    /// The giant lab (SSE3 parity P4, row A7): giants made from dials alone on
+    /// a base giant from the weather's worlds (`base`, default Jupiter), each
+    /// returned as the conditions `weather` takes, so a view draws it through
+    /// the same door as any giant. A cell is `{label, gases, t_k?, at_bar?,
+    /// age_myr?, own_heat_w_m2?}`: the mix by volume; a temperature at a depth (default 1
+    /// bar), carried to 1 bar along the mix's adiabat, the starlight then
+    /// what gives it; or an age, the base's own heat scaled by the cooling
+    /// law from `base_age_myr`. Nothing in the universe moves.
+    LabGiants {
+        #[serde(default)]
+        #[ts(optional)]
+        base: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        base_age_myr: Option<f64>,
+        #[ts(type = "unknown[]")]
+        cells: Vec<serde_json::Value>,
     },
     /// NAV (T3): candidate courses between two places, or the ways out
     /// for a drifting ship (no `to`). The system is a NAV `fixture` (`sol`),
@@ -2798,6 +2860,16 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         galaxy_reach_mpc: Option<f64>,
+        /// Y5b: the stars as columns for drawing (default false): `points`
+        /// in place of `stars`, each column one number a star (address,
+        /// galactic direction, distance, light time, temperature, luminosity,
+        /// double or not, Vega magnitude per band), about a tenth of the
+        /// bytes; with `sun_mag`,
+        /// the Sun at 1 au in each band (the exposure's white), and
+        /// `system_frame` when the observer is a system.
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<bool>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
@@ -3269,6 +3341,7 @@ impl Request {
             Request::ReadScattering { .. } => "read_scattering",
             Request::ReadShadowLight { .. } => "read_shadow_light",
             Request::DescribeStar { .. } => "describe_star",
+            Request::StarZones { .. } => "star_zones",
             Request::FormationRecord { .. } => "formation_record",
             Request::Detect { .. } => "detect",
             Request::Adopt { .. } => "adopt",
@@ -3284,6 +3357,7 @@ impl Request {
             Request::Sift { .. } => "sift",
             Request::ClassifyPreview { .. } => "classify_preview",
             Request::ClassSample { .. } => "class_sample",
+            Request::LabGiants { .. } => "lab_giants",
             Request::Expects { .. } => "expects",
             Request::ElementsIn { .. } => "elements_in",
             Request::PlanDescent { .. } => "plan_descent",
@@ -3561,6 +3635,11 @@ pub fn ops() -> Vec<OpInfo> {
             "one star's life line: closed-form fits",
         ),
         o(
+            "star_zones",
+            Cost::Trivial,
+            "seven distances, each a fixed bisection through two formula blocks and the light door",
+        ),
+        o(
             "fog_of_war",
             Cost::Light,
             "per seat, contact and instrument: one light description and one detection",
@@ -3705,6 +3784,11 @@ pub fn ops() -> Vec<OpInfo> {
             "expects",
             Cost::Light,
             "GM machine only; per field one branch edit and one system resolve",
+        ),
+        o(
+            "lab_giants",
+            Cost::Light,
+            "per cell one adiabat, one halving on the energy balance block (80 steps) and one deck layout (a row of six: milliseconds)",
         ),
         o(
             "class_sample",
@@ -4411,6 +4495,13 @@ pub enum Response {
         #[ts(type = "unknown")]
         star: serde_json::Value,
     },
+    /// `star_zones`: `{lines: [{key, name, temperature_k, au}], water_zone:
+    /// {inner_au, outer_au, inner, outer, teff_fitted, outside_fits},
+    /// notes, references}` (`zones.rs`).
+    ZonesRead {
+        #[ts(type = "unknown")]
+        zones: serde_json::Value,
+    },
     /// `fog_of_war`: each of `seats` is `{seat, sensors, noticed_to_m?,
     /// marks}` with `sse_sense::fog::Mark`.
     FogRead {
@@ -5105,7 +5196,12 @@ pub enum Response {
     /// `sphere` for isotropic tilts with `i_sigma_deg` null); `around`
     /// is null for a cloud that orbits the star (belts, scattered disc,
     /// Oort), otherwise the world it orbits, with axes in AU around it.
-    /// Absent when there are none.
+    /// Absent when there are none. `dust` (TX3): the system's meteoroid dust
+    /// `{grain_radius_m, beta, sources, profile, why, refs}`, `sources` each
+    /// `{name, kind, from_au, to_au, kg_s, why}` and `profile` each `{r_au,
+    /// kg_m2_s, speed_m_s, density_kg_m3, optical_depth, shares}` (mass
+    /// flux on a dead world's ground, encounter speed, then each source's
+    /// share); absent when nothing makes dust.
     SystemResolved {
         system: String,
         source: String,
@@ -5136,6 +5232,9 @@ pub enum Response {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         #[ts(optional, type = "unknown[]")]
         clouds: Vec<serde_json::Value>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional, type = "unknown")]
+        dust: Option<serde_json::Value>,
         /// The system's frame in the galaxy: `{pole_l_deg, pole_b_deg,
         /// zero_l_deg, zero_b_deg, node_l_deg, to_galactic (3x3 rows),
         /// evidence ("drawn"), source, model}`.
@@ -5195,6 +5294,18 @@ pub enum Response {
     /// `{axis, why}`. `surface` is false when the world has no ground to draw
     /// yet (for now, a body with no radius). `refused` names each class with
     /// no sample and why.
+    /// `lab_giants`: the base giant's label, one entry per cell made, in the
+    /// order asked: `{label, conditions, t_k, teff_k, decks, said}` (`decks`
+    /// deepest first, each `{condensate, gases, base_bar, top_bar,
+    /// optical_depth, from_mix, why}`; `said` what was worked out, in
+    /// words), and `refused`, each `{n, label, why}`.
+    LabGiants {
+        base: String,
+        #[ts(type = "unknown[]")]
+        cells: Vec<serde_json::Value>,
+        #[ts(type = "unknown[]")]
+        refused: Vec<serde_json::Value>,
+    },
     ClassSampled {
         branch: String,
         atlas_hash: String,

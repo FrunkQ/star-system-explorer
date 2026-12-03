@@ -506,7 +506,7 @@
     {#if brand}<span class="brand" data-brand>{#if brand.logo}<img src={brand.logo} alt="" />{/if}{brand.name}</span>{/if}
     <h1>{shown && "off" in shown ? "Stand by" : star ? subjectName(star) : "System"}</h1>
     <span class="kicker">{screenDoc?.label ?? "…"}{screenDoc?.data_view ? ` · seen through ${screenDoc.data_view}` : ""} · audience {scene?.audience ?? "…"}</span>
-    {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
+    {#if party}<button type="button" class="ship" aria-expanded={partyOpen} onclick={() => (partyOpen = !partyOpen)} data-party-ship={party.ship} data-party-at={party.at} title={party.voyage ? `Last voyage: ${placeName(party.voyage.from)} to ${placeName(party.voyage.to)}, ${dayWords(party.voyage.days)}` : undefined}>Aboard <strong>{party.name}</strong>, {!party.at && party.flight ? `on its way to ${placeName(party.flight.stops[party.flight.stops.length - 1] ?? "")}` : party.at === scopeNow() ? "in this system" : `at ${placeName(party.at)}`}</button>{/if}
     <!-- The party's ship card (track MC, MC8): what the table knows of it, opened from the line above. -->
     {#if party && partyOpen}<div class="party-pop" use:opensFrom={() => document.querySelector("header [data-party-ship]")}><PartyShipCard session={cardSession} {party} tick={stateHash} /></div>{/if}
     <span class="spacer"></span>

@@ -162,6 +162,8 @@ export interface AirClip {
   t_k: number | null;
   /** Its emission temperature, K, when known (sets how cold the top of its weather gets). */
   teff_k: number | null;
+  /** Colourants set by hand on the source (`atmosphere.colourant.<id>`, times what its air would make), when any. */
+  colourants?: Record<string, number>;
 }
 
 /** A world's air as a clip, or null when it has no mix to copy. */
@@ -169,7 +171,10 @@ export function airClip(facts: Record<string, Json>, from: string, t_k: number |
   const mix = airMix(facts).filter((g) => g.share > 0);
   if (!mix.length) return null;
   const p = facts["atmosphere.surface_pressure"];
-  return { kind: "sse.air/1", from, pressure_pa: typeof p === "number" && p > 0 ? p : null, mix, t_k: t_k && t_k > 0 ? t_k : null, teff_k: teff_k && teff_k > 0 ? teff_k : null };
+  const c: AirClip = { kind: "sse.air/1", from, pressure_pa: typeof p === "number" && p > 0 ? p : null, mix, t_k: t_k && t_k > 0 ? t_k : null, teff_k: teff_k && teff_k > 0 ? teff_k : null };
+  const tints = colourantFactors(facts);
+  if (Object.keys(tints).length) c.colourants = tints;
+  return c;
 }
 
 /** A clip read back from text (the browser's keep, or the system clipboard), or null when it is not one. */
@@ -181,10 +186,37 @@ export function readAirClip(text: string | null | undefined): AirClip | null {
     const mix = c.mix.filter((g): g is MixGas => typeof g?.gas === "string" && typeof g.share === "number" && g.share > 0);
     if (!mix.length) return null;
     const num = (x: unknown) => (typeof x === "number" && x > 0 ? x : null);
-    return { kind: "sse.air/1", from: c.from, pressure_pa: num(c.pressure_pa), mix, t_k: num(c.t_k), teff_k: num(c.teff_k) };
+    const out: AirClip = { kind: "sse.air/1", from: c.from, pressure_pa: num(c.pressure_pa), mix, t_k: num(c.t_k), teff_k: num(c.teff_k) };
+    const tints: Record<string, number> = {};
+    for (const [id, v] of Object.entries(c.colourants ?? {})) if (/^[a-z0-9_]+$/.test(id) && typeof v === "number" && v >= 0 && Number.isFinite(v)) tints[id] = v;
+    if (Object.keys(tints).length) out.colourants = tints;
+    return out;
   } catch {
     return null;
   }
+}
+
+/** Where a copied air is kept in the browser, so it crosses worlds, systems and universes (every Copy air shares it). */
+export const AIR_CLIP_KEEP = "sse.air-clip";
+
+/** The clip kept in this browser, or null (none, or a private window that keeps nothing). */
+export function keptAirClip(): AirClip | null {
+  try {
+    return readAirClip(localStorage.getItem(AIR_CLIP_KEEP));
+  } catch {
+    return null;
+  }
+}
+
+/** Keep a clip in the browser and offer it to the system clipboard as text; nothing is written to the universe. */
+export function keepAirClip(c: AirClip): void {
+  const text = JSON.stringify(c);
+  try {
+    localStorage.setItem(AIR_CLIP_KEEP, text);
+  } catch {
+    /* private window: the clip lasts while the page is open */
+  }
+  void globalThis.navigator?.clipboard?.writeText(text).catch(() => {});
 }
 
 /** The 1 bar level a world with no ground is read at, Pa. */
@@ -200,7 +232,49 @@ export function pasteEdits(facts: Record<string, Json>, clip: AirClip, deck: boo
   const own = facts["atmosphere.surface_pressure"];
   const hasOwn = typeof own === "number" && own > 0;
   const [p, pressure]: [number | null, "clip" | "own" | "one-bar" | "none"] = deck ? [null, "none"] : clip.pressure_pa !== null ? [clip.pressure_pa, "clip"] : hasOwn ? [null, "own"] : [ONE_BAR_PA, "one-bar"];
-  return { edits: airKindEdits(facts, { pressure_pa: p, mix: clip.mix }), pressure };
+  const edits = airKindEdits(facts, { pressure_pa: p, mix: clip.mix });
+  // The colourants set by hand travel with the air; the target's own hand-set ones the clip lacks go back to nature.
+  const tints = clip.colourants ?? {};
+  for (const [id, v] of Object.entries(tints)) if (facts[COLOURANT_FIELD + id] !== v) edits.push({ field: COLOURANT_FIELD + id, value: v, before: facts[COLOURANT_FIELD + id] ?? null });
+  for (const [id, v] of Object.entries(colourantFactors(facts))) if (!(id in tints) && v !== 1) edits.push({ field: COLOURANT_FIELD + id, value: 1, before: v });
+  return { edits, pressure };
+}
+
+// ---------------------------------------------------------------- Colour from its trace gases (TC1)
+//
+// What tints a giant beyond its gases and clouds is a colourant: a haze or chromophore its air makes in starlight, each a
+// row of the weather pack (`weather_giants.colourants`) with a material on the data sheet. The kernel works out how much
+// each makes from the air (its parent gases, the light, the temperature where it is made) and says why one does not form.
+// The world keeps only a factor per colourant, `atmosphere.colourant.<id>`: times what nature makes (1 is nature), or,
+// where nature makes none, times the reference world's amount.
+
+export const COLOURANT_FIELD = "atmosphere.colourant.";
+
+/** A world's hand-set colourant factors from its facts. */
+export function colourantFactors(facts: Record<string, Json>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(facts)) if (k.startsWith(COLOURANT_FIELD) && typeof v === "number" && v >= 0) out[k.slice(COLOURANT_FIELD.length)] = v;
+  return out;
+}
+
+/** A colourant the kernel says the air makes (the weather climate answer's `colourants`). */
+export interface ColourantMade {
+  id: string;
+  name: string;
+  /** Optical depth through the belts at `at_nm`. */
+  optical_depth: number;
+  at_nm: number;
+  /** What the air makes before any hand-set factor (0 when nature makes none). */
+  natural: number;
+  set_by_hand: number | null;
+  why: string;
+}
+
+/** A colourant the air does not make, and why (the answer's `colour_why_not`; id `metal_poor` is the heavy-material note). */
+export interface ColourantNot {
+  id: string;
+  name: string;
+  why: string;
 }
 
 // ---------------------------------------------------------------- What it needs to look like the source

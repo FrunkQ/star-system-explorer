@@ -8,11 +8,14 @@
 import type { Globe, Tier } from "../../ui-contract/src/index.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { pickRecipe, plan, type PassSpec, type RecipeDoc } from "./recipe.ts";
-import { prepare } from "./surface.ts";
+import { prepare, type Prepared } from "./surface.ts";
 import { drawCanvas } from "./canvas.ts";
 import { air as airOf, type AirFacts } from "./atmosphere.ts";
 import { airRender, type GlobeRunOptions } from "./runtime.ts";
 import { exposeAurora } from "./aurora.ts";
+import { STAR_LIGHT } from "./star-light.ts";
+import { speedNow } from "./device.ts";
+import { PROBE_SIDE, type ProbeResult } from "./probe.ts";
 
 export interface PhotoOptions {
   registry: readonly RecipeDoc[];
@@ -33,6 +36,8 @@ export interface PhotoOptions {
   /** Time to spend refining, in ms: refinement stops when the next frame would pass it (default 6000). The first frame is always made. */
   budget_ms?: number;
   onProgress?(done: number, of: number): void;
+  /** The surface already worked out for this globe (runtime.ts `GlobeRun.preparedFor`), so it is not worked out twice; null when none matches. */
+  prepared?(globe: Globe, colour: string, exaggeration: number): Prepared | null;
 }
 
 export interface Photo {
@@ -59,6 +64,22 @@ export function halton(k: number, base: number): number {
 
 const nextFrame = () => new Promise<void>((r) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
+/**
+ * The side of a still this device can afford (KR1): the full side where the measured speed allows, smaller on a
+ * slow device so that its first frame and read-back stay a few seconds. Scaled from the speed probe's fill and
+ * march scenes at one megapixel (probe.ts); with no measure yet, the full side. Presentation only.
+ */
+export function stillSide(probe: ProbeResult | null = speedNow(), most = 1024): number {
+  if (!probe) return most;
+  const ms = (probe.scenes_ms.fill ?? 0) + (probe.scenes_ms.march ?? 0);
+  if (!(ms > STILL_MPX_MS)) return most;
+  return Math.max(STILL_LEAST, Math.min(most, Math.floor((PROBE_SIDE * Math.sqrt(STILL_MPX_MS / ms)) / 64) * 64));
+}
+/** Probe fill plus march, ms at one megapixel, under which a still is drawn at its full side (a mid phone or better). */
+const STILL_MPX_MS = 24;
+/** The smallest still side, pixels: below it a postcard stops reading as a picture. */
+const STILL_LEAST = 512;
+
 export async function photograph(o: PhotoOptions): Promise<Photo> {
   const t0 = performance.now();
   const out = document.createElement("canvas");
@@ -75,11 +96,13 @@ export async function photograph(o: PhotoOptions): Promise<Photo> {
       try {
         const pl = plan(still.doc, o.library, "still", 0, o.knobs);
         const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
-        const prepared = prepare(o.globe, String(relief.colour ?? "survey"), Number(relief.exaggeration ?? 12));
+        const colour = String(relief.colour ?? "survey");
+        const exaggeration = Number(relief.exaggeration ?? 12);
+        const prepared = o.prepared?.(o.globe, colour, exaggeration) ?? prepare(o.globe, colour, exaggeration);
         const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
         const air = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
         const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
-        const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? 6), o.aurora.flux_w_m2 ?? constant("S_sun"), Number(auPass.lift_target ?? 0.6)) : null;
+        const aurora = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, auPass.exposure === "eye" ? "eye" : "long", Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? constant("S_sun"), Number(auPass.lift_target ?? 0.6)) : null;
         const most = Math.max(1, Math.min(64, Math.round(o.frames)));
         const budget = o.budget_ms ?? 6000;
         let n = 0;
@@ -111,7 +134,9 @@ export async function photograph(o: PhotoOptions): Promise<Photo> {
   if (!c) throw new Error(`no recipe of ${o.recipe}'s family draws on a canvas`);
   const pl = plan(c.doc, o.library, "canvas", 0, o.knobs);
   const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
-  const prepared = prepare(o.globe, String(relief.colour ?? "survey"), Number(relief.exaggeration ?? 12));
+  const colour = String(relief.colour ?? "survey");
+  const exaggeration = Number(relief.exaggeration ?? 12);
+  const prepared = o.prepared?.(o.globe, colour, exaggeration) ?? prepare(o.globe, colour, exaggeration);
   const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
   const big = document.createElement("canvas");
   drawCanvas(big, prepared, pl, o.lon, o.lat, o.size * 2, {}, atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null);

@@ -1,9 +1,10 @@
 <script lang="ts">
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
+  import { untrack } from "svelte";
   import { envelope, isPostcard, type Bookmark, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Card from "./Card.svelte";
-  import { keepStamp, stampFor } from "../../../ui-contract/src/index.ts";
+  import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
   import { packForSending } from "./pack.ts";
   import { loadSets, postcardSets } from "./sets.svelte.ts";
@@ -40,7 +41,20 @@
     return c ? { card: c, visiting: false } : null;
   });
   let stamps = $state<Record<string, string>>({});
-  const stampOf = (c: Postcard, visiting: boolean) => (visiting ? (c.stamp ?? null) : (stamps[c.id] ?? stampFor(scene.system, c.id)));
+  // Stamps drawn for cards that had none, saved into the campaign's bookmarks when the card is put down.
+  const toSave: Record<string, string> = {};
+  function saveStamps() {
+    let list = untrack(() => ws.bookmarks ?? []);
+    const before = list;
+    for (const [id, uri] of Object.entries(toSave)) (list = withStamp(list, id, uri)), delete toSave[id];
+    if (list.some((b, i) => b !== before[i])) ws.bookmarks = list;
+  }
+  $effect(() => {
+    void openId;
+    untrack(saveStamps);
+    return () => untrack(saveStamps);
+  });
+  const stampOf = (c: Postcard, visiting: boolean) => (visiting ? (c.stamp ?? null) : (stamps[c.id] ?? c.bookmark.stamp ?? stampFor(scene.system, c.id)));
 
   // The sets from packs (PC6): the base set, then any the stack carries.
   $effect(() => {
@@ -84,6 +98,9 @@
             if (opened.visiting) return;
             stamps = { ...stamps, [opened.card.id]: uri };
             keepStamp(scene.system, opened.card.id, uri);
+            // Saved with the campaign (FC1b) the first time a card has one, once the card is put down (changing the
+            // list while it is open would draw the front again); a card that has one keeps it.
+            if (!opened.card.bookmark.stamp) toSave[opened.card.id] = uri;
           }}
           onpack={() => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared })}
         />

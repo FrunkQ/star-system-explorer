@@ -64,56 +64,20 @@ pub struct CoreSettings {
     pub melt_depression_per_light: f64,
     /// Light elements in the core when the body does not say.
     pub light_fraction: f64,
-    pub k_mantle: f64,
+    /// The lower mantle's conductivity, W/m/K (the upper mantle's rock
+    /// numbers are the sheet's `mantle-rock` row: [`Rock`]).
     pub k_lower_mantle: f64,
-    pub alpha_mantle: f64,
-    pub cp_mantle: f64,
-    pub kappa_mantle: f64,
-    /// Upper-mantle viscosity at the reference temperature, Pa s, and the
-    /// activation energy, J/mol.
-    pub eta_ref: f64,
-    /// A dry mantle is this many times stiffer than a wet one (water weakens
-    /// olivine; Hirth and Kohlstedt 2003).
-    pub dry_viscosity_factor: f64,
-    /// Every mantle starts wet from its magma ocean. Under a stagnant lid it
-    /// loses its water to volcanism with this e-folding time, Gyr; sinking
-    /// plates carry water back down at the same rate.
-    pub degas_gyr: f64,
     /// How far below its melting point the core's centre must cool before a
     /// solid inner core first nucleates, K (Huguet et al. 2018: homogeneous
     /// nucleation needs hundreds of kelvin; impurities need less).
     pub nucleation_undercooling_k: f64,
-    pub t_ref_k: f64,
-    pub activation_j_mol: f64,
-    /// Lower mantle over upper mantle viscosity (Driscoll and Bercovici 2014).
-    pub lower_mantle_factor: f64,
     pub ra_critical: f64,
     pub ra_critical_boundary: f64,
     /// Mantle potential temperature after the magma ocean, K.
     pub t_mantle_start_k: f64,
-    /// The core starts hotter than the base of the magma ocean it sank
-    /// through by this much, K: the heat of its own sinking.
-    pub core_superheat_k: f64,
-    /// The mantle's liquidus, Simon form T₀ (P/P₀ + 1)^(1/c) (Andrault et al.
-    /// 2011, chondritic mantle): the base of the magma ocean the core leaves.
-    pub mantle_liquidus_t0_k: f64,
-    pub mantle_liquidus_p0_gpa: f64,
-    pub mantle_liquidus_c: f64,
     /// Magnesium comes out only of a core that formed hot: below this
     /// temperature at the core's top, none is left in solution to come out.
     pub mg_floor_k: f64,
-    /// Mantle potential temperature above which melting vents the excess heat
-    /// as volcanism under moving plates (a cap standing in for a melt model).
-    pub t_mantle_max_k: f64,
-    /// The mantle's solidus, T = a P² + b P + c in K with P in GPa, for dry
-    /// peridotite (Hirschmann 2000's °C fit, valid 0 to 10 GPa, with c
-    /// moved to kelvin: 1120.661 °C = 1393.811 K). Under a lid that
-    /// does not move, a mantle hotter than this at the lid's base melts, and
-    /// the melt carries the excess heat up through the lid as volcanism (a
-    /// heat pipe, Moore and Webb 2013), so the mantle cannot warm past it.
-    pub mantle_solidus_c: [f64; 3],
-    /// The pressure range the solidus fit holds over, GPa.
-    pub mantle_solidus_p_max_gpa: f64,
     /// Iron's equation of state (Vinet, hcp iron; Dewaele et al. 2006):
     /// density at no pressure, kg/m³, bulk modulus, GPa, and its slope.
     pub iron_rho0: f64,
@@ -142,7 +106,7 @@ pub struct CoreSettings {
 impl Default for CoreSettings {
     fn default() -> Self {
         CoreSettings {
-            k_core: 130.0,
+            k_core: 75.0,
             alpha_core: 1.25e-5,
             cp_core: 840.0,
             latent_j_kg: 7.5e5,
@@ -151,29 +115,12 @@ impl Default for CoreSettings {
             mg_per_k: 1.0e-5,
             melt_depression_per_light: 1.0,
             light_fraction: 0.1,
-            k_mantle: 3.0,
             k_lower_mantle: 10.0,
-            alpha_mantle: 1.5e-5,
-            cp_mantle: 1200.0,
-            kappa_mantle: 1.0e-6,
-            eta_ref: 1.0e21,
-            dry_viscosity_factor: 100.0,
-            degas_gyr: 1.0,
             nucleation_undercooling_k: 150.0,
-            t_ref_k: 1600.0,
-            activation_j_mol: 3.0e5,
-            lower_mantle_factor: 100.0,
             ra_critical: 660.0,
             ra_critical_boundary: 660.0,
             t_mantle_start_k: 1950.0,
-            core_superheat_k: 400.0,
-            mantle_liquidus_t0_k: 1940.0,
-            mantle_liquidus_p0_gpa: 29.0,
-            mantle_liquidus_c: 1.9,
             mg_floor_k: 3000.0,
-            t_mantle_max_k: 2200.0,
-            mantle_solidus_c: [-5.104, 132.899, 1393.811],
-            mantle_solidus_p_max_gpa: 10.0,
             iron_rho0: 8268.0,
             iron_k0_gpa: 163.4,
             iron_k0_prime: 5.38,
@@ -186,6 +133,165 @@ impl Default for CoreSettings {
             sigma_core: crate::giant_field::core_sigma().unwrap_or(1.0e6),
             spin_hours_default: 24.0,
         }
+    }
+}
+
+/// The upper mantle's rock as the march reads it (HF4b.2, melt design 8.1):
+/// the data sheet's `mantle-rock` and `basalt` rows in force, in SI units
+/// (melting curves in K with pressure in Pa).
+#[derive(Clone, PartialEq, Debug)]
+pub struct Rock {
+    pub density: f64,
+    pub k: f64,
+    pub kappa: f64,
+    pub cp: f64,
+    pub alpha: f64,
+    pub rigidity: f64,
+    /// How the rock's slow (transient) creep spreads over time scales: the
+    /// Andrade exponent of its tidal response (HF4c.1).
+    pub andrade_exponent: f64,
+    /// Creep: viscosity at `t_ref` for rock holding `water_ref` of water,
+    /// the activation energy, and water weakening (C / C_ref)^-r with C
+    /// floored at `water_floor` (HF7.1, Hirth and Kohlstedt 2003).
+    pub eta_ref: f64,
+    pub t_ref: f64,
+    pub activation: f64,
+    pub water_exponent: f64,
+    pub water_ref: f64,
+    pub water_floor: f64,
+    pub melt_weakening: f64,
+    /// Dry solidus and liquidus, a P² + b P + c, and the pressure they hold to.
+    pub solidus: [f64; 3],
+    pub liquidus: [f64; 3],
+    pub fits_to_pa: f64,
+    /// The magma ocean's liquidus, Simon form T₀ (P/P₀ + 1)^(1/c), P₀ in Pa.
+    pub liquidus_deep: [f64; 3],
+    pub latent: f64,
+    /// The solidus rises `solidus_rise` K when `solidus_rise_at` of the
+    /// mantle has been taken as melt (linear).
+    pub solidus_rise: f64,
+    pub solidus_rise_at: f64,
+    /// Water lowers the solidus by a X^b K, X wt% water in the melt
+    /// (Katz et al. 2003); water's share in minerals over melt.
+    pub solidus_water_drop: [f64; 2],
+    pub water_partition: f64,
+    /// Water's solubility in the melt, x = a p^b, p in Pa (Lebrun et al. 2013).
+    pub water_solubility: [f64; 2],
+    /// Regassing (Cowan and Abbot 2014): hydrated crust's thickness and
+    /// water, the share that survives into the deep mantle, and the ridge
+    /// length over the circumference.
+    pub hydrated_thickness: f64,
+    pub hydrated_water: f64,
+    pub regassing_efficiency: f64,
+    pub ridge_per_circumference: f64,
+    pub lockup: f64,
+    pub grain: f64,
+    pub perm_n: f64,
+    pub perm_c: f64,
+    /// Basalt: melt density and viscosity, and the solid crust's density.
+    pub melt_density: f64,
+    pub melt_viscosity: f64,
+    pub crust_density: f64,
+}
+
+fn base_sheet() -> &'static sse_reference::Reference {
+    static S: std::sync::OnceLock<sse_reference::Reference> = std::sync::OnceLock::new();
+    S.get_or_init(sse_reference::Reference::base)
+}
+
+impl Rock {
+    /// From the sheet in force; outside a kernel call (a test, a tool) the
+    /// shipped sheet.
+    pub fn in_force() -> Rock {
+        let ph = sse_physics::in_force();
+        Rock::from_sheet(ph.sheet())
+            .or_else(|| Rock::from_sheet(base_sheet()))
+            .expect("the base sheet carries mantle-rock and basalt")
+    }
+
+    pub fn from_sheet(r: &sse_reference::Reference) -> Option<Rock> {
+        use serde_json::Value as J;
+        let rock = r.row("mixtures", "mantle-rock")?;
+        let basalt = r.row("mixtures", "basalt")?;
+        let v = |row: &serde_json::Map<String, J>, path: &[&str]| -> Option<f64> {
+            let mut x = row.get(path[0])?;
+            for k in &path[1..] {
+                x = x.get(k)?;
+            }
+            x.get("v").and_then(J::as_f64).or_else(|| x.as_f64())
+        };
+        let c0 = r.constant("T0C")?;
+        // A °C fit in GPa to K in Pa.
+        let fit = |name: &str| -> Option<[f64; 3]> {
+            let c = rock.get("phases")?.get(name)?.get("coeffs")?.as_array()?;
+            let (a, b, c) = (
+                c.first()?.as_f64()?,
+                c.get(1)?.as_f64()?,
+                c.get(2)?.as_f64()?,
+            );
+            Some([a * 1e-18, b * 1e-9, c + c0])
+        };
+        let pair = |path: &[&str]| -> Option<[f64; 2]> {
+            let mut x = rock.get(path[0])?;
+            for k in &path[1..] {
+                x = x.get(k)?;
+            }
+            let c = x.get("coeffs")?.as_array()?;
+            Some([c.first()?.as_f64()?, c.get(1)?.as_f64()?])
+        };
+        let to_gpa = rock
+            .get("phases")?
+            .get("solidus")?
+            .get("valid_gpa")?
+            .as_array()?
+            .get(1)?
+            .as_f64()?;
+        let deep = rock
+            .get("phases")?
+            .get("liquidus_deep")?
+            .get("coeffs")?
+            .as_array()?;
+        Some(Rock {
+            density: v(rock, &["density"])?,
+            k: v(rock, &["thermal", "conductivity"])?,
+            kappa: v(rock, &["thermal", "diffusivity"])?,
+            cp: v(rock, &["thermal", "heat_capacity"])?,
+            alpha: v(rock, &["thermal", "expansivity"])?,
+            rigidity: v(rock, &["rigidity"])?,
+            andrade_exponent: v(rock, &["creep", "andrade_exponent"])?,
+            eta_ref: v(rock, &["creep", "viscosity_ref"])?,
+            t_ref: v(rock, &["creep", "t_ref"])?,
+            activation: v(rock, &["creep", "activation"])?,
+            water_exponent: v(rock, &["creep", "water_exponent"])?,
+            water_ref: v(rock, &["creep", "water_ref"])?,
+            water_floor: v(rock, &["creep", "water_floor"])?,
+            melt_weakening: v(rock, &["creep", "melt_weakening"])?,
+            solidus: fit("solidus")?,
+            liquidus: fit("liquidus")?,
+            fits_to_pa: to_gpa * 1e9,
+            liquidus_deep: [
+                deep.first()?.as_f64()?,
+                deep.get(1)?.as_f64()? * 1e9,
+                deep.get(2)?.as_f64()?,
+            ],
+            latent: v(rock, &["phases", "latent_fusion"])?,
+            solidus_rise: v(rock, &["phases", "solidus_rise_depleted"])?,
+            solidus_rise_at: v(rock, &["phases", "solidus_rise_depleted_at"])?,
+            solidus_water_drop: pair(&["phases", "solidus_water_drop"])?,
+            water_partition: v(rock, &["melt", "water_partition"])?,
+            water_solubility: pair(&["melt", "water_solubility"])?,
+            lockup: v(rock, &["melt", "lockup_share"])?,
+            grain: v(rock, &["melt", "grain_size"])?,
+            perm_n: v(rock, &["melt", "permeability_exponent"])?,
+            perm_c: v(rock, &["melt", "permeability_constant"])?,
+            melt_density: v(basalt, &["density_liquid"])?,
+            melt_viscosity: v(basalt, &["viscosity_liquid"])?,
+            crust_density: v(basalt, &["density"])?,
+            hydrated_thickness: v(basalt, &["regassing", "hydrated_thickness"])?,
+            hydrated_water: v(basalt, &["regassing", "hydrated_water"])?,
+            regassing_efficiency: v(basalt, &["regassing", "efficiency"])?,
+            ridge_per_circumference: v(basalt, &["regassing", "ridge_per_circumference"])?,
+        })
     }
 }
 
@@ -232,6 +338,13 @@ pub struct CoreStep {
     pub heat_radiogenic: f64,
     #[serde(default)]
     pub heat_tidal: f64,
+    /// HF4c.1: the world's own tidal response at this state (Im k2 of a
+    /// uniform Andrade body) and the heat it gives, W/m²: the heat the world
+    /// takes unless a measured heat is given.
+    #[serde(default)]
+    pub im_k2: f64,
+    #[serde(default)]
+    pub tidal_own: f64,
     #[serde(default)]
     pub core_heat: f64,
     #[serde(default)]
@@ -256,6 +369,19 @@ pub struct CoreStep {
     pub melt_erupted: f64,
     #[serde(default)]
     pub melt_retained: f64,
+    /// Share of the mantle's fertile rock left (1 at the start; melting
+    /// takes it, a crust pushed under or sinking plates bring it back).
+    #[serde(default)]
+    pub fertile: f64,
+    /// HF7.1: water in the mantle, ppm by mass; water bound in the crust,
+    /// kg; and water given to the air over the step that ended here, kg per
+    /// Myr (mantle water design section 2).
+    #[serde(default)]
+    pub water: f64,
+    #[serde(default)]
+    pub water_crust: f64,
+    #[serde(default)]
+    pub water_degassed: f64,
 }
 
 impl CoreStep {
@@ -283,6 +409,8 @@ impl CoreStep {
             heat_made: l(a.heat_made, b.heat_made),
             heat_radiogenic: l(a.heat_radiogenic, b.heat_radiogenic),
             heat_tidal: l(a.heat_tidal, b.heat_tidal),
+            im_k2: l(a.im_k2, b.im_k2),
+            tidal_own: l(a.tidal_own, b.tidal_own),
             core_heat: l(a.core_heat, b.core_heat),
             core_freezing: l(a.core_freezing, b.core_freezing),
             core_cooling: l(a.core_cooling, b.core_cooling),
@@ -293,6 +421,10 @@ impl CoreStep {
             melt_made: l(a.melt_made, b.melt_made),
             melt_erupted: l(a.melt_erupted, b.melt_erupted),
             melt_retained: l(a.melt_retained, b.melt_retained),
+            fertile: l(a.fertile, b.fertile),
+            water: l(a.water, b.water),
+            water_crust: l(a.water_crust, b.water_crust),
+            water_degassed: l(a.water_degassed, b.water_degassed),
         }
     }
 }
@@ -345,17 +477,35 @@ fn iron_melt_k(p_gpa: f64) -> f64 {
     1991.0 * m::pow(((p_gpa - 5.2) / 27.39 + 1.0).max(1e-6), 1.0 / 2.38)
 }
 
-/// Pressure at radius `rc` under a mantle of density `rho_m` from `rc` to
-/// `r` around a core of mass `mc`, Pa: its weight, integrated down.
-fn mantle_weight(r: f64, rc: f64, mc: f64, rho_m: f64) -> f64 {
+/// Pressure at radius `rc` under a mantle of mean density `rho_m` from `rc`
+/// to `r` around a core of mass `mc`, Pa: its weight, integrated down. Rock
+/// squeezed by its own weight is denser at depth: the density rises linearly
+/// with depth from the uncompressed rock's `rho_top` at the surface, its
+/// slope set by the mantle's mass (PREM's mantle is close to linear,
+/// Dziewonski and Anderson 1981). A mantle lighter on average than its rock
+/// (an icy or porous one) keeps one density throughout.
+fn mantle_weight(r: f64, rc: f64, mc: f64, rho_m: f64, rho_top: f64) -> f64 {
     let g_n = sse_core::constants::g();
     let d = r - rc;
+    let (r3, c3) = (r * r * r, rc * rc * rc);
+    let vol = 4.0 / 3.0 * m::PI * (r3 - c3);
+    let first = r * (r3 - c3) / 3.0 - (r3 * r - c3 * rc) / 4.0;
+    let (top, slope) = if rho_m > rho_top && first > 0.0 {
+        (rho_top, (rho_m - rho_top) * vol / (4.0 * m::PI * first))
+    } else {
+        (rho_m, 0.0)
+    };
     let n = 64;
     let mut p = 0.0;
     for i in 0..n {
         let rr = r - d * (i as f64 + 0.5) / n as f64;
-        let menc = mc + rho_m * 4.0 / 3.0 * m::PI * (rr * rr * rr - rc * rc * rc);
-        p += rho_m * g_n * menc / (rr * rr) * d / n as f64;
+        let rho = top + slope * (r - rr);
+        // Mass from the core out to `rr`: the core plus the shell's
+        // ∫ 4π r'² (top + slope (r − r')) dr'.
+        let (q3, q4) = (rr * rr * rr, rr * rr * rr * rr);
+        let shell =
+            4.0 * m::PI * ((top + slope * r) * (q3 - c3) / 3.0 - slope * (q4 - c3 * rc) / 4.0);
+        p += rho * g_n * (mc + shell) / (rr * rr) * d / n as f64;
     }
     p
 }
@@ -382,14 +532,74 @@ fn vinet_compression(p_gpa: f64, k0: f64, k0p: f64) -> f64 {
     0.5 * (lo + hi)
 }
 
+/// Melt and its heat at one state of the march (melt design 3.3 to 3.8):
+/// watts, m³/s of melt, W/m² of surface for the fluxes.
+#[derive(Clone, Copy, Debug)]
+struct Melt {
+    /// What convection brings to the lid's base (or the plate), W/m².
+    q_m: f64,
+    /// The lid's base temperature (the surface's under plates), K.
+    t_lb: f64,
+    /// The mantle's turnover speed, m/s.
+    u: f64,
+    /// The melt zone's mean melt share and thickness, m.
+    f_bar: f64,
+    thick: f64,
+    /// Melt made, erupted, m³/s; the lid's burial speed, m/s.
+    made: f64,
+    erupted: f64,
+    intruded: f64,
+    burial: f64,
+    /// Melt held in the zone (share) and its latent heat, J.
+    phi: f64,
+    e_phi: f64,
+    /// Heat made in the mantle, W; in the crust, W/m².
+    heat_m: f64,
+    h_cr: f64,
+    /// Heat the melt takes from the mantle, gives the surface, gives the
+    /// lid, W.
+    hm: f64,
+    he: f64,
+    hi: f64,
+    /// HF4c.1: the tidal heat the mantle takes, W/m² of surface (its own
+    /// response, or the given heat where one is given), and its own
+    /// response, Im k2, with the heat that gives.
+    tidal: f64,
+    im_k2: f64,
+    tidal_own: f64,
+}
+
+/// HF4c.1: the tide a world feels from its host. `load(t)` is the tidal heat
+/// at `t` Gyr per unit of the world's Im k2, W/m² of surface (the heating
+/// law's factor: the orbit, its stretch then and the host), `omega` the tide's frequency, rad/s. `given` says the heat is
+/// given (a measured heat): the world's own response is then worked out and
+/// published beside it, and the given heat is what heats it.
+pub struct TideLoad<'a> {
+    pub load: &'a dyn Fn(f64) -> f64,
+    pub omega: f64,
+    pub given: bool,
+}
+
+/// A tide whose heat could not reach a millionth of a watt a square metre
+/// even in the softest world (Im k2 of 3/2) is not worked through the
+/// history: planets round their star, far moons ("don't simulate what makes
+/// no difference").
+pub const TIDE_LOAD_FLOOR_W_M2: f64 = 1e-6 / 1.5;
+
+/// The thinnest a lid is kept, m: below it the lid has melted through.
+const LID_FLOOR: f64 = 1.0;
+
 /// The history, or None for a world with no iron core to speak of (or no
 /// solid interior). `heat_w_m2(t)` is the heat made at `t` Gyr, W/m² of
-/// surface: radiogenic, tidal.
+/// surface: radiogenic, and tidal heat given (a measured heat, past spans).
+/// `tide`, when the world feels one, adds the heat of its own tidal response
+/// at each step's state (HF4c.1, melt design 4.1).
 pub fn core_history(
     s: &CoreSettings,
     b: &Body,
     env: &SurfaceEnvelope,
     heat_w_m2: &dyn Fn(f64) -> (f64, f64),
+    tide: Option<&TideLoad>,
 ) -> Option<CoreHistory> {
     if b.deep_envelope || b.core_mass_fraction < 0.01 || b.mass_earth <= 0.0 {
         return None;
@@ -420,6 +630,7 @@ pub fn core_history(
     // The core's size from iron squeezed by its own and the mantle's weight:
     // guess a density, find the radius and the mean pressure, read iron's
     // density there, repeat.
+    let rock = Rock::in_force();
     let mut rho_c = rho_alloy0;
     let mut rc = 0.0;
     let mut p_cmb = 0.0;
@@ -430,7 +641,7 @@ pub fn core_history(
         }
         let vm = 4.0 / 3.0 * m::PI * (r * r * r - rc * rc * rc);
         let rho_m = mm / vm.max(1.0);
-        p_cmb = mantle_weight(r, rc, mc, rho_m);
+        p_cmb = mantle_weight(r, rc, mc, rho_m, rock.density);
         let p_mean = p_cmb + 0.4 * (2.0 / 3.0 * m::PI * g_n * rho_c * rho_c * rc * rc);
         let next = rho_alloy0 * vinet_compression(p_mean / 1e9, s.iron_k0_gpa, s.iron_k0_prime);
         if (next - rho_c).abs() < 0.1 {
@@ -446,6 +657,14 @@ pub fn core_history(
     let a_c = 4.0 * m::PI * rc * rc;
     let g_s = g_n * mass / (r * r);
     let g_c = g_n * mc / (rc * rc);
+    // HF4c.1: the tide it feels, worked only where it could matter.
+    let rho_bulk = mass / (4.0 / 3.0 * m::PI * r * r * r);
+    let (omega, given) = tide.map_or((0.0, false), |x| (x.omega, x.given));
+    let load_at = |t: f64| {
+        tide.map(|x| (x.load)(t))
+            .filter(|l| *l >= TIDE_LOAD_FLOOR_W_M2)
+            .unwrap_or(0.0)
+    };
     let melt =
         |p_pa: f64| iron_melt_k(p_pa / 1e9) * (1.0 - s.melt_depression_per_light * light).max(0.3);
     let p_at = |rr: f64| p_cmb + 2.0 / 3.0 * m::PI * g_n * rho_c * rho_c * (rc * rc - rr * rr);
@@ -470,7 +689,7 @@ pub fn core_history(
         }
         lo
     };
-    let adiabat_ratio = m::exp(s.alpha_mantle * g_s * d / s.cp_mantle);
+    let adiabat_ratio = m::exp(rock.alpha * g_s * d / rock.cp);
     let eps_m = 0.5 * (1.0 + adiabat_ratio);
     let eps_c = {
         // Mean of the adiabat over the core's mass, relative to its top.
@@ -485,28 +704,69 @@ pub fn core_history(
         }
         num / den
     };
-    let mut wet = 1.0_f64;
-    let eta = |t: f64, wet: f64| {
-        s.eta_ref
-            * m::pow(s.dry_viscosity_factor.max(1.0), 1.0 - wet.clamp(0.0, 1.0))
-            * m::exp(s.activation_j_mol / R_GAS * (1.0 / t.max(100.0) - 1.0 / s.t_ref_k))
+    let ph = sse_physics::in_force();
+    let block = |id: &str, x: &[f64]| -> Vec<f64> {
+        ph.blocks()
+            .run(id, x)
+            .unwrap_or_else(|e| panic!("base block {id}: {e}"))
+    };
+    // Creep weakened by the mantle's water, `wet` its mass fraction (HF7.1:
+    // (C / C_ref)^-r, C floored where rock creeps as dry; Hirth and Kohlstedt
+    // 2003), softened by the melt the rock holds (`sse.melt.softening`, Mei
+    // et al. 2002).
+    let eta = |t: f64, wet: f64, phi: f64| {
+        let c = wet.max(1e-30);
+        let dry = rock.eta_ref
+            * block(
+                "sse.melt.water_creep",
+                &[
+                    c,
+                    rock.water_floor,
+                    rock.water_ref.max(1e-30),
+                    rock.water_exponent,
+                ],
+            )[0]
+            * m::exp(rock.activation / R_GAS * (1.0 / t.max(100.0) - 1.0 / rock.t_ref));
+        if phi > 0.0 {
+            block(
+                "sse.melt.softening",
+                &[phi, rock.lockup, rock.melt_weakening, dry, rock.rigidity],
+            )[0]
+        } else {
+            dry
+        }
     };
     let t_s = env.t_surface_now_k.max(1.0);
     let age = b.age_gyr.max(0.0);
     let start = (b.magma_end_myr / 1000.0).clamp(0.0, age);
     let mut t_u = s.t_mantle_start_k;
-    // The core leaves the magma ocean at its base's temperature (liquid
-    // itself at least), plus the heat of sinking.
-    let liquidus = s.mantle_liquidus_t0_k
-        * m::pow(
-            p_cmb / 1e9 / s.mantle_liquidus_p0_gpa.max(1e-9) + 1.0,
-            1.0 / s.mantle_liquidus_c.max(1e-9),
-        );
-    let mut t_c = liquidus.max(melt(p_cmb)) + s.core_superheat_k;
+    // The core's start (HF7.2): metal last met molten rock at a share of the
+    // core-mantle boundary's pressure, on the rock's liquidus there, and
+    // warmed on its own adiabat sinking to the core (Rubie et al. 2015). A
+    // giant impact that melted the whole mantle leaves the core at the
+    // liquidus at the core's top plus the impact's excess (Zhou et al. 2024).
+    let [l_t0, l_p0, l_c] = rock.liquidus_deep;
+    let formed = block(
+        "sse.core.start_temperature",
+        &[
+            p_cmb,
+            b.giant_impact_share.unwrap_or(0.0),
+            l_t0,
+            l_p0,
+            l_c,
+            s.alpha_core,
+            rho_c,
+            s.cp_core,
+        ],
+    )[0];
+    let mut t_c = formed.max(melt(p_cmb));
+    // The regime at `t`; past the timeline's end (the grid's last point
+    // overshoots the body's age) the last regime holds.
     let mobile_at = |t: f64| {
         env.timeline
             .iter()
             .find(|x| t >= x.from_gyr && t <= x.to_gyr)
+            .or_else(|| env.timeline.iter().rfind(|x| t > x.to_gyr))
             .map(|x| x.regime == "mobile-lid" || x.regime.contains("magma"))
             .unwrap_or(false)
     };
@@ -524,123 +784,369 @@ pub fn core_history(
     let mut on_prev = false;
     let mut first = true;
     let mut why_now;
-    // Heat melting carried out through the lid over the last step, W.
-    let mut vented = 0.0;
-    let solidus = |p_pa: f64| {
-        let p = (p_pa / 1e9).clamp(0.0, s.mantle_solidus_p_max_gpa);
-        let [a, b, c] = s.mantle_solidus_c;
-        a * p * p + b * p + c
-    };
-    // Heat out of the mantle's top, W/m², for a mantle at `t_u`: moving
-    // plates, or a stagnant lid (Solomatov and Moresi 2000).
-    let top = |t_u: f64, mobile: bool, wet: f64| {
+    // Heat out of the mantle's top, W/m², for a mantle at `t_u` of viscosity
+    // `eta`: moving plates, or a stagnant lid (Solomatov and Moresi 2000).
+    let top = |t_u: f64, mobile: bool, eta: f64| {
         let dtm = (t_u - t_s).max(0.0);
-        let ra = s.alpha_mantle * rho_m * g_s * dtm * d * d * d / (s.kappa_mantle * eta(t_u, wet));
+        let ra = rock.alpha * rho_m * g_s * dtm * d * d * d / (rock.kappa * eta);
         if mobile {
-            s.k_mantle * dtm / d * m::cbrt((ra / s.ra_critical).max(0.0))
+            rock.k * dtm / d * m::cbrt((ra / s.ra_critical).max(0.0))
         } else {
-            let theta = s.activation_j_mol * dtm / (R_GAS * t_u * t_u);
-            0.53 * s.k_mantle * dtm / d * m::pow(theta.max(1.0), -4.0 / 3.0) * m::cbrt(ra.max(0.0))
+            let theta = rock.activation * dtm / (R_GAS * t_u * t_u);
+            0.53 * rock.k * dtm / d * m::pow(theta.max(1.0), -4.0 / 3.0) * m::cbrt(ra.max(0.0))
         }
     };
     // HF4b.1: the stiff lid is kept state (melt design 3.2). Its base is a
     // fixed step below the mantle (`sse.heat.lid_base_temperature`), it
-    // conducts what its thickness allows (`sse.heat.lid_conduction_with_burial`,
-    // nothing buried until HF4b.2), and it thickens when its base loses more
-    // than the mantle delivers (`sse.heat.lid_growth`, the Stefan rule,
-    // stepped backward so it is stable at any step: a young lid grows as √t
-    // and its surface heat falls as 1/√t while the mantle below loses only
-    // what convection brings it).
-    let ph = sse_physics::in_force();
-    let block = |id: &str, x: &[f64]| -> Vec<f64> {
-        ph.blocks()
-            .run(id, x)
-            .unwrap_or_else(|e| panic!("base block {id}: {e}"))
-    };
+    // conducts what its thickness allows with the lava burying it
+    // (`sse.heat.lid_conduction_with_burial`), and it thickens when its base
+    // loses more than the mantle and the intruded melt deliver
+    // (`sse.heat.lid_growth`, the Stefan rule, stepped backward so it is
+    // stable at any step).
     let lid_base = |t_u: f64| {
-        block("sse.heat.lid_base_temperature", &[t_u, s.activation_j_mol])[0]
-            .clamp(t_s, t_u.max(t_s))
+        block("sse.heat.lid_base_temperature", &[t_u, rock.activation])[0].clamp(t_s, t_u.max(t_s))
     };
-    let conduct = |t_l: f64, lid: f64| {
-        block(
+    // Lava buries the lid at the erupted mass flux; the burial's Péclet
+    // number is that flux over k/c, so the diffusivity paired with the melt's
+    // volume flux is k/(ρ_melt c), and the lid's heat sum closes exactly.
+    let kappa_burial = rock.k / (rock.melt_density * rock.cp);
+    // Surface and base conduction of a lid `lid` thick over a base at `t_lb`,
+    // with heat `h_cr` W/m² made in its crust and lava burying it at `v` m/s.
+    let conduct = |t_lb: f64, lid: f64, h_cr: f64, v: f64| {
+        let q = block(
             "sse.heat.lid_conduction_with_burial",
-            &[s.k_mantle, t_l, t_s, lid, 0.0, 0.0, s.kappa_mantle],
-        )[0]
-    };
-    // The lid's backward step: ρc(T_m − T_l)(D′ − D)/h = k(T_l − T_s)/D′ − q_m,
-    // the positive root of its quadratic in D′.
-    let grow = |lid: f64, t_u: f64, q_m: f64, h_s: f64| {
-        let t_l = lid_base(t_u);
-        let a2 = rho_m * s.cp_mantle * (t_u - t_l).max(1.0);
-        let bq = a2 * lid - h_s * q_m;
-        let c = h_s * s.k_mantle * (t_l - t_s).max(0.0);
-        ((bq + m::sqrt(bq * bq + 4.0 * a2 * c)) / (2.0 * a2)).clamp(1.0, d.max(1.0))
+            &[rock.k, t_lb, t_s, lid, h_cr, v, kappa_burial],
+        );
+        (q[0], q[1])
     };
     // A plate's thickness: the rock that conducts what the mantle loses.
-    let plate = |t_u: f64, q: f64| (s.k_mantle * (t_u - t_s) / q.max(1e-12)).clamp(1.0, d.max(1.0));
-    let mut lid = if mobile_at(t) {
-        plate(t_u, top(t_u, true, wet))
-    } else {
-        grow(0.0, t_u, 0.0, h_next * sec)
-    };
-    // The hottest the mantle can be. Under moving plates, the cap. Under a
-    // lid, the solidus at the lid's base, the lid as thick as the rock that
-    // conducts what the mantle's top loses: a hotter mantle loses more, so
-    // its lid is thinner and its base melts sooner. The temperature that is
-    // its own lid's solidus, by bisection.
-    let hottest = |mobile: bool, wet: f64| {
-        let max = s.t_mantle_max_k.max(t_s);
-        if mobile {
-            return max;
-        }
-        let over = |t_u: f64| {
-            let lid = (s.k_mantle * (t_u - t_s) / top(t_u, false, wet).max(1e-12)).clamp(0.0, d);
-            t_u - solidus(rho_m * g_s * lid)
+    let plate = |t_u: f64, q: f64| (rock.k * (t_u - t_s) / q.max(1e-12)).clamp(1.0, d.max(1.0));
+    let lid_max = d * (1.0 - 1e-6);
+    // The melting curves' floor: the mantle's base, or the depth where the
+    // fits stop holding.
+    let floor = d.min(rock.fits_to_pa / (rho_m * g_s));
+    let a_lid_top = |lid: f64| 4.0 * m::PI * (r - lid) * (r - lid);
+    // Melt and its heat for a mantle at `t_u` (melt design 3.3 to 3.8) under
+    // a lid `lid` thick (a plate: the zone starts at the surface), its rock
+    // softened by `phi_soft`, with `taken` of it already taken as melt, its
+    // fertile share `x`, water `wet` and heat-making share `hpe`, heated by
+    // `qc` W from the core and `rad`, `tidal` W/m² made.
+    #[allow(clippy::too_many_arguments)]
+    let melt_at = |t_u: f64,
+                   lid: f64,
+                   mobile: bool,
+                   x: f64,
+                   wet: f64,
+                   hpe: f64,
+                   phi_soft: f64,
+                   taken: f64,
+                   qc: f64,
+                   rad: f64,
+                   tidal: f64,
+                   load: f64| {
+        let eta_m = eta(t_u, wet, phi_soft);
+        let q_m = top(t_u, mobile, eta_m);
+        // The world's own tidal response at this state (HF4c.1): a uniform
+        // Andrade body of the mantle's rock at its viscosity now.
+        let im_k2 = if load > 0.0 {
+            block(
+                "sse.tides.andrade_response",
+                &[
+                    rock.rigidity,
+                    eta_m,
+                    rho_bulk,
+                    g_s,
+                    r,
+                    omega,
+                    rock.andrade_exponent,
+                    1.0,
+                ],
+            )[0]
+            .max(0.0)
+        } else {
+            0.0
         };
-        if over(max) <= 0.0 {
-            return max;
+        let tidal_own = load * im_k2;
+        let tidal = if given { tidal } else { tidal + tidal_own };
+        let t_lb = if mobile { t_s } else { lid_base(t_u) };
+        let z_top = if mobile { 0.0 } else { lid };
+        let u = if q_m > 0.0 && t_u > t_lb {
+            block(
+                "sse.heat.boundary_layer_speed",
+                &[rock.kappa, d, rock.k, t_u - t_lb, q_m],
+            )[0]
+        } else {
+            0.0
+        };
+        // Depleted rock melts hotter; water lowers the solidus by a X^b K, X
+        // the water (wt%) of the first melt, C / D (Katz et al. 2003; HF7.1).
+        let x_melt = 100.0 * (wet / rock.water_partition.max(1e-9)).min(1.0);
+        let [wa, wb] = rock.solidus_water_drop;
+        let rise = rock.solidus_rise * taken / rock.solidus_rise_at.max(1e-9)
+            - wa * m::pow(x_melt.max(0.0), wb);
+        let [sa, sb, sc] = rock.solidus;
+        let [la, lb, lc] = rock.liquidus;
+        let z = block(
+            "sse.melt.zone",
+            &[
+                t_u,
+                z_top,
+                floor,
+                rho_m,
+                g_s,
+                rock.alpha,
+                rock.cp,
+                rock.latent,
+                sa,
+                sb,
+                sc,
+                la,
+                lb,
+                lc,
+                rise,
+            ],
+        );
+        let (f_bar, thick) = (z[0], z[1]);
+        let r_mid = r - z_top - 0.5 * thick;
+        let v_zone = 4.0 * m::PI * r_mid * r_mid * thick;
+        // Under plates melt carries only its latent heat: the plate scaling
+        // already counts the cooling of the new crust (3.8).
+        let t_carry = if mobile { t_u } else { t_lb };
+        let per = rock.latent + rock.cp * (t_u - t_carry);
+        let supply = if f_bar > 0.0 && u > 0.0 {
+            block("sse.melt.supply", &[u, f_bar, v_zone, x, d])[0]
+        } else {
+            0.0
+        };
+        let heat_m = (rad * hpe + tidal) * a_s;
+        let surplus = heat_m + qc - q_m * a_s - rock.melt_density * supply * per;
+        let in_place = if surplus > 0.0 && v_zone > 0.0 {
+            let r_top = r - z_top;
+            let v_mantle = 4.0 / 3.0 * m::PI * (r_top * r_top * r_top - rc * rc * rc);
+            let f_z = (v_zone / v_mantle.max(1.0)).min(1.0);
+            let f_t = (tidal * a_s / heat_m.max(1e-30)).clamp(0.0, 1.0);
+            block(
+                "sse.melt.in_place",
+                &[
+                    surplus,
+                    f_z * (1.0 - f_t) + f_t,
+                    rock.melt_density,
+                    rock.latent,
+                    rock.cp,
+                    t_u,
+                    t_carry,
+                ],
+            )[0]
+        } else {
+            0.0
+        };
+        let made = supply + in_place;
+        let phi = if made > 0.0 {
+            block(
+                "sse.melt.retained",
+                &[
+                    made,
+                    a_lid_top(z_top),
+                    rock.melt_viscosity,
+                    rock.grain,
+                    (rock.density - rock.melt_density).max(1.0),
+                    g_s,
+                    rock.perm_n,
+                    rock.perm_c,
+                    rock.lockup,
+                ],
+            )[0]
+        } else {
+            0.0
+        };
+        let e = block("sse.melt.erupted_share", &[made, a_s]);
+        let (erupted, intruded, burial) = (e[0], e[1], e[2]);
+        let (hm, he, hi) = if mobile {
+            let hm = rock.melt_density * made * rock.latent;
+            (hm, hm, 0.0)
+        } else {
+            let h = block(
+                "sse.melt.heat_carried",
+                &[
+                    rock.melt_density,
+                    erupted,
+                    intruded,
+                    rock.latent,
+                    rock.cp,
+                    t_u,
+                    t_lb,
+                    t_s,
+                ],
+            );
+            (h[0], h[1], h[2])
+        };
+        Melt {
+            q_m,
+            t_lb,
+            u,
+            f_bar,
+            thick,
+            made,
+            erupted,
+            intruded,
+            burial,
+            phi,
+            e_phi: rock.melt_density * phi * v_zone * rock.latent,
+            heat_m,
+            h_cr: rad * (1.0 - hpe),
+            hm,
+            he,
+            hi,
+            tidal,
+            im_k2,
+            tidal_own,
         }
-        let (mut lo, mut hi) = (t_s, max);
-        for _ in 0..50 {
+    };
+    // The lid a step `h_s` seconds on, by the backward Stefan rule
+    // ρc(T_m − T_l)(D′ − D)/h = q_base(D′) − q_m − q_intruded, its base
+    // conduction choked by burial: the root in D′, by halving (the left side
+    // rises with D′ and the base's conduction falls).
+    let grow = |lid: f64, t_u: f64, f: &Melt, h_s: f64| {
+        let a2 = rho_m * rock.cp * (t_u - f.t_lb).max(1.0);
+        let need = |d1: f64| {
+            a2 * (d1 - lid) / h_s - conduct(f.t_lb, d1, f.h_cr, f.burial).1 + f.q_m + f.hi / a_s
+        };
+        let (mut lo, mut hi) = (LID_FLOOR, lid_max.max(LID_FLOOR));
+        if need(lo) >= 0.0 {
+            return lo;
+        }
+        if need(hi) <= 0.0 {
+            return hi;
+        }
+        for _ in 0..60 {
             let mid = 0.5 * (lo + hi);
-            if over(mid) > 0.0 {
+            if need(mid) > 0.0 {
                 hi = mid;
             } else {
                 lo = mid;
             }
+            if hi - lo <= 1e-6 * hi {
+                break;
+            }
         }
-        lo
+        0.5 * (lo + hi)
+    };
+    let c_m = mm * rock.cp * eps_m;
+    // Kept melt state: fertile share, water (mass fraction of the mantle),
+    // heat-making share in the mantle, the crust's mass, the melt held (for
+    // softening) and its latent heat. The crust's water, as a mass fraction
+    // of the mantle, and the water given to the air last step, kg per Myr.
+    // HF7.1: the mantle starts with formation's water (`interior.mantle_water`);
+    // a world from facts alone starts with what its magma ocean's solid
+    // keeps of its bulk water, its air kept (`sse.formation.mantle_water`).
+    let w0 = b.mantle_water_kg.unwrap_or_else(|| {
+        let w = b.water_fraction.max(0.0) * mass;
+        let rs = sse_physics::row("mixtures", "mantle-rock");
+        let melt_row = |k: &str| {
+            rs.as_ref()
+                .and_then(|r| sse_physics::row_number(r, &["melt", k]))
+        };
+        let sol = rs.as_ref().and_then(|r| {
+            r.get("melt")?
+                .get("water_solubility")?
+                .get("coeffs")?
+                .as_array()
+                .cloned()
+        });
+        let coef = |i: usize| sol.as_ref().and_then(|c| c.get(i)?.as_f64()).unwrap_or(0.0);
+        let kept =
+            melt_row("water_partition").unwrap_or(0.0) + melt_row("trapped_share").unwrap_or(0.0);
+        block(
+            "sse.formation.mantle_water",
+            &[
+                w,
+                mm,
+                g_s,
+                4.0 * m::PI * r * r,
+                kept,
+                coef(0),
+                1.0,
+                coef(1),
+                0.0,
+            ],
+        )[0]
+    });
+    let (mut x, mut wet, mut hpe, mut m_cr, mut phi, mut e_phi) = (
+        1.0_f64,
+        (w0 / mm).max(0.0),
+        1.0_f64,
+        0.0_f64,
+        0.0_f64,
+        0.0_f64,
+    );
+    let mut wet_cr = 0.0_f64;
+    let mut degassed = 0.0_f64;
+    // The surface's water, kg, that plates can draw down: today's oceans to
+    // start (a world from facts), plus what the mantle gives the air.
+    let mut surface_w =
+        b.oceans.max(0.0) * sse_physics::constant_or_base("M_ocean_earth").unwrap_or(0.0);
+    let mut lid = if mobile_at(t) {
+        plate(t_u, top(t_u, true, eta(t_u, wet, 0.0)))
+    } else {
+        let f0 = melt_at(t_u, 0.0, false, x, wet, hpe, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let f0 = Melt {
+            q_m: 0.0,
+            hi: 0.0,
+            burial: 0.0,
+            h_cr: 0.0,
+            ..f0
+        };
+        grow(0.0, t_u, &f0, h_next * sec)
     };
     let mut why_kept = String::new();
     let mut on_kept = false;
+    let (mut melting_prev, mut erupting_prev, mut recycling) = (false, false, false);
     loop {
         // Fluxes at this state.
         let mobile = mobile_at(t);
-        let q_top = top(t_u, mobile, wet);
-        if mobile {
-            lid = plate(t_u, q_top);
-        }
-        let q_cond = if mobile {
-            q_top
-        } else {
-            conduct(lid_base(t_u), lid)
-        };
         let t_l = t_u * adiabat_ratio;
         let dtc = t_c - t_l;
         let q_cmb = if dtc > 0.0 {
-            let eta_l = s.lower_mantle_factor * eta(t_u, wet);
+            // The boundary layer's stiffness: soft as the upper mantle without
+            // bridgmanite, weak with post-perovskite, stiff without it.
+            let stiff = block("sse.core.boundary_stiffness", &[p_cmb, t_l])[0];
+            let eta_l = stiff * eta(t_u, wet, 0.0);
             let delta = m::cbrt(
-                s.kappa_mantle * eta_l * s.ra_critical_boundary
-                    / (s.alpha_mantle * rho_m * g_c * dtc),
+                rock.kappa * eta_l * s.ra_critical_boundary / (rock.alpha * rho_m * g_c * dtc),
             );
-            s.k_lower_mantle * dtc / delta.min(d)
+            // A step can take no more than the heat the core holds above the
+            // mantle's base: the flux dies as the two meet. Without this a
+            // small core under soft rock (no bridgmanite) overshoots in one
+            // explicit step and the march runs away.
+            let held = mc * s.cp_core * eps_c * dtc / (a_c * h_next * sec);
+            (s.k_lower_mantle * dtc / delta.min(d)).min(held)
         } else {
             0.0
         };
-        let (radiogenic, tidal) = heat_w_m2(t);
-        let heat = (radiogenic + tidal) * a_s;
+        let (radiogenic, tidal_given) = heat_w_m2(t);
         let qc = q_cmb * a_c;
-        let qs = q_top * a_s;
+        let f = melt_at(
+            t_u,
+            lid,
+            mobile,
+            x,
+            wet,
+            hpe,
+            phi,
+            m_cr / mm,
+            qc,
+            radiogenic,
+            tidal_given,
+            load_at(t),
+        );
+        if mobile {
+            lid = plate(t_u, f.q_m);
+        }
+        let (q_cond, q_base) = if mobile {
+            (f.q_m + f.h_cr, f.q_m)
+        } else {
+            conduct(f.t_lb, lid, f.h_cr, f.burial)
+        };
         // The core: cooling plus freezing pays for what leaves its top.
         if !nucleated {
             let under = melt(p_at(0.0)) - t_c * m::exp(rc * rc / d2);
@@ -648,12 +1154,29 @@ pub fn core_history(
                 // The undercooled centre freezes at once to the size the
                 // melting curve allows; its latent heat warms the core back.
                 nucleated = true;
+                // The warmed core and the frozen mass agree where
+                // T = T0 + L m_ic(T) / C; the frozen mass falls as T rises,
+                // so the balance has one root, found by halving (a plain
+                // repeat can swing between "none frozen" and "all frozen").
                 let t0 = t_c;
-                for _ in 0..12 {
-                    let ri = inner(t_c);
-                    let m_ic = rho_c * 4.0 / 3.0 * m::PI * ri * ri * ri;
-                    t_c = t0
-                        + (s.latent_j_kg + s.gravitational_j_kg) * m_ic / (mc * s.cp_core * eps_c);
+                let lat = (s.latent_j_kg + s.gravitational_j_kg) / (mc * s.cp_core * eps_c);
+                let gap = |t: f64| {
+                    let ri = inner(t);
+                    t - t0 - lat * rho_c * 4.0 / 3.0 * m::PI * ri * ri * ri
+                };
+                let (mut lo, mut hi) = (t0, t0 + lat * mc + 1.0);
+                if gap(lo) < 0.0 {
+                    for _ in 0..60 {
+                        let mid = 0.5 * (lo + hi);
+                        if gap(mid) < 0.0 {
+                            lo = mid;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    t_c = hi;
+                } else {
+                    t_c = lo;
                 }
             }
         }
@@ -667,8 +1190,7 @@ pub fn core_history(
         let freeze =
             (s.latent_j_kg + s.gravitational_j_kg) * rho_c * 4.0 * m::PI * ric * ric * dr_dt;
         let cool_c = qc / (mc * s.cp_core * eps_c + freeze); // K/s
-        let cool_m = (qs - heat - qc) / (mm * s.cp_mantle * eps_m);
-        // The dynamo's power at this state.
+                                                             // The dynamo's power at this state.
         let q_ad = adiabatic_flux(s.k_core, s.alpha_core, g_c, t_c, s.cp_core);
         let mdot_ic = rho_c * 4.0 * m::PI * ric * ric * dr_dt * cool_c;
         // Latent heat from freezing is already in what crosses the top (the
@@ -782,9 +1304,80 @@ pub fn core_history(
                 tw(q_ad * a_c)
             )
         };
-        let erupted = vented / a_s;
+        // A lid melted through at its floor passes what it cannot carry
+        // straight out as lava (as the step does).
+        let mut lid_cooling = if mobile {
+            0.0
+        } else {
+            q_base - f.q_m - f.hi / a_s
+        };
+        let mut erupted = f.he / a_s;
+        if !mobile && lid <= LID_FLOOR && lid_cooling < 0.0 {
+            erupted -= lid_cooling;
+            lid_cooling = 0.0;
+        }
+        let heat_lost = q_cond + erupted;
         let core_heat = qc / a_s;
         let core_freezing = freeze * cool_c / a_s;
+        let myr = sec / 1000.0;
+        // The melt's marks (melt design 6.3).
+        let melting = f.made > 0.0;
+        let erupting = heat_lost > 0.0 && erupted > 0.5 * heat_lost;
+        let crust_km = if mobile {
+            // A plate's crust is the melt of the column it rose through.
+            f.f_bar * f.thick * rock.density / rock.crust_density / 1000.0
+        } else {
+            m_cr / (rock.crust_density * a_s) / 1000.0
+        };
+        if melting != melting_prev && !(first && !melting) {
+            let why = if melting {
+                format!(
+                    "{:.2} Gyr ago: rock rising under the {} crossed its melting point; the melt zone is {:.0} km thick and on average {:.0} per cent molten, making {:.2} km³ of melt a year.",
+                    ago,
+                    if mobile { "plates" } else { "lid" },
+                    f.thick / 1000.0,
+                    f.f_bar * 100.0,
+                    f.made * (sec / 1e9) / 1e9
+                )
+            } else {
+                format!(
+                    "{:.2} Gyr ago: the mantle ({:.0} K) no longer reaches its melting point anywhere under the {:.0} km {}, so no new lava forms.",
+                    ago,
+                    t_u,
+                    lid / 1000.0,
+                    if mobile { "plate" } else { "lid" }
+                )
+            };
+            events.push(CoreEvent {
+                t_gyr: t,
+                kind: if melting {
+                    "melting-start"
+                } else {
+                    "last-lavas"
+                }
+                .into(),
+                why,
+            });
+        }
+        if erupting != erupting_prev && !(first && !erupting) {
+            events.push(CoreEvent {
+                t_gyr: t,
+                kind: if erupting { "erupting" } else { "conducting" }.into(),
+                why: format!(
+                    "{:.2} Gyr ago: lava carries {:.0} per cent of the {:.3} W/m² leaving the surface; {}.",
+                    ago,
+                    100.0 * erupted / heat_lost.max(1e-30),
+                    heat_lost,
+                    if erupting {
+                        "the world loses more heat by eruption than by conduction through its lid"
+                    } else {
+                        "conduction through the lid now carries most of it"
+                    }
+                ),
+            });
+        }
+        melting_prev = melting;
+        erupting_prev = erupting;
         if t <= age + 1e-12 {
             why_kept = why_now.clone();
             on_kept = on;
@@ -794,7 +1387,7 @@ pub fn core_history(
             t_mantle_k: t_u,
             t_cmb_k: t_c,
             q_core_tw: qc / 1e12,
-            q_surface_tw: (q_cond + erupted) * a_s / 1e12,
+            q_surface_tw: heat_lost * a_s / 1e12,
             q_cmb_w_m2: q_cmb,
             q_adiabat_w_m2: q_ad,
             q_dynamo_w_m2: q_dyn.max(0.0),
@@ -803,22 +1396,31 @@ pub fn core_history(
             rm,
             onset,
             field_ut: field,
-            heat_lost: q_cond + erupted,
+            heat_lost,
             heat_conducted: q_cond,
             heat_erupted: erupted,
-            heat_made: radiogenic + tidal,
+            heat_made: radiogenic + f.tidal,
             heat_radiogenic: radiogenic,
-            heat_tidal: tidal,
+            heat_tidal: f.tidal,
+            im_k2: f.im_k2,
+            tidal_own: f.tidal_own,
             core_heat,
             core_freezing,
             core_cooling: core_heat - core_freezing,
-            mantle_cooling: q_top + erupted - (radiogenic + tidal) - core_heat,
-            lid_cooling: q_cond - q_top,
+            // The mantle's stored heat, its retained melt's latent heat
+            // included: it loses the convected flux and the melt's heat and
+            // gains its share of the heat made and the core's.
+            mantle_cooling: f.q_m + f.hm / a_s - f.heat_m / a_s - core_heat,
+            lid_cooling,
             lid_km: lid / 1000.0,
-            crust_km: 0.0,
-            melt_made: 0.0,
-            melt_erupted: 0.0,
-            melt_retained: 0.0,
+            crust_km,
+            melt_made: f.made / a_s * myr,
+            melt_erupted: f.erupted / a_s * myr,
+            melt_retained: f.phi,
+            fertile: x,
+            water: wet * 1e6,
+            water_crust: wet_cr * mm,
+            water_degassed: degassed,
         });
         ric_prev = ric;
         first = false;
@@ -829,28 +1431,215 @@ pub fn core_history(
         // falls between two grid points (6.1).
         let h = h_next;
         h_next = (h_next * growth).min(step_cap);
-        if !mobile {
-            lid = grow(lid, t_u, q_top, h * sec);
-        }
-        t_c -= cool_c * h * sec;
-        t_u -= cool_m * h * sec;
-        // Melting carries out whatever would lift the mantle past the
-        // hottest it can be, as volcanism through the lid. HF1's stand-in,
-        // read on the steady lid it was built on, not the kept one: on the
-        // kept young lid (a few km thick) it caps a young mantle at the
-        // surface solidus and vents 500 K of it in one step, which no melt
-        // supply could carry and which killed Mars's field at birth.
-        // HF4b.2 replaces the cap with melting itself.
-        let cap = hottest(mobile, wet);
-        vented = if t_u > cap {
-            (t_u - cap) * mm * s.cp_mantle * eps_m / (h * sec)
-        } else {
-            0.0
+        let h_s = h * sec;
+        // The core steps on its own flux at this state.
+        t_c -= cool_c * h_s;
+        // The mantle steps implicitly (melt design 6.2): the new temperature
+        // is the one whose own fluxes give the change, found by halving (the
+        // heat it loses rises with its temperature, the heat it keeps falls).
+        let (rad1, tid1) = heat_w_m2(t + h);
+        let taken = m_cr / mm;
+        let load1 = load_at(t + h);
+        let at = |t1: f64| {
+            melt_at(
+                t1, lid, mobile, x, wet, hpe, phi, taken, qc, rad1, tid1, load1,
+            )
         };
-        t_u = t_u.clamp(t_s, cap);
-        // Water: lost to volcanism under a lid, carried back down by plates.
-        let relax = 1.0 - m::exp(-h / s.degas_gyr.max(1e-6));
-        wet += ((if mobile { 1.0 } else { 0.0 }) - wet) * relax;
+        let gain = |g: &Melt| g.heat_m + qc - g.q_m * a_s - g.hm;
+        let miss = |t1: f64| {
+            let g = at(t1);
+            c_m * (t1 - t_u) + (g.e_phi - e_phi) - gain(&g) * h_s
+        };
+        // Bracket the answer near the present temperature, as wide as an
+        // explicit step would move it, widening until it holds the root; a
+        // thousandth of a kelvin is close enough, as the flows below close
+        // the sum exactly whatever the halving leaves.
+        let floor = t_s + 1.0;
+        let reach = ((f.heat_m + qc - f.q_m * a_s - f.hm).abs() * h_s + e_phi.abs()) / c_m;
+        let mut wide = 2.0 * reach + 1.0;
+        let (mut lo, mut hi) = ((t_u - wide).max(floor), t_u.max(floor) + wide);
+        let t_new = if miss(floor) >= 0.0 {
+            floor
+        } else {
+            for _ in 0..40 {
+                let (m_lo, m_hi) = (miss(lo), miss(hi));
+                if m_lo <= 0.0 && m_hi > 0.0 {
+                    break;
+                }
+                wide *= 2.0;
+                if m_lo > 0.0 {
+                    lo = (lo - wide).max(floor);
+                }
+                if m_hi <= 0.0 {
+                    hi += wide;
+                }
+            }
+            for _ in 0..60 {
+                let mid = 0.5 * (lo + hi);
+                if miss(mid) > 0.0 {
+                    hi = mid;
+                } else {
+                    lo = mid;
+                }
+                if hi - lo <= 1e-3 {
+                    break;
+                }
+            }
+            0.5 * (lo + hi)
+        };
+        // The step's flows at the new temperature, and the temperature they
+        // give exactly, so the heat sum closes whatever the halving left.
+        let g = at(t_new);
+        let mut t_next = t_u + (gain(&g) * h_s - (g.e_phi - e_phi)) / c_m;
+        let (lid_next, lid_store, q_surf) = if mobile {
+            (lid, 0.0, (g.q_m + g.h_cr) * a_s + g.hm)
+        } else {
+            let lid_next = grow(lid, t_next, &g, h_s);
+            let (q_s, q_b) = conduct(g.t_lb, lid_next, g.h_cr, g.burial);
+            let a2 = rho_m * rock.cp * (t_next - g.t_lb).max(1.0);
+            // What the lid's base lost that its rule could not take up. A
+            // lid frozen through to the core: the mantle beneath pays it. A
+            // lid melted through (more heat intruded than it can carry): the
+            // melt reaches the surface, and its heat leaves as lava.
+            let unpaid = q_b - g.q_m - g.hi / a_s - a2 * (lid_next - lid) / h_s;
+            let through = unpaid < 0.0 && lid_next <= LID_FLOOR;
+            // The mantle pays at most the heat it holds above the surface:
+            // a world whose mantle is barely deeper than its lid (a small
+            // moon) cannot lose more in a step than it has, and what it
+            // cannot pay never leaves through the surface.
+            let mut short = 0.0;
+            if !through {
+                let pay = unpaid * a_s * h_s / c_m;
+                let can = (t_next - t_s).max(0.0);
+                if pay > can {
+                    short = (pay - can) * c_m / h_s;
+                    t_next -= can;
+                } else {
+                    t_next -= pay;
+                }
+            }
+            let pours = if through { -unpaid * a_s } else { 0.0 };
+            (
+                lid_next,
+                -a_s * a2 * (lid_next - lid),
+                q_s * a_s + g.he + pours - short,
+            )
+        };
+        #[cfg(test)]
+        {
+            let stores = c_m * (t_next - t_u) + (g.e_phi - e_phi) + lid_store - qc * h_s;
+            let flows = ((rad1 + g.tidal) * a_s - q_surf) * h_s;
+            let scale = ((rad1 + g.tidal) * a_s + q_surf.abs() + qc.abs()) * h_s;
+            energy_ledger::note(stores, flows, scale);
+        }
+        #[cfg(not(test))]
+        let _ = (lid_store, q_surf);
+        t_u = t_next;
+        lid = lid_next;
+        e_phi = g.e_phi;
+        phi = g.phi;
+        // What leaves with the melt (3.7): the rock that passed through the
+        // melt zone takes its fertile share, water and heat-making elements.
+        if g.made > 0.0 && g.f_bar > 0.0 {
+            let k = block(
+                "sse.melt.processed",
+                &[rock.melt_density, g.made, h_s, g.f_bar, mm],
+            )[1];
+            x *= k;
+            hpe *= k;
+            // Water prefers the melt almost wholly (batch partition, D). Each
+            // share of the melt keeps what it dissolves at the pressure where
+            // it freezes (x = a p^b): lava at the surface under the air and any
+            // sea, intrusions at the lid's base. The rest goes to the air; what
+            // is kept is bound in the crust (HF7.1, mantle water design
+            // section 4).
+            let lost = wet * (1.0 - k);
+            wet -= lost;
+            let c_melt = lost
+                / (1.0 - k).max(1e-30)
+                / (g.f_bar + rock.water_partition * (1.0 - g.f_bar)).max(1e-30);
+            // The pressure on lava at the surface: the air's, and an ocean's
+            // weight over it (the surface's water spread over the world).
+            let p_surface = b.pressure_bar.max(0.0) * 1e5 + surface_w * g_s / a_s;
+            // Intrusions freeze at the lid's base; under plates, at the floor
+            // of the sea (the new crust they build is not yet kept).
+            let p_freeze = p_surface + rho_m * g_s * if mobile { 0.0 } else { lid };
+            let [sa, sb] = rock.water_solubility;
+            let into_crust = block(
+                "sse.melt.water_kept",
+                &[
+                    lost,
+                    g.made.max(1e-30),
+                    g.intruded,
+                    g.erupted,
+                    c_melt,
+                    sa,
+                    sb,
+                    p_freeze.max(0.0),
+                    p_surface.max(0.0),
+                ],
+            )[0];
+            wet_cr += into_crust;
+            degassed = (lost - into_crust) * mm / (h_s / sec * 1000.0).max(1e-30);
+            surface_w += (lost - into_crust) * mm;
+        } else {
+            degassed = 0.0;
+        }
+        if mobile {
+            // Sinking plates carry crust, water and elements back down as
+            // fast as the mantle turns over on its own depth.
+            let back = 1.0 - m::exp(-g.u * h_s / d);
+            // The crust's water goes down with it, and so does the water an
+            // ocean put into the plates (HF7.1, regassing: plate speed times
+            // ridge length times the hydrated crust's water times the share
+            // that survives; Cowan and Abbot 2014).
+            let regassed = (block(
+                "sse.melt.regassing",
+                &[
+                    g.u,
+                    rock.ridge_per_circumference,
+                    r,
+                    rock.hydrated_thickness,
+                    rock.crust_density,
+                    rock.hydrated_water,
+                    rock.regassing_efficiency,
+                ],
+            )[0] * h_s)
+                .min(surface_w)
+                .max(0.0);
+            surface_w -= regassed;
+            x += (1.0 - x) * back;
+            wet += wet_cr * back + regassed / mm;
+            hpe += (1.0 - hpe) * back;
+            m_cr *= 1.0 - back;
+            wet_cr *= 1.0 - back;
+        } else {
+            // The crust grows by all the melt made, and can be no thicker
+            // than its lid: what is pushed below the lid's base goes back
+            // into the mantle with its elements and water.
+            m_cr += rock.melt_density * g.made * h_s;
+            let cap = rock.crust_density * a_s * lid;
+            if m_cr > cap {
+                let back = (m_cr - cap) / m_cr;
+                x += (1.0 - x) * back;
+                hpe += (1.0 - hpe) * back;
+                wet += wet_cr * back;
+                wet_cr *= 1.0 - back;
+                m_cr = cap;
+                if !recycling {
+                    recycling = true;
+                    events.push(CoreEvent {
+                        t_gyr: t + h,
+                        kind: "crust-recycling".into(),
+                        why: format!(
+                            "{:.2} Gyr ago: the crust has grown as thick as its lid ({:.0} km); what is pushed below the lid's base sinks back into the mantle with its water and heat-making elements.",
+                            age - t - h,
+                            lid / 1000.0
+                        ),
+                    });
+                }
+            }
+        }
         t += h;
     }
     // The read at the body's age: between the last two grid points.
@@ -907,4 +1696,28 @@ pub fn field_facts(env: &SurfaceEnvelope, b: &Body) -> Option<Vec<(&'static str,
         ("interior.magnetic_reynolds", now.rm),
         ("interior.dynamo_onset", now.onset),
     ])
+}
+
+/// The march's own energy sum, step by step (test builds only): the change
+/// in the mantle's, lid's and core's stored heat against heat made less heat
+/// lost, and a scale to judge the gap by.
+#[cfg(test)]
+pub(crate) mod energy_ledger {
+    use std::cell::RefCell;
+    thread_local! {
+        static L: RefCell<Option<Vec<[f64; 3]>>> = const { RefCell::new(None) };
+    }
+    pub(crate) fn note(stores: f64, flows: f64, scale: f64) {
+        L.with(|l| {
+            if let Some(v) = l.borrow_mut().as_mut() {
+                v.push([stores, flows, scale]);
+            }
+        });
+    }
+    /// Run `f` with the sum kept, and give back every step's entry.
+    pub(crate) fn kept(f: impl FnOnce()) -> Vec<[f64; 3]> {
+        L.with(|l| *l.borrow_mut() = Some(vec![]));
+        f();
+        L.with(|l| l.borrow_mut().take().unwrap_or_default())
+    }
 }

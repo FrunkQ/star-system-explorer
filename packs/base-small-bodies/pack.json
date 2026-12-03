@@ -85,9 +85,8 @@
      "moon_separation_primary_radii": [3.0, 15.0]
     },
     "figure": {
-     "about": "Large bodies relax to the figure of a spinning fluid (Maclaurin, then Jacobi); small ones keep an irregular figure held by strength or friction. Round above roughly 600 km for rock and 400 km for ice.",
-     "round_km_rock": 600.0,
-     "round_km_icy": 400.0,
+     "about": "Large bodies relax to the figure of a spinning fluid (Maclaurin, then Jacobi); small ones keep an irregular figure held by strength. The lump a body's strength holds up against its own weight is at most Y / (2 P_c) of its radius (Johnson and McGetchin 1973), with P_c its centre pressure, so it shrinks as 1 / R^2. Yield strengths over geological time are the sheet's (formation-rock and formation-water yield_strength, from Slyuta and Voropaev 1997). A body is round once its strength holds no more than 10 per cent (planetary bodies have c/a between 0.9 and 1, small bodies 0.26 to 0.85, Slyuta and Voropaev 1997).",
+     "round_departure": 0.1,
      "elongation_b_over_a": [0.35, 0.95],
      "flattening_c_over_b": [0.6, 0.95],
      "top_shape_share_of_barrier": 0.85,
@@ -143,6 +142,34 @@
      "phase": {"about": "How the ring's light depends on the angle between sun and eye (VP-R2). Metre-sized particles scatter back (one Henyey-Greenstein lobe, g < 0) with an opposition surge of about a third (visual polish design section 17, checked) and a half-width of about 0.1 degrees (French et al. 2007); micron dust scatters forward. Which share of a zone's depth is dust is read off its depth: the faintest rings are dust, the dense ones metre-sized ice (fudge SB-ring-dust).", "back_g": -0.3, "forward_g": 0.7, "surge_b0": 0.33, "surge_width_deg": 0.1, "dusty_below_tau": 0.001, "clean_above_tau": 0.1, "dust_share_clean": 0.01},
      "samples_default": 4096,
      "samples_max": 16384
+    },
+    "dust": {
+     "about": "TX3: the system's dust, made by its own belts grinding down and its comets breaking up, spiralling in under starlight's drag and grinding on the way (crates/sse-small/src/dust.rs; blocks sse.dust.* in packs/base-physics/formulas/dust.json). Checked against Earth's measured dust infall, never tuned to it. Simplifications: fudge register rows TX3-*.",
+     "grain_radius_m": 1.0e-4,
+     "grain_radius_src": "Love and Brownlee 1993 (Science 262, 550): the mass reaching Earth peaks near 1.5e-5 g, 200 µm across",
+     "grain_density_src": "the sheet's interplanetary-dust row (Carrillo-Sánchez et al. 2016 after Consolmagno et al. 2008: 2.2 g/cm³)",
+     "q_pr": 1.0,
+     "q_pr_src": "Burns, Lamy and Soter 1979 (Icarus 40, 1): grains much larger than the light's wavelength take its full momentum",
+     "size_index": 3.5,
+     "size_index_src": "Dohnanyi 1969 (JGR 74, 2531): a collisional cascade settles to dN/dD proportional to D^-3.5",
+     "rocky_fit": [9.0e3, -0.36, 5.0e-8, 1.36],
+     "icy_fit": [1.6e3, -0.39, 1.2e-7, 1.26],
+     "fit_src": "Benz and Asphaug 1999 (Icarus 142, 5) Table 3: Q = Q0 R^a + B rho R^b with R in cm; basalt at 5 km/s (Q0 9.0e7 erg/g, B 0.5 erg cm³/g²) and ice at 3 km/s (1.6e7, 1.2), written here in SI (read 1 Dec 2026)",
+     "comet_share": 0.3,
+     "comet_share_src": "Levison and Duncan 1997 (Icarus 127, 13): about 30% of Kuiper belt bodies become Jupiter-family comets, as quoted by Brasser and Wang 2015 (A&A 573, A102); with a scattered population decaying as N/t this gives 6.6e-11 a year for the Sun's, inside Volk and Malhotra 2008's 3 to 7e-11 (ApJ 687, 714)",
+     "comet_kinds": ["scattered-disc"],
+     "scatterer_safronov": 1.0,
+     "scatterer_src": "Safronov number (M/M*)(a/R): above about 1 a planet flings small bodies onto new orbits rather than sweeping them up (Tremaine 1993, ASP Conf. Ser. 36, 335; unverified)",
+     "refractory_default": 0.5,
+     "inner_au": 0.1,
+     "inner_src": "grains sublimate within about 0.1 to 0.2 AU of the Sun (Mann et al. 2004, Space Sci. Rev. 110, 269; unverified); scales as the square root of the luminosity",
+     "steps": 240,
+     "points": 48,
+     "sol": [
+      {"name": "the main belt", "kind": "asteroid-belt", "a_au": [2.1, 3.3], "e": 0.15, "i_deg": 10.0, "over_1km": 1.2e6, "largest_km": 939.0, "refractory": 1.0, "icy": false, "src": "the collisions block's main belt (edges, e, i, 1.2e6 over 1 km); Ceres 939 km; rock, so its bodies' density is the sheet's rock less the collisions block's porosity (2700 kg/m³ against the S and C types' measured 2000 to 3500, Carry 2012, Planet. Space Sci. 73, 98; unverified)"},
+      {"name": "the Kuiper belt", "kind": "outer-belt", "a_au": [42.0, 48.0], "e": 0.05, "i_deg": 5.0, "over_1km": 1.55e9, "largest_km": 1430.0, "refractory": 0.5, "icy": true, "src": "classical belt: e about 0.05 (Petit et al. 2011); at most 2.74e8 bodies over 2 km (Muñoz-Gutiérrez et al. 2019, AJ 158, 184), so 1.55e9 over 1 km on the cascade's slope; Makemake 1430 km"},
+      {"name": "the scattered disc", "kind": "scattered-disc", "a_au": [30.0, 1000.0], "e": 0.5, "i_deg": 15.0, "over_1km": 5.66e9, "largest_km": 2326.0, "refractory": 0.5, "icy": true, "src": "about 1e9 bodies over 2 km (Rickman et al. 2017, A&A 598, A110; 6e8 in Duncan and Levison 1997, 6e9 in Brasser and Wang 2015), so 5.66e9 over 1 km on the cascade's slope; Eris 2326 km; comet-like rock share (unverified), the density following from it"}
+     ]
     },
     "recipes": [
      {

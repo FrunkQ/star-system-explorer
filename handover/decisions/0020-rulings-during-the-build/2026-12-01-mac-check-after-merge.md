@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 1 Dec 2026 | The macOS Rust check runs after merge (Alex, 19:56 UTC, decision card: "Run the Mac check after merge: PRs merge on Linux and Windows green; the Mac check runs on main after each merge, and a failure there is fixed at once"). GitHub's macOS runners repeatedly never arrived that day, leaving finished PRs unmergeable. The `rust` matrix drops `macos-latest` on pull requests only; pushes to `main`, the nightly run and manual runs keep all three systems and the same tests. A red macOS run on `main` is fixed at once by whoever merged last. | `.github/workflows/ci.yml`; START-HERE standing rules |

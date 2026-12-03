@@ -271,9 +271,14 @@ impl Reference {
     }
 
     /// The shipped master data sheet (packs/base-reference) on its own.
+    /// The built-in sheet, parsed once and kept (a constant pack, so the copy is exact).
     pub fn base() -> Self {
-        let m = sse_pack::PackManifest::from_json(BASE_PACK).expect("base-reference parses");
-        Self::from_packs(&[m]).expect("base-reference loads clean")
+        static S: std::sync::OnceLock<Reference> = std::sync::OnceLock::new();
+        S.get_or_init(|| {
+            let m = sse_pack::PackManifest::from_json(BASE_PACK).expect("base-reference parses");
+            Self::from_packs(&[m]).expect("base-reference loads clean")
+        })
+        .clone()
     }
 
     /// A gas's molar mass, kg/mol: a substance from its formula, a mixture

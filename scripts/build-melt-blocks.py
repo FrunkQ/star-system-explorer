@@ -35,11 +35,11 @@ ABOUT = ("Physics blocks whose maths is a formula (ND3b): each keeps its id, por
 
 
 def block(id_, name, shown, formula, inputs, outputs, source, refs, curious, science, examples,
-          params=(), constants=None, positive=()):
+          params=(), constants=None, positive=(), version="1.0.0"):
     letters_in = [k for k in inputs if not (constants and k in constants) and k not in {p[1] for p in params}]
     a = {
         "id": id_,
-        "version": "1.0.0",
+        "version": version,
         "cost": "trivial",
         "inputs": [{"port": inputs[k][3], "letter": k} for k in letters_in],
         "outputs": [{"port": outputs[k][3], "letter": k} for k in outputs],
@@ -87,6 +87,19 @@ EFROIMSKY = "Efroimsky, M. 2012, ApJ 746, 150: tidal dissipation compared to sei
 HENNING = "Henning, W. G., O'Connell, R. J. and Sasselov, D. D. 2009, ApJ 707, 1000: tidally heated terrestrial exoplanets. doi:10.1088/0004-637X/707/2/1000"
 LAINEY09 = "Lainey, V. et al. 2009, Nature 459, 957: strong tidal dissipation in Io and Jupiter from astrometric observations. doi:10.1038/nature08108"
 MURRAY = "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+
+RUBIE15 = "Rubie, D. C. et al. 2015, Icarus 248, 89: accretion and differentiation of the terrestrial planets (metal-silicate equilibration at 70 to 73 per cent of the core-mantle boundary's pressure). doi:10.1016/j.icarus.2014.10.015"
+ZHOU24 = "Zhou, Y., Driscoll, P. E., Zhang, M., Reinhardt, C. and Meier, T. 2024, JGR Planets 129, e2023JE008163: a scaling relation for core heating by giant impacts (the canonical Moon-forming impact leaves the core about 500 K hotter than the mantle). doi:10.1029/2023JE008163"
+KONG26 = "Kong, Z. et al. 2026, Astronomy and Astrophysics: coupling dynamical accretion and chemical differentiation for Earth and Mars (impacts bringing 10 per cent or more of the mass melt a global magma ocean). doi:10.1051/0004-6361/202659434"
+ITO89 = "Ito, E. and Takahashi, E. 1989, JGR 94, 10637: postspinel transformations in the system Mg2SiO4-Fe2SiO4 (bridgmanite from about 24 GPa). doi:10.1029/JB094iB08p10637"
+OGANOV04 = "Oganov, A. R. and Ono, S. 2004, Nature 430, 445: theoretical and experimental evidence for a post-perovskite phase of MgSiO3 in Earth's D'' layer (Clapeyron slope about 9.6 MPa/K). doi:10.1038/nature02701"
+AMMANN10 = "Ammann, M. W., Brodholt, J. P., Wookey, J. and Dobson, D. P. 2010, Nature 465, 462: first-principles constraints on diffusion in lower-mantle minerals and a weak D'' layer. doi:10.1038/nature09052"
+DANNBERG23 = "Dannberg, J., Chotalia, K. and Gassmoller, R. 2023, Communications Earth and Environment 4, 476: how lowermost mantle viscosity controls the chemical structure of Earth's deep interior (post-perovskite 1 to 4 orders of magnitude weaker; 10 to 100 times is moderately weak). doi:10.1038/s43247-023-01153-1"
+DB14 = "Driscoll, P. and Bercovici, D. 2014, Physics of the Earth and Planetary Interiors 236, 36: on the thermal and magnetic histories of Earth and Venus. doi:10.1016/j.pepi.2014.08.004"
+HK03 = "Hirth, G. and Kohlstedt, D. 2003, in Inside the Subduction Factory, AGU Geophysical Monograph 138, 83: rheology of the upper mantle and the mantle wedge (strain rate rises as water to the power r, r about 1 to 1.2). doi:10.1029/138GM06"
+LEBRUN13 = "Lebrun, T. et al. 2013, JGR Planets 118, 1155: thermal evolution of an early magma ocean in interaction with the atmosphere (water's solubility in melt, after Carroll and Holloway 1994). doi:10.1002/jgre.20068"
+CA14 = "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27: water cycling between ocean and mantle (regassing by hydrated oceanic crust at spreading ridges). doi:10.1088/0004-637X/781/1/27"
+CERPA22 = "Cerpa, N. G., Arcay, D. and Padron-Navarta, J. A. 2022, Nature Geoscience 15, 423: sea-level stability over geological time owing to limited deep subduction of hydrated mantle. doi:10.1038/s41561-022-00924-3"
 
 blocks = []
 
@@ -167,16 +180,17 @@ blocks.append(block(
 # ------------------------------------------------ lid conduction with burial
 def lid_cond(k, Tl, Ts, D, h, v, kap):
     pe = v * D / kap
-    fs = pe / math.expm1(pe) if pe > 0 else 1.0
+    fb = pe / -math.expm1(-pe) if pe > 0 else 1.0
+    fs = fb * math.exp(-pe)
     q0 = k * (Tl - Ts) / D
-    return q0 * fs + h / 2, q0 * fs * math.exp(pe) - h / 2
+    return q0 * fs + h / 2, q0 * fb - h / 2
 
 lc1 = lid_cond(3.0, 1500.0, 220.0, 1.0e5, 0.005, 0.0, 1.0e-6)
 lc2 = lid_cond(3.0, 1500.0, 220.0, 1.0e5, 0.005, 2.0e-11, 1.0e-6)
 blocks.append(block(
     "sse.heat.lid_conduction_with_burial", "Heat a world's lid conducts, when lava may be burying it",
     "Pe = v D/κ;  q_top = k ΔT/D · Pe/(e^Pe − 1) + h/2;  q_base = k ΔT/D · Pe e^Pe/(e^Pe − 1) − h/2",
-    "Pe = v * D / kap\nfs = if Pe > 0 then Pe / expm1(Pe) else 1\nq0 = k * (Tl - Ts) / D\nqs = q0 * fs + h / 2\nqb = q0 * fs * exp(Pe) - h / 2",
+    "Pe = v * D / kap\nfb = if Pe > 0 then Pe / (0 - expm1(0 - Pe)) else 1\nfs = fb * exp(0 - Pe)\nq0 = k * (Tl - Ts) / D\nqs = q0 * fs + h / 2\nqb = q0 * fb - h / 2",
     {"k": ("interior.thermal_conductivity", "W m-1 K-1", "how well the lid's rock conducts heat", "conductivity"),
      "Tl": ("layer.base_temperature", "K", "temperature at the base of the lid", "base_temperature"),
      "Ts": ("layer.top_temperature", "K", "temperature at the surface", "surface_temperature"),
@@ -193,7 +207,7 @@ blocks.append(block(
     "Steady conduction in a layer of thickness D moving downward at v: the Péclet number Pe = vD/κ chokes the top flux by Pe/(e^Pe − 1) and raises the base flux by e^Pe. At Pe → 0 both are k ΔT/D. Heat made inside the lid (h, W/m² of surface) splits half up and half down, exact for a uniform source without burial and kept as the first-order split with it.",
     [ex({"k": 3.0, "Tl": 1500.0, "Ts": 220.0, "D": 1.0e5, "h": 0.005, "v": 0.0, "kap": 1.0e-6}, {"qs": lc1[0], "qb": lc1[1]}),
      ex({"k": 3.0, "Tl": 1500.0, "Ts": 220.0, "D": 1.0e5, "h": 0.005, "v": 2.0e-11, "kap": 1.0e-6}, {"qs": lc2[0], "qb": lc2[1]})],
-    positive=["k", "D", "kap"]))
+    positive=["k", "D", "kap"], version="1.0.1"))
 
 # ------------------------------------------------- boundary layer speed
 def bl_speed(kap, D, k, dT, q):
@@ -480,6 +494,159 @@ blocks.append(block(
     [ex({"n": 4.11e-5, "kq": 1.1e-5, "m": 8.93e22, "Rh": 7.0e7, "a": 4.217e8}, {"P": ce})],
     constants={"G": "constants/G"},
     positive=["n", "kq", "m", "Rh", "a"]))
+
+
+# ------------------------------------------------- HF7.1 water in the march
+def water_creep(C, Cf, Cr, r):
+    return (max(C, Cf) / Cr) ** (-r)
+
+wc = water_creep(3.0e-5, 1.0e-5, 1.25e-4, 1.2)
+blocks.append(block(
+    "sse.melt.water_creep", "How much stiffer rock is for the water it lacks",
+    "f_η = (max(C, C_floor) / C_ref)^(−r)",
+    "f = (max(C, Cf) / Cr) ^ (0 - r)",
+    {"C": ("interior.mantle_water_share", "1", "water in the mantle, mass fraction", "water"),
+     "Cf": ("melt.water_floor", "1", "water content below which rock creeps as dry", "floor"),
+     "Cr": ("melt.water_ref", "1", "water content the reference viscosity is quoted at", "reference"),
+     "r": ("melt.water_exponent", "1", "how strongly water speeds creep", "exponent")},
+    {"f": ("melt.water_creep_factor", "1", "the rock's viscosity over its viscosity at the reference water", "factor")},
+    {"text": "Hirth, G. and Kohlstedt, D. 2003, AGU Geophysical Monograph 138, 83", "doi": "10.1029/138GM06",
+     "where": "creep rate proportional to water content to the power r (about 1 in diffusion creep, 1.2 in dislocation creep; Karato and Jung 2003)"},
+    [HK03],
+    "Water makes rock flow. A mantle with half the water of Earth's is a little over twice as stiff, and a bone-dry one many times stiffer, so its heat leaks out more slowly.",
+    "Viscosity scales as water content to the power −r about a reference content, with a floor below which the rock creeps as dry. This replaces one typed factor of 100 for every dry world (HF7.1).",
+    [ex({"C": 3.0e-5, "Cf": 1.0e-5, "Cr": 1.25e-4, "r": 1.2}, {"f": wc})],
+    positive=["Cr"]))
+
+
+def water_kept(lost, made, Pi, Pe, c, a, b, pf, ps):
+    def keep(p):
+        return min(a * p ** b / c, 1.0) if c > 0 else 1.0
+    return lost / made * (Pi * keep(pf) + Pe * keep(ps))
+
+wk = water_kept(1.0e-9, 10.0, 8.0, 2.0, 0.005, 6.8e-8, 0.7, 1.0e9, 3.0e7)
+blocks.append(block(
+    "sse.melt.water_kept", "How much of the melt's water stays bound in the crust",
+    "W_crust = (W_lost / Π) (Π_intruded min(1, a (p_freeze/p₁)^b / c) + Π_erupted min(1, a (p_surface/p₁)^b / c))",
+    "ki = if c > 0 then min(a * (pf / p1) ^ b / c, 1) else 1\nke = if c > 0 then min(a * (ps / p1) ^ b / c, 1) else 1\nw = lost / made * (Pi * ki + Pe * ke)",
+    {"lost": ("melt.water_lost", "1", "water the melt took from the mantle this step, mass fraction of the mantle", "lost"),
+     "made": ("melt.production_rate", "m3 s-1", "melt made, volume per second", "production"),
+     "Pi": ("melt.intruded_rate", "m3 s-1", "melt frozen inside the lid, volume per second", "intruded"),
+     "Pe": ("melt.erupted_rate", "m3 s-1", "melt erupted at the surface, volume per second", "erupted"),
+     "c": ("melt.water_concentration", "1", "water in the melt, mass fraction", "concentration"),
+     "a": ("melt.water_solubility_ref", "1", "water's solubility coefficient, mass fraction per Pa^b", "solubility"),
+     "b": ("melt.water_solubility_exponent", "1", "water's solubility exponent", "exponent"),
+     "pf": ("melt.freezing_pressure", "Pa", "pressure where intrusions freeze", "freezing_pressure"),
+     "ps": ("atmosphere.surface_pressure_total", "Pa", "pressure on lava at the surface, air and any sea", "surface_pressure"),
+     "p1": ("model.solubility_pressure_unit", "Pa", "the pressure unit the solubility law is quoted in", "")},
+    {"w": ("melt.water_to_crust", "1", "of the water lost, the part bound in the crust, mass fraction of the mantle", "to_crust")},
+    {"text": "Lebrun, T. et al. 2013, JGR Planets 118, 1155", "doi": "10.1002/jgre.20068",
+     "where": "water's solubility x = a p^b (after Carroll and Holloway 1994): each share of the melt keeps what it can dissolve at the pressure where it freezes; the rest goes to the air"},
+    [LEBRUN13],
+    "Magma holds water like a fizzy drink holds gas. Melt that freezes deep, under the weight of the lid, keeps most of its water locked in the crust; lava that erupts under a thin air lets most of it go as steam. Under a deep ocean even lava keeps a good share.",
+    "Of the water the melt took from the mantle, intrusions keep min(1, a p_freeze^b / c) of it and erupted lava min(1, a p_surface^b / c), c the melt's water concentration; the rest is degassed to the air (HF7.1).",
+    [ex({"lost": 1.0e-9, "made": 10.0, "Pi": 8.0, "Pe": 2.0, "c": 0.005, "a": 6.8e-8, "b": 0.7, "pf": 1.0e9, "ps": 3.0e7}, {"w": wk})],
+    params=[("solubility_pressure_unit", "p1", 1.0, [1.0, 1.0], "the solubility law x = a p^b takes p in pascals (Lebrun et al. 2013)")],
+    positive=["made"]))
+
+
+def regassing(u, L, r, h, rho, w, eff):
+    import math as _m
+    return u * L * 2.0 * _m.pi * r * h * rho * w * eff
+
+rg = regassing(1.5e-9, 1.5, 6.0e6, 3.0e3, 2900.0, 0.05, 0.10)
+blocks.append(block(
+    "sse.melt.regassing", "How much ocean water sinking plates carry into the mantle",
+    "Ẇ = u L 2πR h ρ w ε",
+    "q = u * L * 2 * pi * R * h * rho * w * e",
+    {"u": ("heat.plate_speed", "m s-1", "speed of the plates", "plate_speed"),
+     "L": ("melt.ridge_per_circumference", "1", "spreading ridge length over the world's circumference", "ridge_share"),
+     "R": ("body.radius", "m", "radius of the world", "radius"),
+     "h": ("melt.hydrated_thickness", "m", "depth seawater reaches into the crust", "hydrated_thickness"),
+     "rho": ("melt.crust_density", "kg m-3", "density of the crust", "crust_density"),
+     "w": ("melt.hydrated_water", "1", "water in hydrated crust, mass fraction", "hydrated_water"),
+     "e": ("melt.regassing_efficiency", "1", "share of the slab's water that survives into the deep mantle", "efficiency")},
+    {"q": ("melt.regassing_rate", "kg s-1", "ocean water carried into the mantle per second", "rate")},
+    {"text": "Cowan, N. B. and Abbot, D. S. 2014, The Astrophysical Journal 781, 27", "doi": "10.1088/0004-637X/781/1/27",
+     "where": "regassing as plate speed times ridge length times hydrated layer times its water times the share surviving; efficiency 10 to 20 per cent (Cerpa et al. 2022)"},
+    [CA14, CERPA22],
+    "Plates take the sea back down. The seafloor soaks up water in its cracks, and when it sinks some of that water goes deep into the mantle instead of boiling back out of volcanoes.",
+    "Ridge length times plate speed is the area of seafloor made, and so subducted, per second; its hydrated layer's water times the share that survives dehydration is the water returned (HF7.1).",
+    [ex({"u": 1.5e-9, "L": 1.5, "R": 6.0e6, "h": 3.0e3, "rho": 2900.0, "w": 0.05, "e": 0.10}, {"q": rg})],
+    positive=["R"]))
+
+
+# --------------------------------------------- HF7.2 the core's start
+def core_start(P, g, T0, P0, c, a, rho, cp, f=0.7, gmin=0.1, dT=500.0):
+    import math as _m
+    Tl = T0 * (P / P0 + 1.0) ** (1.0 / c)
+    pe = f * P
+    Te = T0 * (pe / P0 + 1.0) ** (1.0 / c) * _m.exp(a * (P - pe) / (rho * cp))
+    return Tl + dT if g >= gmin else Te
+
+cs_e = core_start(1.42e11, 0.11, 1940.0, 2.9e10, 1.9, 1.25e-5, 1.1e4, 840.0)
+cs_m = core_start(1.9e10, 0.0, 1940.0, 2.9e10, 1.9, 1.25e-5, 7.0e3, 840.0)
+blocks.append(block(
+    "sse.core.start_temperature", "How hot a world's core starts",
+    "T_c0 = T_liq(P_cmb) + ΔT_impact if a giant impact melted the mantle (γ ≥ γ_min), else T_liq(f P_cmb) exp(α (P_cmb − f P_cmb) / (ρ c_p))",
+    "pe = f * P\nTl = T0 * (P / P0 + 1) ^ (1 / c)\nTe = T0 * (pe / P0 + 1) ^ (1 / c) * exp(a * (P - pe) / (rho * cp))\nT = if g >= gmin then Tl + dT else Te",
+    {"P": ("interior.cmb_pressure", "Pa", "pressure at the top of the core", "cmb_pressure"),
+     "g": ("early.giant_impact_share", "1", "the largest share of the world's mass one merger brought", "giant_share"),
+     "T0": ("melt.liquidus_deep_t0", "K", "the deep liquidus fit's temperature", "liquidus_t0"),
+     "P0": ("melt.liquidus_deep_p0", "Pa", "the deep liquidus fit's pressure scale", "liquidus_p0"),
+     "c": ("melt.liquidus_deep_c", "1", "the deep liquidus fit's exponent", "liquidus_c"),
+     "a": ("core.thermal_expansion", "K-1", "the core alloy's thermal expansion", "alpha"),
+     "rho": ("core.density", "kg m-3", "the core's mean density", "density"),
+     "cp": ("core.heat_capacity", "J kg-1 K-1", "the core alloy's heat capacity", "heat_capacity"),
+     "f": ("model.equilibration_share", "1", "share of the core-mantle boundary's pressure where metal last met molten rock", ""),
+     "gmin": ("model.giant_impact_share_min", "1", "the merger share from which an impact melts the whole mantle", ""),
+     "dT": ("model.impact_superheat", "K", "how much hotter than the mantle's liquidus a giant impact leaves the core", "")},
+    {"T": ("core.start_temperature", "K", "the core's temperature at its top when the march starts", "start_temperature")},
+    {"text": "Rubie, D. C. et al. 2015, Icarus 248, 89; Zhou, Y. et al. 2024, JGR Planets 129, e2023JE008163", "doi": "10.1016/j.icarus.2014.10.015",
+     "where": "metal ponds and equilibrates with the magma ocean at about 0.7 of the core-mantle boundary's pressure, on the silicate liquidus; a giant impact melts the whole mantle and leaves the core about 500 K above it; a merger bringing 10 per cent of the mass counts as giant (Kong et al. 2026)"},
+    [RUBIE15, ZHOU24, KONG26],
+    "A core starts as hot as the way it was made. Iron rains through a deep sea of molten rock and settles at its floor, as hot as the rock there can be and still melt; it warms a little more as it sinks the rest of the way. A giant collision, like the one that made our Moon, melts the whole mantle and leaves the core hotter still. A small world that never had one, like Mars, starts with a cooler core.",
+    "Without a giant impact the metal last equilibrated at f P_cmb on the silicate liquidus (Rubie et al. 2015) and warmed on its own adiabat sinking to the core. With one (largest merger share γ ≥ 0.1, Kong et al. 2026) the mantle was wholly molten and the core sits at the liquidus at its top plus the impact's excess (Zhou et al. 2024). Replaces a typed 400 K superheat for every world (HF7.2).",
+    [ex({"P": 1.42e11, "g": 0.11, "T0": 1940.0, "P0": 2.9e10, "c": 1.9, "a": 1.25e-5, "rho": 1.1e4, "cp": 840.0}, {"T": cs_e}),
+     ex({"P": 1.9e10, "g": 0.0, "T0": 1940.0, "P0": 2.9e10, "c": 1.9, "a": 1.25e-5, "rho": 7.0e3, "cp": 840.0}, {"T": cs_m})],
+    params=[("equilibration_share", "f", 0.7, [0.3, 1.0], "share of the core-mantle boundary's pressure where metal last met molten rock (Rubie et al. 2015: 0.70 to 0.73)"),
+            ("giant_impact_share_min", "gmin", 0.1, [0.01, 0.5], "merger share from which an impact melts the whole mantle (Kong et al. 2026)"),
+            ("impact_superheat", "dT", 500.0, [0.0, 3000.0], "core's excess over the mantle liquidus after a giant impact, K (Zhou et al. 2024)")],
+    positive=["P0", "c", "rho", "cp"]))
+
+
+def stiffness(P, T, pb=24.0e9, F=100.0, p0=125.0e9, t0=2500.0, sl=9.6e6, W=100.0):
+    pp = p0 + sl * (T - t0)
+    if P <= pb:
+        return 1.0
+    return F if P > pp else F * W
+
+st = [stiffness(1.42e11, 2400.0), stiffness(1.16e11, 2800.0), stiffness(1.9e10, 2100.0)]
+blocks.append(block(
+    "sse.core.boundary_stiffness", "How stiff the rock above a core is",
+    "f = 1 if P_cmb ≤ P_brg; F if P_cmb > P_ppv(T); F W otherwise;  P_ppv = p0 + s (T − t0)",
+    "pp = p0 + sl * (T - t0)\nf = if P <= pb then 1 else (if P > pp then F else F * W)",
+    {"P": ("interior.cmb_pressure", "Pa", "pressure at the top of the core", "cmb_pressure"),
+     "T": ("interior.lower_mantle_temperature", "K", "the mantle adiabat's temperature at the core's top", "lower_mantle_temperature"),
+     "pb": ("model.bridgmanite_from", "Pa", "pressure from which the deep mantle's stiff bridgmanite appears", ""),
+     "F": ("model.lower_mantle_factor", "1", "boundary layer over upper mantle viscosity with weak post-perovskite", ""),
+     "p0": ("model.ppv_pressure", "Pa", "post-perovskite transition pressure at t0", ""),
+     "t0": ("model.ppv_temperature", "K", "temperature the transition pressure is quoted at", ""),
+     "sl": ("model.ppv_slope", "Pa K-1", "Clapeyron slope of the post-perovskite transition", ""),
+     "W": ("model.ppv_weakening", "1", "how much weaker post-perovskite is than bridgmanite", "")},
+    {"f": ("interior.boundary_stiffness", "1", "the core-mantle boundary layer's viscosity over the upper mantle's", "stiffness")},
+    {"text": "Ammann, M. W. et al. 2010, Nature 465, 462; Oganov, A. R. and Ono, S. 2004, Nature 430, 445", "doi": "10.1038/nature09052",
+     "where": "weak post-perovskite in D'' (one to four orders of magnitude weaker; Dannberg et al. 2023), forming above about 125 GPa at 2500 K with a slope of 9.6 MPa/K; bridgmanite from about 24 GPa (Ito and Takahashi 1989); F from Driscoll and Bercovici 2014"},
+    [AMMANN10, OGANOV04, DANNBERG23, ITO89, DB14],
+    "How fast a core loses heat depends on the rock touching it. Mars is too small for the deep mantle's stiff minerals to form, so the rock above its core is as soft as the rest. Earth's core sits under a layer of a soft mineral that only forms at the very highest pressures. Venus is a little smaller, its core's top sits below that pressure, and the rock there stays stiff: its core keeps its heat.",
+    "The boundary layer's viscosity over the upper mantle's: 1 where the core-mantle boundary lies shallower than bridgmanite's appearance, F (Driscoll and Bercovici 2014, Earth's D'') where post-perovskite is stable at the boundary layer's top, and F W where bridgmanite stays bridgmanite (HF7.2). W = 100 is the upper end of Dannberg et al.'s moderately weak range; Venus's guard is sensitive to it (fudge register).",
+    [ex({"P": 1.42e11, "T": 2400.0}, {"f": st[0]}), ex({"P": 1.16e11, "T": 2800.0}, {"f": st[1]}), ex({"P": 1.9e10, "T": 2100.0}, {"f": st[2]})],
+    params=[("bridgmanite_from", "pb", 24.0e9, [1.0e9, 1.0e11], "pressure bridgmanite appears from, Pa (Ito and Takahashi 1989)"),
+            ("lower_mantle_factor", "F", 100.0, [1.0, 1.0e4], "boundary layer over upper mantle viscosity under post-perovskite (Driscoll and Bercovici 2014)"),
+            ("ppv_pressure", "p0", 125.0e9, [1.0e11, 1.5e11], "post-perovskite transition pressure at t0, Pa (Oganov and Ono 2004)"),
+            ("ppv_temperature", "t0", 2500.0, [1000.0, 5000.0], "temperature of p0, K"),
+            ("ppv_slope", "sl", 9.6e6, [0.0, 2.0e7], "Clapeyron slope, Pa/K (Oganov and Ono 2004)"),
+            ("ppv_weakening", "W", 100.0, [1.0, 1.0e4], "post-perovskite's weakness over bridgmanite (Ammann et al. 2010; Dannberg et al. 2023)")]))
 
 
 def main():

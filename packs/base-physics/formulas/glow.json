@@ -429,6 +429,102 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.glow.oval_night_side",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "oval_latitude",
+     "letter": "lat"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "night_shift",
+     "letter": "d"
+    },
+    {
+     "port": "midnight_bias",
+     "letter": "b"
+    }
+   ],
+   "models": {
+    "shift_share": {
+     "value": 0.2,
+     "grade": "assumed",
+     "source": "the wind's oval is a circle whose centre sits about 4.5 degrees from the magnetic pole toward midnight at every level of activity, against an oval of about 20 to 25 degrees' radius (Wagner and Neuhäuser 2019, Dynamics Explorer 1 images); the share is that ratio, taken for every world (fudge register F-AU2)"
+    },
+    "night_bias": {
+     "value": 0.5,
+     "grade": "assumed",
+     "source": "the energy coming down peaks on the night side (Newell et al. 2009; Tesfaw et al. 2023: the largest auroral powers in the 18 to 02 hours of magnetic local time); a cosine in local time with this amplitude puts three times noon's power at midnight, a stand-in for the measured pattern (fudge register F-AU2)"
+    }
+   },
+   "checks": [
+    {
+     "port": "oval_latitude",
+     "min": 0,
+     "max": 1.5707963267948966,
+     "finite": true,
+     "says": "the oval's magnetic latitude must be between 0 and a right angle (radians), got {}"
+    }
+   ],
+   "references": [
+    "Wagner, D. and Neuhäuser, R. 2019, Variation of the auroral oval size and offset for different magnetic activity levels described by the Kp-index, Astron. Nachr. 340, 516: the centre of the oval's brightest ring is shifted about 4.5 degrees toward midnight, nearly the same at every Kp. doi:10.1002/asna.201913601",
+    "Newell, P. T., Sotirelis, T. and Wing, S. 2009, Diffuse, monoenergetic, and broadband aurora: the global precipitation budget, J. Geophys. Res. 114, A09207: although number flux peaks on the dayside, the energy flux into the air peaks on the night side. doi:10.1029/2009JA014326"
+   ],
+   "shown": "δ = f (π/2 − λ);  b",
+   "equation": {
+    "name": "Where the wind's oval sits toward midnight, and how much brighter its night side is",
+    "formula": "d = shift_share * (pi / 2 - lat)\nb = night_bias",
+    "inputs": {
+     "lat": {
+      "kind": "aurora.magnetic_latitude",
+      "unit": "1",
+      "name": "magnetic latitude of the oval, radians"
+     },
+     "shift_share": {
+      "kind": "model.aurora_night_shift_share",
+      "unit": "1",
+      "name": "the oval's shift toward midnight as a share of its distance from the pole"
+     },
+     "night_bias": {
+      "kind": "model.aurora_midnight_bias",
+      "unit": "1",
+      "name": "how much brighter the oval is at midnight, as a cosine's amplitude"
+     }
+    },
+    "outputs": {
+     "d": {
+      "kind": "aurora.night_shift",
+      "unit": "1",
+      "name": "how far the oval's centre sits from the magnetic pole toward midnight, radians"
+     },
+     "b": {
+      "kind": "aurora.midnight_bias",
+      "unit": "1",
+      "name": "amplitude of the cosine in magnetic local time that makes midnight brighter than noon"
+     }
+    },
+    "source": {
+     "text": "Wagner, D. and Neuhäuser, R. 2019, Astron. Nachr. 340, 516",
+     "doi": "10.1002/asna.201913601",
+     "where": "abstract and section 4"
+    },
+    "explain": {
+     "curious": "The aurora is not a ring centred on the pole. The star's wind stretches the planet's field into a long tail on the night side, so the ring sits a little toward midnight and is brightest there, where the tail lets its energy go.",
+     "science": "An offset circle (Holzworth and Meng 1975): its centre moved antisunward by a share of its radius; the power by magnetic local time φ (0 at midnight) goes as 1 + b cos φ, which keeps the oval's total power."
+    },
+    "examples": [
+     {
+      "lat": 1.1519173063162575,
+      "d": 0.08377580409572781,
+      "b": 0.5
+     }
+    ]
+   }
   }
  ]
 }

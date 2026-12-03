@@ -588,7 +588,10 @@ fn whole_valued_physical_inputs_reach_the_atoms() {
     }
     // The pack itself with its whole-valued floats written as JavaScript writes
     // them (1.0 as 1) is the same stack: same manifest, every golden case passes.
-    let js = pack_text.replace("\"value\": 1.0", "\"value\": 1");
+    // Only a whole 1.0: a value such as 1.08022e+20 must stay as it is.
+    let js = pack_text
+        .replace("\"value\": 1.0\n", "\"value\": 1\n")
+        .replace("\"value\": 1.0,", "\"value\": 1,");
     assert_ne!(js, pack_text);
     let manifest = |pack: &str| derive(pack, r#"{"op":"manifest"}"#);
     assert_eq!(manifest(&js), manifest(&pack_text));

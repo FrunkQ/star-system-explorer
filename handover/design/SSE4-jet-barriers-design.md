@@ -1,6 +1,6 @@
 # SSE4: jets that keep a giant's bands, and a stirred picture that is quick (track JB)
 
-Status: **PROPOSAL, 1 Dec 2026. Not accepted.** Written for the coordinator on Alex's rule of 1 Dec ("lean into the real science IF PRACTICAL (in a browser)": quick sums per planet are fine, deep iterative analysis is not). Design only; nothing here is built. JB is a code only, never shown in the product. The questions for Alex are in section 9.
+Status: **ACCEPTED in parts, 1 Dec 2026.** Questions 1 and 2 settled yes by the coordinator as routine change (14:01 UTC); questions 3 to 5 answered by Alex (19:25 UTC, "Yes, plus long exposure"). At 19:31 to 19:34 UTC Alex asked for a shader to be tried against the trace, with clouds that roll in real time: that is section 12, added the same evening, and it changes the order of the packages (section 7). First written as a proposal. Written for the coordinator on Alex's rule of 1 Dec ("lean into the real science IF PRACTICAL (in a browser)": quick sums per planet are fine, deep iterative analysis is not). Design only; nothing here is built. JB is a code only, never shown in the product. The questions for Alex are in section 9.
 
 Read with: `SSE4-stirred-clouds-design.md` (track WS, accepted 27 Nov; this note changes its sections 3.3, 3.6 and 6), `SSE4-cloud-renewal-rising-air-note.md`, `handover/packages/WS5.md` ("The sixth round"), `crates/sse-weather/src/eddies.rs` and `stirred.rs`, `packages/renderer/src/stirred-*.ts`.
 
@@ -85,7 +85,7 @@ A **jet core** is a turning point of the eastward wind with latitude (a fastest 
 step of core j     Δq_j = | q(φ_j + δ_j) − q(φ_j − δ_j) |
 ```
 
-`δ_j` reaches half way to the neighbouring cores on each side (a quarter of a band where bands are even). On a sinusoid of jets this is twice the peak shear plus the planet's own share `β · 2δ` at an eastward jet, and minus that share at a westward one. Block: `sse.weather.jet_vorticity_step`.
+`δ_j` reaches a quarter of the way to the neighbouring core on each side (an eighth of a band where bands are even), taken separately north and south where the spacings differ; the outermost cores use their one neighbour's spacing. On a sinusoid of jets this is about 1.4 times the peak shear plus the planet's own share `β · 2δ` at an eastward jet, and minus that share at a westward one. The cores are the turning points themselves, not `asin(k / j)`: on Jupiter the last core before the polar jet sits at 66.9°, pulled from 67.4° by the polar jet's blend. Block: `sse.weather.jet_vorticity_step`. (Corrected at build, JB1: the scratch runs measured this quarter-spacing; the first text said half way.)
 
 ### 4.2 Whether it holds an eddy
 
@@ -101,10 +101,10 @@ The 0.9 and 1.1 are Dritschel and McIntyre's threshold of one with its 10 per ce
 The eddy's stream function is multiplied by a factor that falls to `1 − h` on the core line:
 
 ```
-ψ_e′(φ, λ) = ψ_e(φ, λ) · Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]        w_j = δ_j / 2
+ψ_e′(φ, λ) = ψ_e(φ, λ) · Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]        w_j = δ_j (the mean of the two sides)
 ```
 
-over the cores within the eddy's reach (four at most). The winds are taken from `ψ_e′` as from any stream function (east `−∂ψ/∂y`, north `∂ψ/∂x`), so:
+over the nearest cores within the eddy's reach plus two taper widths (four at most). (Corrected at build, JB1: the first text had w_j = δ_j / 2; the scratch runs measured w_j = δ_j.) The winds are taken from `ψ_e′` as from any stream function (east `−∂ψ/∂y`, north `∂ψ/∂x`), so:
 
 - carrying still keeps area, to rounding;
 - on a fully held core the eddy blows no wind across the line at all. The line is a wall for cloud, and the wall is the jet's own stream line;
@@ -133,6 +133,8 @@ One more number for the WS6 sentences, from the same blocks: each jet's step aga
 
 ### 5.1 Where the time goes (WS5, sixth round, AC-ProArt)
 
+**Measured since (stirring thread's profile, main `dbe3e2c0`, RTX 4070, 1 Dec evening): the table below and 5.6 understate today's cost.** P1 (decks from the gas mix) doubled Jupiter's cloud lifetime to 64.5 days, and the step fell to about 900 s, so Jupiter now asks 12,336 steps a pixel (Saturn 40,642) and takes 191 s. Of that, 189 s is the GPU carry: about 86 s of GPU work (7 ms a step for 524,000 pixels) and about 100 s of waiting (a readback after every batch, 44 s; a frame's wait after every batch, 48 s; shader compile 12.5 s). The kernel's table, the packing and the composing are 2 s together. The storms' share of a step is not known, so 5.6's halving for storms is unconfirmed. With one path to a 24-day horizon Jupiter is still about 2,300 steps, 16 s of GPU work, before a step of its own for each pixel and the coarser grid.
+
 | | Cloud lifetime τ | Steps a pixel (two legs) | RTX 4070 | Radeon 890M |
 |---|---|---|---|---|
 | Neptune | 13 days | about 2,600 | 18 s | 34 s |
@@ -155,6 +157,14 @@ a_h = min( n_d · t_double ,  2 τ )
 
 `t_double` is how long the eddies take to double a line's length (from the eddy speed and size blocks; the kernel measured 2.8 to 5 days on Jupiter in WS4). `n_d` is the number of doublings between a band's width and one pixel of the face (about four on a 1024-wide face). By hand: Jupiter about 16 days, Saturn about 60, Neptune 26 (its cap, which is as far back as today's picture reaches; its eddies barely fold cloud inside a lifetime). Block: `sse.weather.stir_horizon`.
 
+**As built (JB3):** `t_double = ln 2 / λ` with λ the eddies' own strain from their size and speed, Σ share · u / (W/2) over the size classes, averaged over the bands (measuring it on the kernel's paths took about 100 s on Jupiter, too slow to run per world; the closed sum is within 2× of the paths' own: Jupiter 3.7 days against about 7). `n_d = log₂(mean band width / one pixel of a 1,024-pixel face)`. On main with EP1:
+
+| | doubling | horizon a_h | τ | old share e^(−a_h/τ) |
+|---|---|---|---|---|
+| Jupiter | 3.1 d | 13.1 d | 64.5 d | 0.82 |
+| Saturn | 11.1 d | 49.1 d | 56.7 d | 0.42 |
+| Neptune | 13.2 d | 26.6 d (2τ cap) | 13.3 d | 0.14 |
+
 Pixels are followed back to `a_h` and no further.
 
 ### 5.3 Ages as they really are
@@ -163,8 +173,8 @@ Cloud is lost at the rate `1/τ` (the two causes in `renewal_s` are already adde
 
 With one path per pixel the spread is nearly free, because the path passes through every age on its way back:
 
-- **Young cloud, ages 0 to `a_h`:** the face is read at `K` points along the path (four by default), each weighted by its exact share of `e^(−a/τ)`.
-- **Old cloud, older than `a_h`:** its share is `e^(−a_h/τ)` (0.61 on Jupiter, 0.84 on Saturn, 0.14 on Neptune). It is read at the path's end from the **mixed face** of 5.4.
+- **Young cloud, ages 0 to `a_h`:** the face is read at `K` points along the path (three as built, pack `stirring.stir_reads`, each at the middle of an equal slice of `[0, a_h]`), each weighted by its exact share of `e^(−a/τ)`.
+- **Old cloud, older than `a_h`:** its share is `e^(−a_h/τ)` (0.82 on Jupiter, 0.42 on Saturn, 0.14 on Neptune as built; the table in 5.2). It is read at the path's end from the **mixed face** of 5.4.
 
 The lattice, the per-band offsets and the second leg all go. The picture is still a pure function of the date. The faint doubling the WS design feared (its risk 4) goes with them.
 
@@ -173,13 +183,13 @@ The lattice, the per-band offsets and the second leg all go. The picture is stil
 Cloud older than the horizon is, by the definition of the horizon, stirred finer than a pixel. What it shows is the mean of where it could have come from: spread right round its band by the shear, and north and south by the eddies as far as the jets let it. With renewal at rate `1/τ` that mean, `P`, solves one equation in latitude:
 
 ```
-P(φ) − τ · d/dy ( K(φ) · dP/dy ) = S̄(φ)
-K(φ) = c_K · Σ_sizes ( area share · u · L ) · Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]²
+P(φ) − τ · (1/cos φ) d/dy ( cos φ · K(φ) · dP/dy ) = S̄(φ)
+K(φ) = Σ_sizes c_K · area share · u · L · B²,   L = min( u / |ζ(φ)| , W/2 ),   B = Π_j [ 1 − h_j · exp( −((φ − φ_j) / w_j)² ) ]
 ```
 
-`S̄` is the unstirred face averaged round each latitude (storm cores left out; inside a storm's shield the old cloud is the storm's own, as today). `K` is the eddies' spreading rate, cut to nothing on a held jet by the same factor as 4.3. It is 512 unknowns in a three-term system: microseconds. Block: `sse.weather.mixed_band_profile`.
+`S̄` is the unstirred face averaged round each latitude (storm cores left out; inside a storm's shield the old cloud is the storm's own, as today). `K` is the eddies' spreading rate, cut to nothing on a held jet by the same factor as 4.3. It is 512 unknowns in a three-term system: microseconds. Blocks: `sse.weather.eddy_mixing` (one size's K) and `sse.weather.stir_horizon`; the kernel's weather op gives the profile as `want: "mixing"` (`sse-weather/src/mixing.rs`), and the renderer's `mixed-face.ts` solves the same system, held to the kernel's rows within 10⁻⁹.
 
-- `c_K` is not a look-and-feel number. It is set once so `K` matches what the kernel's own explicit paths do, and a test holds the two together (section 8). A second, absolute check holds Jupiter's global mean to the measured 1 to 7 × 10⁶ m²/s.
+- `c_K` is not a look-and-feel number. It is set once so `K` matches what the kernel's own explicit paths do. **As built (JB3):** no single `c_K` fits `u · W` on all three worlds, so the mixing length is the eddy's radius or `u/|ζ|` where the band's shear draws it out first (Ferrari and Nikurashin's suppression). On the paths' measured spreading (free K about 4.7 × 10⁵ m²/s on Jupiter, 3.6 × 10⁴ on Neptune) that form gives `c_K` 0.41 and 0.12; the block holds their geometric mean, 0.22 (fudge row "the mixed face's spreading rate"). Saturn's paths spread at about 5 × 10⁶, ten times any eddy form, because its storms' own circulation dominates them, and falling with time; they are left out of the fit. The absolute check is like for like: Jupiter's area-weighted free K over all latitudes is 1.4 × 10⁶ m²/s, inside the measured 1 to 7 × 10⁶.
 - The closed formula for how a jet cuts mixing is the oceanographers' (Ferrari and Nikurashin 2010), in the kinematic form above.
 - **What it looks like:** each band flat in its own mean colour, with a sharp edge at every jet that holds and a soft one where a jet leaks. That is closer to Jupiter than today's unstirred face, whose bands shade into each other as a sine.
 
@@ -234,13 +244,15 @@ Builder: the stirring thread ("Stir giant planets' clouds with their winds"), wh
 
 JB1 and JB2 alone answer "do the bands hold on a real GPU". They can go now, whatever is decided about speed.
 
+**Order from 1 Dec evening (Alex: "try the shader right away"; "try them against each other"):** JB1 and JB2 are on main, and EP1 (eddy power from Cassini) is in its PR. Next the mixed face (5.4, the first half of JB3), then **JB6, the folds shader of section 12**, then the side-by-side of 12.7. JB4 (the quick trace) is built only if that comparison asks for it; until then the trace stays in the code as the reference and the future spec, with stirring by trace off.
+
 ---
 
 ## 8. Tests (each seen red with its fix removed; at least one absolute per package)
 
 - **JB1.** Jupiter, 5,000 parcels between 15° and 45°, one lifetime: under 1 per cent cross an eastward jet (absolute; 10 to 21 per cent today, 0.0 measured with the fix). Colour kept between 15° and 30° is over 0.9 (0.55 today). On a fully held core the eddies' northward wind is zero to 10⁻⁶ m/s (absolute). Area kept within 1 per cent, as WS4. With the giant's heat raised a hundredfold the same jets leak (the rule is state, not class). A world with no heat is unchanged to the bit.
 - **JB2.** The twin's winds within 10⁻³ m/s of the kernel's beside a held jet; goes red with the factor left out of the shader.
-- **JB3.** The `K` weights and the old share sum to one. With no eddies the mixed face is the face's mean round each latitude. `K` from the closed formula against the kernel's own paths over `a_h`: within a third, at five latitudes on Jupiter and Saturn. Jupiter's global mean `K` between 0.3 and 20 × 10⁶ m²/s (absolute, round the measured 1 to 7). The same picture whichever way the date is reached.
+- **JB3.** The `K` weights and the old share sum to one. With no eddies the mixed face is the face's mean round each latitude. `K` from the closed formula against the kernel's own paths: as built, fitted once offline (the paths take about 100 s a world) and recorded in `packages/JB3.md`; the test holds that nothing crosses a fully held edge and that the renderer's solve matches the kernel's. Jupiter's global mean `K` between 0.3 and 20 × 10⁶ m²/s (absolute, round the measured 1 to 7). The same picture whichever way the date is reached.
 - **JB4.** The quick still against JB3's reference on a 64-cell patch: young cloud's places within a pixel. A stopped clock builds once. The measured times are written into `packages/JB4.md` beside the bar.
 
 ---
@@ -271,6 +283,100 @@ JB1 and JB2 alone answer "do the bands hold on a real GPU". They can go now, wha
 
 ---
 
+## 12. The folds shader: rolling clouds from the eddies' own facts (added 1 Dec evening)
+
+Alex, 1 Dec: "If we really stay in the minute timezone we keep the code as (future spec) and approximate with a shader"; "Maybe try the shader right away"; "Try them against each other - it would be lovely to see rolling clouds realtime if you advance time at the right speed and in time lapse flybys."
+
+### 12.1 The idea
+
+The trace is slow because it lets every eddy act on every pixel at once, which has no closed answer and must be stepped. Let each eddy act **in turn** and each step has an exact one: one vortex alone turns the cloud round its centre, by an angle that depends only on the distance from the centre and on how long it has acted. This is Aref's "blinking vortex" (Aref 1984, already in the WS design's sources): vortices acting in turn fold a tracer into the same kind of filaments as vortices acting together. Each turn keeps area exactly, so the whole map does.
+
+So a pixel's cloud is found with a handful of rotations, not thousands of steps. Nothing is stepped, nothing is random, and the answer depends only on the date.
+
+### 12.2 What drives the folds (all of it from the kernel)
+
+| Fact | From | Does |
+|---|---|---|
+| Each eddy: place at the date, size, speed, sense, shape in shear, torn or not, born, ends | the flow table (WS2) | where a curl is, which way it turns, how fast, for how long |
+| Each jet core and each eddy's hold on it | JB1 | where a curl must stop |
+| The band's shear at a place | `zonal_vorticity` | whether cloud curls or is drawn into threads there |
+| Cloud lifetime τ and the stir horizon | WS3b, 5.2 | how much of the picture is young enough to show folds |
+| The mixed face | 5.4 | the old cloud's share |
+| The unstirred face, storms, plumes | PQ13's thread, WS3 | what is being folded |
+
+The renderer holds no number of its own. There is no noise texture and no curl that is not a kernel eddy.
+
+### 12.3 The sum, per pixel
+
+For each of `K` ages `a_k` (three by default, at a sixth, a half and five sixths of the horizon, weighted by their exact share of `e^(−a/τ)`):
+
+1. Start at the pixel. Move it back along its row by the row's drift, as the trace does.
+2. Take the eddies whose reach covers the place, from the binned lists the GPU pass already has: those alive at the date and those that ended within the horizon. **Always in the same order, latest born first.** No "nearest few" cut: an eddy's effect already tapers to nothing at its reach, so nothing pops as eddies come and go.
+3. For each eddy, with `r` the distance from its centre in its own ellipse:
+
+```
+turn rate      Ω(r) = v(r) / r                         (the Gaussian vortex of the flow table)
+time acted     T = ∫ strength(t) dt / full strength,   over the overlap of its life with [date − a_k, date]
+angle          θ = sense · Ω(r) · T · G(r)
+```
+
+   The eddy's strength rises and falls as sin², so `T` has a closed form. The point is turned back by `θ` about the eddy's centre. A torn eddy acts for its one shear time only.
+4. **Held jets, in `G`.** Let `d` be the distance from the eddy's centre to the nearest core it cannot cross, and `h` its hold there (JB1). `G(r) = 1 − h · smoothstep((r − (d − w)) / w)`. A turn keeps `r`, so cloud inside `r < d` stays inside: **no cloud can reach a fully held core, by construction.** A core that does not hold (`h = 0`) changes nothing, as in 4.3.
+5. **Shear, in `G` too.** The eddy turns cloud only where turning beats stretching (`sse.weather.turning_or_stretching`, with the band's shear and the eddy's own vorticity at `r`); `G` falls smoothly to nothing across that edge. Outside it cloud is carried along the band only.
+6. **A dead eddy's fold is sheared.** For an eddy that ended before the date, the place is first moved along the band by the difference between its row's wind and the eddy's, times the time since it ended. Its curl is drawn out into threads, as real ones are.
+7. **Storms** keep their shield: no eddy turns cloud inside a storm's radius. A storm's own spiral is the same sum with the storm as the vortex and `T` capped at the horizon; that replaces PR 646's fixed winding angle.
+8. The face is read at the place reached, through a coarser level by the closed-form stretch `r · |dθ/dr|` along the turn, as 3.6 of the WS design asks.
+
+```
+colour = Σ_k w_k · S(place_k)  +  e^(−a_h/τ) · mixed face
+```
+
+### 12.4 Why it rolls, and at what speed
+
+Every term is a smooth function of the date: eddies drift with their rows, fade in and out, `T` grows, dead folds shear away, the order never changes. So as the campaign clock runs, curls turn, slide along their bands, are born and are torn, with no stepping from frame to frame and no popping. A stopped clock is a still picture. A postcard taken at a date and taken again shows the same pixels.
+
+Unlike the trace, the sum is not chaotic: a rounding error is not amplified. So the GPU and the processor agree to within a pixel, and a test can hold them place by place (the trace could only be checked for a broken shader).
+
+**The right speed for a giant** is the one at which its smallest eddies take about 15 seconds of screen time to turn once. The kernel gives it as one number with the flow table, `roll_days_per_second = (turn time of an eddy one deformation radius wide) / 15 s`. By hand, with EP1's eddies: Jupiter about half a day a second (roughly one of its own days), Saturn and Neptune about a day and a half a second. At that rate the jets slide the bands past each other a few degrees a second, which is the rolling look. At ten times that rate curls spin too fast to follow; the picture is still right for each instant and the clock's note says "the clouds change faster than the pictures", as the picture clock rule has it. The clock offers this rate when a giant is the view's target (a suggestion in the rate list; no new control, no press budget change). In a time-lapse flyby the film's clock runs at this rate unless the film says otherwise.
+
+### 12.5 Presentation only
+
+- It is a renderer layer, entered in the fudge register as "a giant's folds by eddies acting in turn, in place of traced paths", with the trace named as the right answer.
+- It moves and averages the colours the kernel already gave. It adds no colour, no storm, no eddy.
+- Nothing reads it back. The "why" sentences (WS6), every reading on a card and every postcard's data come from the kernel, as now.
+- What it gets wrong: the fine shape of each fold, and folds between eddies that only the full flow makes. What it gets right by construction: where the eddies are, their size, sense, rate and age, where jets hold, and how much of the cloud is young.
+
+### 12.6 Across devices, and settling to a trace
+
+- **Cost:** about three ages times the eddies in reach (about 20), some 60 small sums a pixel, against 2,300 steps of 80. By estimate one to two milliseconds for a 1024-wide face on a desktop card. Unmeasured.
+- **Tiers H and U:** run it whenever the date has moved, so the clouds roll. The governor may drop to two ages or a 512-wide face under load.
+- **Tier B (phones):** one picture at 512 when the view rests; while the clock runs the rows slide as today (`flowFace`) and the picture is redone as often as the budget allows.
+- **`canvas`, software devices, CI:** the processor twin at 256, a few milliseconds. So every device shows folds with nothing to press, which the trace could not do.
+- **First picture:** the mixed face, then the folds a frame later.
+- **If a traced still exists** (JB4, or today's slow one asked for as a long exposure when a postcard is taken): it is the proper render of the flourish design and the shader is its cheap stand-in. The still fades in over the shader through the settle kit when the view rests, and gives way to the shader again when the clock runs. Both read the same eddies, so every curl stays where it is and only its fine shape settles.
+
+### 12.7 Trying them against each other
+
+On AC-ProArt, same dates, Jupiter, Saturn and Neptune, side by side: the shader, and today's trace with JB1's hold (slow, but it is the reference). Screens to `sse4/handover-screens/JB6-screens/`. Alex judges the look. Beside the pictures, the numbers of 12.8's fifth check. Then one of three:
+
+- the shader is good enough: it ships, the trace stays as reference and future spec, JB4 is not built;
+- the shader is good but the still is visibly better: JB4 is built and the two work together as in 12.6;
+- the shader falls short: JB4 is built and the shader stays as the stand-in.
+
+### 12.8 Checks (each seen red with its fix removed)
+
+1. With no eddies the picture is the face mixed by age, to the bit.
+2. One eddy, no shear: the place reached equals the kernel's own `Carrier::back` for that eddy alone, within a pixel (absolute; red with the rate off by a tenth). This ties the shader's one building block to the kernel.
+3. No pixel reads across a fully held core (absolute; red with step 4 removed).
+4. The map keeps area: its determinant is 1 within 1 per cent at 1,000 places.
+5. By latitude band on Jupiter and Saturn, against the kernel's explicit paths over the horizon: rms north-south shift within a third, band colour kept within 0.1.
+6. The same date gives the same pixels; the GPU and the processor twin agree within a pixel; a curl turns the way its eddy's sense says.
+7. Two dates a frame apart at the rolling rate differ by under a pixel's worth of motion everywhere but inside a newly born eddy (nothing pops).
+
+Package: **JB6** (renderer, with `roll_days_per_second` and the list order added to the flow table in the kernel; area golden only). Size M. Needs the mixed face.
+
+---
+
 ## 11. Sources
 
 Searched on Consensus, 1 Dec 2026 (three searches: jets as transport barriers; Jupiter's eddy power and spreading rate; eddy mixing cut by a mean flow). "Abstract" means the abstract and the search's excerpts were read, not the whole paper. Each is to be scored onto `handover/citations/papers/` by JB1's builder.
@@ -286,3 +392,4 @@ Searched on Consensus, 1 Dec 2026 (three searches: jets as transport barriers; J
 - Salyk, C. et al. 2006, Interaction between eddies and mean flow in Jupiter's atmosphere, Icarus, doi:10.1016/j.icarus.2006.08.007. Abstract (7.1 to 12.3 × 10⁻⁵ W/kg, which Galperin et al. argue overstates the steady rate).
 - Fletcher, L. N. et al. 2020, How well do we understand the belt/zone circulation of giant planet atmospheres?, Space Sci. Rev., doi:10.1007/s11214-019-0631-9. Abstract.
 - Young, R. M. B., Read, P. L. and Wang, Y. 2018, Simulating Jupiter's weather layer, part II, Icarus, doi:10.1016/j.icarus.2018.12.002. Cited by WS5's log for cloud held between jets. **Not found by these searches and not read here.**
+- Aref, H. 1984, Stirring by chaotic advection, J. Fluid Mech. 143, 1. The blinking vortex of section 12. From memory, as in the WS design; not searched here.

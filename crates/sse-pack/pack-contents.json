@@ -42,6 +42,7 @@
         "colours",
         "constants",
         "climate",
+        "water_zone",
         "surface",
         "habitat_rules",
         "gas_mixes",

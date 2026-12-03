@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { unit, wrap, type CarryTable } from "../src/stirred-carry.ts";
-import { CELL_DEG, COLS, DAY_S, GRID_D, ROWS, SPLIT, packCarry } from "../src/stirred-pack.ts";
+import { CELL_DEG, COLS, DAY_S, GRID_D, ROWS, SPLIT, legSteps, mostSteps, packCarry } from "../src/stirred-pack.ts";
 
 const fx = JSON.parse(readFileSync(new URL("../../../tests/fixtures/weather/carry.json", import.meta.url), "utf8")) as { neptune: { table: CarryTable }; saturn: { table: CarryTable } };
 
@@ -50,3 +50,18 @@ for (const name of ["neptune", "saturn"] as const) {
     assert.ok(checked > 1000, `${checked} reaches checked`);
   });
 }
+
+test("JB3's tables: every band is read at the kernel's ages, and the legs between them are stepped in turn", () => {
+  const t0 = fx.neptune.table;
+  const t: CarryTable = { ...t0, stir_horizon_days: 12, read_ages_days: [2, 6, 10], read_weights: [0.3, 0.2, 0.1], old_weight: 0.4 };
+  const p = packCarry(t);
+  assert.equal(p.reads, 3);
+  for (let b = 0; b < 2 * t.jets; b++) assert.deepEqual(Array.from(p.ages.subarray(b * 4, b * 4 + 3)), [2, 6, 10]);
+  // Legs of 2, 4 and 4 days in the table's step.
+  assert.deepEqual(legSteps(p), [2, 4, 4].map((d) => Math.ceil((d * DAY_S) / Math.min(t.dt_s, t.dt_poly_s))));
+  // Before JB3 (a table without its ages): the two generations, the second leg from the first's end.
+  const { stir_horizon_days: _h, read_ages_days: _a, read_weights: _w, old_weight: _o, ...pre } = t0;
+  const old = packCarry(pre as CarryTable);
+  assert.equal(old.reads, 2);
+  assert.equal(mostSteps(old), Math.max(...legSteps(old)));
+});

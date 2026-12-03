@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| formulas/tide-orbits.json `sse.tides.resonance_locking_torque` param `locking_time_over_age` B = 2 (HF6.1) | A giant with no measured k2/Q pushes each moon so it drifts its own distance in B system ages, whatever the moon | Resonance locking (Fuller et al. 2016; Titan and five other moons of Saturn drift so, Lainey et al. 2020). By hand Jupiter gives 0.8 and Saturn 1.7 at their heated moons; one number, no per-planet guess (Alex, 26 Nov 2026) | The giant's own tidal response from its interior: inertial waves whose frequencies change as the planet ages | Stand-in for the theory (HF6.1; published only, nothing reads it for physics yet) |
