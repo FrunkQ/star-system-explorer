@@ -738,11 +738,17 @@ pub fn air_land_row(liquid: &[bool], cell_m: f64, reach_m: f64, easterly: bool) 
 
 /// PQ19: the share of each cell's bare ground a dust mantle covers, 0 to
 /// 255 on the layers' grid (empty with no air or no ground). Dust settles
-/// out of the air everywhere; each time a ten-minute wind passes the
-/// threshold that starts sand moving (W9's saltation at the cell's own air
-/// density, thinner on high ground by the scale height), the saltating
-/// grains strip it (block `sse.surface.dust_mantle`). Rain washes it into
-/// the soil: the mantle is thinned by the cell's wetness (fudge register,
+/// out of the air evenly; where ten-minute winds pass the threshold that
+/// starts sand moving (W9's saltation at the cell's own air density, thinner
+/// on high ground by the scale height), the saltating grains lift it again.
+/// PQ19b: the lifting is counted season by season, from each season's own
+/// wind, because it rises so steeply with the wind that the strongest
+/// season's winds do nearly all of it (averaging the winds first hides
+/// them). The dust is conserved: what falls is what was lifted (Christensen
+/// 1986), so a cell lifts dust at its lifting rate over the land's mean
+/// rate times the fallout, and keeps a mantle only where that is less than
+/// the fallout (block `sse.surface.dust_mantle`). Rain washes it into the
+/// soil: the mantle is thinned by the cell's wetness (fudge register,
 /// pq19-rain-washes-dust). Under seas it is not worked out.
 #[allow(clippy::too_many_arguments)]
 fn dust_mantle_grid(
@@ -769,15 +775,27 @@ fn dust_mantle_grid(
     let open_s = epoch_myr.max(0.0) * crate::creep::MYR_S;
     // Ten-minute winds a second (the gusts the saltation counts a year).
     let per_s = ss.gusts_per_year / yr;
-    let mut out = vec![255u8; nlat * nlon];
+    // Each cell's dust lifting: strippings a second, the mean of the
+    // seasons' own (the annual means' where there are no seasons).
+    let winds: Vec<&[f64]> = if kc.seasons.is_empty() {
+        vec![&kc.wind_m_s]
+    } else {
+        kc.seasons.iter().map(|se| se.wind_m_s.as_slice()).collect()
+    };
+    let mut lift = vec![0.0; nlat * nlon];
+    let (mut sum, mut area) = (0.0, 0.0);
     for i in 0..nlat {
         let la = -90.0 + (i as f64 + 0.5) * step;
-        let mean = salt::mean_wind(ss, kc, la);
+        let means: Vec<f64> = winds
+            .iter()
+            .map(|w| salt::mean_wind_with(ss, kc, la, kc.lerp(w, la)))
+            .collect();
         let loft = salt::lofting(ss, kc, la);
         let t0 = kc.t_at(la);
         let rho0 = salt::air_density(kc, t0);
         // Pressure falls by the scale height R T / (M g) with height.
         let scale_m = R_GAS * t0.max(1.0) / (c.mean_molar_kg * g);
+        let w = m::cos(la.to_radians());
         for j in 0..nlon {
             let k = i * nlon + j;
             if liq[k] {
@@ -786,16 +804,40 @@ fn dust_mantle_grid(
             let h = hgt[k];
             let t = cl.t_at(la.to_radians(), h).max(1.0);
             let rho = rho0 * (t0 / t) * m::exp(-h / scale_m);
-            let sa = salt::saltation(ss, rho, g, salt::grain_for(ss, t), mean, loft);
-            // Strippings a second: winds that start sand moving, or, where
-            // subliming ice lofts it, every wind that keeps it moving.
-            let n = sa.initiation.max(sa.lofting * sa.sustained) * per_s;
-            let cover = sse_physics::run("sse.surface.dust_mantle", &[n, open_s])
-                .map(|o| o[1])
-                .unwrap_or(1.0);
-            let cover = cover * (1.0 - wet[k] as f64 / 255.0);
-            out[k] = m::round(cover.clamp(0.0, 1.0) * 255.0) as u8;
+            let gr = salt::grain_for(ss, t);
+            // Winds that start sand moving or, where subliming ice lofts
+            // it, every wind that keeps it moving.
+            // The thresholds are the cell's own; only the wind changes.
+            let sa = salt::saltation(ss, rho, g, gr, means[0], loft);
+            let n = means
+                .iter()
+                .map(|u| {
+                    let ini = salt::above(ss, sa.fluid_wind_m_s, *u);
+                    let sus = salt::above(ss, sa.impact_wind_m_s, *u);
+                    ini.max(sa.lofting * sus) * per_s
+                })
+                .sum::<f64>()
+                / means.len() as f64;
+            lift[k] = n;
+            sum += w * n;
+            area += w;
         }
+    }
+    // The fallout is even over the land and what falls was lifted there, so
+    // a cell lifts its rate over the mean rate times the fallout. (Dust that
+    // falls into a sea is taken as made good by new dust from the land.)
+    let mean = if area > 0.0 { sum / area } else { 0.0 };
+    let mut out = vec![255u8; nlat * nlon];
+    for k in 0..nlat * nlon {
+        if liq[k] {
+            continue;
+        }
+        let r = if mean > 0.0 { lift[k] / mean } else { 0.0 };
+        let cover = sse_physics::run("sse.surface.dust_mantle", &[r, open_s])
+            .map(|o| o[1])
+            .unwrap_or(1.0);
+        let cover = cover * (1.0 - wet[k] as f64 / 255.0);
+        out[k] = m::round(cover.clamp(0.0, 1.0) * 255.0) as u8;
     }
     out
 }

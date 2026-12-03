@@ -5,7 +5,7 @@
   giant to see what formed and why; Copy air keeps its mix to paste onto any world's Air.
 -->
 <script lang="ts">
-  import { formulaOf, keepAirClip, LAB_ROWS, say, type ViewSession } from "../../../ui-contract/src/index.ts";
+  import { formulaOf, keepAirClip, LAB_ROWS, say, sayNumber, type ViewSession } from "../../../ui-contract/src/index.ts";
   import { lab, openLab, LAB_PX, type LabCell } from "./lab.svelte.ts";
 
   let { session }: { session: ViewSession } = $props();
@@ -32,6 +32,12 @@
       .filter(([id]) => id !== "h2" && id !== "he")
       .map(([id, x]) => `${formulaOf(id)} ${say(x, "share").text}`)
       .join(", ");
+  }
+  // TC1: what colours it beyond its gases and clouds, and why the rest do not form.
+  function colourWords(c: LabCell): string {
+    const t = c.giant?.colourants ?? [];
+    if (!t.length) return "Nothing in its air makes haze or colour.";
+    return `Colour from its trace gases: ${t.map((x) => `${x.name.toLowerCase()}, optical depth ${sayNumber(x.optical_depth, 2)} at ${Math.round(x.at_nm)} nm`).join("; ")}.`;
   }
   function copy(c: LabCell) {
     if (!c.clip) return;
@@ -64,6 +70,8 @@
           {#if opened.giant}
             <p>{k(opened.giant.t_k)} at 1 bar, sending out heat like a black body at {k(opened.giant.teff_k)}. Trace gases: {mixWords(opened) || "none"}.</p>
             <p>{decksWords(opened)}</p>
+            <p data-lab-colourants>{colourWords(opened)}</p>
+            {#each opened.giant.colour_why_not ?? [] as n (n.id)}<p class="why" data-lab-colour-not={n.id}>{n.why}</p>{/each}
             {#each opened.giant.said as s}<p class="why">{s}</p>{/each}
             {#if lab.pictures[opened.key]?.state === "none"}<p class="why">Not drawn: {(lab.pictures[opened.key] as { why: string }).why}.</p>{/if}
             <button type="button" class="chip" data-lab-copy disabled={!opened.clip} title="Keep this giant's air, to paste onto any world's Air" onclick={() => copy(opened!)}>Copy air</button>

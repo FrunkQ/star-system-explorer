@@ -693,6 +693,7 @@ pub fn imprint(
                     optical_depth: sys.strength * bump(x, 0.6),
                     colour: [0.75, 0.5, 0.3],
                     particle_radius_um: fs.dust.particle_radius_um,
+                    at_nm: 0.0,
                 });
                 cell.layers[0].turbulence = cell.layers[0].turbulence.max(0.5 * core);
             }

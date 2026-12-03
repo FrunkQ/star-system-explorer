@@ -1182,6 +1182,18 @@ fn bodies_from_facts(
             star_e: e_star,
             shade: shade_of(a, &host, host == star, facts),
             bond_albedo: measured_albedo,
+            // TC1: a typed makeup's share that is not gas; the star's metals from its record.
+            heavy_share: {
+                let share = |k: &str| {
+                    r.get(k)
+                        .and_then(as_f64)
+                        .filter(|x| *x >= 0.0)
+                        .unwrap_or(0.0)
+                };
+                let total: f64 = MAKEUP.iter().map(|k| share(k)).sum();
+                (total > 0.0).then(|| 1.0 - share("makeup.gas") / total)
+            },
+            star_z: Some(spec.z),
             // GH1: a giant's measured own heat; else its cooling's.
             own_heat_w_m2: r
                 .get("interior.internal_heat_flux")
@@ -1643,6 +1655,22 @@ pub(crate) fn catalogued_gases(
         })
         .collect();
     (!gases.is_empty()).then_some(gases)
+}
+
+/// TC1: a world's own factors on the colourants its air makes, from its
+/// `atmosphere.colourant.<id>` facts (the Air box); None when it holds none.
+pub(crate) fn colourant_factors(
+    row: Option<&BTreeMap<String, Value>>,
+) -> Option<BTreeMap<String, f64>> {
+    let f: BTreeMap<String, f64> = row?
+        .iter()
+        .filter_map(|(k, v)| {
+            let id = k.strip_prefix("atmosphere.colourant.")?;
+            let x = as_f64(v).filter(|x| x.is_finite() && *x >= 0.0)?;
+            Some((id.to_string(), x))
+        })
+        .collect();
+    (!f.is_empty()).then_some(f)
 }
 
 /// SW1: a world's distance from its star, AU: its own orbit when it goes

@@ -222,9 +222,11 @@
       "he": 0.1601,
       "h2o": 0.0009,
       "ch4": 0.000495,
-      "nh3": 0.000124
+      "nh3": 0.000124,
+      "h2s": 0.0000242,
+      "ph3": 0.000000473
      },
-     "giant_gases_source": "Asplund et al. 2009, protosolar He, C, N and O by number with hydrogen as H2"
+     "giant_gases_source": "Asplund et al. 2009, protosolar He, C, N, O, S and P by number with hydrogen as H2 (S: photospheric log eps 7.12, P: 5.41 (recalled, not re-read), each plus their 0.04 dex for settling, as C, N and O here; phosphorus as phosphine, as it stays in a giant's deep air)"
     },
     "references": [
      {

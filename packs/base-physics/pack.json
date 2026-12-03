@@ -1888,6 +1888,20 @@
         "range": null
       },
       {
+        "description": "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "atmosphere.giant_enrichment",
+        "range": null
+      },
+      {
         "description": "molecules per square metre along a ray grazing a world's limb",
         "dim": [
           -2,
@@ -5696,6 +5710,20 @@
           0
         ],
         "id": "interior.dynamo_shell_thickness",
+        "range": null
+      },
+      {
+        "description": "how much richer in heavy elements a giant formed than a typical giant of its mass round its star",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.formed_heavy_ratio",
         "range": null
       },
       {
@@ -11642,6 +11670,20 @@
         "range": null
       },
       {
+        "description": "dust the wind lifts from a piece of ground, as a share of the dust that falls on it",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.dust_lift_ratio",
+        "range": null
+      },
+      {
         "description": "share of the ground's light a dust mantle sends back in place of the rock's, 0 to 1",
         "dim": [
           0,
@@ -11667,20 +11709,6 @@
           0
         ],
         "id": "surface.dust_mantle_depth",
-        "range": null
-      },
-      {
-        "description": "how often the wind moves sand and strips settled dust from the ground, per second",
-        "dim": [
-          0,
-          0,
-          -1,
-          0,
-          0,
-          0,
-          0
-        ],
-        "id": "surface.dust_strip_rate",
         "range": null
       },
       {

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| Diphosphine's absorption (TC1; the sheet's `p2h4`) | n 1.74 throughout (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); k an estimated edge in the blue (0.02 at 350 nm to 5e-6 by 800 nm), from Saturn's upper haze absorbing at short visible wavelengths | No laboratory k for diphosphine is published (Fletcher et al. 2011, Sromovsky et al. 2019); Sromovsky et al. used Noy et al. 1981's shape at a tenth its strength | A measured P2H4 index, or Noy et al. 1981's table at Sromovsky's scaling | estimate |

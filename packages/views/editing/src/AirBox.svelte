@@ -9,9 +9,12 @@
   kept in the browser so it crosses worlds and universes, and pasted through the same one change. After a paste the
   world says, from the kernel's phase reading, whether the gases that make the source's clouds condense here, and by how
   many kelvin it is too warm or too cold (`airNeeds`, air.ts).
+  Colour from its trace gases (TC1): the hazes and chromophores the kernel says this air makes in starlight, how thick,
+  and why the others do not form. Each has a factor (`atmosphere.colourant.<id>`, times what the air makes; 1 is
+  nature, and for one nature does not make it is times the reference world's amount), one change, carried by Copy air.
 -->
 <script lang="ts">
-  import { airClip, airKindEdits, emissionK, airKinds, airMix, airNeeds, formulaOf, gasesToAdd, gasNames, MIX_FIELD, needWords, pasteEdits, keepAirClip, keptAirClip, retrade, say, sayNumber, substanceNames, TRACE, type AirClip, type Depth, type Handle, type Json, type MixGas, type SolSheet, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airClip, COLOURANT_FIELD, colourantFactors, type ColourantMade, type ColourantNot, airKindEdits, emissionK, airKinds, airMix, airNeeds, formulaOf, gasesToAdd, gasNames, MIX_FIELD, needWords, pasteEdits, keepAirClip, keptAirClip, retrade, say, sayNumber, substanceNames, TRACE, type AirClip, type Depth, type Handle, type Json, type MixGas, type SolSheet, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Strip from "./Strip.svelte";
 
   let {
@@ -110,15 +113,34 @@
   // The world's emission temperature from the kernel's climate (sets how cold the top of its weather gets), read again
   // when the world's temperature moves (after a change).
   let teffK = $state<number | null>(null);
+  // What colours it beyond its gases and clouds (a banded giant's climate answer carries them), read again on a change.
+  let tints = $state.raw<ColourantMade[]>([]);
+  let tintsNot = $state.raw<ColourantNot[]>([]);
   $effect(() => {
     void tK;
+    void colourantFactors(facts);
+    void mix;
     if (!system || !address) return;
     let live = true;
     void ctx.session.weather({ want: "climate", system, body: address }).then((r) => {
-      if (live) teffK = r.ok ? emissionK((r.data as { core?: unknown } | null)?.core ?? null) : null;
+      if (!live) return;
+      const d = r.ok ? (r.data as { core?: unknown; colourants?: ColourantMade[]; colour_why_not?: ColourantNot[] } | null) : null;
+      teffK = d ? emissionK(d.core ?? null) : null;
+      tints = d?.colourants ?? [];
+      tintsNot = d?.colour_why_not ?? [];
     });
     return () => (live = false);
   });
+  // The factors offered: none, less, nature, more. One press is one change, one Undo.
+  const FACTORS: readonly [number, string][] = [[0, "none"], [0.25, "÷4"], [0.5, "÷2"], [1, "as made"], [2, "×2"], [4, "×4"], [10, "×10"]];
+  const depthWords = (t: ColourantMade) => `optical depth ${sayNumber(t.optical_depth, 2)} at ${Math.round(t.at_nm)} nm`;
+  async function setTint(id: string, name: string, v: number, add = false) {
+    const field = COLOURANT_FIELD + id;
+    const before = facts[field] ?? null;
+    if (before === v || (before === null && v === 1 && !add)) return;
+    const was = typeof before === "number" ? `${name} ×${sayNumber(before, 2)}` : `${name} as made`;
+    said = await commitMix([{ field, value: v, before }], add ? `${name} added by hand` : v === 1 ? `${name} as made` : `${name} ×${sayNumber(v, 2)}`, was);
+  }
   const same = (a: readonly MixGas[], b: readonly MixGas[]) => a.length === b.length && a.every((g) => Math.abs((b.find((x) => x.gas === g.gas)?.share ?? -1) - g.share) < 1e-9);
   const isMine = $derived(!!clip && same(clip.mix, mix));
   function copyAir() {
@@ -212,6 +234,28 @@
       {#each needs as n, i (i)}<li>{n}</li>{/each}
     </ul>
   {/if}
+  {#if tints.length || tintsNot.length}
+    <p class="head note">Colour from its trace gases</p>
+    <ul class="tints" data-air-colourants>
+      {#each tints as t (t.id)}
+        <li data-colourant={t.id}>
+          <span class="tint-name">{t.name}</span> <span class="tint-depth">{depthWords(t)}</span>
+          <span class="tint-why">{t.why}</span>
+          {#if editable}
+            <span class="factors" role="group" aria-label={`How much ${t.name}`}>
+              {#each FACTORS as [v, w] (v)}<button type="button" class="chip" class:open={(t.set_by_hand ?? 1) === v} aria-pressed={(t.set_by_hand ?? 1) === v} data-factor={v} onclick={() => setTint(t.id, t.name, v)}>{w}</button>{/each}
+            </span>
+          {/if}
+        </li>
+      {/each}
+      {#each tintsNot as n (n.id)}
+        <li class="not" data-colourant-not={n.id}>
+          {n.why}
+          {#if editable && n.id !== "metal_poor"}<button type="button" class="chip" data-colourant-add={n.id} title={`Give it ${n.name} anyway, as much as the reference world has`} onclick={() => setTint(n.id, n.name, 1, true)}>add by hand</button>{/if}
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#if said}<p class="head note" role="status" data-air-said>{said}</p>{/if}
   {#if editable && (kinds.length || toAdd.length)}
     <div class="more" role="group" aria-label="Start from, or add">
@@ -254,6 +298,32 @@
   }
   .lead {
     color: var(--sse-ink-muted);
+  }
+  .tints {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 12px;
+  }
+  .tints li {
+    margin: 0 0 6px;
+  }
+  .tint-name {
+    color: var(--sse-ink);
+  }
+  .tint-depth,
+  .tint-why,
+  .not {
+    color: var(--sse-ink-muted);
+  }
+  .tint-why {
+    display: block;
+  }
+  .factors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
   }
   select {
     min-height: 26px;

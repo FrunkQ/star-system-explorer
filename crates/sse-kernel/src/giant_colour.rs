@@ -12,18 +12,18 @@ use sse_light::column::{
 };
 use sse_weather::contract::Cell;
 
-/// The chromophore's optical depth is given at 1 µm (Sromovsky et al.
-/// 2017). With its index on the sheet (the `chromophore` mixture, Braude et
-/// al. 2020) its depth reaches the visible through the particles' own
-/// extinction; without one, by an Ångström exponent of 1.5, the stand-in
-/// the renderer used (fudge register: haze that absorbs, TA3a).
-const CHROMOPHORE_AT_NM: f64 = 1000.0;
-const CHROMOPHORE_ANGSTROM: f64 = 1.5;
+/// A haze with no index on the sheet is drawn from its stand-in colour, its
+/// depth carried from the wavelength it is given at to the visible by an
+/// Ångström exponent of 1.5, the stand-in the renderer used (fudge register:
+/// haze that absorbs, TA3a). A haze with an index reaches the visible through
+/// its particles' own extinction.
+const STAND_IN_ANGSTROM: f64 = 1.5;
 
-/// The wavelength a haze's optical depth is given at.
-fn haze_at_nm(kind: &str) -> f64 {
-    if kind == "chromophore" {
-        CHROMOPHORE_AT_NM
+/// The wavelength an aerosol's optical depth is given at (TC1: a colourant
+/// keeps its reference world's; else 550 nm).
+fn haze_at_nm(a: &sse_weather::contract::Aerosol) -> f64 {
+    if a.at_nm > 0.0 {
+        a.at_nm
     } else {
         550.0
     }
@@ -46,7 +46,7 @@ fn note(said: &mut Vec<String>, s: String) {
 #[derive(Clone, PartialEq)]
 enum Key {
     Deck(String, f64),
-    Haze(String, [f64; 3], f64),
+    Haze(String, [f64; 3], f64, f64),
 }
 
 pub(crate) fn colour_cells(
@@ -109,6 +109,14 @@ pub(crate) fn colour_cells(
     let mut gas_optics = vec![];
     let mut amounts = vec![];
     for (g, x) in c.gases.iter().filter(|(_, x)| **x > 0.0) {
+        // TC1: a gas the sheet marks as absorbing only in the ultraviolet is clear here, and said so plainly.
+        let clear = sheet
+            .row("substances", g)
+            .and_then(|r| r.get("optical")?.get("visible_clear")?.get("v")?.as_bool())
+            .unwrap_or(false);
+        if clear {
+            continue;
+        }
         match sse_light::gas::GasOptics::from_sheet(sheet, g) {
             Ok(o) => {
                 gas_optics.push(o);
@@ -177,20 +185,17 @@ pub(crate) fn colour_cells(
                 }
                 m
             }
-            Key::Haze(kind, colour, radius_um) => {
-                let at = haze_at_nm(kind);
+            Key::Haze(kind, colour, radius_um, at) => {
                 match haze_optics(sheet, kind, radius_um * 1e-6)? {
-                    Some(optics) => Material::new(&optics, HAZE_G, at, 0.0, &wl)?,
+                    Some(optics) => Material::new(&optics, HAZE_G, *at, 0.0, &wl)?,
                     None => {
-                        if kind == "chromophore" {
-                            note(said, "The red chromophore is drawn from its colour, its depth carried from 1 µm to the visible as the stand-in has it, until the sheet holds its optics".into());
-                        }
-                        let ang = if kind == "chromophore" {
-                            CHROMOPHORE_ANGSTROM
+                        let ang = if *at != 550.0 {
+                            note(said, format!("{kind}: drawn from its stand-in colour, its depth carried from {at} nm to the visible by the stand-in's slope, until the sheet holds its optics"));
+                            STAND_IN_ANGSTROM
                         } else {
                             0.0
                         };
-                        Material::new(&Optics::Colour(*colour), HAZE_G, at, ang, &wl)?
+                        Material::new(&Optics::Colour(*colour), HAZE_G, *at, ang, &wl)?
                     }
                 }
             }
@@ -228,13 +233,16 @@ pub(crate) fn colour_cells(
             // is drawn at that size, its mass held.
             let (radius_um, optical_depth) =
                 match haze_optics(sheet, &a.kind, a.particle_radius_um * 1e-6)? {
-                    Some(o) => match at_retrieved_size(o, a.optical_depth, haze_at_nm(&a.kind))? {
+                    Some(o) => match at_retrieved_size(o, a.optical_depth, haze_at_nm(a))? {
                         (Optics::Index { radius_m, .. }, t) => (radius_m * 1e6, t),
                         (_, t) => (a.particle_radius_um, t),
                     },
                     None => (a.particle_radius_um, a.optical_depth),
                 };
-            let material = index_of(Key::Haze(a.kind.clone(), a.colour, radius_um), &mut said)?;
+            let material = index_of(
+                Key::Haze(a.kind.clone(), a.colour, radius_um, haze_at_nm(a)),
+                &mut said,
+            )?;
             hazes.push(Haze {
                 material,
                 optical_depth,
@@ -283,6 +291,17 @@ mod gallery {
         let h2 = c.gases.get("h2").copied().unwrap_or(0.0);
         c.gases.insert("ch4".into(), ch4);
         c.gases.insert("h2".into(), h2 - ch4 + 0.003);
+        // Methane also makes colourants (TC1: the chromophore and the hydrocarbon haze need it), which would
+        // redden the step from none to some; held at none here so the row isolates the gas's own absorption.
+        c.colourants = [
+            "chromophore",
+            "hydrocarbon_haze",
+            "sulphur_haze",
+            "phosphorus_haze",
+        ]
+        .into_iter()
+        .map(|k| (k.to_string(), 0.0))
+        .collect();
         c
     }
 

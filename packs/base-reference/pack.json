@@ -14555,6 +14555,12 @@
        ],
        "src": "fudge-register",
        "check": "authored"
+      },
+      "visible_clear": {
+       "v": true,
+       "src": "vandaele2009",
+       "check": "unverified",
+       "note": "absorbs below about 320 nm, its tail fading by 400 nm (a faint yellowing in very thick columns is left out)"
       }
      }
     },
@@ -14770,6 +14776,12 @@
        "src": "fudge-register",
        "check": "authored",
        "note": "H2S ice is white in visible light: the condensates thermochemical models predict for the giants are all white there, and the giants' colour comes from a separate chromophore (West et al. 1986, as quoted by Anguiano-Arteaga et al. 2026); fresh NH4SH ice is colourless and only yellows and browns after irradiation (Loeffler et al. 2016). Authored like the other condensed colours until measured n, k rows are on the sheet"
+      },
+      "visible_clear": {
+       "v": true,
+       "src": "wu1998",
+       "check": "unverified",
+       "note": "absorbs below about 260 nm only"
       }
      },
      "chemical": {
@@ -15915,6 +15927,96 @@
        "check": "unverified",
        "at_k": 85.53,
        "note": "saturated liquid just above the triple point"
+      }
+     }
+    },
+    {
+     "id": "ph3",
+     "formula": {
+      "p": 1,
+      "h": 3
+     },
+     "names": {
+      "physics": "phosphine",
+      "plain": "phosphine",
+      "story": "phosphine"
+     },
+     "phases": {
+      "boiling_point_k": {
+       "v": 185.4,
+       "unit": "K",
+       "src": "crc-ph3",
+       "check": "unverified",
+       "note": "at one atmosphere"
+      }
+     },
+     "optical": {
+      "visible_clear": {
+       "v": true,
+       "src": "chen1991",
+       "check": "unverified",
+       "note": "absorbs below about 235 nm only"
+      }
+     }
+    },
+    {
+     "id": "p2h4",
+     "formula": {
+      "p": 2,
+      "h": 4
+     },
+     "names": {
+      "physics": "diphosphine (P2H4)",
+      "plain": "phosphorus haze",
+      "story": "phosphorus haze"
+     },
+     "phases": {
+      "density_solid": {
+       "v": 1010.0,
+       "unit": "kg m-3",
+       "src": "crc-ph3",
+       "check": "unverified",
+       "note": "the liquid's density, standing in for the solid"
+      }
+     },
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        350.0,
+        400.0,
+        450.0,
+        500.0,
+        550.0,
+        600.0,
+        700.0,
+        800.0,
+        950.0
+       ],
+       "n": [
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74,
+        1.74
+       ],
+       "k": [
+        0.02,
+        0.008,
+        0.002,
+        0.0006,
+        0.0002,
+        6e-05,
+        1e-05,
+        5e-06,
+        5e-06
+       ],
+       "src": "wohlfarth2008",
+       "check": "authored",
+       "note": "n 1.74 at 195 K (Wohlfarth 2008, as Sromovsky et al. 2019 quote it); k an estimate of an absorption edge in the blue, as Saturn's upper haze absorbs at short visible wavelengths (Perez-Hoyos et al. 2005, as Sromovsky et al. 2019 quote it) and Sromovsky et al. found Noy et al. 1981's shape at a tenth its strength fits; not measured (fudge register, giant colourants)"
       }
      }
     },
@@ -20052,6 +20154,77 @@
      }
     },
     {
+     "id": "sulfur-haze",
+     "names": {
+      "physics": "orthorhombic sulphur (S8) haze",
+      "plain": "sulphur haze",
+      "story": "yellow sulphur smog"
+     },
+     "recipe": {
+      "s": 1.0
+     },
+     "by": "mass",
+     "src": "gao2017",
+     "check": "authored",
+     "note": "the yellow haze a temperate giant's hydrogen sulphide becomes in starlight (Gao et al. 2017)",
+     "density": {
+      "v": 2070.0,
+      "unit": "kg m-3",
+      "src": "crc-sulfur",
+      "check": "unverified",
+      "note": "rhombic sulphur"
+     },
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        380.0,
+        400.0,
+        420.0,
+        440.0,
+        460.0,
+        480.0,
+        500.0,
+        550.0,
+        600.0,
+        700.0,
+        800.0,
+        950.0
+       ],
+       "n": [
+        2.35,
+        2.3,
+        2.25,
+        2.2,
+        2.16,
+        2.13,
+        2.11,
+        2.07,
+        2.04,
+        2.01,
+        1.99,
+        1.97
+       ],
+       "k": [
+        0.05,
+        0.02,
+        0.006,
+        0.0015,
+        0.0003,
+        5e-05,
+        1e-05,
+        2e-06,
+        1e-06,
+        1e-06,
+        1e-06,
+        1e-06
+       ],
+       "src": "fuller1998",
+       "check": "authored",
+       "note": "an estimate of Fuller et al. 1998's curve as Gao et al. 2017 plot and describe it (k rising below 0.45 um from vibrational modes, scattering beyond, n near 2); not read from the handbook's table (fudge register, giant colourants)"
+      }
+     }
+    },
+    {
      "id": "interplanetary-dust",
      "names": {
       "physics": "interplanetary dust particles",
@@ -20806,6 +20979,12 @@
      "url": "https://water.lsbu.ac.uk/water/water_phase_diagram.html"
     },
     {
+     "id": "chen1991",
+     "text": "Chen, F., Judge, D. L., Wu, C. Y. R., Caldwell, J., White, H. P. and Wagener, R. 1991, J. Geophys. Res. 96, 17519: high-resolution, low-temperature photoabsorption cross sections of C2H2, PH3, AsH3 and GeH4",
+     "status": "unverified",
+     "doi": "10.1029/91JE01687"
+    },
+    {
      "id": "cheng2021",
      "text": "Cheng, B., Bethkenhagen, M., Pickard, C. J. and Hamel, S. 2021, arXiv:2103.09035 (Nature Physics 17, 1228): predicting the phase behaviors of superionic water at planetary conditions (bcc stable below about 75 GPa and 2500 K; superionic onset near 2000 K; melting 3250 K at 100 GPa). Text read; boundaries only in figures",
      "status": "verified",
@@ -20866,6 +21045,16 @@
      "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, CRC Press (quartz 2650 kg/m3)",
      "status": "unverified",
      "doi": "10.1201/9781315380476"
+    },
+    {
+     "id": "crc-ph3",
+     "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: phosphine (boiling point -87.75 C) and diphosphine (density 1.01 g/cm3)",
+     "status": "unverified"
+    },
+    {
+     "id": "crc-sulfur",
+     "text": "Haynes, W. M. (ed.) 2016, CRC Handbook of Chemistry and Physics, 97th edition, physical constants of inorganic compounds: sulfur (rhombic), density 2.07 g/cm3",
+     "status": "unverified"
     },
     {
      "id": "dabrowska2015",
@@ -20976,6 +21165,17 @@
      "text": "SSE4 fudge register: an authored stand-in kept because no measured value fits (reason in docs/fudges.md)",
      "status": "authored",
      "url": "https://github.com/FrunkQ/star-system-explorer/blob/main/docs/fudges.md"
+    },
+    {
+     "id": "fuller1998",
+     "text": "Fuller, K. A., Downing, H. D. and Querry, M. R. 1998, Orthorhombic sulfur (alpha-S), in Handbook of Optical Constants of Solids III, ed. E. D. Palik, Academic Press, 899; as plotted by Gao et al. 2017, figure 3",
+     "status": "unverified"
+    },
+    {
+     "id": "gao2017",
+     "text": "Gao, P., Marley, M. S., Zahnle, K., Robinson, T. D. and Lewis, N. K. 2017, AJ 153, 139: sulfur hazes in giant exoplanet atmospheres, impacts on reflected light spectra",
+     "status": "verified",
+     "doi": "10.3847/1538-3881/aa5fab"
     },
     {
      "id": "gao2023-ammonia",
@@ -21858,6 +22058,18 @@
      "doi": "10.1063/1.1349047"
     },
     {
+     "id": "sromovsky2019",
+     "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2020, Icarus 344, 113398: Saturn's south polar cloud composition and structure inferred from 2006 Cassini/VIMS spectra and ISS images",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2019.113398"
+    },
+    {
+     "id": "sromovsky2021",
+     "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS",
+     "status": "verified",
+     "doi": "10.1016/j.icarus.2021.114409"
+    },
+    {
      "id": "sse-light-bands",
      "text": "SSE4 nebulae and light design, the fixed band set (handover/design/SSE4-nebulae-and-light-design.md): band edges are conventions chosen for the renderer, not measurements; the ultraviolet and visible edges follow common astronomical usage",
      "status": "authored"
@@ -21955,6 +22167,12 @@
      "url": "https://ntrs.nasa.gov/citations/19770009539"
     },
     {
+     "id": "vandaele2009",
+     "text": "Vandaele, A. C., Hermans, C. and Fally, S. 2009, J. Quant. Spectrosc. Radiat. Transfer 110, 2115: Fourier transform measurements of SO2 absorption cross sections, 227 to 420 nm",
+     "status": "unverified",
+     "doi": "10.1016/j.jqsrt.2009.05.006"
+    },
+    {
      "id": "verner1996",
      "text": "Verner, D. A., Ferland, G. J., Korista, K. T. and Yakovlev, D. G. 1996, ApJ 465, 487: analytic fits for partial photoionisation cross-sections (table 1)",
      "status": "unverified",
@@ -22008,6 +22226,17 @@
      "text": "Wikipedia, Phases of ice (read 22 Nov 2026): table of phases with formation conditions; used only where it agrees with the LSBU tables",
      "status": "verified",
      "url": "https://en.wikipedia.org/wiki/Phases_of_ice"
+    },
+    {
+     "id": "wohlfarth2008",
+     "text": "Wohlfarth, C. 2008, Refractive index of diphosphine, in Landolt-Boernstein III/47, Optical Constants, Springer; as quoted by Sromovsky et al. 2019, section 3.4.2",
+     "status": "unverified"
+    },
+    {
+     "id": "wu1998",
+     "text": "Wu, C. Y. R. and Chen, F. Z. 1998, J. Quant. Spectrosc. Radiat. Transfer 60, 17: temperature-dependent photoabsorption cross sections of H2S, 160 to 260 nm",
+     "status": "unverified",
+     "doi": "10.1016/S0022-4073(97)00151-6"
     },
     {
      "id": "wu2024-ce5",
