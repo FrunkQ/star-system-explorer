@@ -759,6 +759,8 @@
   const FACE_DISC = 0.92;
   const XRAY_DISC = 0.6;
   let faceBuf: { width: number; data: Uint8ClampedArray } | null = null;
+  /** The band a star's face is drawn in (the primary's and every companion's alike): X-ray, else visible light. */
+  const faceLight = () => (trueBand === "xray" ? "xray" : "visible");
   let faceVersion = 0;
   function faceFor(b: Body3D, radius: number) {
     const s = star;
@@ -787,7 +789,7 @@
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
     if (drawn !== faceDrawn || faceBuf.width !== width) {
-      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
       ++faceVersion;
     }
@@ -811,7 +813,7 @@
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr;
     const xray = trueBand === "xray";
-    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: xray ? "xray" : "visible", disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
+    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: faceLight(), disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
   }
   // Each star read gets its own number, so a new read of the same body is drawn afresh.
   const starIds = new WeakMap<object, number>();
