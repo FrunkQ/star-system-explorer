@@ -1,7 +1,7 @@
 # SSE4: one kept-results store (track KR, package KR2)
 
 Design only. Written 2 Dec 2026 by the thread "Design the kept-results store" (Fable), from main at `d2403749`.
-Status: **proposed, waiting for Alex's answers in section 11. A finished design, not built yet**: Alex, 2 Dec 14:49 UTC
+Status: **accepted by Alex 3 Dec 2026 (section 11A). A finished design, not built yet**: Alex, 2 Dec 14:49 UTC
 (cmsg_01GfHXPYo5jriztTyorb19BHLotYPUCnFNMPQJfZJs9tLn), "all the speed is meaningless until we have the full physics
 and render running. No point in tuning something half built, so aim for low hanging fruit initially." It rides in the
 first code PR that uses it (no documents-only PRs). Track status is kept by the speed plan's thread in
@@ -420,6 +420,21 @@ KR2a is safe to merge on its own: with one stage declared, everything else behav
 4. **Should saved results survive a new kernel build?** Strict (recommended **for now**): every deploy empties the
    saved store, so nothing stale can ever load. Looser, by stage version, saves waits after an update but relies on
    builders remembering to raise a number.
+
+### 11A. Alex's answers, 3 Dec 2026 21:18 UTC
+
+"Yes as long as not too heavy processing. No to new kernel - just easier to manage. Particularly in dev"
+(cmsg_01GfHXPYo5jriztTyorb19BHRAG8J36DP6oVhpUgXS6NBp). Read as:
+
+1. **Yes.** Answers away from the present move once and are re-blessed on purpose.
+2. **Yes, as long as it is not heavy processing.** Smoothing between two kernel answers is shader work only, case by
+   case; if hiding a step would need real sums, leave the step.
+3. **Yes.** Kept results stay in local saves and are stripped on publish to Explorers.
+4. **No**, saved results do not survive a new kernel build: the strict stamp stands, because it is easier to manage,
+   in development most of all.
+
+The "not too heavy" condition is taken to cover the whole design: the store's own work (building records, hashing,
+the checks) must stay a small share of what it saves, and the readout shows it per stage.
 
 ---
 
