@@ -533,7 +533,7 @@
        "gravity_power": 1.0,
        "reference": {
         "world": "Jupiter",
-        "tau": 0.1,
+        "tau": 0.03,
         "at_nm": 550.0,
         "parent_share": 0.003,
         "flux_w_m2": 50.3,
@@ -552,7 +552,7 @@
         0.25
        ],
        "estimate": true,
-       "source": "Methane broken by starlight high in the air (1 microbar) polymerises into a haze; it dominates a giant's aerosols below an equilibrium temperature of about 950 K, where methane carries the carbon, and gives way to silicate cloud above (Gao et al. 2020, Nature Astronomy 4, 951, doi 10.1038/s41550-020-1114-3: main text and Methods, haze production diffusion- or photon-limited; transport time inversely proportional to gravity). Drawn with Khare et al. 1984's Titan tholin index (the sheet's titan-tholin); Gao et al. used soots, darker, and Gao et al. 2017 note tholin-like hazes are dark blue, bright red. TC1 estimates (fudge register, giant colourants): Jupiter's reference optical depth 0.1 at 550 nm (not read from a retrieval), half_share 1e-4, light_power 1, cap 10, gravity_power 1, radius 0.1 um, spread 0.3 to 3."
+       "source": "Methane broken by starlight high in the air (1 microbar) polymerises into a haze; it dominates a giant's aerosols below an equilibrium temperature of about 950 K, where methane carries the carbon, and gives way to silicate cloud above (Gao et al. 2020, Nature Astronomy 4, 951, doi 10.1038/s41550-020-1114-3: main text and Methods, haze production diffusion- or photon-limited; transport time inversely proportional to gravity). Drawn with Khare et al. 1984's Titan tholin index (the sheet's titan-tholin); Gao et al. used soots, darker, and Gao et al. 2017 note tholin-like hazes are dark blue, bright red. Jupiter's reference optical depth 0.03 is Zhang et al. 2013's low-latitude stratospheric haze (Icarus 226, 159, doi 10.1016/j.icarus.2013.05.020: about 0.03 at both 0.26 and 0.9 um between 40 S and 25 N, so about 0.03 at 550 nm; read from the abstract). TC1 estimates (fudge register, giant colourants): half_share 1e-4, light_power 1, cap 10, gravity_power 1, radius 0.1 um, spread 0.3 to 3."
       },
       {
        "id": "sulphur_haze",
