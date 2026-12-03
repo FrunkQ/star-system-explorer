@@ -87,6 +87,25 @@ pub(crate) fn belt_power_at(
             let star_au = crate::adopt::star_distance_au(bodies, host)?;
             let wind =
                 sse_physics::run("sse.light.stellar_wind", &[star_au.max(1e-3) * AU]).ok()?;
+            // Every moon of the planet in one field, read once and kept
+            // (each of its moons asks for it, and a world's record is asked
+            // for often).
+            let moons: Vec<sse_field::MoonOrbit> = bodies
+                .iter()
+                .filter(|x| x.address.parent().as_ref() == Some(&host.address))
+                .filter_map(|x| {
+                    let o = x.orbit.as_ref().filter(|o| o.a_au > 0.0)?;
+                    Some(sse_field::MoonOrbit {
+                        address: x.address.to_string(),
+                        orbit_m: o.a_au * AU,
+                        radius_m: x.radius_earth * R_EARTH,
+                        gas_kg_s: 0.0,
+                        ion_mass_u: 0.0,
+                        surface_field_t: 0.0,
+                    })
+                })
+                .collect();
+            let moons_m: Vec<f64> = moons.iter().map(|x| x.orbit_m).collect();
             let fb = sse_field::Body {
                 address: host.address.to_string(),
                 radius_m: host.radius_earth * R_EARTH,
@@ -101,18 +120,11 @@ pub(crate) fn belt_power_at(
                 layers: vec![],
                 surface_gravity_m_s2: env.gravity_m_s2,
                 free_space_dose_msv_day: None,
-                orbits_m: vec![d],
+                orbits_m: moons_m,
                 magnetic_tilt_deg: 0.0,
                 plasma_source_kg_s: 0.0,
                 pedersen_conductance_s: 0.0,
-                moons: vec![sse_field::MoonOrbit {
-                    address: b.address.to_string(),
-                    orbit_m: d,
-                    radius_m: b.radius_earth * R_EARTH,
-                    gas_kg_s: 0.0,
-                    ion_mass_u: 0.0,
-                    surface_field_t: 0.0,
-                }],
+                moons,
                 spin_period_s: host.spin_hours.map(|h| h.abs() * 3600.0).unwrap_or(0.0),
                 upper_air: None,
                 rings_outer_m: 0.0,
@@ -120,7 +132,7 @@ pub(crate) fn belt_power_at(
                 radial_diffusion_d0_per_s: 0.0,
                 polarity: 0.0,
             };
-            let r = sse_field::read(&fb, set).ok()?;
+            let r = field_of(&fb, set)?;
             let g = r.moon_ground.iter().find(|g| near(g.distance_m))?.clone();
             (
                 r.belts.clone(),
@@ -181,4 +193,35 @@ fn sol_fields(set: &sse_field::Settings) -> &'static [sse_field::SolField] {
             .and_then(|mp| sse_field::solar_system(set, mp).ok())
             .unwrap_or_default()
     })
+}
+
+/// A planet's field read, kept for the session: the last few planets asked
+/// about, oldest dumped. A field read is a pure function of the planet, so a
+/// kept answer is the answer.
+fn field_of(
+    fb: &sse_field::Body,
+    set: &sse_field::Settings,
+) -> Option<std::sync::Arc<sse_field::FieldRead>> {
+    type Kept = Vec<(String, std::sync::Arc<sse_field::FieldRead>)>;
+    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
+    const KEEP: usize = 16;
+    let key = serde_json::to_string(fb).ok()?;
+    if let Some(r) = KEPT
+        .lock()
+        .ok()?
+        .iter()
+        .find(|(k, _)| *k == key)
+        .map(|x| x.1.clone())
+    {
+        return Some(r);
+    }
+    let r = std::sync::Arc::new(sse_field::read(fb, set).ok()?);
+    let mut kept = KEPT.lock().ok()?;
+    if !kept.iter().any(|(k, _)| *k == key) {
+        if kept.len() >= KEEP {
+            kept.remove(0);
+        }
+        kept.push((key, r.clone()));
+    }
+    Some(r)
 }

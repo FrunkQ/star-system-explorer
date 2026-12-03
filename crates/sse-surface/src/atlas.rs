@@ -218,7 +218,7 @@ pub struct Atlas {
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
     /// PQ10a: the top layer of open airless ice (None: PQ12's two-material lag).
-    top_layer: Option<Box<crate::top_layer::TopLayer>>,
+    top_layer: Option<Box<crate::top_layer::LayerTable>>,
 }
 
 /// S4's craters, plains and shields on an atlas.
@@ -605,7 +605,7 @@ impl Atlas {
     ) -> Self {
         self.top_layer =
             crate::top_layer::TopLayer::new(s, self.fresh_ice_kg_m2_s, belt_w_m2.unwrap_or(0.0))
-                .map(|t| Box::new(t.with_plasma(plasma)));
+                .map(|t| Box::new(t.with_plasma(plasma).table()));
         self
     }
 
@@ -1552,15 +1552,12 @@ impl Atlas {
                     // the ice and what radiation made of it. Stains already on
                     // the ice (S7) scale it as they scaled clean ice.
                     let go = crate::ice_ground::ground_optics();
-                    let at = tl.at_place(
-                        open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN,
-                        Some(dirs[c][1]),
-                    );
+                    let rgb = tl.rgb(open_myr() * 1.0e6 * sse_core::sheet::YR_JULIAN, dirs[c][1]);
                     let k = if go.ice > 0.0 { al / go.ice } else { 1.0 };
-                    for (t, v) in top.iter_mut().zip(at.rgb) {
+                    for (t, v) in top.iter_mut().zip(rgb) {
                         *t = m::round((v * k).clamp(0.0, 1.0) * 1000.0) as u16;
                     }
-                    al = (at.rgb[1] * k).clamp(0.0, 1.0);
+                    al = (rgb[1] * k).clamp(0.0, 1.0);
                 } else if bare_now && ice_now && self.airless {
                     // IG1: old open ice gathers a dark lag of dust and rock,
                     // buried where fresh ice settles on it (PQ12).

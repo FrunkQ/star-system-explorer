@@ -195,6 +195,63 @@ pub struct LayerAt {
 
 const ROLES: [&str; 5] = ["ice", "dust", "red", "dark", "sulphur"];
 
+const TABLE_LOG_T0: f64 = 7.0;
+const TABLE_PER_DECADE: f64 = 16.0;
+const TABLE_AGES: usize = 168;
+const TABLE_COS: usize = 17;
+
+/// A world's top-layer colour by open age and place, from [`TopLayer::table`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct LayerTable {
+    ages: Vec<f64>,
+    n_cos: usize,
+    rgb: Vec<[f64; 3]>,
+}
+
+impl LayerTable {
+    /// Reflectance at 650, 550 and 450 nm of ground open `t_s` seconds at a
+    /// place `trailing_cos` from the trailing apex: linear in the cosine,
+    /// linear in log age between nodes (in age between clean ice and the
+    /// first node), held at the last node beyond it.
+    pub fn rgb(&self, t_s: f64, trailing_cos: f64) -> [f64; 3] {
+        let last = self.ages.len() - 1;
+        let (i, u) = if t_s <= 0.0 {
+            (0, 0.0)
+        } else if t_s >= self.ages[last] {
+            (last - 1, 1.0)
+        } else if t_s < self.ages[1] {
+            (0, t_s / self.ages[1])
+        } else {
+            let x = (m::ln(t_s) / core::f64::consts::LN_10 - TABLE_LOG_T0) * TABLE_PER_DECADE;
+            let k = (x as usize).min(last - 2);
+            (k + 1, (x - k as f64).clamp(0.0, 1.0))
+        };
+        let (j, v) = if self.n_cos == 1 {
+            (0, 0.0)
+        } else {
+            let y = (trailing_cos.clamp(-1.0, 1.0) + 1.0) * 0.5 * (self.n_cos - 1) as f64;
+            let k = (y as usize).min(self.n_cos - 2);
+            (k, (y - k as f64).clamp(0.0, 1.0))
+        };
+        let at = |a: usize, c: usize| self.rgb[a * self.n_cos + c];
+        let mix = |p: [f64; 3], q: [f64; 3], w: f64| {
+            [
+                p[0] + (q[0] - p[0]) * w,
+                p[1] + (q[1] - p[1]) * w,
+                p[2] + (q[2] - p[2]) * w,
+            ]
+        };
+        let row = |a: usize| {
+            if self.n_cos == 1 {
+                at(a, 0)
+            } else {
+                mix(at(a, j), at(a, j + 1), v)
+            }
+        };
+        mix(row(i), row(i + 1), u)
+    }
+}
+
 impl TopLayer {
     /// The layer of a world with fresh ice `fresh_kg_m2_s` settling on it and
     /// `belt_w_m2` of radiation into its top layer (globe mean). None when the
@@ -306,6 +363,33 @@ impl TopLayer {
             shares,
             rgb: mixed_reflectance(&pick),
         }
+    }
+
+    /// The layer's colour over every open age and place, worked out once for
+    /// a map (KR5): a map reads tens of thousands of points, and each exact
+    /// answer runs several blocks and a Hapke sum. Ages are a log grid of 16
+    /// steps a decade from 10⁷ s to 10^17.5 s (with clean ice at 0), places 17
+    /// steps of the cosine from the trailing apex for a locked moon under
+    /// the plasma (one otherwise); a point is read between its grid nodes.
+    pub fn table(&self) -> LayerTable {
+        let faces = matches!(self.plasma, Some(p) if p.locked);
+        let n_cos = if faces { TABLE_COS } else { 1 };
+        let mut ages = vec![0.0];
+        for i in 0..=TABLE_AGES {
+            ages.push(m::pow(10.0, TABLE_LOG_T0 + i as f64 / TABLE_PER_DECADE));
+        }
+        let mut rgb = Vec::with_capacity(ages.len() * n_cos);
+        for &t in &ages {
+            for j in 0..n_cos {
+                let c = if faces {
+                    Some(-1.0 + 2.0 * j as f64 / (n_cos - 1) as f64)
+                } else {
+                    None
+                };
+                rgb.push(self.at_place(t, c).rgb);
+            }
+        }
+        LayerTable { ages, n_cos, rgb }
     }
 
     /// One plain sentence for the world's surface record.

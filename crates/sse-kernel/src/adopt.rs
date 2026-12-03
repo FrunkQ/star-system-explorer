@@ -1765,23 +1765,24 @@ fn orbit_opts(
     b: &sse_surface::Body,
     seed: &Seed,
 ) -> sse_surface::survey::SurveyOptions {
+    let belt = belt_of(facts, bodies, envelopes, b);
     sse_surface::survey::SurveyOptions {
         gases: catalogued_gases(facts.get(&b.address)),
         star_distance_au: star_distance_au(bodies, b),
         fresh_ice_kg_m2_s: fresh_ice_of(bodies, envelopes, b, seed).map(|x| x.kg_m2_s),
-        belt_w_m2: belt_w_of(facts, bodies, envelopes, b),
-        plasma: plasma_of(facts, bodies, envelopes, b),
+        belt_w_m2: belt.as_ref().map(|x| x.layer_w_m2),
+        plasma: belt.as_ref().map(|x| x.plasma()),
         ..Default::default()
     }
 }
 
-/// PQ10a: the belts' electron power into a moon's top layer, W/m².
-pub(crate) fn belt_w_of(
+/// PQ10a and PQ10c: the field's particles into a moon's top layer, by face.
+pub(crate) fn belt_of(
     facts: &Facts,
     bodies: &[sse_surface::Body],
     envelopes: &[sse_surface::SurfaceEnvelope],
     b: &sse_surface::Body,
-) -> Option<f64> {
+) -> Option<crate::radiation::BeltPower> {
     crate::radiation::belt_power_at(
         bodies,
         envelopes,
@@ -1789,24 +1790,6 @@ pub(crate) fn belt_w_of(
         name_of(facts, b.address.parent().as_ref()).as_deref(),
         sse_surface::top_layer::layer_kg_m2(),
     )
-    .map(|x| x.layer_w_m2)
-}
-
-/// PQ10c: the field's particles onto a moon by face, for its top layer.
-pub(crate) fn plasma_of(
-    facts: &Facts,
-    bodies: &[sse_surface::Body],
-    envelopes: &[sse_surface::SurfaceEnvelope],
-    b: &sse_surface::Body,
-) -> Option<sse_surface::top_layer::Plasma> {
-    crate::radiation::belt_power_at(
-        bodies,
-        envelopes,
-        b,
-        name_of(facts, b.address.parent().as_ref()).as_deref(),
-        sse_surface::top_layer::layer_kg_m2(),
-    )
-    .map(|p| p.plasma())
 }
 
 /// A body's name from its facts (`name`, else `v3.name`).

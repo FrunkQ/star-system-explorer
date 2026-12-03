@@ -197,23 +197,20 @@ pub(crate) fn resolve(
                 opts.fresh_ice_kg_m2_s =
                     crate::adopt::fresh_ice_of(&w.bodies, &envs, &b, seed).map(|x| x.kg_m2_s);
             }
-            // PQ10a: the belts' electron power into its top layer.
-            if opts.belt_w_m2.is_none() {
+            // PQ10a and PQ10c: the field's particles into its top layer, by face.
+            if opts.belt_w_m2.is_none() || opts.plasma.is_none() {
                 let envs: Vec<sse_surface::SurfaceEnvelope> = w
                     .bodies
                     .iter()
                     .map(|x| sse_surface::envelope(&s, x))
                     .collect();
-                opts.belt_w_m2 = crate::adopt::belt_w_of(&w.facts, &w.bodies, &envs, &b);
-            }
-            // PQ10c: the field's particles by face.
-            if opts.plasma.is_none() {
-                let envs: Vec<sse_surface::SurfaceEnvelope> = w
-                    .bodies
-                    .iter()
-                    .map(|x| sse_surface::envelope(&s, x))
-                    .collect();
-                opts.plasma = crate::adopt::plasma_of(&w.facts, &w.bodies, &envs, &b);
+                let belt = crate::adopt::belt_of(&w.facts, &w.bodies, &envs, &b);
+                if opts.belt_w_m2.is_none() {
+                    opts.belt_w_m2 = belt.as_ref().map(|x| x.layer_w_m2);
+                }
+                if opts.plasma.is_none() {
+                    opts.plasma = belt.as_ref().map(|x| x.plasma());
+                }
             }
             // W9 part 2: the orbit's wobble from its siblings (T1), unless
             // the caller gave one.

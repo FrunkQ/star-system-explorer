@@ -71,10 +71,15 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
 /// One block's face (ports, settings, references, words) by its id, whether
 /// its maths is Rust or a formula file.
 pub fn decl_of(id: &str) -> sse_flow::AtomDecl {
-    atoms()
-        .into_iter()
-        .find(|a| a.decl().id == id)
-        .map(|a| a.decl().clone())
+    // Every block's face, gathered once: the blocks are fixed for the
+    // session, and building them all for each lookup was a field read's
+    // largest cost (KR5, an exact win).
+    static DECLS: std::sync::OnceLock<Vec<sse_flow::AtomDecl>> = std::sync::OnceLock::new();
+    DECLS
+        .get_or_init(|| atoms().iter().map(|a| a.decl().clone()).collect())
+        .iter()
+        .find(|d| d.id == id)
+        .cloned()
         .unwrap_or_else(|| panic!("no block {id}"))
 }
 

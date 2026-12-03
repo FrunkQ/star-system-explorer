@@ -178,3 +178,39 @@ fn the_base_pack_draws_no_sulphur_yet() {
         "{tr:?} {ld:?}"
     );
 }
+
+/// The table a map reads (KR5) gives the exact answer to within half the
+/// tiles' own step of 0.001, for a locked moon under the plasma and
+/// for a globe mean, at every age from clean ice to beyond the grid.
+#[test]
+fn the_maps_table_matches_the_exact_layer() {
+    let p = Plasma {
+        trailing_w_m2: 3e-2,
+        leading_w_m2: 1e-2,
+        cold_ions_kg_m2_s: 1.8e-15,
+        cold_ion_mass_u: 22.0,
+        locked: true,
+    };
+    for (fresh, plasma) in [(1e-13, Some(p)), (1e-15, None), (0.0, Some(p))] {
+        let tl = TopLayer::new(&base(), fresh, 2e-2)
+            .expect("layer")
+            .with_plasma(plasma);
+        let tab = tl.table();
+        let mut worst: f64 = 0.0;
+        for i in 0..=80 {
+            let t = if i == 0 {
+                0.0
+            } else {
+                1.0e5 * sse_core::math::pow(10.0, i as f64 * 0.1537)
+            };
+            for c in [-1.0, -0.77, -0.3, 0.0, 0.41, 0.93, 1.0] {
+                let exact = tl.at_place(t, Some(c)).rgb;
+                let read = tab.rgb(t, c);
+                for k in 0..3 {
+                    worst = worst.max((exact[k] - read[k]).abs());
+                }
+            }
+        }
+        assert!(worst < 5e-4, "fresh {fresh}: worst {worst}");
+    }
+}
