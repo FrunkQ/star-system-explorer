@@ -20,6 +20,9 @@ const SQUARE: Frame = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] };
 /** Square arcseconds in a steradian. */
 const ARCSEC2_PER_SR = (180 / Math.PI) ** 2 * 3600 ** 2;
 
+/** The glow is sampled every this many texels and laid between them (its own pixels are about 5 texels across). */
+const GLOW_STEP = 4;
+
 /** The dome's width in texels: 512 by 256, 0.7 degrees a texel (1 MB on the GPU in half floats; the band is soft). */
 export const DOME_WIDTH = 512;
 
@@ -77,15 +80,47 @@ export function longDome<D extends Pick<SkyDome, "key" | "width" | "height" | "d
 
 /** The level one colour channel reaches over the darkest `share` of the sky, by solid angle. */
 function level(data: Float32Array, w: number, h: number, c: number, share: number): number {
-  const v: [number, number][] = [];
+  return quantile(data, w, h, (o) => data[o + c]!, share);
+}
+
+/** Bins a quantile's histogram has across its range (log-spaced): close enough for an exposure, and O(n), no sort. */
+const QUANTILE_BINS = 2048;
+/**
+ * The value below which `share` of the sky lies, by solid angle, of `at(texel offset)` over the dome: from a histogram
+ * log-spaced between the smallest positive and the largest value (a bin is under 1% wide over six decades). Zero
+ * and below count as the bottom. Sorting the 131,072 texels took most of a second in a browser (Y5h measure).
+ */
+function quantile(data: Float32Array, w: number, h: number, at: (o: number) => number, share: number): number {
+  let lo = Infinity;
+  let hi = 0;
+  for (let o = 0; o < data.length; o += 4) {
+    const x = at(o);
+    if (x > 0 && x < lo) lo = x;
+    if (x > hi) hi = x;
+  }
+  if (!(hi > 0)) return 0;
+  if (!(lo < hi)) return hi;
+  const llo = Math.log(lo);
+  const span = Math.log(hi) - llo;
+  const bins = new Float64Array(QUANTILE_BINS + 1);
+  let zero = 0;
   for (let j = 0; j < h; j++) {
     const sr = texelSr(j, w, h);
-    for (let i = 0; i < w; i++) v.push([data[(j * w + i) * 4 + c]!, sr]);
+    for (let i = 0; i < w; i++) {
+      const x = at((j * w + i) * 4);
+      if (!(x > 0)) zero += sr;
+      else bins[Math.min(QUANTILE_BINS, Math.floor(((Math.log(x) - llo) / span) * QUANTILE_BINS))]! += sr;
+    }
   }
-  v.sort((a, b) => a[0] - b[0]);
-  let sr = 0;
-  for (const [x, s] of v) if ((sr += s) >= 4 * Math.PI * share) return x;
-  return 0;
+  const want = 4 * Math.PI * share;
+  let sr = zero;
+  if (sr >= want) return 0;
+  for (let b = 0; b <= QUANTILE_BINS; b++) {
+    sr += bins[b]!;
+    // The bin's upper edge: the level at or under which `share` of the sky lies.
+    if (sr >= want) return Math.exp(llo + (Math.min(QUANTILE_BINS, b + 1) / QUANTILE_BINS) * span);
+  }
+  return hi;
 }
 
 /** A texel's direction in the drawing's frame, as three.js's SphereGeometry places u and v. */
@@ -139,19 +174,45 @@ export function skyDome(sky: KeptSky, frame: Frame | null = sky.frame, width: nu
   if (gv) {
     const lv = Float32Array.from(gv, (m) => toRad(m, vSun));
     const lb = gb ? Float32Array.from(gb, (m) => toRad(m, bSun)) : null;
-    for (let j = 0; j < h; j++) {
-      const sr = texelSr(j, w, h);
-      for (let i = 0; i < w; i++) {
-        const g = toGalactic(f, domeDir((i + 0.5) / w, (j + 0.5) / h));
+    // The glow's pixels are 3.7 degrees across (nside 16), so it is sampled on a grid GLOW_STEP texels apart and laid
+    // between by bilinear steps: a sixteenth of the lookups (the bake took a fifth of a second in Node, more in a page).
+    const S = GLOW_STEP;
+    const gw = w / S + 1;
+    const gh = h / S + 1;
+    const grid = new Float32Array(gw * gh * 3);
+    for (let gj = 0; gj < gh; gj++)
+      for (let gi = 0; gi < gw; gi++) {
+        const g = toGalactic(f, domeDir(Math.min(1, (gi * S) / w), Math.min(1, (gj * S) / h)));
         const v = glowSample(glow.nside, lv, g);
         const b = lb ? glowSample(glow.nside, lb, g) : v;
         const t = tintOf(b > 0 && v > 0 ? -2.5 * Math.log10(b / v) + (bSun - vSun) : 0.65);
+        const q = (gj * gw + gi) * 3;
+        grid[q] = v * t[0];
+        grid[q + 1] = v * t[1];
+        grid[q + 2] = v * t[2];
+      }
+    for (let j = 0; j < h; j++) {
+      const sr = texelSr(j, w, h);
+      const y = (j + 0.5) / S;
+      const j0 = Math.min(gh - 2, Math.floor(y));
+      const fy = y - j0;
+      for (let i = 0; i < w; i++) {
+        const x = (i + 0.5) / S;
+        const i0 = Math.min(gw - 2, Math.floor(x));
+        const fx = x - i0;
+        const a = (j0 * gw + i0) * 3;
+        const b = a + 3;
+        const c = a + gw * 3;
+        const d = c + 3;
         const o = (j * w + i) * 4;
-        data[o] = v * t[0];
-        data[o + 1] = v * t[1];
-        data[o + 2] = v * t[2];
+        let sum = 0;
+        for (let k = 0; k < 3; k++) {
+          const val = (grid[a + k]! * (1 - fx) + grid[b + k]! * fx) * (1 - fy) + (grid[c + k]! * (1 - fx) + grid[d + k]! * fx) * fy;
+          data[o + k] = val;
+          sum += val;
+        }
         data[o + 3] = 1;
-        glowShare += (v * sr) / Math.PI;
+        glowShare += ((sum / 3) * sr) / Math.PI;
       }
     }
   }
@@ -235,20 +296,9 @@ function splatGalaxies(sky: KeptSky, f: SystemFrame, data: Float32Array, w: numb
   return total;
 }
 
-/** The radiance that the brightest hundredth of the sky, by solid angle, reaches. */
+/** The radiance that the brightest hundredth of the sky, by solid angle, reaches (mean of the channels). */
 function brightest(data: Float32Array, w: number, h: number): number {
-  const lum: [number, number][] = [];
-  for (let j = 0; j < h; j++) {
-    const sr = texelSr(j, w, h);
-    for (let i = 0; i < w; i++) {
-      const o = (j * w + i) * 4;
-      lum.push([(data[o]! + data[o + 1]! + data[o + 2]!) / 3, sr]);
-    }
-  }
-  lum.sort((a, b) => b[0] - a[0]);
-  let sr = 0;
-  for (const [l, s] of lum) if ((sr += s) >= (4 * Math.PI) / 100) return l;
-  return 0;
+  return quantile(data, w, h, (o) => (data[o]! + data[o + 1]! + data[o + 2]!) / 3, 0.99);
 }
 
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
