@@ -14,6 +14,7 @@ import { drawnGlow, hotGlow } from "./hot-glow.ts";
 import { plumeBrightness, plumeGrains, type PlumeFacts } from "./plumes.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import { airLuts, type AirLuts, type AirShape } from "./air-luts.ts";
+import { constant } from "../../ui-contract/src/index.ts";
 
 export interface TrueBody {
   /** Unique among what is drawn: keys the textures and ring profiles uploaded once. */
@@ -157,7 +158,7 @@ const pictureId = (t: TrueTexture): number => {
  * picture, the decks as read.
  */
 /** How far a lone key (no next yet) is carried by its winds, seconds: a day. */
-const CARRY_ALONE_S = 86400;
+const CARRY_ALONE_S = constant("day");
 
 function decksNow(b: TrueBody): { next?: CloudDecks | null; time?: DeckTime } {
   const a = b.clouds?.decks;
