@@ -1,0 +1,134 @@
+// Flying on the clock (TV10, ship flight design section 10) in a real browser, against the built shell
+// (scripts/build-shell.sh first). Usage: node tests/ui/flight.e2e.mjs [--screens <dir>]. The Solar System with the
+// Traveller pack; a far trader at Earth is the party's ship. Voyages charts Earth to Mars, then on to Ceres (the
+// itinerary); Fly commits it and nothing moves at the press; Cancel says what it does now and its risk; the GM's Put
+// back undoes it; Fly again, Skip to arrival carries the ship to Mars on the campaign's clock and fuel comes off there.
+import "./chart-first.mjs";
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import assert from "node:assert/strict";
+import { go, pinClock, orbitsInALine } from "./nav.mjs";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const args = process.argv.slice(2);
+const si = args.indexOf("--screens");
+const screens = si >= 0 ? args.splice(si, 2)[1] : null;
+const port = 9600 + Math.floor(Math.random() * 90);
+const base = `http://localhost:${port}/`;
+const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
+await new Promise((r) => setTimeout(r, 400));
+const shot = async (page, n) => {
+  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png`, fullPage: true }));
+};
+
+try {
+  const browser = pinClock(await chromium.launch());
+  const errors = [];
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: screens ? 2 : 1 });
+  const gm = await context.newPage();
+  gm.on("pageerror", (e) => errors.push(e.message));
+  await gm.goto(base);
+  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
+  await gm.locator('[data-door="sol"]').click();
+  const earthDot = gm.locator('.area-chart .body[aria-label^="Earth,"]').first();
+  await earthDot.waitFor({ timeout: 20000 });
+  await go(gm, "packs");
+  const packs = gm.locator("[role=region][aria-label=Packs]");
+  await packs.getByRole("button", { name: "Add the Traveller pack" }).click();
+  await packs.locator("[aria-label=Proposal]").getByRole("button", { name: "Accept" }).click();
+  await gm.waitForFunction(() => [...document.querySelectorAll("[data-pack]")].some((e) => e.dataset.pack === "sse.traveller"));
+  await go(gm, "system");
+  await earthDot.waitFor({ timeout: 20000 });
+  await earthDot.locator(".hit").click();
+
+  // The party's ship: a far trader added at Earth.
+  await go(gm, "voyages");
+  await orbitsInALine(gm);
+  const ins = gm.locator(".insys");
+  await gm.waitForFunction(() => [...document.querySelectorAll(".insys [data-place]")].some((e) => e.getAttribute("aria-label") === "Mars"), null, { timeout: 60000 });
+  const place = (n) => gm.evaluate((n) => [...document.querySelectorAll(".insys [data-place]")].find((e) => e.getAttribute("aria-label") === n)?.getAttribute("data-place"), n);
+  const [earth, mars, ceres] = [await place("Earth"), await place("Mars"), await place("Ceres")];
+  await go(gm, "constructs");
+  const desk = gm.locator("[role=region][aria-label='Ships and stations']");
+  await desk.locator("[data-add-here]").click();
+  await desk.locator("[data-under]").selectOption(earth);
+  await desk.locator("[data-template='far_trader']").click();
+  await desk.locator("[data-name]").fill("Beowulf");
+  await desk.locator("[data-add]").click();
+  const row = desk.locator("[data-construct]", { hasText: "Beowulf" });
+  await row.waitFor({ timeout: 15000 });
+  if ((await row.getAttribute("aria-pressed")) !== "true") await row.click();
+  await desk.locator("[data-party-ship]").click();
+  await desk.locator("[data-party]").first().waitFor();
+
+  // Earth to Mars, then on to Ceres: each stop charted from the one before.
+  await go(gm, "voyages");
+  await orbitsInALine(gm);
+  await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
+  await ins.locator(`[data-place='${mars}']`).dispatchEvent("click");
+  await gm.waitForFunction((m) => document.querySelector(".insys")?.getAttribute("data-voyage")?.endsWith(`>${m}`), mars, { timeout: 60000 });
+  await ins.locator("[data-add-stop]").click();
+  await ins.locator(`[data-place='${ceres}']`).dispatchEvent("click");
+  await ins.locator(`[data-stop='${ceres}']`).waitFor({ timeout: 5000 });
+  await gm.waitForFunction(() => document.querySelectorAll(".insys [data-later-leg]").length >= 1 || !!document.querySelector(".insys [data-later-note]"), null, { timeout: 90000 });
+  if (await ins.locator("[data-later-note]").count()) console.log(`later stop: ${await ins.locator("[data-later-note]").innerText()}`);
+  assert.match(await ins.locator("h3").first().innerText(), /Earth to Mars, then Ceres/);
+  await shot(gm, "tv10-itinerary");
+
+  // Fly commits it: Beowulf has not moved, and the flight panel says where it is on the clock.
+  await ins.locator("[data-next]").click();
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("h3").first().innerText(), /Beowulf: Earth to Mars, then Ceres/);
+  assert.match(await ins.locator("[data-flight-words]").innerText(), /^(Waiting at Earth|On its way to Mars)/);
+  const risk = await ins.locator("[data-risk]").getAttribute("data-risk");
+  assert.ok(["safe", "high"].includes(risk), risk);
+  await shot(gm, "tv10-flying");
+
+  // The GM puts it back: as if it had not left, with a line in the log.
+  await ins.locator("[data-put-back]").click();
+  await ins.locator("[data-change-note]").waitFor({ timeout: 15000 });
+  assert.match(await ins.locator("[data-change-note]").innerText(), /^Put back: Beowulf is at Earth/);
+  assert.equal(await ins.locator("[data-flight]").count(), 0);
+  assert.equal(await ins.getAttribute("data-flight-stage"), "stayed");
+
+  // Fly again, this time to Mars only, and Cancel mid-flight: the ship is left drifting, with the risk said.
+  await gm.waitForFunction(() => document.querySelector(".insys [data-next]") && !document.querySelector(".insys [data-next]").disabled, null, { timeout: 30000 });
+  while (await ins.locator("[data-stop] .x").count()) await ins.locator("[data-stop] .x").first().click();
+  await ins.locator("[data-next]").click();
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  const stage = await ins.getAttribute("data-flight-stage");
+  assert.equal(await ins.locator("[data-change-note]").count(), 0, "Fly clears the last change's note");
+  await ins.locator("[data-cancel]").click();
+  await ins.locator("[data-change-note]").waitFor({ timeout: 15000 });
+  const note = await ins.locator("[data-change-note]").innerText();
+  if (stage === "flying") assert.match(note, /drifting round the star/);
+  else assert.match(note, /stays at Earth/);
+  await shot(gm, "tv10-cancelled");
+
+  // And a flight flown to the end: Skip to arrival is a jump of the campaign's clock; fuel comes off at the arrival.
+  await go(gm, "constructs");
+  await row.click();
+  await desk.locator("[data-party-ship]").click(); // no longer the party's ship
+  await desk.locator("[data-party-ship]").click(); // the party's ship again, at Earth
+  await go(gm, "voyages");
+  await orbitsInALine(gm);
+  await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
+  await ins.locator(`[data-place='${mars}']`).dispatchEvent("click");
+  await gm.waitForFunction((m) => document.querySelector(".insys")?.getAttribute("data-voyage")?.endsWith(`>${m}`), mars, { timeout: 60000 });
+  await ins.locator("[data-next]").click();
+  await ins.locator("[data-flight]").waitFor({ timeout: 30000 });
+  await ins.locator("[data-skip]").click();
+  await ins.locator("[data-land-here]").waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("[data-arrived]").innerText(), /Beowulf is at Mars/);
+  assert.equal(await ins.getAttribute("data-flight-stage"), "arrived", "the campaign's clock carried it there");
+  await ins.locator("[data-drawn]").waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("[data-drawn]").innerText(), /^Tanks now: /);
+  await shot(gm, "tv10-arrived");
+
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log("flight e2e: ok");
+} finally {
+  server.kill();
+}

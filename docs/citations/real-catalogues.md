@@ -125,3 +125,11 @@ year while the LSST runs.
 - The 10 pc sample's size (design 5.3's "about 340 systems") was not read at source: CNS5's ReadMe has it, and CDS was
   unreachable. It stays marked unverified.
 - ESA's reading of "financial gain" for a free app whose store takes a share of other, priced packs (section 1.1).
+
+## 7. Rotation elements (which way each world faces by date, 1 Dec 2026)
+
+| Source | Used for | Status |
+|---|---|---|
+| Archinal, B. A. et al. 2018, Celest. Mech. Dyn. Astr. 130, 22 (WGCCRE 2015), doi:10.1007/s10569-017-9805-5 | Pole and prime meridian of every catalogued world but Phobos and Deimos, `packs/base-sol/motion/iau-wgccre.json` | **verified for the planets, the Moon and Pluto**: every figure matches astronomy-engine 2.1.19 (MIT, D. Cross; `RotationAxis`), an independent transcription of this report, read 1 Dec 2026 (the paper, NAIF's pck00011 and JPL Horizons are not reachable from the cloud build). **Unverified** for the other moons, Charon and Ceres (typed from memory). Cross-checked besides in `faces_tests.rs`: each planet's pole sits its NSSDCA obliquity from its VSOP87 orbit within 0.5 degree and turns at its NSSDCA day within 0.2% (Neptune 1%: Karkoschka's 15.966 h in the elements against Voyager's 16.11 h in the record); the Earth entry agrees with the IERS 2010 Earth model within 0.5 degree; the Moon keeps Earth within its librations. |
+| Archinal, B. A. et al. 2011, Celest. Mech. Dyn. Astr. 109, 101 (WGCCRE 2009), doi:10.1007/s10569-010-9320-4 | Phobos and Deimos (turned by the lock for now, so unused) | **unverified**: typed from memory |
+| IERS Bulletin C, TAI - UTC from 1972 | `packages/ui-contract/src/leap-seconds.json`, dates before J2000 | **unverified**: from memory |

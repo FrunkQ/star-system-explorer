@@ -7,8 +7,11 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+sse-builtin.workspace = true
 sse-core.workspace = true
 sse-formation.workspace = true
 sse-reference.workspace = true
+sse-flow.workspace = true
+sse-physics.workspace = true
 serde.workspace = true
 serde_json.workspace = true

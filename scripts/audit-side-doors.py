@@ -22,7 +22,8 @@ Kinds of side door, per file outside tests (one count per kind and file):
   settings  a shipped pack's settings instead of the stack's: a crate's
             `scenario::settings()` / `envelope()` / `block()`, a
             `base_*_pack()` or `base_*()` reader, or a pack file read with
-            `include_str!` outside its crate's scenario module. Door:
+            `include_str!` (or, since BP1, `sse_builtin::text`)
+            outside its crate's scenario module. Door:
             `physics::settings` (ER6).
 
 Not scanned: test files (`*_tests.rs`, `tests.rs`, `tests/`, `benches/`,
@@ -71,6 +72,8 @@ SKIP_PATHS = [
     "crates/sse-atoms/",
     "crates/sse-reference/",
     "crates/sse-physics/",
+    # Where the built-in files are stored (BP1), not a reader: the reads are counted where they happen.
+    "crates/sse-builtin/",
 ]
 
 BLOCK = re.compile(
@@ -90,6 +93,8 @@ SHEET_MENTION = re.compile(r"\bsse_core::sheet\b")
 SETTINGS = re.compile(
     r"\bscenario::(settings|envelope|block)\(|\bbase_[a-z_]+_pack\(\)|\bbase_(settings|fits|references|atlas|rules|pack)\(\)"
     r'|include_str!\("[./]*packs/(?!base-physics/formulas/)'
+    # The same pack read, since BP1 put every built-in file behind one crate.
+    r'|sse_builtin::text\("packs/(?!base-physics/formulas/)'
 )
 DEFINES = re.compile(r"^\s*(pub(\([a-z]+\))?\s+)?(const\s+)?fn\s|^\s*use\s")
 

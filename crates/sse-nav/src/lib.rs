@@ -13,6 +13,8 @@
 //! with the star's pull checked against the thrust and flagged when it is
 //! not small. Moons and planets' pulls along the way come later.
 
+pub mod canfly;
+pub mod computer;
 pub mod courses;
 pub mod descent;
 pub mod drift;
@@ -24,6 +26,7 @@ pub mod hazards;
 pub mod insystem;
 pub mod kepler;
 pub mod links;
+pub mod places;
 pub mod power;
 pub mod refuel;
 pub mod scenario;
@@ -82,6 +85,12 @@ pub struct NavSettings {
     /// Voyages between stars (V8 part 3).
     #[serde(default)]
     pub voyage: voyage::VoyageSettings,
+    /// The flight computer's course families and its rules (TV15).
+    #[serde(default)]
+    pub computer: computer::ComputerSettings,
+    /// The slingshot search (TV16).
+    #[serde(default)]
+    pub flyby: courses::FlybySettings,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -449,6 +458,10 @@ pub struct NavBody {
     /// The body's air, where it has one (a ship at a world: `entry`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub air: Option<entry::Air>,
+    /// Sidereal day, s (negative: it turns backwards), where it is known:
+    /// the synchronous orbit (TV20 `places_for`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day_s: Option<f64>,
 }
 
 /// Belt dose against distance and shielding, as the field model gives it.
@@ -641,6 +654,9 @@ pub struct RouteRequest {
     /// A ship to come to the rescue (drift); the pack's rescue template otherwise.
     #[serde(default)]
     pub rescue: Option<Ship>,
+    /// Also search slingshots past a third world (TV16; the flight computer asks for them).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flybys: bool,
 }
 fn window() -> f64 {
     365.0
@@ -705,6 +721,9 @@ pub struct Course {
     /// aerocapture would shed instead (0 for a torch flight braked by its drive).
     #[serde(default)]
     pub arrive_v_inf_m_s: f64,
+    /// A slingshot's pass of a third world (TV16), on `flyby` courses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<courses::Via>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

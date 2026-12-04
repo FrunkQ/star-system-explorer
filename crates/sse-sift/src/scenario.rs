@@ -12,10 +12,12 @@ use sse_pack::PackManifest;
 use sse_resolve::{resolve_recorded, ChildRef, Envelope};
 use std::collections::BTreeMap;
 
-pub const RULES_PACK_JSON: &str = include_str!("../../../tests/fixtures/sift/rules-pack.json");
+pub fn rules_pack_json() -> &'static str {
+    sse_builtin::text("tests/fixtures/sift/rules-pack.json")
+}
 
 pub fn pack() -> PackManifest {
-    PackManifest::from_json(RULES_PACK_JSON).expect("fixture pack is valid")
+    PackManifest::from_json(rules_pack_json()).expect("fixture pack is valid")
 }
 
 fn facts(kv: &[(&str, Value)]) -> BTreeMap<String, Value> {
@@ -162,7 +164,7 @@ pub fn golden() -> serde_json::Value {
 
 /// The SSE 3 classic scheme pack (`packs/sse3-classic`).
 pub fn classic_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/sse3-classic/pack.json"))
+    PackManifest::from_json(sse_builtin::text("packs/sse3-classic/pack.json"))
         .expect("classic pack")
 }
 pub fn classic_atlas() -> crate::Atlas {
@@ -172,7 +174,7 @@ pub fn classic_atlas() -> crate::Atlas {
 }
 /// SSE4's shipped atlas (C2): physical, surface, air, habitability.
 pub fn base_atlas_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-atlas/pack.json"))
+    PackManifest::from_json(sse_builtin::text("packs/base-atlas/pack.json"))
         .expect("base atlas pack")
 }
 pub fn base_atlas() -> crate::Atlas {
@@ -181,8 +183,8 @@ pub fn base_atlas() -> crate::Atlas {
         .atlas
 }
 fn solar() -> serde_json::Value {
-    serde_json::from_str(include_str!(
-        "../../../tests/fixtures/classify/solar-system.json"
+    serde_json::from_str(sse_builtin::text(
+        "tests/fixtures/classify/solar-system.json",
     ))
     .expect("solar fixture")
 }

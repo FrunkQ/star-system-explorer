@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV2-parking-plane | `flightplan.rs` `solve_leg` | The parking orbit a leg waits in lies in the plane of its leaving hyperbola (so the leaving burn is along the motion); a ship that arrived in another plane (the last leg's capture orbit) takes up the new one at the leg's start without a plane change being flown or priced | The planner prices escape as one burn along the motion; a plane change in the parking orbit would be a second, small burn the planner does not yet price | A plane change (or a node-timed departure) priced and flown during the wait, as one of the flight blocks of TV7 | stand-in |

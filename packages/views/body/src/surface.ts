@@ -1,11 +1,33 @@
 // A world's level-0 surface tiles and air, as the Body globe draws them, kept per system and body for the page's life
 // (they take about a second to build). Shared by the Body view and the body card's pictures, so a world is built once.
 import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
+import { campaignAt, seasonal, seasonKey } from "./ground-season.ts";
 import { airFactsOf, airFromOptics, airRequest, groundRowsOf, readGroundOptics, readStains, readTrueFace, stainTiles, withGround, type AirFacts, type AirFlow, type FaceReader, type TrueTexture } from "../../../renderer/src/index.ts";
 
 export type Surface = { tiles: SurfaceTile[]; regime?: string; refused: number; air: AirFacts | null; /** The world's outermost layer as the kernel names it ("solid", "cloud-deck"...), when it says. */ kind?: string };
 
-const cache = new Map<string, Surface>();
+// One picture per world, with the season it was read for (PQ15b, ground-season.ts).
+const cache = new Map<string, { season: string; surface: Surface }>();
+/**
+ * How many worlds' pictures are kept (with air, and ground alone, each): the least recently shown dropped first (Alex,
+ * 1 Dec: "oldest visited world gets dumped"). Before 2 Dec 2026 nothing was ever dropped. The shell sets it from the
+ * background pictures' count for the device (warm-worlds.ts `warmCount`) with room for a few worlds visited besides.
+ */
+let surfaceKeep = 16;
+export function keepSurfaces(worlds: number): void {
+  surfaceKeep = Math.max(4, Math.floor(worlds));
+  trim(cache);
+  trim(groundKept);
+}
+/** Most recently shown last: a hit moves the world to the end, and the front is dropped past `surfaceKeep`. */
+function touch<V>(m: Map<string, V>, key: string, v: V): void {
+  m.delete(key);
+  m.set(key, v);
+  trim(m);
+}
+function trim<V>(m: Map<string, V>): void {
+  while (m.size > surfaceKeep) m.delete(m.keys().next().value!);
+}
 const pending = new Map<string, Promise<Surface | string>>();
 // Kept per kernel as well: a postcard's visit (shell postcards/visiting.ts) reads the same addresses on a kernel of its own.
 const kernels = new WeakMap<object, number>();
@@ -18,21 +40,75 @@ const keyOf = (session: Pick<ViewContext["session"], "universe">, system: string
   return `${n}|${system}|${address}`;
 };
 
-/** The surface already built for this body on this session's kernel, if any (no work). */
+/** The surface already built for this body on this session's kernel, if any (no work): with its air once read, else its ground alone; the last season read. */
 export function surfaceKept(ctx: Pick<ViewContext, "session">, system: string, address: string): Surface | undefined {
-  return cache.get(keyOf(ctx.session, system, address));
+  const key = keyOf(ctx.session, system, address);
+  return (cache.get(key) ?? groundKept.get(key))?.surface;
 }
 
-/** The surface of one body: from the cache, else built once (concurrent asks share the build). A string is the kernel's refusal. */
-export function loadSurface(ctx: ViewContext, system: string, address: string): Promise<Surface | string> {
-  const key = keyOf(ctx.session, system, address);
-  const hit = cache.get(key);
-  if (hit) return Promise.resolve(hit);
-  const on = pending.get(key);
+/** True once this body's air has been read (its kept surface is final for its season); false while only its ground is in hand. */
+export function airRead(ctx: Pick<ViewContext, "session">, system: string, address: string): boolean {
+  return cache.has(keyOf(ctx.session, system, address));
+}
+
+// One picture per world, with the season it was read for (PQ15b, ground-season.ts): a newer season replaces it.
+type Kept = { season: string; surface: Surface };
+const groundKept = new Map<string, Kept>();
+const groundPending = new Map<string, Promise<Surface | string>>();
+/** A kept picture still good for this season: the same season, or a world with nothing seasonal on its ground. */
+const fresh = (k: Kept | undefined, season: string, m?: Map<string, Kept>, key?: string): Surface | undefined => {
+  if (!k || (k.season !== season && seasonal(k.surface.tiles))) return undefined;
+  k.season = season;
+  if (m && key !== undefined) touch(m, key, k);
+  return k.surface;
+};
+
+/**
+ * A body's ground alone for the campaign's season now (`air` null; `year_s` the world's year, for its season's
+ * length, a Julian year when not given): the globe draws from this at once, and its air is laid on when
+ * `loadSurface` has read it. On the walk test's Body screen the air's optics queued behind 57 other kernel reads,
+ * so a globe that waited for its air waited 8 s (CI: past 30 s) with its own tiles in hand.
+ */
+export async function loadGround(ctx: ViewContext, system: string, address: string, year_s?: number): Promise<Surface | string> {
+  const at = keyOf(ctx.session, system, address);
+  const season = seasonKey(await campaignAt(ctx.session), year_s);
+  const hit = fresh(cache.get(at), season, cache, at) ?? fresh(groundKept.get(at), season, groundKept, at);
+  if (hit) return hit;
+  const key = `${at}|${season}`;
+  const on = groundPending.get(key);
   if (on) return on;
   const p = (async (): Promise<Surface | string> => {
     const r = await ctx.session.surfaceTiles(system, address);
     if (!r.ok) return r.message;
+    const kind = (r as { kind?: unknown }).kind;
+    // Bare ground in its measured colour where the kernel weathers it (renderer ground-optics.ts, VP3 part 5), then
+    // stained by what the kernel says coats it (TRUE4, stain-look.ts), as System True draws it.
+    const record = (r as { record?: unknown }).record;
+    const tiles = stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session, groundRowsOf(record, address))), await readStains(ctx.session, record));
+    const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: null, ...(typeof kind === "string" ? { kind } : {}) };
+    touch(groundKept, at, { season, surface: v });
+    return v;
+  })().finally(() => groundPending.delete(key));
+  groundPending.set(key, p);
+  return p;
+}
+
+/**
+ * The surface of one body with its air for the campaign's season now: from the cache, else built once on its ground
+ * (concurrent asks share the build). A world kept for another season is read again only if its ground has something
+ * seasonal on it. A string is the kernel's refusal.
+ */
+export async function loadSurface(ctx: ViewContext, system: string, address: string, year_s?: number): Promise<Surface | string> {
+  const at = keyOf(ctx.session, system, address);
+  const season = seasonKey(await campaignAt(ctx.session), year_s);
+  const hit = fresh(cache.get(at), season, cache, at);
+  if (hit) return hit;
+  const key = `${at}|${season}`;
+  const on = pending.get(key);
+  if (on) return on;
+  const p = (async (): Promise<Surface | string> => {
+    const ground = await loadGround(ctx, system, address, year_s);
+    if (typeof ground === "string") return ground;
     // The air the atmosphere pass draws: the kernel's surface pressure, temperature, gravity and gas mix.
     const rs = await ctx.session.resolvedSystem(system);
     const surf = rs.ok ? (rs.result.surfaces.find((x) => x.address === address) as Parameters<typeof airFactsOf>[1]) : undefined;
@@ -43,13 +119,9 @@ export function loadSurface(ctx: ViewContext, system: string, address: string): 
       const ao = await ctx.session.readAirOptics([req.air]);
       facts.optics = ao.ok && ao.airs[0] ? airFromOptics(ao.airs[0] as Parameters<typeof airFromOptics>[0], req) : null;
     }
-    const kind = (r as { kind?: unknown }).kind;
-    // Bare ground in its measured colour where the kernel weathers it (renderer ground-optics.ts, VP3 part 5), then
-    // stained by what the kernel says coats it (TRUE4, stain-look.ts), as System True draws it.
-    const record = (r as { record?: unknown }).record;
-    const tiles = stainTiles(withGround(r.tiles, await readGroundOptics(ctx.session, groundRowsOf(record, address))), await readStains(ctx.session, record));
-    const v: Surface = { tiles, regime: r.regime, refused: r.refused.length, air: facts, ...(typeof kind === "string" ? { kind } : {}) };
-    cache.set(key, v);
+    const v: Surface = { ...ground, air: facts };
+    touch(cache, at, { season, surface: v });
+    groundKept.delete(at);
     return v;
   })().finally(() => pending.delete(key));
   pending.set(key, p);

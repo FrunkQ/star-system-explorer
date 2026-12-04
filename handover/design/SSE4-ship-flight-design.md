@@ -256,7 +256,7 @@ Nothing waits on the screen being open. Fly commits the plan; it leaves at its o
 
 **Is there a better way than a map? The map, with a list beside it that is the same thing.** Alex's map is right for pointing: it is where a person sees that the base is on the far side, or that a ship is already in that orbit. It is weak for finding one thing among many and for anything too small to press, and it cannot easily say why a place is out of reach. So the picker is both at once: the map above and the list of places below, always showing the same set. Pressing a place on either selects it on both; typing a name filters both. Three rules keep it simple:
 
-- **It is the chart the app already has, in pick mode**, never a new map. Any view style works (Chart, Wireframe, True), and the closing-in is the free camera's one-press framing: press a world and the view frames it with its moons, orbits and stations; press again on the world and it frames the globe with its sites. Pressing empty space steps back out.
+- **It is the chart the app already has, in pick mode**, never a new map, and it is one component used wherever a place is chosen (Alex, 1 Dec 22:38, on question 24: "if we can use the same UI component then yes"): the flight computer's destination, a stop on an itinerary, and the GM's Move the ship of section 10 ("GM will get 'teleport' option too, a move a construct anywhere"), where every place is offered whatever the ship could reach and the result is a "moved by the GM" piece in the log. Any view style works (Chart, Wireframe, True), and the closing-in is the free camera's one-press framing: press a world and the view frames it with its moons, orbits and stations; press again on the world and it frames the globe with its sites. Pressing empty space steps back out.
 - **Local system first.** The list opens on this system's worlds, nearest in travel time first. Other stars are one step further out, on the local galaxy map.
 - **A place is a wanted state, as an aim already is** (section 8A). Every kind below is a target plus the state to end in relative to it, so the course maker needs no new idea, only new targets.
 
@@ -272,7 +272,7 @@ Nothing waits on the screen being open. Fly commits the plan; it leaves at its o
 | A station or a ship | keep station beside it, or dock at a named port | any construct there that this seat knows of (section 8A: what the crew knows) |
 | A landmark or site | land at a named place: a base, a pad, a crater, a cave mouth | any named site on the globe |
 | Any point on the ground | press the globe: land there | any solid or liquid surface |
-| Into the air of a giant | dive to a chosen depth, stay a stated time, climb out. Depth is picked on a side view of the air with the cloud decks marked, and the view from inside is the one the app already draws | any world with deep air |
+| Into the air of a giant | dive to a chosen depth, stay a stated time, climb out. Depth is picked on a side view of the air with the cloud decks marked. The view from inside is the "From here" design's (`SSE4-from-here-design.md`, accepted 25 Nov, track FH: the column continued down, light down it, the decks seen from inside), which is designed and not yet built; the dive's course, limits and figures do not wait for it, its picture does | any world with deep air |
 | A point in space | a point held beside a named body (so many km ahead of the station, above the pole), or a free point reached at a date, after which the ship is simply on the orbit that passes through it | always; holding a point that is not an orbit costs fuel all the time, and the rate is stated |
 
 **Out of reach is shown, with the reason and the way out.** Each place carries the verdict of `can_fly` (TV14) for this ship from where it is now: reachable; reachable at a cost ("lands, cannot lift off again: thrust 0.7 of weight"); or out of reach with the first thing that fails ("cannot land: no shield and too little fuel to brake"; "no synchronous orbit: Venus turns too slowly"). Out-of-reach places stay in the list and on the map, dimmed, since knowing why matters and "implausible is not a limit": a GM may still send the ship, and the computer flies it honestly to whatever end the physics gives. A player seat cannot pick one.
@@ -493,7 +493,7 @@ Small, in order. "Area" is the golden area; none is expected to move the core go
 | **TV17** | Crew limits: tolerance curves per species, equipment parts that move them, the ship's limit derived from who is aboard; replaces the entry-only curve | manifest (MC) for who is aboard | manifest thread with travel | area `nav`; core lane if `ship_at_world` lines move |
 | **TV18** | Spin gravity: the block; spin on a part, a construct or a boom-held pair; pull in the member feeding truss mass; angular momentum in the conservation check; release from a spinning arm; the builder's Spin reading | CM1, CM4 on main; CM13 part masses | kernel with the builder thread | area `compound` |
 | **TV19** | Drive kinds as one description deciding which course families a ship is offered | CM13 | pack thread with travel | none |
-| **TV20** | The place picker (section 8D): op `places_for`, the chart's pick mode with one-press closing-in, the list beside it, verdict and reason on every place; kinds: orbits (low, synchronous, high, chosen), L-points, constructs, sites and any ground point, a dive into deep air, a point in space | TV14, TV15; the free camera's framing (FC) | travel with the shell | area `nav` |
+| **TV20** | The place picker (section 8D): op `places_for`, the chart's pick mode with one-press closing-in, the list beside it, verdict and reason on every place; kinds: orbits (low, synchronous, high, chosen), L-points, constructs, sites and any ground point, a dive into deep air, a point in space | TV14, TV15; FH8 and FH9 for the picture inside a giant (the dive itself does not wait); the free camera's framing (FC) | travel with the shell | area `nav` |
 | **TV21** | Another star as a destination: the computer chains flight to the drive's start point, the pack's between-stars piece and the flight in | TV10, TV20; the local galaxy map (P7) | travel | area `nav` |
 | **RS3b** | The pack's 79 placeholder stretches given elements, or drawn as a stated "not recorded" join | TV1 | spaceflight pack thread | none (pack data) |
 | **RS5** | Ascent through air: its own short design after CM5 | CM5 | travel | later |
@@ -534,10 +534,10 @@ Added 1 Dec for section 9.4 (the players' screen), not yet answered:
 
 Added 1 Dec for section 8D (one flight, end to end), not yet answered:
 
-24. **The destination picker is the existing chart in pick mode with a list of the same places beside it**, not a new map. Recommended: yes.
+24. **The destination picker is the existing chart in pick mode with a list of the same places beside it**, not a new map. Recommended: yes. **Answered 1 Dec 22:38: yes, as one shared component**, also used by the GM's move of a construct to anywhere.
 25. **Places out of reach stay visible, dimmed, with the reason and the way out; the GM may still send the ship, a player may not.** Recommended: yes.
 26. **A point in space is held beside a named body by default** (with its fuel cost stated); a free point at a date is the other choice. Recommended: yes.
-27. **A giant dive supplies the facts for hiding (depth, cloud above, in each band of light) and leaves "was it seen" to the sensing rule.** Recommended: yes.
+27. **A giant dive supplies the facts for hiding (depth, cloud above, in each band of light) and leaves "was it seen" to the sensing rule.** Recommended: yes. Alex, 1 Dec 22:38, asked whether the views while sinking into a giant are worked out: designed and accepted (From here, track FH), not built; the renderer today draws giants from outside only.
 28. **Another star as a destination is its own later package (TV21)**, after the in-system flow is working. Recommended: yes.
 
 ## 13. Not in this design

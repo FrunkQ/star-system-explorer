@@ -824,12 +824,14 @@ pub fn history_model(
                         .habitats
                         .iter()
                         .filter(|b| b.habitat == h.address)
-                        .map(|b| b.by_metabolism.values().sum::<f64>())
+                        .filter_map(|b| b.production_gc_yr)
                         .sum(),
                 })
                 .collect();
+            // Production, not the energy caps: a habitat short of
+            // phosphorus makes only what its nutrients allow.
             for h in &wb.habitats {
-                for (k, v) in &h.by_metabolism {
+                for (k, v) in &budget::production_by_metabolism(h, bp) {
                     *last.by_metabolism.entry(k.clone()).or_default() += v;
                     if h.kind == "land-surface" {
                         *last.land_by_metabolism.entry(k.clone()).or_default() += v;

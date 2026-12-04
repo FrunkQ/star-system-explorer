@@ -445,6 +445,8 @@ pub mod molar_mass {
     pub const CO: f64 = 0.028009999999999997;
     /// h2s.
     pub const H2S: f64 = 0.034076;
+    /// nh4sh.
+    pub const NH4SH: f64 = 0.051107;
     /// h+.
     pub const H_: f64 = 0.001008;
     /// hco3-.
@@ -537,6 +539,8 @@ pub mod triple_point_k {
     pub const AR: f64 = 83.81;
     /// co (nist-webbook).
     pub const CO: f64 = 68.13;
+    /// h2s (nist-webbook).
+    pub const H2S: f64 = 187.66;
     /// n2o4 (nasa-rp1013).
     pub const N2O4: f64 = 261.9;
     /// c2h6 (buecker-wagner2006).
@@ -561,6 +565,8 @@ pub mod triple_point_pa {
     pub const AR: f64 = 68900.0;
     /// co (nist-webbook).
     pub const CO: f64 = 15370.0;
+    /// h2s (nist-webbook).
+    pub const H2S: f64 = 23200.0;
     /// n2o4 (nasa-rp1013).
     pub const N2O4: f64 = 18637.0;
 }
@@ -581,6 +587,10 @@ pub mod density_solid {
     pub const AR: f64 = 1616.0;
     /// co (fudge-register).
     pub const CO: f64 = 929.0;
+    /// h2s (fudge-register).
+    pub const H2S: f64 = 1120.0;
+    /// nh4sh (fudge-register).
+    pub const NH4SH: f64 = 1170.0;
 }
 
 /// Density of the liquid at its reference state, kg/m3, by substance (the sheet's `phases.density_liquid`).
@@ -623,6 +633,8 @@ pub mod latent_vaporisation {
     pub const CH4: f64 = 531000.0;
     /// n2 (nist-webbook).
     pub const N2: f64 = 200000.0;
+    /// h2s (nist-webbook).
+    pub const H2S: f64 = 572166.3096740119;
 }
 
 /// Latent heat of fusion, J/kg, by substance (the sheet's `phases.latent_fusion`).
@@ -634,11 +646,11 @@ pub mod latent_fusion {
 /// Lifetime of a gas molecule in a quiet Sun's light at 1 au, s, by substance
 /// (the sheet's `photochemistry.lifetime_1au`; it scales as the distance squared).
 pub mod photo_lifetime_1au {
-    /// h2o (huebner1992).
+    /// h2o (huebner2015).
     pub const H2O: f64 = 83000.0;
-    /// co2 (huebner1992).
+    /// co2 (huebner2015).
     pub const CO2: f64 = 500000.0;
-    /// co (huebner1992).
+    /// co (huebner2015).
     pub const CO: f64 = 1300000.0;
 }
 
@@ -948,6 +960,10 @@ pub mod mixture_density {
     pub const INCONEL_718: f64 = 8193.0;
     /// uo2-fuel (popov2000).
     pub const UO2_FUEL: f64 = 10970.0;
+    /// al-2219-t87 (aerospacemetals-2219).
+    pub const AL_2219_T87: f64 = 2840.0;
+    /// al-2195-t8 (makeitfrom-2195).
+    pub const AL_2195_T8: f64 = 3000.0;
     /// polyethylene (nist-srd126).
     pub const POLYETHYLENE: f64 = 930.0;
     /// lead (nist-srd126).
@@ -964,6 +980,8 @@ pub mod mixture_density {
     pub const STAINLESS_304L: f64 = 7894.0;
     /// basalt (turcotte2014).
     pub const BASALT: f64 = 2900.0;
+    /// interplanetary-dust (carrillosanchez2016).
+    pub const INTERPLANETARY_DUST: f64 = 2200.0;
 }
 
 /// Yield strength, Pa, by mixture (the sheet's mixtures).
@@ -976,6 +994,10 @@ pub mod mixture_yield_strength {
     pub const NIOBIUM_C103: f64 = 275800000.0;
     /// inconel-718 (smc-inconel718).
     pub const INCONEL_718: f64 = 1034200000.0;
+    /// al-2219-t87 (aerospacemetals-2219).
+    pub const AL_2219_T87: f64 = 393000000.0;
+    /// al-2195-t8 (makeitfrom-2195).
+    pub const AL_2195_T8: f64 = 560000000.0;
 }
 
 /// Thermal conductivity, W/m/K, by mixture (the sheet's mixtures).

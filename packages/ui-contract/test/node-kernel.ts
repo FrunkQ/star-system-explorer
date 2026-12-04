@@ -5,6 +5,34 @@ import { KernelClient, type Port } from "../../kernel-client/src/index.ts";
 
 const root = new URL("../../../", import.meta.url);
 
+/**
+ * A worker holds the test process open only while it owes an answer: a test that throws while it holds a kernel
+ * (before its own `finally`, or with none) would otherwise leave the worker running and Node waiting on it, so the run
+ * hangs until CI's time limit instead of failing in seconds. Every ask the worker answers (init, call, job) holds it;
+ * the answer lets it go. Progress and cancel messages owe nothing.
+ */
+function heldWhileAsked(worker: Worker): Port {
+  let owed = 0;
+  worker.unref();
+  const hold = (d: number) => {
+    owed += d;
+    if (owed > 0) worker.ref();
+    else worker.unref();
+  };
+  return {
+    postMessage: (m) => {
+      const kind = (m as { kind?: string }).kind;
+      if (kind !== "cancel") hold(1);
+      worker.postMessage(m);
+    },
+    onMessage: (cb) =>
+      worker.on("message", (m: { kind?: string }) => {
+        if (m?.kind !== "progress") hold(-1);
+        cb(m);
+      }),
+  };
+}
+
 /** A kernel, plus `scratch`, which starts a second one for trials (Session.open's scratch). */
 export function nodeKernel(): { client: KernelClient; scratch: () => KernelClient; close: () => Promise<number> } {
   const workers: Worker[] = [];
@@ -13,8 +41,7 @@ export function nodeKernel(): { client: KernelClient; scratch: () => KernelClien
   const start = () => {
     const worker = new Worker(new URL("packages/kernel-client/src/worker.ts", root));
     workers.push(worker);
-    const port: Port = { postMessage: (m) => worker.postMessage(m), onMessage: (cb) => worker.on("message", cb) };
-    return new KernelClient(port, { jsUrl, wasmBytes });
+    return new KernelClient(heldWhileAsked(worker), { jsUrl, wasmBytes });
   };
   const client = start();
   return { client, scratch: start, close: async () => (await Promise.all(workers.map((w) => w.terminate())))[0]! };

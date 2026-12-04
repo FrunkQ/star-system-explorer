@@ -10,8 +10,12 @@
 use super::*;
 use sse_core::quantity::consts::AU;
 
-const SOL: &str = include_str!("../../../packs/base-sol/pack.json");
-const MEASURED: &str = include_str!("../../../tests/fixtures/magnetic/measured-fields.json");
+fn sol_pack() -> &'static str {
+    sse_builtin::text("packs/base-sol/pack.json")
+}
+fn measured() -> &'static str {
+    sse_builtin::text("tests/fixtures/magnetic/measured-fields.json")
+}
 const EXTRA: &str = include_str!("../data/sol-field.json");
 
 /// A measured field as Gauss coefficients (degree 1 for now).
@@ -86,9 +90,10 @@ fn text(v: &serde_json::Value, key: &str) -> String {
 /// Every magnetised planet of the Solar System, read as measured.
 /// `proton_mass_kg` (from the data sheet) turns the wind's count into mass.
 pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>, String> {
-    let sol: serde_json::Value = serde_json::from_str(SOL).map_err(|e| format!("base-sol: {e}"))?;
+    let sol: serde_json::Value =
+        serde_json::from_str(sol_pack()).map_err(|e| format!("base-sol: {e}"))?;
     let measured: serde_json::Value =
-        serde_json::from_str(MEASURED).map_err(|e| format!("measured fields: {e}"))?;
+        serde_json::from_str(measured()).map_err(|e| format!("measured fields: {e}"))?;
     let extra: serde_json::Value =
         serde_json::from_str(EXTRA).map_err(|e| format!("sol-field data: {e}"))?;
     let sol_bodies = sol["provides"]["other"]["sol"]["bodies"]
@@ -106,6 +111,16 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
         text(w, "sun_rotation_src"),
         text(w, "spiral_src")
     );
+    // A moon's own dipole at its surface, from the measured fields.
+    let own_field = |id: &str| -> f64 {
+        measured["bodies"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .find(|b| b["id"] == id && b["field"] == "intrinsic dipole")
+            .and_then(|b| num(b, &["dipole_surface_equatorial_t"]))
+            .unwrap_or(0.0)
+    };
     let mut out = vec![];
     for m in measured["bodies"].as_array().ok_or("no measured bodies")? {
         let id = m["id"].as_str().unwrap_or_default();
@@ -127,6 +142,9 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                         address: format!("sol/{}", mo["id"].as_str().unwrap_or_default()),
                         orbit_m: num(mo, &["orbit_m"]).unwrap_or(0.0),
                         radius_m: num(mo, &["radius_m"]).unwrap_or(0.0),
+                        gas_kg_s: num(mo, &["gas_kg_s"]).unwrap_or(0.0),
+                        ion_mass_u: num(mo, &["ion_mass_u"]).unwrap_or(0.0),
+                        surface_field_t: own_field(mo["id"].as_str().unwrap_or_default()),
                     })
                     .collect()
             })
@@ -142,6 +160,9 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                     address: format!("sol/{}", mid.as_str().unwrap_or_default()),
                     orbit_m: num(mb, &["values", "orbit.semi_major_axis", "v"]).unwrap_or(0.0),
                     radius_m: num(mb, &["values", "body.radius", "v"]).unwrap_or(0.0),
+                    gas_kg_s: 0.0,
+                    ion_mass_u: 0.0,
+                    surface_field_t: own_field(mid.as_str().unwrap_or_default()),
                 });
             }
         }
@@ -175,6 +196,9 @@ pub fn solar_system(set: &Settings, proton_mass_kg: f64) -> Result<Vec<SolField>
                 .transpose()
                 .map_err(|e| format!("sol-field upper air for {id}: {e}"))?,
             rings_outer_m: num(ex, &["rings_outer_m"]).unwrap_or(0.0),
+            gm_m3_s2: num(sb, &["values", "body.mass", "v"]).unwrap_or(0.0) * crate::constant("G"),
+            radial_diffusion_d0_per_s: num(ex, &["radial_diffusion_d0_per_s"]).unwrap_or(0.0),
+            polarity: pol,
         };
         let read = read(&body, set)?;
         let rr = num(m, &["reference_radius_m"]).unwrap_or(radius);

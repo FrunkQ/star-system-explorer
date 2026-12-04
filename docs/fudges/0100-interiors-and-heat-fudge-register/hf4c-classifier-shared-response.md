@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code/log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| sse-surface/src/lib.rs, the thermal history reads the first pass's regimes (HF4c.1) | The regimes are classified twice: first with the shared k2/Q (so the history knows where a mobile lid runs), then again with the history's own tidal heat, which is the timeline every reader sees. The history keeps the first pass's lids | The history reads the regimes and the regimes read the history's heat; one extra classification pass is cheap, a second history is not | One pass that settles lids and heat together | Stand-in (HF4c.1; the timeline itself now reads each world's own tidal heat) |

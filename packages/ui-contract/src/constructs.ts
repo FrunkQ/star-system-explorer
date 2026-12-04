@@ -143,8 +143,11 @@ type FlightEvent = { at_s: number; kind: string; mark?: string; why?: string; wr
  * is under way; and launches, burns, flybys, landings, entries, splits, joins, refuels, loads and unloads, each on
  * its own date. What was planned or estimated, not recorded, says so beside the reason.
  */
+/** At one second an arrival closes the flight before the next departure opens (a flight flown on the clock, TV10, ends the second the next one leaves). */
+const arriveFirst = (e: { kind?: unknown; type?: unknown }) => (e.kind === "stop" && e.type === "arrive" ? 0 : e.kind === "stop" && e.type === "depart" ? 2 : 1);
+
 export function flightLines(log: Json | null | undefined, yr: (at_s: number) => number, place: (address: string) => string): ShipLogEntry[] {
-  const events = ((log as { events?: FlightEvent[] } | null)?.events ?? []).filter((e) => e && typeof e.at_s === "number").sort((a, b) => a.at_s - b.at_s);
+  const events = ((log as { events?: FlightEvent[] } | null)?.events ?? []).filter((e) => e && typeof e.at_s === "number").sort((a, b) => a.at_s - b.at_s || arriveFirst(a) - arriveFirst(b));
   const out: ShipLogEntry[] = [];
   // Departures not yet arrived, newest last: a planned voyage can still be under way when the next one is planned
   // (an arrival closes the newest open departure).

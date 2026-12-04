@@ -25,7 +25,9 @@ pub const PIPELINE_VERSION: &str = "formation-pipeline-v1";
 /// The heat flow run on every solid world.
 pub const HEAT_FLOW: &str = "sse.base.planet-heat";
 
-const BASE_PHYSICS: &str = include_str!("../../../packs/base-physics/pack.json");
+fn base_physics() -> &'static str {
+    sse_builtin::text("packs/base-physics/pack.json")
+}
 const GYR_S: f64 = 1e9 * sse_core::sheet::YR_JULIAN;
 
 /// Which block grows the planets (design section 4).
@@ -93,7 +95,7 @@ struct HeatFlow {
 fn heat_flow() -> std::sync::Arc<HeatFlow> {
     sse_physics::memo("sse-formation.planet-heat", || {
         let pack =
-            sse_pack::PackManifest::from_json(BASE_PHYSICS).expect("base-physics pack parses");
+            sse_pack::PackManifest::from_json(base_physics()).expect("base-physics pack parses");
         let stack = sse_pack::resolve(&[pack], "0.1.0").expect("base-physics pack resolves");
         let atoms = sse_physics::registry();
         let doc = stack

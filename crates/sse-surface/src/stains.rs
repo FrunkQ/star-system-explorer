@@ -114,6 +114,12 @@ pub struct Stain {
     /// 0 to 1: the share of the surface it coats (frost), or how thoroughly
     /// it coats the ground it reaches (the rest).
     pub share: f64,
+    /// PQ19: the share it keeps on bare rock the wind sweeps clean of dust,
+    /// when that differs from `share`: a stain the air lays on fine dust
+    /// shows where the dust mantle lies (tiles' `dust`) and fades to this on
+    /// swept rock. None: the same everywhere.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bare_share: Option<f64>,
     pub why: String,
 }
 
@@ -162,18 +168,34 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
         let coat = 1.0 - m::exp(-dose);
         let (feo, strength) = rust_iron(b.core_mass_fraction);
         let share = coat * strength;
+        // PQ19: rust from the air forms on fine grains, the dust (Mars's
+        // nanophase ferric oxide is in its dust; the dark swept basalt is
+        // little altered, Bibring et al. 2006); standing water rusts the
+        // rock itself. So on rock the wind keeps swept only water's rust
+        // shows.
+        let wet_coat = 1.0 - m::exp(-wet_gyr / OXIDISE_WET_GYR);
+        let bare = (wet_coat * strength).min(share);
         if share >= STAIN_FLOOR {
             out.push(Stain {
                 kind: "ferric-oxide".into(),
                 material_id: RUST_ROW.into(),
                 share,
+                bare_share: (bare < share - 1e-9).then_some(bare),
                 why: format!(
-                    "Iron in its rock has rusted: {:.2} mbar of oxidising air{} over {age:.1} Gyr (coating {:.0}%); its rock holds {:.0}% FeO, so the rust shows at {:.0}% of the measured rusty soil's colour.",
+                    "Iron in its rock has rusted: {:.2} mbar of oxidising air{} over {age:.1} Gyr (coating {:.0}%); its rock holds {:.0}% FeO, so the rust shows at {:.0}% of the measured rusty soil's colour{}.",
                     net_bar * 1e3,
                     if wet_gyr > 0.0 { " and standing water" } else { "" },
                     coat * 100.0,
                     feo * 100.0,
-                    strength * 100.0
+                    strength * 100.0,
+                    if bare < share - 1e-9 {
+                        format!(
+                            " where dust lies; the air's rust is on the dust, so rock the wind sweeps clean shows {:.0}%",
+                            bare * 100.0
+                        )
+                    } else {
+                        String::new()
+                    }
                 ),
             });
         }
@@ -189,6 +211,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
             kind: "tholin".into(),
             material_id: "titan-tholin".into(),
             share,
+            bare_share: None,
             why: format!(
                 "Methane in its air ({:.3} µbar) broken by {:.2} W/m² of starlight over {age:.1} Gyr has built red-brown tholin (coating {:.0}%).",
                 ch4_bar * 1e6,
@@ -206,6 +229,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
                 kind: "sulphur".into(),
                 material_id: "sulfur".into(),
                 share: s,
+                bare_share: None,
                 why: format!(
                     "Its heat flow of {q:.2} W/m² keeps dry volcanoes going that paint it with sulphur (coating {:.0}%).",
                     s * 100.0
@@ -230,6 +254,7 @@ pub fn stains(b: &Body, env: &SurfaceEnvelope, i: &StainInputs) -> Vec<Stain> {
                 kind: "frost".into(),
                 material_id: ex.gas.clone(),
                 share,
+                bare_share: None,
                 why: format!(
                     "{} frost lies all year over {:.0}% of it (the climate's exchange).",
                     ex.name,

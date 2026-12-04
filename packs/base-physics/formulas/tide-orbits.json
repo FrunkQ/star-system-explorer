@@ -1,0 +1,854 @@
+{
+ "format": "sse.formulas/1",
+ "family": "sse.tides",
+ "about": "Physics blocks whose maths is a formula (ND3b): each keeps its id, ports and results, and its maths is the Equation below, with a name that says what happens.",
+ "atoms": [
+  {
+   "id": "sse.tides.host_torque",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "host_k2_over_q",
+     "letter": "kq"
+    },
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "host_radius",
+     "letter": "Rh"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "semi_major_axis",
+     "letter": "a"
+    },
+    {
+     "port": "host_spin_rate",
+     "letter": "W"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "torque",
+     "letter": "T"
+    },
+    {
+     "port": "mean_motion",
+     "letter": "n"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [],
+   "positive": [
+    {
+     "port": "host_k2_over_q",
+     "says": "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"
+    },
+    {
+     "port": "mass",
+     "says": "mass of the moon"
+    },
+    {
+     "port": "host_radius",
+     "says": "radius of the host"
+    },
+    {
+     "port": "host_mass",
+     "says": "mass of the host"
+    },
+    {
+     "port": "semi_major_axis",
+     "says": "size of the moon's orbit"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817",
+    "Lainey, V. et al. 2009, Nature 459, 957: strong tidal dissipation in Io and Jupiter from astrometric observations. doi:10.1038/nature08108"
+   ],
+   "shown": "T = (3/2) (k2/Q)_host G m² R_host⁵ / a⁶ · sign(Ω_host − n),  n = √(G M / a³)",
+   "equation": {
+    "name": "How hard a host's tide pushes a moon along its orbit",
+    "formula": "n = sqrt(G * M / (a * a * a))\nr5 = Rh * Rh * Rh * Rh * Rh\na6 = a * a * a * a * a * a\ns = if W > n then 1 else if W < n then -1 else 0\nT = 3/2 * kq * G * m * m * r5 / a6 * s",
+    "inputs": {
+     "kq": {
+      "kind": "tides.host_k2_over_q",
+      "unit": "1",
+      "name": "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"
+     },
+     "m": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the moon"
+     },
+     "Rh": {
+      "kind": "tides.host_radius",
+      "unit": "m",
+      "name": "radius of the host"
+     },
+     "M": {
+      "kind": "orbit.host_mass",
+      "unit": "kg",
+      "name": "mass of the host"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the moon's orbit"
+     },
+     "W": {
+      "kind": "tides.host_spin_rate",
+      "unit": "s-1",
+      "name": "how fast the host turns, against the moon's way round (negative for a moon going backwards)"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "tides.host_torque",
+      "unit": "kg m2 s-2",
+      "name": "the push of the host's tide on the moon's orbit (outward when positive)"
+     },
+     "n": {
+      "kind": "tides.frequency",
+      "unit": "s-1",
+      "name": "the moon's orbital rate (mean motion)"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "the tidal torque of a satellite's tide on its planet, section 4.9 (eq. 4.160): outward outside the distance where the orbit matches the host's spin, inward inside it or for a moon going backwards"
+    },
+    "explain": {
+     "curious": "A moon raises a tide on its planet. The planet's spin drags that bulge a little ahead of the moon, and its pull drags the moon forward, so the moon slowly moves out and the planet's day grows longer. A moon closer in than the planet's day, or going round backwards, is pulled in instead: Phobos is falling towards Mars.",
+     "science": "The secular tidal torque on a satellite from the tide it raises on its host, (3/2) (k2/Q)_h G m² R_h⁵ / a⁶, with the sign of the host's spin rate less the mean motion. The host's k2/Q is measured for Jupiter and Saturn from their moons' motion; it is the least known number in the whole sum."
+    },
+    "examples": [
+     {
+      "kq": 1.1e-05,
+      "m": 8.93e+22,
+      "Rh": 70000000.0,
+      "M": 1.9e+27,
+      "a": 421700000.0,
+      "W": 0.00017585,
+      "T": 2.624588246517596e+18,
+      "n": 4.1122003033484024e-05
+     },
+     {
+      "kq": 0.003,
+      "m": 1.0659e+16,
+      "Rh": 3389500.0,
+      "M": 6.4171e+23,
+      "a": 9376000.0,
+      "W": 7.088e-05,
+      "T": -22471070435.557095,
+      "n": 0.00022795329142432725
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.tides.resonance_locking_torque",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "host_mass",
+     "letter": "M"
+    },
+    {
+     "port": "semi_major_axis",
+     "letter": "a"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "torque",
+     "letter": "T"
+    }
+   ],
+   "constants": {
+    "G": "constants/G"
+   },
+   "params": [
+    {
+     "param": "locking_time_over_age",
+     "letter": "B",
+     "default": 2.0,
+     "range": [
+      0.1,
+      100.0
+     ],
+     "description": "how many system ages a moon takes to drift its own distance (Jupiter about 0.8 and Saturn 1.7 by hand at their heated moons; Fuller et al. 2016)"
+    }
+   ],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass of the moon"
+    },
+    {
+     "port": "host_mass",
+     "says": "mass of the host"
+    },
+    {
+     "port": "semi_major_axis",
+     "says": "size of the moon's orbit"
+    },
+    {
+     "port": "age",
+     "says": "age of the system (its moons formed with it)"
+    }
+   ],
+   "references": [
+    "Fuller, J., Luan, J. and Quataert, E. 2016, MNRAS 458, 3867: resonance locking as the source of rapid tidal migration in the Jupiter and Saturn moon systems. doi:10.1093/mnras/stw609",
+    "Lainey, V. et al. 2020, Nature Astronomy 4, 1053: resonance locking in giant planets indicated by the rapid orbital expansion of Titan. doi:10.1038/s41550-020-1120-5"
+   ],
+   "shown": "T = L / (2 B t),  L = m √(G M a)",
+   "equation": {
+    "name": "The push on a moon of a giant whose tides keep step with its moons",
+    "formula": "L = m * sqrt(G * M * a)\nT = L / (2 * B * t)",
+    "inputs": {
+     "m": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the moon"
+     },
+     "M": {
+      "kind": "orbit.host_mass",
+      "unit": "kg",
+      "name": "mass of the host"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the moon's orbit"
+     },
+     "t": {
+      "kind": "body.age",
+      "unit": "s",
+      "name": "age of the system (its moons formed with it)"
+     },
+     "B": {
+      "kind": "model.locking_time_over_age",
+      "unit": "1",
+      "name": "how many system ages a moon takes to drift its own distance"
+     },
+     "G": {
+      "kind": "constant.G",
+      "unit": "m3 kg-1 s-2",
+      "name": "gravitational constant"
+     }
+    },
+    "outputs": {
+     "T": {
+      "kind": "tides.host_torque",
+      "unit": "kg m2 s-2",
+      "name": "the push of the host's tide on the moon's orbit (outward when positive)"
+     }
+    },
+    "source": {
+     "text": "Fuller, J., Luan, J. and Quataert, E. 2016, MNRAS 458, 3867",
+     "doi": "10.1093/mnras/stw609",
+     "where": "resonance locking: a moon migrates on a time comparable to the system's age, whatever its distance (section 4); Lainey et al. 2020 find Titan and five other moons of Saturn drifting so"
+    },
+    "explain": {
+     "curious": "Inside a giant planet, waves ring at frequencies that change as the planet ages. A moon whose tide matches one is held there and drifts outward as fast as the planet changes, on a time about the system's age, whatever its distance. Titan is drifting that fast.",
+     "science": "Resonance locking (Fuller et al. 2016): each moon's tidal migration time a / (da/dt) is about the host's evolution time, here B times the system's age, so the torque follows from the moon's angular momentum alone, T = L / (2 B t). One number for every giant with no measured k2/Q; a law in the fudge register until theory settles."
+    },
+    "examples": [
+     {
+      "m": 6.6e+19,
+      "M": 8.681e+25,
+      "a": 129900000.0,
+      "t": 1.420092e+17,
+      "T": 100799825163371.36
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.tides.locked_set_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "torque_sum",
+     "letter": "sT"
+    },
+    {
+     "port": "angular_momentum_sum",
+     "letter": "sL"
+    },
+    {
+     "port": "power_sum",
+     "letter": "snT"
+    },
+    {
+     "port": "orbit_energy_rate_sum",
+     "letter": "snL"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "heat",
+     "letter": "H"
+    },
+    {
+     "port": "drift_rate",
+     "letter": "d"
+    }
+   ],
+   "constants": {},
+   "params": [],
+   "positive": [
+    {
+     "port": "angular_momentum_sum",
+     "says": "the moons' orbital angular momentum together"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817",
+    "Meyer, J. and Wisdom, J. 2007, Icarus 188, 535: tidal heating in Enceladus (the heat a moon held in resonance sheds in equilibrium). doi:10.1016/j.icarus.2006.12.007"
+   ],
+   "shown": "H = Σ nᵢTᵢ − ΣTᵢ · Σ(nᵢLᵢ) / ΣLᵢ,   (da/dt)/a = 2 ΣTᵢ / ΣLᵢ",
+   "equation": {
+    "name": "The heat moons held in step must shed, paid for by their host's spin",
+    "formula": "H = snT - sT * snL / sL\nd = 2 * sT / sL",
+    "inputs": {
+     "sT": {
+      "kind": "tides.torque_sum",
+      "unit": "kg m2 s-2",
+      "name": "the host's push on all the moons of the set together"
+     },
+     "sL": {
+      "kind": "tides.angular_momentum_sum",
+      "unit": "kg m2 s-1",
+      "name": "the moons' orbital angular momentum together"
+     },
+     "snT": {
+      "kind": "tides.power_sum",
+      "unit": "W",
+      "name": "each moon's push times its orbital rate, added up: the work the host's spin does"
+     },
+     "snL": {
+      "kind": "tides.orbit_energy_rate_sum",
+      "unit": "kg m2 s-2",
+      "name": "each moon's angular momentum times its orbital rate, added up"
+     }
+    },
+    "outputs": {
+     "H": {
+      "kind": "tides.set_heat",
+      "unit": "W",
+      "name": "heat the set must shed to stay in step"
+     },
+     "d": {
+      "kind": "tides.drift_rate",
+      "unit": "s-1",
+      "name": "how fast the whole set moves out, (da/dt)/a"
+     }
+    },
+    "source": {
+     "text": "Meyer, J. and Wisdom, J. 2007, Icarus 188, 535",
+     "doi": "10.1016/j.icarus.2006.12.007",
+     "where": "the equilibrium heat of a moon pair held in resonance from the host's torques (section 3), here for any number of moons as in SSE4's tidal orbits design section 3.4: the set keeps its period ratios, so every orbit grows at one rate; angular momentum gives the drift and energy the heat. It needs no rock or ice numbers. The one-moon case is the host's power ceiling less what the orbit takes up, and Meyer and Wisdom 2007 give the same balance for Enceladus and Dione"
+    },
+    "explain": {
+     "curious": "Io, Europa and Ganymede go round in step: four Io laps to two of Europa's and one of Ganymede's. Jupiter's tides push all three outward together, and to stay in step they must lose energy as heat. That is why Io is the most volcanic place known, and why its heat is set by Jupiter, not by Io's rocks.",
+     "science": "For moons locked in a chain of resonances the ratios of their orbits are fixed, so (da/dt)/a is shared. From ΣL̇ = ΣT and L ∝ √a the set drifts at 2ΣT/ΣL; the host's spin does work ΣnT, the orbits take up ΣT ΣnL/ΣL, and the rest, H, is heat the set must shed for long. Shared among the members by their own heating at the eccentricities the resonance forces; the innermost takes nearly all of it."
+    },
+    "examples": [
+     {
+      "sT": 2.9984727614765875e+18,
+      "sL": 2.8209213636923845e+36,
+      "snT": 121237705411827.6,
+      "snL": 5.342786887132822e+31,
+      "H": 64447037094605.33,
+      "d": 2.1258818484410364e-18
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.tides.eccentricity_damping",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "m"
+    },
+    {
+     "port": "semi_major_axis",
+     "letter": "a"
+    },
+    {
+     "port": "mean_motion",
+     "letter": "n"
+    },
+    {
+     "port": "eccentricity",
+     "letter": "e"
+    },
+    {
+     "port": "power",
+     "letter": "P"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "rounding_time",
+     "letter": "tau"
+    }
+   ],
+   "constants": {},
+   "params": [],
+   "positive": [
+    {
+     "port": "mass",
+     "says": "mass of the moon"
+    },
+    {
+     "port": "semi_major_axis",
+     "says": "size of the moon's orbit"
+    },
+    {
+     "port": "mean_motion",
+     "says": "the moon's orbital rate (mean motion)"
+    },
+    {
+     "port": "power",
+     "says": "the heat its own tides make"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "τₑ = m a² n² e² / P,   e(t) = e₀ exp(−t / τₑ)",
+   "equation": {
+    "name": "How fast a moon's own tides round off its orbit",
+    "formula": "tau = m * a * a * n * n * e * e / P",
+    "inputs": {
+     "m": {
+      "kind": "body.mass",
+      "unit": "kg",
+      "name": "mass of the moon"
+     },
+     "a": {
+      "kind": "orbit.semi_major_axis",
+      "unit": "m",
+      "name": "size of the moon's orbit"
+     },
+     "n": {
+      "kind": "tides.frequency",
+      "unit": "s-1",
+      "name": "the moon's orbital rate (mean motion)"
+     },
+     "e": {
+      "kind": "orbit.eccentricity",
+      "unit": "1",
+      "name": "how stretched the orbit is"
+     },
+     "P": {
+      "kind": "tides.heating_power",
+      "unit": "W",
+      "name": "the heat its own tides make"
+     }
+    },
+    "outputs": {
+     "tau": {
+      "kind": "tides.rounding_time",
+      "unit": "s",
+      "name": "time for the stretch of the orbit to fall by a factor e (2.718) if nothing holds it"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "the heat made in a synchronous moon comes out of its orbit's energy at fixed angular momentum (section 4.10): the orbit's eccentric energy is m a² n² e² / 2 and falls as e², so its e-folding time is m a² n² e² / P"
+    },
+    "explain": {
+     "curious": "A moon on a stretched orbit is squeezed every lap, and the heat comes out of the orbit itself, so the orbit slowly rounds off. Alone, Io would be on a round orbit in a few hundred thousand years; it stays stretched only because Europa and Ganymede keep tugging it.",
+     "science": "For small e at fixed angular momentum, the orbit's energy above a circle is m a² n² e² / 2; heating P drains it, so e decays exponentially on τₑ = m a² n² e² / P, which is independent of e. The host's own tide adds a small term that raises e; it matters for the Moon and is not in this block."
+    },
+    "examples": [
+     {
+      "m": 8.93e+22,
+      "a": 421700000.0,
+      "n": 4.1122003033484024e-05,
+      "e": 0.0041,
+      "P": 93360711787136.2,
+      "tau": 4835158796691.333
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.tides.rounded_heat",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "birth_power",
+     "letter": "P0"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "rounding_time",
+     "letter": "tau"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "power",
+     "letter": "P"
+    }
+   ],
+   "constants": {},
+   "params": [],
+   "positive": [
+    {
+     "port": "rounding_time",
+     "says": "its orbit's rounding time"
+    }
+   ],
+   "references": [
+    "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press. doi:10.1017/CBO9781139174817"
+   ],
+   "shown": "P(t) = P₀ exp(−2t / τₑ)",
+   "equation": {
+    "name": "A lone moon's own tidal heat as its orbit rounds off",
+    "formula": "P = P0 * exp(-2 * t / tau)",
+    "inputs": {
+     "P0": {
+      "kind": "tides.birth_heating_power",
+      "unit": "W",
+      "name": "the heat its own tides made on the orbit it was born on"
+     },
+     "t": {
+      "kind": "body.age",
+      "unit": "s",
+      "name": "time since the moon formed"
+     },
+     "tau": {
+      "kind": "tides.rounding_time",
+      "unit": "s",
+      "name": "its orbit's rounding time"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "tides.heating_power",
+      "unit": "W",
+      "name": "the heat its own tides make at that age"
+     }
+    },
+    "source": {
+     "text": "Murray, C. D. and Dermott, S. F. 1999, Solar System Dynamics, Cambridge University Press",
+     "doi": "10.1017/CBO9781139174817",
+     "where": "the stretch of a lone synchronous moon's orbit falls as e₀ exp(−t/τₑ) (section 4.10), and its tidal heat goes as e², so the heat falls on half the rounding time"
+    },
+    "explain": {
+     "curious": "Nothing keeps a lone moon's orbit stretched, so its tides round it off and their heat dies away with it. A moon close to its planet is quiet within a few million years; the Moon, far out, still keeps most of its stretch after 4.5 billion years.",
+     "science": "Tidal heat goes as e², and e falls as exp(−t/τₑ) with τₑ fixed for a moon (eccentricity_damping), so the heat falls as exp(−2t/τₑ). The law is linear in P₀, so it holds alike for the heat per area. The host's own tide, which raises e a little, is not in it."
+    },
+    "examples": [
+     {
+      "P0": 1e-06,
+      "t": 1.420092e+17,
+      "tau": 7.8894e+16,
+      "P": 2.7323722447292557e-08
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.tides.ice_shell_response",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rigidity",
+     "letter": "mu"
+    },
+    {
+     "port": "viscosity",
+     "letter": "eta"
+    },
+    {
+     "port": "activation",
+     "letter": "Ea"
+    },
+    {
+     "port": "conductivity",
+     "letter": "k"
+    },
+    {
+     "port": "melting_temperature",
+     "letter": "Tm"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "Ts"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "frequency",
+     "letter": "w"
+    },
+    {
+     "port": "ocean_density",
+     "letter": "rw"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "poisson_ratio",
+     "letter": "nu"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "im_k2",
+     "letter": "ki"
+    },
+    {
+     "port": "re_k2",
+     "letter": "kr"
+    },
+    {
+     "port": "shell_thickness",
+     "letter": "d"
+    },
+    {
+     "port": "soft_thickness",
+     "letter": "l"
+    }
+   ],
+   "constants": {
+    "Rg": "sheet/R_gas"
+   },
+   "params": [],
+   "positive": [
+    {
+     "port": "rigidity",
+     "says": "how stiff the ice is (its elastic shear modulus)"
+    },
+    {
+     "port": "viscosity",
+     "says": "how slowly the ice creeps near its melting point"
+    },
+    {
+     "port": "activation",
+     "says": "how fast the ice stiffens as it cools (activation energy of its creep)"
+    },
+    {
+     "port": "conductivity",
+     "says": "how well the ice conducts heat at its melting point"
+    },
+    {
+     "port": "melting_temperature",
+     "says": "temperature at the shell's base, where it melts"
+    },
+    {
+     "port": "surface_temperature",
+     "says": "temperature at the surface"
+    },
+    {
+     "port": "heat_flow",
+     "says": "heat leaving through the shell"
+    },
+    {
+     "port": "frequency",
+     "says": "how fast the tide flexes it (the orbit's mean motion for a locked moon)"
+    },
+    {
+     "port": "ocean_density",
+     "says": "density of the ocean under the shell"
+    },
+    {
+     "port": "density",
+     "says": "mean density of the world"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity at the surface"
+    },
+    {
+     "port": "radius",
+     "says": "radius of the world"
+    }
+   ],
+   "references": [
+    "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm (the membrane spring constant, the Love numbers of a rigid mantle under an ocean, crust heating from Im Lambda). doi:10.1016/j.icarus.2014.10.027",
+    "Goldsby, D. L. and Kohlstedt, D. L. 2001, JGR 106, 11017: superplastic deformation of ice (activation energy of diffusion creep). doi:10.1029/2000JB900336"
+   ],
+   "shown": "Λ = 8(1+ν)/(5+ν) ∫μ dz / (ρ_w g R²);  h₂ = h₂°/(1 + Λ h₂°),  h₂° = 5/(5 − 3ρ_w/ρ̄);  k₂ = (3/5)(ρ_w/ρ̄) h₂",
+   "equation": {
+    "name": "How an ice shell floating on an ocean gives and lags under a tide",
+    "formula": "d = k * Tm * ln(Tm / Ts) / q\nl = k * Tm * Tm * Rg / (Ea * q)\nx = mu / (w * eta)\nf = exp(-d / l)\ny = x * x\nI = mu * l * (atan2(x, 1) - atan2(x * f, 1))\nJ = mu * (d + l * ln((1 + y * f * f) / (1 + y)) / 2)\nz = rw / rho\nh = 5 / (5 - 3 * z)\nF = 8 * (1 + nu) / (5 + nu) / (rw * g * R * R) * h\nu = 1 + F * J\nv = F * I\ne = 3/5 * z * h / (u * u + v * v)\nki = e * v\nkr = e * u",
+    "inputs": {
+     "mu": {
+      "kind": "interior.rigidity",
+      "unit": "kg m-1 s-2",
+      "name": "how stiff the ice is (its elastic shear modulus)"
+     },
+     "eta": {
+      "kind": "interior.viscosity",
+      "unit": "kg m-1 s-1",
+      "name": "how slowly the ice creeps near its melting point"
+     },
+     "Ea": {
+      "kind": "interior.creep_activation_energy",
+      "unit": "J mol-1",
+      "name": "how fast the ice stiffens as it cools (activation energy of its creep)"
+     },
+     "k": {
+      "kind": "interior.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well the ice conducts heat at its melting point"
+     },
+     "Tm": {
+      "kind": "layer.base_temperature",
+      "unit": "K",
+      "name": "temperature at the shell's base, where it melts"
+     },
+     "Ts": {
+      "kind": "layer.top_temperature",
+      "unit": "K",
+      "name": "temperature at the surface"
+     },
+     "q": {
+      "kind": "layer.conductive_heat_flow",
+      "unit": "W m-2",
+      "name": "heat leaving through the shell"
+     },
+     "w": {
+      "kind": "tides.frequency",
+      "unit": "s-1",
+      "name": "how fast the tide flexes it (the orbit's mean motion for a locked moon)"
+     },
+     "rw": {
+      "kind": "layer.density",
+      "unit": "kg m-3",
+      "name": "density of the ocean under the shell"
+     },
+     "rho": {
+      "kind": "body.bulk_density",
+      "unit": "kg m-3",
+      "name": "mean density of the world"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the surface"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "nu": {
+      "kind": "interior.poisson_ratio",
+      "unit": "1",
+      "name": "how much the ice thins sideways as it is stretched (Poisson's ratio)"
+     },
+     "Rg": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "ki": {
+      "kind": "tides.im_k2",
+      "unit": "1",
+      "name": "share of the tide's work the shell turns to heat (Im k2)"
+     },
+     "kr": {
+      "kind": "tides.re_k2",
+      "unit": "1",
+      "name": "how far the world's shape follows the tide (Re k2)"
+     },
+     "d": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "thickness of the ice shell that conducts the heat"
+     },
+     "l": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "thickness of the warm ice at the shell's base that creeps and makes the heat"
+     }
+    },
+    "source": {
+     "text": "Beuthe, M. 2015, Icarus 248, 109",
+     "doi": "10.1016/j.icarus.2014.10.027",
+     "where": "section 4: the membrane spring constant Λ = 8(1+ν̄)/(5+ν̄) μ̄ d/(ρgR²) with μ̄ the shell's mean shear modulus (eq. 10), the k₂-h₂ relation (1+Λ)h₂ = 1+k₂ and the rigid-mantle Love numbers h₂ = h₂°/(1+Λh₂°), h₂° = 5/(5−3ρ/ρ̄); the heat made in the shell goes with Im Λ (section 7.4)"
+    },
+    "explain": {
+     "curious": "A moon with an ocean under its ice flexes far more than a solid one: the ocean lets the whole surface rise and fall, and the ice shell, floating on it, is stretched every orbit. Cold ice is stiff and stores the stretch like a spring; the warm ice at the shell's base creeps and turns it into heat. That is why Europa can keep its ocean while a solid moon of its size would be cold.",
+     "science": "Thin-shell membrane theory with depth-dependent Maxwell ice (Beuthe 2015). The shell conducts heat q with k = k_m T_m/T, so it is d = k_m T_m ln(T_m/T_s)/q thick. Its viscosity rises as exp(E_a/R_g (1/T − 1/T_m)), linearised about the base (Frank-Kamenetskii), so the creeping ice is a layer l = k_m T_m² R_g/(E_a q) thick and the depth integrals of the Maxwell modulus μ/(1 − iδ), δ = μ/(ωη), are closed forms in arctan and ln. The mantle is taken as rigid under a uniform ocean (a few per cent on h₂ for a stiff rocky mantle, Beuthe's section 4.5); the shell is massless and ν̄ real. A convecting shell's warm interior and the shell's own mass are not in it."
+    },
+    "examples": [
+     {
+      "mu": 3500000000.0,
+      "eta": 100000000000000.0,
+      "Ea": 59400.0,
+      "k": 2.4,
+      "Tm": 270.0,
+      "Ts": 100.0,
+      "q": 0.02,
+      "w": 2.05e-05,
+      "rw": 1000.0,
+      "rho": 3013.0,
+      "g": 1.315,
+      "R": 1560800.0,
+      "nu": 0.33,
+      "ki": 0.0007327007427755852,
+      "kr": 0.22909385245741104,
+      "d": 32181.357445533184,
+      "l": 1224.4935855600002
+     }
+    ]
+   }
+  }
+ ]
+}

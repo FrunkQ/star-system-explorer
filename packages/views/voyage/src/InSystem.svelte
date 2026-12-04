@@ -9,8 +9,12 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, voyageLogEntries, voyageFuelWrites, tanksWords, withPartyChoice, partyShipNow, FUEL_FIELDS, fuelGauges, type FuelShip, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, YEAR_S, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, voyageSpan, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { constant, tonnesWords, cancelWords, cancelWrites, flightNow, nextStopLeg, flightOf, legsOf, pieceAt, spanFromNow, stageWords, writtenOf, type Flight, type FlightWritten, type PartyShip } from "../../../ui-contract/src/index.ts";
+  import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, voyageLogEntries, withPartyChoice, partyShipNow, FUEL_FIELDS, fuelGauges, type FuelShip, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, voyageSpan, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { legOfCourse, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
+  import FlightComputer from "./FlightComputer.svelte";
+  import PlaceChooser from "./PlaceChooser.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
   // The party's ship (landing run-through): picked first when the campaign has one; it flies from where it is.
@@ -108,11 +112,25 @@
     to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
   });
 
+  // The campaign's now in seconds (the flight log's axis), and the second a delayed departure is charted from.
+  const nowS = $derived.by(() => {
+    const t = ctx.workspace.time?.now_s;
+    return typeof t === "bigint" ? Number(t) : 0;
+  });
+  const clocked = $derived(typeof ctx.workspace.time?.now_s === "bigint");
+  let leaveFrom_s = $state<number | null>(null);
+  // The itinerary (TV10): stops after the first goal, each charted from where and when the one before arrives.
+  let stops = $state<string[]>([]);
+  let addingStop = $state(false);
+  let later = $state<SystemVoyagePlan[]>([]);
+  let laterNote = $state<string | null>(null);
+
   let gen = 0;
   $effect(() => {
     const nav = fromScene.nav;
-    const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    const depart = typeof c === "number" && Number.isFinite(c) ? { depart_s: c * Number(YEAR_S) } : {};
+    const lf = leaveFrom_s;
+    const now = nowS;
+    const depart = lf !== null ? { depart_s: lf } : clocked ? { depart_s: now } : {};
     const ask = { nav, from, ship: sending, minimise, visited: [...visited], ...depart, ...(mode === "to" && to ? { to } : {}) };
     if (!nav || !from || (mode === "to" && (!to || to === from))) return void (plan = null);
     const g = ++gen;
@@ -126,6 +144,39 @@
     });
   });
 
+  // Each further stop is charted from the stop before, leaving when that leg arrives, with the fuel it left.
+  let laterGen = 0;
+  $effect(() => {
+    const first = plan;
+    const want = [...stops];
+    const nav = fromScene.nav;
+    const g = ++laterGen;
+    if (!first?.voyage || !want.length || !nav || mode !== "to") return void ((later = []), (laterNote = null));
+    untrack(() => void chainStops(g, first, want, nav));
+  });
+  async function chainStops(g: number, first: SystemVoyagePlan, want: string[], nav: unknown) {
+    const out: SystemVoyagePlan[] = [];
+    let prev = first;
+    let note: string | null = null;
+    for (const stop of want) {
+      const pv = prev.voyage!;
+      const last = pv.legs[pv.legs.length - 1]!;
+      const depart_s = legsOf(pv, prev.depart_s).at(-1)!.to_s;
+      // The tanks as the last leg left them, when the ship is carried as numbers; a stock ship is charted full.
+      const ship = typeof sending === "object" && sending ? { ...(sending as unknown as Record<string, unknown>), propellant_t: last.propellant_left_t } : sending;
+      if (typeof sending !== "object") note = "Later stops are charted on full tanks: this stock ship carries no tank levels.";
+      const r = await ctx.session.planVoyage({ nav, from: pv.to, to: stop, ship, minimise, visited: [...visited, ...out.map((p) => p.voyage?.to ?? "")], depart_s });
+      if (g !== laterGen) return;
+      if (!r.ok || !(r.plan as SystemVoyagePlan).voyage) {
+        note = `No way on to ${nameOf(stop)}: ${r.ok ? ((r.plan as SystemVoyagePlan).refusals[0] ?? "no voyage found") : r.message}`;
+        break;
+      }
+      out.push(r.plan as SystemVoyagePlan);
+      prev = r.plan as SystemVoyagePlan;
+    }
+    later = out;
+    laterNote = note;
+  }
   const v = $derived(plan?.voyage ?? null);
   // The ship's power books (RK9): on the GM's seat only, beside the honesty marks.
   const places = $derived(plan?.places ?? []);
@@ -169,16 +220,33 @@
   const waited = $derived(v ? v.legs.reduce((t, l) => t + (l.wait_days ?? 0), 0) : 0);
 
   function pick(a: string) {
-    if (mode === "to" && a !== from) to = a;
+    if (mode !== "to" || a === from) return;
+    if (addingStop) {
+      const last = stops.length ? stops[stops.length - 1] : to;
+      if (a !== last) stops = [...stops, a];
+      addingStop = false;
+      return;
+    }
+    if (a !== to) place = null;
+    to = a;
+  }
+  /** A press on the map in pick mode: a world of this system is a destination; anything else is not (yet). */
+  function pickOnMap(a: string) {
+    if (fromScene.bodies.some((b) => b.address === a)) pick(a);
+  }
+  function dropStop(i: number) {
+    stops = stops.filter((_, j) => j !== i);
   }
   // The flight, written into the ship's flight log on the record (V8 flight log): the table flew it, so it is planned.
   let logged = $state<string | null>(null);
-  async function writeLog(construct: string, p: SystemVoyagePlan | null, at_s: number) {
-    if (!p) return;
-    const entries = voyageLogEntries(p, fromScene.nav?.bodies ?? []);
+  async function writeLog(construct: string, p: SystemVoyagePlan | null, at_s: number): Promise<FlightWritten[]> {
+    const written: FlightWritten[] = [];
+    if (!p) return written;
     // Each leg is solved once into the pieces that place the ship at any second of it (TV1), and those are written,
     // so the plan's numbers are kept: the chart reads them and nothing is worked out again until the plan changes.
     const where = !scene.fixture && ctx.session.seat.authority === "gm" ? { system: scene.system } : fromScene.nav ? { nav: fromScene.nav } : null;
+    // A solved leg ends in its own kept parking orbit (TV2), so the assumed one is written only when nothing is solved.
+    const entries = voyageLogEntries(p, fromScene.nav?.bodies ?? [], 0, { parked: !(where && ctx.session.solveFlight) });
     const accel = party && typeof party.nav === "object" ? party.nav.accel_g : undefined;
     const solved: typeof entries = [];
     const unsolved: string[] = [];
@@ -201,55 +269,293 @@
     let n = 0;
     for (const e of solved) {
       const r = await ctx.session.logFlight({ construct, at_s, ...e });
-      if (!r.ok) return void (logged = `Not written to the flight log: ${r.message}`);
+      if (!r.ok) {
+        logged = `Not written to the flight log: ${r.message}`;
+        return written;
+      }
+      written.push(writtenOf(r.event_id, e));
       n++;
     }
     if (unsolved.length) {
       logged = `${n} entr${n === 1 ? "y" : "ies"} written to ${party?.name ?? "the ship"}'s flight log; not drawn on the chart: ${unsolved.join("; ")}.`;
-      return;
+      return written;
     }
     logged = `${n} entr${n === 1 ? "y" : "ies"} written to ${party?.name ?? "the ship"}'s flight log.`;
+    return written;
   }
-  // What the voyage left in the tanks goes on the ship's record, dated, with where it went (the ship's log reads it).
-  let drawn = $state<string | null>(null);
-  async function drawDown(construct: string, voyage: NonNullable<typeof v>, toName: string, at_s: number) {
-    if (!tanksShip || !ctx.session.setKept) return;
-    const tanks = fuelGauges(tanksShip, () => undefined).map((g) => g.tank);
-    const writes = voyageFuelWrites(voyage, tanks, toName);
-    for (const w of writes) {
-      const r = await ctx.session.setKept({ address: construct, ...w, at_s });
-      if (!r.ok) return void (drawn = `Tanks not updated: ${r.message}`);
-    }
-    drawn = tanksWords(writes);
-    await readTanks();
+  // Fly (TV10): the plan is committed as planned pieces and the clock carries the ship. Nothing moves at the press:
+  // where the ship is follows the flight on the campaign clock, and fuel comes off at each arrival as the clock passes
+  // it (the shell's flight follower). Without the party's ship, the console steps on as before.
+  let flying = $state(false);
+  async function fly() {
+    if (!v || !party || !ctx.workspace.setParty || flying) return;
+    flying = true;
+    changeNote = null;
+    const plans = [$state.snapshot(plan) as SystemVoyagePlan, ...($state.snapshot(later) as SystemVoyagePlan[])];
+    const legs = plans.flatMap((p) => legsOf(p.voyage, p.depart_s));
+    const gauges = tanksShip ? fuelGauges(tanksShip, () => undefined) : [];
+    const f = flightOf(party.ship, legs, gauges.map((g) => g.tank), gauges.map((g) => ({ kind: FUEL_FIELDS[g.tank], value: g.now_t })), plans.map((p) => p.voyage?.to ?? "").filter(Boolean));
+    if (!f) return void (flying = false);
+    const written: FlightWritten[] = [];
+    for (const p of plans) written.push(...(await writeLog(party.ship, p, nowS)));
+    f.written = written;
+    const lastTo = f.stops[f.stops.length - 1]!;
+    ctx.workspace.setParty({ ...plain<PartyShip>(party), at: flightNow(f, nowS).at, voyage: { from: f.from, to: lastTo, days: (f.arrive_s - f.depart_s) / DAY_S }, flight: f } as typeof party);
+    stops = [];
+    leaveFrom_s = null;
+    flying = false;
   }
   function nextStop() {
     if (!v) return;
-    // The party's ship arrives: it is there now (the players' screens move only when the GM sends the view).
-    if (flyingParty && party && ctx.workspace.setParty) {
-      const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-      ctx.workspace.setParty({ ...$state.snapshot(party), at: v.to, voyage: { from: v.from, to: v.to, days: v.home_days, ...(typeof c === "number" ? { depart_yr: c } : {}) } } as typeof party);
-      arrived = v.to;
-      arrivedName = nameOf(v.to);
-      const at_s = typeof c === "number" ? c * Number(YEAR_S) : 0;
-      void writeLog(party.ship, $state.snapshot(plan) as SystemVoyagePlan, at_s);
-      void drawDown(party.ship, $state.snapshot(v) as NonNullable<typeof v>, nameOf(v.to), at_s);
-    }
+    if (flyingParty && party && ctx.workspace.setParty) return void fly();
     visited = [...visited, ...v.legs.map((l) => l.to).filter((s) => !visited.includes(s))];
     from = v.to;
     // The goal becomes the next world on (the guard above picks it), so the chart stays drawn.
     if (mode === "to") to = from;
   }
+
+  // The flight under way, read on the campaign clock.
+  const flight = $derived((party?.flight ?? null) as Flight | null);
+  const fnow = $derived(flight ? flightNow(flight, nowS) : null);
+  const live = $derived(!!fnow && (fnow.stage === "waiting" || fnow.stage === "flying" || fnow.stage === "stopped"));
+  const flyingPiece = $derived(flight && fnow?.stage === "flying" ? pieceAt(flight, nowS) : null);
+  const cancel = $derived(flight && fnow && live ? cancelWords(flight, fnow, nameOf, flyingPiece?.what.replace(/^course:/, "")) : null);
+  /** Skip to the next arrival: a clock jump (Catch will stop it for anything due once marks are published, TP6). */
+  const stopLeg = $derived(flight && fnow ? nextStopLeg(flight, fnow) : null);
+  function skip() {
+    if (!stopLeg || !ctx.workspace.stepCampaign) return;
+    ctx.workspace.stepCampaign(BigInt(Math.max(0, Math.ceil(stopLeg.to_s - nowS))));
+  }
+  let changeNote = $state<string | null>(null);
+  async function withdrawAll(f: Flight, ids: readonly string[]) {
+    for (const id of ids) {
+      const r = await ctx.session.logFlight({ construct: f.ship, at_s: nowS, withdraw: id });
+      if (!r.ok) return r.message;
+    }
+    return null;
+  }
+  async function cancelFlight() {
+    const f = flight ? plain<Flight>(flight) : null;
+    if (!f || !fnow || !party || !ctx.workspace.setParty || !cancel) return;
+    if (kernelFlight) {
+      const r = await ctx.session.changeFlight!({ construct: f.ship, change: "cancel", when_s: nowS, at_s: nowS, ...(where ?? {}) });
+      if (!r.ok) return void (changeNote = `Not cancelled: ${r.message}`);
+      const res = r.result as { does?: string; risk?: string };
+      const at = fnow.stage === "flying" ? "" : fnow.at;
+      const words = `Flight cancelled: ${res.does ?? (at ? `${party.name} stays at ${nameOf(at)}.` : `${party.name} drifts on.`)}${res.risk && res.risk !== "safe" ? ` (${riskWord(res.risk)})` : ""}`;
+      ctx.workspace.setParty({ ...plain<PartyShip>(party), at, flight: { ...f, ended: { at_s: nowS, how: "cancelled", words, at } } } as typeof party);
+      return void (changeNote = words);
+    }
+    const w = cancelWrites(f, nowS);
+    const failed = await withdrawAll(f, w.withdraw);
+    if (failed) return void (changeNote = `Not cancelled: ${failed}`);
+    for (const piece of w.write) {
+      const r = await ctx.session.logFlight({ construct: f.ship, at_s: nowS, piece });
+      if (!r.ok) return void (changeNote = `Not cancelled: ${r.message}`);
+    }
+    const at = fnow.stage === "flying" ? w.at : fnow.at;
+    const words = at ? `Flight cancelled: ${party.name} stays at ${nameOf(at)}.` : `Flight cancelled: ${party.name} is drifting round the star with no brake.${w.note ? ` ${w.note}` : ""}`;
+    ctx.workspace.setParty({ ...plain<PartyShip>(party), at, flight: { ...f, ended: { at_s: nowS, how: "cancelled", words, at } } } as typeof party);
+    changeNote = words;
+  }
+  /** GM only: the flight undone, as if it had not left; the log keeps a line saying the GM did it. */
+  async function putBack() {
+    const f = flight ? plain<Flight>(flight) : null;
+    if (!f || !party || !ctx.workspace.setParty || !gm) return;
+    if (kernelFlight) {
+      const r = await ctx.session.changeFlight!({ construct: f.ship, change: "put_back", when_s: nowS, at_s: nowS, ...(where ?? {}) });
+      if (!r.ok) return void (changeNote = `Not put back: ${r.message}`);
+    } else {
+      const failed = await withdrawAll(f, f.written.map((w) => w.id));
+      if (failed) return void (changeNote = `Not put back: ${failed}`);
+      await ctx.session.logFlight({ construct: f.ship, at_s: nowS, event: { at_s: nowS, kind: "stop", type: "loiter", place_id: f.from, text: "The GM put this flight back: it was never flown.", mark: "authored" } });
+    }
+    if (ctx.session.setKept) for (const k of f.fuel_before) await ctx.session.setKept({ address: f.ship, kind: k.kind, value: k.value, reason: "flight put back by the GM", at_s: nowS });
+    ctx.workspace.setParty({ ...plain<PartyShip>(party), at: f.from, flight: { ...f, ended: { at_s: nowS, how: "put_back", words: `Put back: ${party.name} is at ${nameOf(f.from)}, as if it had not left.`, at: f.from } } } as typeof party);
+    changeNote = `Put back: ${party.name} is at ${nameOf(f.from)} with the fuel it had.`;
+    await readTanks();
+  }
+  /** Before the leaving burn: the departure moves later and the computer charts the course again from that date. */
+  let delayDays = $state(30);
+  let delaying = $state(false);
+  async function delayLeaving() {
+    const f = flight ? plain<Flight>(flight) : null;
+    if (!f || !party || !ctx.workspace.setParty || fnow?.stage !== "waiting") return;
+    const failed = await withdrawAll(f, f.written.map((w) => w.id));
+    if (failed) return void (changeNote = `Not delayed: ${failed}`);
+    const leave = f.legs[0]!.leave_s;
+    ctx.workspace.setParty({ ...plain<PartyShip>(party), at: f.from, flight: { ...f, ended: { at_s: nowS, how: "delayed", words: `Leaving delayed: ${party.name} waits at ${nameOf(f.from)}.`, at: f.from } } } as typeof party);
+    to = f.stops[0]!;
+    stops = f.stops.slice(1);
+    leaveFrom_s = Math.max(nowS, leave) + Math.round(delayDays * DAY_S);
+    delaying = false;
+    changeNote = `Charted again for leaving after ${spanFromNow(leaveFrom_s - nowS)} from now. Press Fly to commit.`;
+  }
+  /** At a stop or before leaving: the rest of the trip is dropped and the computer charts again from where the ship is. */
+  async function changeCourse() {
+    const f = flight ? plain<Flight>(flight) : null;
+    if (!f || !fnow || !party || !ctx.workspace.setParty || (fnow.stage !== "waiting" && fnow.stage !== "stopped")) return;
+    const w = cancelWrites(f, nowS);
+    const failed = await withdrawAll(f, w.withdraw);
+    if (failed) return void (changeNote = `Not changed: ${failed}`);
+    for (const piece of w.write) await ctx.session.logFlight({ construct: f.ship, at_s: nowS, piece });
+    const at = fnow.at;
+    ctx.workspace.setParty({ ...plain<PartyShip>(party), at, flight: { ...f, ended: { at_s: nowS, how: "cancelled", words: `${party.name} is at ${nameOf(at)}, choosing a new course.`, at } } } as typeof party);
+    from = home = at;
+    visited = [at];
+    leaveFrom_s = null;
+    changeNote = `Choose where ${party.name} goes from ${nameOf(at)}.`;
+  }
+  // The flight computer and the place picker (TV15, TV20): where the kernel reads the system from, the courses to
+  // the destination with its aim and dials, and the places of that world with a verdict on each.
+  const where = $derived(!scene.fixture && gm ? { system: scene.system } : fromScene.nav ? { nav: fromScene.nav } : null);
+  let picture = $state<"map" | "line">("map");
+  let aim = $state<FlightAim>("hold");
+  let place = $state.raw<PlaceRow | null>(null);
+  const placeKey = $derived(place ? `${place.kind}:${place.target.l_point ?? place.target.id ?? place.name}` : null);
+  const seatMayFly = $derived(mayFly(ctx.session.seat, party));
+  const computerOn = $derived(mode === "to" && !!where && !!to && to !== from && !to.startsWith("belt:") && !stops.length);
+  const departAsk = $derived(leaveFrom_s !== null ? { depart_s: leaveFrom_s } : clocked ? { depart_s: nowS } : {});
+  const computerAsk = $derived.by((): RouteAsk | null => (computerOn ? ({ ...where, ship: sending as RouteAsk["ship"], from, to, ...departAsk } as RouteAsk) : null));
+  // Things this seat knows of at the destination (stations and ships the scene shows round it).
+  const known = $derived(
+    scene.subjects
+      .filter((x) => x.parent === to && (x.kind === "station" || x.kind === "construct" || x.kind === "ship"))
+      .map((x) => ({ kind: "construct" as const, id: x.address, name: x.label, ...(x.orbit?.r_m ? { r_m: Math.hypot(...x.orbit.r_m) } : {}) })),
+  );
+  // The place list words each place from the course the computer recommends for the same wishes (the dials below it).
+  let dials = $state.raw<FlightDials>({ fuel_share: 0.5, risk: "some" });
+  const placesAsk = $derived(computerOn && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: to, known, dials, ...departAsk } : null);
+  function pickPlace(p: PlaceRow) {
+    place = p;
+    aim = p.default_aim;
+  }
+  let flyNote = $state<string | null>(null);
+  let committing = $state(false);
+  /** Fly this (TV15): the chosen course committed as one flight in the ship's log (kernel `commit_flight`); the clock carries it. */
+  async function flyCourse(row: CourseRow, cand: Course | undefined, rp: RoutePlan) {
+    if (!party || !ctx.workspace.setParty || committing) return;
+    if (!ctx.session.commitFlight || !where) return void (flyNote = "This table cannot commit a flight from here: the voyage finder below can.");
+    committing = true;
+    flyNote = null;
+    changeNote = null;
+    const gauges = tanksShip ? fuelGauges(tanksShip, () => undefined) : [];
+    const propNow = gauges.find((g) => g.tank === "propellant")?.now_t ?? (typeof sending === "object" && sending ? Number((sending as { propellant_t?: number }).propellant_t ?? 0) : 0);
+    const left = Math.max(0, propNow - (cand?.propellant_t ?? 0));
+    const leg = legOfCourse(row, cand, from, to, nowS, left);
+    const accel = typeof party.nav === "object" ? party.nav.accel_g : undefined;
+    const r = await ctx.session.commitFlight({ construct: party.ship, legs: [leg], at_s: nowS, ...where, ...(typeof accel === "number" ? { accel_g: accel } : {}) });
+    committing = false;
+    if (!r.ok) return void (flyNote = r.code === "not_gm" ? `Asked the GM to fly ${row.plain.toLowerCase()}: flights are committed on the GM's machine.` : `Not flown: ${r.message}`);
+    const c = r.flight as { flight_id: string; entries: string[]; pieces: Json[]; depart_s: number; arrive_s: number; notes?: string[] };
+    const l = (leg as { state: { course: { course: { wait_days: number; words: string; course: string } } } }).state.course.course;
+    const from_s = Math.round(nowS);
+    const legs = [{ from, to, from_s, leave_s: Math.min(c.arrive_s, from_s + Math.round(l.wait_days * DAY_S)), to_s: c.arrive_s, course: l.course, propellant_left_t: left, jump_fuel_left_t: Number.NaN, words: l.words }];
+    const f = flightOf(party.ship, legs, gauges.map((g) => g.tank), gauges.map((g) => ({ kind: FUEL_FIELDS[g.tank], value: g.now_t })), [to]);
+    if (!f) return;
+    f.id = c.flight_id;
+    f.course = row.family;
+    const ids = c.entries;
+    const bodies: ({ event: Json } | { piece: Json })[] = [{ event: { at_s: c.depart_s, kind: "stop", type: "depart" } }, ...c.pieces.map((q) => ({ piece: q })), { event: { at_s: c.arrive_s, kind: "stop", type: "arrive" } }];
+    f.written = ids.map((id, i) => writtenOf(id, bodies[i] ?? { event: {} }));
+    ctx.workspace.setParty({ ...plain<PartyShip>(party), at: flightNow(f, nowS).at, voyage: { from, to, days: (f.arrive_s - f.depart_s) / DAY_S }, flight: f } as typeof party);
+    logged = `${ids.length} entr${ids.length === 1 ? "y" : "ies"} written to ${party.name}'s flight log${c.notes?.length ? `; ${c.notes.join("; ")}` : ""}.`;
+    leaveFrom_s = null;
+  }
+  // The GM's Move ("teleport", Alex on question 24): any construct put anywhere at once, through the same picker.
+  let moving = $state(false);
+  let moveWho = $state("");
+  let moveWorld = $state<string | null>(null);
+  const moveChoices = $derived.by(() => {
+    const out: { construct: string; name: string }[] = party ? [{ construct: party.ship, name: party.name }] : [];
+    for (const sh of ctx.ships?.()?.now.ships ?? []) if (sh.source === "record" && !out.some((o) => o.construct === sh.construct)) out.push({ construct: sh.construct, name: sh.name });
+    for (const sh of ctx.ships?.()?.now.elsewhere ?? []) if (!out.some((o) => o.construct === sh.construct)) out.push({ construct: sh.construct, name: sh.name });
+    return out;
+  });
+  const moveName = $derived(moveChoices.find((c) => c.construct === moveWho)?.name ?? party?.name ?? "the ship");
+  function startMoving() {
+    moving = !moving;
+    if (!moving) return;
+    addingStop = false;
+    moveWho = moveWho || moveChoices[0]?.construct || "";
+    moveWorld = moveWorld ?? (to || from || null);
+  }
+  const moveAsk = $derived(moving && moveWorld && where && ctx.session.placesFor ? { ...where, ship: sending as unknown, from, body: moveWorld, known: [], ...departAsk } : null);
+  const purpose = $derived<"to" | "stop" | "move">(moving ? "move" : addingStop ? "stop" : "to");
+  /** GM only: Move (TV10): put a construct at a place at once, not flown; the log says so. */
+  async function moveShip(p: PlaceRow) {
+    const state = moveState(p, nowS);
+    const who = moving && moveWho ? moveWho : party?.ship;
+    if (!who || !gm || !state || !ctx.session.changeFlight) return;
+    const r = await ctx.session.changeFlight({ construct: who, change: "move", when_s: nowS, to: state, at_s: nowS, ...(where ?? {}) });
+    if (!r.ok) return void (changeNote = `Not moved: ${r.message}`);
+    const name = moveChoices.find((c) => c.construct === who)?.name ?? party?.name ?? "The ship";
+    const words = `Moved by the GM (not flown): ${name} is at ${p.name}, ${nameOf(p.target.body)}.`;
+    if (party && who === party.ship && ctx.workspace.setParty) {
+      const f = flight ? plain<Flight>(flight) : null;
+      ctx.workspace.setParty({ ...plain<PartyShip>(party), at: p.target.body, ...(f && !f.ended ? { flight: { ...f, ended: { at_s: nowS, how: "cancelled", words, at: p.target.body } } } : {}) } as typeof party);
+    }
+    changeNote = words;
+    moving = false;
+  }
+  /** Committed through the kernel: its own log knows the flight, so changes go through `change_flight` and `flight_now`. */
+  const kernelFlight = $derived(!!flight && flight.id.startsWith("flight:") && !!ctx.session.changeFlight && !!where);
+  let kernelNow = $state.raw<FlightNowRead | null>(null);
+  let nowGen = 0;
+  $effect(() => {
+    const t = nowS;
+    const on = kernelFlight && live;
+    const g = ++nowGen;
+    if (!on || !party || !ctx.session.flightNow) return void (kernelNow = null);
+    const ship = party.ship;
+    untrack(() => {
+      void ctx.session.flightNow!({ construct: ship, at_s: t, ...(where ?? {}) }).then((r) => {
+        if (g === nowGen) kernelNow = r.ok ? (r.now as unknown as FlightNowRead) : null;
+      });
+    });
+  });
+  const cancelShown = $derived(kernelNow?.cancel ? { does: kernelNow.cancel.does, risk: kernelNow.cancel.risk } : cancel);
   let arrived = $state<string | null>(null);
   let arrivedName = $state("");
+  // Arrived (the flight's own read on the clock, or a stock ship stepped on): Land is offered there.
+  $effect(() => {
+    if (fnow?.stage !== "arrived" || !fnow.at) return;
+    const a = fnow.at;
+    untrack(() => {
+      if (arrived === a) return;
+      arrived = a;
+      arrivedName = nameOf(a);
+    });
+  });
   const landHref = $derived(arrived && !arrived.startsWith("belt:") ? placeHash({ scale: "world", system: scene.system, world: arrived, screen: "surface" }) : null);
   function restart() {
     from = home;
     visited = [home];
   }
+  const DAY_S = constant("day");
+  /** A plain copy of kept state (the flight and the party are saved as JSON). */
+  function plain<T>(x: unknown): T {
+    return JSON.parse(JSON.stringify(x)) as T;
+  }
+  // The flight's legs drawn over the axis, and where the ship is along the one it is flying.
+  const flightArcs = $derived(
+    flight && live
+      ? flight.legs.flatMap((l, i) => {
+          const a = at(l.from);
+          const b = at(l.to);
+          if (!a || !b) return [];
+          const [x1, x2] = [x(a.a_au), x(b.a_au)];
+          const lift = Math.min(120, 24 + Math.abs(x2 - x1) * 0.35);
+          const cy = AXIS_Y - lift * 2;
+          const t = fnow?.leg === i && fnow.stage === "flying" ? fnow.share : null;
+          const ship = t === null ? null : { x: (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * ((x1 + x2) / 2) + t * t * x2, y: (1 - t) * (1 - t) * AXIS_Y + 2 * (1 - t) * t * cy + t * t * AXIS_Y };
+          return [{ i, d: `M ${x1} ${AXIS_Y} Q ${(x1 + x2) / 2} ${cy} ${x2} ${AXIS_Y}`, flown: fnow ? i < fnow.leg || (i === fnow.leg && fnow.stage === "flying") : false, ship }];
+        })
+      : [],
+  );
 </script>
 
-<div class="insys" data-voyage={v ? `${v.from}>${v.to}` : ""} data-legs={v?.legs.length ?? 0}>
+<div class="insys" data-voyage={v ? `${v.from}>${v.to}` : ""} data-legs={v?.legs.length ?? 0} data-flight-stage={fnow?.stage ?? ""}>
   <div class="bar">
     <label class="lbl">Ship
       <select data-ship bind:value={ship}>
@@ -275,13 +581,47 @@
 
   {#if fromScene.notes.length && !fromScene.nav}<p class="warn">{fromScene.notes[0]}</p>{/if}
 
+  {#if mode === "to" && where}
+    <div class="pic-bar">
+      <span class="seg" role="group" aria-label="Picture">
+        <button type="button" data-picture="map" aria-pressed={picture === "map"} onclick={() => (picture = "map")}>Map</button>
+        <button type="button" data-picture="line" aria-pressed={picture === "line"} onclick={() => (picture = "line")}>Orbits in a line</button>
+      </span>
+      {#if gm && ctx.session.changeFlight && moveChoices.length}
+        <button type="button" class="quiet-btn" data-move-mode aria-pressed={moving} onclick={startMoving} title="GM only: put any construct anywhere at once, not flown">{moving ? "Stop moving" : "Move a construct…"}</button>
+        {#if moving}
+          <label class="lbl">Move
+            <select bind:value={moveWho} data-move-who>{#each moveChoices as c (c.construct)}<option value={c.construct}>{c.name}</option>{/each}</select>
+          </label>
+        {/if}
+      {/if}
+    </div>
+  {/if}
+  {#if !(mode === "to" && where && picture === "map")}
   <svg class="axis" viewBox="0 0 {W} {H}" role="img" aria-label="The system's orbits by size, with the voyage's legs arcing between them">
     <line class="base" x1="16" y1={AXIS_Y} x2={W - 16} y2={AXIS_Y} />
     <text class="scale-note" x={W - 16} y="14" text-anchor="end" data-axis-scale={real ? "real" : "readable"}>{real ? `to scale: ${farAu < 10 ? farAu.toFixed(1) : Math.round(farAu)} AU across` : "by the log of each orbit's size"}</text>
     {#each places.filter((p) => p.belt) as p (p.address)}
       <rect class="belt" x={x(p.a_au) - 10} y={AXIS_Y - 6} width="20" height="12" rx="6" />
     {/each}
-    {#each arcs as a (a.i)}<path class="arc" d={a.d} />{/each}
+    {#if flightArcs.length}
+      {#each flightArcs as a (a.i)}<path class="arc" class:pencil={!a.flown} d={a.d} />{/each}
+      {#each flightArcs as a (a.i)}{#if a.ship}<g class="ship-mark" data-flight-ship transform="translate({a.ship.x} {a.ship.y})"><circle r="5" /><title>{party?.name}</title></g>{/if}{/each}
+    {:else}
+      {#each arcs as a (a.i)}<path class="arc" d={a.d} />{/each}
+      {#each later as p, k (k)}
+        {#each p.voyage?.legs ?? [] as l, j (j)}
+          {@const a = at(l.from)}
+          {@const b = at(l.to)}
+          {#if a && b}
+            {@const x1 = x(a.a_au)}
+            {@const x2 = x(b.a_au)}
+            {@const lift = Math.min(120, 24 + Math.abs(x2 - x1) * 0.35)}
+            <path class="arc later" d="M {x1} {AXIS_Y} Q {(x1 + x2) / 2} {AXIS_Y - lift * 2} {x2} {AXIS_Y}" />
+          {/if}
+        {/each}
+      {/each}
+    {/if}
     {#each places as p, i (p.address)}
       {@const px = x(p.a_au)}
       <g class="place" class:here={p.address === from} class:dest={v && p.address === v.to} class:seen={visited.includes(p.address)}>
@@ -293,39 +633,120 @@
       </g>
     {/each}
   </svg>
+  {/if}
+  {#if mode === "to" && where}
+    <!-- The one place picker (TV20): the destination, the next stop, or where the GM puts a construct. -->
+    <PlaceChooser
+      {ctx}
+      {scene}
+      {purpose}
+      map={picture === "map"}
+      world={purpose === "move" ? moveWorld : to || null}
+      worldName={nameOf((purpose === "move" ? moveWorld : to) ?? "")}
+      placesAsk={purpose === "move" ? moveAsk : !live && computerOn ? placesAsk : null}
+      picked={purpose === "move" ? null : placeKey}
+      {gm}
+      moving={moveName}
+      onworld={(a) => (purpose === "move" ? fromScene.bodies.some((b) => b.address === a) && (moveWorld = a) : pickOnMap(a))}
+      onplace={pickPlace}
+      onmove={moveShip}
+    />
+  {/if}
 
   <div class="ledger" data-voyage-ledger>
+    {#if flight && fnow && live}
+      <!-- The flight under way (TV10): the clock carries the ship; changes by stage, Cancel with what it does now. -->
+      <section class="flight" data-flight={flight.id} aria-label="The flight under way">
+        <h3>{party?.name}: {nameOf(flight.from)} to {flight.stops.map(nameOf).join(", then ")}</h3>
+        <p data-flight-words>{stageWords(flight, fnow, nowS, nameOf)}</p>
+        <ol class="strip" aria-label="The flight along time">
+          {#each flight.legs as l, i (i)}
+            {@const span = Math.max(1, flight.arrive_s - flight.depart_s)}
+            <li style:flex-grow={(l.to_s - l.from_s) / span} class:done={nowS >= l.to_s} title="{nameOf(l.from)} to {nameOf(l.to)}: {l.words}">
+              <span class="s-wait" style:flex-grow={Math.max(0, l.leave_s - l.from_s)}></span><span class="s-go" style:flex-grow={Math.max(1, l.to_s - l.leave_s)}></span>
+              <span class="lab">{nameOf(l.to)}</span>
+            </li>
+          {/each}
+          <span class="now" style:left="{Math.min(100, Math.max(0, ((nowS - flight.depart_s) / Math.max(1, flight.arrive_s - flight.depart_s)) * 100))}%"></span>
+        </ol>
+        <div class="acts">
+          {#if fnow.next && stopLeg}<button type="button" class="go" data-skip onclick={skip}>Skip to arrival at {nameOf(stopLeg.to)}</button>{/if}
+          {#if fnow.stage === "waiting"}<button type="button" class="quiet-btn" data-delay aria-expanded={delaying} onclick={() => (delaying = !delaying)}>Delay leaving</button>{/if}
+          {#if fnow.stage === "waiting" || fnow.stage === "stopped"}<button type="button" class="quiet-btn" data-change onclick={changeCourse}>Change course</button>{/if}
+          {#if gm}<button type="button" class="quiet-btn" data-put-back onclick={putBack} title="GM only: undo the flight, as if it had not left">Cancel and put back</button>{/if}
+        </div>
+        {#if delaying}
+          <p class="delay" data-delay-row>
+            <label>Leave <input type="number" min="1" step="1" bind:value={delayDays} data-delay-days /> days later</label>
+            <button type="button" class="quiet-btn" data-delay-go onclick={delayLeaving}>Chart again</button>
+          </p>
+        {/if}
+        {#if cancelShown}
+          {@const cancel = cancelShown}
+          <p class="cancel" data-cancel-row>
+            <button type="button" class="quiet-btn" data-cancel onclick={cancelFlight}>Cancel flight</button>
+            <span class="risk" data-risk={cancel.risk}>{cancel.risk === "safe" ? "Safe" : cancel.risk === "some" ? "Some risk" : cancel.risk === "high" ? "High risk" : "Deadly"}</span>
+            <span class="muted" data-cancel-does>Cancel now: {cancel.does}</span>
+          </p>
+        {/if}
+        {#if !gm}<p class="muted">Changes to the flight go to the GM, under the table's approval rules.</p>{/if}
+      </section>
+    {/if}
+    {#if changeNote}<p class="muted" data-change-note>{changeNote}</p>{/if}
     {#if failed}<p class="warn" data-failed>{failed}</p>{/if}
     {#if busy && !plan}<p class="muted">Charting…</p>{/if}
-    {#if landHref && arrived === from}<p data-arrived>{party?.name} is at {arrivedName}. <a href={landHref} data-land-here>Land here</a></p>{/if}
-    {#if logged && arrived === from}<p class="muted" data-logged>{logged}</p>{/if}
-    {#if drawn && arrived === from}<p class="muted" data-drawn>{drawn}</p>{/if}
-    {#if plan && !v}
-      <h3>No voyage</h3>
-      {#each plan.refusals as r, i (i)}<p class="warn" data-refusal>{r}</p>{/each}
+    {#if landHref && arrived === from && !live}<p data-arrived>{party?.name} is at {arrivedName}. <a href={landHref} data-land-here>Land here</a></p>{/if}
+    {#if logged && (arrived === from || live)}<p class="muted" data-logged>{logged}</p>{/if}
+    {#if flight?.drawn && arrived === from && !live}<p class="muted" data-drawn>{flight.drawn}</p>{/if}
+    {#if !live && computerOn}
+      <!-- The place picker and the flight computer (TV20, TV15): a place at the world, then a course to it. -->
+      {#if flyNote}<p class="warn" data-fly-note>{flyNote}</p>{/if}
+      <FlightComputer {ctx} ask={computerAsk} toName={place && place.kind !== "low_orbit" ? `${place.name}, ${nameOf(to)}` : nameOf(to)} bind:aim mayPick={seatMayFly && !!party && flyingParty} flyingFamily={live ? (flight?.course ?? null) : null} busy={committing} {gm} controls={!!party?.flight_controls} oncontrols={party && ctx.workspace.setParty ? (on) => ctx.workspace.setParty!({ ...plain<PartyShip>(party), flight_controls: on } as typeof party) : undefined} onfly={flyCourse} ondials={(d) => JSON.stringify(d) !== JSON.stringify(dials) && (dials = d)} />
+      <h4 class="finder-head">Or plan an itinerary with stops and refuelling</h4>
     {/if}
-    {#if v}
-      <h3>{nameOf(v.from)} to {nameOf(v.to)}</h3>
-      <dl>
-        <dt>Arrives after</dt><dd data-home-time>{voyageSpan(v.home_days)}</dd>
-        {#if waited >= 1}<dt>Waiting for windows</dt><dd data-waited>{voyageSpan(waited)}</dd>{/if}
-        <dt>Propellant</dt><dd>{v.propellant_t.toFixed(1)} t</dd>
-        <dt>Legs</dt><dd>{v.legs.length}, refuelling {v.refuels} time{v.refuels === 1 ? "" : "s"}</dd>
-      </dl>
-      {#if gm && plan?.power}
-        {@const nw = nowhereWords(plan.power)}
-        <p class="power" data-power>Power: {powerWords(plan.power)}.</p>
-        {#if nw}<p class="power nowhere" data-nowhere title={plan.power.balance.says ?? ""}>{nw}</p>{/if}
+    {#if !live}
+      {#if plan && !v}
+        <h3>No voyage</h3>
+        {#each plan.refusals as r, i (i)}<p class="warn" data-refusal>{r}</p>{/each}
       {/if}
-      <h4>Legs</h4>
-      <ol class="legs">
-        {#each v.legs as l, i (i)}
-          <li data-leg={l.course ?? l.means}>{l.words}. <span class="muted">Left on arrival: {l.propellant_left_t.toFixed(1)} t.</span></li>
-        {/each}
-      </ol>
-      <button type="button" class="go" data-next onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
-      {#if visited.length > 1}<button type="button" class="quiet-btn" data-restart onclick={restart}>Back to the start</button>{/if}
-      <AtWorld {ctx} ask={atAsk} arriving={arriving} name={v ? nameOf(v.to) : undefined} />
+      {#if v}
+        <h3>{nameOf(v.from)} to {nameOf(v.to)}{#each later as p, k (k)}{#if p.voyage}, then {nameOf(p.voyage.to)}{/if}{/each}</h3>
+        {#if leaveFrom_s !== null && leaveFrom_s > nowS}<p class="muted" data-leaves-later>Leaving after {spanFromNow(leaveFrom_s - nowS)} from now.</p>{/if}
+        <dl>
+          <dt>Arrives after</dt><dd data-home-time>{voyageSpan(v.home_days)}</dd>
+          {#if waited >= 1}<dt>Waiting for windows</dt><dd data-waited>{voyageSpan(waited)}</dd>{/if}
+          <dt>Propellant</dt><dd>{v.propellant_t.toFixed(1)} t</dd>
+          <dt>Legs</dt><dd>{v.legs.length}, refuelling {v.refuels} time{v.refuels === 1 ? "" : "s"}</dd>
+        </dl>
+        {#if gm && plan?.power}
+          {@const nw = nowhereWords(plan.power)}
+          <p class="power" data-power>Power: {powerWords(plan.power)}.</p>
+          {#if nw}<p class="power nowhere" data-nowhere title={plan.power.balance.says ?? ""}>{nw}</p>{/if}
+        {/if}
+        <h4>Legs</h4>
+        <ol class="legs">
+          {#each v.legs as l, i (i)}
+            <li data-leg={l.course ?? l.means}>{l.words}. <span class="muted">Left on arrival: {l.propellant_left_t.toFixed(1)} t.</span></li>
+          {/each}
+          {#each later as p, k (k)}
+            {#each p.voyage?.legs ?? [] as l, i (i)}
+              <li data-leg={l.course ?? l.means} data-later-leg={k}>{l.words}. <span class="muted">Left on arrival: {tonnesWords(l.propellant_left_t)}.</span></li>
+            {/each}
+          {/each}
+        </ol>
+        {#if mode === "to"}
+          <!-- The itinerary (TV10): A to B to C, each stop charted from the one before. -->
+          <div class="stops" data-stops={stops.length}>
+            {#each stops as st, i (i)}<span class="stop" data-stop={st}>then {nameOf(st)} <button type="button" class="x" aria-label="Drop {nameOf(st)}" onclick={() => dropStop(i)}>×</button></span>{/each}
+            <button type="button" class="quiet-btn" data-add-stop aria-pressed={addingStop} onclick={() => ((addingStop = !addingStop), (moving = false))}>{addingStop ? "Pick the next stop on the map" : "Then on to…"}</button>
+          </div>
+          {#if laterNote}<p class="warn" data-later-note>{laterNote}</p>{/if}
+        {/if}
+        <button type="button" class="go" data-next disabled={flying} onclick={nextStop}>{flyingParty ? `Fly ${party?.name} there` : mode === "explore" ? "Next stop: go there" : "Arrive there"}</button>
+        {#if visited.length > 1}<button type="button" class="quiet-btn" data-restart onclick={restart}>Back to the start</button>{/if}
+        {#if flyingParty}<p class="muted">Fly commits the plan: {party?.name} leaves at its window and the campaign's clock carries it there, watched or not.</p>{/if}
+        <AtWorld {ctx} ask={atAsk} arriving={arriving} name={v ? nameOf(v.to) : undefined} />
+      {/if}
     {/if}
   </div>
 </div>
@@ -397,6 +818,18 @@
     margin-top: 10px;
     border-color: var(--sse-rule);
   }
+  .pic-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    align-items: center;
+  }
+  .pic-bar .quiet-btn {
+    margin: 0;
+  }
+  .finder-head {
+    margin-top: 18px;
+  }
   .head {
     display: flex;
     flex-wrap: wrap;
@@ -458,6 +891,124 @@
     fill: none;
     stroke: var(--sse-accent);
     stroke-width: 2;
+  }
+  .arc.pencil,
+  .arc.later {
+    stroke-dasharray: 6 4;
+  }
+  .ship-mark circle {
+    fill: var(--sse-ink);
+    stroke: var(--sse-ground);
+    stroke-width: 2;
+  }
+  .flight {
+    border: 1px solid var(--sse-rule);
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    animation: ins-in 0.24s ease-out;
+  }
+  .flight p {
+    margin: 4px 0;
+  }
+  .strip {
+    position: relative;
+    display: flex;
+    list-style: none;
+    margin: 10px 0 18px;
+    padding: 0;
+    height: 10px;
+  }
+  .strip li {
+    display: flex;
+    position: relative;
+    min-width: 8px;
+  }
+  .strip .s-wait {
+    background: repeating-linear-gradient(90deg, var(--sse-rule) 0 3px, transparent 3px 6px);
+    height: 2px;
+    align-self: center;
+  }
+  .strip .s-go {
+    height: 2px;
+    align-self: center;
+    background: var(--sse-ink-muted);
+  }
+  .strip li.done .s-go {
+    background: var(--sse-accent);
+  }
+  .strip .lab {
+    position: absolute;
+    right: 0;
+    top: 10px;
+    font-size: 10px;
+    color: var(--sse-ink-muted);
+    white-space: nowrap;
+  }
+  .strip .now {
+    position: absolute;
+    top: -3px;
+    width: 2px;
+    height: 16px;
+    background: var(--sse-accent);
+  }
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .acts .go,
+  .acts .quiet-btn {
+    margin: 0;
+  }
+  .cancel,
+  .delay {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .cancel .quiet-btn,
+  .delay .quiet-btn {
+    margin: 0;
+  }
+  .delay input {
+    font: inherit;
+    width: 5em;
+    min-height: 30px;
+  }
+  .risk {
+    font-family: var(--sse-font-mono, monospace);
+    font-size: 11px;
+    padding: 1px 8px;
+    border: 1px solid currentColor;
+    border-radius: 10px;
+  }
+  .risk[data-risk="high"],
+  .risk[data-risk="deadly"] {
+    color: var(--sse-alert, var(--sse-accent));
+  }
+  .stops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+    margin-top: 8px;
+  }
+  .stops .quiet-btn {
+    margin: 0;
+  }
+  .stop {
+    font-family: var(--sse-font-mono, monospace);
+  }
+  .x {
+    font: inherit;
+    border: 0;
+    background: none;
+    color: var(--sse-ink-muted);
+    cursor: pointer;
+    min-width: 24px;
+    min-height: 24px;
   }
   .place .dot {
     fill: var(--sse-ink-muted);

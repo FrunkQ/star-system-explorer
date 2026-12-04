@@ -7,6 +7,7 @@ license.workspace = true
 authors.workspace = true
 
 [dependencies]
+sse-builtin.workspace = true
 sse-core.workspace = true
 sse-chronicle.workspace = true
 sse-flow.workspace = true
@@ -31,6 +32,7 @@ sse-nav.workspace = true
 sse-world.workspace = true
 sse-weather.workspace = true
 sse-climate.workspace = true
+sse-light-door.workspace = true
 sse-light = { path = "../sse-light" }
 sse-sky = { path = "../sse-sky" }
 sse-nebula = { path = "../sse-nebula" }

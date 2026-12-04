@@ -134,3 +134,27 @@ test("PQ6b: a powder row's stain is laid on brightness and all, so fully rusted 
   assert.equal(t.reflectance, undefined);
   assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, why: "" }], [h]), /measured powder's reflectance/);
 });
+
+test("PQ19: the air's rust lies on the dust mantle; rock the wind sweeps bare keeps its own colour", () => {
+  const mms2 = sheet.provides.reference.mixtures.find((m: { id: string }) => m.id === "mms-2");
+  const h = stainHue({ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }, mms2)!;
+  assert.equal(h.bare, 0, "the bare-rock share is carried");
+  const grey = () => new Uint8ClampedArray([90, 90, 90]);
+  const swept = grey();
+  stainTexel(swept, 0, [h], 0);
+  assert.deepEqual([...swept], [90, 90, 90], "no mantle: no air's rust");
+  const dusty = grey();
+  stainTexel(dusty, 0, [h], 1);
+  assert.ok(dusty[0]! - dusty[2]! > 40, `fully mantled: rusty, ${[...dusty]}`);
+  // A tile's `dust` channel reaches the stain; a tile without one is wholly mantled (the old picture).
+  const tile: SurfaceTile = { address: "mars", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1000, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [0, 0, 0, 0], cover: [0, 0, 0, 0], albedo: [140, 140, 140, 140], slope_ddeg: [0, 0, 0, 0], surface_age_myr: [0, 0, 0, 0], pending: [], hash: "t", dust: [0, 255, 0, 255] };
+  const [st] = stainTiles([tile], [h]);
+  const a = sampleColour(st!, 0, 1);
+  const b = sampleColour(st!, 1, 1);
+  assert.ok(b[0] - b[2] > a[0] - a[2] + 30, `mantled ${b} redder than swept ${a}`);
+  const { dust: _, ...plain } = tile;
+  const [whole] = stainTiles([plain], [h]);
+  assert.deepEqual(sampleColour(whole!, 0, 1), b, "no dust channel reads as fully mantled");
+  // The note says where the rust lies.
+  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% on its dust, 0% on rock the wind sweeps bare/);
+});

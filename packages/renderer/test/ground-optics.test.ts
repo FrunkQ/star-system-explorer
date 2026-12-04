@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { forgetGroundOptics, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
+import { cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundRowsOf, groundUnderSnow, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
 import { sampleColour, SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -119,4 +119,35 @@ test("PQ6b: the airless naming here is the pack's; a world's record names its ow
   );
   assert.deepEqual(groundReflectance(o, "basalt", 1), [0.107, 0.092, 0.077]);
   forgetGroundOptics();
+});
+
+test("PQ15d: under snow the kernel's albedo mixes ground and snow by area; the ground is drawn at its own", async () => {
+  // The kernel's place albedo is (1 - f) ground + f snow, the snow never darker than its ground; its clean snow is read off the fully hidden samples.
+  const mixed = (ground: number, f: number, snow: number) => (1 - f) * ground + f * Math.max(ground, snow);
+  for (const [g, f] of [[0.3, 0.1], [0.3, 0.5], [0.3, 0.9], [0.057, 0.42]] as const) {
+    const back = groundUnderSnow(mixed(g, f, 0.6), f, 0.6);
+    assert.ok(Math.abs(back - g) < 1e-9, `ground ${g} under ${f} of snow read back as ${back}`);
+  }
+  assert.equal(groundUnderSnow(0.7, 0.5, 0.6), 0.7, "ground brighter than the snow: the place is the ground's");
+  assert.equal(groundUnderSnow(0.45, 0.5, undefined), 0.45, "no clean snow to read: the place's own");
+  assert.equal(groundUnderSnow(0.3, 0, 0.6), 0.3, "no snow: as before");
+  const basalt = SURFACE_MATERIALS.indexOf("basalt");
+  const snowTile = (albedo: number[], snow: number[], cover: number[]): SurfaceTile => ({ address: "x", key: { face: 0, level: 0, x: 0, y: 0 }, samples: 2, spacing_m: 1, epoch_myr: 0, elevation_dm: [0, 0, 0, 0], material: [basalt, basalt, basalt, basalt], cover, albedo, slope_ddeg: [], surface_age_myr: [], pending: [], hash: "h", snow });
+  // Whole tiles of one kind each (softening over neighbours leaves them as they are): the snow hiding all (its 600),
+  // bare ground, and the ground part hidden either side of half (the cover turns to ice at half).
+  const f1 = 100 / 255;
+  const f2 = 160 / 255;
+  const all = (v: number) => [v, v, v, v];
+  const clean = snowTile(all(600), all(255), all(4));
+  const bare = snowTile(all(300), all(0), all(0));
+  const thin = snowTile(all(Math.round(1000 * mixed(0.3, f1, 0.6))), all(100), all(0));
+  const thick = snowTile(all(Math.round(1000 * mixed(0.3, f2, 0.6))), all(160), all(4));
+  assert.equal(cleanSnowAlbedo([clean, bare, thin, thick]), 0.6);
+  forgetGroundOptics();
+  const o = await readGroundOptics(sheet);
+  const [, b, t1, t2] = withGround([clean, bare, thin, thick], o);
+  // The ground under the snow is laid at the bare ground's brightness, either side of half alike (it was laid at the
+  // mixed albedo, brighter, and dropped under the ice side).
+  const green = (t: SurfaceTile | undefined) => t!.ground_rgb![1]!;
+  assert.ok(Math.abs(green(t1) - green(b)) <= 1 && Math.abs(green(t2) - green(b)) <= 1, `ground under snow ${green(t1)}, ${green(t2)} against bare ${green(b)}`);
 });

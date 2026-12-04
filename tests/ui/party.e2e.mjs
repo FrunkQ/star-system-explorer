@@ -6,7 +6,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { desk as toDesk, go, pinClock } from "./nav.mjs";
+import { desk as toDesk, go, pinClock, orbitsInALine } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -53,6 +53,7 @@ try {
 
   // Gap 9: the picked world is the start.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   const ins = gm.locator(".insys");
   await ins.waitFor({ timeout: 30000 });
   await gm.waitForFunction(() => Number(document.querySelector(".insys")?.getAttribute("data-legs") ?? 0) >= 1, null, { timeout: 60000 });
@@ -93,6 +94,7 @@ try {
 
   // Voyages flies it from Earth to Mars, and offers Land there.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   await gm.waitForFunction(() => (document.querySelector(".insys [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
   await gm.waitForFunction(() => [...document.querySelectorAll(".insys [data-place]")].some((e) => e.getAttribute("aria-label") === "Mars"), null, { timeout: 60000 });
   const mars = await gm.evaluate(() => [...document.querySelectorAll(".insys [data-place]")].find((e) => e.getAttribute("aria-label") === "Mars")?.getAttribute("data-place"));
@@ -110,7 +112,20 @@ try {
   console.log(`dangers with the game's task: ${dangers}`);
   if (dangers) await ins.locator("[data-game-difficulty]").first().scrollIntoViewIfNeeded();
   await shot(gm, "x3h-at-world-traveller");
+  // Fly commits the plan (TV10): nothing moves at the press; the clock carries Beowulf, and Cancel says what it does now.
   await ins.locator("[data-next]").click();
+  const flightPanel = ins.locator("[data-flight]");
+  await flightPanel.waitFor({ timeout: 30000 });
+  assert.match(await ins.locator("[data-flight-words]").innerText(), /^(Waiting at Earth for the window: leaves for Mars|On its way to Mars)/);
+  assert.match(await ins.locator("[data-cancel-does]").innerText(), /^Cancel now: /);
+  await ins.locator("[data-logged]").waitFor({ timeout: 15000 });
+  await shot(gm, "tv10-flight-committed");
+  await pl.waitForFunction(() => /Aboard Beowulf, (at Earth|on its way to Mars)/.test(document.querySelector("header [data-party-ship]")?.textContent ?? ""), null, { timeout: 15000 });
+  // Skip to arrival is a jump of the campaign's clock: the ship arrives, and fuel comes off at the arrival burn.
+  while (await ins.locator("[data-skip]").count()) {
+    await ins.locator("[data-skip]").click();
+    await gm.waitForTimeout(400);
+  }
   await ins.locator("[data-land-here]").waitFor({ timeout: 15000 });
   assert.match(await ins.locator("[data-arrived]").innerText(), /Beowulf is at Mars/);
   // The flight goes into Beowulf's flight log on the record (V8 flight log).
@@ -152,6 +167,7 @@ try {
 
   // Between the stars: the party's ship is picked, flies on by jump, logs it and burns jump fuel; the players see where it went.
   await go(gm, "voyages");
+  await orbitsInALine(gm);
   await gm.locator("[data-scale-pick=stars]").click();
   const voy = gm.locator(".voy");
   await gm.waitForFunction(() => (document.querySelector(".voy [data-ship]")?.value ?? "") === "party", null, { timeout: 15000 });
@@ -178,7 +194,8 @@ try {
   if ((await beowulf.getAttribute("aria-pressed")) !== "true") await beowulf.click();
   await desk.locator("[data-log-toggle]").click();
   const flew = desk.locator("[data-log] [data-log-what=flight]", { hasText: "Flew Earth to Mars" });
-  await flew.waitFor({ timeout: 15000 });
+  // The kernel first catches up with the months the clock was skipped through (the campaign's now moves the universe).
+  await flew.waitFor({ timeout: 60000 });
   assert.match(await flew.innerText(), /planned/);
   assert.ok((await desk.locator("[data-log] li").allInnerTexts()).some((l) => /voyage to Mars/.test(l)), "the tanks' draw-down is in the log");
   // The jump between the stars is a line of its own, named by the stars, not "elsewhere".

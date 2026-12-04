@@ -36,8 +36,13 @@ mod descent;
 mod dressing;
 #[cfg(test)]
 mod dressing_tests;
+mod dust;
+#[cfg(test)]
+mod dust_tests;
 #[cfg(test)]
 mod eclipse_tests;
+#[cfg(test)]
+mod faces_tests;
 mod fields;
 mod flights;
 #[cfg(test)]
@@ -52,6 +57,7 @@ mod frames;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
+mod giant_colour;
 mod glow;
 #[cfg(test)]
 mod gz15_tests;
@@ -74,6 +80,8 @@ mod lab_giant_tests;
 mod life;
 #[cfg(test)]
 mod life_tests;
+#[cfg(test)]
+mod light_curve_tests;
 #[cfg(test)]
 mod matter_tests;
 pub mod motion;
@@ -139,6 +147,9 @@ mod territory;
 mod territory_tests;
 #[cfg(test)]
 mod tf3_tests;
+mod tides;
+#[cfg(test)]
+mod tides_tests;
 mod tree;
 mod trust;
 #[cfg(test)]
@@ -150,6 +161,9 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+mod zones;
+#[cfg(test)]
+mod zones_tests;
 
 use protocol::*;
 use sse_chronicle::{
@@ -186,6 +200,9 @@ struct Universe {
     /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
     /// reuse before computing. A cache only; dropped with the universe.
     orbits: adopt::OrbitCache,
+    /// Surface envelopes by the world they were built for (PQ0), so a run of
+    /// tile reads does not rebuild every world's envelope each time.
+    envelopes: adopt::EnvelopeCache,
     /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
     /// pack's recorded flights), and every log solved once per system. A
     /// cache only; dropped with the universe; never hashed.
@@ -726,6 +743,13 @@ struct Observe {
     chemistry: Option<sse_life::chemistry::ThermoTable>,
 }
 
+/// How many Orbit-level climates the kernel keeps (KR1, speed plan). The key
+/// holds the world's whole conditions and date, so keeping more changes no
+/// answer; 8 was fewer than the Solar System's 42 worlds, so a system view
+/// worked most climates out again on every weather read. A climate is
+/// banded by latitude, not a grid of cells, so 64 of them stay small.
+const CLIMATES_KEPT: usize = 64;
+
 pub struct Kernel {
     atoms: sse_flow::AtomRegistry,
     stack: Option<(ResolvedStack, std::sync::Arc<BTreeMap<String, Flow>>)>,
@@ -740,6 +764,9 @@ pub struct Kernel {
     next_job: u32,
     /// `provides.other.time` from the stack, if any pack provides it.
     time: Option<sse_time::epoch::TimeSettings>,
+    /// `provides.other.water_zone` from the stack, if any pack provides it
+    /// (`star_zones`; the base climate pack's otherwise).
+    water_zone: Option<serde_json::Value>,
     /// Recent `survey_surface` results.
     surveys: survey::Cache,
     /// W7c part 2a: land and coasts by latitude read for the weather op,
@@ -1277,6 +1304,55 @@ fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry
 }
 
 impl Kernel {
+    /// Run `f` on the NAV system a request names: a NAV `fixture`, an inline
+    /// `nav` system, or a universe `system` (formed on first use, its air read).
+    fn with_nav_source<T>(
+        &mut self,
+        fixture: Option<String>,
+        nav: Option<serde_json::Value>,
+        system: Option<String>,
+        at_s: Option<i64>,
+        f: impl FnOnce(nav::Source) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        match (fixture.as_deref(), nav.as_ref(), system) {
+            (Some(x), None, None) => f(nav::Source::Fixture(x)),
+            (None, Some(n), None) => f(nav::Source::Inline(n)),
+            (None, None, Some(system)) => {
+                let a: Address = system
+                    .parse()
+                    .map_err(|e| err("bad_address", format!("{e}")))?;
+                let u = self
+                    .universe
+                    .as_mut()
+                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
+                if !u.root.contains(&a) {
+                    return Err(err(
+                        "bad_address",
+                        format!("{a} is not in universe {}", u.root),
+                    ));
+                }
+                if !u.runs.contains_key(&system) {
+                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
+                        let (_, run, _) = systems::form(req.into())?;
+                        u.runs.insert(system.clone(), run);
+                    }
+                }
+                f(nav::Source::System {
+                    ch: &u.chronicle,
+                    system: &a,
+                    at_s,
+                    run: u.runs.get(&system),
+                    ports: &[],
+                    air: true,
+                })
+            }
+            _ => Err(err(
+                "bad_request",
+                "give one of a fixture, a nav system or a universe system",
+            )),
+        }
+    }
+
     pub fn new() -> Self {
         Kernel {
             atoms: kernel_atoms(),
@@ -1287,13 +1363,14 @@ impl Kernel {
             universe: None,
             surveys: vec![],
             land: vec![],
-            climates: sse_climate::Cache::new(8),
+            climates: sse_climate::Cache::new(CLIMATES_KEPT),
             reports: vec![],
             reference: None,
             baked: bake::Cache::default(),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
+            water_zone: None,
         }
     }
 
@@ -1378,6 +1455,9 @@ impl Kernel {
         let mut x = x;
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
+        }
+        if x.colourants.is_none() {
+            x.colourants = adopt::colourant_factors(w.facts.get(&b.address));
         }
         let (c, _) = sse_surface::climate::conditions(&s, &b, &env, &x);
         Ok((
@@ -3934,6 +4014,18 @@ impl Kernel {
         tiles: Option<Vec<protocol::TileRequest>>,
         branch: Option<String>,
     ) -> Result<Response, Response> {
+        self.resolved_system_tiles(system, at_s, tiles, branch, adopt::TileAsk::default())
+    }
+
+    /// `resolved_system_op`, or with `tiles_only` the tiles alone (PQ0).
+    fn resolved_system_tiles(
+        &mut self,
+        system: String,
+        at_s: Option<i64>,
+        tiles: Option<Vec<protocol::TileRequest>>,
+        branch: Option<String>,
+        ask: adopt::TileAsk,
+    ) -> Result<Response, Response> {
         let a: Address = system
             .parse()
             .map_err(|e| err("bad_address", format!("{e}")))?;
@@ -3970,8 +4062,10 @@ impl Kernel {
             &a,
             at_s,
             tiles.as_deref().unwrap_or(&[]),
+            ask,
             u.runs.get(&system),
             &mut u.orbits,
+            &mut u.envelopes,
         )?;
         Ok(Response::SystemResolved {
             system,
@@ -3985,6 +4079,7 @@ impl Kernel {
             tiles: r.tiles,
             refused: r.refused,
             clouds: r.clouds,
+            dust: r.dust,
             frame: frame::drawn(&u.seed, &a)?.json(),
         })
     }
@@ -4190,6 +4285,7 @@ impl Kernel {
                         self.observe = observe;
                         self.codes = codes;
                         self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                        self.water_zone = zones::from_packs(&ms);
                         r
                     }
                 }
@@ -4216,6 +4312,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
                     orbits: vec![],
+                    envelopes: vec![],
                     flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
@@ -4728,6 +4825,8 @@ impl Kernel {
                 pins,
                 sources,
                 block,
+                colour,
+                light_t_k,
             } => {
                 let mut epoch_myr = 0.0;
                 let mut raisers = None;
@@ -4765,6 +4864,8 @@ impl Kernel {
                         epoch_myr,
                         raisers,
                         sheet: self.observe.reference.clone(),
+                        colour: colour.unwrap_or(false),
+                        light_t_k,
                     },
                     &mut self.climates,
                 )?
@@ -4893,6 +4994,18 @@ impl Kernel {
                     star: serde_json::to_value(d).expect("plain data"),
                 }
             }
+            Request::StarZones {
+                luminosity_w,
+                teff_k,
+                offered,
+            } => {
+                let settings = zones::settings(self.water_zone.as_ref().or(offered.as_ref()))
+                    .map_err(|e| err("bad_pack", e))?;
+                Response::ZonesRead {
+                    zones: zones::star_zones(luminosity_w, teff_k, settings.as_ref())
+                        .map_err(|e| err("bad_star", e))?,
+                }
+            }
             Request::EffectAtRange { asks } => {
                 systems::effect_at_range(asks, &self.observe.reference)?
             }
@@ -4929,6 +5042,21 @@ impl Kernel {
                 window,
                 prominences,
             } => systems::read_activity(stars, seed.as_deref(), at_s, window, prominences)?,
+            Request::ReadLightCurve {
+                stars,
+                seed,
+                at_s,
+                from_s,
+                to_s,
+                samples,
+            } => systems::read_light_curve(
+                stars,
+                seed.as_deref(),
+                at_s.map(|t| t.0),
+                from_s.map(|t| t.0),
+                to_s.map(|t| t.0),
+                samples.unwrap_or(0),
+            )?,
             Request::ReadField {
                 bodies,
                 fixture,
@@ -5267,7 +5395,18 @@ impl Kernel {
                 at_s,
                 tiles,
                 branch,
-            } => self.resolved_system_op(system, at_s, tiles, branch)?,
+                tiles_only,
+                packed,
+            } => self.resolved_system_tiles(
+                system,
+                at_s,
+                tiles,
+                branch,
+                adopt::TileAsk {
+                    only: tiles_only.unwrap_or(false),
+                    packed: packed.unwrap_or(false),
+                },
+            )?,
             Request::PlanRoute {
                 fixture,
                 nav,
@@ -5281,8 +5420,11 @@ impl Kernel {
                 window_days,
                 prefer,
                 rescue,
+                aim,
+                dials,
             } => {
                 let ports = ports.unwrap_or_default();
+                let computer = aim.is_some() || dials.is_some();
                 let ask = |source| nav::Ask {
                     source,
                     ship: &ship,
@@ -5292,6 +5434,8 @@ impl Kernel {
                     window_days,
                     prefer: prefer.as_deref(),
                     rescue: rescue.as_ref(),
+                    aim: aim.as_deref(),
+                    dials: dials.as_ref(),
                     sheet: &self.observe.reference,
                     engines: &self.observe.engines,
                 };
@@ -5324,7 +5468,7 @@ impl Kernel {
                             at_s,
                             run: u.runs.get(&system),
                             ports: &ports,
-                            air: false,
+                            air: computer,
                         }))?
                     }
                     _ => {
@@ -5891,6 +6035,7 @@ impl Kernel {
                     runs: BTreeMap::new(),
                     record,
                     orbits: vec![],
+                    envelopes: vec![],
                     flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {
@@ -7631,6 +7776,15 @@ impl Kernel {
                     state_hash: latest_hash(&u.chronicle),
                 }
             }
+            Request::StagingDv {
+                stages,
+                payload,
+                payload_kg,
+                at_s,
+            } => {
+                let u = self.universe()?;
+                budgets::staging_dv(u, &stages, payload.as_deref(), payload_kg, at_s)?
+            }
             Request::TransferPropellant {
                 from,
                 to,
@@ -8039,8 +8193,154 @@ impl Kernel {
             } => {
                 let (s, _) =
                     self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
-                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
-                Response::FlightSolved { pieces, notes }
+                let (pieces, marks, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved {
+                    pieces,
+                    marks,
+                    notes,
+                }
+            }
+            Request::CanFly {
+                ship,
+                from,
+                stops,
+                cargo_t,
+                depart_s,
+                fixture,
+                nav,
+                system,
+                at_s,
+            } => {
+                let sheet = self.observe.reference.clone();
+                let engines = self.observe.engines.clone();
+                let verdict = self.with_nav_source(fixture, nav, system, at_s, |source| {
+                    nav::can_fly(
+                        source,
+                        nav::FlyAsk {
+                            ship: &ship,
+                            from: &from,
+                            stops: &stops,
+                            cargo_t,
+                            depart_s,
+                            sheet: &sheet,
+                            engines: &engines,
+                        },
+                    )
+                })?;
+                Response::FlyVerdict { verdict }
+            }
+            Request::PlacesFor {
+                ship,
+                from,
+                body,
+                known,
+                cargo_t,
+                depart_s,
+                fixture,
+                nav,
+                system,
+                at_s,
+                dials,
+                window_days,
+            } => {
+                let sheet = self.observe.reference.clone();
+                let engines = self.observe.engines.clone();
+                let known = known.unwrap_or_default();
+                let places = self.with_nav_source(fixture, nav, system, at_s, |source| {
+                    nav::places_for(
+                        source,
+                        nav::FlyAsk {
+                            ship: &ship,
+                            from: &from,
+                            stops: &[],
+                            cargo_t,
+                            depart_s,
+                            sheet: &sheet,
+                            engines: &engines,
+                        },
+                        &body,
+                        &known,
+                        dials.as_ref(),
+                        window_days,
+                    )
+                })?;
+                Response::PlacesFound { places }
+            }
+            Request::CommitFlight {
+                construct,
+                legs,
+                accel_g,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let flight = flights::commit(
+                    u,
+                    &s,
+                    flights::Commit {
+                        construct: &construct,
+                        legs: &legs,
+                        accel_g,
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightCommitted {
+                    flight,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::ChangeFlight {
+                construct,
+                change,
+                when_s,
+                to,
+                dry_run,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let result = flights::change(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    flights::Change {
+                        construct: &construct,
+                        change: &change,
+                        when_s,
+                        to,
+                        dry_run: dry_run.unwrap_or(false),
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightChanged {
+                    result,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::FlightNow {
+                construct,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let now = flights::now(u, &construct, &s, key.as_deref(), at_s)?;
+                Response::FlightNowIs { now }
             }
             Request::FlightTrack {
                 construct,
@@ -8836,8 +9136,18 @@ impl Kernel {
                 galaxy_light,
                 min_halo_msun,
                 galaxy_reach_mpc,
+                points,
             } => {
                 let u = self.universe()?;
+                // Y5b: the system's frame in the galaxy with the drawing form, the same frame
+                // `resolved_system` and the Window give, so every view turns the stars alike.
+                let system_frame = match (points, observer.as_deref()) {
+                    (Some(true), Some(a)) => match a.parse::<Address>() {
+                        Ok(addr) => frame::drawn(&u.seed, &addr)?.json(),
+                        Err(_) => serde_json::Value::Null,
+                    },
+                    _ => serde_json::Value::Null,
+                };
                 let pins =
                     cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
                 let elapsed = clock::elapsed_myr(&u.chronicle);
@@ -8867,10 +9177,15 @@ impl Kernel {
                                 galaxy_light: galaxy_light.unwrap_or(true),
                                 min_halo_msun: min_halo_msun.unwrap_or(0.0),
                                 galaxy_reach_mpc,
+                                points: points.unwrap_or(false),
                             },
                         )
                     },
                 )?;
+                let mut sky = sky;
+                if points == Some(true) {
+                    sky["system_frame"] = system_frame;
+                }
                 Response::Sky { sky }
             }
             Request::SkyGlow {

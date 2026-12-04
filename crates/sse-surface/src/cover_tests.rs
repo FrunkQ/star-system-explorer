@@ -116,6 +116,113 @@ fn moon(s: &SurfaceSettings) -> (Body, SurfaceEnvelope, Atlas) {
     (b, e, a)
 }
 
+/// KR5: a tile's hash, written in one pass, is the hash of its channels as
+/// the nested tuples it always was, in each of its four shapes.
+#[test]
+fn tile_hashes_stream_as_tuples() {
+    let s = quick();
+    let old = |t: &crate::atlas::Tile| {
+        let (e, mat, cov, sl, age, al) = (
+            &t.elevation_dm,
+            &t.material,
+            &t.cover,
+            &t.slope_ddeg,
+            &t.surface_age_myr,
+            &t.albedo,
+        );
+        let layered = !t.wetness.is_empty();
+        let rest = (&t.flow, &t.wetness, &t.deposit, &t.structure, &t.colour);
+        if layered && !t.dust.is_empty() {
+            sse_core::ContentHash::of(&((e, mat, cov, sl, age, al), rest, (&t.snow, &t.dust)))
+        } else if layered && !t.snow.is_empty() {
+            sse_core::ContentHash::of(&((e, mat, cov, sl, age, al), rest, &t.snow))
+        } else if layered {
+            sse_core::ContentHash::of(&((e, mat, cov, sl, age, al), rest))
+        } else if t.flow.is_empty() {
+            sse_core::ContentHash::of(&(e, mat, cov, sl, age, al))
+        } else {
+            sse_core::ContentHash::of(&(e, mat, cov, sl, age, al, &t.flow))
+        }
+        .unwrap()
+        .hex()
+    };
+    let (_, _, moon) = moon(&s);
+    let (_, _, _, worn) = earth(&s);
+    let (_, mut layered) = earth_layered(&s, |_| {});
+    let mut shapes = std::collections::BTreeSet::new();
+    let mut check = |a: &Atlas| {
+        for face in 0..6 {
+            let t = a.build(TileKey::new(face, 0, 0, 0).unwrap());
+            assert_eq!(t.hash, old(&t), "face {face}");
+            shapes.insert((
+                !t.wetness.is_empty(),
+                !t.flow.is_empty(),
+                !t.snow.is_empty(),
+                !t.dust.is_empty(),
+            ));
+        }
+    };
+    check(&moon);
+    check(&worn);
+    check(&layered);
+    for ma in [0.0, 1.6, 3.1, 4.7] {
+        layered.set_year_mean_anomaly(Some(ma));
+        check(&layered);
+    }
+    assert_eq!(shapes.len(), 4, "shapes seen {shapes:?}");
+}
+
+/// KR5: a cap answers "within r of the centre" exactly as the angle does,
+/// even for directions a hair either side of its edge.
+#[test]
+fn caps_answer_as_the_angle_does() {
+    let angle = |a: [f64; 3], b: [f64; 3]| {
+        m::acos((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]).clamp(-1.0, 1.0))
+    };
+    let mut quick = 0;
+    for (k, (r_km, rk)) in [
+        (0.5, 1737.4),
+        (12.0, 6371.0),
+        (300.0, 3389.5),
+        (4000.0, 1188.3),
+        (1e5, 252.1),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let la = 0.3 + 0.2 * k as f64;
+        let c = [
+            m::cos(la) * m::cos(1.1 * k as f64),
+            m::cos(la) * m::sin(1.1 * k as f64),
+            m::sin(la),
+        ];
+        let cap = Cap::new(c, r_km, rk);
+        // A perpendicular to walk out along.
+        let p = {
+            let x = [-c[1], c[0], 0.0];
+            let l = m::sqrt(x[0] * x[0] + x[1] * x[1]);
+            [x[0] / l, x[1] / l, 0.0]
+        };
+        let edge = (r_km / rk).min(m::PI);
+        for i in 0..2000 {
+            let ang = (edge * (0.5 + i as f64 / 2000.0) + (i as f64 - 1000.0) * 1e-16).max(0.0);
+            let (ca, sa) = (m::cos(ang), m::sin(ang));
+            let v = [
+                c[0] * ca + p[0] * sa,
+                c[1] * ca + p[1] * sa,
+                c[2] * ca + p[2] * sa,
+            ];
+            let want = angle(c, v) * rk <= r_km;
+            assert_eq!(cap.holds(v), want, "cap {k} at {ang}");
+            let d = c[0] * v[0] + c[1] * v[1] + c[2] * v[2];
+            if d < cap.cuts().0 || d > cap.cuts().1 {
+                quick += 1;
+            }
+        }
+    }
+    assert!(quick > 5000, "only {quick} quick answers");
+}
+
 #[test]
 fn climate_follows_air_rotation_and_height() {
     let s = quick();
@@ -871,4 +978,33 @@ fn golden_cover() {
         want.replace("\r\n", "\n"),
         "golden surface-cover changed"
     );
+}
+
+/// PQ15: air that has crossed a continent keeps its land temperature out
+/// over the sea downwind, and sea air keeps the sea's over the coast: the
+/// share of land-borne air is high just downwind of land and low just
+/// upwind, so a sea-ice edge bends with the coasts instead of following a
+/// circle of latitude.
+#[test]
+fn air_off_a_continent_carries_its_land_downwind() {
+    // 72 cells of 100 km round a band; land in cells 20 to 39.
+    let liquid: Vec<bool> = (0..72).map(|j| !(20..40).contains(&j)).collect();
+    let west = air_land_row(&liquid, 100.0e3, 1000.0e3, false);
+    // Westerlies: the sea just east of the land (cell 40) is land-borne air,
+    // the sea just west of it (cell 19) is not.
+    assert!(west[40] > 0.7, "{}", west[40]);
+    assert!(west[19] < 0.05, "{}", west[19]);
+    // Inland the share climbs downwind; far downwind it decays.
+    assert!(west[39] > west[21]);
+    assert!(west[60] < 0.2 * west[40]);
+    // Easterlies mirror it.
+    let east = air_land_row(&liquid, 100.0e3, 1000.0e3, true);
+    assert!(east[19] > 0.7 && east[40] < 0.05);
+    // A band of all land is all land-borne air; without a reach, each cell
+    // is its own ground.
+    assert!(air_land_row(&[false; 10], 1.0e5, 1.0e6, false)
+        .iter()
+        .all(|c| (c - 1.0).abs() < 1e-9));
+    let local = air_land_row(&liquid, 100.0e3, 0.0, false);
+    assert!(local[25] == 1.0 && local[45] == 0.0);
 }

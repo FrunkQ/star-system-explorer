@@ -62,6 +62,26 @@ export function sunDirection(lat_deg: number, hour_angle_deg: number, declinatio
 }
 
 /**
+ * Where a world's star stands in its sky from the world's own axes at the time in view (the kernel's, `orbits_at`:
+ * x toward longitude 0, z the north pole) and the direction from the world to its star in the same frame. The point
+ * under the star gives both: the declination is its latitude, the hour angle the site's longitude less its longitude
+ * (east positive, 0 at noon). Every world the kernel turns by date takes this, so the ground and the globe agree with
+ * the dated face; `sunAt` stays for a world it does not turn.
+ */
+export function sunFromAxes(o: { axes: readonly [readonly [number, number, number], readonly [number, number, number]]; to_star: readonly [number, number, number]; lon_deg: number; solar_day_s: number }): { hour_deg: number; declination_deg: number; solar_day_s: number } | null {
+  const [x, z] = o.axes;
+  const y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]];
+  const r = Math.hypot(o.to_star[0], o.to_star[1], o.to_star[2]);
+  if (!(r > 0) || !Number.isFinite(r)) return null;
+  const s = o.to_star.map((c) => c / r);
+  const dot = (a: readonly number[]) => a[0]! * s[0]! + a[1]! * s[1]! + a[2]! * s[2]!;
+  const sub_lon = (Math.atan2(dot(y), dot(x)) * 180) / Math.PI;
+  const declination_deg = (Math.asin(Math.max(-1, Math.min(1, dot(z)))) * 180) / Math.PI;
+  const hour_deg = ((((o.lon_deg - sub_lon) % 360) + 540) % 360) - 180;
+  return { hour_deg, declination_deg, solar_day_s: o.solar_day_s };
+}
+
+/**
  * Where a world's star stands in its sky at a time (Land part 2), from the world's own numbers:
  * - declination from its tilt and its place on its orbit: sin δ = −sin ε · cos φ, with φ the angle of the world
  *   (or, for a moon, of the planet it circles) round the star from the frame's reference direction, and the pole

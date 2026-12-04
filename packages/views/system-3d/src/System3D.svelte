@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
@@ -54,6 +54,8 @@
     pencil,
     reframe = 0,
     sky,
+    onsky,
+    skyMark = null,
     long = false,
     ev = 0,
     onground,
@@ -88,7 +90,7 @@
     /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
     aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
-    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; sea?: { slope_variance: number; normal_reflectance: number } }>;
+    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: { slope_variance: number; normal_reflectance: number } }>;
     /** True look: the light each body's air bends into its shadow on another (renderer eclipse-read.ts `readUmbras`), by `umbraKey(caster, receiver)`; none, a black umbra. */
     umbras?: ReadonlyMap<string, [number, number, number]>;
     /** True look: the star's colour (its surface temperature's, as a CSS colour). */
@@ -116,7 +118,11 @@
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing (turn, zoom and slide). */
     reframe?: number;
     /** True: the sky's stars from this system (stars-behind.ts), drawn behind everything (VP2). */
-    sky?: { key: string; dirs: Float32Array; share: Float32Array };
+    sky?: { key: string; dirs: Float32Array; share: Float32Array; weight?: Float32Array; version?: string; dome?: { key: string; width: number; height: number; data: Float32Array; bright: number }; dome_weight?: number; galaxies?: { dirs: Float32Array; radius_rad: Float32Array } };
+    /** Y5e: a press on a star or a galaxy in the sky behind True (its index in `sky`), where it was pressed. */
+    onsky?: (hit: { kind: "star" | "galaxy"; i: number; x: number; y: number }) => void;
+    /** The star or galaxy whose card is open: a small target sits on it, following it as the camera turns. */
+    skyMark?: { kind: "star" | "galaxy"; i: number } | null;
     /** True: a long exposure that lifts the stars (a composite; the note says so). */
     long?: boolean;
     /** True: stops either side of the exposure (design 3.7), the amount on the view controls; each doubles or halves the light in the shared finish. */
@@ -195,6 +201,13 @@
   const lay = $derived(realScale ? layoutReal(moving, centreId) : layout(moving, centreId));
   const t = $derived(lay ? tree(lay.nodes) : tree([]));
   const byId = (id: string | null) => moving.find((b) => b.id === id);
+  /** The sky as the GPU draws it: the stars at their gain, and the dome at its own when the exposure is long (Y5d). */
+  function starsDrawn(s: NonNullable<typeof sky>, gain: number) {
+    // At Long the dome drawn has the sky's even level taken off (sky-dome.ts `longDome`), so the band stands on black.
+    if (!s.dome) return { ...s, gain };
+    const dome = long ? longDome(s.dome) : s.dome;
+    return { ...s, gain, dome, dome_gain: long ? domeGain(dome, gain) : gain };
+  }
 
   // A body chosen elsewhere opens the frame it is drawn in (a moon: its planet's). Only on a change of selection: a
   // framing step that shows the body from its parent's frame (FC1) must not be pulled back by it.
@@ -287,6 +300,9 @@
   let cameraSent = "";
   let aimedAt = $state("");
   $effect(() => {
+    // The centred world's axes now (x toward longitude 0, z its pole), for tools that read them on demand (the
+    // reference postcards, scripts/trailer/match-frame.mjs): a property on the chart, so a turning world writes nothing.
+    if (host) (host as HTMLElement & { axesNow?: () => unknown }).axesNow = () => untrack(() => centreBody?.axes ?? null);
     if (!oncamera) return;
     const e = centreBody && pan[0] === 0 && pan[1] === 0 ? orbitEye({ yaw, pitch, dist }, centreR) : null;
     const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI } : null;
@@ -545,6 +561,11 @@
   function spinFrame([x, z]: [[number, number, number], [number, number, number]]): [Vec3, Vec3, Vec3] {
     return [x, [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z];
   }
+  // A locked moon's long axis points at its host (P10b): the way to it from the moon, in the drawing's space.
+  const towardHost = (id: string, host: string): Vec3 => {
+    const [m, h] = [lay!.nodes.find((x) => x.id === id), lay!.nodes.find((x) => x.id === host)];
+    return m && h ? [h.local[0] - m.local[0], h.local[1] - m.local[1], h.local[2] - m.local[2]] : [1, 0, 0];
+  };
   const relOf = (id: string): Vec3 => {
     const n = lay!.nodes.find((x) => x.id === id)!;
     return [Math.fround(n.local[0] - cam.eye[0]), Math.fround(n.local[1] - cam.eye[1]), Math.fround(n.local[2] - cam.eye[2])];
@@ -738,6 +759,8 @@
   const FACE_DISC = 0.92;
   const XRAY_DISC = 0.6;
   let faceBuf: { width: number; data: Uint8ClampedArray } | null = null;
+  /** The band a star's face is drawn in (the primary's and every companion's alike): X-ray, else visible light. */
+  const faceLight = () => (trueBand === "xray" ? "xray" : "visible");
   let faceVersion = 0;
   function faceFor(b: Body3D, radius: number) {
     const s = star;
@@ -766,7 +789,7 @@
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
     if (drawn !== faceDrawn || faceBuf.width !== width) {
-      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
       ++faceVersion;
     }
@@ -775,6 +798,23 @@
     return { key: `star:${b.id}:${xray ? "x" : "v"}`, version, width, data: faceBuf.data, disc, round: !!starNow?.round };
   }
   let faceDrawn = "";
+  // A companion star (BX): drawn bare from its own scene facts (readingStar), limb-darkened in its own colour, until the
+  // view reads each star's activity (BX8). One face buffer per star (star-now.ts liveFace); no halo of its own yet.
+  const companions = new Map<string, LiveStar | null>();
+  function companionFace(b: Body3D, radius: number) {
+    let s = companions.get(b.id);
+    if (s === undefined) {
+      s = b.t_k && b.radius_m && b.mass_kg ? readingStar(b.id, { teff_k: b.t_k, radius_sun: b.radius_m / constant("R_sun"), mass_sun: b.mass_kg / constant("M_sun") }) : null;
+      companions.set(b.id, s);
+    }
+    if (!s) return undefined;
+    const r = relOf(b.id);
+    const d = Math.hypot(r[0], r[1], r[2]);
+    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr;
+    const xray = trueBand === "xray";
+    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: faceLight(), disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
+  }
   // Each star read gets its own number, so a new read of the same body is drawn afresh.
   const starIds = new WeakMap<object, number>();
   let starCount = 0;
@@ -928,16 +968,18 @@
           return shadeFor(me, others, starP, lightOf(b));
         };
         const items = shown.map((b) => {
-            const t = tex(b);
-            const isStar = b.parent === null;
+            // A companion star is a star too: its own face, never a lit world with a world's picture or heat glow.
+            const isStar = b.parent === null || !!b.star;
+            const t = isStar ? undefined : tex(b);
             const drawnR = sizeOf(b, b === lay!.centre);
             // The star's face is a flat picture facing the camera: up close it is drawn at the sphere's outline.
             const outline = isStar ? outlineRadius(drawnR, Math.hypot(...relOf(b.id))) : drawnR;
             // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
             // the worlds dark (they give off almost none).
-            const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? faceFor(b, outline) : undefined;
-            // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius.
-            const radius = face ? outline : drawnR;
+            const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
+            // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
+            // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
+            const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
             // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
             const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
             // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
@@ -947,7 +989,7 @@
             const pf = visible ? plumes.get(b.id) : undefined;
             const toLight = lightOf(b);
             const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? starColour || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
+            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
             const shade = emit === undefined && !isStar ? shadeOf(b) : null;
             return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           });
@@ -991,7 +1033,7 @@
             ...(step ? { accumulate: step.k } : {}),
           },
           near: nearPlane,
-          ...(sky && trueBand === "visible" && !mag ? { stars: { ...sky, gain: long ? longGain(sky.share, cam.fovY / h) : 1 } } : {}),
+          ...(sky && trueBand === "visible" && !mag ? { stars: starsDrawn(sky, long ? longGain(sky.share, cam.fovY / h) : 1) } : {}),
         });
         // The GPU's own time where the device has timestamps (a frame late), else the work of asking for the frame.
         const ms = Math.max(performance.now() - t0, gpu.gpuMs ?? 0);
@@ -1167,7 +1209,59 @@
     if (!still || e.type !== "pointerup") return;
     const id = nearestAt(e.clientX, e.clientY);
     if (id) press(id);
+    else if (onsky) {
+      const hit = skyAt(e.clientX, e.clientY);
+      if (hit) onsky(hit);
+    }
   }
+  // Y5e: the sky's point or smudge under a press, when the sky is drawn: the brightest star within 8 px (the one a
+  // person sees there), else a galaxy whose half-light disc, or 10 px round it, holds the press.
+  // A direction in the drawing's frame on screen, as the camera sees it now (mirrors `projectRel`); null behind.
+  function skyPoint(d: Float32Array, i: number): { x: number; y: number } | null {
+    const { f, r, u } = basis(cam.eye, cam.look);
+    const k = h / 2 / Math.tan(cam.fovY / 2);
+    const v: Vec3 = [d[i * 3]!, d[i * 3 + 1]!, d[i * 3 + 2]!];
+    const z = v[0] * f[0] + v[1] * f[1] + v[2] * f[2];
+    if (!(z > 0)) return null;
+    return { x: w / 2 + ((v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) * k) / z, y: h / 2 - ((v[0] * u[0] + v[1] * u[1] + v[2] * u[2]) * k) / z };
+  }
+  function skyAt(clientX: number, clientY: number): { kind: "star" | "galaxy"; i: number; x: number; y: number } | null {
+    if (!host || !sky || !trueLook || trueBand !== "visible" || mag) return null;
+    const box = host.getBoundingClientRect();
+    const x = clientX - box.left;
+    const y = clientY - box.top;
+    const k = h / 2 / Math.tan(cam.fovY / 2);
+    let star = -1;
+    let lit = 0;
+    let at: { x: number; y: number } | null = null;
+    for (let i = 0; i < sky.share.length / 3; i++) {
+      const p = skyPoint(sky.dirs, i);
+      if (!p || Math.hypot(p.x - x, p.y - y) > 8) continue;
+      const l = sky.share[i * 3]! + sky.share[i * 3 + 1]! + sky.share[i * 3 + 2]!;
+      if (l > lit) ((lit = l), (star = i), (at = p));
+    }
+    // The card opens by the star itself, not where the press fell.
+    if (star >= 0 && at) return { kind: "star", i: star, x: at.x, y: at.y };
+    const g = sky.galaxies;
+    if (!g) return null;
+    let best = -1;
+    let near = Infinity;
+    for (let i = 0; i < g.radius_rad.length; i++) {
+      const p = skyPoint(g.dirs, i);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d <= Math.max(10, g.radius_rad[i]! * k) && d < near) ((near = d), (best = i), (at = p));
+    }
+    return best >= 0 && at ? { kind: "galaxy", i: best, x: at.x, y: at.y } : null;
+  }
+  // The target on the star or galaxy whose card is open, where it is on screen now; none when it is off screen.
+  const skyMarkAt = $derived.by(() => {
+    if (!skyMark || !sky || !trueLook || trueBand !== "visible" || mag) return null;
+    const d = skyMark.kind === "star" ? sky.dirs : sky.galaxies?.dirs;
+    if (!d || skyMark.i * 3 >= d.length) return null;
+    const p = skyPoint(d, skyMark.i);
+    return p && p.x > -20 && p.x < w + 20 && p.y > -20 && p.y < h + 20 ? p : null;
+  });
   // The menu on any object (V3 gap 38): a right-click near a body on the canvas asks for that body's menu, as a
   // right-click on its pin does (the pin carries data-address, which the shell watches).
   function context(e: MouseEvent) {
@@ -1255,6 +1349,12 @@
 >
   <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true" data-quality={quality || undefined}></canvas>
   <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+  {#if skyMarkAt}
+    <svg class="sky-mark" style="left: {skyMarkAt.x}px; top: {skyMarkAt.y}px" viewBox="-12 -12 24 24" aria-hidden="true" data-sky-mark={skyMark?.kind}>
+      <circle r="6" />
+      <path d="M0 -11V-8M0 8V11M-11 0H-8M8 0H11" />
+    </svg>
+  {/if}
   {#each pins as { b, p } (b.id)}
     {#if p && p.x > -40 && p.x < w + 40 && p.y > -40 && p.y < h + 40}
       <button
@@ -1387,6 +1487,16 @@
   /* Real scale: a faint ring finds a world too small to see (its name on hover in True). */
   .pin.locate .dot {
     box-shadow: 0 0 0 1px var(--sse-ink-faint, var(--sse-ink-muted));
+  }
+  .sky-mark {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    fill: none;
+    stroke: var(--sse-accent);
+    stroke-width: 1.5;
   }
   .pin.sel .dot {
     outline: 1.5px dashed var(--sse-accent);

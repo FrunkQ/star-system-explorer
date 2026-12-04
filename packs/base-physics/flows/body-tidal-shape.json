@@ -1,0 +1,183 @@
+{
+  "format": "sse.flow/1",
+  "id": "sse.base.body-tidal-shape",
+  "version": "0.1.0",
+  "hook": "body.tidal_shape",
+  "inputs": [
+    {
+      "name": "mass",
+      "kind": "body.mass"
+    },
+    {
+      "name": "radius",
+      "kind": "body.radius"
+    },
+    {
+      "name": "inertia_factor",
+      "kind": "model.moment_of_inertia_factor"
+    },
+    {
+      "name": "host_mass",
+      "kind": "orbit.host_mass"
+    },
+    {
+      "name": "semi_major_axis",
+      "kind": "orbit.semi_major_axis"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "pull",
+      "atom": "sse.shape.spin_and_pull"
+    }
+  ],
+  "wires": [
+    {
+      "from": "in.mass",
+      "to": "pull.mass"
+    },
+    {
+      "from": "in.radius",
+      "to": "pull.mean_radius"
+    },
+    {
+      "from": "in.inertia_factor",
+      "to": "pull.inertia_factor"
+    },
+    {
+      "from": "in.host_mass",
+      "to": "pull.host_mass"
+    },
+    {
+      "from": "in.semi_major_axis",
+      "to": "pull.semi_major_axis"
+    }
+  ],
+  "publishes": [
+    {
+      "kind": "shape.long_radius",
+      "from": "pull.long_radius"
+    },
+    {
+      "kind": "shape.middle_radius",
+      "from": "pull.middle_radius"
+    },
+    {
+      "kind": "shape.short_radius",
+      "from": "pull.polar_radius"
+    }
+  ],
+  "tests": [
+    {
+      "name": "Io (Thomas et al. 1998, Galileo: 1829.4 by 1819.4 by 1815.7 km; C 0.37685, Anderson et al. 2001)",
+      "inputs": {
+        "mass": {
+          "value": 8.9319e+22,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 1821.6,
+          "unit": "km"
+        },
+        "inertia_factor": {
+          "value": 0.37685,
+          "unit": "one"
+        },
+        "host_mass": {
+          "value": 1.89813e+27,
+          "unit": "kg"
+        },
+        "semi_major_axis": {
+          "value": 421700,
+          "unit": "km"
+        }
+      },
+      "expect": {
+        "shape.long_radius": {
+          "value": 1829.4,
+          "unit": "km",
+          "tol": 1.5
+        },
+        "shape.short_radius": {
+          "value": 1815.7,
+          "unit": "km",
+          "tol": 1.5
+        }
+      }
+    },
+    {
+      "name": "Enceladus (Thomas et al. 2016, Cassini: 256.6 by 251.4 by 248.3 km; C 0.335, Iess et al. 2014)",
+      "inputs": {
+        "mass": {
+          "value": 1.08022e+20,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 252.1,
+          "unit": "km"
+        },
+        "inertia_factor": {
+          "value": 0.335,
+          "unit": "one"
+        },
+        "host_mass": {
+          "value": 5.6834e+26,
+          "unit": "kg"
+        },
+        "semi_major_axis": {
+          "value": 237948,
+          "unit": "km"
+        }
+      },
+      "expect": {
+        "shape.long_radius": {
+          "value": 256.6,
+          "unit": "km",
+          "tol": 2.0
+        },
+        "shape.short_radius": {
+          "value": 248.3,
+          "unit": "km",
+          "tol": 2.0
+        }
+      }
+    },
+    {
+      "name": "Mimas (Thomas 2010, Cassini: 207.8 by 196.7 by 190.6 km; C 0.30, a Mimas of uniform ice and rock would be 0.40)",
+      "inputs": {
+        "mass": {
+          "value": 3.7493e+19,
+          "unit": "kg"
+        },
+        "radius": {
+          "value": 198.2,
+          "unit": "km"
+        },
+        "inertia_factor": {
+          "value": 0.3,
+          "unit": "one"
+        },
+        "host_mass": {
+          "value": 5.6834e+26,
+          "unit": "kg"
+        },
+        "semi_major_axis": {
+          "value": 185539,
+          "unit": "km"
+        }
+      },
+      "expect": {
+        "shape.long_radius": {
+          "value": 207.8,
+          "unit": "km",
+          "tol": 3.0
+        },
+        "shape.short_radius": {
+          "value": 190.6,
+          "unit": "km",
+          "tol": 3.0
+        }
+      }
+    }
+  ]
+}

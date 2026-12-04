@@ -185,7 +185,7 @@ impl SurfaceSettings {
 }
 
 /// The quantities a rule may test, all evaluated at one date.
-pub const QUANTITIES: [&str; 16] = [
+pub const QUANTITIES: [&str; 17] = [
     "deep_envelope",
     "molten",
     "t_surface_k",
@@ -202,6 +202,7 @@ pub const QUANTITIES: [&str; 16] = [
     "tidal_w_m2",
     "round_ratio",
     "shell_activity",
+    "shell_renewal",
 ];
 
 // ---------------------------------------------------------------- bodies
@@ -299,10 +300,36 @@ pub struct Body {
     /// Magma ocean solidified, Myr after the world formed.
     #[serde(default)]
     pub magma_end_myr: f64,
+    /// Water left in the mantle when its magma ocean froze, kg (formation's
+    /// `interior.mantle_water`, HF7.0b). Absent for a world from facts: the
+    /// thermal history then works it out from its bulk water (HF7.1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mantle_water_kg: Option<f64>,
+    /// The largest share of the world's mass one merger brought (formation's
+    /// `early.giant_impact_share`, or a catalogued world's known impact):
+    /// a giant impact melts the mantle and heats the core (HF7.2). Absent
+    /// when none is recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub giant_impact_share: Option<f64>,
     pub climate: Climate,
     /// Tidal heat flow, W/m², when known (moons); otherwise computed from the orbit.
     #[serde(default)]
     pub tidal_w_m2: Option<f64>,
+    /// A lone moon's rounding time, Gyr (HF6.2): nothing holds its orbit
+    /// stretched, so `orbit.e` is its birth stretch and its own tidal heat
+    /// dies away as exp(−2t/τ) (block `sse.tides.rounded_heat`). Absent for
+    /// a moon held in step, one whose stretch was measured, and one whose
+    /// heat is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tidal_rounding_gyr: Option<f64>,
+    /// HF4c.2: the share of the given tidal heat known to be made in the
+    /// rock, 0 to 1. Absent, a world with an ocean under its ice makes it in
+    /// the shell, which the stiff rock beneath hardly follows; a world whose
+    /// rock is itself soft makes it there, as Enceladus's porous core
+    /// (Choblet et al. 2017, Nature Astronomy 1, 841,
+    /// doi:10.1038/s41550-017-0289-8), which the response does not model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tidal_rock_share: Option<f64>,
     #[serde(default)]
     pub orbit: Option<Orbit>,
     /// Spin-orbit locked; computed from the orbit when not given.
@@ -353,11 +380,69 @@ pub struct Body {
     /// `body.albedo`). The climate reads it before any estimate.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bond_albedo: Option<f64>,
+    /// TC1: the share of a giant's mass that is not hydrogen and helium as it formed (formation's ledger, or its
+    /// typed makeup); none when not known, and the mass-metallicity relation stands in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heavy_share: Option<f64>,
+    /// TC1: its star's share of heavy elements by mass (`star.metallicity_z`); none: the Sun's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub star_z: Option<f64>,
+    /// GH1: the heat welling up from inside a giant now, W/m² over its
+    /// sphere, where it was measured (a catalogue's
+    /// `interior.internal_heat_flux`). None: a giant's is worked out from
+    /// its mass and age (`giant_field::own_heat_w_m2`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub own_heat_w_m2: Option<f64>,
     /// SH1: the bodies and rings that pass between the world and its star
     /// (its planet, its own moons, its rings), which its climate's sunlight
     /// is shaded by.
     #[serde(default, skip_serializing_if = "sse_climate::shade::Shade::is_empty")]
     pub shade: sse_climate::shade::Shade,
+    /// HF6.1: what the moon's host and its partners in step can pay for its
+    /// tidal heat, worked out by the kernel from the whole system. Published
+    /// beside the heat the moon makes; nothing reads it for physics yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tide_orbit: Option<TideOrbit>,
+}
+
+/// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
+/// The host's tide pushes the moon outward (block `sse.tides.host_torque`, or
+/// `sse.tides.resonance_locking_torque` for a giant with no measured
+/// response); moons held in step share the heat their host's spin pays for
+/// (`sse.tides.locked_set_heat`); a moon's own heat rounds off its orbit
+/// (`sse.tides.eccentricity_damping`).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct TideOrbit {
+    /// How the host's response was found: "measured" (a catalogued k2/Q),
+    /// "resonance locking" (a giant with none) or "shared" (the pack's one
+    /// response, for any other host).
+    pub host_response: String,
+    /// The host's tide on the moon's orbit, N m: outward when positive.
+    pub torque_n_m: f64,
+    /// Time for the moon (with its set, if held in step) to drift its own
+    /// distance, a / (da/dt), Gyr: negative when it falls inward.
+    pub drift_time_gyr: Option<f64>,
+    /// The moons it is held in step with: period ratios near a whole-number
+    /// ratio (a label read off the orbits, never a stored fact).
+    pub in_step_with: Vec<Address>,
+    /// The heat its whole set must shed to stay in step, W (0 alone).
+    pub set_heat_w: f64,
+    /// Its share of that heat, by its own heating against its partners', W:
+    /// the most its host can keep feeding it.
+    pub host_feed_w: f64,
+    /// The heat its own tides make now, W (its measured heat where known).
+    pub heat_w: f64,
+    /// The heat the model's own tides make at its orbit, W (the pack's shared
+    /// response), shown beside a measured heat.
+    pub model_heat_w: f64,
+    /// Time for its orbit to round off by a factor e at that heat, if nothing
+    /// held it, Gyr.
+    pub rounding_time_gyr: Option<f64>,
+    /// A lone moon's stretch now, rounded off from its birth stretch over its
+    /// age (HF6.2). Absent for a moon held in step, one whose stretch was
+    /// measured, and one whose heat is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub eccentricity_now: Option<f64>,
 }
 
 /// A body's makeup as mass shares of the whole (`makeup.metal`, `rock`,
@@ -440,6 +525,9 @@ pub struct SurfaceEnvelope {
     /// no solid interior).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub core: Option<core::CoreHistory>,
+    /// HF6.1: the moon's tide budget, as the kernel worked it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tide_orbit: Option<TideOrbit>,
 }
 
 // ---------------------------------------------------------------- physics
@@ -460,6 +548,15 @@ pub fn lock_time_gyr(b: &Body, o: &Orbit, t: &Tide) -> f64 {
 
 /// Eccentricity tidal heating, W/m² of surface (Peale and Cassen form,
 /// synchronous rotation).
+/// A lone moon's own tidal heat at `t_gyr` from its heat on its birth orbit
+/// and its rounding time `tau_gyr` (block `sse.tides.rounded_heat`, HF6.2).
+pub fn rounded_heat(birth: f64, t_gyr: f64, tau_gyr: f64) -> f64 {
+    sse_physics::run("sse.tides.rounded_heat", &[birth, t_gyr.max(0.0), tau_gyr])
+        .ok()
+        .and_then(|o| o.first().copied())
+        .unwrap_or(birth)
+}
+
 pub fn tidal_flux(b: &Body, o: &Orbit, t: &Tide) -> f64 {
     let r = b.radius_earth * R_EARTH_M;
     let mh = o.host_msun * M_SUN_KG;
@@ -490,6 +587,7 @@ fn start_of(b: &Body) -> WorldStart {
         // A world from facts has no formation ledger for its mantle's water
         // yet (HF7.1 reads one from catalogue values).
         mantle_water_kg: 0.0,
+        giant_impact_share: 0.0,
         co2_bar: 0.0,
         early_insolation: 1.0,
         // A world from facts has no formation ledger: its mantle's redox
@@ -514,6 +612,15 @@ struct Ctx<'a> {
     start: WorldStart,
     fits: Option<Fits>,
     tidal: f64,
+    /// A lone moon's heat on its birth orbit and its rounding time, Gyr
+    /// (HF6.2): its heat then follows the orbit down.
+    rounding: Option<(f64, f64)>,
+    /// The thermal history's tidal heat by date, W/m² (HF4c.1): once worked,
+    /// the regimes read it in place of the shared response.
+    tidal_steps: Option<Vec<(f64, f64)>>,
+    /// HF4c.2: the heat an ice shell made in itself by date, W/m², from the
+    /// thermal history (None before it has run: no shell heat known).
+    shell_steps: Option<Vec<(f64, f64)>>,
     locked: bool,
 }
 
@@ -534,10 +641,16 @@ impl Ctx<'_> {
                     .state_at(fits, an.formed_myr + t_gyr * 1000.0)
                     .luminosity;
                 let l_now = an.life.state_at(fits, an.measured_myr).luminosity;
-                if l_now > 0.0 {
-                    t_surface_k * m::pow((l / l_now).max(0.0), 0.25)
-                } else {
-                    *t_surface_k
+                // GH1: a giant's own heat moves its temperature too: the
+                // glow at that date over the glow now, starlight and heat.
+                let albedo = self.b.bond_albedo.unwrap_or(self.s.albedo_default);
+                let heat = crate::giant_field::own_heat_w_m2(self.b, t_gyr) > 0.0
+                    || crate::giant_field::own_heat_w_m2(self.b, self.b.age_gyr) > 0.0;
+                let glow = |t| crate::giant_field::glow_k(self.b, albedo, t, true);
+                match (heat, glow(t_gyr), glow(self.b.age_gyr)) {
+                    (true, Some(then), Some(now)) => t_surface_k * then / now,
+                    _ if l_now > 0.0 => t_surface_k * m::pow((l / l_now).max(0.0), 0.25),
+                    _ => *t_surface_k,
                 }
             }
             Climate::Star {
@@ -556,8 +669,10 @@ impl Ctx<'_> {
                 for o in others {
                     flux += o.life.state_at(fits, age).luminosity / (o.d_au * o.d_au);
                 }
-                278.6 * m::pow(flux.max(0.0), 0.25) * m::pow((1.0 - albedo).max(0.0), 0.25)
-                    + greenhouse_k
+                let t_eq =
+                    278.6 * m::pow(flux.max(0.0), 0.25) * m::pow((1.0 - albedo).max(0.0), 0.25);
+                // GH1: a giant's own heat warms it as well as its star.
+                crate::giant_field::warmed_k(self.b, *albedo, t_gyr, t_eq) + greenhouse_k
             }
         }
     }
@@ -593,12 +708,42 @@ impl Ctx<'_> {
             ("tidal_w_m2", tidal),
             ("round_ratio", round_ratio(b)),
             ("shell_activity", shell_activity(self.t_surface(t_gyr), q)),
+            (
+                "shell_renewal",
+                shell_renewal(
+                    self.shell_steps
+                        .as_deref()
+                        .map_or(0.0, |v| steps_at(v, t_gyr)),
+                    q,
+                ),
+            ),
         ])
     }
 
-    /// Tidal heat flow at a date: today's, plus any past span covering it.
+    /// Tidal heat flow at a date: today's, or a lone moon's on its rounding
+    /// orbit then (HF6.2), plus any past span covering it.
     fn tidal_at(&self, t_gyr: f64) -> f64 {
-        self.tidal
+        if let Some(v) = &self.tidal_steps {
+            return steps_at(v, t_gyr);
+        }
+        let own = match self.rounding {
+            Some((birth, tau)) => rounded_heat(birth, t_gyr, tau),
+            None => self.tidal,
+        };
+        own + self
+            .b
+            .tidal_history
+            .iter()
+            .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
+            .map(|x| x.w_m2)
+            .sum::<f64>()
+    }
+
+    /// The tidal heat given at a date (HF4c.1): a measured heat where one is
+    /// given, plus any past span covering it. The world's own response adds
+    /// to the spans in the history.
+    fn tidal_given_at(&self, t_gyr: f64) -> f64 {
+        self.b.tidal_w_m2.unwrap_or(0.0)
             + self
                 .b
                 .tidal_history
@@ -606,6 +751,22 @@ impl Ctx<'_> {
                 .filter(|x| t_gyr >= x.from_gyr && t_gyr < x.to_gyr)
                 .map(|x| x.w_m2)
                 .sum::<f64>()
+    }
+
+    /// The tide's heat at a date per unit of the world's Im k2, W/m² (HF4c.1):
+    /// the orbit's stretch then (a lone moon's rounding off, HF6.2).
+    fn tide_load_at(&self, t_gyr: f64) -> f64 {
+        let Some(o) = &self.b.orbit else { return 0.0 };
+        let unit = Tide {
+            k2: 1.0,
+            q: 1.0,
+            ..self.s.tide.clone()
+        };
+        let birth = tidal_flux(self.b, o, &unit);
+        match self.rounding {
+            Some((_, tau)) => rounded_heat(birth, t_gyr, tau),
+            None => birth,
+        }
     }
 
     /// Index of the first rule that holds at `t`.
@@ -674,6 +835,65 @@ pub fn shell_activity(t_surface_k: f64, q_w_m2: f64) -> f64 {
     x4 / (1.0 + x4)
 }
 
+/// How strongly an ice shell renews its surface, 0 to 1 (HF4c.2): the heat
+/// `shell_w_m2` its own tidal flexing makes in it against the heat rising
+/// from beneath, the rest of `q_w_m2`. A shell heated mostly from within
+/// warms its convecting interior to melting: hot, partly molten plumes rise
+/// to the base of the stiff lid and break the ground (lenticulae and chaos;
+/// Tobie et al. 2003, JGR 108, 5124, doi:10.1029/2003JE002099; Sotin et
+/// al. 2002, GRL 29, 1233, doi:10.1029/2001GL013844). Smooth in
+/// (shell / below)⁴, so it crosses one half where the two are equal
+/// (fudge register hf4c-shell-renewal-balance). Europa's shell makes about
+/// 0.012 W/m² over 0.005 from its rock (Hussmann et al. 2002, Icarus 156,
+/// 143, doi:10.1006/icar.2001.6776, find about 0.02 W/m² in all; Howell
+/// 2021, PSJ 2, 129, doi:10.3847/PSJ/abfe10, 0.024); Ganymede's and Callisto's make
+/// almost none now. Cracks crossing the whole shell are the plumes' test
+/// (`shell_activity`), not renewal's.
+pub fn shell_renewal(shell_w_m2: f64, q_w_m2: f64) -> f64 {
+    let below = (q_w_m2 - shell_w_m2).max(0.0);
+    if shell_w_m2 <= 0.0 {
+        return 0.0;
+    }
+    if below <= 0.0 {
+        return 1.0;
+    }
+    let x = shell_w_m2 / below;
+    let x4 = x * x * x * x;
+    x4 / (1.0 + x4)
+}
+
+/// The depth of a world's water as an outer shell of ice density over the
+/// rest, m (0 for a world with none): the layer an ocean can hide in.
+pub fn water_layer_m(b: &Body) -> f64 {
+    let r = b.radius_earth * R_EARTH_M;
+    let mass = b.mass_earth * M_EARTH_KG;
+    let w = crate::ice_ground::water_share(b).clamp(0.0, 1.0);
+    if b.deep_envelope || r <= 0.0 || mass <= 0.0 || w <= 0.0 {
+        return 0.0;
+    }
+    let v_body = 4.0 / 3.0 * m::PI * r * r * r;
+    let v_water = (w * mass / RHO_ICE).min(v_body);
+    r - m::cbrt((v_body - v_water) * 3.0 / (4.0 * m::PI))
+}
+
+/// The conductive thickness of an ice shell carrying `q_w_m2` out to a
+/// surface at `t_surface_k`, m: d = 651 ln(T_melt / T_surface) / q.
+pub fn ice_shell_m(t_surface_k: f64, q_w_m2: f64) -> f64 {
+    K_ICE_651 * m::ln(T_MELT_ICE_K / t_surface_k.max(1.0)) / q_w_m2.max(1e-12)
+}
+
+/// How surely liquid lies under a world's ice, 0 to 1: its water layer
+/// `layer_m` against the shell that conducts `q_w_m2`, smooth in
+/// (layer / shell)⁴ (a shell thinner than the layer leaves liquid under it).
+pub fn ocean_under_ice(layer_m: f64, t_surface_k: f64, q_w_m2: f64) -> f64 {
+    if layer_m <= 0.0 || q_w_m2 <= 0.0 || t_surface_k >= T_MELT_ICE_K {
+        return 0.0;
+    }
+    let x = layer_m / ice_shell_m(t_surface_k, q_w_m2).max(1.0);
+    let x4 = x * x * x * x;
+    x4 / (1.0 + x4)
+}
+
 /// Classify one world over its life.
 /// A world's mean surface temperature at `t_gyr` on its own axis (the star's
 /// age, as `Body::age_gyr` is), K: the same climate its envelope and tiles
@@ -689,9 +909,14 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         Climate::Fixed { then: Some(an), .. } => Some(Fits::new(an.z)),
         Climate::Fixed { then: None, .. } => None,
     };
-    let tidal = match (&b.tidal_w_m2, &b.orbit) {
-        (Some(x), _) => *x,
-        (None, Some(o)) => tidal_flux(b, o, &s.tide),
+    let rounding = match (&b.tidal_w_m2, &b.orbit, b.tidal_rounding_gyr) {
+        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, &s.tide), tau)),
+        _ => None,
+    };
+    let tidal = match (&b.tidal_w_m2, &b.orbit, rounding) {
+        (Some(x), _, _) => *x,
+        (None, _, Some((birth, tau))) => rounded_heat(birth, b.age_gyr, tau),
+        (None, Some(o), None) => tidal_flux(b, o, &s.tide),
         _ => 0.0,
     };
     let locked = match (&b.locked, &b.orbit) {
@@ -705,12 +930,53 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         start: start_of(b),
         fits,
         tidal,
+        rounding,
+        tidal_steps: None,
+        shell_steps: None,
         locked,
     }
 }
 
+/// A world's envelope, worked out once for the physics in force and kept
+/// (Alex's "draw once": never work a world out twice). Asking for the same
+/// world with the same settings gives the kept answer; the oldest kept world
+/// is dropped past [`ENVELOPES_KEPT`]. An edit to the physics starts afresh.
 pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
-    let cx = ctx_of(s, b);
+    let key = serde_json::to_string(&(s, b)).expect("serialisable");
+    let kept = sse_physics::memo("sse-surface.envelopes", || {
+        std::sync::Mutex::new((
+            std::collections::BTreeMap::<String, SurfaceEnvelope>::new(),
+            std::collections::VecDeque::<String>::new(),
+        ))
+    });
+    if let Some(e) = kept.lock().expect("envelopes lock").0.get(&key) {
+        return e.clone();
+    }
+    let e = envelope_fresh(s, b);
+    let mut k = kept.lock().expect("envelopes lock");
+    if k.0.insert(key.clone(), e.clone()).is_none() {
+        k.1.push_back(key);
+        while k.1.len() > ENVELOPES_KEPT {
+            if let Some(old) = k.1.pop_front() {
+                k.0.remove(&old);
+            }
+        }
+    }
+    e
+}
+
+/// How many worlds' envelopes are kept for the physics in force.
+pub const ENVELOPES_KEPT: usize = 256;
+
+/// A world's envelope worked out now, never from the kept ones.
+/// The regime timeline from the classifier's rules, sampled each step and
+/// bisected at each crossing: its spans, the events between them and the
+/// regime now.
+fn classify(
+    s: &SurfaceSettings,
+    b: &Body,
+    cx: &Ctx,
+) -> (Vec<RegimeSpan>, Vec<RegimeEvent>, String) {
     // Sample dates: 0, the magma ocean's end, then every step to the present.
     let age = b.age_gyr.max(0.0);
     let mut dates = vec![0.0];
@@ -755,21 +1021,27 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
             }
             let at = if t == me { me } else { hi };
             let new = cx.rule_at(at);
-            timeline.push(span(&cx, &s.rules[cur].regime, start, at));
+            timeline.push(span(cx, &s.rules[cur].regime, start, at));
             events.push(RegimeEvent {
                 t_gyr: at,
                 subject: b.address.clone(),
                 from: s.rules[cur].regime.clone(),
                 to: s.rules[new].regime.clone(),
-                cause: cause(&cx, cur, new, at),
+                cause: cause(cx, cur, new, at),
             });
             cur = new;
             start = at;
         }
         prev = t;
     }
-    timeline.push(span(&cx, &s.rules[cur].regime, start, age));
-    let regime = s.rules[cur].regime.clone();
+    timeline.push(span(cx, &s.rules[cur].regime, start, age));
+    (timeline, events, s.rules[cur].regime.clone())
+}
+
+pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+    let mut cx = ctx_of(s, b);
+    let age = b.age_gyr.max(0.0);
+    let (timeline, events, regime) = classify(s, b, &cx);
     let def = &s.regimes[&regime];
     let r = b.radius_earth * R_EARTH_M;
     let mut env = SurfaceEnvelope {
@@ -793,10 +1065,78 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         timeline,
         events,
         core: None,
+        tide_orbit: b.tide_orbit.clone(),
     };
-    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_at(t));
-    env.core = core::core_history(&s.core, b, &env, &heat);
+    // HF4c.1: the history heats the world by its own tidal response at each
+    // step's state; a measured heat, where given, heats it instead, and past
+    // spans add to either.
+    let heat = |t: f64| (cx.radiogenic(t), cx.tidal_given_at(t));
+    let load = |t: f64| cx.tide_load_at(t);
+    let tide = b.orbit.as_ref().map(|o| core::TideLoad {
+        load: &load,
+        omega: mean_motion(b, o),
+        given: b.tidal_w_m2.is_some(),
+    });
+    let core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    env.core = core;
+    // The regimes again with the history's own tidal heat (HF4c.1 closing
+    // the classifier's shared copy): what the timeline's heat flow, plumes
+    // and shells read. The history itself kept the first pass's lids.
+    if let Some(c) = env.core.as_ref() {
+        cx.tidal_steps = Some(c.steps.iter().map(|x| (x.t_gyr, x.heat_tidal)).collect());
+        cx.shell_steps = Some(c.steps.iter().map(|x| (x.t_gyr, x.shell_heat)).collect());
+        let (timeline, events, regime) = classify(s, b, &cx);
+        let def = &s.regimes[&regime];
+        env.kind = def.kind.clone();
+        env.regime_label = def.label.clone();
+        env.dial = def.dial.clone();
+        env.speculative = def.speculative;
+        env.source = def.source.clone();
+        env.regime_now = regime;
+        env.timeline = timeline;
+        env.events = events;
+    }
+    // The heat its own response gave now is the world's tidal heat (the
+    // given heat where one is given): what plumes, ice and the rest read.
+    if let Some(now) = env.core.as_ref().and_then(|c| c.steps.last()) {
+        if b.tidal_w_m2.is_none() {
+            env.tidal_w_m2 = now.heat_tidal;
+        }
+        if let Some(t) = env.tide_orbit.as_mut() {
+            let area = 4.0 * m::PI * r * r;
+            t.model_heat_w = now.tidal_own * area;
+            if b.tidal_w_m2.is_none() {
+                t.heat_w = now.heat_tidal * area;
+            }
+        }
+    }
     env
+}
+
+/// A value kept by date, read linearly between dates and held past the
+/// ends.
+fn steps_at(v: &[(f64, f64)], t: f64) -> f64 {
+    let Some(first) = v.first() else { return 0.0 };
+    if t <= first.0 {
+        return first.1;
+    }
+    for w in v.windows(2) {
+        let ((t0, y0), (t1, y1)) = (w[0], w[1]);
+        if t <= t1 {
+            let f = if t1 > t0 { (t - t0) / (t1 - t0) } else { 1.0 };
+            return y0 + (y1 - y0) * f;
+        }
+    }
+    v.last().map_or(0.0, |x| x.1)
+}
+
+/// The orbit's mean motion, rad/s: the frequency a locked moon is flexed at.
+fn mean_motion(b: &Body, o: &Orbit) -> f64 {
+    let a = o.a_au * AU_M;
+    if a <= 0.0 {
+        return 0.0;
+    }
+    m::sqrt(G * (o.host_msun * M_SUN_KG + b.mass_earth * M_EARTH_KG) / (a * a * a))
 }
 
 fn span(cx: &Ctx, regime: &str, from: f64, to: f64) -> RegimeSpan {
@@ -850,6 +1190,10 @@ fn describe(k: &str, v: f64) -> String {
             v
         ),
         "tidal_w_m2" => format!("tidal heat {:.3} W/m²", v),
+        "shell_renewal" => format!(
+            "ice shell renewal {:.2} (heat made in the shell against heat from below)",
+            v
+        ),
         _ => format!("{} {}", k.replace('_', " "), fmt_num(v)),
     }
 }
@@ -898,6 +1242,8 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 r_process_rel: inh.r_process_rel,
                 age_gyr: ((now_myr - p.formed_myr) / 1000.0).max(0.0),
                 magma_end_myr: (w.magma_ocean_end_myr - p.formed_myr).max(0.0),
+                mantle_water_kg: Some(w.mantle_water_kg),
+                giant_impact_share: Some(w.giant_impact_share),
                 climate: Climate::Star {
                     life: Box::new(star.life.clone()),
                     z: inh.z,
@@ -917,12 +1263,15 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                         .collect(),
                 },
                 tidal_w_m2: None,
+                tidal_rounding_gyr: None,
+                tidal_rock_share: None,
                 orbit: Some(Orbit {
                     a_au: p.a_au,
                     e: p.e,
                     host_msun: star.mass,
                 }),
                 locked: None,
+                tide_orbit: None,
                 tidal_history: vec![],
                 spin_hours: spin.map(|x| x.spin_hours),
                 obliquity_deg: spin.map(|x| x.obliquity_deg),
@@ -934,6 +1283,13 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 star_e: None,
                 shade: Default::default(),
                 bond_albedo: None,
+                // TC1: what it collected that is not gas, over everything it collected.
+                heavy_share: {
+                    let solid: f64 = p.by_group.iter().sum();
+                    (solid + p.gas > 0.0).then(|| solid / (solid + p.gas.max(0.0)))
+                },
+                star_z: Some(inh.z),
+                own_heat_w_m2: None,
             }
         })
         .collect()

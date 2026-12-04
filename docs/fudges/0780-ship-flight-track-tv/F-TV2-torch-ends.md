@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| F-TV2-torch-ends | `flightplan.rs` `solve_leg` (torch, spiral) | A torch flight or a spiral flies its closed form from a point on the leaving parking orbit to a point on the arriving one; the climb out of and the fall into each world's pull is not flown, and the burn at each end is marked without a size | A torch at a tenth of a gee and up leaves a world's well in hours, small beside the flight; a spiral's months of escape spiralling are folded into its sweep | The spiral leg-maker's escape and capture spirals kept as checkpoints, and a torch flight whose ends follow the world's pull | stand-in |

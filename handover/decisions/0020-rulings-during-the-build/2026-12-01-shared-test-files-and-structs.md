@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 1 Dec 2026 | Two merge-safety rules (coordinator, after four green PRs fell into conflict that evening). 1. Never append a test at the end of a shared test file such as `crates/sse-kernel/src/sol_tests.rs`; put it next to the tests it belongs with, or in its own new file or module where the crate allows. 2. A PR that adds or changes a field on a widely built struct such as the kernel's `Resolved` says so in its description, and after merging confirms `main` still builds (a text-clean merge broke another PR that built `Resolved` by hand). | Every thread; START-HERE standing rules |

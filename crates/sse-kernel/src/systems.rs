@@ -1107,6 +1107,109 @@ pub(crate) fn read_activity(
     Ok(Response::ActivityRead { stars: out })
 }
 
+/// A star's light now and its light curve (XO19).
+pub(crate) fn read_light_curve(
+    stars: Vec<serde_json::Value>,
+    seed: Option<&str>,
+    at_s: Option<sse_core::time::Instant>,
+    from_s: Option<sse_core::time::Instant>,
+    to_s: Option<sse_core::time::Instant>,
+    samples: usize,
+) -> Out {
+    use sse_activity::pulse::*;
+    use sse_core::time::Instant;
+    let bad = |e: String| err("bad_light_curve", e);
+    if samples > MAX_SAMPLES {
+        return Err(bad(format!("at most {MAX_SAMPLES} samples")));
+    }
+    let span = match (from_s, to_s, samples) {
+        (_, _, 0) => None,
+        (Some(a), Some(b), n) if b.since(a) >= 0.0 => Some((a, b.since(a), n)),
+        (Some(_), Some(_), _) => return Err(bad("to_s comes before from_s".into())),
+        _ => return Err(bad("samples need from_s and to_s".into())),
+    };
+    let seed = sse_core::Seed::from_text(seed.unwrap_or("sse4"));
+    let set = sse_activity::Settings::default();
+    let table = sse_light::LightTable::base();
+    let vis = table.band("visible").map(|b| (b.from_m, b.to_m));
+    let visible = |r_m: f64, t_k: f64| -> Option<f64> {
+        let (a, b) = vis?;
+        let p = sse_light::Part::Thermal {
+            t_k,
+            area_m2: 4.0 * sse_core::math::PI * r_m * r_m,
+            emissivity: 1.0,
+            cause: "photosphere".into(),
+        };
+        Some(sse_light::part_power(&p, a, b, &table))
+    };
+    let mut out = vec![];
+    for (n, mut v) in stars.into_iter().enumerate() {
+        let assumed_z = v.get("metallicity_z").is_none();
+        if assumed_z {
+            v["metallicity_z"] = serde_json::json!(crate::adopt::DEFAULT_Z);
+        }
+        let s: PulseStar = serde_json::from_value(v).map_err(|e| bad(format!("star {n}: {e}")))?;
+        let mut p = pulsation(&seed, &s).map_err(bad)?;
+        if assumed_z {
+            p.stand_ins
+                .push("no metal content was given, so the Sun's is assumed".into());
+        }
+        let at = match at_s {
+            Some(t) => t,
+            None => Instant::from_seconds_f64(s.star.age_s)
+                .map_err(|e| bad(format!("star {n}: age: {e}")))?,
+        };
+        let now = state_at(&p, &s, at).map_err(bad)?;
+        let ln = light_now(&seed, &s, &p, &now, &set).map_err(bad)?;
+        let curve = p.modes.first().map(|md| {
+            let ph = phase_at(md, at);
+            serde_json::json!({
+                "period_s": md.period_s,
+                "phase_offset": md.phase_offset,
+                "phase": ph,
+                "epoch_s": now.at_s - ph * md.period_s,
+                "light_peak_to_peak": p.light_peak_to_peak,
+                "visible_peak_to_peak_mag": p.visible_peak_to_peak_mag,
+                "modes": p.modes.len(),
+            })
+        });
+        let mut one = serde_json::json!({
+            "address": s.star.address,
+            "pulsation": p,
+            "now": now,
+            "light_now": ln,
+            "light_curve": curve,
+        });
+        if let Some((a, len, k)) = span {
+            let base = visible(s.star.radius_m, s.star.teff_k);
+            let mut rows = Vec::with_capacity(k);
+            for i in 0..k {
+                let f = if k > 1 {
+                    i as f64 / (k - 1) as f64
+                } else {
+                    0.0
+                };
+                let t = a.after(len * f).map_err(|e| bad(format!("sample: {e}")))?;
+                let st = state_at(&p, &s, t).map_err(bad)?;
+                let vis_share = match (base, visible(st.radius_m, st.teff_k)) {
+                    (Some(b), Some(x)) if b > 0.0 => Some(x / b),
+                    _ => None,
+                };
+                rows.push(serde_json::json!({
+                    "t_s": st.at_s,
+                    "light": st.light,
+                    "radius": st.radius,
+                    "teff": st.teff,
+                    "visible": vis_share,
+                }));
+            }
+            one["samples"] = serde_json::Value::Array(rows);
+        }
+        out.push(one);
+    }
+    Ok(Response::LightCurveRead { stars: out })
+}
+
 /// Planet finding from afar (O13).
 pub(crate) fn survey_planets(survey: serde_json::Value) -> Out {
     let sv: sse_survey::Survey =
@@ -1208,7 +1311,10 @@ pub(crate) fn pair_flow(
         &[],
         &time.star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1290,7 +1396,10 @@ pub(crate) fn age_pair(
         &planets,
         &star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &sse_core::Seed::from_text(seed.as_deref().unwrap_or("sse4")),
     )
     .map_err(|e| err("bad_pair", e))?;
@@ -1332,7 +1441,10 @@ pub(crate) fn read_novae(
         &[],
         &time.star,
         &sse_time::binary::BinaryRules::default(),
-        &PairSettings::default(),
+        &PairSettings {
+            neutron_star: time.neutron_star.clone(),
+            ..PairSettings::default()
+        },
         &seed,
     )
     .map_err(|e| err("bad_pair", e))?;

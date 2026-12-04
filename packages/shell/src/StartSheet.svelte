@@ -15,7 +15,16 @@
   import { reducedMotion } from "../../chart-grammar/src/index.ts";
   import { loadPref, savePref } from "./prefs.ts";
 
-  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" } | { door: "starter"; starter: "alpha_centauri" | "kepler_16" };
+  export type Starter = "alpha_centauri" | "sirius" | "procyon" | "61_cygni" | "kepler_16";
+  export type StartAction = StartOpens | { door: "sol" | "carry" | "grow" | "bring" | "chart"; then?: "ahead" } | { door: "starter"; starter: Starter };
+  // The measured double stars in packs/base-starters, in the order the line names them.
+  const STARTERS: readonly { id: Starter; name: string }[] = [
+    { id: "alpha_centauri", name: "Alpha Centauri" },
+    { id: "sirius", name: "Sirius" },
+    { id: "procyon", name: "Procyon" },
+    { id: "61_cygni", name: "61 Cygni" },
+    { id: "kepler_16", name: "Kepler-16" },
+  ];
   interface AtlasEntry {
     verb: string;
     hint: string;
@@ -143,9 +152,7 @@
         {#if built.has("sol")}
           <button type="button" class="door" class:primary={!carryOn} data-door="sol" disabled={!ready} onclick={() => open({ door: "sol" })}><b>Open the Solar System</b><span>{#if !carryOn}<em class="here">Start here.</em> {/if}The Sun, its planets and belts, as measured</span></button>
           <p class="doubles" data-doubles>Or a double star, as measured:
-            <button type="button" class="linkbtn" data-door="starter" data-starter="alpha_centauri" disabled={!ready} onclick={() => open({ door: "starter", starter: "alpha_centauri" })}>Alpha Centauri</button>
-            ·
-            <button type="button" class="linkbtn" data-door="starter" data-starter="kepler_16" disabled={!ready} onclick={() => open({ door: "starter", starter: "kepler_16" })}>Kepler-16</button>
+            {#each STARTERS as s, i (s.id)}{#if i}{" · "}{/if}<button type="button" class="linkbtn" data-door="starter" data-starter={s.id} disabled={!ready} onclick={() => open({ door: "starter", starter: s.id })}>{s.name}</button>{/each}
           </p>
         {/if}
         {#if carryOn}

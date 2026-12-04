@@ -326,7 +326,13 @@ fn the_catalogued_starter_systems_load() {
     let m = PackManifest::from_json(text).unwrap();
     assert_eq!(m.id, "sse.base-starters");
     let doc: serde_json::Value = serde_json::from_str(text).unwrap();
-    for (key, n) in [("alpha_centauri", 3), ("kepler_16", 3)] {
+    for (key, n) in [
+        ("alpha_centauri", 3),
+        ("kepler_16", 3),
+        ("sirius", 2),
+        ("procyon", 2),
+        ("61_cygni", 2),
+    ] {
         let s = &doc["provides"]["other"][key];
         let srcs: Vec<&str> = s["sources"]
             .as_array()
