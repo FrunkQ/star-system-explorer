@@ -629,8 +629,12 @@
           reading = { done, of: order.length, none, why: noneWhy, inView, ahead: left.length };
           const addr = s.address;
           const cr = untrack(() => ctx.workspace.clock);
+          const tr = untrack(() => ctx.workspace.time);
           await readTrueWorld(ctx, sys, addr, label(s), {
             quick: !!cr && cr.rate !== 0,
+            // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
+            // from the campaign's now, is drawn for the date shown.
+            ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, performance.now())) / 3600) * 3600 } : {}),
             tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);

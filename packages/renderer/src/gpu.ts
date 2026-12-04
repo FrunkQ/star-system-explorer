@@ -20,6 +20,7 @@ import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
 import { makeDeckMaterial, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
 import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
+import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
@@ -44,7 +45,7 @@ export interface GpuItem {
     texture: TrueTexture;
     version?: number | string;
     /** A giant's face rolled by its jets (gpu-face-roll.ts, JB7): seconds since its date, its radius and rows' winds. */
-    roll?: { since_s: number; radius_m: number; rowEast: Float64Array };
+    roll?: { since_s: number; radius_m: number; rowEast: Float64Array; storms?: readonly FlowStorm[] };
   };
   /** True look: a star, drawn by its own light (not lit). */
   shines?: boolean;
@@ -405,7 +406,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const key = it.surface ? `${it.surface.key}${roll ? "|roll" : ""}` : `plain:${it.colour}:${it.id}`;
     const hit = litMats.get(key);
     if (hit) {
-      if (roll) rolls.get(key)?.set(roll.since_s, roll.radius_m, roll.rowEast);
+      if (roll) rolls.get(key)?.set(roll.since_s, roll.radius_m, roll.rowEast, roll.storms);
       const map = textures.get(key);
       const v = it.surface?.version ?? 0;
       if (map && it.surface && versions.get(key) !== v) {
@@ -423,7 +424,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           if (r && roll) {
             r.dispose();
             const nr = makeFaceRoll(next, roll.rowEast);
-            nr.set(roll.since_s, roll.radius_m, roll.rowEast);
+            nr.set(roll.since_s, roll.radius_m, roll.rowEast, roll.storms);
             rolls.set(key, nr);
             hit.colorNode = nr.colorNode;
           }
@@ -442,7 +443,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     const m = new MeshStandardNodeMaterial({ color: map ? 0xffffff : new Color(it.colour), map, roughness: 1, metalness: 0 });
     if (map && roll) {
       const r = makeFaceRoll(map, roll.rowEast);
-      r.set(roll.since_s, roll.radius_m, roll.rowEast);
+      r.set(roll.since_s, roll.radius_m, roll.rowEast, roll.storms);
       rolls.set(key, r);
       m.colorNode = r.colorNode;
     }

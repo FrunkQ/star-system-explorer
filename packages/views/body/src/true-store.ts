@@ -72,6 +72,8 @@ export interface TrueReadHooks {
   stirred?: (was: TrueTexture, still: TrueTexture) => void;
   /** Only the quick stirred picture is wanted (JB7: the clock is running, and a fresh face comes in a moment). */
   quick?: boolean;
+  /** The kernel's date to read the face for, seconds (JB7: the picture clock's); absent, the campaign's now. */
+  at_s?: number;
 }
 
 /**
@@ -124,30 +126,36 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
             : (t as unknown as Record<string | symbol, unknown>)[p],
     });
     const quick = hooks.quick ?? clockRunning;
-    const f = await readTrueFace(reader, system, address, quick ? { quick: true } : {});
+    const f = await readTrueFace(reader, system, address, { ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
     let stored: TrueTexture | string | undefined;
+    let pending: { still: TrueTexture; final: boolean } | null = null;
+    let flush = () => {};
     // A giant's stirred pictures as they are built (JB5): the folds first, then the traced still, each taking the
     // place of what is shown, unless the world has been read again meanwhile; the folds never replace the still.
     if (typeof f !== "string" && (f.stirred || f.stirredSoon)) {
       let soon: TrueTexture | null = null;
       let last = false;
-      void f.stirredSoon?.then((still) => {
-        const was = stored;
-        if (!still || last || !was || typeof was === "string" || trueSurfaces.get(key) !== was) return;
-        soon = still;
-        trueSurfaces.set(key, still);
-        hooks.stirred?.(was, still);
-        for (const fn of stirredListeners) fn(key, was, still);
-      });
-      void f.stirred?.then((still) => {
+      // A stirred picture that comes before the face is stored waits for it (it was dropped, and the grey disc stayed:
+      // AC-ProArt, 4 Dec), then takes its place.
+      const put = (still: TrueTexture, final: boolean) => {
+        if (!stored) return void (pending = { still, final });
         const was = trueSurfaces.get(key);
-        if (!still || !stored || typeof stored === "string" || !was || typeof was === "string" || (was !== stored && was !== soon)) return;
-        last = true;
+        if (typeof stored === "string" || !was || typeof was === "string" || (was !== stored && was !== soon)) return;
+        if (final) last = true;
+        else if (last) return;
+        else soon = still;
         trueSurfaces.set(key, still);
         hooks.stirred?.(was, still);
         for (const fn of stirredListeners) fn(key, was, still);
-      });
+      };
+      void f.stirredSoon?.then((still) => void (still && put(still, false)));
+      void f.stirred?.then((still) => void (still && put(still, true)));
+      flush = () => {
+        const p = pending;
+        pending = null;
+        if (p) put(p.still, p.final);
+      };
     }
     const pf = plumeFacts(record);
     if (pf) truePlumes.set(key, pf);
@@ -171,6 +179,7 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
     stored = typeof f === "string" ? f : withFiner(quickFace ?? f.tex, finerTiles(key));
     trueSurfaces.set(key, stored);
     finerGround(key, finerTiles(key));
+    flush();
   })().finally(() => reading.delete(key));
   reading.set(key, p);
   return p;

@@ -975,7 +975,7 @@ export function stirMode(asked?: boolean): StirMode {
  * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
  * again in a moment).
  */
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean } = {}): Promise<AirLook | string> {
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean; at_s?: number } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -985,8 +985,9 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const ground =
     s.ok && !giantDeck ? trueSurface(withGround(s.tiles, await readGroundOptics(k, groundRowsOf(s.record, body))), 128, 64, stains) : null;
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
-  const now = await k.campaignNow();
-  const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;
+  // `at_s`: a date asked for (JB7: the picture clock's while it runs), else the campaign's now.
+  const now = opts.at_s !== undefined ? null : await k.campaignNow();
+  const at_s = opts.at_s ?? (now && now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined);
   const air = await readAirTiles(k, system, body, { ...(at_s !== undefined ? { at_s, day: at_s / constant("day") } : {}), colour: giantDeck, ...(ground ? { n: AIR_N_GROUND } : {}) });
   const gas = ground ? await readTrueAir(k, system, body) : null;
   // Its haze in the air's shell too (PQ4), so the limb is the haze's colour, not clean air's blue.
@@ -1073,8 +1074,10 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
       return stirFace(key, src.tex, ct.data as CarryTable, mixed);
     })().catch(() => null);
   }
-  // Only a view that carries the bands asks for the storms (the size comparison); the rest skip the kernel call.
-  if (look.flow && opts.storms) {
+  // A giant read closer carries its storms where the face draws them (JB7: the GPU rolls each whole); otherwise only a
+  // view that carries the bands asks for them (the size comparison), and the rest skip the kernel call.
+  if (look.flow && detail) look.flow.storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ lat_deg: x.lat_deg, lon_deg: x.lon_deg, size_km: x.size_km }));
+  else if (look.flow && opts.storms) {
     // The storms, so each is carried as one piece as the bands slide (VP-A1).
     const live = detail?.systems ?? (await (async () => {
       const sy = await k.weather({ want: "systems", system, body, ...(at_s !== undefined ? { at_s } : {}), day });

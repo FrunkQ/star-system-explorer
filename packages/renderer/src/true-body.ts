@@ -189,7 +189,7 @@ export function trueLook(b: TrueBody): TrueLook {
     if (f && f.dt_s && b.radius_m && b.radius_m > 0)
       out.surface = { key: b.key, texture: flowFace(b.surface, f.flow, { radius_m: b.radius_m, dt_s: f.dt_s }), version: `${pictureId(b.surface)}:${f.dt_s}` };
     else if (b.roll && b.radius_m && b.radius_m > 0 && b.roll.flow.rowEast.length)
-      out.surface = { key: b.key, texture: b.surface, version: pictureId(b.surface), roll: { since_s: b.roll.since_s, radius_m: b.radius_m, rowEast: b.roll.flow.rowEast } };
+      out.surface = { key: b.key, texture: b.surface, version: pictureId(b.surface), roll: { since_s: b.roll.since_s, radius_m: b.radius_m, rowEast: b.roll.flow.rowEast, ...(b.roll.flow.storms ? { storms: b.roll.flow.storms } : {}) } };
     else out.surface = { key: b.key, texture: b.surface, version: pictureId(b.surface) };
   }
   // Liquid ground glints in its star's light (gpu-shade.ts): drawn on the face pictures, which carry where it is wet.

@@ -80,6 +80,9 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
   const have = kept.get(key);
   if (have) return Promise.resolve(have);
   const run = queue.then(async () => {
+    // Asked twice before the first was built (two readers of one world): the second takes the first's picture.
+    const done = kept.get(key);
+    if (done) return done;
     const t0 = performance.now();
     const folds = new Folds(table as FoldTable);
     const r = await renderer();
