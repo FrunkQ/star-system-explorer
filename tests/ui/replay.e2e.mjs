@@ -41,7 +41,8 @@ try {
     await dlg.getByRole("tab", { name: "Grow a new system" }).click();
     await dlg.getByRole("textbox", { name: "Seed" }).fill("first light");
     await dlg.getByRole("button", { name: "Grow it" }).click();
-    const worlds = Number(await dlg.getByLabel("Formation result").getAttribute("data-worlds", { timeout: 20000 }));
+    // The replay shows the main disc; a companion star's own worlds (BX6) are not in it.
+    const worlds = Number(await dlg.getByLabel("Formation result").getAttribute("data-main-worlds", { timeout: 20000 }));
     await dlg.locator("[data-watch-form]").click();
     const rp = gm.locator(".replay");
     await rp.waitFor();
