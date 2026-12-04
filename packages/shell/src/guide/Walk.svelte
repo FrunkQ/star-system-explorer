@@ -104,9 +104,14 @@
     const size = () => ((vw = window.innerWidth), (vh = window.innerHeight));
     // A press on the step's control, seen before the control's own handler runs (capture), so a control that closes
     // itself still counts.
+    // A pointerup is counted a moment later, after the click it makes: counted at once, the caption changes (Done.) and
+    // can move over the control before the browser picks where a tap's click goes, so the control never gets it (4 Dec
+    // 2026, a phone: +20 Gyr and Throw away tapped during the demonstration did nothing, yet the walk moved on).
     const press = (e: Event) => {
       const t = e.target as Node | null;
-      if (el && t && el.contains(t)) pressed = true;
+      if (!el || !t || !el.contains(t)) return;
+      if (e.type === "pointerup") setTimeout(() => (pressed = true));
+      else pressed = true;
     };
     window.addEventListener("resize", size);
     document.addEventListener("click", press, true);

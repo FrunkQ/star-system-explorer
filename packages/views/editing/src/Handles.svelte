@@ -101,7 +101,12 @@
   });
 
   let open = $state<string | null>(null);
-  let followed = $state<{ handle: string; change: Followed; rest: Followed[] | null } | null>(null);
+  // `undo` is how deep the undo stack was with this change on it: once Undo takes the change back the stack is
+  // shallower and the card no longer says it (4 Dec 2026, a phone: "1.52 AU → 0.502 AU" stayed after the Undo).
+  let followed = $state<{ handle: string; change: Followed; rest: Followed[] | null; undo: number } | null>(null);
+  $effect(() => {
+    if (followed && ws.undo.length < followed.undo) followed = null;
+  });
   // Another body closes the strip; a reread of the same body (a new scene after a change or a desk switch) does not.
   let openFor: string | null = null;
   $effect(() => {
@@ -228,13 +233,14 @@
     const r = await commitFields(ctx.session, ws, { address: subject.address, edits, display, before_display, ...(source ? { evidence: "catalogued" as const, source } : {}) });
     if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
     const rev = ws.revision;
+    const undoDepth = ws.undo.length;
     const again = await ctx.session.resolvedSystem(system, undefined, ws.branch?.id);
     if (again.ok && rev >= readAt) {
       readAt = rev;
       facts = again.result.facts as Record<string, Record<string, Json>>;
       surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
     }
-    followed = { handle: label === "Air" ? "air" : label === "Makeup" || label === "Radius" ? "makeup" : label === "Star" ? "mass" : "sheet", change: { label, before: before_display, after: display }, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null };
+    followed = { handle: label === "Air" ? "air" : label === "Makeup" || label === "Radius" ? "makeup" : label === "Star" ? "mass" : "sheet", change: { label, before: before_display, after: display }, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null, undo: undoDepth };
     return null;
   }
 
@@ -259,6 +265,7 @@
     });
     if (r.status !== "applied") return r.status === "pending" ? "Sent to the GM to approve." : r.status === "refused" ? r.reason : r.message;
     const rev = ws.revision;
+    const undoDepth = ws.undo.length;
     const again = await ctx.session.resolvedSystem(system, undefined, ws.branch?.id);
     if (again.ok && rev >= readAt) {
       readAt = rev;
@@ -266,7 +273,7 @@
       surfaces = (again.result as { surfaces?: unknown }).surfaces ?? null;
     }
     const change = { label: depth === "curious" ? h.names.curious : h.names.science, before: shown !== undefined ? "" : old === null ? "not set" : sayIt(old), after: display };
-    followed = { handle: id, change, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null };
+    followed = { handle: id, change, rest: again.ok ? whatFollowed(before, resultsOf(surfaces, subject.address), cls, { depth }) : null, undo: undoDepth };
     return null;
   }
 </script>

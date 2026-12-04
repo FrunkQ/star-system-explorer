@@ -3059,9 +3059,9 @@
   }
   /* Phone: the same card and ruler without the wide chart (H8.5). */
   @media (max-width: 760px) {
-    /* What is scrolled into view stops above the stuck ruler, never under it. */
+    /* What is scrolled into view stops a finger's margin above the stuck ruler, never under it or flush on it. */
     :global(html) {
-      scroll-padding-bottom: var(--sse-ruler-h, 0px);
+      scroll-padding-bottom: calc(var(--sse-ruler-h, 0px) + 16px);
     }
     .app {
       grid-template-rows: 56px auto auto auto auto;
