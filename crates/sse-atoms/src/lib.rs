@@ -634,6 +634,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("remnant.equilibrium_period", "the spin period gas falling onto a neutron star pushes it towards"),
     ("remnant.accreted_mass", "gas a neutron star has swallowed from a companion"),
     ("remnant.glitch_mean_step", "a pulsar's mean glitch, as a share of its spin rate"),
+    ("remnant.ion_mass", "mean mass of the ions in a white dwarf's core, atomic mass units"),
     ("binary.total_mass", "both bodies' mass together"),
     ("binary.kick_velocity", "one component of a newborn remnant's kick speed"),
     ("orbit.distance", "distance between two orbiting bodies at one moment"),

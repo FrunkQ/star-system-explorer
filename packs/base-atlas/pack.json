@@ -12538,11 +12538,11 @@
      "source": "sse.base-atlas",
      "examples": [
       {
-       "name": "a 4.2 solar-mass star at 8.87e+03 million years (DX 9.5)",
+       "name": "a 4.2 solar-mass star at 8.87e+03 million years (DX 10)",
        "values": {
         "star.class_family": "white-dwarf",
         "star.class_kind": "DX",
-        "star.spectral_class": "DX 9.5",
+        "star.spectral_class": "DX 10",
         "star.sample_mass_msun": 4.204247461298211,
         "star.sample_age_yr": 8871720783.298674,
         "star.sample_feh": 0.0
@@ -12575,11 +12575,11 @@
      "source": "sse.base-atlas",
      "examples": [
       {
-       "name": "a 4.2 solar-mass star at 8.87e+03 million years (DX 9.5)",
+       "name": "a 4.2 solar-mass star at 8.87e+03 million years (DX 10)",
        "values": {
         "star.class_family": "white-dwarf",
         "star.class_kind": "DX",
-        "star.spectral_class": "DX 9.5",
+        "star.spectral_class": "DX 10",
         "star.sample_mass_msun": 4.204247461298211,
         "star.sample_age_yr": 8871720783.298674,
         "star.sample_feh": 0.0
