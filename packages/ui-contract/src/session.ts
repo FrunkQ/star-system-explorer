@@ -29,7 +29,8 @@ export interface SkyAsk {
 
 /** One ask of the kernel `weather` op (presentation reads; nothing is recorded). */
 export interface WeatherAsk {
-  want: "climate" | "systems" | "field" | "report" | "glint" | "column" | "sound";
+  /** `from_here`: what light is like at every level of a giant's air, for going down into it. */
+  want: "climate" | "systems" | "field" | "report" | "glint" | "column" | "sound" | "from_here";
   world?: string;
   system?: string;
   body?: string;

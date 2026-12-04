@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/from-here.ts` `beamAt`, `walk` (FH8, the view inside a giant) | The kernel works the column out for the star overhead; the view slants the beam by e^(−τ(1/μ₀ − 1)) from the overhead optical depth and dims the scattered light by the sine of the star's height. | One kernel read per place serves every hour of the day, and the time of day can be dragged without asking the kernel again. | The kernel's two-stream run at the star's own height, asked again when the hour changes. | open |
