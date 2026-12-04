@@ -44,6 +44,8 @@ fixed line) had one disc round both. No world was trimmed by a companion's pull.
 ## Left for BX6b
 - Ageing runs round the primary only, so a companion's worlds stay at their formed orbits (fudge register row).
 - Small bodies (`sse-kernel` `small.rs`, dust) read the main disc's leftovers only.
+- "Watch it form" (the replay) and the formation screen's tracks follow the main disc only; Make a system says how
+  many worlds the companions grew.
 - Quadruples and more: the mechanism takes any tree, but the star stage draws at most three stars in a chain.
   Real surveys put about 3 percent of systems at four or more (Tokovinin 2014); a 2+2 draw is a small follow-on in
   `stars.rs`.

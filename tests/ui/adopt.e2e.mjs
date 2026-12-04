@@ -48,7 +48,8 @@ try {
     await dlg.getByRole("button", { name: "Grow it" }).click();
     const result = dlg.getByLabel("Formation result");
     await result.waitFor({ timeout: 20000 });
-    const worlds = Number(await result.getAttribute("data-worlds"));
+    // The chart opens on the primary's frame: its worlds, not those a companion star holds in its own (BX6).
+    const worlds = Number(await result.getAttribute("data-main-worlds"));
     assert.ok(worlds > 0);
     await shot(gm, "v13-adopt-preview");
     await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();

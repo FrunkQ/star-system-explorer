@@ -463,6 +463,12 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
   };
 }
 
+/** How many of a run's worlds a companion star grew in its own disc (BX6: they are addressed under that star). */
+export function companionWorlds(r: FormationRan): number {
+  const stars = new Set(r.run.history.stars.slice(1).map((s) => s.address));
+  return r.run.worlds.filter((w) => stars.has(w.address.slice(0, w.address.lastIndexOf("/")))).length;
+}
+
 /** Why a run made no worlds, in words, when the growth stage says so. */
 export function noWorldsWhy(r: FormationRan): string | null {
   if (r.run.worlds.length) return null;

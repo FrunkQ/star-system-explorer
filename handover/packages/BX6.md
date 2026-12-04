@@ -40,5 +40,10 @@ mass transfer and flares"; this log is BX6's record.
 - `ui-contract/test/adopt.test.ts`: preview and read-back both hang the companion's worlds on it. `replay.test.ts` now compares the replay (the main disc) with the main disc's worlds.
 - Updated to the design: `sse-kernel` `classify_preview` test reads a star as a body whose own segment is a star (a companion's worlds live under it).
 
+## Browser tests
+`replay.e2e`, `adopt.e2e` and `formation.e2e` count the main disc's worlds (`data-main-worlds`): the replay, the
+chart's primary frame and the formation tracks show the main disc; the chart draws the companion's worlds in its
+own frame (checked in headless Chromium). Make a system now says "and its companion (N round the companion)".
+
 ## Not done (BX6b)
 Ageing companion worlds with their star; small bodies of other discs; quadruple draws; discs that feel each other.
