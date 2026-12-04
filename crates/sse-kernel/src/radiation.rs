@@ -63,17 +63,30 @@ pub(crate) fn belt_power_at(
     let name = host_name.unwrap_or(&host.label);
     // The Solar System's measured fields (the field op's fixture), by name,
     // when the moon is one of the measured planet's moons (its orbit there).
-    let sol = sol_fields(set)
+    let measured = sol_fields(set)
         .iter()
-        .filter(|f| f.name.eq_ignore_ascii_case(name))
-        .find_map(|f| {
-            let g = f.read.moon_ground.iter().find(|g| near(g.distance_m))?;
-            Some((
+        .find(|f| f.name.eq_ignore_ascii_case(name));
+    let sol = match measured {
+        Some(f) => match f.read.moon_ground.iter().find(|g| near(g.distance_m)) {
+            Some(g) => Some((
                 f.read.belts.clone(),
                 g.clone(),
                 format!("{name}'s measured field"),
-            ))
-        });
+            )),
+            // A moon outside the measured belts takes nothing from them (the
+            // field's own rule, `moon_grounds`): no second field to work out.
+            None if f
+                .read
+                .belts
+                .as_ref()
+                .is_none_or(|bl| d <= bl.inner_m || d >= bl.outer_m) =>
+            {
+                return None
+            }
+            None => None,
+        },
+        None => None,
+    };
     let (belts, g, from) = match sol {
         Some(x) => x,
         None => {

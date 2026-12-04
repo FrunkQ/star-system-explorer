@@ -2386,6 +2386,36 @@
         "unit": "1",
         "src": "nssdca-neptunian-sats"
        },
+       "planet.surface_temperature": {
+        "v": 38.0,
+        "unit": "K",
+        "src": "tyler1989",
+        "note": "the ice's temperature for vapour-pressure equilibrium, Voyager 2 (1989)"
+       },
+       "atmosphere.surface_pressure": {
+        "v": 1.41,
+        "unit": "Pa",
+        "src": "marquesoliveira2022",
+        "note": "14.1 +/- 0.4 microbar (2017), back at the 1989 Voyager value"
+       },
+       "atmosphere.main": {
+        "v": "n2",
+        "unit": "substance",
+        "src": "marquesoliveira2022",
+        "note": "nitrogen with a trace of methane, by volume"
+       },
+       "atmosphere.composition.n2": {
+        "v": 0.9999,
+        "unit": "1",
+        "src": "tyler1989",
+        "note": "by volume; carbon monoxide left out (not read)"
+       },
+       "atmosphere.composition.ch4": {
+        "v": 0.0001,
+        "unit": "1",
+        "src": "tyler1989",
+        "note": "about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"
+       },
        "spin.model": {
         "v": "iau-wgccre:triton",
         "unit": "model",
@@ -2980,6 +3010,12 @@
       "doi": "10.1038/s41550-021-01339-7"
      },
      {
+      "id": "marquesoliveira2022",
+      "text": "Marques Oliveira, J. et al. 2022, A&A 659, A136: Triton's atmosphere from the 5 October 2017 stellar occultation (surface 14.1 +/- 0.4 microbar; Voyager 2 radio occultation re-analysed to agree)",
+      "status": "verified",
+      "doi": "10.1051/0004-6361/202141443"
+     },
+     {
       "id": "mcdonough2003",
       "text": "McDonough, W. F. 2003, Treatise on Geochemistry 2, 547: compositional model for the Earth's core (the core is 32.5% of Earth's mass)",
       "status": "unverified",
@@ -3164,6 +3200,12 @@
       "text": "Trujillo, C. A., Jewitt, D. C. and Luu, J. X. 2001, AJ 122, 457: properties of the trans-Neptunian belt, statistics from the Canada-France-Hawaii Telescope survey (an outer edge to the classical belt at 50 AU)",
       "status": "verified",
       "doi": "10.1086/321117"
+     },
+     {
+      "id": "tyler1989",
+      "text": "Tyler, G. L. et al. 1989, Science 246, 1466: Voyager radio science observations of Neptune and Triton (Triton's air in vapour-pressure equilibrium with its ice near 38 K, methane mixing ratio about 1e-4)",
+      "status": "verified",
+      "doi": "10.1126/science.246.4936.1466"
      },
      {
       "id": "weber2011",
