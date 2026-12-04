@@ -43,7 +43,7 @@ mass transfer and flares"; this log is BX6's record.
 ## Browser tests
 `replay.e2e`, `adopt.e2e` and `formation.e2e` count the main disc's worlds (`data-main-worlds`): the replay, the
 chart's primary frame and the formation tracks show the main disc; the chart draws the companion's worlds in its
-own frame (checked in headless Chromium). Make a system now says "and its companion (N round the companion)".
+own frame (checked in headless Chromium). Make a system now adds "N of them circle its companion star".
 
 ## Not done (BX6b)
 Ageing companion worlds with their star; small bodies of other discs; quadruple draws; discs that feel each other.
