@@ -191,6 +191,9 @@ export { formsHere, anythingClip, clipAt, freeOrbit, moonRecipes, GIANT_MASS_EAR
 export type { FormsHere, MoonRecipe, WorldKind } from "./add-here.ts";
 export { STRETCH_WORDS, zoneTicks, stretchAt, linesAround, stripRows, auWords, DIST_RANGE, distAt, distPos } from "./system-strip.ts";
 export type { StarZones, Stretch, StripTick, StripBody, StripRow } from "./system-strip.ts";
+// Add by hand, first cut (parity P5a): a system at a point on the Your systems map, a construct under the pointer on the chart.
+export { mapPointAt, drawAt, pointNear, bearingTo, nearestPlaced, POSITION_FIELD, POSITION_UNIT_FIELD, positionEdits, placedFormation, seedSlug, starAloneSave, GROUND_KINDS, templatesFor, firstHeightKm, constructUnder, parkPiece, placeWords } from "./by-hand.ts";
+export type { MapLayoutFrame, StarStart, ConstructPlace } from "./by-hand.ts";
 // Find in Look up: an element, constant or unit by name, symbol or id.
 export { findInSheet } from "./reference-find.ts";
 export type { RefHit } from "./reference-find.ts";

@@ -10,6 +10,8 @@
   import { NamesHere } from "../../reference/src/index.ts";
   import { YOUR_SYSTEMS_CONTROLS } from "./controls.ts";
   import HomeCell from "./HomeCell.svelte";
+  import PlaceSystem from "./PlaceSystem.svelte";
+  import { commitFields, drawAt, mapPointAt, nearestPlaced, pointNear, positionEdits, type MapPoint } from "../../../ui-contract/src/index.ts";
   import { AreaKey, Overlays, PEN_WORDS, Pencilled, penOf, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { AREA_REACH_DEFAULT, areasFromHoldings, assignSlots, overlaySpecsOf, placeOnMap, reachInMapUnits, type AreaItem, type Holding, type ViewOverlay } from "../../../ui-contract/src/index.ts";
   import { DEFAULT_VIEW, gridLines, tableLandmarks, hudShows, systemRoutes, viewOptions, type RecordLink, layoutSystems, placeHash, readCampaignSystems, mapScaleBar, summaryWords, systemSummary, type CampaignSystem, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
@@ -76,14 +78,64 @@
   /** The campaign's own system opens as itself (an empty system in the link); the others by address. */
   const link = (x: CampaignSystem) => placeHash({ scale: "system", system: x.system === (ownSystem ?? "") ? "" : x.system });
   const S = 560;
+  const MIN_SPAN = 10;
+  // Add by hand (parity P5a): on the GM's Edit desk a system can be put at a point on the map, a listed one placed, or a
+  // new one added at a bearing and distance from one already there. The kernel makes it; its place is one change.
+  const canPlace = $derived(ctx.session.seat.authority === "gm" && ctx.workspace.mode === "edit");
+  let placing = $state<{ what: "new" } | { what: "move"; system: string; title: string } | null>(null);
+  let ghost = $state<[number, number] | null>(null);
+  let form = $state<{ at: MapPoint; near: { title: string; position: MapPoint } | null } | null>(null);
+  let placedNote = $state<{ text: string; system: string | null } | null>(null);
+  const round2 = (v: number) => Math.round(v * 100) / 100;
+  function arm(p: typeof placing) {
+    placing = p;
+    ghost = null;
+    form = null;
+    placedNote = null;
+  }
+  async function drop(e: PointerEvent): Promise<boolean> {
+    const p = placing;
+    if (!p) return false;
+    e.preventDefault();
+    const [mx, my] = toMap(e);
+    const at = mapPointAt(laid, S, mx, my);
+    placing = null;
+    ghost = null;
+    if (p.what === "new") {
+      const n = nearestPlaced(placed, at);
+      form = { at, near: n && n.system.position ? { title: n.system.title, position: n.system.position } : null };
+      return true;
+    }
+    const before = all.find((x) => x.system === p.system)?.position ?? null;
+    const r = await commitFields(ctx.session, ctx.workspace, { address: p.system, edits: positionEdits(at, unit, before), display: `${p.title} at ${round2(at.x)}, ${round2(at.y)}`, before_display: before ? `${p.title} where it was` : "not on the map" });
+    placedNote = { text: r.status === "applied" ? `${p.title} placed on the map. Undo takes it back.` : `Could not place ${p.title}: ${r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master"}.`, system: null };
+    return true;
+  }
+  function nearHere(x: CampaignSystem) {
+    if (!x.position) return;
+    arm(null);
+    form = { at: pointNear(x.position, 90, round2(laid.unitsPerPx * 60) || 1), near: { title: x.title, position: x.position } };
+  }
+  function placedOne(system: string, title: string, note: string, hash: string) {
+    form = null;
+    placedNote = { text: note, system };
+    if (ctx.adopted) ctx.adopted([{ system, title }], note, hash);
+    else ctx.workspace.revision++;
+  }
+  function onkey(e: KeyboardEvent) {
+    if (e.key === "Escape" && placing) arm(null);
+  }
   const routes = $derived(systemRoutes(links, all.map((x) => x.system)));
   let zoom = $state(1);
   let pan = $state<[number, number]>([0, 0]);
-  const laid = $derived(layoutSystems(all, S, 56));
+  // A lone system (or an empty map the GM is about to place on) is drawn in a frame at least this many units across.
+  const laid = $derived(layoutSystems(all, S, 56, MIN_SPAN));
   const at = $derived(new Map(laid.marks.map((m) => [m.system, m])));
   const placed = $derived(all.filter((x) => at.has(x.system)));
   const unplaced = $derived(all.filter((x) => !at.has(x.system)));
   const unit = $derived(placed.find((x) => x.unit)?.unit ?? null);
+  const ghostPoint = $derived(ghost ? mapPointAt(laid, S, ghost[0], ghost[1]) : null);
+  const ghostNear = $derived(ghostPoint ? nearestPlaced(placed, ghostPoint) : null);
   // Map layers (territory OV3 and OV4): a stacked pack's area layer, its holdings coloured out from each held system to
   // the layer's reach on this map, nearest held system winning where reaches meet. Shown when a pack declares one.
   const packs = $derived.by(() => {
@@ -157,9 +209,11 @@
   let drag: { x: number; y: number; pan: [number, number]; moved: boolean } | null = null;
   function ondown(e: PointerEvent) {
     if (e.button !== 0) return;
+    if (placing) return void drop(e);
     drag = { x: e.clientX, y: e.clientY, pan, moved: false };
   }
   function onmove(e: PointerEvent) {
+    if (placing) ghost = toMap(e);
     if (!drag || !svg) return;
     const r = svg.getBoundingClientRect();
     const k = S / zoom / (r.width || 1);
@@ -186,6 +240,7 @@
   const size = (x: CampaignSystem) => 5 + Math.min(4, x.summary.stars) * 1.5;
 </script>
 
+<svelte:window onkeydown={onkey} />
 <div class="ys" data-your-systems={listed ? all.length : "reading"}>
   <header class="head">
     <h2>Your systems</h2>
@@ -194,10 +249,20 @@
     </p>
   </header>
   {#if failed}<p class="note" role="alert">Could not list the campaign's systems: {failed}</p>{/if}
+  {#if canPlace && listed}
+    <div class="placebar">
+      <button type="button" class="go" aria-pressed={placing?.what === "new"} onclick={() => arm(placing?.what === "new" ? null : { what: "new" })} data-place-system>Place a system…</button>
+      {#if placing}<span class="hint" role="status" data-place-armed>Press on the map where {placing.what === "new" ? "the new system" : placing.title} should go. Esc puts it away.</span>{/if}
+      {#if placedNote}<span class="hint" role="status" data-placed-note>{placedNote.text}{#if placedNote.system} <a href={placeHash({ scale: "system", system: placedNote.system })} data-placed-open>Open it ›</a>{/if}</span>{/if}
+    </div>
+    {#if form}
+      {#key form}<PlaceSystem session={ctx.session} workspace={ctx.workspace} at={form.at} near={form.near} {unit} onplaced={placedOne} oncancel={() => (form = null)} />{/key}
+    {/if}
+  {/if}
 
   <div class="split">
-    {#if placed.length}
-      <figure class="map">
+    {#if placed.length || canPlace}
+      <figure class="map" class:placing={!!placing}>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <svg
           bind:this={svg}
@@ -211,6 +276,7 @@
           onpointerleave={onup}
           ondblclick={() => ((zoom = 1), (pan = [0, 0]))}
           data-zoom={zoom}
+          data-placing={placing ? placing.what : undefined}
         >
           <rect class="box" x="8" y="8" width={S - 16} height={S - 16} />
           {#if hudShows(hud, "grid") && placed.length > 1}
@@ -236,6 +302,17 @@
               {#if hudShows(hud, "labels")}<text class="name" x={m.px + (size(x) + 6) / Math.sqrt(zoom)} y={m.py - m.pz + 4 / Math.sqrt(zoom)} style="font-size: {18 / Math.sqrt(zoom)}px; {penStyle(penFor(x), 'name')}">{x.title}</text>{/if}
             </a>
           {/each}
+          {#if placing && ghost && ghostPoint}
+            <g class="ghost" data-place-ghost aria-hidden="true">
+              {#if ghostNear && ghostNear.system.position}
+                {@const f = drawAt(laid, S, ghostNear.system.position)}
+                <line class="reach" x1={f.px} y1={f.py - f.pz} x2={ghost[0]} y2={ghost[1]} />
+              {/if}
+              <circle cx={ghost[0]} cy={ghost[1]} r={7 / Math.sqrt(zoom)} />
+              <text x={ghost[0] + 12 / Math.sqrt(zoom)} y={ghost[1] - 8 / Math.sqrt(zoom)} style="font-size: {14 / Math.sqrt(zoom)}px" data-place-readout>{ghostNear ? `${round2(ghostNear.distance)} ${unitWords} from ${ghostNear.system.title}, bearing ${Math.round(ghostNear.bearing_deg)}°` : `${round2(ghostPoint.x)}, ${round2(ghostPoint.y)} ${unitWords}`}</text>
+            </g>
+          {/if}
+          {#if !placed.length && !placing}<text class="empty" x={S / 2} y={S / 2} text-anchor="middle">No system has a place yet. Place a system, or place one from the list.</text>{/if}
         </svg>
         <figcaption class="hint">
           {#if placed.length > 1}<span class="bar" style="width: {(bar.px / S) * 100}%" data-scale-bar></span>
@@ -252,6 +329,10 @@
             <span class="sum">{x.subjects.length ? summaryWords(x.summary) : "Not counted yet: open it once and it says what it holds"}</span>
           </a>
           <button type="button" class="door" aria-expanded={naming === x.system} onclick={() => (naming = naming === x.system ? null : x.system)} data-names-door={x.system}>Names here {naming === x.system ? "‹" : "›"}</button>
+          {#if canPlace && x.system !== ownSystem && x.source !== "campaign"}
+            {#if x.position}<button type="button" class="door" onclick={() => nearHere(x)} data-add-near={x.system}>Add near here ›</button>
+            {:else}<button type="button" class="door" aria-pressed={placing?.what === "move" && placing.system === x.system} onclick={() => arm({ what: "move", system: x.system, title: x.title })} data-place-on-map={x.system}>Place on the map</button>{/if}
+          {/if}
           {#if naming === x.system}
             <div class="names" data-names-open={x.system}><NamesHere session={ctx.session} workspace={ctx.workspace} address={x.system} label={x.title} depth={ctx.workspace.depth ?? "science"} /></div>
           {/if}
@@ -500,5 +581,36 @@
       flex-basis: 100%;
       max-width: none;
     }
+  }
+  .placebar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+  .placebar .go[aria-pressed="true"] {
+    border-color: var(--sse-accent);
+  }
+  .map.placing svg {
+    cursor: crosshair;
+  }
+  .ghost circle {
+    fill: none;
+    stroke: var(--sse-accent);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 2;
+  }
+  .ghost .reach {
+    stroke: var(--sse-accent);
+    stroke-width: 0.8;
+    stroke-dasharray: 4 4;
+    opacity: 0.7;
+  }
+  .ghost text {
+    fill: var(--sse-accent);
+  }
+  .empty {
+    fill: var(--sse-ink-muted);
+    font-size: 14px;
   }
 </style>
