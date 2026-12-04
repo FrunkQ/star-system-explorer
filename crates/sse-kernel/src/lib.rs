@@ -54,6 +54,9 @@ mod formation_record;
 mod formation_record_tests;
 mod frame;
 mod frames;
+mod from_here;
+#[cfg(test)]
+mod from_here_tests;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
@@ -107,6 +110,7 @@ mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
 pub mod protocol;
+mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
 mod reference;
@@ -1427,8 +1431,10 @@ impl Kernel {
         // Its moons, for the tides a landing site reads.
         let (_, moons) = ice_ages::orbit_inputs(&s.climate, &u.seed, &w.bodies, &b);
         let env = sse_surface::envelope(&s, &b);
-        // The epoch the survey reads the body at, so both keep one key.
-        let epoch_gyr = (b.age_gyr + w.shift_gyr).max(0.0);
+        // The epoch the survey reads the body at, so both keep one key:
+        // the Orbit atlas's thousand-year date (KR1), so the land and the
+        // climate below are reused across nearby dates.
+        let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
         // Orbit-level map, kept by body and date so a re-read reuses them.

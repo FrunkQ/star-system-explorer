@@ -408,8 +408,21 @@ impl StarParams {
         let cool = age_gyr - life * (1.0 + self.giant_share);
         if mass < self.ns_min_msun {
             let wd = self.wd_a * mass + self.wd_b;
-            // Mestel-like cooling: L ~ 1e-3 at 1 Gyr, falling as t^-1.4.
-            let l = 1.0e-3 * m::pow((cool / 1.0).max(1.0e-3), -1.4);
+            // Mestel cooling with the core's own ions: the same blocks as the
+            // life line (`sse.remnant.core_ion_mass`, `sse.remnant.mestel_cooling`).
+            let l = {
+                let sheet = |id: &str| {
+                    sse_physics::constant_or_base(id).unwrap_or_else(|| panic!("no {id}"))
+                };
+                let (m_sun, l_sun, yr) = (sheet("M_sun"), sheet("L_sun"), sheet("yr_julian"));
+                let run = |id: &str, inputs: &[f64]| {
+                    sse_physics::run(id, inputs).unwrap_or_else(|e| panic!("{id}: {e}"))
+                };
+                let kg = wd * m_sun;
+                let a = run("sse.remnant.core_ion_mass", &[kg])[0];
+                let t = cool.max(0.0) * 1e9 * yr;
+                run("sse.remnant.mestel_cooling", &[kg, t, a])[0] / l_sun
+            };
             return StarState {
                 phase: "white dwarf".into(),
                 mass_msun: wd,

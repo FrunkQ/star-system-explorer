@@ -353,6 +353,50 @@ fn mountains_bank_cloud_windward_and_dry_the_lee() {
     assert!(w.layers[0].cloud_cover > l.layers[0].cloud_cover);
 }
 
+/// A great shield volcano at 0° N 0° E: 20 km high at its summit, falling to the plain 600 km out; dry ground.
+struct Shield;
+impl crate::formations::Terrain for Shield {
+    fn ground(&self, d: [f64; 3]) -> (f64, bool) {
+        let (lat, lon) = crate::rules::lat_lon(d);
+        let r = (lat * lat + lon * lon).sqrt();
+        (20_000.0 * (1.0 - r / 10.0).max(0.0), false)
+    }
+}
+
+/// PQ20: a cap cloud sits on a peak wherever air forced up it reaches its condensable's saturation, rain or no rain:
+/// Mars (no rain) wears one on its great shield, not on the plain; Earth's peaks keep theirs.
+#[test]
+fn caps_sit_on_peaks_where_lifted_air_saturates_rain_or_none() {
+    let b = block();
+    for name in ["Mars", "Earth"] {
+        let c = fixture(name);
+        let date = Date { day: 10.0 };
+        let p = b.prepare(&c, date);
+        let top = b.cell_at(&c, &p, date, &[], Some(&Shield), 0.0, 1.0);
+        let plain = b.cell_at(&c, &p, date, &[], Some(&Shield), 0.0, 30.0);
+        assert_eq!(
+            top.layers[1].cloud_type, "cap",
+            "{name}: a cap on the shield ({:?})",
+            top.layers[1]
+        );
+        assert_ne!(
+            plain.layers[1].cloud_type, "cap",
+            "{name}: none on the plain"
+        );
+        assert!(
+            top.layers[1].cloud_cover >= 0.6,
+            "{name}: {:?}",
+            top.layers[1]
+        );
+        assert_eq!(top.layers[1].condensate, "water", "{name}");
+    }
+    assert_eq!(
+        b.climate(&fixture("Mars")).precip_mean_m_yr,
+        0.0,
+        "Mars has no rain to make it"
+    );
+}
+
 /// One continent from 0° to 40° east, sea elsewhere.
 struct Continent;
 impl crate::formations::Terrain for Continent {

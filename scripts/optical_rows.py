@@ -287,6 +287,8 @@ def apply(mixtures):
         "names": {"physics": "Titan tholin (N2-CH4 discharge organics)", "plain": "Titan's orange haze stuff", "story": "tholin"},
         "recipe": {}, "by": "mass",
         "note": "a laboratory stand-in for Titan's organic haze and for the red-brown stains on icy worlds; real hazes differ with how they were made",
+        "density": {"v": 1400.0, "unit": "kg m-3", "src": "fudge-register", "check": "authored",
+                    "note": "laboratory tholins are about 1.3 to 1.5 g/cm3; not yet read from a paper (PQ10a)"},
         "optical": {"refractive_index": {
             "kind": "table", "lambda_nm": [round(x, 1) for x in lam], "n": [n for _, _, _, n in KHARE], "k": k,
             "src": "khare1984", "check": U, "at_k": 300.0,

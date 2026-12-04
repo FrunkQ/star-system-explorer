@@ -34,12 +34,17 @@ impl Level {
     }
 }
 
-/// Key a climate result is kept under: world, code version, level, epoch.
+/// Key a climate result is kept under: world, code version, level, epoch
+/// snapped to the nearest thousand years, and the hash of its conditions.
+/// A climate is worked out from its conditions alone, so the epoch only
+/// labels it; snapping lets a re-read a day or a century later reuse it
+/// (KR1, Alex 3 Dec 2026). Before, every new date missed.
 pub fn key(c: &Conditions, level: Level, epoch_myr: f64) -> String {
     let facts = serde_json::to_string(c).expect("plain data");
     let h = sse_core::ContentHash::of(&facts).expect("hash").hex();
+    let kyr = m::round(epoch_myr * 1.0e3) as i64;
     format!(
-        "{}|{CLIMATE_VERSION}|{}|{epoch_myr}|{}",
+        "{}|{CLIMATE_VERSION}|{}|{kyr}kyr|{}",
         c.address,
         level.word(),
         &h[..16]

@@ -343,17 +343,13 @@ impl LifeLine {
                 (l, 0.1, Level::Sketch, mass)
             }
             Phase::WhiteDwarf => {
-                // HPT00 eqs. 90-91: Mestel cooling. The paper's A is 4 for helium, 15 for
-                // carbon-oxygen and 17 for oxygen-neon white dwarfs; A = 4 is kept for every
-                // white dwarf as a documented fudge (docs/fudges.md): with 15 a 0.6 M_sun
-                // white dwarf at 1 Gyr is about 1e-4 L_sun, several times fainter than
-                // detailed cooling models, which A = 4 tracks more closely.
-                // radius from the Nauenberg-type law, floored at a neutron star.
+                // Mestel cooling with the core's own ions (blocks
+                // `sse.remnant.core_ion_mass` and `sse.remnant.mestel_cooling`):
+                // helium, carbon-oxygen or oxygen-neon by the core mass.
+                // Radius from the Nauenberg-type law, floored at a neutron star.
                 let age = (t - self.t_end).max(0.0);
                 let mr = self.remnant_mass;
-                // Z on the fits' scale, as HPT00 fit it.
-                let zf = crate::hurley::fit_z(self.z);
-                let l = 635.0 * mr * m::pow(zf, 0.4) / m::pow(4.0 * (age + 0.1), 1.4);
+                let l = white_dwarf_luminosity(mr, age);
                 let r = white_dwarf_radius_rsun(mr);
                 (l, r, Level::Standard, mr)
             }
@@ -427,6 +423,20 @@ pub fn teff(l: f64, r: f64) -> f64 {
 
 /// A white dwarf's radius (solar radii) from its mass (solar): the
 /// Nauenberg-type law, floored at a neutron star's.
+/// Solar luminosities of a white dwarf of `mr` solar masses `age_myr` after it
+/// was born: the core's ion mass, then Mestel cooling (both blocks, run with
+/// the settings in force).
+pub fn white_dwarf_luminosity(mr: f64, age_myr: f64) -> f64 {
+    let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or_else(|| panic!("no {id}"));
+    let (m_sun, l_sun, yr) = (sheet("M_sun"), sheet("L_sun"), sheet("yr_julian"));
+    let run = |id: &str, inputs: &[f64]| {
+        sse_physics::run(id, inputs).unwrap_or_else(|e| panic!("{id}: {e}"))
+    };
+    let mass = mr * m_sun;
+    let a = run("sse.remnant.core_ion_mass", &[mass])[0];
+    run("sse.remnant.mestel_cooling", &[mass, age_myr * 1e6 * yr, a])[0] / l_sun
+}
+
 pub fn white_dwarf_radius_rsun(mr: f64) -> f64 {
     let x = m::pow(M_CH / mr, 2.0 / 3.0) - m::pow(mr / M_CH, 2.0 / 3.0);
     (0.0115 * m::sqrt(x.max(0.0))).max(1.4e-5)

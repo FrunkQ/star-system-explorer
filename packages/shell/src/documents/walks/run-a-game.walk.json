@@ -26,9 +26,9 @@
       "id": "clock",
       "caption": "This clock is the campaign's. Moving it on moves everyone's now.",
       "target": {
-        "css": "[data-clock-step=\"day\"]"
+        "css": "[data-clock-step]"
       },
-      "turn": "Your turn: press + 1 day.",
+      "turn": "Your turn: press a + step on the clock.",
       "done": {
         "moved": true
       }

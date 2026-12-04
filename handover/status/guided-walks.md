@@ -16,9 +16,10 @@ Standing rule for every walk: a walk never promises what the app does not do. A 
 | GW3 the front page: the new ten by desk, first press walks, "Walk me through it" after; options open in the Solar System unless a campaign is open; the 42 lines checked | built 29 Nov 2026, merged 30 Nov 2026, PR 809 (`packages/GW3.md`); nine of ten show (Find tonight's story held) | this thread |
 | GW4 the desk rename (Build to Edit, Run to Play) in the app's bar | merged 1 Dec 2026, PR 816 (`packages/GW4.md`); words only, desk ids unchanged | this thread |
 | GW5 Take a postcard: one press takes the picture and keeps it as a postcard; the front page option, walk and words follow (Alex, 30 Nov 2026 01:16 UTC) | merged 1 Dec 2026, PR 816 (`packages/GW5.md`) | this thread |
+| GW6 the walks on a phone: sheet off its target, waiting before "not on screen", steps per screen size, Undo counted when it happens, options open in the last visited system | built 3 Dec 2026, in review (`packages/GW6.md`) | this thread |
 
 ## Next
-- All five packages are on main. Next: press the walks on the live site on Alex's PC (GPU) and on a phone.
+- Live check 3 Dec 2026 on Alex's PC: desktop 10 of 10, phone 3 of 10; GW6 fixes the walk's side. Next: press the phone walks again once GW6 is live, and add Build a world and Land on a world to the phone runs when a phone has Undo and the chart's bodies can be tapped.
 - Find tonight's story ships once Stories in the Solar System reads the Solar System's own facts (GW2 fault 1).
 - Press the walks on the live site on Alex's PC (GPU), and on a phone.
 - Captions follow Tars's humour setting in the design; GW1 has one plain voice (noted in `packages/GW1.md`).

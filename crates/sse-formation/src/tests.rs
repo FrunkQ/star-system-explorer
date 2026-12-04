@@ -5,6 +5,7 @@ use crate::inherit::InheritancePins;
 use crate::lifeline::{white_dwarf_mass, LifeLine, Phase, L_HD};
 use crate::scenario::{envelope, system};
 use crate::stars::{kroupa_quantile, multiplicity_fraction, roche_lobe_fraction, StarPins};
+use sse_core::math as m;
 
 fn close(got: f64, want: f64, rel: f64, what: &str) {
     assert!(
@@ -120,6 +121,37 @@ fn remnants_follow_the_initial_final_mass_relation() {
         b.luminosity
     );
     close(a.radius, 0.0125, 0.15, "white dwarf radius");
+}
+
+/// White dwarf cooling (B3b): Mestel's law with the core's own ions. Before,
+/// HPT00's helium A = 4 stood for every white dwarf (fudge F-S23).
+#[test]
+fn white_dwarfs_cool_on_their_own_ions() {
+    use crate::lifeline::white_dwarf_luminosity;
+    let ion = |m: f64| {
+        sse_physics::run("sse.remnant.core_ion_mass", &[m * sse_core::sheet::M_SUN]).unwrap()[0]
+    };
+    // The core follows the core mass: helium below the helium flash, oxygen and
+    // neon above carbon ignition, carbon and oxygen between.
+    assert_eq!(ion(0.3), 4.0);
+    close(ion(0.6), 13.7, 1e-12, "carbon-oxygen ions");
+    assert_eq!(ion(1.2), 17.0);
+    // Renedo et al. 2010: a 0.6 solar-mass carbon-oxygen white dwarf is near
+    // log L = -3 a Gyr after it was born and passes log L = -4.6 near 9 to 10 Gyr.
+    let l1 = white_dwarf_luminosity(0.6, 1000.0);
+    assert!((-3.4..-2.9).contains(&m::log10(l1)), "0.6 at 1 Gyr: {l1}");
+    let l10 = white_dwarf_luminosity(0.6, 10_000.0);
+    assert!(
+        (-4.8..-4.4).contains(&m::log10(l10)),
+        "0.6 at 10 Gyr: {l10}"
+    );
+    // L falls as t^(-7/5) once past the newborn offset.
+    close(l1 / l10, m::pow(10.0, 1.4), 0.01, "Mestel slope");
+    // Lighter ions store more heat per kilogram: at the same mass and age a
+    // helium core outshines a carbon-oxygen one by (13.7/4)^(7/5).
+    let he = white_dwarf_luminosity(0.45, 1000.0);
+    let co = white_dwarf_luminosity(0.47, 1000.0);
+    assert!(he > 4.0 * co, "helium {he} against carbon-oxygen {co}");
 }
 
 /// Every star's whole life stays inside what real stars do (26 Nov 2026 sweep):

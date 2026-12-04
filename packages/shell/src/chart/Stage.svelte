@@ -63,6 +63,19 @@
 
   // The view controls' height: what sits below them starts there, however many rows they wrap to.
   let viewbarH = $state(0);
+  // On a phone the ruler stays stuck to the foot of the screen (App's --sse-ruler-h): the system chart ends above it
+  // at the top of the page, so no world sits under the ruler where it can't be pressed (3 Dec 2026, Land on a world).
+  let chartEl = $state<HTMLElement | undefined>();
+  let chartTop = $state(0);
+  $effect(() => {
+    const el = chartEl;
+    void viewbarH;
+    if (!el) return;
+    const measure = () => (chartTop = Math.round(el.getBoundingClientRect().top + scrollY));
+    measure();
+    addEventListener("resize", measure);
+    return () => removeEventListener("resize", measure);
+  });
   // Build's Copy and Add here say what the object menu and More say: the words and keys come from the one action list
   // (ui-contract actions.ts). A tool's name has no "…": the button is the action itself.
   const tool = (id: string) => {
@@ -71,10 +84,10 @@
   };
 </script>
 
-<main class="stage" style:--viewbar-h={viewbarH ? `${viewbarH}px` : undefined} data-viewbar={viewSpec ? "" : undefined} data-desk={desk} data-screen={ws.screen} data-page={cardMount ? undefined : ""} data-lens={lensId} data-branch={ws.branch ? "open" : ahead ? "ahead" : undefined}>
+<main class="stage" style:--viewbar-h={viewbarH ? `${viewbarH}px` : undefined} style:--chart-top={chartTop ? `${chartTop}px` : undefined} data-viewbar={viewSpec ? "" : undefined} data-desk={desk} data-screen={ws.screen} data-page={cardMount ? undefined : ""} data-lens={lensId} data-branch={ws.branch ? "open" : ahead ? "ahead" : undefined}>
   {#if ws.branch}<div class="branch-stamp" aria-hidden="true">What if · not kept</div>{/if}
   {#if (viewSpec && ws.view) || viewLead}<div class="viewbar" bind:clientHeight={viewbarH} data-chart-overlay><div class="viewrow">{@render viewLead?.()}{#if viewSpec && ws.view}<ViewControls spec={viewSpec} choice={ws.view} onchange={setView} />{/if}</div></div>{/if}
-  <div class="area-chart">{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
+  <div class="area-chart" bind:this={chartEl}>{#if chartMount}{#key openings}<div class="fill" use:view={chartMount}></div>{/key}{/if}</div>
   <nav class="tools" aria-label="Tools" data-chart-overlay>
     {#if partShows("tools", desk, "select")}<ToolButton label="Select" icon="M5 3l14 8-6 2-2 6z" pressed={true} />{/if}
     {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}<ToolButton label="Undo" icon="M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" keyhint="Control+Z" disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => undo(true)} />
@@ -236,7 +249,7 @@
     }
     .area-chart {
       position: relative;
-      height: 44vh;
+      height: max(200px, min(44vh, calc(100dvh - var(--chart-top, 0px) - var(--sse-ruler-h, 0px))));
       border-bottom: var(--sse-line) solid var(--sse-ink);
     }
     .area-chart .fill {
