@@ -110,9 +110,27 @@ fn growth(b_t: f64, wpe_over_w: f64, x: f64, s: &Shape, q: &Electron) -> (f64, f
     let gamma = m::PI * wpe2_eta * (a_rel - a_c) / (2.0 * w + wpe2 * w_e / ((w - w_e) * (w - w_e)));
     let vg = 2.0 * C * C * k * w_e * (1.0 - x) * (1.0 - x)
         / (wpe2 + 2.0 * w_e * w * (1.0 - x) * (1.0 - x));
-    let (_, pr0, _) = res(0.0);
-    let er = me * C * C * (m::sqrt(1.0 + pr0 * pr0 / (mc * mc)) - 1.0) / kev;
-    (gamma, er, vg)
+    (gamma, resonant_kev(b_t, wpe_over_w, x, q), vg)
+}
+
+/// The strictly parallel resonant energy (keV) of a whistler at ω = x Ω,
+/// `growth`'s second answer on its own: the search for the frequency that
+/// resonates at a given energy needs only this, not the growth integral.
+fn resonant_kev(b_t: f64, wpe_over_w: f64, x: f64, q: &Electron) -> f64 {
+    let me = q.mass_kg;
+    let mc = me * C;
+    let w_e = q.charge_c * b_t / me;
+    let wpe2 = wpe_over_w * wpe_over_w * w_e * w_e;
+    let w = x * w_e;
+    let n2 = 1.0 + wpe2 / (w * (w_e - w));
+    let n = m::sqrt(n2);
+    let k = n * w / C;
+    let kev = 1e3 * q.charge_c;
+    let pp = 0.0;
+    let a = 1.0 + pp * pp / (mc * mc);
+    let g = (-1.0 + n * m::sqrt((n2 - 1.0) * a * x * x + 1.0)) / ((n2 - 1.0) * x);
+    let pr0 = me / k * (g * w - w_e);
+    me * C * C * (m::sqrt(1.0 + pr0 * pr0 / (mc * mc)) - 1.0) / kev
 }
 
 /// The limiting normalisation C_K (Mauk and Fox eq. 6) at strictly parallel
@@ -131,8 +149,7 @@ pub fn kp_normalisation(
     let (mut lo, mut hi) = (1e-9_f64, 0.999_f64);
     for _ in 0..50 {
         let mid = m::sqrt(lo * hi);
-        let (_, er, _) = growth(b_t, wpe_over_w, mid, s, q);
-        if er > er_kev {
+        if resonant_kev(b_t, wpe_over_w, mid, q) > er_kev {
             lo = mid;
         } else {
             hi = mid;
