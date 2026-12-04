@@ -567,14 +567,16 @@ pub(crate) fn run_facts(run: &SystemRun) -> Facts {
         }
         out.insert(star.address.clone(), row);
     }
-    let host = h.stars[0].address.to_string();
+    // BX6: a companion's worlds are written round their own star.
+    let theirs = sse_time::generated::companion_planets(run);
     for (w, p) in run.worlds.iter().zip(&run.protoplanets) {
-        let Some(ps) = spec
-            .planets
-            .iter()
-            .find(|x| x.address == p.address.to_string())
-        else {
-            continue;
+        let addr = p.address.to_string();
+        let (host, ps) = match spec.planets.iter().find(|x| x.address == addr) {
+            Some(ps) => (h.stars[0].address.to_string(), ps),
+            None => match theirs.iter().find(|(_, x)| x.address == addr) {
+                Some((k, ps)) => (h.stars[*k].address.to_string(), ps),
+                None => continue,
+            },
         };
         let mut row = BTreeMap::new();
         row.insert("body.kind".to_string(), t("planet"));
@@ -1080,16 +1082,63 @@ fn bodies_from_facts(
         else {
             continue;
         };
+        // BX6: a world round a companion star is lit by that star, and a moon
+        // by its planet's star (the primary's facts are the fallback).
+        let is_star = |x: &Address| {
+            *x == star
+                || facts
+                    .get(x)
+                    .is_some_and(|hr| hr.contains_key("star.effective_temperature"))
+        };
+        let around_star = is_star(&host);
+        let sun = if around_star {
+            host.clone()
+        } else {
+            facts
+                .get(&host)
+                .and_then(host_of)
+                .filter(|x| is_star(x))
+                .unwrap_or_else(|| star.clone())
+        };
+        let (teff, r_star, anchor) = if sun == star {
+            (teff, r_star, anchor.clone())
+        } else {
+            let sr = &facts[&sun];
+            let mass = sr.get("body.mass").and_then(as_f64).unwrap_or(0.0) / M_SUN_KG;
+            (
+                sr.get("star.effective_temperature")
+                    .and_then(as_f64)
+                    .unwrap_or(teff),
+                sr.get("body.radius").and_then(as_f64).unwrap_or(r_star),
+                sse_formation::lifeline::LifeLine::new(&fits, mass)
+                    .ok()
+                    .map(|life| sse_surface::Anchor {
+                        life: Box::new(life),
+                        z: spec.z,
+                        formed_myr: 0.0,
+                        measured_myr: spec.age_myr,
+                        luminosity_lsun: None,
+                    }),
+            )
+        };
         // Distance from the star: own orbit, or the host planet's for a moon.
         let a_own = r
             .get("orbit.semi_major_axis")
             .and_then(as_f64)
             .unwrap_or(AU);
-        let (a_star, e, host_msun, e_star) = if host == star {
+        let (a_star, e, host_msun, e_star) = if around_star {
             (
                 a_own,
                 r.get("orbit.eccentricity").and_then(as_f64).unwrap_or(0.0),
-                spec.star_mass,
+                if host == star {
+                    spec.star_mass
+                } else {
+                    facts[&host]
+                        .get("body.mass")
+                        .and_then(as_f64)
+                        .unwrap_or(0.0)
+                        / M_SUN_KG
+                },
                 None,
             )
         } else {
@@ -1178,9 +1227,9 @@ fn bodies_from_facts(
             water_fraction: makeup_shares(r).map_or(0.0, |m| m.1),
             water_from_density: makeup_shares(r).is_none(),
             // A moon's sunlight is its planet's distance from the star (HV2c).
-            star_au: (host != star).then_some(a_star / AU),
+            star_au: (!around_star).then_some(a_star / AU),
             star_e: e_star,
-            shade: shade_of(a, &host, host == star, facts),
+            shade: shade_of(a, &host, around_star, facts),
             bond_albedo: measured_albedo,
             // TC1: a typed makeup's share that is not gas; the star's metals from its record.
             heavy_share: {
@@ -1220,7 +1269,7 @@ fn bodies_from_facts(
                 .filter(|x| *x >= 0.0),
             climate: sse_surface::Climate::Fixed {
                 t_surface_k,
-                then: anchor.clone(),
+                then: anchor,
             },
             // A measured heat flow sets the moon's heat (Alex, 26 Nov 2026; melt
             // design 4.4): Io's and Enceladus's are catalogued. The model's own
@@ -1310,7 +1359,7 @@ fn bodies_from_facts(
                 *t_surface_k = t;
             }
         }
-        if host != star {
+        if !around_star {
             moons.push((out.len(), host.clone()));
         }
         out.push(body);
@@ -1417,12 +1466,17 @@ pub(crate) struct Resolved {
 /// irregular moons and rings) as the formation run made them: read from the
 /// run, never written as events.
 fn clouds_of(run: Option<&SystemRun>) -> Vec<serde_json::Value> {
-    let Some(l) = run.and_then(|r| r.leftovers.as_ref()) else {
+    let Some(run) = run else {
         return vec![];
     };
-    l.clouds
+    // BX6: the main disc's leftovers, then each other disc's (round a
+    // companion star), every cloud read against its own disc's worlds.
+    let all = run
+        .leftovers
         .iter()
-        .map(|c| {
+        .chain(run.others.iter().map(|o| &o.leftovers));
+    all.flat_map(|l| l.clouds.iter().map(move |c| (l, c)))
+        .map(|(l, c)| {
             // F5's inclination model: Rayleigh-distributed tilts make a disc
             // (sigma in degrees); isotropic ones a shell between a_min and a_max
             // (the Oort cloud; "shell" is the night sky design's Y0 name).
@@ -1442,6 +1496,11 @@ fn clouds_of(run: Option<&SystemRun>) -> Vec<serde_json::Value> {
                 "largest_km": c.largest_km,
                 "over_1km": c.over_1km,
             });
+            // BX6: a cloud round a companion star names that star.
+            let host = run.host_index(&c.address);
+            if host != 0 {
+                j["host"] = run.history.stars[host].address.to_string().into();
+            }
             // A ring's world by its address (VP-R3: the scene hangs the ring on it; `ring_structure` reads it).
             if c.kind == "ring" {
                 if let Some(i) = l

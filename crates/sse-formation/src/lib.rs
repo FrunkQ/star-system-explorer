@@ -17,6 +17,7 @@ pub mod hurley;
 pub mod inherit;
 pub mod leftovers;
 pub mod lifeline;
+pub mod multiple;
 pub mod pins;
 pub mod pipeline;
 pub mod scenario;
@@ -40,6 +41,8 @@ mod early_tests;
 mod growth_tests;
 #[cfg(test)]
 mod leftovers_tests;
+#[cfg(test)]
+mod multiple_tests;
 #[cfg(test)]
 mod pins_tests;
 #[cfg(test)]

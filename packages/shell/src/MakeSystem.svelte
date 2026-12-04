@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { roundTo, importedSystems, noWorldsWhy, reportSummary, resolveParams, sceneFromFormation, sceneFromImport, worldWords, type FormationRan, type FormationRequest, type SystemScene, type V3Imported, type ViewContext, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { roundTo, importedSystems, noWorldsWhy, companionWorlds, reportSummary, resolveParams, sceneFromFormation, sceneFromImport, worldWords, type FormationRan, type FormationRequest, type SystemScene, type V3Imported, type ViewContext, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
   import { systemChart } from "../../views/system-chart/src/index.ts";
   import { bodyCard } from "../../views/body-card/src/index.ts";
   import FormationReplay from "../../views/system-chart/src/FormationReplay.svelte";
@@ -298,9 +298,9 @@
     </div>
     <p class="note">One run of the nine-stage formation pipeline: medium cost, a second or two on most devices. The same seed and settings always grow the same system.</p>
     {#if grown}
-      <div class="report" aria-label="Formation result" data-worlds={grown.run.worlds.length}>
+      <div class="report" aria-label="Formation result" data-worlds={grown.run.worlds.length} data-main-worlds={grown.run.worlds.length - companionWorlds(grown)}>
         {#if noWorldsWhy(grown)}<p role="note">{noWorldsWhy(grown)}</p>{:else}
-          <p><b>{grown.run.worlds.length} {grown.run.worlds.length === 1 ? "world" : "worlds"}</b> round a {preview?.subjects[0]?.subtitle ?? "star"}, {Number(grown.run.history.inheritance.age_gyr.toFixed(2))} Gyr old, [Fe/H] {grown.run.history.inheritance.feh.toFixed(2)}.</p>
+          <p><b>{grown.run.worlds.length} {grown.run.worlds.length === 1 ? "world" : "worlds"}</b> round a {preview?.subjects[0]?.subtitle ?? "star"}, {Number(grown.run.history.inheritance.age_gyr.toFixed(2))} Gyr old, [Fe/H] {grown.run.history.inheritance.feh.toFixed(2)}.{#if companionWorlds(grown)}{" "}{companionWorlds(grown)} of them circle {grown.run.history.stars.length > 2 ? "its companion stars" : "its companion star"}.{/if}</p>
           <ol class="worlds">{#each grown.run.worlds as w, i (w.address)}<li>World {i + 1}: {worldWords(w)}</li>{/each}</ol>
         {/if}
         {#each grown.run.notes as n (n)}<p class="note">{n}</p>{/each}

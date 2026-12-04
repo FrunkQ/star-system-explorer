@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| crates/sse-formation/src/pipeline.rs `grow_disc`, violent.rs `clear_unstable` (BX6) | Worlds of a multiple system outside the lasting range (Holman and Wiegert 1999 eqs. 3 and 4, read at e = 0.8 for a wilder pair) are thrown out as rogues when the violent phase settles; their mass, energy and angular momentum move to the rogues | Alex's ruling 2: trim by the stable edge; no n-body during growth | Growth and the violent phase run with the companion's pull (secular forcing, direct integration in a window) | approximation |

@@ -79,6 +79,97 @@ pub struct SystemRun {
     /// Anything a block refused, in words.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// BX6: the other discs of a multiple system, each run through the same
+    /// stages (Modern block). Their worlds are in `protoplanets` and
+    /// `worlds` too, addressed `<namespace>/body:<i>`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<HostRun>,
+}
+
+/// One more disc's stages in a system of several stars.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct HostRun {
+    pub namespace: Address,
+    /// The star its worlds circle.
+    pub host: Address,
+    pub growth: Growth,
+    pub upheaval: Upheaval,
+    pub leftovers: Leftovers,
+}
+
+impl SystemRun {
+    /// The star a world (or anything under a disc's namespace) circles, as an
+    /// index into `history.stars`: its disc's host, else the primary.
+    pub fn host_index(&self, address: &Address) -> usize {
+        let h = &self.history;
+        h.discs
+            .iter()
+            .filter(|d| d.namespace.contains(address))
+            .max_by_key(|d| d.namespace.depth())
+            .and_then(|d| h.stars.iter().position(|s| s.address == d.host))
+            .unwrap_or(0)
+    }
+
+    /// The leftovers (spins, moons, clouds) of the disc a world came from,
+    /// and the world's index in them.
+    pub fn leftovers_of(&self, address: &Address) -> Option<(&Leftovers, usize)> {
+        let ns = address.parent()?;
+        let i: usize = address.last().key().parse().ok()?;
+        let l = if ns == self.history.manifest.system {
+            self.leftovers.as_ref()?
+        } else {
+            &self.others.iter().find(|o| o.namespace == ns)?.leftovers
+        };
+        Some((l, i))
+    }
+}
+
+/// The widest separation of any pair in the system, AU (0 for a lone star).
+fn widest_separation(history: &FormationHistory) -> f64 {
+    history
+        .stars
+        .iter()
+        .filter_map(|s| s.orbit.as_ref())
+        .map(|o| o.semi_major_axis_au * (1.0 + o.eccentricity))
+        .fold(0.0, f64::max)
+}
+
+/// A comet cloud round every star starts about this many widest
+/// separations out (Alex's ruling 4, 26 Nov 2026).
+pub const WHOLE_CLOUD_SEPARATIONS: f64 = 3.0;
+
+/// Growth, the violent phase and the leftovers for one disc; in a multiple
+/// system, worlds and clouds where orbits do not last are thrown out.
+fn grow_disc(
+    seed: &Seed,
+    ns: &Address,
+    disc: &crate::disc::Disc,
+    place: Option<(&crate::multiple::HostDisc, bool, f64)>,
+    notes: &mut Vec<String>,
+) -> (Growth, Upheaval, Leftovers) {
+    let g = growth::grow(seed, ns, disc);
+    let mut u = violent::upheave(seed, ns, disc, &g);
+    let mut l;
+    if let Some((hd, main, widest)) = place {
+        let lost = u.clear_unstable(ns, |a| hd.lasts(a), "a companion star");
+        if !lost.is_empty() {
+            notes.push(format!(
+                "{} world(s) round {} were thrown out by a companion star: their orbits do not last there (Holman and Wiegert 1999; an approximation)",
+                lost.len(),
+                if hd.around_pair() { "the pair".to_string() } else { hd.host.to_string() }
+            ));
+        }
+        l = leftovers::leftovers(seed, ns, disc, &u);
+        let whole = if main {
+            Some(Some(WHOLE_CLOUD_SEPARATIONS * widest))
+        } else {
+            Some(None)
+        };
+        l.trim_clouds(hd.stable_from_au, hd.stable_to_au, whole);
+    } else {
+        l = leftovers::leftovers(seed, ns, disc, &u);
+    }
+    (g, u, l)
 }
 
 struct HeatFlow {
@@ -179,18 +270,36 @@ pub fn run(history: FormationHistory, block: Block) -> SystemRun {
     let system = history.manifest.system.clone();
     let inh = history.inheritance.clone();
     let fits = Fits::new(inh.z);
-    let host = &history.stars[0].life;
+    let widest = widest_separation(&history);
+    let main_place = history.discs.first().map(|d| (d, true, widest));
     let (mut growth, mut upheaval, mut left, mut acc) = (None, None, None, None);
     let mut notes = vec![];
+    let mut others = vec![];
     let protos = match block {
         Block::Modern => {
-            let g = growth::grow(&seed, &system, &history.disc);
-            let u = violent::upheave(&seed, &system, &history.disc, &g);
-            let l = leftovers::leftovers(&seed, &system, &history.disc, &u);
-            let p = violent::protoplanets_of(&l.worlds, &system);
+            let (g, u, l) = grow_disc(&seed, &system, &history.disc, main_place, &mut notes);
+            let mut p = violent::protoplanets_of(&l.worlds, &system);
             growth = Some(g);
             upheaval = Some(u);
             left = Some(l);
+            // BX6: every other disc of a multiple system, the same way.
+            for d in history.discs.iter().skip(1) {
+                let (g, u, l) = grow_disc(
+                    &seed,
+                    &d.namespace,
+                    &d.disc,
+                    Some((d, false, widest)),
+                    &mut notes,
+                );
+                p.extend(violent::protoplanets_of(&l.worlds, &d.namespace));
+                others.push(HostRun {
+                    namespace: d.namespace.clone(),
+                    host: d.host.clone(),
+                    growth: g,
+                    upheaval: u,
+                    leftovers: l,
+                });
+            }
             p
         }
         Block::Classic | Block::ClassicCorrected => {
@@ -203,7 +312,15 @@ pub fn run(history: FormationHistory, block: Block) -> SystemRun {
             }
             match accrete::run(&req) {
                 Ok(r) => {
-                    let p = accrete::protoplanets(&r, &system, Some(&history.disc));
+                    let mut p = accrete::protoplanets(&r, &system, Some(&history.disc));
+                    if let Some(d) = history.discs.first() {
+                        p.retain(|w| d.lasts(w.a_au));
+                        if history.discs.len() > 1 {
+                            notes.push(format!(
+                                "{block:?} grows planets in the main disc only; the other stars' discs need the Modern block"
+                            ));
+                        }
+                    }
                     acc = Some(r);
                     p
                 }
@@ -214,9 +331,7 @@ pub fn run(history: FormationHistory, block: Block) -> SystemRun {
             }
         }
     };
-    let worlds: Vec<WorldStart> = protos.iter().map(|p| early_life(p, &fits, host)).collect();
-    let (heat, events) = heat_and_events(&history, &protos, &worlds);
-    SystemRun {
+    let mut run = SystemRun {
         pipeline: PIPELINE_VERSION.into(),
         block,
         history,
@@ -224,14 +339,31 @@ pub fn run(history: FormationHistory, block: Block) -> SystemRun {
         upheaval,
         leftovers: left,
         accrete: acc,
-        protoplanets: protos,
-        worlds,
-        heat,
-        events,
+        protoplanets: vec![],
+        worlds: vec![],
+        heat: vec![],
+        events: vec![],
         notes,
-    }
+        others,
+    };
+    // Each world's early life under its own star's light.
+    let worlds: Vec<WorldStart> = protos
+        .iter()
+        .map(|p| {
+            early_life(
+                p,
+                &fits,
+                &run.history.stars[run.host_index(&p.address)].life,
+            )
+        })
+        .collect();
+    let (heat, events) = heat_and_events(&run.history, &protos, &worlds);
+    run.protoplanets = protos;
+    run.worlds = worlds;
+    run.heat = heat;
+    run.events = events;
+    run
 }
-
 /// The heat flow for every solid world and the dated `geology-quiet` events.
 fn heat_and_events(
     history: &FormationHistory,

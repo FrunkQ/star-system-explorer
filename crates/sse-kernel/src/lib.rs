@@ -24,6 +24,8 @@ mod caves;
 #[cfg(test)]
 mod class_sample_tests;
 mod clock;
+#[cfg(test)]
+mod companion_worlds_tests;
 mod composition;
 #[cfg(test)]
 mod conservation_tests;

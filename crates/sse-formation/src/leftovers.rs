@@ -152,14 +152,75 @@ pub struct LeftoverBudget {
     pub solid_in_worlds: [u64; 6],
     pub solid_in_clouds: [u64; 6],
     pub solid_in_moons: [u64; 6],
+    /// BX6: clouds thrown out by a companion star's pull (orbits there do not last).
+    #[serde(default, skip_serializing_if = "is_zero6")]
+    pub solid_scattered: [u64; 6],
+}
+
+fn is_zero6(x: &[u64; 6]) -> bool {
+    x.iter().all(|v| *v == 0)
 }
 
 impl LeftoverBudget {
     pub fn closes(&self) -> bool {
         (0..6).all(|g| {
             self.solid_start[g]
-                == self.solid_in_worlds[g] + self.solid_in_clouds[g] + self.solid_in_moons[g]
+                == self.solid_in_worlds[g]
+                    + self.solid_in_clouds[g]
+                    + self.solid_in_moons[g]
+                    + self.solid_scattered[g]
         })
+    }
+}
+
+impl Leftovers {
+    /// BX6: keep the clouds round the star(s) to orbits that last
+    /// (`from`..`to`, AU). A cloud partly outside is cut to the lasting range
+    /// with its mass kept (an approximation, fudge register); one wholly
+    /// outside is thrown out. A comet cloud (`oort`) is the whole system's:
+    /// `whole_from` is where a cloud round every star may start (about three
+    /// times the widest separation); `None` means this disc holds none.
+    pub fn trim_clouds(
+        &mut self,
+        from: Option<f64>,
+        to: Option<f64>,
+        whole_from: Option<Option<f64>>,
+    ) {
+        let mut k = 0;
+        while k < self.clouds.len() {
+            let c = &mut self.clouds[k];
+            if c.around.is_some() {
+                k += 1;
+                continue;
+            }
+            let (lo, hi) = match (c.kind.as_str(), whole_from) {
+                ("oort", Some(w)) => (w, None),
+                _ => (from, to),
+            };
+            let keep = match (c.kind.as_str(), whole_from) {
+                ("oort", Some(None)) => false,
+                _ => {
+                    let a0 = lo.map_or(c.a_min_au, |x| c.a_min_au.max(x));
+                    let a1 = hi.map_or(c.a_max_au, |x| c.a_max_au.min(x));
+                    if a0 < a1 {
+                        c.a_min_au = a0;
+                        c.a_max_au = a1;
+                        true
+                    } else {
+                        false
+                    }
+                }
+            };
+            if keep {
+                k += 1;
+            } else {
+                let gone = self.clouds.remove(k);
+                for g in 0..6 {
+                    self.budget.solid_in_clouds[g] -= gone.solid[g];
+                    self.budget.solid_scattered[g] += gone.solid[g];
+                }
+            }
+        }
     }
 }
 
