@@ -300,7 +300,7 @@
     {#if grown}
       <div class="report" aria-label="Formation result" data-worlds={grown.run.worlds.length} data-main-worlds={grown.run.worlds.length - companionWorlds(grown)}>
         {#if noWorldsWhy(grown)}<p role="note">{noWorldsWhy(grown)}</p>{:else}
-          <p><b>{grown.run.worlds.length} {grown.run.worlds.length === 1 ? "world" : "worlds"}</b> round a {preview?.subjects[0]?.subtitle ?? "star"}{#if companionWorlds(grown)}{" "}and its {grown.run.history.stars.length > 2 ? "companions" : "companion"} ({companionWorlds(grown)} round {grown.run.history.stars.length > 2 ? "the companions" : "the companion"}){/if}, {Number(grown.run.history.inheritance.age_gyr.toFixed(2))} Gyr old, [Fe/H] {grown.run.history.inheritance.feh.toFixed(2)}.</p>
+          <p><b>{grown.run.worlds.length} {grown.run.worlds.length === 1 ? "world" : "worlds"}</b> round a {preview?.subjects[0]?.subtitle ?? "star"}, {Number(grown.run.history.inheritance.age_gyr.toFixed(2))} Gyr old, [Fe/H] {grown.run.history.inheritance.feh.toFixed(2)}.{#if companionWorlds(grown)}{" "}{companionWorlds(grown)} of them circle {grown.run.history.stars.length > 2 ? "its companion stars" : "its companion star"}.{/if}</p>
           <ol class="worlds">{#each grown.run.worlds as w, i (w.address)}<li>World {i + 1}: {worldWords(w)}</li>{/each}</ol>
         {/if}
         {#each grown.run.notes as n (n)}<p class="note">{n}</p>{/each}
