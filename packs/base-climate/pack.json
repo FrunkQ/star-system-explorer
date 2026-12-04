@@ -82,6 +82,12 @@
     },
     "wind10": {
      "gust_share": 0.5,
+     "roughness_m": 0.01,
+     "dissipation_share": 0.015,
+     "drag_iterations": 8,
+     "convective_day_share": 0.5,
+     "free_convection_beta": 1.0,
+     "regolith": {"c_fit": 0.0015, "k_torr": 81000.0, "min_torr": 0.1, "max_torr": 150.0, "heat_j_m3_k": 1300000.0},
      "source": "The 10 m wind is the circulation's prevailing wind plus storms as an isotropic Gaussian vector wind (Monahan 2006, J. Climate 19, 497): each component spreads by gust_share x the eddy wind x the eddies' share of the heat transport (1 - exp(-x^2/sigma^2), the moisture block's Hadley width), slower as the cube root of the air's density over Earth's. gust_share is fitted to Earth's storm-track spread of about 5 to 6 m/s: docs/fudges.md."
     },
     "sea": {
@@ -440,6 +446,14 @@
      "ten_metre_share": 0.5,
      "gust_share": 0.04,
      "gusts_per_year": 52596.0,
+     "thin": {
+      "theta_d": 8.8,
+      "galileo_cut": 3.0,
+      "handover_power": 4.0,
+      "gases": {"co2": [3.941, 195.2], "n2": [3.798, 71.4], "o2": [3.467, 106.7], "ar": [3.542, 93.3], "ch4": [3.758, 148.6], "h2": [2.827, 59.7], "he": [2.551, 10.22], "h2o": [2.641, 809.1], "nh3": [2.9, 558.3], "so2": [4.112, 335.4], "ne": [2.82, 32.8]},
+      "default_gas": [3.7, 100.0],
+      "source": "W10: below a Galileo number of about 3 the saltation threshold falls under the Earth-calibrated laws, Theta D = 8.8 (Andreotti et al. 2021, PNAS 118, e2012386118, doi:10.1073/pnas.2012386118, SI fig. 20, fitted to Iversen and White 1982's low-pressure tunnel data); Mars-pressure tunnels agree on lower thresholds (Swann, Sherman and Ewing 2020, GRL 47, doi:10.1029/2019GL084484; Musiolik et al. 2018, Icarus, doi:10.1016/j.icarus.2018.01.007). Applied as a ratio to Shao and Lu's inertial part. The handover power is ours (docs/fudges.md). Viscosity by Chapman-Enskog with Neufeld et al. 1972's collision integral; Lennard-Jones sigma (angstrom) and epsilon/k (K) from Poling, Prausnitz and O'Connell 2001, appendix B; mixtures by mole fraction (ours, in place of Wilke's rule)."
+     },
      "lofting_width": 0.03,
      "grains": [
       {
