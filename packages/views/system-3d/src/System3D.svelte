@@ -1192,7 +1192,11 @@
   // A click picks the body nearest the pointer, not whichever pin happens to lie on top (at Real scale the inner worlds'
   // pins overlap) and not only a 26 px pin: anywhere on a body's drawn disc, or a little round a point of light.
   const radiusPx = (b: Body3D, depth: number) => (sizeOf(b, b === lay?.centre) * (b.mark?.ring ? 1.9 : 1) * (h / 2 / Math.tan(cam.fovY / 2))) / depth;
-  function nearestAt(clientX: number, clientY: number): string | null {
+  // A press on a world's name is that world's unless it is right on another's dot (3 Dec 2026, a phone in True: a press
+  // on Venus's name went to Earth). The buttons keep one order: moving them while the camera turns loses a press.
+  /** The world whose centre is nearest a press, within reach of it. On a name (`onName`) only a press on a world's own
+   * dot is taken from the name's world: a name is generous to press, and a neighbour's reach must not steal it. */
+  function nearestAt(clientX: number, clientY: number, onName = false): string | null {
     if (!host) return null;
     const r = host.getBoundingClientRect();
     const x = clientX - r.left;
@@ -1201,7 +1205,7 @@
     for (const { b, p } of pins) {
       if (!p) continue;
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d > Math.max(22, radiusPx(b, p.depth) + 6)) continue;
+      if (d > (onName ? Math.max(8, radiusPx(b, p.depth) + 2) : Math.max(22, radiusPx(b, p.depth) + 6))) continue;
       if (!best || d < best.d) best = { id: b.id, d };
     }
     return best?.id ?? null;
@@ -1373,7 +1377,7 @@
         data-address={b.id}
         data-x={p.x.toFixed(2)}
         data-y={p.y.toFixed(2)}
-        onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY) ?? b.id) : b.id)}
+        onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY, !!(e.target as Element).closest(".name")) ?? b.id) : b.id)}
         ondblclick={(e) => (e.stopPropagation(), dbl(e))}
         data-known={pencil ? (pencil(b.id) ? "no" : "yes") : undefined}
       ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
