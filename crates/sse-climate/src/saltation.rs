@@ -62,6 +62,66 @@ fn u_star(ss: &SaltationSettings, air: f64, g: f64, gr: &Grain) -> f64 {
     ss.a_n * m::sqrt(gr.density_kg_m3 * g * d / air + ss.cohesion_n_m / (air * d))
 }
 
+/// W10: the fluid threshold in thin air. Andreotti et al. (2021) measured,
+/// at Martian pressure and below, a transport threshold that falls under
+/// the Earth-calibrated laws once the Galileo number
+/// G = √((ρp/ρf − 1) g d³) / ν drops below about 3; there the threshold
+/// Shields number follows Θ D ≈ 8.8, D = √(ρp (ρp − ρf) g d³) / η (their
+/// fit to the low-pressure tunnel data of Iversen and White 1982). The
+/// fall is applied as a ratio to Shao and Lu's inertial part only (the
+/// cohesion term is theirs to keep), never above 1, and handed over
+/// smoothly about G = `thin.galileo_cut` (weight 1 / (1 + (G / G_c)^n)).
+fn thin_ratio(ss: &SaltationSettings, air: f64, mu: f64, g: f64, gr: &Grain) -> (f64, f64) {
+    let t = &ss.thin;
+    let d = gr.diameter_m.max(1e-9);
+    let rp = gr.density_kg_m3;
+    if air <= 0.0 || mu <= 0.0 || rp <= air {
+        return (1.0, f64::INFINITY);
+    }
+    let nu = mu / air;
+    let galileo = m::sqrt((rp / air - 1.0) * g * d * d * d) / nu;
+    let stokes = m::sqrt(rp * (rp - air) * g * d * d * d) / mu;
+    let shields_low = t.theta_d / stokes.max(1e-12);
+    let low2 = shields_low * (rp - air) * g * d / air;
+    let inertial2 = ss.a_n * ss.a_n * rp * g * d / air;
+    let ratio = m::sqrt((low2 / inertial2.max(1e-30)).max(0.0)).min(1.0);
+    let w = 1.0 / (1.0 + m::pow(galileo / t.galileo_cut.max(1e-9), t.handover_power));
+    (m::pow(ratio, w), galileo)
+}
+
+/// Viscosity of the air, Pa s: Chapman–Enskog for a Lennard-Jones gas,
+/// μ = 2.6693e-6 √(M T) / (σ² Ω), M in g/mol, σ in Å, with Neufeld et al.'s
+/// (1972) collision integral Ω(T*), T* = T / (ε/k); σ and ε/k by mole
+/// fraction over the gases the sheet lists (Poling, Prausnitz and O'Connell
+/// 2001, appendix B), the rest at `thin.default_gas`.
+pub fn viscosity(
+    ss: &SaltationSettings,
+    gases: &std::collections::BTreeMap<String, f64>,
+    molar_kg: f64,
+    t_k: f64,
+) -> f64 {
+    let t = &ss.thin;
+    let (mut sigma, mut eps, mut tot) = (0.0, 0.0, 0.0);
+    for (name, x) in gases {
+        let lj = t.gases.get(name).unwrap_or(&t.default_gas);
+        sigma += x * lj[0];
+        eps += x * lj[1];
+        tot += x;
+    }
+    if tot <= 0.0 {
+        sigma = t.default_gas[0];
+        eps = t.default_gas[1];
+    } else {
+        sigma /= tot;
+        eps /= tot;
+    }
+    let ts = t_k.max(1.0) / eps.max(1e-9);
+    let omega = 1.16145 * m::pow(ts, -0.14874)
+        + 0.52487 * m::exp(-0.7732 * ts)
+        + 2.16178 * m::exp(-2.43787 * ts);
+    2.6693e-6 * m::sqrt(molar_kg * 1000.0 * t_k.max(1.0)) / (sigma * sigma * omega)
+}
+
 /// Wind at the reference height for a friction speed (law of the wall).
 pub fn wind_for(ss: &SaltationSettings, u_star: f64, gr: &Grain) -> f64 {
     let z0 = gr.diameter_m.max(1e-9) * ss.roughness_per_diameter;
@@ -78,10 +138,12 @@ pub fn above(ss: &SaltationSettings, ur: f64, mean: f64) -> f64 {
     m::exp(-m::pow(x.max(0.0), k))
 }
 
-/// Saltation for an air density, gravity, grain, mean wind and lofting.
+/// Saltation for an air density and viscosity, gravity, grain, mean wind
+/// and lofting.
 pub fn saltation(
     ss: &SaltationSettings,
     air_kg_m3: f64,
+    viscosity_pa_s: f64,
     gravity_m_s2: f64,
     grain: &Grain,
     mean_wind_m_s: f64,
@@ -89,7 +151,8 @@ pub fn saltation(
 ) -> Saltation {
     let g = gravity_m_s2.max(1e-9);
     let (fluid, impact, ini, sus) = if air_kg_m3 > 0.0 {
-        let fluid = u_star(ss, air_kg_m3, g, grain);
+        let fluid =
+            u_star(ss, air_kg_m3, g, grain) * thin_ratio(ss, air_kg_m3, viscosity_pa_s, g, grain).0;
         let impact =
             ss.impact_ratio * u_star(ss, air_kg_m3.max(ss.impact_reference_kg_m3), g, grain);
         let impact = impact.min(ss.impact_ratio * fluid);
@@ -189,6 +252,7 @@ pub fn at(ss: &SaltationSettings, cl: &Climate, lat_deg: f64, grain: &Grain) -> 
     saltation(
         ss,
         air_density(cl, t),
+        viscosity(ss, &cl.conditions.gases, cl.conditions.mean_molar_kg, t),
         cl.conditions.gravity_m_s2,
         grain,
         mean_wind(ss, cl, lat_deg),

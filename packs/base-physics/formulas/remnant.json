@@ -1728,6 +1728,275 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.remnant.core_ion_mass",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "ion_mass",
+     "letter": "A"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun"
+   },
+   "models": {
+    "Mhe": {
+     "value": 0.46,
+     "grade": "fitted",
+     "source": "core mass at which helium ignites (the helium flash of a degenerate core, about 0.46 to 0.48 solar masses; Sweigart and Gross 1978). A white dwarf lighter than this never burned helium (solar masses). From memory, unverified"
+    },
+    "Mc": {
+     "value": 1.05,
+     "grade": "fitted",
+     "source": "core mass above which carbon burns before the core turns degenerate, leaving oxygen and neon (Siess 2007; Doherty et al. 2015 put the lightest oxygen-neon white dwarfs near 1.05 solar masses). From memory, unverified"
+    },
+    "Aco": {
+     "value": 13.7,
+     "grade": "derived",
+     "source": "mean ion mass of a core half carbon-12 and half oxygen-16 by mass: 1 / (0.5/12 + 0.5/16) (atomic mass units)"
+    },
+    "Aone": {
+     "value": 17.0,
+     "grade": "derived",
+     "source": "mean ion mass of an oxygen-neon core, about 60 per cent oxygen-16 and 30 per cent neon-20 with some magnesium (Siess 2007) (atomic mass units)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "white dwarf mass"
+    }
+   ],
+   "references": [
+    "Sweigart, A. V. and Gross, P. G. 1978, Evolutionary sequences for red giant stars, ApJS 36, 405. https://doi.org/10.1086/190506",
+    "Siess, L. 2007, Evolution of massive AGB stars. II. Model properties at non-solar metallicity and the fate of Super-AGB stars, A&A 476, 893. https://doi.org/10.1051/0004-6361:20078132"
+   ],
+   "shown": "A = 4 (helium) below M_He, 13.7 (carbon-oxygen) below M_C, 17 (oxygen-neon) above",
+   "equation": {
+    "name": "What a white dwarf's core is made of",
+    "formula": "A = if M < Mhe * Ms then 4 else if M < Mc * Ms then Aco else Aone",
+    "inputs": {
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "white dwarf mass"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "Mhe": {
+      "kind": "model.helium_ignition_core",
+      "unit": "1",
+      "name": "core mass that ignites helium, solar masses"
+     },
+     "Mc": {
+      "kind": "model.carbon_ignition_core",
+      "unit": "1",
+      "name": "core mass that burns carbon, solar masses"
+     },
+     "Aco": {
+      "kind": "model.carbon_oxygen_ion_mass",
+      "unit": "1",
+      "name": "mean ion mass of carbon and oxygen"
+     },
+     "Aone": {
+      "kind": "model.oxygen_neon_ion_mass",
+      "unit": "1",
+      "name": "mean ion mass of oxygen and neon"
+     }
+    },
+    "outputs": {
+     "A": {
+      "kind": "remnant.ion_mass",
+      "unit": "1",
+      "name": "mean mass of the core's ions, atomic mass units"
+     }
+    },
+    "source": {
+     "text": "Siess, L. 2007, A&A 476, 893",
+     "url": "https://doi.org/10.1051/0004-6361:20078132",
+     "where": "section 6, the fate of super-AGB cores"
+    },
+    "explain": {
+     "curious": "A white dwarf is the ash of what its star burned. Small stars leave helium, stars like the Sun leave carbon and oxygen, and the heaviest white dwarfs are oxygen and neon.",
+     "science": "The core's make-up follows the core's mass, the state that decided which fuels lit: below the helium-flash core mass helium never burned, and above about 1.05 solar masses carbon burned too. The heat a white dwarf stores sits in its ions, so lighter ions mean more ions per kilogram and more stored heat per degree. Thresholds from memory, unverified."
+    },
+    "examples": [
+     {
+      "M": 3.976819741396102e+29,
+      "A": 4.0
+     },
+     {
+      "M": 1.1930459224188305e+30,
+      "A": 13.7
+     },
+     {
+      "M": 2.386091844837661e+30,
+      "A": 17.0
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.remnant.mestel_cooling",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "mass",
+     "letter": "M"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    },
+    {
+     "port": "ion_mass",
+     "letter": "A"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "luminosity",
+     "letter": "L"
+    }
+   ],
+   "constants": {
+    "Ms": "sheet/M_sun",
+    "Ls": "sheet/L_sun"
+   },
+   "models": {
+    "tau0": {
+     "value": 277706880000000.0,
+     "grade": "fitted",
+     "source": "Mestel cooling time of a 1 solar mass carbon (A = 12) white dwarf at 1 L_sun, 8.8e6 years. A bare Kramers envelope gives about a quarter of this; the value matches detailed models such as Renedo et al. 2010 (0.61 solar masses reaching log L = -4.6 at about 9 Gyr with crystallisation, which this law gives as 10 Gyr without it) (s)"
+    },
+    "mu": {
+     "value": 2.0,
+     "grade": "assumed",
+     "source": "mean molecular weight of the envelope that holds the heat in (helium, about 2)"
+    },
+    "t0": {
+     "value": 3155760000000.0,
+     "grade": "fitted",
+     "source": "Hurley, Pols and Tout 2000 eq. 90: the 0.1 Myr offset that keeps a newborn white dwarf finite while neutrinos still dominate (s)"
+    }
+   },
+   "positive": [
+    {
+     "port": "mass",
+     "says": "white dwarf mass"
+    },
+    {
+     "port": "ion_mass",
+     "says": "ion mass"
+    }
+   ],
+   "references": [
+    "Mestel, L. 1952, On the theory of white dwarf stars. I. The energy sources of white dwarfs, MNRAS 112, 583. https://doi.org/10.1093/mnras/112.6.583",
+    "Hurley, J. R., Pols, O. R. and Tout, C. A. 2000, Comprehensive analytic formulae for stellar evolution, MNRAS 315, 543. https://doi.org/10.1046/j.1365-8711.2000.03426.x",
+    "Renedo, I. et al. 2010, New cooling sequences for old white dwarfs, ApJ 717, 183. https://doi.org/10.1088/0004-637X/717/1/183"
+   ],
+   "shown": "L = L☉ ((t + t₀) / τ)^(−7/5),  τ = τ₀ (A/12)⁻¹ (M/M☉)^(5/7) (μ/2)^(−2/7)",
+   "equation": {
+    "name": "How a white dwarf fades as it cools",
+    "formula": "tc = tau0 * (12 / A) * (M / Ms)^(5/7) / (mu / 2)^(2/7)\nL = Ls / ((t + t0) / tc)^(7/5)",
+    "inputs": {
+     "M": {
+      "kind": "star.mass",
+      "unit": "kg",
+      "name": "white dwarf mass"
+     },
+     "t": {
+      "kind": "remnant.age",
+      "unit": "s",
+      "name": "time since it was born"
+     },
+     "A": {
+      "kind": "remnant.ion_mass",
+      "unit": "1",
+      "name": "mean mass of the core's ions"
+     },
+     "Ms": {
+      "kind": "constant.M_sun",
+      "unit": "kg",
+      "name": "the Sun's mass"
+     },
+     "Ls": {
+      "kind": "constant.L_sun",
+      "unit": "W",
+      "name": "the Sun's light"
+     },
+     "tau0": {
+      "kind": "model.mestel_time",
+      "unit": "s",
+      "name": "cooling time of a 1 solar mass carbon white dwarf at the Sun's light"
+     },
+     "mu": {
+      "kind": "model.envelope_molecular_weight",
+      "unit": "1",
+      "name": "envelope mean molecular weight"
+     },
+     "t0": {
+      "kind": "model.cooling_offset",
+      "unit": "s",
+      "name": "offset that keeps a newborn white dwarf finite"
+     }
+    },
+    "outputs": {
+     "L": {
+      "kind": "star.luminosity",
+      "unit": "W",
+      "name": "light the white dwarf gives off"
+     }
+    },
+    "source": {
+     "text": "Mestel, L. 1952, MNRAS 112, 583",
+     "url": "https://doi.org/10.1093/mnras/112.6.583",
+     "where": "the cooling law, in the form of Shapiro and Teukolsky 1983 section 4.2"
+    },
+    "explain": {
+     "curious": "A white dwarf has no fuel left. It shines on stored heat, like a coal from a fire, and fades for longer than the universe has existed.",
+     "science": "The heat is in the core's ions, about (3/2) k T for each, so a core of lighter ions holds more. A thin envelope insulates it, letting out L proportional to M T^(7/2). Together they give a cooling time t proportional to (M/A) T / L, so L falls as t^(-7/5): helium white dwarfs fade slowest per kilogram and oxygen-neon ones fastest. Crystallisation and the settling of heavy ions, which slow the late cooling by a Gyr or more, are not in this block."
+    },
+    "examples": [
+     {
+      "M": 1.1930459224188305e+30,
+      "t": 3.15576e+16,
+      "A": 13.7,
+      "L": 2.5280349441790442e+23
+     },
+     {
+      "M": 1.1930459224188305e+30,
+      "t": 3.15576e+17,
+      "A": 13.7,
+      "L": 1.0065556497355686e+22
+     },
+     {
+      "M": 5.965229612094153e+29,
+      "t": 3.15576e+16,
+      "A": 4.0,
+      "L": 7.083989083309686e+23
+     },
+     {
+      "M": 2.386091844837661e+30,
+      "t": 3.15576e+16,
+      "A": 17.0,
+      "L": 3.7376047455662636e+23
+     }
+    ]
+   }
   }
  ]
 }

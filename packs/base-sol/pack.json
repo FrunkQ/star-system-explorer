@@ -1600,6 +1600,13 @@
         "note": "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit",
         "check": "unverified"
        },
+       "interior.heat_flow_rock_share": {
+        "v": 1.0,
+        "unit": "1",
+        "src": "choblet2017",
+        "note": "tidal friction in the unconsolidated, water-filled rock core makes most of the heat",
+        "check": "unverified"
+       },
        "spin.model": {
         "v": "iau-wgccre:enceladus",
         "unit": "model",
@@ -2379,6 +2386,36 @@
         "unit": "1",
         "src": "nssdca-neptunian-sats"
        },
+       "planet.surface_temperature": {
+        "v": 38.0,
+        "unit": "K",
+        "src": "tyler1989",
+        "note": "the ice's temperature for vapour-pressure equilibrium, Voyager 2 (1989)"
+       },
+       "atmosphere.surface_pressure": {
+        "v": 1.41,
+        "unit": "Pa",
+        "src": "marquesoliveira2022",
+        "note": "14.1 +/- 0.4 microbar (2017), back at the 1989 Voyager value"
+       },
+       "atmosphere.main": {
+        "v": "n2",
+        "unit": "substance",
+        "src": "marquesoliveira2022",
+        "note": "nitrogen with a trace of methane, by volume"
+       },
+       "atmosphere.composition.n2": {
+        "v": 0.9999,
+        "unit": "1",
+        "src": "tyler1989",
+        "note": "by volume; carbon monoxide left out (not read)"
+       },
+       "atmosphere.composition.ch4": {
+        "v": 0.0001,
+        "unit": "1",
+        "src": "tyler1989",
+        "note": "about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"
+       },
        "spin.model": {
         "v": "iau-wgccre:triton",
         "unit": "model",
@@ -2835,6 +2872,12 @@
       "doi": "10.5670/oceanog.2010.51"
      },
      {
+      "id": "choblet2017",
+      "text": "Choblet, G., Tobie, G., Sotin, C. et al. 2017, Nature Astronomy 1, 841: powering prolonged hydrothermal activity inside Enceladus (tidal friction in the unconsolidated core)",
+      "status": "unverified",
+      "doi": "10.1038/s41550-017-0289-8"
+     },
+     {
       "id": "ciarniello2017",
       "text": "Ciarniello, M. et al. 2017, A&A 598, A130: spectrophotometric properties of dwarf planet Ceres from the VIR spectrometer on board the Dawn mission (geometric albedo 0.094 ± 0.007 at 0.55 µm)",
       "status": "verified",
@@ -2965,6 +3008,12 @@
       "text": "Margot, J.-L. et al. 2021, Nature Astronomy 5, 676: spin state and moment of inertia of Venus (C/MR^2 = 0.337 +/- 0.024)",
       "status": "unverified",
       "doi": "10.1038/s41550-021-01339-7"
+     },
+     {
+      "id": "marquesoliveira2022",
+      "text": "Marques Oliveira, J. et al. 2022, A&A 659, A136: Triton's atmosphere from the 5 October 2017 stellar occultation (surface 14.1 +/- 0.4 microbar; Voyager 2 radio occultation re-analysed to agree)",
+      "status": "verified",
+      "doi": "10.1051/0004-6361/202141443"
      },
      {
       "id": "mcdonough2003",
@@ -3151,6 +3200,12 @@
       "text": "Trujillo, C. A., Jewitt, D. C. and Luu, J. X. 2001, AJ 122, 457: properties of the trans-Neptunian belt, statistics from the Canada-France-Hawaii Telescope survey (an outer edge to the classical belt at 50 AU)",
       "status": "verified",
       "doi": "10.1086/321117"
+     },
+     {
+      "id": "tyler1989",
+      "text": "Tyler, G. L. et al. 1989, Science 246, 1466: Voyager radio science observations of Neptune and Triton (Triton's air in vapour-pressure equilibrium with its ice near 38 K, methane mixing ratio about 1e-4)",
+      "status": "verified",
+      "doi": "10.1126/science.246.4936.1466"
      },
      {
       "id": "weber2011",

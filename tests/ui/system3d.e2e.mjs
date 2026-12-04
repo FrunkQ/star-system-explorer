@@ -234,6 +234,37 @@ try {
       await flat.locator("[data-scale-rings]").waitFor();
       assert.equal(await flat.locator("text.name").count(), named);
 
+      // On a phone the chart's notes never cover a world (3 Dec 2026: in True they ran to most of the chart and a tap
+      // meant for Mars hit them): folded behind one Notes button, they open as a panel and close again, and every
+      // world's pin takes its own tap.
+      if (mode === "gpu") {
+        const ph = await browser.newPage({ viewport: { width: 390, height: 844 } });
+        ph.on("pageerror", (e) => errors.push(`phone: ${e.message}`));
+        await ph.goto(base + "#chart");
+        await ph.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
+        await ph.getByRole("button", { name: "3D", exact: true }).click();
+        const pv3 = ph.locator("[aria-roledescription='3D chart']");
+        await pv3.locator("[data-body]").first().waitFor({ timeout: 20000 });
+        const pe = await pv3.locator(".note").evaluate((n) => [getComputedStyle(n).display, getComputedStyle(n).pointerEvents]);
+        assert.deepEqual(pe, ["none", "none"], "phone: the notes are folded and take no taps");
+        const covered = await pv3.locator("[data-body]").evaluateAll((pins) =>
+          pins.filter((p) => {
+            const r = p.getBoundingClientRect();
+            const x = r.left + r.width / 2, y = r.top + r.height / 2;
+            if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) return false;
+            return !p.contains(document.elementFromPoint(x, y));
+          }).map((p) => p.getAttribute("data-body")));
+        assert.deepEqual(covered, [], "phone: every pin on screen takes its own tap");
+        const notesBtn = pv3.locator("[data-chart-notes-open]");
+        await notesBtn.click();
+        await pv3.locator(".note.open").waitFor();
+        assert.match(await pv3.locator(".note").innerText(), /log scale/);
+        await shot(ph, `v6-phone-notes-${name}`);
+        await notesBtn.click();
+        assert.equal(await pv3.locator(".note.open").count(), 0, "phone: Notes closes again");
+        await ph.close();
+      }
+
       // A players' 3D screen.
       const pl = await browser.newPage({ viewport: { width: 1280, height: 900 } });
       pl.on("pageerror", (e) => errors.push(`players: ${e.message}`));

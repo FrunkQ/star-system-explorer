@@ -167,3 +167,14 @@ fn no_second_climate_outside_the_crate() {
         "climate code outside sse-climate: {found:#?}"
     );
 }
+
+/// KR1: a climate re-read a century later, conditions unchanged, is the
+/// kept one; a read two thousand years on is not.
+#[test]
+fn nearby_dates_share_a_climate_key() {
+    let c = world("Earth");
+    let k = climate::key(&c, Level::Orbit, 4567.2981);
+    assert_eq!(k, climate::key(&c, Level::Orbit, 4567.2980));
+    assert_eq!(k, climate::key(&c, Level::Orbit, 4567.2982));
+    assert_ne!(k, climate::key(&c, Level::Orbit, 4567.3001));
+}

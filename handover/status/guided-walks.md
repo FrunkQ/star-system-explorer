@@ -16,9 +16,12 @@ Standing rule for every walk: a walk never promises what the app does not do. A 
 | GW3 the front page: the new ten by desk, first press walks, "Walk me through it" after; options open in the Solar System unless a campaign is open; the 42 lines checked | built 29 Nov 2026, merged 30 Nov 2026, PR 809 (`packages/GW3.md`); nine of ten show (Find tonight's story held) | this thread |
 | GW4 the desk rename (Build to Edit, Run to Play) in the app's bar | merged 1 Dec 2026, PR 816 (`packages/GW4.md`); words only, desk ids unchanged | this thread |
 | GW5 Take a postcard: one press takes the picture and keeps it as a postcard; the front page option, walk and words follow (Alex, 30 Nov 2026 01:16 UTC) | merged 1 Dec 2026, PR 816 (`packages/GW5.md`) | this thread |
+| GW6 the walks on a phone: sheet off its target, waiting before "not on screen", steps per screen size, Undo counted when it happens, options open in the last visited system | merged 4 Dec 2026, PR 975 (`packages/GW6.md`) | this thread |
 
 ## Next
-- All five packages are on main. Next: press the walks on the live site on Alex's PC (GPU) and on a phone.
+- Live check 3 Dec 2026 on Alex's PC: desktop 10 of 10, phone 3 of 10; GW6 fixes the walk's side. Next: press the phone walks again once GW6 is live, and add Build a world and Land on a world to the phone runs when a phone has Undo and the chart's bodies can be tapped.
+- Live check 4 Dec 2026 (main 1bb88e14): desktop 10 of 10, phone 8 of 10. Build a world on a phone now walks to Undo inside More, and joins the phone runs. Land on a world waits for the landing panel to clear the clock bar (thread "Fix phone chart taps and dark globes"); add it to the phone runs then.
+- Live check 4 Dec 2026, phone only (main a0f8ad37): 10 of 10, 54 of 54 steps with real taps, no errors. Land on a world joins the phone runs; its landing buttons clear the clock bar by 1 px only. Open, not the walks': in Age the Sun, quick taps lose the +20 Gyr step and Throw away (a slow run works), and the walk's "pressed" check can't tell; the change card still reads as standing after Undo. Screens on Alex's PC in `GW-live-screens-3`.
 - Find tonight's story ships once Stories in the Solar System reads the Solar System's own facts (GW2 fault 1).
 - Press the walks on the live site on Alex's PC (GPU), and on a phone.
 - Captions follow Tars's humour setting in the design; GW1 has one plain voice (noted in `packages/GW1.md`).

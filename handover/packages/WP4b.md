@@ -25,3 +25,25 @@ What changes:
 
 Not in this part: the map, Sizes and postcard front from the same store; the background builder (WP7) warming the True
 store as well as the card's ground.
+
+## Part 2b: the map, Sizes and the background builder from the same store
+
+Asked 3 Dec, after part 2 merged (PR 962): the follow-ups as one PR.
+
+- **The card's map** is laid from the store: the ground under any clouds, flattened from the very cube faces True
+  wears (`texture-ladder.ts` `facesEquirect`, 512 across), so its colours are the measured ground and stains the globe
+  shows, finer tiles and all; a giant's map is its cloud decks. Test `packages/renderer/test/faces-map.test.ts` (the
+  map the same way round as True's own flat picture; seen red with the poles swapped).
+- **Sizes** (`compare/Lineup3D.svelte`) reads its True faces, flattening, locked moons' axes and giants' winds from the
+  store instead of its own module maps, so a world read by any view is never read again by Sizes. A giant carried by
+  its winds each frame is carried on a 256-across copy of the store's face (box-averaged once), as before.
+- **The background builder** (`warm-worlds.ts`, WP7) reads each warmed world's True look into the store after its
+  ground, so a card's globe and map are drawn before the card is opened. A world whose look cannot be read is not
+  asked again that page. `tests/ui/warm-worlds.test.ts` checks each warmed world's look is asked (seen red without it).
+- Found on the way: the card's aurora, decks and lump reads checked the card's props when they landed, and those
+  getters throw once the card's subject has gone (a page error on stepping between worlds after a tab switch). They
+  now check the card's own record of the world it shows.
+- Fixed after 2b merged (PR 965): Sizes carried a giant on a 256-across copy of the store's 1024-across face but with
+  the full-size winds, and `flowFace` leaves a face whose size differs from its winds' where it is, so Sizes' giants
+  stopped sliding. `flowAtWidth` (true-air.ts) now shrinks the face and its winds together. Test
+  `packages/renderer/test/flow-width.test.ts` (the bands slide; a face shrunk without its winds does not).

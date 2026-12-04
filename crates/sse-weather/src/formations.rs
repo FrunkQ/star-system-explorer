@@ -639,7 +639,11 @@ pub fn imprint(
                 cell.precip_mm_day *= dry;
                 cell.layers[0].cloud_cover *= dry;
             }
-            if height > fs.orography.cap_cloud_m && p.climate.precip_mean_m_yr > 0.0 {
+            // A cap where the air forced up the peak reaches its condensable's saturation (PQ20): whatever the
+            // world's rain, so Mars's great shields wear their water-ice caps as Earth's peaks do.
+            if height > fs.orography.cap_cloud_m
+                && lifted_saturates(s, c, p, lat, cell.temp_offset_k, height)
+            {
                 let l = &mut cell.layers[1];
                 l.cloud_cover = l.cloud_cover.max(0.6);
                 l.cloud_type = "cap".into();
@@ -760,6 +764,48 @@ pub fn imprint(
         }
         .into();
     }
+}
+
+/// Whether air lifted from the datum to `height_m` above it here reaches the saturation of the world's condensable
+/// (`p.cond`): carried up the dry adiabat (Γ = g / c_p, c_p = 7R/2 per mole of air) from the season's temperature at
+/// this latitude, its vapour's partial pressure falling with the air's (e^(−z/H)). The mixing ratio is the air's own
+/// share of the gas, or humid air over the world's own liquid, as `circulation::condensation` reads it.
+pub fn lifted_saturates(
+    s: &crate::WeatherSettings,
+    c: &Conditions,
+    p: &Prepared,
+    lat: f64,
+    offset_k: f64,
+    height_m: f64,
+) -> bool {
+    let Some(cond) = p.cond.as_ref() else {
+        return false;
+    };
+    let Some(sub) = s
+        .climate
+        .substances
+        .iter()
+        .find(|x| x.name == cond.substance)
+    else {
+        return false;
+    };
+    let t0 = t_at(p, c, lat, p.phase) + offset_k;
+    let p0 = c.pressure_bar * 1.0e5;
+    let x = if c.liquid.as_deref() == Some(sub.name.as_str()) {
+        s.climate.supply.humidity_over_liquid * sse_climate::ebm::p_sat(sub, t0) / p0
+    } else {
+        c.gases.get(&sub.gas).copied().unwrap_or(0.0)
+    };
+    if !(x > 0.0 && p0 > 0.0) {
+        return false;
+    }
+    let lapse = c.gravity_m_s2 / (3.5 * sse_climate::conditions::R_GAS / c.mean_molar_kg);
+    let t = t0 - lapse * height_m.max(0.0);
+    if t <= 0.0 {
+        return true;
+    }
+    x * p0 * m::exp(-height_m.max(0.0) / c.scale_height_m().max(1.0))
+        >= sse_climate::ebm::p_sat(sub, t)
 }
 
 /// Cyclonic wind round a low: anticlockwise in the north, clockwise in the south.

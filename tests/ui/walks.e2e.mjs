@@ -23,12 +23,18 @@ const base = `http://localhost:${port}/`;
 const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
 await new Promise((r) => setTimeout(r, 400));
 
+// On a phone too (GW6, after the live check of 3 Dec 2026): Playwright's click refuses a control that something covers,
+// so a caption over its own target, or a control a phone keeps in More, fails here.
+// Every walk runs on a phone (Land on a world joined after the landing panel cleared the clock bar, PR 983).
+const PHONE = ["run-a-game", "plan-a-trip", "age-the-sun", "zoom-out", "grow-a-system", "build-a-ship", "ask-why", "send-a-postcard", "build-a-world", "land-on-a-world"];
+const runs = [...only.map((id) => ({ id, phone: false })), ...only.filter((id) => PHONE.includes(id)).map((id) => ({ id, phone: true }))];
+
 try {
-  for (const id of only) {
+  for (const { id, phone } of runs) {
     const walk = JSON.parse(readFileSync(new URL(`../../packages/shell/src/documents/walks/${id}.walk.json`, import.meta.url), "utf8"));
-    const steps = walk.steps.filter((s) => !(s.needs ?? []).some((n) => n !== "sol"));
+    const steps = walk.steps.filter((s) => !(s.needs ?? []).some((n) => n !== "sol") && (!s.size || (s.size === "phone") === phone));
     const browser = pinClock(await chromium.launch());
-    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : { viewport: { width: 1440, height: 900 } });
     const gm = await context.newPage();
     const errors = [];
     gm.on("pageerror", (e) => errors.push(e.message));
@@ -36,7 +42,7 @@ try {
     await gm.goto(`${base}?walk=${id}`);
     for (const [i, s] of steps.entries()) {
       await gm.waitForSelector(`[data-walk-step="${s.id}"]`, { timeout: 60000 }).catch(() => assert.fail(`${id}: never reached step ${s.id}`));
-      if (screens) (mkdirSync(screens, { recursive: true }), await gm.waitForTimeout(600), await gm.screenshot({ path: `${screens}/${id}-${i + 1}.png` }));
+      if (screens) (mkdirSync(screens, { recursive: true }), await gm.waitForTimeout(600), await gm.screenshot({ path: `${screens}/${id}${phone ? "-phone" : ""}-${i + 1}.png` }));
       // Read together: a step done while it ran moves on by itself 450 ms later (data-walk-auto), so pressing Next then
       // would land on the step after it and skip that step (send-a-postcard skipped "postcard" 1 run in 3, 2 Dec 2026).
       const [phase, auto] = await gm.locator(".guide-walk").evaluate((e) => [e.getAttribute("data-walk-phase"), e.hasAttribute("data-walk-auto")]);
@@ -65,11 +71,11 @@ try {
       if (!s.done || (phase === "done" && !auto)) await gm.locator("[data-walk-next]").click();
     }
     await gm.waitForSelector('[data-walk-step="end"]', { timeout: 60000 }).catch(() => assert.fail(`${id}: the last step never finished`));
-    if (screens) await gm.screenshot({ path: `${screens}/${id}-end.png` });
+    if (screens) await gm.screenshot({ path: `${screens}/${id}${phone ? "-phone" : ""}-end.png` });
     await gm.locator("[data-walk-finish]").click();
     await gm.waitForSelector(".guide-walk", { state: "detached", timeout: 5000 }).catch(() => assert.fail(`${id}: Done did not end the walk`));
     assert.deepEqual(errors, [], `${id}: no page errors`);
-    console.log(`walk ${id}: ${steps.length} steps done`);
+    console.log(`walk ${id}${phone ? " (phone)" : ""}: ${steps.length} steps done`);
     await browser.close();
   }
   console.log("walks: every walk can be finished on the build");

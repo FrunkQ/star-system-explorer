@@ -66,6 +66,18 @@
       }
     },
     {
+      "id": "close",
+      "size": "phone",
+      "caption": "On a phone the broker's card covers the ship: close it to see her drawn up.",
+      "target": {
+        "css": "[role=\"dialog\"][aria-label=\"Build it for me\"] button.close"
+      },
+      "turn": "Your turn: press ×.",
+      "done": {
+        "pressed": true
+      }
+    },
+    {
       "id": "can-do",
       "caption": "What can it do? asks the physics for a verdict on the ship as built, at a few worlds.",
       "target": {

@@ -220,8 +220,21 @@ export const KIND_WORDS: Record<string, string> = {
   pollution: "Debris falls on the white dwarf",
 };
 
-export function fmtAge(myr: number): string {
-  return myr >= 1000 ? `${sig(myr / 1000, 4)} Gyr` : `${sig(myr, 3)} Myr`;
+export function fmtAge(myr: number, digits?: number): string {
+  return myr >= 1000 ? `${sig(myr / 1000, digits ?? 4)} Gyr` : `${sig(myr, digits ?? 3)} Myr`;
+}
+
+/**
+ * An age said with just enough figures to tell it from its neighbours (the snapshots either side on a look-ahead's
+ * scrubber). Near a star's quick turns the snapshots crowd: on 3 Dec 2026 twenty-two in a row all read "12.73 Gyr",
+ * the Sun a red giant in some and a white dwarf in others, so a phone and a desktop "at 12.73 Gyr" showed different
+ * stars. The figures grow until the label differs from each neighbour's (at most eight).
+ */
+export function fmtAgeAmong(myr: number, before?: number, after?: number): string {
+  const near = [before, after].filter((n): n is number => typeof n === "number" && n !== myr);
+  let d = myr >= 1000 ? 4 : 3;
+  while (d < 8 && near.some((n) => fmtAge(n, d) === fmtAge(myr, d))) d++;
+  return fmtAge(myr, d);
 }
 
 /** Names for subjects in event text: the scene's labels, by address. */

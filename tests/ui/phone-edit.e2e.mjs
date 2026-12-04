@@ -1,0 +1,182 @@
+// Editing on a phone, in a real browser against the built shell (scripts/build-shell.sh first), as a first visit sees
+// it (True). Usage: node tests/ui/phone-edit.e2e.mjs [--screens <dir>]
+// From the guided walks' live check of 3 Dec 2026:
+// - the ruler stays stuck to the foot of a phone's screen, so the system chart ends above it and anything scrolled
+//   into view stops above it: no world sits under the ruler where a press can't reach it;
+// - a phone has Undo and Redo (in More, since the tools column is hidden there);
+// - on a short phone, where worlds' buttons overlap, a tap picks the world whose centre is nearest, and a tap on a
+//   world's name picks that world;
+// - the landing site's times of day and Land can be pressed on a phone, not under the ruler;
+// - after Undo the card shows the value put back as soon as the Undo has landed, not the undone one until a later
+//   read comes back (in True that read waits seconds behind the surface reads), and the change card goes;
+// - the landing buttons stop a finger's margin above the ruler;
+// - a tap during a walk's demonstration reaches the control.
+import { spawn } from "node:child_process";
+import { mkdirSync } from "node:fs";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { desk, view } from "./nav.mjs";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const args = process.argv.slice(2);
+const si = args.indexOf("--screens");
+const screens = si >= 0 ? args.splice(si, 2)[1] : null;
+const port = 9600 + Math.floor(Math.random() * 90);
+const base = `http://localhost:${port}/`;
+const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dist", String(port)], { stdio: "ignore" });
+await new Promise((r) => setTimeout(r, 400));
+const shot = async (page, n) => {
+  if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/${n}.png` }));
+};
+const MARS = '[data-address$="sys:sol/body:3"]';
+
+try {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const gm = await ctx.newPage();
+  const errors = [];
+  gm.on("pageerror", (e) => errors.push(e.message));
+  await gm.goto(base);
+  await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+  await gm.locator('[data-door="sol"]').click();
+  await gm.waitForSelector(MARS, { timeout: 90000 });
+
+  // The chart ends above the stuck ruler; what is scrolled to stops above it.
+  const [chart, ruler, pad] = await gm.evaluate(() => [
+    document.querySelector(".area-chart").getBoundingClientRect().bottom,
+    document.querySelector('footer[aria-label="Time"]').getBoundingClientRect().top,
+    getComputedStyle(document.documentElement).scrollPaddingBottom,
+  ]);
+  assert.ok(chart <= ruler + 2, `the chart (to ${chart}) ends above the ruler (from ${ruler})`);
+  assert.ok(parseFloat(pad) > 100, `scrolling stops above the ruler (scroll-padding-bottom ${pad})`);
+  await shot(gm, "phone-chart-above-ruler");
+
+  // An edit on the Edit desk, then Undo from More.
+  await desk(gm, "Edit");
+  await gm.locator(MARS).first().tap();
+  const value = () => gm.locator('[data-handle="orbit"] .value').textContent();
+  await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
+  await gm.locator('[data-handle="orbit"]').click();
+  const strip = gm.locator('[data-strip="orbit"]');
+  await strip.locator("[data-strip-figure]").click();
+  const entry = strip.locator("[data-strip-entry]");
+  await entry.fill("0.5 AU");
+  await entry.press("Enter");
+  await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
+  const more = gm.getByRole("button", { name: "More", exact: false }).first();
+  assert.match(await gm.locator("[data-followed]").textContent(), /0\.5\d* AU/, "the change card says the change");
+  await more.click();
+  const undo = gm.locator("[data-more-undo]");
+  await undo.waitFor({ state: "visible" });
+  assert.equal(await gm.locator("[data-more-redo]").isDisabled(), true, "nothing to redo yet");
+  await shot(gm, "phone-more-undo");
+  await undo.click();
+  // As soon as the Undo has landed (Redo comes alive), the card says the value it put back.
+  await more.click();
+  await gm.waitForFunction(() => document.querySelector("[data-more-redo]")?.disabled === false, null, { timeout: 60000 });
+  const now = await value();
+  assert.match(now, /1\.52 AU/, `the card shows the value Undo put back at once (it said "${now}")`);
+  // And the change card no longer says the change stands ("about 1.52 AU → about 0.502 AU. Undo takes it back.").
+  assert.equal(await gm.locator("[data-followed]").count(), 0, `the change card goes once its change is undone: "${await gm.locator("[data-followed]").first().textContent().catch(() => "")}"`);
+  await gm.locator("[data-more-redo]").click();
+  await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
+  // Crowded pins on a short phone (390 x 720, True, Readable): Mars's button overlaps Jupiter's. A tap at a world's
+  // own centre picks that world, whichever button is on top; a tap on a world's name picks the world named.
+  for (const [n, name] of [["3", "Mars"], ["4", "Jupiter"], ["1", "Venus"]]) {
+    const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+    const sp = await small.newPage();
+    sp.on("pageerror", (e) => errors.push(e.message));
+    await sp.goto(base);
+    await sp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+    await sp.locator('[data-door="sol"]').click();
+    await sp.waitForSelector(MARS, { timeout: 90000 });
+    await sp.waitForTimeout(3000);
+    const host = await sp.locator("[aria-roledescription='3D chart']").boundingBox();
+    const pin = sp.locator(`.pin[data-address$="sys:sol/body:${n}"]`);
+    const [x, y] = await pin.evaluate((e) => [Number(e.dataset.x), Number(e.dataset.y)]);
+    await sp.touchscreen.tap(host.x + x, host.y + y);
+    await sp.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
+    assert.equal(await sp.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), name, `a tap at ${name}'s centre picks ${name}`);
+    await small.close();
+  }
+  {
+    const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+    const sp = await small.newPage();
+    await sp.goto(base);
+    await sp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+    await sp.locator('[data-door="sol"]').click();
+    await sp.waitForSelector(MARS, { timeout: 90000 });
+    await sp.waitForTimeout(3000);
+    await view(sp, "HUD", "On");
+    const names = await sp.locator(".pin .name").evaluateAll((ns) => ns.map((e) => { const r = e.getBoundingClientRect(); return { name: e.closest(".pin").getAttribute("aria-label"), x: r.left + r.width / 2, y: r.top + r.height / 2, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".name") === e }; }));
+    const named = names.find((m) => m.top && ["Mars", "Earth", "Venus", "Mercury"].includes(m.name));
+    assert.ok(named, `an inner world's name can be pressed: ${JSON.stringify(names)}`);
+    await sp.touchscreen.tap(named.x, named.y);
+    await sp.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
+    assert.equal(await sp.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), named.name, `a tap on ${named.name}'s name picks ${named.name}: ${JSON.stringify(named)}`);
+    await small.close();
+  }
+  // The landing site on a phone: scrolled to, the times of day and Land are above the stuck ruler, where a press
+  // reaches them (the wide screen's offset under its view controls once pushed them under it).
+  {
+    const lc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const lp = await lc.newPage();
+    lp.on("pageerror", (e) => errors.push(e.message));
+    await lp.goto(base);
+    await lp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+    await lp.locator('[data-door="sol"]').click();
+    await lp.waitForSelector(MARS, { timeout: 90000 });
+    await lp.waitForTimeout(2000);
+    await lp.locator(MARS).first().click({ button: "right", force: true });
+    await lp.locator('[data-action="land"]').first().click();
+    await lp.waitForSelector("[data-landmark-row]", { timeout: 90000 });
+    await lp.locator("[data-landmark-row]").first().click();
+    await lp.waitForSelector("[data-land]", { timeout: 60000 });
+    for (const sel of ['[data-time="dusk"]', "[data-land]"]) {
+      const el = lp.locator(sel).first();
+      // Scrolled to as a walk scrolls to its control: from the top, only as far as needed.
+      const [free, gap] = await el.evaluate((e) => {
+        scrollTo(0, 0);
+        e.scrollIntoView({ block: "nearest", inline: "nearest" });
+        const b = e.getBoundingClientRect();
+        const ruler = document.querySelector('footer[aria-label="Time"]').getBoundingClientRect().top;
+        return [e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)), ruler - b.bottom];
+      });
+      assert.ok(free, `${sel} can be pressed on a phone, not under the ruler`);
+      // And with a finger's margin above the ruler, not flush on it (4 Dec 2026: 1 px).
+      assert.ok(gap >= 12, `${sel} stops ${gap.toFixed(0)} px above the ruler; a finger needs a margin`);
+    }
+    await shot(lp, "phone-land-above-ruler");
+    await lc.close();
+  }
+  // A walk on a phone: a tap on the step's control while the walk is still demonstrating it reaches the control. The
+  // walk once changed its caption on the pointerup and the caption moved over the control before the tap's click went
+  // anywhere (4 Dec 2026: Age the Sun's +20 Gyr and Throw away tapped about a second in did nothing).
+  {
+    const wc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const wp = await wc.newPage();
+    wp.on("pageerror", (e) => errors.push(e.message));
+    await wp.goto(base + "?walk=age-the-sun");
+    await wp.waitForSelector('.ahead > button[data-walk-target]', { timeout: 120000 });
+    const tapCentre = async (sel) => {
+      const b = await wp.locator(sel).first().boundingBox();
+      await wp.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    await wp.waitForTimeout(1600);
+    await tapCentre(".ahead > button");
+    await wp.waitForSelector('.guide-walk[data-walk-step="far"][data-walk-phase="show"]', { timeout: 10000 });
+    const box = wp.getByLabel("Target age in Gyr");
+    const before = Number(await box.inputValue());
+    await tapCentre('.ahead .chip:has-text("+20")');
+    await wp.waitForSelector('.guide-walk[data-walk-step="run"]', { timeout: 5000 });
+    const after = Number(await box.inputValue());
+    assert.ok(after > before + 10, `+20 Gyr tapped during the demonstration sets the age (${before} → ${after})`);
+    await shot(wp, "phone-walk-tap-in-demo");
+    await wc.close();
+  }
+  assert.deepEqual(errors, []);
+  await browser.close();
+  console.log("phone edit e2e: ok");
+} finally {
+  server.kill();
+}

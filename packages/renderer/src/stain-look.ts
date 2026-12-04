@@ -7,8 +7,8 @@
 // light plus s of its own (areal mixing, Hapke 2012 section 10.2), so bright yellow sulphur makes Io bright and yellow.
 
 import { constant } from "../../ui-contract/src/index.ts";
-import { indexTableOf, seenColour } from "./sheet-optics.ts";
-import { bandsOf, type ReflectanceTable } from "./ground-optics.ts";
+import { grainAlbedo, indexAt, indexTableOf, layerReflectance, seenColour } from "./sheet-optics.ts";
+import { bandsOf, GROUND_BANDS_NM, type ReflectanceTable } from "./ground-optics.ts";
 import type { Prepared } from "./surface.ts";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
 import { sampleColour } from "../../ui-contract/src/index.ts";
@@ -49,8 +49,12 @@ export interface StainHue {
    * spectrum: then the stain is laid on by areal mixing, brightness and all, not as a hue on the ground's brightness.
    */
   reflectance?: [number, number, number];
-  /** Where the colour comes from, for the note: "measured reflectance" or "refractive index". */
-  from: "reflectance" | "refractive index";
+  /**
+   * Where the colour comes from, for the note: a measured reflectance spectrum, a powder whose k was retrieved from
+   * its measured reflectance (drawn at that powder's grain size, so brightness and all, PQ6b), or a film's or
+   * crystal's refractive index (hue only).
+   */
+  from: "reflectance" | "powder" | "refractive index";
 }
 
 /** The stains on a surface record, strongest first, or none. */
@@ -85,6 +89,18 @@ export function stainHue(f: StainFact, row: unknown, star_k = constant("T_sun"))
   }
   const t = indexTableOf(row);
   if (!t) return null;
+  if (t.grain_um !== undefined) {
+    // PQ6b: a powder's k reproduces the powder's measured reflectance at its own grain size (Martikainen et al. 2023
+    // retrieved MMS-2's from 35 to 42 µm grains), so that reflectance is the coat's own, laid on whole by areal mixing
+    // like a measured spectrum: Mars's rust is as bright as rusty soil is, not tinted on the rock below.
+    const r = GROUND_BANDS_NM.map((nm) => {
+      const { n, k } = indexAt(t, nm);
+      return layerReflectance(grainAlbedo(n, k, nm, t.grain_um!));
+    }) as [number, number, number];
+    const y = lum(r);
+    if (!(y > 0)) return null;
+    return { kind: f.kind, material_id: f.material_id, share, ...bare, hue: [r[0] / y, r[1] / y, r[2] / y], reflectance: r, from: "powder" };
+  }
   const c = seenColour(t, t.grain_um ?? STAIN_GRAIN_UM, star_k).rgb;
   const y = lum(c);
   if (!(y > 0)) return null;
@@ -197,7 +213,7 @@ export function stainNote(name: string, facts: readonly StainFact[], drawn: read
   const parts = facts.map((f) => {
     const h = drawn.find((x) => x.material_id === f.material_id);
     const swept = typeof f.bare_share === "number" ? ` on its dust, ${Math.round(f.bare_share * 100)}% on rock the wind sweeps bare` : "";
-    return `${f.kind.replace(/-/g, " ")} ${Math.round(f.share * 100)}%${swept}${h ? (h.from === "reflectance" ? " (its measured reflectance)" : "") : " (not drawn: no optics on the sheet yet)"}`;
+    return `${f.kind.replace(/-/g, " ")} ${Math.round(f.share * 100)}%${swept}${h ? (h.from === "reflectance" ? " (its measured reflectance)" : h.from === "powder" ? " (its measured powder's reflectance)" : "") : " (not drawn: no optics on the sheet yet)"}`;
   });
   return `${name ? `${name}'s` : "Its"} ground: ${parts.join(", ")}; colours from the data sheet's measured optics.`;
 }

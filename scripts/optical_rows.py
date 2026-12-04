@@ -287,6 +287,8 @@ def apply(mixtures):
         "names": {"physics": "Titan tholin (N2-CH4 discharge organics)", "plain": "Titan's orange haze stuff", "story": "tholin"},
         "recipe": {}, "by": "mass",
         "note": "a laboratory stand-in for Titan's organic haze and for the red-brown stains on icy worlds; real hazes differ with how they were made",
+        "density": {"v": 1400.0, "unit": "kg m-3", "src": "fudge-register", "check": "authored",
+                    "note": "laboratory tholins are about 1.3 to 1.5 g/cm3; not yet read from a paper (PQ10a)"},
         "optical": {"refractive_index": {
             "kind": "table", "lambda_nm": [round(x, 1) for x in lam], "n": [n for _, _, _, n in KHARE], "k": k,
             "src": "khare1984", "check": U, "at_k": 300.0,
@@ -427,3 +429,42 @@ def ice_rows(mixtures):
     assert all(coarse[k] < fine[k] for k in fine)
     assert fine[1000.0] < fine[550.0] and coarse[1000.0] < coarse[550.0]
     return out
+
+
+# ---- PQ6b (1 Dec 2026): bare rock under air, read in Claude's built-in browser on the owner's PC.
+# The airless rows above are soils gardened by micrometeorites; under air the small impactors burn up, so bare ground
+# is rock. The only fresh basalt in splib05a; the library prints no chemical analysis of it (COMPOSITIONAL_ANALYSIS_TYPE
+# None), so its FeO is not known.
+
+SOURCES["usgs-splib05a-basalt"] = ("Clark, R. N., Swayze, G. A., Wise, R., Livo, K. E., Hoefen, T. M., Kokaly, R. F. and Sutley, S. J. 2003, USGS Digital Spectral Library splib05a, U.S. Geological Survey Open File Report 03-395: Basalt_fresh BR93-46B, a grey vesicular flow rock from the Newberry Mountains south-east of Barstow, California, measured on a fresh interior surface; XRD major anorthite, minor augite, quartz, tridymite and cristobalite; no chemical analysis; Beckman spectrometer, absolute reflectance (AREF), copy of splib01a record 87; read from ASCII/S/basalt_fresh_br93-46b.7481.asc and DESCRIPT/S/basalt_fresh_br93-46b.html on 1 Dec 2026", "10.3133/ofr03395", "https://pubs.usgs.gov/of/2003/ofr-03-395/DESCRIPT/S/basalt_fresh_br93-46b.html", "unverified")
+
+# Basalt_fresh BR93-46B (splib05a): micron, absolute reflectance, the file's rows nearest each 25 to 50 nm step, as
+# printed (no interpolation).
+BASALT_FRESH = [
+    (0.3991, 0.0685), (0.4248, 0.0735), (0.4488, 0.0766), (0.4753, 0.0797), (0.4993, 0.0834), (0.5253, 0.0875),
+    (0.5493, 0.0917), (0.5753, 0.0969), (0.5993, 0.1017), (0.6251, 0.1045), (0.6497, 0.1070), (0.6762, 0.1100),
+    (0.7002, 0.1116), (0.7505, 0.1139), (0.8015, 0.1155), (0.8510, 0.1128), (0.9040, 0.1087), (0.9490, 0.1035),
+    (1.0000, 0.1013),
+]
+
+
+def rock_rows(mixtures):
+    """PQ6b: measured reflectance of fresh basalt rock, the bare ground of a basaltic world under air."""
+    lam = [round(um * 1000.0, 1) for um, _ in BASALT_FRESH]
+    r = [v for _, v in BASALT_FRESH]
+    assert lam == sorted(lam) and len(set(lam)) == len(lam) and all(0.05 < x < 0.15 for x in r)
+    # Dark and grey, rising gently to the red, with augite's iron band starting past 850 nm.
+    at = dict(zip(lam, r))
+    assert at[549.3] < 0.1 and at[750.5] < 1.4 * at[549.3] and at[1000.0] < at[801.5]
+    assert all(m["id"] != "basalt-fresh" for m in mixtures)
+    return [{
+        "id": "basalt-fresh", "names": {"physics": "fresh basalt (USGS BR93-46B)", "plain": "fresh dark lava rock", "story": "basalt"},
+        "recipe": {}, "by": "mass",
+        "note": "bare basaltic rock not yet weathered: dark grey, about a tenth reflective, a little redder than flat",
+        "optical": {"reflectance": {
+            "kind": "table", "lambda_nm": lam, "r": r,
+            "quantity": "absolute reflectance",
+            "src": "usgs-splib05a-basalt", "check": "unverified",
+            "note": "laboratory spectrum of a fresh interior surface of a vesicular basalt flow (USGS sample BR93-46B); grain size and viewing geometry not printed; no chemical analysis, so its iron is not known; interpolate linearly, hold the ends",
+        }},
+    }]

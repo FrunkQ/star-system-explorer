@@ -10,13 +10,14 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { readShape, type Globe, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
+  import { facesEquirect, LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { yearOf } from "./ground-season.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import TrueGlobe from "./TrueGlobe.svelte";
-  import { onTrue, readTrueWorld, trueSurfaces } from "./true-store.ts";
+  import { onTrue, readTrueWorld, trueAirs, trueSurfaces } from "./true-store.ts";
   import type { SmallFigure } from "../../../renderer/src/index.ts";
 
   let { ctx, scene, address, label, kind, show, size = 220 }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; kind: string; show: "map" | "globe" | "disc" | "x-ray"; size?: number } = $props();
@@ -51,6 +52,7 @@
   // The world shown (system and address): only a new one starts again. The scene is handed in afresh as the campaign's
   // clock runs, and starting again on each tore the globe down and rebuilt it, prepared and re-sharpened, while Play ran
   // (about a second a frame in True with Earth chosen, 1 Dec).
+  // Also what a read still out checks on landing (never the props, whose getters throw once the card's subject is gone).
   let shownFor = "";
   let dwell: ReturnType<typeof setTimeout> | undefined;
   // The wait is cleared on a new world or when the card goes, never by the effect running again for the same world.
@@ -77,11 +79,12 @@
     const g = gen;
     busy = true;
     // Ground first, so the globe draws at once; the air is laid on when it is read.
+    const year = yearOf(scene.subjects, address);
     if (!got)
-      void loadGround(ctx, scene.system, address).then((v) => {
+      void loadGround(ctx, scene.system, address, year).then((v) => {
         if (g === gen && !got && typeof v !== "string") got = v;
       });
-    const v = await loadSurface(ctx, scene.system, address);
+    const v = await loadSurface(ctx, scene.system, address, year);
     if (g !== gen) return;
     busy = false;
     if (typeof v === "string") failed = v;
@@ -102,11 +105,27 @@
   });
   let noGpu = $state(false);
   $effect(() => {
-    if (!got || show !== "globe" || untrack(() => kind === "star")) return;
+    if (!got || (show !== "globe" && show !== "map") || untrack(() => kind === "star")) return;
     const sys = untrack(() => scene.system);
     void readTrueWorld(untrack(() => ctx), sys, address, untrack(() => label));
   });
   const trueGlobe = $derived(show === "globe" && kind !== "star" && trueReady && !noGpu);
+  const trueMap = $derived(show === "map" && kind !== "star" && trueReady);
+  // The flat map from the store: its ground (under any clouds) laid flat from the very faces True wears, finer tiles
+  // and all; a giant's cloud decks as they are. Laid once a picture, 512 across (sharp at the card's size on a dense screen).
+  const MAP_W = 512;
+  const laid = new WeakMap<object, { width: number; height: number; data: Uint8Array }>();
+  const storeMap = $derived.by(() => {
+    void trueSeen;
+    const face = trueSurfaces.get(trueKey);
+    if (!face || typeof face === "string") return null;
+    const ground = trueAirs.get(trueKey)?.ground ?? face;
+    const c = ground.faces;
+    if (!c) return face;
+    let m = laid.get(c);
+    if (!m) laid.set(c, (m = facesEquirect(c, MAP_W, MAP_W / 2)));
+    return m;
+  });
 
   // The world's aurora, read once a world (as the Body screen reads it), worn by the globe in True.
   let aurora = $state.raw<{ plan: AuroraPlan; radius_m: number } | null>(null);
@@ -120,9 +139,13 @@
     const air = s.air as { radius_m?: number; optics?: { scale_height_m?: number }; composition?: Record<string, number> } | null | undefined;
     const session = untrack(() => ctx.session);
     const name = untrack(() => label);
+    // A read still out when the world changes or the card goes is dropped by the effect's own flag: reading the props
+    // once the card's subject has gone threw (the getter of a world no longer there).
+    let live = true;
     void loadAurora(session, sys, { address: a, label: name }, { radius_m: air?.radius_m ?? 0, scale_height_m: air?.optics?.scale_height_m, composition: air?.composition }).then((v) => {
-      if (address === a && scene.system === sys) aurora = v;
+      if (live) aurora = v;
     });
+    return () => (live = false);
   });
   $effect(() => {
     const au = aurora;
@@ -143,7 +166,7 @@
     const kept = decksKept(sys, a);
     if (kept !== undefined) return void (decks = kept);
     void loadDecks(untrack(() => ctx), sys, a).then((v) => {
-      if (address === a && scene.system === sys) decks = v;
+      if (shownFor === `${sys}|${a}`) decks = v;
     });
   });
 
@@ -151,7 +174,7 @@
   let mapCanvas = $state<HTMLCanvasElement | undefined>();
   $effect(() => {
     const c = mapCanvas;
-    const tex = got && show === "map" ? (decks?.tex ?? trueSurface(got.tiles, 256, 128)) : null;
+    const tex = show !== "map" ? null : (storeMap ?? (got ? (decks?.tex ?? trueSurface(got.tiles, 256, 128)) : null));
     if (!c || !tex) return;
     c.width = tex.width;
     c.height = tex.height;
@@ -169,7 +192,7 @@
     const sub = untrack(() => scene.subjects.find((x) => x.address === a));
     if (!sub || untrack(() => lumpOf?.address === a)) return;
     void readShape(ctx.session, sys, sub).then((f) => {
-      if (address === a) lumpOf = { address: a, shape: f ? smallBodyShape(f, a) : null, figure: f ?? null };
+      if (shownFor === `${sys}|${a}`) lumpOf = { address: a, shape: f ? smallBodyShape(f, a) : null, figure: f ?? null };
     });
   });
   const lump = $derived(lumpOf && lumpOf.address === address ? lumpOf.shape : null);
@@ -238,7 +261,7 @@
   }
 </script>
 
-<div class="drawn" data-body-picture={show} data-built={has || trueGlobe ? "yes" : "no"}>
+<div class="drawn" data-body-picture={show} data-built={has || trueGlobe || trueMap ? "yes" : "no"}>
   {#if kind === "star"}
     <StarDisc {ctx} {scene} {address} {label} {size} bare light={show === "x-ray" ? "xray" : "visible"} />
   {:else if trueGlobe}
@@ -262,14 +285,14 @@
     </div>
   {:else if failed}
     <p class="note">No surface to draw: {failed}</p>
-  {:else if !got}
+  {:else if !got && !trueMap}
     <!-- Not drawn yet: the grey disc stands in its place while the drawing runs, with how far it has got. -->
     <div class="drawing" class:round={show !== "map"} style:width="{show === 'map' ? size * 1.5 : size}px" style:height="{show === 'map' ? size * 0.75 : size}px" role="status" aria-live="polite" data-drawing={stage ?? "starting"}>
       <span>Drawing {label}</span>
       <span class="muted">{stage ? STAGE_WORDS[stage] : "Starting"}</span>
       <span class="bar" aria-hidden="true"><span style:width="{Math.round((stage ? STAGE_SHARE[stage] : 0.04) * 100)}%"></span></span>
     </div>
-  {:else if !has}
+  {:else if !has && !trueMap}
     <p class="note" data-no-surface>No surface for {label} yet: only the GM's own pictures.</p>
   {:else if show === "map"}
     <div role="img" aria-label={`Map of ${label}, its whole surface laid flat, north up`}><canvas class="map" bind:this={mapCanvas} style:width="{size * 1.5}px" style:height="{size * 0.75}px"></canvas></div>

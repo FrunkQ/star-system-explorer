@@ -566,12 +566,12 @@
     {
      "param": "lag_time",
      "letter": "tau",
-     "default": 7.3e+16,
+     "default": 1.0e+17,
      "range": [
       1000000000000000.0,
       1e+18
      ],
-     "description": "time for open ice ground with nothing settling on it to come within 1/e of a full dark lag (fitted to Callisto and Ganymede's old ground, Moore et al. 1999)"
+     "description": "time for open ice ground with nothing settling on it to come within 1/e of a full dark lag (fitted to Callisto's old ground, 0.19, with its ice and dust as grains in contact (PQ10a, sse.light.intimate_mix); 7.3e16 s when they were mixed by area; Moore et al. 1999)"
     },
     {
      "param": "dark_infall",
@@ -1665,6 +1665,494 @@
       "htau": 1.02e-05,
       "h": 3.38e-06,
       "c": 0.484565527491
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.top_layer_share",
+   "version": "1.1.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "supply",
+     "letter": "s"
+    },
+    {
+     "port": "supply_total",
+     "letter": "S"
+    },
+    {
+     "port": "ground_share",
+     "letter": "x0"
+    },
+    {
+     "port": "exposure_age",
+     "letter": "t"
+    },
+    {
+     "port": "mixed_column",
+     "letter": "M"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "layer_share",
+     "letter": "x"
+    }
+   ],
+   "checks": [
+    {
+     "port": "supply",
+     "min": 0,
+     "finite": true,
+     "says": "a supply must be zero or more, got {}"
+    },
+    {
+     "port": "supply_total",
+     "min": 0,
+     "finite": true,
+     "says": "the total supply must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Moore, J. M. et al. 1999, Icarus 140, 294: mass movement and landform degradation on the icy Galilean satellites; a dark lag of rock and dust over Callisto's ice, bright in fresh craters. doi:10.1006/icar.1999.6132",
+    "Kempf, S. et al. 2023, Science Advances 9, eadf8537: the micrometeoroid mass flux into the Saturn system, 6.9e-17 to 2.7e-16 kg m⁻² s⁻¹. doi:10.1126/sciadv.adf8537"
+   ],
+   "shown": "x = x_b + (x₀ − x_b) e^(−S t / M), x_b = s / S",
+   "equation": {
+    "name": "What the top layer of a world's ground is made of",
+    "formula": "b = if M <= 0 then 0 else S / M\nxb = if S <= 0 then x0 else s / S\nx = xb + (x0 - xb) * exp(-max(t, 0) * b)",
+    "inputs": {
+     "s": {
+      "kind": "surface.layer_supply",
+      "unit": "kg m-2 s-1",
+      "name": "this material landing per square metre each second"
+     },
+     "S": {
+      "kind": "surface.layer_supply_total",
+      "unit": "kg m-2 s-1",
+      "name": "everything landing per square metre each second"
+     },
+     "x0": {
+      "kind": "surface.ground_share",
+      "unit": "1",
+      "name": "this material's share of the ground beneath",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "t": {
+      "kind": "surface.exposure_age",
+      "unit": "s",
+      "name": "time the ground has lain open"
+     },
+     "M": {
+      "kind": "model.mixed_column",
+      "unit": "kg m-2",
+      "name": "ground the landings are stirred into: the dark infall times the lag time, both read from sse.surface.ice_dust_lag, so with two materials and no radiation this block returns its lag share exactly"
+     }
+    },
+    "outputs": {
+     "x": {
+      "kind": "surface.layer_share",
+      "unit": "1",
+      "name": "this material's share of the top layer, by mass",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     }
+    },
+    "source": {
+     "text": "SSE4 dirty ice and coloured frosts design, section 4.4 (the balance); Moore et al. 1999, Icarus 140, 294",
+     "doi": "10.1006/icar.1999.6132",
+     "where": "the dark lag on old icy ground"
+    },
+    "explain": {
+     "curious": "What you see of an airless world is its top millimetre, and that is a mixture of whatever has landed on it: dust from space, snow from geysers, frost from a thin air. Each material's share is its share of what arrives, reached over the time the ground has lain open. Young ground is still what it was made of; old ground is what the sky has dropped on it.",
+     "science": "A column of mass M is stirred by everything landing on it at total rate S, of which this material is s. Its share relaxes from the ground's own share x₀ toward the share of what lands, x_b = s/S, as x = x_b + (x₀ − x_b) e^(−St/M). With dark dust (s = f_d) and fresh ice (S = f_d + f) on clean ice, and M = f_d τ, it is exactly PQ12's dark lag D = k/(k + r)(1 − e^(−(k + r)t)), k = 1/τ, r = kf/f_d. Impact stirring of deeper ground (the design's g) is not yet a term (fudge register)."
+    },
+    "examples": [
+     {
+      "s": 1.4e-16,
+      "S": 1.4e-16,
+      "x0": 0.0,
+      "t": 1.4e+17,
+      "M": 14.0,
+      "x": 0.7534030360583935
+     },
+     {
+      "s": 1.4e-16,
+      "S": 4.40014e-12,
+      "x0": 0.0,
+      "t": 1.4e+17,
+      "M": 14.0,
+      "x": 3.1817169453699205e-05
+     },
+     {
+      "s": 0.0,
+      "S": 1.4e-16,
+      "x0": 1.0,
+      "t": 0.0,
+      "M": 14.0,
+      "x": 1.0
+     },
+     {
+      "s": 0.0,
+      "S": 0.0,
+      "x0": 0.3,
+      "t": 1e+17,
+      "M": 14.0,
+      "x": 0.3
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.radiation_change",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "radiation_power",
+     "letter": "P"
+    },
+    {
+     "port": "supply_total",
+     "letter": "S"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "reddened_share",
+     "letter": "red"
+    },
+    {
+     "port": "darkened_share",
+     "letter": "dark"
+    },
+    {
+     "port": "layer_column",
+     "letter": "L"
+    }
+   ],
+   "params": [
+    {
+     "param": "layer_column",
+     "letter": "M",
+     "default": 0.5,
+     "range": [
+      0.01,
+      10.0
+     ],
+     "description": "mass per square metre of the top layer light sees and radiation works in: about half a millimetre of porous ice (fudge register)"
+    },
+    {
+     "param": "colour_dose",
+     "letter": "D1",
+     "default": 26199200.679241057,
+     "range": [
+      100000.0,
+      10000000000.0
+     ],
+     "description": "energy per kilogram that turns carbon-bearing ice into red organic residue: organics appear in irradiated methanol ice near 1.45 eV per atom (Quirico et al. 2023, Icarus, figure 5), 2.6e7 J/kg"
+    },
+    {
+     "param": "dark_dose",
+     "letter": "D2",
+     "default": 2110616640.9267905,
+     "range": [
+      1000000.0,
+      100000000000.0
+     ],
+     "description": "energy per kilogram that carries the red residue on to dark, colourless carbon: frozen methanol, methane and benzene redden and darken strongly by 350 eV per 16 amu (Brunetto et al. 2006, ApJ), 2.1e9 J/kg"
+    }
+   ],
+   "checks": [
+    {
+     "port": "radiation_power",
+     "min": 0,
+     "finite": true,
+     "says": "the radiation's power must be zero or more, got {}"
+    },
+    {
+     "port": "supply_total",
+     "min": 0,
+     "finite": true,
+     "says": "the total supply must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Quirico, E. et al. 2023, Icarus: radiolytic origin of red organics on Arrokoth; in irradiated methanol ice signatures of organics appear near 1.45 eV per atom. doi:10.1016/j.icarus.2022.115396",
+    "Brunetto, R., Barucci, M. A., Dotto, E. and Strazzulla, G. 2006, ApJ: ion irradiation of frozen methanol, methane and benzene to 350 eV per 16 amu reddens and darkens them strongly, leaving a carbon-rich residue. doi:10.1086/503359",
+    "Faure, M. et al. 2021, Icarus: past a critical dose every carbon precursor ends as dark carbon; before it, red solids."
+   ],
+   "shown": "κ₁ = P/(M D₁), κ₂ = P/(M D₂), r = S/M; red = p₁(1 − p₂), dark = p₁p₂, pᵢ = κᵢ/(κᵢ + r)",
+   "equation": {
+    "name": "How much carbon-bearing ice radiation turns red, then dark, before it is buried",
+    "formula": "k1 = P / (M * D1)\nk2 = P / (M * D2)\nr = S / M\np1 = if P <= 0 then 0 else k1 / (k1 + r)\np2 = if P <= 0 then 0 else k2 / (k2 + r)\nred = p1 * (1 - p2)\ndark = p1 * p2\nL = M",
+    "inputs": {
+     "P": {
+      "kind": "surface.radiation_power",
+      "unit": "W m-2",
+      "name": "radiation's power into the top layer"
+     },
+     "S": {
+      "kind": "surface.layer_supply_total",
+      "unit": "kg m-2 s-1",
+      "name": "everything landing per square metre each second (it buries the layer)"
+     },
+     "M": {
+      "kind": "model.layer_column",
+      "unit": "kg m-2",
+      "name": "the top layer's mass per square metre"
+     },
+     "D1": {
+      "kind": "model.colour_dose",
+      "unit": "J kg-1",
+      "name": "energy per kilogram to turn it red"
+     },
+     "D2": {
+      "kind": "model.dark_dose",
+      "unit": "J kg-1",
+      "name": "energy per kilogram to turn the red dark"
+     }
+    },
+    "outputs": {
+     "red": {
+      "kind": "surface.reddened_share",
+      "unit": "1",
+      "name": "share of the carbon-bearing ice turned to red residue",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "dark": {
+      "kind": "surface.darkened_share",
+      "unit": "1",
+      "name": "share carried on to dark carbon",
+      "valid": [
+       0.0,
+       1.0
+      ]
+     },
+     "L": {
+      "kind": "model.layer_column",
+      "unit": "kg m-2",
+      "name": "the top layer's mass per square metre"
+     }
+    },
+    "source": {
+     "text": "Brunetto, R. et al. 2006, ApJ",
+     "doi": "10.1086/503359",
+     "where": "reddening and darkening of irradiated carbon-bearing ices"
+    },
+    "explain": {
+     "curious": "Ice with a little carbon in it does not stay white under radiation: it turns yellow, then red-brown, then dark grey. Pure water ice stays white. How far it gets depends on a race: the radiation working on the top layer against fresh material landing and burying it. Where snow falls thickly, it stays pale.",
+     "science": "The layer of mass M takes power P, so each kilogram receives P/M watts and reaches the colouring dose D₁ at the rate κ₁ = P/(M D₁) and the darkening dose D₂ at κ₂. Landing material at rate S buries the layer at r = S/M. In steady state the share reddened is κ₁/(κ₁ + r), of which κ₂/(κ₂ + r) has gone on to dark carbon (the red-then-dark chain, Faure et al. 2021). With nothing landing all of it is changed."
+    },
+    "examples": [
+     {
+      "P": 0.001,
+      "S": 4.4e-12,
+      "M": 0.5,
+      "D1": 26199200.679241057,
+      "D2": 2110616640.9267905,
+      "red": 0.8094739131677456,
+      "dark": 0.0871647367572052,
+      "L": 0.5
+     },
+     {
+      "P": 0.0,
+      "S": 4.4e-12,
+      "M": 0.5,
+      "D1": 26199200.679241057,
+      "D2": 2110616640.9267905,
+      "red": 0.0,
+      "dark": 0.0,
+      "L": 0.5
+     },
+     {
+      "P": 0.001,
+      "S": 0.0,
+      "M": 0.5,
+      "D1": 26199200.679241057,
+      "D2": 2110616640.9267905,
+      "red": 0.0,
+      "dark": 1.0,
+      "L": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.surface.apex_share",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "trailing_power",
+     "letter": "T"
+    },
+    {
+     "port": "leading_power",
+     "letter": "L"
+    },
+    {
+     "port": "apex_cosine",
+     "letter": "c"
+    },
+    {
+     "port": "cold_ion_flux",
+     "letter": "Fc"
+    },
+    {
+     "port": "ion_mass_number",
+     "letter": "mu"
+    },
+    {
+     "port": "locked",
+     "letter": "k"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radiation_power",
+     "letter": "P"
+    },
+    {
+     "port": "sulphur_supply",
+     "letter": "Ss"
+    }
+   ],
+   "checks": [
+    {
+     "port": "apex_cosine",
+     "min": -1,
+     "max": 1,
+     "finite": true,
+     "says": "the cosine from the trailing apex must lie between -1 and 1, got {}"
+    }
+   ],
+   "references": [
+    "Cooper, J. F., Johnson, R. E., Mauk, B. H., Garrett, H. B. and Gehrels, N. 2001, Icarus 149, 133: energetic ion and electron irradiation of the icy Galilean satellites; energy onto the ground by species. doi:10.1006/icar.2000.6498",
+    "Paranicas, C. et al. 2002, Geophysical Research Letters 29: the ion environment near Europa and its role in surface energetics; ions strike the trailing hemisphere most.",
+    "Trumbo, S. K., Brown, M. E. and Hand, K. P. 2020, Astronomical Journal: endogenic and exogenic contributions to visible-wavelength spectra of Europa's trailing hemisphere; sulphur from outside on the trailing face."
+   ],
+   "shown": "P = max(0, (T + L)/2 + (T − L) c); S_s = 2 F_c max(c, 0) · m_S/m̄",
+   "equation": {
+    "name": "Which face of a locked moon the plasma strikes",
+    "formula": "P = if k <= 0 then (T + L) / 2 else max(0, (T + L) / 2 + (T - L) * c)\nfs = if mu <= 16 then 0 else min(1, (mu - 16) / 16) * 32 / mu\nSs = if k <= 0 then max(Fc, 0) * fs / 2 else 2 * max(Fc, 0) * max(c, 0) * fs",
+    "inputs": {
+     "T": {
+      "kind": "surface.radiation_power",
+      "unit": "W m-2",
+      "name": "energy arriving, mean over the trailing hemisphere"
+     },
+     "L": {
+      "kind": "surface.radiation_power",
+      "unit": "W m-2",
+      "name": "energy arriving, mean over the leading hemisphere"
+     },
+     "c": {
+      "kind": "surface.apex_cosine",
+      "unit": "1",
+      "name": "cosine of the angle from the trailing apex",
+      "valid": [
+       -1.0,
+       1.0
+      ]
+     },
+     "Fc": {
+      "kind": "surface.cold_ion_flux",
+      "unit": "kg m-2 s-1",
+      "name": "cold plasma ions landing, mean over the trailing hemisphere"
+     },
+     "mu": {
+      "kind": "plasma.ion_mass_number",
+      "unit": "1",
+      "name": "mean mass of those ions, in atomic mass units"
+     },
+     "k": {
+      "kind": "body.locked",
+      "unit": "1",
+      "name": "1 when the moon keeps one face forward, 0 when it turns"
+     }
+    },
+    "outputs": {
+     "P": {
+      "kind": "surface.radiation_power",
+      "unit": "W m-2",
+      "name": "energy arriving here"
+     },
+     "Ss": {
+      "kind": "surface.layer_supply",
+      "unit": "kg m-2 s-1",
+      "name": "sulphur landing here"
+     }
+    },
+    "source": {
+     "text": "SSE4 dirty ice and coloured frosts design, section 4.5 rule 1; Cooper et al. 2001, Icarus 149, 133",
+     "doi": "10.1006/icar.2000.6498",
+     "where": "the trailing and leading faces of Jupiter's moons"
+    },
+    "explain": {
+     "curious": "A moon that keeps one face to its planet also keeps one face forward along its orbit. The planet's field turns faster than the moon goes round, so the charged gas it carries overtakes the moon and hits its back. Europa's back is darker and redder for it: sulphur from Io's volcanoes lands there.",
+     "science": "With a flux that varies as A + B cos θ from the trailing apex, the hemisphere means are T = A + B/2 and L = A − B/2 (the mean of cos θ over a hemisphere is 1/2), so A = (T + L)/2, B = T − L. Cold ions arriving with the flow land as max(cos θ, 0), twice their hemisphere mean at the apex. Of an Io-like ion mix (sulphur and oxygen ions, mean mass m̄ u), the sulphur's share by number is (m̄ − 16)/16 and by mass that times 32/m̄. A moon that is not locked (k = 0) gets the globe mean everywhere, and its sulphur lands evenly at half the trailing hemisphere's mean."
+    },
+    "examples": [
+     {
+      "T": 0.03,
+      "L": 0.01,
+      "c": 1.0,
+      "Fc": 1.8e-15,
+      "mu": 22.0,
+      "P": 0.039999999999999994,
+      "Ss": 1.9636363636363636e-15,
+      "k": 1.0
+     },
+     {
+      "T": 0.03,
+      "L": 0.01,
+      "c": -1.0,
+      "Fc": 1.8e-15,
+      "mu": 22.0,
+      "P": 3.469446951953614e-18,
+      "Ss": 0.0,
+      "k": 1.0
+     },
+     {
+      "T": 0.03,
+      "L": 0.01,
+      "c": 0.0,
+      "Fc": 1.8e-15,
+      "mu": 22.0,
+      "P": 0.02,
+      "Ss": 0.0,
+      "k": 1.0
+     },
+     {
+      "T": 0.02,
+      "L": 0.02,
+      "c": 0.5,
+      "Fc": 0.0,
+      "mu": 16.0,
+      "P": 0.02,
+      "Ss": 0,
+      "k": 1.0
+     },
+     {
+      "T": 0.03,
+      "L": 0.01,
+      "c": 0.7,
+      "Fc": 1.8e-15,
+      "mu": 22.0,
+      "k": 0.0,
+      "P": 0.02,
+      "Ss": 4.909090909090909e-16
      }
     ]
    }

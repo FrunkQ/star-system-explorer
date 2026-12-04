@@ -9,7 +9,7 @@ import CLOUD_ROWS from "./cloud-rows.json" with { type: "json" };
 import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import { trueSurface, type TrueTexture } from "./true-look.ts";
-import { readGroundOptics, withGround } from "./ground-optics.ts";
+import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES } from "./atmosphere.ts";
 import { detailGiant, readGiantDetail } from "./giant-detail.ts";
@@ -566,6 +566,46 @@ export function withAir(ground: TrueTexture, tiles: readonly WeatherTile[], colo
 
 // ------------------------------------------------------------------ the picture carried by its winds (VP-A1)
 
+/** Box-average `src` (`ch` values a pixel, `w0` by `h0`) down to `w` by `h`. */
+function boxDown(src: ArrayLike<number>, w0: number, h0: number, w: number, h: number, ch: number, out: { [i: number]: number }): void {
+  const sx = w0 / w;
+  const sy = h0 / h;
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++)
+      for (let c = 0; c < ch; c++) {
+        let acc = 0;
+        let n = 0;
+        for (let y = Math.floor(j * sy); y < Math.max(Math.floor(j * sy) + 1, Math.floor((j + 1) * sy)); y++)
+          for (let x = Math.floor(i * sx); x < Math.max(Math.floor(i * sx) + 1, Math.floor((i + 1) * sx)); x++, n++) acc += src[(y * w0 + x) * ch + c]!;
+        out[(j * w + i) * ch + c] = acc / Math.max(1, n);
+      }
+}
+
+/**
+ * A face and the winds that carry it, both box-averaged to `width` across (the height kept in proportion), for a view
+ * that carries the face pixel by pixel each frame (`flowFace`) and wants it small: the face and its winds must stay
+ * the same size, or flowFace leaves the face where it is.
+ */
+export function flowAtWidth(face: TrueTexture, flow: AirFlow, width: number): { face: TrueTexture; flow: AirFlow } {
+  const w = Math.max(1, Math.round(width));
+  const h = Math.max(1, Math.round((face.height * w) / face.width));
+  const avg = new Float32Array(w * h * 4);
+  boxDown(face.data, face.width, face.height, w, h, 4, avg);
+  const data = new Uint8Array(w * h * 4);
+  for (let k = 0; k < data.length; k++) data[k] = Math.round(avg[k]!);
+  const east = new Float32Array(w * h);
+  const north = new Float32Array(w * h);
+  boxDown(flow.east, flow.width, flow.height, w, h, 1, east);
+  boxDown(flow.north, flow.width, flow.height, w, h, 1, north);
+  const rowEast = new Float64Array(h);
+  for (let j = 0; j < h; j++) {
+    let sum = 0;
+    for (let i = 0; i < w; i++) sum += east[j * w + i]!;
+    rowEast[j] = sum / w;
+  }
+  return { face: { width: w, height: h, data, mean: face.mean }, flow: { width: w, height: h, east, north, rowEast, ...(flow.storms ? { storms: flow.storms } : {}) } };
+}
+
 /** A storm as the weather op's `systems` give it, where it stood when the face was made. */
 export interface FlowStorm {
   lat_deg: number;
@@ -931,7 +971,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const stains = s.ok && !giantDeck ? await readStains(k, s.record) : [];
   // Bare ground in its measured colour from the data sheet (ground-optics.ts, VP3 part 5), then stained.
   const ground =
-    s.ok && !giantDeck ? trueSurface(withGround(s.tiles, await readGroundOptics(k)), 128, 64, stains) : null;
+    s.ok && !giantDeck ? trueSurface(withGround(s.tiles, await readGroundOptics(k, groundRowsOf(s.record, body))), 128, 64, stains) : null;
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   const now = await k.campaignNow();
   const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;

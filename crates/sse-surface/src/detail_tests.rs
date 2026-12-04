@@ -108,6 +108,25 @@ fn orbit_atlases_reuse_by_key() {
     assert_eq!(a.build(key), c.build(key));
 }
 
+/// KR1: an Orbit atlas is built at its key's thousand-year date, so two
+/// askers a few centuries apart get the same atlas whichever asks first.
+/// Before, the key rounded but the build did not, and the first ask won.
+#[test]
+fn orbit_atlases_build_at_their_keys_date() {
+    let s = settings();
+    let b = body("Earth");
+    let e = envelope(&s, &b);
+    let early = orbit_epoch_gyr(b.age_gyr) - 4.0e-7;
+    let late = orbit_epoch_gyr(b.age_gyr) + 4.0e-7;
+    assert_eq!(orbit_key(&e, &seed(), early), orbit_key(&e, &seed(), late));
+    let a = orbit_atlas(&s, &b, &seed(), early).unwrap();
+    let c = orbit_atlas(&s, &b, &seed(), late).unwrap();
+    for face in 0..6 {
+        let key = atlas::TileKey::new(face, 0, 0, 0).unwrap();
+        assert_eq!(a.build(key), c.build(key), "face {face}");
+    }
+}
+
 #[test]
 fn levels_say_what_they_resolve() {
     assert!(Level::Glance < Level::Orbit && Level::Survey < Level::Site);

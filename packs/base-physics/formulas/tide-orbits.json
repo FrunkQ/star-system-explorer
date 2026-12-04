@@ -585,6 +585,270 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.tides.ice_shell_response",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "rigidity",
+     "letter": "mu"
+    },
+    {
+     "port": "viscosity",
+     "letter": "eta"
+    },
+    {
+     "port": "activation",
+     "letter": "Ea"
+    },
+    {
+     "port": "conductivity",
+     "letter": "k"
+    },
+    {
+     "port": "melting_temperature",
+     "letter": "Tm"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "Ts"
+    },
+    {
+     "port": "heat_flow",
+     "letter": "q"
+    },
+    {
+     "port": "frequency",
+     "letter": "w"
+    },
+    {
+     "port": "ocean_density",
+     "letter": "rw"
+    },
+    {
+     "port": "density",
+     "letter": "rho"
+    },
+    {
+     "port": "gravity",
+     "letter": "g"
+    },
+    {
+     "port": "radius",
+     "letter": "R"
+    },
+    {
+     "port": "poisson_ratio",
+     "letter": "nu"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "im_k2",
+     "letter": "ki"
+    },
+    {
+     "port": "re_k2",
+     "letter": "kr"
+    },
+    {
+     "port": "shell_thickness",
+     "letter": "d"
+    },
+    {
+     "port": "soft_thickness",
+     "letter": "l"
+    }
+   ],
+   "constants": {
+    "Rg": "sheet/R_gas"
+   },
+   "params": [],
+   "positive": [
+    {
+     "port": "rigidity",
+     "says": "how stiff the ice is (its elastic shear modulus)"
+    },
+    {
+     "port": "viscosity",
+     "says": "how slowly the ice creeps near its melting point"
+    },
+    {
+     "port": "activation",
+     "says": "how fast the ice stiffens as it cools (activation energy of its creep)"
+    },
+    {
+     "port": "conductivity",
+     "says": "how well the ice conducts heat at its melting point"
+    },
+    {
+     "port": "melting_temperature",
+     "says": "temperature at the shell's base, where it melts"
+    },
+    {
+     "port": "surface_temperature",
+     "says": "temperature at the surface"
+    },
+    {
+     "port": "heat_flow",
+     "says": "heat leaving through the shell"
+    },
+    {
+     "port": "frequency",
+     "says": "how fast the tide flexes it (the orbit's mean motion for a locked moon)"
+    },
+    {
+     "port": "ocean_density",
+     "says": "density of the ocean under the shell"
+    },
+    {
+     "port": "density",
+     "says": "mean density of the world"
+    },
+    {
+     "port": "gravity",
+     "says": "gravity at the surface"
+    },
+    {
+     "port": "radius",
+     "says": "radius of the world"
+    }
+   ],
+   "references": [
+    "Beuthe, M. 2015, Icarus 248, 109: tides on Europa, the membrane paradigm (the membrane spring constant, the Love numbers of a rigid mantle under an ocean, crust heating from Im Lambda). doi:10.1016/j.icarus.2014.10.027",
+    "Goldsby, D. L. and Kohlstedt, D. L. 2001, JGR 106, 11017: superplastic deformation of ice (activation energy of diffusion creep). doi:10.1029/2000JB900336"
+   ],
+   "shown": "Λ = 8(1+ν)/(5+ν) ∫μ dz / (ρ_w g R²);  h₂ = h₂°/(1 + Λ h₂°),  h₂° = 5/(5 − 3ρ_w/ρ̄);  k₂ = (3/5)(ρ_w/ρ̄) h₂",
+   "equation": {
+    "name": "How an ice shell floating on an ocean gives and lags under a tide",
+    "formula": "d = k * Tm * ln(Tm / Ts) / q\nl = k * Tm * Tm * Rg / (Ea * q)\nx = mu / (w * eta)\nf = exp(-d / l)\ny = x * x\nI = mu * l * (atan2(x, 1) - atan2(x * f, 1))\nJ = mu * (d + l * ln((1 + y * f * f) / (1 + y)) / 2)\nz = rw / rho\nh = 5 / (5 - 3 * z)\nF = 8 * (1 + nu) / (5 + nu) / (rw * g * R * R) * h\nu = 1 + F * J\nv = F * I\ne = 3/5 * z * h / (u * u + v * v)\nki = e * v\nkr = e * u",
+    "inputs": {
+     "mu": {
+      "kind": "interior.rigidity",
+      "unit": "kg m-1 s-2",
+      "name": "how stiff the ice is (its elastic shear modulus)"
+     },
+     "eta": {
+      "kind": "interior.viscosity",
+      "unit": "kg m-1 s-1",
+      "name": "how slowly the ice creeps near its melting point"
+     },
+     "Ea": {
+      "kind": "interior.creep_activation_energy",
+      "unit": "J mol-1",
+      "name": "how fast the ice stiffens as it cools (activation energy of its creep)"
+     },
+     "k": {
+      "kind": "interior.thermal_conductivity",
+      "unit": "W m-1 K-1",
+      "name": "how well the ice conducts heat at its melting point"
+     },
+     "Tm": {
+      "kind": "layer.base_temperature",
+      "unit": "K",
+      "name": "temperature at the shell's base, where it melts"
+     },
+     "Ts": {
+      "kind": "layer.top_temperature",
+      "unit": "K",
+      "name": "temperature at the surface"
+     },
+     "q": {
+      "kind": "layer.conductive_heat_flow",
+      "unit": "W m-2",
+      "name": "heat leaving through the shell"
+     },
+     "w": {
+      "kind": "tides.frequency",
+      "unit": "s-1",
+      "name": "how fast the tide flexes it (the orbit's mean motion for a locked moon)"
+     },
+     "rw": {
+      "kind": "layer.density",
+      "unit": "kg m-3",
+      "name": "density of the ocean under the shell"
+     },
+     "rho": {
+      "kind": "body.bulk_density",
+      "unit": "kg m-3",
+      "name": "mean density of the world"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the surface"
+     },
+     "R": {
+      "kind": "body.radius",
+      "unit": "m",
+      "name": "radius of the world"
+     },
+     "nu": {
+      "kind": "interior.poisson_ratio",
+      "unit": "1",
+      "name": "how much the ice thins sideways as it is stretched (Poisson's ratio)"
+     },
+     "Rg": {
+      "kind": "constant.R_gas",
+      "unit": "J mol-1 K-1",
+      "name": "gas constant"
+     }
+    },
+    "outputs": {
+     "ki": {
+      "kind": "tides.im_k2",
+      "unit": "1",
+      "name": "share of the tide's work the shell turns to heat (Im k2)"
+     },
+     "kr": {
+      "kind": "tides.re_k2",
+      "unit": "1",
+      "name": "how far the world's shape follows the tide (Re k2)"
+     },
+     "d": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "thickness of the ice shell that conducts the heat"
+     },
+     "l": {
+      "kind": "layer.thickness",
+      "unit": "m",
+      "name": "thickness of the warm ice at the shell's base that creeps and makes the heat"
+     }
+    },
+    "source": {
+     "text": "Beuthe, M. 2015, Icarus 248, 109",
+     "doi": "10.1016/j.icarus.2014.10.027",
+     "where": "section 4: the membrane spring constant Λ = 8(1+ν̄)/(5+ν̄) μ̄ d/(ρgR²) with μ̄ the shell's mean shear modulus (eq. 10), the k₂-h₂ relation (1+Λ)h₂ = 1+k₂ and the rigid-mantle Love numbers h₂ = h₂°/(1+Λh₂°), h₂° = 5/(5−3ρ/ρ̄); the heat made in the shell goes with Im Λ (section 7.4)"
+    },
+    "explain": {
+     "curious": "A moon with an ocean under its ice flexes far more than a solid one: the ocean lets the whole surface rise and fall, and the ice shell, floating on it, is stretched every orbit. Cold ice is stiff and stores the stretch like a spring; the warm ice at the shell's base creeps and turns it into heat. That is why Europa can keep its ocean while a solid moon of its size would be cold.",
+     "science": "Thin-shell membrane theory with depth-dependent Maxwell ice (Beuthe 2015). The shell conducts heat q with k = k_m T_m/T, so it is d = k_m T_m ln(T_m/T_s)/q thick. Its viscosity rises as exp(E_a/R_g (1/T − 1/T_m)), linearised about the base (Frank-Kamenetskii), so the creeping ice is a layer l = k_m T_m² R_g/(E_a q) thick and the depth integrals of the Maxwell modulus μ/(1 − iδ), δ = μ/(ωη), are closed forms in arctan and ln. The mantle is taken as rigid under a uniform ocean (a few per cent on h₂ for a stiff rocky mantle, Beuthe's section 4.5); the shell is massless and ν̄ real. A convecting shell's warm interior and the shell's own mass are not in it."
+    },
+    "examples": [
+     {
+      "mu": 3500000000.0,
+      "eta": 100000000000000.0,
+      "Ea": 59400.0,
+      "k": 2.4,
+      "Tm": 270.0,
+      "Ts": 100.0,
+      "q": 0.02,
+      "w": 2.05e-05,
+      "rw": 1000.0,
+      "rho": 3013.0,
+      "g": 1.315,
+      "R": 1560800.0,
+      "nu": 0.33,
+      "ki": 0.0007327007427755852,
+      "kr": 0.22909385245741104,
+      "d": 32181.357445533184,
+      "l": 1224.4935855600002
+     }
+    ]
+   }
   }
  ]
 }

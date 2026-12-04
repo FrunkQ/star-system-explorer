@@ -1,0 +1,1 @@
+{"key": "doi:10.1029/2001gl013844", "citation": "10.1029/2001gl013844", "doi": ["10.1029/2001gl013844"], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/lib.rs"], "claims": ["/// al. 2002, GRL 29, 1233, doi:10.1029/2001GL013844). Smooth in"], "tier": 3}

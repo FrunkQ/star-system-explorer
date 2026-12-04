@@ -190,6 +190,62 @@ fn table_at(row: &serde_json::Map<String, serde_json::Value>, nm: f64) -> Option
     r.last().copied()
 }
 
+/// The rows one material reads, fresh and fully weathered (either may be missing).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GroundRow {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fresh: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mature: Option<String>,
+}
+
+/// PQ6b: which data sheet rows each bare ground material reads (base-surface
+/// `ground`). An airless world's bare ground is soil gardened by
+/// micrometeorites and matured by space weathering; under air small
+/// impactors burn up and nothing weathers it by space, so it is rock.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GroundRows {
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub airless: std::collections::BTreeMap<String, GroundRow>,
+    #[serde(default)]
+    pub under_air: std::collections::BTreeMap<String, GroundRow>,
+}
+
+impl GroundRows {
+    /// The rows a world's bare ground reads: airless or under air.
+    pub fn for_world(&self, airless: bool) -> &std::collections::BTreeMap<String, GroundRow> {
+        if airless {
+            &self.airless
+        } else {
+            &self.under_air
+        }
+    }
+}
+
+/// PQ6b: the reflectance at 550 nm of bare ground under air, by material
+/// index into `atlas::MATERIALS`, for each material whose fresh row on the
+/// data sheet is a measured spectrum. Air stops space weathering, so the
+/// fresh row is the ground. A material left out keeps its regime's number.
+pub fn under_air_optics(rows: &GroundRows) -> Vec<(u8, f64)> {
+    let mut out = vec![];
+    for (mat, r) in &rows.under_air {
+        let Some(i) = crate::atlas::MATERIALS.iter().position(|x| x == mat) else {
+            continue;
+        };
+        let at = r
+            .fresh
+            .as_deref()
+            .and_then(|id| sse_physics::row("mixtures", id))
+            .and_then(|row| table_at(&row, 550.0));
+        if let Some(a) = at {
+            out.push((i as u8, a));
+        }
+    }
+    out
+}
+
 /// The ground optics from the shipped data sheet (read once).
 pub fn ground_optics() -> GroundOptics {
     static ONCE: std::sync::OnceLock<GroundOptics> = std::sync::OnceLock::new();
