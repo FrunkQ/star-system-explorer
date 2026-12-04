@@ -21,6 +21,7 @@ Standing rule for every walk: a walk never promises what the app does not do. A 
 ## Next
 - Live check 3 Dec 2026 on Alex's PC: desktop 10 of 10, phone 3 of 10; GW6 fixes the walk's side. Next: press the phone walks again once GW6 is live, and add Build a world and Land on a world to the phone runs when a phone has Undo and the chart's bodies can be tapped.
 - Live check 4 Dec 2026 (main 1bb88e14): desktop 10 of 10, phone 8 of 10. Build a world on a phone now walks to Undo inside More, and joins the phone runs. Land on a world waits for the landing panel to clear the clock bar (thread "Fix phone chart taps and dark globes"); add it to the phone runs then.
+- Live check 4 Dec 2026, phone only (main a0f8ad37): 10 of 10, 54 of 54 steps with real taps, no errors. Land on a world joins the phone runs; its landing buttons clear the clock bar by 1 px only. Open, not the walks': in Age the Sun, quick taps lose the +20 Gyr step and Throw away (a slow run works), and the walk's "pressed" check can't tell; the change card still reads as standing after Undo. Screens on Alex's PC in `GW-live-screens-3`.
 - Find tonight's story ships once Stories in the Solar System reads the Solar System's own facts (GW2 fault 1).
 - Press the walks on the live site on Alex's PC (GPU), and on a phone.
 - Captions follow Tars's humour setting in the design; GW1 has one plain voice (noted in `packages/GW1.md`).
