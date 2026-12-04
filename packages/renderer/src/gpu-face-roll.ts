@@ -6,7 +6,7 @@
 // row's drift (as `flowFace` carries it), never sheared along its band. Presentation only, under the flourish and
 // snappy-first rulings: the picture at rest is the kernel's, and a fresh picture is read once the clock has run far.
 import { DataTexture, FloatType, NearestFilter, RedFormat, Vector4 } from "three";
-import { cos, float, max, mix, texture as textureNode, uniform, uniformArray, uv as uvNode, vec2, Loop, If, int } from "three/tsl";
+import { cos, float, max, mix, texture as textureNode, uniform, uniformArray, uv as uvNode, vec2, Fn, Loop, If, int } from "three/tsl";
 import type { FlowStorm } from "./true-air.ts";
 
 // TSL nodes carry their maths as methods; three's types for them are loose.
@@ -36,30 +36,34 @@ export function makeFaceRoll(map: DataTexture, rowEast: Float64Array): FaceRoll 
   // Each storm: centre latitude and longitude (degrees), half its width in longitude and half its height in latitude
   // (degrees, out to where its drawing fades), and its drift in turns a second; an unused slot has zero size.
   const uStorm = uniformArray(Array.from({ length: ROLLED_STORMS }, () => new Vector4()), "vec4");
-  const uDrift = uniformArray(Array.from({ length: ROLLED_STORMS }, () => 0), "float");
-  const at: N = uvNode();
-  const lat: N = at.y.sub(0.5).mul(Math.PI);
-  const cosLat: N = max(cos(lat), float(0.02));
-  const rf: N = at.y.mul(uRows).sub(0.5).clamp(0, uRows.sub(1));
-  const r0: N = rf.floor();
-  const u: N = mix(textureNode(zonal, vec2(0.5, r0.add(0.5).div(uRows))).r, textureNode(zonal, vec2(0.5, r0.add(1.5).min(uRows.sub(0.5)).div(uRows))).r, rf.sub(r0));
-  // Eastward wind carries cloud toward larger longitude, which is larger column: read from upstream.
-  const turn: N = u.div(uRadius.mul(cosLat)).mul(uSince).div(2 * Math.PI).toVar();
-  const latDeg: N = at.y.mul(180).sub(90);
-  const lonDeg: N = at.x.mul(360).sub(180);
-  Loop({ start: int(0), end: int(ROLLED_STORMS) }, ({ i }: { i: N }) => {
-    const s: N = (uStorm as N).element(i);
-    const moved: N = (uDrift as N).element(i).mul(uSince);
-    // Where the storm stands now, and this pixel's place in its outline.
-    let dl: N = lonDeg.sub(s.y.add(moved.mul(360)));
-    dl = dl.sub(dl.add(180).div(360).floor().mul(360));
-    const x: N = dl.div(max(s.z, float(1e-6)));
-    const y: N = latDeg.sub(s.x).div(max(s.w, float(1e-6)));
-    If(s.z.greaterThan(0).and(x.mul(x).add(y.mul(y)).lessThan(1)), () => {
-      turn.assign(moved);
+  // Each storm's drift in its x (a float array is laid out unevenly across backends; vec4 slots read the same).
+  const uDrift = uniformArray(Array.from({ length: ROLLED_STORMS }, () => new Vector4()), "vec4");
+  // Inside Fn: a Loop or If built outside one is never emitted (the storms were silently left out: AC-ProArt, 4 Dec).
+  const colorNode: N = Fn(() => {
+    const at: N = uvNode();
+    const lat: N = at.y.sub(0.5).mul(Math.PI);
+    const cosLat: N = max(cos(lat), float(0.02));
+    const rf: N = at.y.mul(uRows).sub(0.5).clamp(0, uRows.sub(1));
+    const r0: N = rf.floor();
+    const u: N = mix(textureNode(zonal, vec2(0.5, r0.add(0.5).div(uRows))).r, textureNode(zonal, vec2(0.5, r0.add(1.5).min(uRows.sub(0.5)).div(uRows))).r, rf.sub(r0));
+    // Eastward wind carries cloud toward larger longitude, which is larger column: read from upstream.
+    const turn: N = u.div(uRadius.mul(cosLat)).mul(uSince).div(2 * Math.PI).toVar();
+    const latDeg: N = at.y.mul(180).sub(90);
+    const lonDeg: N = at.x.mul(360).sub(180);
+    Loop({ start: int(0), end: int(ROLLED_STORMS) }, ({ i }: { i: N }) => {
+      const s: N = (uStorm as N).element(i);
+      const moved: N = (uDrift as N).element(i).x.mul(uSince);
+      // Where the storm stands now, and this pixel's place in its outline.
+      let dl: N = lonDeg.sub(s.y.add(moved.mul(360)));
+      dl = dl.sub(dl.add(180).div(360).floor().mul(360));
+      const x: N = dl.div(max(s.z, float(1e-6)));
+      const y: N = latDeg.sub(s.x).div(max(s.w, float(1e-6)));
+      If(s.z.greaterThan(0).and(x.mul(x).add(y.mul(y)).lessThan(1)), () => {
+        turn.assign(moved);
+      });
     });
-  });
-  const colorNode: N = textureNode(map, vec2(at.x.sub(turn).fract(), at.y));
+    return textureNode(map, vec2(at.x.sub(turn).fract(), at.y));
+  })();
   let last: Float64Array = rowEast;
   return {
     colorNode,
@@ -77,7 +81,7 @@ export function makeFaceRoll(map: DataTexture, rowEast: Float64Array): FaceRoll 
         const v = uStorm.array[k] as Vector4;
         if (!s) {
           v.set(0, 0, 0, 0);
-          uDrift.array[k] = 0;
+          (uDrift.array[k] as Vector4).set(0, 0, 0, 0);
           continue;
         }
         // Out to half as far again as its outline (where the face's drawing of it fades), as the folds keep it.
@@ -85,7 +89,7 @@ export function makeFaceRoll(map: DataTexture, rowEast: Float64Array): FaceRoll 
         const c = Math.max(0.02, Math.cos((s.lat_deg * Math.PI) / 180));
         const row = Math.min(rows - 1, Math.max(0, Math.floor(((s.lat_deg + 90) / 180) * rows)));
         v.set(s.lat_deg, s.lon_deg, (half * Math.max(s.aspect ?? 1, 1)) / c, half);
-        uDrift.array[k] = east[row]! / (radius_m * c) / (2 * Math.PI);
+        (uDrift.array[k] as Vector4).set(east[row]! / (radius_m * c) / (2 * Math.PI), 0, 0, 0);
       }
     },
     dispose() {
