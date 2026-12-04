@@ -1436,10 +1436,16 @@ fn bare_ground_under_air_is_measured_rock() {
         (al / n, least)
     };
     let venus = rock("Venus");
-    assert!((venus.1 - 0.092).abs() < 0.003, "Venus: swept rock {venus:?}");
+    assert!(
+        (venus.1 - 0.092).abs() < 0.003,
+        "Venus: swept rock {venus:?}"
+    );
     let mars = rock("Mars");
     assert!((mars.1 - 0.092).abs() < 0.003, "Mars: swept rock {mars:?}");
-    assert!(mars.0 > mars.1 + 0.05, "Mars: mantled ground brighter {mars:?}");
+    assert!(
+        mars.0 > mars.1 + 0.05,
+        "Mars: mantled ground brighter {mars:?}"
+    );
     let moon = rock("Moon").0;
     assert!(
         moon > 0.1 && moon < 0.16,
