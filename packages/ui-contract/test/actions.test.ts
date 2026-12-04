@@ -22,20 +22,21 @@ test("Explore offers looking and the table; nothing that changes the universe", 
   assert.ok(m.items.every((i) => !i.why));
   assert.equal(m.items[0]!.label, "Open Tarn");
   assert.deepEqual(m.elsewhere, [
-    { desk: "build", words: "On Edit: Paste here, Add here and Cut" },
+    { desk: "build", words: "On Edit: Paste here, Add here, Put a ship or station here and Cut" },
     { desk: "run", words: "On Play: Voyage" },
   ]);
 });
 
 test("Edit offers changing, and says why an action cannot be done", () => {
   const m = menuFor(tarn, { desk: "build", canCut: false });
-  assert.deepEqual(m.items.map((i) => i.id), ["open", "describe", "link", "atlas", "copy", "paste", "add", "cut"]);
+  assert.deepEqual(m.items.map((i) => i.id), ["open", "describe", "link", "atlas", "copy", "paste", "add", "add_construct", "cut"]);
   assert.match(m.items.find((i) => i.id === "cut")!.why!, /Only a body added to this campaign/);
   assert.match(m.items.find((i) => i.id === "describe")!.why!, /agent key/);
   assert.equal(m.items.find((i) => i.id === "paste")!.why, undefined);
   // A what-if branch holds pasting and adding until it is kept.
   const b = menuFor(tarn, { desk: "build", canCut: true, branch: true });
   assert.match(b.items.find((i) => i.id === "add")!.why!, /what-if/);
+  assert.match(b.items.find((i) => i.id === "add_construct")!.why!, /what-if/);
 });
 
 test("Play offers ships and the table", () => {
@@ -43,8 +44,10 @@ test("Play offers ships and the table", () => {
   assert.deepEqual(m.items.map((i) => i.id), ["open", "describe", "link", "atlas", "send", "voyage", "land"]);
   assert.match(m.items.find((i) => i.id === "send")!.why!, /Share with the players first/);
   assert.equal(m.items.find((i) => i.id === "land")!.label, "Land on Skerry");
-  // Add here is for stars and planets: a moon's Build line leaves it out.
-  assert.ok(!m.elsewhere.find((e) => e.desk === "build")!.words.includes("Add"));
+  // Add here is for stars and planets: a moon's Build line leaves it out; a ship or station can still be put at a moon.
+  const build = m.elsewhere.find((e) => e.desk === "build")!.words;
+  assert.ok(!build.includes("Add here"), build);
+  assert.ok(build.includes("Put a ship or station here"), build);
 });
 
 test("a belt is an area: no close-up, no landing, no link of its own", () => {

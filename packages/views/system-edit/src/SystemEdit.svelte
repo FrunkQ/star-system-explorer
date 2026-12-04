@@ -22,6 +22,8 @@
   import { STRETCH_WORDS, auWords, linesAround, primaryOf, stretchAt, stripRows, zoneTicks, type Json, type SceneSubject, type StarZones, type Stretch, type StripBody, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import NewWorld from "./NewWorld.svelte";
   import StarPage from "./StarPage.svelte";
+  import { AddConstruct } from "../../constructs/src/index.ts";
+  import { constant, firstHeightKm, type ConstructPlace } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene }: { ctx: ViewContext; scene: SystemScene } = $props();
   const ws = $derived(ctx.workspace);
@@ -85,8 +87,27 @@
   const rows = $derived(stripRows(bodies, ticks, page === "add" ? addAu : null));
   const subjectOf = (a: string): SceneSubject | undefined => scene.subjects.find((s) => s.address === a);
 
+  // A construct (parity P5a): round the star at a distance, or at a world or moon. The chart's ghost does the same by
+  // pointer; this is the typed way, from the strip.
+  const hosts = $derived(scene.subjects.filter((s) => s.kind !== "star" && s.kind !== "belt" && s.kind !== "zone" && !!s.orbit));
+  let constructWhere = $state("");
+  const radiusM = (s: SceneSubject) => {
+    const f = (k: string) => s.facts.find((q) => q.field === k)?.value;
+    const km = f("radius_km");
+    const re = f("radius_earth");
+    return typeof km === "number" ? km * 1000 : typeof re === "number" ? re * constant("R_earth_mean") : 1e6;
+  };
+  const constructPlace = $derived.by<ConstructPlace>(() => {
+    const h = hosts.find((s) => s.address === constructWhere);
+    return h ? { around: "world", world: h.address, label: h.label, radius_m: radiusM(h), height_km: firstHeightKm(radiusM(h)), angle_deg: 0 } : { around: "star", system: scene.system ?? "", a_au: addAu, angle_deg: 0 };
+  });
+  function constructAdded(address: string, words: string) {
+    note = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    ws.select(address);
+  }
   function open(p: Page, address: string | null = null) {
     note = null;
+    if (p === "construct") constructWhere = hosts.some((s) => s.address === ws.selection) ? ws.selection! : "";
     page = p;
     if (address) ws.select(address);
   }
@@ -161,9 +182,15 @@
     {#if note}<p class="note" role="status" data-edit-note>{note}</p>{/if}
     {#if page === "star" && star}
       <StarPage {ctx} {star} {starFacts} systemFacts={facts[scene.system ?? ""] ?? {}} system={scene.system ?? ""} onadd={() => open("add")} />
-    {:else if page === "construct"}
-      <h2>A new construct in this system</h2>
-      <p class="muted" data-construct-placeholder>Coming: stations, habitats, ships left in orbit and megastructures will be added here the same way as worlds. Say where, pick a kind, and it joins the strip beside the world or star it goes round. Until then, ships and stations are made in the Ship builder.</p>
+    {:else if page === "construct" && star}
+      <label class="where">Where
+        <select bind:value={constructWhere} data-construct-where>
+          <option value="">Round {star.label}</option>
+          {#each hosts as h (h.address)}<option value={h.address}>At {h.label}</option>{/each}
+        </select>
+      </label>
+      {#key constructWhere}<AddConstruct session={ctx.session} workspace={ws} place={constructPlace} star={star.label} onadded={constructAdded} />{/key}
+      <p class="muted small">Stock ships, stations and sites from the packs in the stack. Megastructures and habitats you design come with the megastructures design; a ship of your own is made in the Ship builder.</p>
     {:else if page === "add" && star}
       <NewWorld {ctx} {scene} {star} bind:au={addAu} onadded={added} />
     {:else if world}

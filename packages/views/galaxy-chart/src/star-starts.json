@@ -1,0 +1,10 @@
+{
+ "about": "Stars to start a system placed by hand on the Your systems map (parity P5a). A birth mass and an age inside its steady years; the kernel's star life and formation work out everything else. 'Let it draw' leaves the star to the formation's own draws.",
+ "starts": [
+  { "label": "Sun-like", "mass_msun": 1.0, "age_gyr": 4.6 },
+  { "label": "Orange dwarf", "mass_msun": 0.75, "age_gyr": 6.0 },
+  { "label": "Red dwarf", "mass_msun": 0.3, "age_gyr": 5.0 },
+  { "label": "Bright yellow-white", "mass_msun": 1.3, "age_gyr": 2.5 },
+  { "label": "Young and white", "mass_msun": 1.8, "age_gyr": 0.6 }
+ ]
+}
