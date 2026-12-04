@@ -64,11 +64,36 @@
       "id": "undo",
       "caption": "Nothing is lost: Undo puts it back, one change at a time.",
       "target": {
-        "name": "Undo"
+        "css": "[aria-label=\"Tools\"] [aria-label=\"Undo\"]"
       },
       "turn": "Your turn: press Undo.",
       "done": {
         "shows": "[aria-label=\"Tools\"] [aria-label=\"Redo\"]:not([disabled])"
+      },
+      "size": "wide"
+    },
+    {
+      "id": "more-edit",
+      "size": "phone",
+      "caption": "Nothing is lost. On a phone, Undo is in More.",
+      "target": {
+        "css": "button[aria-controls=\"more-menu\"]"
+      },
+      "turn": "Your turn: press More.",
+      "done": {
+        "shows": "[data-more-undo]"
+      }
+    },
+    {
+      "id": "undo-phone",
+      "size": "phone",
+      "caption": "Undo puts it back, one change at a time.",
+      "target": {
+        "css": "[data-more-undo]"
+      },
+      "turn": "Your turn: press Undo.",
+      "done": {
+        "pressed": true
       }
     }
   ],
