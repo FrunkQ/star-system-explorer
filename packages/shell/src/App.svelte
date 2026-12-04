@@ -24,6 +24,8 @@
   import LightLegend from "./LightLegend.svelte";
   import MakeSystem from "./MakeSystem.svelte";
   import AddHere from "./AddHere.svelte";
+  import { AddConstruct } from "../../views/constructs/src/index.ts";
+  import { constant as sheetConstant, firstHeightKm, freeOrbit, type ConstructPlace, type SceneSubject } from "../../ui-contract/src/index.ts";
   import StartSheet, { type StartAction } from "./StartSheet.svelte";
   import Walk from "./guide/Walk.svelte";
   import { WALKS, walkById } from "./guide/walks.ts";
@@ -2010,8 +2012,49 @@
   // The ghost was dropped: Add here opens with that orbit.
   $effect(() => {
     const a = ws.adding;
-    if (a && a.a_au !== null) untrack(() => addFor && !addShown && showAdd());
+    if (a && a.a_au !== null && a.what !== "construct") untrack(() => addFor && !addShown && showAdd());
   });
+  // Add by hand (parity P5a): a stock ship, station or site. Round the star on the flat chart the ghost comes first and
+  // says how far out, or rests on a world to go above it; at a world chosen from its menu, the picker opens at once.
+  let constructDialog: HTMLDialogElement | undefined = $state();
+  let constructAt = $state<ConstructPlace | null>(null);
+  const radiusM = (x: SceneSubject): number => {
+    const f = (k: string) => x.facts.find((q) => q.field === k)?.value;
+    const km = f("radius_km");
+    const re = f("radius_earth");
+    return typeof km === "number" ? km * 1000 : typeof re === "number" ? re * sheetConstant("R_earth_mean") : 1e6;
+  };
+  function constructPlaceAt(world: SceneSubject | null, a_au = 1, angle_deg = 0): ConstructPlace {
+    return world && world.kind !== "star" ? { around: "world", world: world.address, label: world.label, radius_m: radiusM(world), height_km: firstHeightKm(radiusM(world)), angle_deg } : { around: "star", system: scene.system, a_au, angle_deg };
+  }
+  function showConstruct(p: ConstructPlace) {
+    constructAt = p;
+    constructDialog?.showModal();
+  }
+  function openAddConstruct(at?: string) {
+    const star = primaryOf(scene);
+    if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
+    const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
+    if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
+    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
+    else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
+  }
+  const addOrbitsRoundStar = $derived(scene.subjects.filter((x) => x.kind === "planet" && x.orbit).map((x) => x.orbit!.a_au));
+  $effect(() => {
+    const a = ws.adding;
+    if (!a || a.what !== "construct" || a.a_au === null) return;
+    untrack(() => {
+      if (constructAt) return;
+      const w = a.world ? (scene.subjects.find((x) => x.address === a.world) ?? null) : null;
+      showConstruct(constructPlaceAt(w, a.a_au!, a.angle_deg ?? 0));
+    });
+  });
+  function constructAdded(address: string, words: string) {
+    constructDialog?.close();
+    clipNote = `Put ${words}. Ships and stations lists it; fly it from Voyage.`;
+    ws.select(address);
+  }
   async function addClip(clip: Clip, words: string): Promise<string | null> {
     if (!session || !addFor) return "The chart is not ready.";
     const p = await placement(clip, { address: addFor.address, kind: addFor.kind });
@@ -2088,6 +2131,7 @@
     if (id === "copy") return copyBody();
     if (id === "paste") return pasteFromMenu();
     if (id === "add") return openAdd();
+    if (id === "add_construct") return openAddConstruct(address);
     if (id === "cut") return cutBody();
     if (id === "voyage") return go("voyages");
     if (id === "atlas") return go("atlas");
@@ -2350,7 +2394,8 @@
         {undo}
         {copyBody}
         {openAdd}
-        typeAdd={() => showAdd()}
+        {openAddConstruct}
+        typeAdd={() => (ws.adding?.what === "construct" ? showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar))) : showAdd())}
         {cutBody}
         openKeys={() => openHelp("keys")}
       >
@@ -2556,6 +2601,11 @@
 
 <dialog bind:this={addDialog} class="help seats-dialog" aria-labelledby="add-title" data-add onclose={() => !addDialog?.open && ((addFor = null), (addShown = false), (ws.adding = null))}>
   {#if addFor && session && addShown}<AddHere {session} system={scene.system} host={addFor} orbits={addOrbits} at_au={ws.adding?.a_au ?? undefined} packs={stackPacks()} onadd={addClip} />{/if}
+  <form method="dialog"><button type="submit">Close</button></form>
+</dialog>
+
+<dialog bind:this={constructDialog} class="help seats-dialog" data-construct-dialog onclose={() => !constructDialog?.open && ((constructAt = null), ws.adding?.what === "construct" && (ws.adding = null))}>
+  {#if constructAt && session}<AddConstruct {session} workspace={ws} place={constructAt} star={primaryOf(scene)?.label ?? scene.title} onadded={constructAdded} />{/if}
   <form method="dialog"><button type="submit">Close</button></form>
 </dialog>
 

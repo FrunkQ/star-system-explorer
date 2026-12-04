@@ -8,8 +8,11 @@ cargo build -p sse-wasm --profile wasm-release --target wasm32-unknown-unknown
 wasm-bindgen --target web --remove-name-section --out-dir tests/harness/pkg target/wasm32-unknown-unknown/wasm-release/sse_wasm.wasm
 scripts/wasm-opt.sh tests/harness/pkg/sse_wasm_bg.wasm
 scripts/check-kernel-size.sh tests/harness/pkg/sse_wasm_bg.wasm
+# BP1: the kernel's built-in packs beside each copy of its glue.
+node scripts/build-builtin.mjs tests/harness/pkg
 mkdir -p packages/kernel-client/wasm
 cp tests/harness/pkg/sse_wasm* packages/kernel-client/wasm/
+node scripts/build-builtin.mjs packages/kernel-client/wasm
 [ -d node_modules/typescript ] || npm install --no-audit --no-fund
 npx tsc -p packages/kernel-client
 # VP4: the drawing bench (speed probe and placement, three.js bundled) for the bench on this page.

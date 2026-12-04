@@ -6,4 +6,8 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 
+[features]
+# The browser kernel: on wasm32, compile in only the paths; the shell provides the files (BP1 part two).
+fetched = []
+
 [dependencies]

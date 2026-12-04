@@ -89,6 +89,21 @@ pub fn engine_run(name: &str) -> String {
     engine(name).unwrap_or_default().to_string()
 }
 
+/// The built-in files this kernel still needs, as a JSON array of repository
+/// paths (BP1). The browser kernel compiles none in: hand each over with
+/// `provide_builtin` before making a `Kernel` or running anything else.
+#[wasm_bindgen]
+pub fn builtin_missing() -> String {
+    serde_json::json!(sse_builtin::missing()).to_string()
+}
+
+/// Hand the kernel one built-in file (repository path and its text), kept for
+/// the kernel's life. Returns an empty string, or what was wrong in words.
+#[wasm_bindgen]
+pub fn provide_builtin(path: &str, text: String) -> String {
+    sse_builtin::provide(path, text).err().unwrap_or_default()
+}
+
 /// The kernel behind the worker boundary: JSON request in, JSON response out.
 #[wasm_bindgen]
 pub struct Kernel(sse_kernel::Kernel);
