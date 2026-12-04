@@ -24,9 +24,9 @@ const server = spawn(process.execPath, ["scripts/serve.mjs", "packages/shell/dis
 await new Promise((r) => setTimeout(r, 400));
 
 // On a phone too (GW6, after the live check of 3 Dec 2026): Playwright's click refuses a control that something covers,
-// so a caption over its own target, or a control a phone keeps in More, fails here. Not yet on a phone: Land on a world
-// (the landing panel sits under the clock bar; thread "Fix phone chart taps and dark globes"). Add it once that lands.
-const PHONE = ["run-a-game", "plan-a-trip", "age-the-sun", "zoom-out", "grow-a-system", "build-a-ship", "ask-why", "send-a-postcard", "build-a-world"];
+// so a caption over its own target, or a control a phone keeps in More, fails here.
+// Every walk runs on a phone (Land on a world joined after the landing panel cleared the clock bar, PR 983).
+const PHONE = ["run-a-game", "plan-a-trip", "age-the-sun", "zoom-out", "grow-a-system", "build-a-ship", "ask-why", "send-a-postcard", "build-a-world", "land-on-a-world"];
 const runs = [...only.map((id) => ({ id, phone: false })), ...only.filter((id) => PHONE.includes(id)).map((id) => ({ id, phone: true }))];
 
 try {
