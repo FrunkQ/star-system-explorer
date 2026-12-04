@@ -130,7 +130,7 @@ test("past the keep, the world shown longest ago is dropped first", async () => 
     await warmWorlds(ctx, "s", many, { stopped: () => false, mayRead: () => true, pause: async () => {}, selected: () => null, count: 4 });
     // "a" shown again, so "b" is now the oldest.
     const { loadSurface } = await import("../../packages/views/body/src/surface.ts");
-    await loadSurface(ctx, "s", "a");
+    await loadSurface(ctx, "s", "a", undefined);
     let e = false;
     await warmWorlds(ctx, "s", many, { stopped: () => e, mayRead: () => true, pause: async () => {}, selected: () => null, count: 5, built: (x) => (e = x === "e") });
     assert.ok(surfaceKept(ctx, "s", "a"), "shown recently, kept");
@@ -139,4 +139,41 @@ test("past the keep, the world shown longest ago is dropped first", async () => 
   } finally {
     keepSurfaces(16);
   }
+});
+
+test("a seasonal world the builder drew is the very ground the card then asks for, not read again", async () => {
+  // The builder and the card key a world's season by its own year (`yearOf`). The builder once left the year out, so
+  // on a campaign date a world with ice was read again under another season, and the Body globe was handed the same
+  // tiles anew when its air landed: the phone prepared the whole world a second time (render check, 3 Dec 2026).
+  const { loadGround } = await import("../../packages/views/body/src/surface.ts");
+  const { yearOf } = await import("../../packages/views/body/src/ground-season.ts");
+  const ice = ["none", "water", "magma", "hydrocarbon", "ice"].indexOf("ice");
+  const asked: string[] = [];
+  const session = {
+    universe: { id: "seasons" },
+    async campaignNow() {
+      return { ok: true as const, at_s: 500_000_000_000_000_000n };
+    },
+    async surfaceTiles(_s: string, b: string) {
+      asked.push(b);
+      const tile = { key: { face: 0, level: 0, x: 0, y: 0 }, samples: 1, elevation_dm: [0], material: [0], cover: [ice], slope_ddeg: [0] };
+      return { ok: true as const, tiles: [tile], refused: [] };
+    },
+    async readMatter() {
+      return { ok: false as const };
+    },
+    async resolvedSystem() {
+      return { ok: false as const, code: "x", message: "x" };
+    },
+  };
+  const ctx = { session } as never;
+  const earthYear = 31_558_150;
+  const worlds = [sun, { ...body("earth", "planet", 1, "sun"), orbit: { a_au: 1, phase_deg: 0, period_s: earthYear } } as unknown as SceneSubject];
+  await warmWorlds(ctx, "s", worlds, { stopped: () => false, mayRead: () => true, pause: async () => {}, selected: () => null, count: 1 });
+  const kept = surfaceKept(ctx, "s", "earth");
+  assert.ok(kept, "drawn in the background");
+  const before = asked.length;
+  const v = await loadGround(ctx, "s", "earth", yearOf(worlds, "earth"));
+  assert.equal(typeof v === "string" ? v : v.tiles, kept.tiles, "the card gets the builder's own tiles");
+  assert.equal(asked.length, before, "and the kernel is not asked again");
 });

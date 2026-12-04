@@ -13,6 +13,7 @@
   import { facesEquirect, LIBRARY, loadAurora, mountGlobe, smallBodyShape, TRUE_RELIEF, trueSurface, type AuroraPlan, type GlobeRun } from "../../../renderer/src/index.ts";
   import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
+  import { yearOf } from "./ground-season.ts";
   import StarDisc from "./StarDisc.svelte";
   import SpaceBehind from "./SpaceBehind.svelte";
   import TrueGlobe from "./TrueGlobe.svelte";
@@ -78,11 +79,12 @@
     const g = gen;
     busy = true;
     // Ground first, so the globe draws at once; the air is laid on when it is read.
+    const year = yearOf(scene.subjects, address);
     if (!got)
-      void loadGround(ctx, scene.system, address).then((v) => {
+      void loadGround(ctx, scene.system, address, year).then((v) => {
         if (g === gen && !got && typeof v !== "string") got = v;
       });
-    const v = await loadSurface(ctx, scene.system, address);
+    const v = await loadSurface(ctx, scene.system, address, year);
     if (g !== gen) return;
     busy = false;
     if (typeof v === "string") failed = v;

@@ -10,6 +10,7 @@
 // planets before moons, then nearest the star first, a moon by its planet's place, then its own.
 import type { SceneSubject, ViewContext } from "../../../ui-contract/src/index.ts";
 import { loadSurface, surfaceKept, airRead } from "./surface.ts";
+import { yearOf } from "./ground-season.ts";
 import { readTrueWorld, trueSurfaces } from "./true-store.ts";
 
 /** Worlds whose True look was asked for here and could not be read: not asked again this page. */
@@ -122,7 +123,7 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
     }
     tried.add(next.address);
     hooks.building?.(next.address);
-    const v = await loadSurface(ctx as ViewContext, system, next.address).catch((e: unknown) => String(e));
+    const v = await loadSurface(ctx as ViewContext, system, next.address, yearOf(subjects, next.address)).catch((e: unknown) => String(e));
     // Then its True look into the one store (true-store.ts), so the card's globe, its map, Sizes and the system view
     // all find it drawn: its ground is in hand by now, so this reads its air, shape and seas on top.
     if (typeof v !== "string") await readTrueWorld(ctx, system, next.address, next.label).catch(() => void trueTried.add(`${system}|${next.address}`));

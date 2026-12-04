@@ -19,7 +19,7 @@
       "applied": 2,
       "built": 72,
       "cells": 3,
-      "climate": "u:sol/sys:0/body:3|climate-v1|orbit|4500|2bad334d1058ece0",
+      "climate": "u:sol/sys:0/body:3|climate-v1|orbit|4500000kyr|2bad334d1058ece0",
       "deposits": 0,
       "features": {
         "continent": 7,
@@ -41,7 +41,7 @@
         "Sea of Zenorna",
         "Sea of Isis"
       ],
-      "layers": "b69c0f3ba56bd166deda732836406685f58a49efac986bc90ca0be3dd9592104",
+      "layers": "b531e2ed5a9435a504dec02b87ae590c99ccff1d92e7636da8ae7906e751eb1a",
       "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
       "tiles": [
         "ec185dcf3a92cacc5c8b0b289005f62ee774662a2d656aebf485fd9a8cc27834",
@@ -54,7 +54,7 @@
       "applied": 0,
       "built": 2,
       "cells": 1,
-      "climate": "u:sol/sys:0/body:3/moon:1|climate-v1|orbit|4500|3f859691d16f033c",
+      "climate": "u:sol/sys:0/body:3/moon:1|climate-v1|orbit|4500000kyr|3f859691d16f033c",
       "deposits": 601,
       "features": {
         "base": 2,
@@ -71,7 +71,7 @@
         "Mount Mior",
         "Ororbe Range"
       ],
-      "layers": "a037977bee40c3c591f122668e1a2e4977ef63e5b00f7c76a0ef711b819eb985",
+      "layers": "24c5708e2c29b4fa045561f10be1ed6e6d190aceb0e5f0afb236f207c85e14ac",
       "register": "704853807a378d884f63c40b88596b53e73b057fb3469773a24ebe7c17fc85a7",
       "tiles": [
         "a8d3682e654f46e191c37dd98a0f90fb7e7e04e63277a6861af91c9462bad27f",
