@@ -232,11 +232,30 @@
     const a = ctx.workspace.adding;
     return a && a.a_au === null && centre && a.host === centre.address ? a : null;
   });
-  let ghostAt = $state<{ a_au: number; x: number; y: number; caught: string | null } | null>(null);
+  let ghostAt = $state<{ a_au: number; x: number; y: number; caught: string | null; world?: string } | null>(null);
+  // Add by hand (parity P5a): a construct's ghost also catches a world it rests on (within a finger's width of its
+  // mark), so the station goes above that world rather than round the star.
+  const WORLD_CATCH_PX = 16;
+  function worldUnder(x: number, y: number): SceneSubject | null {
+    let best: SceneSubject | null = null;
+    let bd = WORLD_CATCH_PX;
+    for (const q of orbiting) {
+      if (!q.orbit || q.kind === "belt") continue;
+      const [qx, qy] = pos(q);
+      const d = Math.hypot(qx - x, qy - y);
+      if (d < bd) [best, bd] = [q, d];
+    }
+    return best;
+  }
   function moveGhost(e: PointerEvent) {
     if (!adding) return void (ghostAt = null);
     const box = svgEl!.getBoundingClientRect();
     const [x, y] = [e.clientX - box.left, e.clientY - box.top];
+    const w = adding.what === "construct" ? worldUnder(x, y) : null;
+    if (w) {
+      const [wx, wy] = pos(w);
+      return void (ghostAt = { a_au: w.orbit!.a_au, x: wx, y: wy, caught: `above ${w.label}`, world: w.address });
+    }
     const d = Math.hypot(x - cx, y - cy);
     const raw = Math.min(limitAu, Math.max(scale.inner_au, distanceAt(d, scale)));
     const neighbours = orbiting.filter((q) => q.orbit).map((q) => ({ label: q.label, a: q.orbit!.a_au }));
@@ -253,7 +272,7 @@
     const c = centre;
     const system = scene.system;
     const m = c?.facts.find((f) => f.field === "mass_sun")?.value;
-    if (!adding || !g || !c || c.kind !== "star" || !system || typeof m !== "number") return;
+    if (!adding || adding.what === "construct" || !g || !c || c.kind !== "star" || !system || typeof m !== "number") return;
     const key = formsKey(g.a_au);
     const said = formsSaid.get(key);
     if (said !== undefined) return void (formsAt = { key, words: said });
@@ -272,7 +291,7 @@
     e.stopPropagation();
     e.preventDefault();
     if (!ghostAt) moveGhost(e);
-    if (ghostAt) ctx.workspace.adding = { ...adding, a_au: ghostAt.a_au };
+    if (ghostAt) ctx.workspace.adding = { ...adding, a_au: ghostAt.a_au, angle_deg: (Math.atan2(cy - ghostAt.y, ghostAt.x - cx) * 180) / Math.PI, ...(ghostAt.world ? { world: ghostAt.world } : {}) };
     ghostAt = null;
   }
   $effect(() => {
@@ -885,7 +904,7 @@
   );
   // The long exposure (the default, Alex 24 Nov) says its lift, so the picture never claims to be what an eye sees;
   // at the eye's exposure the faint stars speak for themselves.
-  const skyNote = $derived(skyBehind && shownView.exposure === "long" ? "Long exposure: faint light is lifted, a composite." : "");
+  const skyNote = $derived(!shownView.sky && looksTrue ? "Sky off: the background stars and galaxy glow are not drawn." : skyBehind && shownView.exposure === "long" ? "Long exposure: faint light is lifted, a composite." : "");
   // What the chosen world's face could not show (a colour the sheet lacks, a giant's dark deep air, its shape's
   // source), said for that world alone: every world's lines at once ran to 8,700 characters over the whole picture on
   // Sol (the PQ0 shoot, 2 Dec).
@@ -1060,14 +1079,16 @@
   });
   // PC2: the 3D camera about the world at the centre, kept on the workspace for a bookmark or postcard made here (the
   // pose's distance in metres from the world's radius); a bookmark's camera handed to the 3D view once its world is centred.
-  function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number } | null) {
+  // FC2: the camera also says what it looks at when that is not the world's centre (a slide, Look around), and that it
+  // does not turn with the world (System 3D's camera stands still while the world spins under it).
+  function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number; look?: [number, number, number] } | null) {
     const r = c ? untrack(() => bodies3d.find((b) => b.id === c.about)?.radius_m) : null;
-    ctx.workspace.camera = c && r ? { about: c.about, eye_dir: c.dir, eye_m: c.radii * r, up: [0, 0, 1], fov_deg: c.fov_deg, exposure: { mode: shownView.exposure === "eye" ? "eye" : "long", ev: 0 }, keep: [0, 0, 1, 1] } : null;
+    ctx.workspace.camera = c && r ? { about: c.about, eye_dir: c.dir, eye_m: c.radii * r, up: [0, 0, 1], fov_deg: c.fov_deg, exposure: { mode: shownView.exposure === "eye" ? "eye" : "long", ev: 0 }, keep: [0, 0, 1, 1], frame: "still", ...(c.look ? { look: { dir: c.look } } : {}) } : null;
   }
   const aim3d = $derived.by(() => {
     const a = ctx.workspace.aim;
     const r = a ? bodies3d.find((b) => b.id === a.about)?.radius_m : null;
-    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg } : null;
+    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg, ...(a.look ? { look: a.look } : {}) } : null;
   });
   $effect(() => {
     if (dims !== "3d") untrack(() => (ctx.workspace.camera = null));
@@ -1104,7 +1125,7 @@
   {/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
@@ -1230,10 +1251,16 @@
         {#if adding && ghostAt}
           {@const gr = radius(ghostAt.a_au, scale)}
           {@const [gx, gy] = polar(cx, cy, gr, (Math.atan2(cy - ghostAt.y, ghostAt.x - cx) * 180) / Math.PI)}
-          <g class="add-ghost" data-add-ghost aria-hidden="true">
-            <Ink circle={{ cx, cy, r: gr }} tone="accent" weight="heavy" dash="dashed" />
-            <circle class="ghost-dot" cx={gx} cy={gy} r="6" />
-            <text class="dragv" data-add-readout x={gx + 14} y={gy + 20}>{dist(ghostAt.a_au)} round {centre?.label}{ghostAt.caught && !ghostAt.caught.startsWith("a round") ? ` · ${ghostAt.caught}` : ""}</text>
+          <g class="add-ghost" data-add-ghost={adding.what ?? "world"} aria-hidden="true">
+            {#if ghostAt.world}
+              <!-- A construct's ghost resting on a world: a ring round that world, no orbit round the star. -->
+              <circle class="ghost-dot" cx={gx} cy={gy} r="13" />
+              <text class="dragv" data-add-readout x={gx + 18} y={gy + 22}>{ghostAt.caught}</text>
+            {:else}
+              <Ink circle={{ cx, cy, r: gr }} tone="accent" weight="heavy" dash="dashed" />
+              <circle class="ghost-dot" cx={gx} cy={gy} r="6" />
+              <text class="dragv" data-add-readout x={gx + 14} y={gy + 20}>{dist(ghostAt.a_au)} round {centre?.label}{ghostAt.caught && !ghostAt.caught.startsWith("a round") ? ` · ${ghostAt.caught}` : ""}</text>
+            {/if}
             {#if formsAt && formsAt.key === formsKey(ghostAt.a_au)}<text class="dragv forms" data-add-forms x={gx + 14} y={gy + 36}>{formsAt.words}</text>{/if}
           </g>
         {/if}

@@ -14,6 +14,14 @@ export interface PoseExposure {
   ev: number;
 }
 
+/** What the camera looks at (FC2, free camera design 4.1): another object by its address, or a fixed direction from
+ * the eye in the frame of `about` (a unit vector). Left out: the centre of `about`, as every camera did before FC2. */
+export type PoseLook = { at: string } | { dir: Vec3 };
+/** Whether the camera rides with the ground (FC2): "still" does not turn with the world (orbit shots, System 3D),
+ * "turning" is fixed over a spot as the world turns (the globe). Left out: what the view always did. */
+export type PoseFrame = "still" | "turning";
+export const POSE_FRAMES: readonly PoseFrame[] = ["still", "turning"];
+
 export interface Pose {
   /** The address of the body (or system, galaxy) whose frame the camera is in. */
   about: string;
@@ -31,6 +39,10 @@ export interface Pose {
   stretch?: "linear" | "asinh";
   /** The part of the frame that must stay in view on any screen shape, as [left, top, right, bottom] fractions. */
   keep: [number, number, number, number];
+  /** What it looks at (FC2). Left out: the centre of `about`. */
+  look?: PoseLook;
+  /** Whether it rides with the ground (FC2). Left out: the view's own way. */
+  frame?: PoseFrame;
 }
 
 export const POSE_FOV_MIN = 0.01;
@@ -66,6 +78,15 @@ export function checkPose(raw: unknown): string | null {
   const [l, t, r, b] = k as number[];
   if (l! < 0 || t! < 0 || r! > 1 || b! > 1 || r! <= l! || b! <= t!) return "the camera's kept box is outside the frame";
   if (o.stretch !== undefined && o.stretch !== "linear" && o.stretch !== "asinh") return "the camera's stretch is not linear or asinh";
+  if (o.look !== undefined) {
+    const lk = o.look as Record<string, unknown> | null;
+    if (!lk || typeof lk !== "object" || Array.isArray(lk)) return "what the camera looks at is not an object";
+    const at = typeof lk.at === "string" && lk.at.length > 0;
+    const dir = vec(lk.dir) && len(lk.dir as Vec3) > 1e-9;
+    if (at === dir) return "the camera must look at one object or along one direction";
+    if (dir && Math.abs(dot(u, unit(lk.dir as Vec3))) > 0.999) return "the camera's up is along its line of sight";
+  }
+  if (o.frame !== undefined && !POSE_FRAMES.includes(o.frame as PoseFrame)) return "the camera's frame is not still or turning";
   return null;
 }
 
@@ -76,8 +97,10 @@ export function poseFrom(raw: unknown): Pose | null {
   const o = raw as Pose;
   const eye = unit(o.eye_dir);
   const u0 = unit(o.up);
-  const d = dot(eye, u0);
-  const up = unit([u0[0] - d * eye[0], u0[1] - d * eye[1], u0[2] - d * eye[2]]);
+  // Up is made square to the line of sight: along its own look direction where it has one, else toward the centre.
+  const sight = o.look && "dir" in o.look ? unit(o.look.dir) : eye;
+  const d = dot(sight, u0);
+  const up = unit([u0[0] - d * sight[0], u0[1] - d * sight[1], u0[2] - d * sight[2]]);
   return {
     about: o.about,
     eye_dir: eye,
@@ -87,7 +110,19 @@ export function poseFrom(raw: unknown): Pose | null {
     exposure: { mode: o.exposure.mode, ev: o.exposure.ev },
     keep: [o.keep[0], o.keep[1], o.keep[2], o.keep[3]],
     ...(o.stretch === "asinh" ? { stretch: "asinh" as const } : {}),
+    ...(o.look ? { look: "at" in o.look ? { at: o.look.at } : { dir: unit(o.look.dir) } } : {}),
+    ...(o.frame ? { frame: o.frame } : {}),
   };
+}
+
+/** The direction the camera looks along, from the eye, in the frame of `about` (a unit vector), when the pose says it
+ * without needing to know where another object is: its own direction, or toward the centre of `about`. Null for a look
+ * at another object, which only a view that places that object can resolve. */
+export function lookDir(p: Pose): Vec3 | null {
+  if (p.look && "at" in p.look) return null;
+  if (p.look) return unit(p.look.dir);
+  const e = unit(p.eye_dir);
+  return [-e[0], -e[1], -e[2]];
 }
 
 const RAD = Math.PI / 180;

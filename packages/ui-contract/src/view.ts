@@ -190,7 +190,16 @@ export interface Workspace {
    * Add with the ghost first (ED4, editing design section 5): the body things are added round, while the chart's ghost
    * follows the pointer (`a_au` null), and where it was dropped (`a_au` set) for Add here to take. Never saved.
    */
-  adding?: { host: string; label: string; a_au: number | null } | null;
+  adding?: {
+    host: string;
+    label: string;
+    a_au: number | null;
+    /** What the ghost puts down: a world (Add here, the default) or a construct (a stock ship, station or site, P5a). */
+    what?: "world" | "construct";
+    /** Where it was dropped: the angle round the host (degrees, as the chart draws) and, for a construct, the world it rested on. */
+    angle_deg?: number;
+    world?: string;
+  } | null;
   /** The GM's lens (H8.6): which layers, card fields and tools show. Never changes data. */
   lens?: Lens;
   /** How much every card, number and why? says (top-level design 2.4). Presentation only; Science when absent. */

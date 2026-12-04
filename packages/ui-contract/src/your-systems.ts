@@ -39,12 +39,14 @@ export function mapPoint(v: unknown): MapPoint | null {
 }
 
 /** The starmap's distance unit, from whichever address in the read-back carries V3's `distanceUnit`. */
-export function mapUnit(r: Pick<SystemResolved, "facts">): string | null {
+export function mapUnit(r: Pick<SystemResolved, "facts"> & { system?: string }): string | null {
   for (const f of Object.values(r.facts)) {
     const u = f?.["v3.distanceUnit"];
     if (typeof u === "string" && u.trim()) return u.trim();
   }
-  return null;
+  // A system placed by hand on the map (P5a) keeps the unit it was placed in beside its position.
+  const own = r.system ? r.facts[r.system]?.["system.position_unit"] : undefined;
+  return typeof own === "string" && own.trim() ? own.trim() : null;
 }
 
 /** A system read back from the universe as the map holds it. */
@@ -100,15 +102,17 @@ export interface PlacedMark {
  * scale for both axes, so distances read true; a lone system sits in the middle. Returns the marks and the map units
  * per drawing unit (for a scale bar).
  */
-export function layoutSystems(list: readonly Pick<CampaignSystem, "system" | "position">[], size: number, margin = 40): { marks: PlacedMark[]; unitsPerPx: number; centre: [number, number] } {
+export function layoutSystems(list: readonly Pick<CampaignSystem, "system" | "position">[], size: number, margin = 40, minSpan = 0): { marks: PlacedMark[]; unitsPerPx: number; centre: [number, number] } {
   const placed = list.filter((x): x is { system: string; position: MapPoint } => x.position !== null);
-  if (!placed.length) return { marks: [], unitsPerPx: 1, centre: [0, 0] };
+  // An empty map (a GM about to place the first system) still has a frame: minSpan map units across, round 0.
+  if (!placed.length) return { marks: [], unitsPerPx: minSpan > 0 ? minSpan / (size - 2 * margin) : 1, centre: [0, 0] };
   const xs = placed.map((p) => p.position.x);
   // A system above or below the plane is drawn lifted by its height (y up on the page), so both the foot of its
   // stalk and the system itself must fit.
   const ys = placed.flatMap((p) => [p.position.y, p.position.y + p.position.z]);
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const span = Math.max(x1 - x0, y1 - y0);
+  // minSpan: one placed system (or a close pair) is drawn in a frame that many map units across, not one unit a pixel.
+  const span = Math.max(x1 - x0, y1 - y0, minSpan);
   const inner = size - 2 * margin;
   const k = span > 0 ? inner / span : 1;
   const cx = (x0 + x1) / 2;

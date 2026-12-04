@@ -54,6 +54,9 @@ leave the browser.
   23 MiB and fails above 25 MiB. Large data belongs in fetched pack files, not compiled into the kernel. Shipped code
   reads a built-in pack or fixture only through `sse_builtin::text("packs/...")`, never its own `include_str!`, so each
   file is stored once (BP1, 3 Dec; a test in `sse-builtin` enforces it; `handover/packages/BP1-built-in-packs-outside-the-kernel.md`).
+  The browser kernel compiles none in: list a new built-in file in `crates/sse-builtin/files.txt` and the build hands it
+  over as a content-hashed file (`scripts/build-builtin.mjs`); anything loading the wasm directly calls
+  `provide_builtin` first (`packages/kernel-client/src/builtin.ts`).
 - **Never append a test at the end of a shared test file** (coordinator, 1 Dec): put it next to the tests it belongs
   with, or in its own new file or module where the crate allows. On 1 Dec four green PRs fell into conflict because each
   added its test at the very end of `crates/sse-kernel/src/sol_tests.rs`.
