@@ -25,6 +25,7 @@
     undo,
     copyBody,
     openAdd,
+    openAddConstruct,
     typeAdd,
     cutBody,
     openKeys,
@@ -51,6 +52,8 @@
     undo: (back: boolean) => void;
     copyBody: () => void;
     openAdd: () => void;
+    /** Put a stock ship, station or site by hand (P5a): the ghost first round the star, or the picker at a chosen world. */
+    openAddConstruct?: () => void;
     /** While the Add ghost follows the pointer (ED4): open Add here to type a distance instead. */
     typeAdd?: () => void;
     cutBody: () => void;
@@ -82,12 +85,13 @@
     {@render extraTools?.()}
     {#if clipArmed}<ToolButton label={tool("copy").label} icon="M8 8h11v11H8zM5 16V5h11" keyhint={tool("copy").key} disabled={!ws.selection} onclick={copyBody} />{/if}
     {#if clipArmed}<ToolButton label={tool("add").label} icon="M12 5v14M5 12h14" keyhint={tool("add").key} onclick={openAdd} />{/if}
+    {#if clipArmed && openAddConstruct}<ToolButton label={tool("add_construct").label} icon="M4 12h4M16 12h4M8 9h8v6H8zM12 5v4M12 15v4" onclick={openAddConstruct} />{/if}
     {#if clipArmed && cuttable}<ToolButton label="Cut" icon="M6 4l12 16M18 4L6 20M4 18a2 2 0 1 0 4 0M16 18a2 2 0 1 0 4 0" keyhint="Control+X" onclick={cutBody} />{/if}
     {#if partShows("tools", desk, "keys")}<ToolButton label="Keyboard shortcuts" icon="M3 7h18v10H3zM7 11h1M11 11h1M15 11h2M7 14h10" keyhint="?" onclick={openKeys} />{/if}
   </nav>
   {#if undoNote}<p class="undo-note" role="status">{undoNote}</p>{/if}
   {#if ws.adding && ws.adding.a_au === null}
-    <p class="undo-note clip-note" role="status" data-add-note>Press on the chart where it should go round {ws.adding.label}; the ghost says how far out. Esc puts it away.{#if typeAdd} <button type="button" class="type-add" data-add-type onclick={typeAdd}>Type a distance</button>{/if}</p>
+    <p class="undo-note clip-note" role="status" data-add-note={ws.adding.what ?? "world"}>{#if ws.adding.what === "construct"}Press where the ship or station should go: round {ws.adding.label}, or on a world to put it above that world.{:else}Press on the chart where it should go round {ws.adding.label}; the ghost says how far out.{/if} Esc puts it away.{#if typeAdd} <button type="button" class="type-add" data-add-type onclick={typeAdd}>Type a distance</button>{/if}</p>
   {:else if clipNote}<p class="undo-note clip-note" role="status" data-clip-note>{clipNote}</p>{/if}
   <aside class="area-card" aria-label={ws.screen === "physics" ? "Change requests" : "Selected body"} data-picked={ws.selection ? "" : undefined} data-sheet={partShows("card-sheet", desk) ? "" : undefined}>{#if partShows("card-sheet", desk) && ws.selection}<button type="button" class="sheet-close" data-sheet-close onclick={() => ws.select(null)}>Close</button>{/if}{#if cardMount}<div use:view={cardMount} data-chart-overlay></div>{/if}</aside>
 </main>
