@@ -4,13 +4,15 @@
 // - the ruler stays stuck to the foot of a phone's screen, so the system chart ends above it and anything scrolled
 //   into view stops above it: no world sits under the ruler where a press can't reach it;
 // - a phone has Undo and Redo (in More, since the tools column is hidden there);
+// - on a short phone, where worlds' buttons overlap, a tap picks the world whose centre is nearest, and a tap on a
+//   world's name picks that world;
 // - after Undo the card shows the value put back as soon as the Undo has landed, not the undone one until a later
 //   read comes back (in True that read waits seconds behind the surface reads).
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { desk } from "./nav.mjs";
+import { desk, view } from "./nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const args = process.argv.slice(2);
@@ -72,6 +74,42 @@ try {
   assert.match(now, /1\.52 AU/, `the card shows the value Undo put back at once (it said "${now}")`);
   await gm.locator("[data-more-redo]").click();
   await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
+  // Crowded pins on a short phone (390 x 720, True, Readable): Mars's button overlaps Jupiter's. A tap at a world's
+  // own centre picks that world, whichever button is on top; a tap on a world's name picks the world named.
+  for (const [n, name] of [["3", "Mars"], ["4", "Jupiter"], ["1", "Venus"]]) {
+    const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+    const sp = await small.newPage();
+    sp.on("pageerror", (e) => errors.push(e.message));
+    await sp.goto(base);
+    await sp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+    await sp.locator('[data-door="sol"]').click();
+    await sp.waitForSelector(MARS, { timeout: 90000 });
+    await sp.waitForTimeout(3000);
+    const host = await sp.locator("[aria-roledescription='3D chart']").boundingBox();
+    const pin = sp.locator(`.pin[data-address$="sys:sol/body:${n}"]`);
+    const [x, y] = await pin.evaluate((e) => [Number(e.dataset.x), Number(e.dataset.y)]);
+    await sp.touchscreen.tap(host.x + x, host.y + y);
+    await sp.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
+    assert.equal(await sp.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), name, `a tap at ${name}'s centre picks ${name}`);
+    await small.close();
+  }
+  {
+    const small = await browser.newContext({ viewport: { width: 390, height: 720 }, hasTouch: true, isMobile: true });
+    const sp = await small.newPage();
+    await sp.goto(base);
+    await sp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+    await sp.locator('[data-door="sol"]').click();
+    await sp.waitForSelector(MARS, { timeout: 90000 });
+    await sp.waitForTimeout(3000);
+    await view(sp, "HUD", "On");
+    const names = await sp.locator(".pin .name").evaluateAll((ns) => ns.map((e) => { const r = e.getBoundingClientRect(); return { name: e.closest(".pin").getAttribute("aria-label"), x: r.left + r.width / 2, y: r.top + r.height / 2, top: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest(".name") === e }; }));
+    const named = names.find((m) => m.top && ["Mars", "Earth", "Venus", "Mercury"].includes(m.name));
+    assert.ok(named, `an inner world's name can be pressed: ${JSON.stringify(names)}`);
+    await sp.touchscreen.tap(named.x, named.y);
+    await sp.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
+    assert.equal(await sp.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), named.name, `a tap on ${named.name}'s name picks ${named.name}: ${JSON.stringify(named)}`);
+    await small.close();
+  }
   assert.deepEqual(errors, []);
   await browser.close();
   console.log("phone edit e2e: ok");
