@@ -85,9 +85,8 @@ export function foldFace(key: string, face: TrueTexture, table: CarryTable, mixe
     const r = await renderer();
     let tex: TrueTexture;
     let where: "gpu" | "processor";
-    if (r) {
-      const places = facePlaces(face.width, face.height);
-      const read = await foldOnGpu(r, folds, places, face.width, face.height);
+    const read = r ? await foldOnGpu(r, folds, facePlaces(face.width, face.height), face.width, face.height).catch(() => null) : null;
+    if (read) {
       tex = composeFolds(folds, face, mixed ?? null, read, face.width, face.height);
       where = "gpu";
     } else {

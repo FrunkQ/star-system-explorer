@@ -9,7 +9,7 @@ import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts
 import { finerTiles } from "./finer-tiles.ts";
 
 /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
-export type TrueAir = { flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
+export type TrueAir = { faceAt_s?: number; quick?: boolean; flow?: AirFlow; ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
 
 const watchers = new Map<string, Set<() => void>>();
 const note = (key: string) => {
@@ -68,6 +68,12 @@ export interface TrueReadHooks {
   tiles?: (r: { tiles: SurfaceTile[] }) => void;
   /** A giant's stirred still, when its GPU has built it (WS5), after it has taken the unstirred face's place. */
   stirred?: (was: TrueTexture, still: TrueTexture) => void;
+  /**
+   * The picture clock's time the face is read for (seconds since the campaign's epoch), kept with a giant's winds so
+   * a view can roll it from there (JB7); and whether only the quick stirred picture is wanted (the clock is running).
+   */
+  at_s?: number;
+  quick?: boolean;
 }
 
 /**
@@ -99,14 +105,25 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
             ? ((t as unknown as Record<string | symbol, (...x: unknown[]) => unknown>)[p]!).bind(t)
             : (t as unknown as Record<string | symbol, unknown>)[p],
     });
-    const f = await readTrueFace(reader, system, address);
+    const f = await readTrueFace(reader, system, address, hooks.quick ? { quick: true } : {});
     if (typeof f !== "string") trueSaid.set(key, f.said);
     let stored: TrueTexture | string | undefined;
-    // A giant's stirred still, when its GPU has built it (WS5): it takes the unstirred face's place.
-    if (typeof f !== "string" && f.stirred) {
-      void f.stirred.then((still) => {
+    // A giant's stirred pictures as they are built (JB5): the folds first, then the traced still, each taking the
+    // place of what is shown, unless the world has been read again meanwhile; the folds never replace the still.
+    if (typeof f !== "string" && (f.stirred || f.stirredSoon)) {
+      let soon: TrueTexture | null = null;
+      let last = false;
+      void f.stirredSoon?.then((still) => {
         const was = stored;
-        if (!still || !was || typeof was === "string" || trueSurfaces.get(key) !== was) return;
+        if (!still || last || !was || typeof was === "string" || trueSurfaces.get(key) !== was) return;
+        soon = still;
+        trueSurfaces.set(key, still);
+        hooks.stirred?.(was, still);
+      });
+      void f.stirred?.then((still) => {
+        const was = trueSurfaces.get(key);
+        if (!still || !stored || typeof stored === "string" || !was || typeof was === "string" || (was !== stored && was !== soon)) return;
+        last = true;
         trueSurfaces.set(key, still);
         hooks.stirred?.(was, still);
       });
@@ -122,11 +139,14 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
     const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, system, address) : null;
     const seaOf = sea ? { sea } : {};
     // A giant's winds, read with its face: a view that turns it may carry its bands and storms by them (VP-A1).
-    const flowOf = typeof f !== "string" && f.flow ? { flow: f.flow } : {};
+    const flowOf = typeof f !== "string" && f.flow ? { flow: f.flow, ...(hooks.at_s !== undefined ? { faceAt_s: hooks.at_s } : {}), ...(hooks.quick ? { quick: true } : {}) } : {};
     if (typeof f !== "string" && (f.clouds || f.air || f.flow || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...flowOf, ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
     // The face last, with finer tiles already read on this page (VP3 part 2) laid over it, so a watcher that sees the
     // face sees its air and shape with it.
-    stored = typeof f === "string" ? f : withFiner(f.tex, finerTiles(key));
+    // Read while the clock runs (JB7), a giant's face waits for its folds rather than showing its mixed face between
+    // two stirred ones.
+    const quickFace = typeof f !== "string" && hooks.quick && f.stirredSoon ? await f.stirredSoon : null;
+    stored = typeof f === "string" ? f : withFiner(quickFace ?? f.tex, finerTiles(key));
     trueSurfaces.set(key, stored);
     finerGround(key, finerTiles(key));
   })().finally(() => reading.delete(key));

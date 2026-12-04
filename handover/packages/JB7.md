@@ -1,0 +1,32 @@
+# JB7: giants settle, and roll with the clock
+
+Alex, 4 Dec 2026, answering "folds then traced?": "Solid. Please go on. Doing them all together makes sense."
+
+## What it does
+
+- **Settle (JB5, stirring on).** `STIR_BY_DEFAULT` is true and the default mode is `settle`: the mixed face comes with
+  the face, the folds replace it (about 1 s on an RTX 4070, 1.3 s on the processor at 256 wide), then the traced still
+  (6 to 16 s on the RTX 4070; skipped on a software device). The traced still waits for the folds so the two never
+  hold the GPU at once. In node only the mixed face is made. `?stir=off|settle|trace|folds|mixed` still asks for one.
+- **Rolling (JB7).** While the clock runs, a giant's face in System 3D is read on the GPU from upstream along each row
+  by its own zonal wind since the face's date (`gpu-face-roll.ts`), capped at 4 days. The system chart reads a fresh
+  face every 2 days of clock while it runs (the folds alone, shown once built, never the mixed face between), and
+  the whole settle once the clock stops a quarter day or more from the face's date. Fudge row
+  `jb7-giant-face-rolled-by-its-jets`.
+- **Storms whole.** On AC-ProArt (4 Dec) Jupiter's great oval was missing from the folds and the mixed face:
+  - the folds carried cloud inside a storm by its row's wind, but the face draws each storm where it stands on the
+    table's date, so the storm's interior read band cloud far away and its colour was drawn out as flecks along the
+    row. Now a place inside a storm drifts with the storm and is read in its frame on the table's date
+    (`Folds.stormRate`, GPU places carry the drift in B); places outside every storm read a face with the storms taken
+    out (each row's colour), so no streaks. Test "a storm is carried whole" (red without the fix: 59,075 km off);
+  - the mixed face kept each storm at its coarse `track` point, 34° from where the face draws Jupiter's oval. It now
+    keeps them at their own places for the day.
+- **Undrawn GPU bands.** One fold in five drew the grey disc again on AC-ProArt after PR 928. Each age is now cleared to
+  alpha 0, every drawn place writes alpha 1, an age with places left undrawn is drawn again whole, and a second miss
+  folds on the processor instead.
+
+## Not yet
+
+- Seen in a browser on a real GPU: the roll's direction and speed, the swap to a fresh face, the settle order.
+- The bar per device (5 s desktop, 10 s laptop, 15 s phone): today every GPU device builds the traced still.
+- Neptune is still built first whichever giant is chosen (every giant on the page is stirred).

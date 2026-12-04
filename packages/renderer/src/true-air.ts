@@ -51,6 +51,11 @@ export interface AirLook {
    * own and kept in memory. The view shows `tex` until it comes, then this; null where it could not be built.
    */
   stirred?: Promise<TrueTexture | null>;
+  /**
+   * A giant's quick stirred picture (the folds, JB6), on its way ahead of `stirred`: the view shows it when it comes,
+   * unless `stirred` has come first. Absent where only one stirred picture is made.
+   */
+  stirredSoon?: Promise<TrueTexture | null>;
 }
 
 /**
@@ -944,26 +949,31 @@ export async function readGiantGas(k: FaceReader, system: string, body: string):
  * also reads a giant's storms for a view that carries its bands (the size comparison).
  */
 /**
- * Whether a giant's face is stirred when the view does not say (WS5). Off for now: the kernel's eddies carry cloud 5
- * to 17° north or south across the jets within a cloud's life, where real jets hold cloud between them (Young et al.
- * 2018, Icarus 326, 253, doi:10.1016/j.icarus.2018.12.002), so a stirred Jupiter or Saturn loses its bands
- * (AC-ProArt, 1 Dec; handover/packages/WS5.md). On again once the kernel's eddies respect the jets.
+ * Whether a giant's face is stirred when the view does not say (JB5). On since JB1 to JB6: the eddies no longer carry
+ * cloud across a held jet (JB1, Dritschel & McIntyre 2008), the mixed face comes with the face (JB3), the folds in about
+ * a second on a GPU (JB6) and the traced still in 6 to 16 s (JB4), measured on AC-ProArt 2 and 4 Dec
+ * (handover/packages/JB6.md). Alex, 4 Dec: folds, then the traced still.
  */
-export const STIR_BY_DEFAULT = false;
+export const STIR_BY_DEFAULT = true;
 
 /**
- * How a giant's stirred picture is made: off; the quick still traced along the winds (JB4); the folds by eddies acting
- * in turn (JB6); or the mixed face alone (JB3). A page's address may ask for one (`?stir=folds`, for the side-by-side
- * of the design's 12.7); otherwise the view's own choice, then the default.
+ * How a giant's stirred picture is made: off; the mixed face at once, then the folds, then the traced still (`settle`,
+ * the default when stirred); the quick still traced along the winds alone (JB4); the folds alone (JB6); or the mixed
+ * face alone (JB3). A page's address may ask for one (`?stir=folds`, for side-by-sides); otherwise the view's own
+ * choice, then the default.
  */
-export type StirMode = "off" | "trace" | "folds" | "mixed";
+export type StirMode = "off" | "settle" | "trace" | "folds" | "mixed";
 export function stirMode(asked?: boolean): StirMode {
   const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("stir") : null;
-  if (q === "off" || q === "trace" || q === "folds" || q === "mixed") return q;
-  return (asked ?? STIR_BY_DEFAULT) ? "trace" : "off";
+  if (q === "off" || q === "settle" || q === "trace" || q === "folds" || q === "mixed") return q;
+  return (asked ?? STIR_BY_DEFAULT) ? "settle" : "off";
 }
 
-export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean } = {}): Promise<AirLook | string> {
+/**
+ * `quick`: a giant settling makes its folds only, not the traced still (the clock is running, and a fresh face is read
+ * again in a moment).
+ */
+export async function readTrueFace(k: FaceReader, system: string, body: string, opts: { storms?: boolean; detail?: boolean; detail_px?: number; stir?: boolean; quick?: boolean } = {}): Promise<AirLook | string> {
   const s = await k.surfaceTiles(system, body);
   // A giant's tiles are its cloud deck's relief, not a ground: its face is its decks alone (trueGiant).
   const giantDeck = s.ok && s.kind === "cloud-deck";
@@ -1015,7 +1025,9 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     if (mx.ok) {
       const p = mx.data as MixingProfile;
       const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
-      const storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ ...stormAt(x, day), size_km: x.size_km, aspect: (x as WeatherSystem & { aspect?: number }).aspect ?? 1 }));
+      // Each storm kept where the face draws it (its own place for the day, as giant-detail.ts reads it), not along
+      // its coarse track, which put Jupiter's great oval 34° from where it is drawn and dropped it (AC-ProArt, 4 Dec).
+      const storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ lat_deg: x.lat_deg, lon_deg: x.lon_deg, size_km: x.size_km, aspect: (x as WeatherSystem & { aspect?: number }).aspect ?? 1 }));
       mixed = mixedFace(src.tex, p, p.radius_m, storms);
       look.tex = mixed;
       look.said = [...look.said, "Its old cloud is drawn mixed: each band in its own mean colour, spread as far as its eddies carry it and stopped where a jet holds."];
@@ -1023,10 +1035,11 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   }
   // The stirred still (WS5): the same face with no winding or curls, carried back along the kernel's winds on a GPU
   // of its own; the view shows the face above until it comes. Only where a page can make a GPU (never in node).
-  if (detail && mode === "folds") {
+  // Settling happens only in a page (never in node, where nothing is drawn); asked for by name, the folds run anywhere.
+  if (detail && (mode === "folds" || (mode === "settle" && typeof document !== "undefined"))) {
     // The folds (JB6): the face folded by its eddies acting in turn, on a GPU of its own or on the processor.
     const width = opts.detail_px;
-    look.stirred = (async () => {
+    const folds = (async () => {
       const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
       const { keptFolds, foldFace } = await import("./stirred-folds-runner.ts");
       const have = keptFolds(key);
@@ -1036,14 +1049,20 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
       const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });
       return foldFace(key, src.tex, ct.data as CarryTable, mixed);
     })().catch(() => null);
+    if (mode === "folds") look.stirred = folds;
+    else look.stirredSoon = folds;
   }
-  if (detail && mode === "trace" && typeof document !== "undefined") {
+  if (detail && (mode === "trace" || (mode === "settle" && !opts.quick)) && typeof document !== "undefined") {
     const width = opts.detail_px;
+    // Settling, the traced still waits for the folds, so the two never hold the GPU at once and the quick one comes
+    // first.
+    const before = look.stirredSoon ?? Promise.resolve(null);
     look.stirred = (async () => {
       const key = `${system}|${body}|${at_s ?? "now"}|${width ?? "-"}`;
       const { keptStill, stirFace } = await import("./stirred-runner.ts");
       const have = keptStill(key);
       if (have) return have;
+      await before;
       const ct = await k.weather({ want: "carry", system, body, ...(at_s !== undefined ? { at_s } : {}), day });
       if (!ct.ok) return null;
       const src = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, source: true, ...(width ? { width } : {}) });

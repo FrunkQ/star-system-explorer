@@ -571,6 +571,21 @@
         trueSeasons.delete(key), trueSeasonal.delete(key);
         dropFiner(key);
       }
+      // JB7: a giant's face is the kernel's stirred picture for one date, rolled by its jets while the clock runs
+      // (System3D). It is read again once the clock is a couple of days from it (only the folds while the clock runs),
+      // and once the clock stops away from its date or after a quick read (mixed face, folds, then the traced still).
+      const c0 = untrack(() => ctx.workspace.clock);
+      const T0 = c0 ? clockAt(c0, performance.now()) : undefined;
+      if (T0 !== undefined)
+        for (const w of worlds) {
+          const key = `${sys}|${w.address}`;
+          const a = trueAirs.get(key);
+          if (a?.faceAt_s === undefined || !trueSurfaces.has(key)) continue;
+          const off = Math.abs(T0 - a.faceAt_s);
+          const running = c0!.rate !== 0;
+          if (running ? off < GIANT_REKEY_S : off < GIANT_REST_S && !a.quick) continue;
+          trueSurfaces.delete(key), trueAirs.delete(key), trueSaid.delete(key);
+        }
       let none = 0;
       let noneWhy = "";
       let done = 0;
@@ -608,7 +623,9 @@
         if (!trueSurfaces.has(key)) {
           reading = { done, of: order.length, none, why: noneWhy, inView, ahead: left.length };
           const addr = s.address;
+          const cr = untrack(() => ctx.workspace.clock);
           await readTrueWorld(ctx, sys, addr, label(s), {
+            ...(cr ? { at_s: clockAt(cr, performance.now()), quick: cr.rate !== 0 } : {}),
             tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
@@ -635,6 +652,9 @@
   // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
   // pictures a world, dropped once the clock has passed them.
   const CLOUD_KEY_WALL_S = 2;
+  /** JB7: how far the clock runs from a giant's face before a fresh one is read while it plays, and once it stops. */
+  const GIANT_REKEY_S = 2 * sheetConstant("day");
+  const GIANT_REST_S = sheetConstant("day") / 4;
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
