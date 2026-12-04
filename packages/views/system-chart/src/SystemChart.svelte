@@ -904,7 +904,7 @@
   );
   // The long exposure (the default, Alex 24 Nov) says its lift, so the picture never claims to be what an eye sees;
   // at the eye's exposure the faint stars speak for themselves.
-  const skyNote = $derived(skyBehind && shownView.exposure === "long" ? "Long exposure: faint light is lifted, a composite." : "");
+  const skyNote = $derived(!shownView.sky && looksTrue ? "Sky off: the background stars and galaxy glow are not drawn." : skyBehind && shownView.exposure === "long" ? "Long exposure: faint light is lifted, a composite." : "");
   // What the chosen world's face could not show (a colour the sheet lacks, a giant's dark deep air, its shape's
   // source), said for that world alone: every world's lines at once ran to 8,700 characters over the whole picture on
   // Sol (the PQ0 shoot, 2 Dec).
@@ -1079,14 +1079,16 @@
   });
   // PC2: the 3D camera about the world at the centre, kept on the workspace for a bookmark or postcard made here (the
   // pose's distance in metres from the world's radius); a bookmark's camera handed to the 3D view once its world is centred.
-  function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number } | null) {
+  // FC2: the camera also says what it looks at when that is not the world's centre (a slide, Look around), and that it
+  // does not turn with the world (System 3D's camera stands still while the world spins under it).
+  function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number; look?: [number, number, number] } | null) {
     const r = c ? untrack(() => bodies3d.find((b) => b.id === c.about)?.radius_m) : null;
-    ctx.workspace.camera = c && r ? { about: c.about, eye_dir: c.dir, eye_m: c.radii * r, up: [0, 0, 1], fov_deg: c.fov_deg, exposure: { mode: shownView.exposure === "eye" ? "eye" : "long", ev: 0 }, keep: [0, 0, 1, 1] } : null;
+    ctx.workspace.camera = c && r ? { about: c.about, eye_dir: c.dir, eye_m: c.radii * r, up: [0, 0, 1], fov_deg: c.fov_deg, exposure: { mode: shownView.exposure === "eye" ? "eye" : "long", ev: 0 }, keep: [0, 0, 1, 1], frame: "still", ...(c.look ? { look: { dir: c.look } } : {}) } : null;
   }
   const aim3d = $derived.by(() => {
     const a = ctx.workspace.aim;
     const r = a ? bodies3d.find((b) => b.id === a.about)?.radius_m : null;
-    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg } : null;
+    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg, ...(a.look ? { look: a.look } : {}) } : null;
   });
   $effect(() => {
     if (dims !== "3d") untrack(() => (ctx.workspace.camera = null));
@@ -1123,7 +1125,7 @@
   {/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={skyBehind ?? undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
