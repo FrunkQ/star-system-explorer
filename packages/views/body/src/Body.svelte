@@ -55,7 +55,10 @@
     });
   });
 
-  let got = $state<Surface | null>(null);
+  // Raw, not a deep proxy: a deep $state wrapped every tile afresh each time `got` was set (its air landing), so the
+  // same tiles reached the globe as new objects and the runtime prepared the whole world again, and every sample the
+  // facts count read went through a proxy (BodyPicture.svelte keeps its surface raw too).
+  let got = $state.raw<Surface | null>(null);
   let loading = $state(false);
   let failed = $state<string | null>(null);
   let gen = 0;
@@ -162,7 +165,16 @@
     climate = r.climate;
   }
 
-  const globe = $derived<Globe>(got ? [0, 1, 2, 3, 4, 5].map((f) => got!.tiles.find((t) => t.key.face === f && t.key.level === 0)) : []);
+  // The same six tiles keep the same globe: the world's air arriving after its ground (surface.ts, `{ ...ground, air }`)
+  // shares the ground's tiles, and a new globe there made the runtime prepare the whole surface again and the facts
+  // count it again, a few seconds of a phone's main thread spent drawing what was already drawn (the render check's
+  // badge press on the throttled phone waited past 30 s, 3 Dec 2026).
+  let lastGlobe: Globe = [];
+  const globe = $derived.by<Globe>(() => {
+    const next: Globe = got ? [0, 1, 2, 3, 4, 5].map((f) => got!.tiles.find((t) => t.key.face === f && t.key.level === 0)) : [];
+    if (next.length === lastGlobe.length && next.every((t, i) => t === lastGlobe[i])) return lastGlobe;
+    return (lastGlobe = next);
+  });
   const has = $derived(globe.some((t) => t));
   const stats = $derived(has ? globeStats(globe) : null);
   const epoch = $derived(globe.find((t) => t)?.epoch_myr);

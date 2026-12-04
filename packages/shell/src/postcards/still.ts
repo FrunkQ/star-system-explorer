@@ -7,6 +7,7 @@ import { COMPOSITE, COMPOSITE_WORD, choiceBand, frontView, globeOfPose, sceneFro
 import { LIBRARY, paintSpaceBehind, photograph, TRUE_RELIEF, type Photo } from "../../../renderer/src/index.ts";
 import { SHIPPED_RECIPES } from "../../../renderer/src/recipes.ts";
 import { loadSurface } from "../../../views/body/src/surface.ts";
+import { yearOf } from "../../../views/body/src/ground-season.ts";
 import { layVisit } from "./visiting.ts";
 import { photographView } from "../../../views/system-chart/src/index.ts";
 
@@ -69,7 +70,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
     return { ok: true, photo, lon, lat };
   }
   if (where.kind === "star") return { ok: false, why: "A star's still comes with the renderer's next step." };
-  const surf = await loadSurface(where.ctx, where.system, where.about);
+  const surf = await loadSurface(where.ctx, where.system, where.about, yearOf(where.scene.subjects, where.about));
   if (typeof surf === "string") return { ok: false, why: surf };
   const globe: Globe = [0, 1, 2, 3, 4, 5].map((f) => surf.tiles.find((t) => t.key.face === f && t.key.level === 0));
   if (!globe.some((t) => t)) return { ok: false, why: "The kernel gave no surface for this world." };

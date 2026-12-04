@@ -65,11 +65,14 @@ const fresh = (k: Kept | undefined, season: string, m?: Map<string, Kept>, key?:
 
 /**
  * A body's ground alone for the campaign's season now (`air` null; `year_s` the world's year, for its season's
- * length, a Julian year when not given): the globe draws from this at once, and its air is laid on when
- * `loadSurface` has read it. On the walk test's Body screen the air's optics queued behind 57 other kernel reads,
+ * length, a Julian year when undefined): the globe draws from this at once, and its air is laid on when
+ * `loadSurface` has read it. Every caller passes the world's year (`yearOf`), never leaves it out: the season key
+ * hangs on it, and a caller that left it out (the background builder did) read a seasonal world's ground a second
+ * time under another key, so the Body globe was handed identical tiles anew when the air landed and the phone
+ * prepared the whole world again (the render check's badge press waited past 30 s). On the walk test's Body screen the air's optics queued behind 57 other kernel reads,
  * so a globe that waited for its air waited 8 s (CI: past 30 s) with its own tiles in hand.
  */
-export async function loadGround(ctx: ViewContext, system: string, address: string, year_s?: number): Promise<Surface | string> {
+export async function loadGround(ctx: ViewContext, system: string, address: string, year_s: number | undefined): Promise<Surface | string> {
   const at = keyOf(ctx.session, system, address);
   const season = seasonKey(await campaignAt(ctx.session), year_s);
   const hit = fresh(cache.get(at), season, cache, at) ?? fresh(groundKept.get(at), season, groundKept, at);
@@ -96,9 +99,9 @@ export async function loadGround(ctx: ViewContext, system: string, address: stri
 /**
  * The surface of one body with its air for the campaign's season now: from the cache, else built once on its ground
  * (concurrent asks share the build). A world kept for another season is read again only if its ground has something
- * seasonal on it. A string is the kernel's refusal.
+ * seasonal on it. A string is the kernel's refusal. `year_s` as for `loadGround`.
  */
-export async function loadSurface(ctx: ViewContext, system: string, address: string, year_s?: number): Promise<Surface | string> {
+export async function loadSurface(ctx: ViewContext, system: string, address: string, year_s: number | undefined): Promise<Surface | string> {
   const at = keyOf(ctx.session, system, address);
   const season = seasonKey(await campaignAt(ctx.session), year_s);
   const hit = fresh(cache.get(at), season, cache, at);

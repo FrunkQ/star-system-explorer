@@ -72,7 +72,7 @@ test("Earth's ice follows the campaign's clock, and a kept picture is read again
       return t.tiles;
     };
     const kept = async () => {
-      const v = await loadSurface(ctx, sys, earth.address);
+      const v = await loadSurface(ctx, sys, earth.address, undefined);
       assert.ok(typeof v !== "string", String(v));
       return v;
     };
@@ -105,7 +105,7 @@ test("Earth's ice follows the campaign's clock, and a kept picture is read again
     const scene = sceneFromResolved(r.result);
     let bareWorld: { address: string; v: object } | null = null;
     for (const b of scene.subjects.filter((x) => x.kind !== "star" && x.label !== "Earth")) {
-      const v = await loadSurface(ctx, sys, b.address);
+      const v = await loadSurface(ctx, sys, b.address, undefined);
       if (typeof v !== "string" && !seasonal(v.tiles)) {
         bareWorld = { address: b.address, v };
         break;
@@ -113,7 +113,7 @@ test("Earth's ice follows the campaign's clock, and a kept picture is read again
     }
     assert.ok(bareWorld, "some world has no ice or snow on its ground");
     assert.ok((await s.setCampaignNow(0n)).ok);
-    assert.equal(await loadSurface(ctx, sys, bareWorld.address), bareWorld.v, "a bare world is not built again in a new season");
+    assert.equal(await loadSurface(ctx, sys, bareWorld.address, undefined), bareWorld.v, "a bare world is not built again in a new season");
   } finally {
     k.close();
   }
