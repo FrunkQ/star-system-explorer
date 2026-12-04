@@ -19,6 +19,9 @@ mod forbidden_tests;
 pub mod outflow;
 #[cfg(test)]
 mod outflow_tests;
+pub mod sky;
+#[cfg(test)]
+mod sky_tests;
 #[cfg(test)]
 mod tests;
 

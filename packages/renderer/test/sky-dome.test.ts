@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, skyDome, texelSr } from "../src/sky-dome.ts";
 import { pix2angRing } from "../src/sky.ts";
 import { adaptingWeights, galaxiesBehind } from "../src/stars-behind.ts";
-import { EYE_FADE_MS, readGalaxies, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
+import { EYE_FADE_MS, readGalaxies, readNebulae, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
 
 const NSIDE = 8;
 const NPIX = 12 * NSIDE * NSIDE;
@@ -79,6 +79,81 @@ test("a galaxy's light lands where it is seen and is kept whole", () => {
   assert.ok(Math.acos(Math.min(1, cos)) < (2 * Math.PI) / 256, `off by ${Math.acos(cos)}`);
   // Redder than the glow: B − V 0.8 tints red over blue.
   assert.ok(d.data[at * 4]! > d.data[at * 4 + 2]!);
+});
+
+/** A dome with one nebula: the band 21 mag/arcsec² on the plane, a region at l 30°, b 0. */
+function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shell_a_v: number; glow?: number; haze?: number }) {
+  const band = glowOf((b) => 21 + 6 * Math.abs(b));
+  const dir = [Math.cos(0.5), Math.sin(0.5), 0];
+  const neb = readNebulae(
+    [
+      {
+        address: "n:1",
+        dir,
+        glow_radius_deg: n.glow_radius_deg,
+        shell_radius_deg: n.shell_radius_deg,
+        shell_a_v: n.shell_a_v,
+        glow: n.glow === undefined ? null : { mag: n.glow, rgb: [0.8, 1.05, 1] },
+        glow_camera: n.glow === undefined ? null : { mag: n.glow, rgb: [2, 0.7, 0.8] },
+        haze: n.haze === undefined ? null : { mag: n.haze, rgb: [0.7, 1, 1.6] },
+        seed: "00000000deadbeef",
+      },
+    ],
+    0,
+  );
+  return { plain: skyDome(sky(band), null, 256)!, d: skyDome({ ...sky(band), nebulae: neb }, null, 256)!, dir };
+}
+
+test("Y5n2: a region's glow and haze are kept whole, wisps and all", () => {
+  // No dust, so nothing is dimmed: the dome gains exactly the region's light.
+  const { plain, d } = withNebula({ glow_radius_deg: 6, shell_radius_deg: 8, shell_a_v: 0, glow: 2, haze: 3 });
+  const want = 10 ** (-0.4 * (2 - V_SUN)) + 10 ** (-0.4 * (3 - V_SUN));
+  assert.ok(Math.abs((domeLight(d) - domeLight(plain)) / want - 1) < 0.01, `${domeLight(d) - domeLight(plain)} ${want}`);
+  assert.ok(Math.abs(d.nebula_share / want - 1) < 1e-9);
+});
+
+test("Y5n2: the long exposure shows a region in the camera's colours, the eye in its own", () => {
+  const { d, dir } = withNebula({ glow_radius_deg: 6, shell_radius_deg: 8, shell_a_v: 0, glow: -8 });
+  assert.ok(d.camera, "a camera copy is baked");
+  let k = 0;
+  let best = -1;
+  for (let q = 0; q < d.width * d.height; q++) {
+    const u = domeDir(((q % d.width) + 0.5) / d.width, (Math.floor(q / d.width) + 0.5) / d.height);
+    const c = u[0] * dir[0]! + u[1] * dir[1]! + u[2] * dir[2]!;
+    if (c > best) ((best = c), (k = q));
+  }
+  const long = longDome(d);
+  assert.ok(d.data[k * 4]! < d.data[k * 4 + 1]!, "eye: teal");
+  assert.ok(long.data[k * 4]! > long.data[k * 4 + 1]!, "long: pink-red");
+});
+
+test("Y5n2: a region too small for a texel still keeps its light", () => {
+  const { plain, d } = withNebula({ glow_radius_deg: 0.05, shell_radius_deg: 0.1, shell_a_v: 0, glow: 4 });
+  const want = 10 ** (-0.4 * (4 - V_SUN));
+  assert.ok(Math.abs((domeLight(d) - domeLight(plain)) / want - 1) < 0.01);
+});
+
+test("Y5n2: a dusty shell dims the band behind it, most at its rim", () => {
+  const { plain, d, dir } = withNebula({ glow_radius_deg: 0, shell_radius_deg: 10, shell_a_v: 1 });
+  assert.ok(domeLight(d) < domeLight(plain));
+  // Texels at the centre and near the rim: both dimmed, the rim more (a longer path through the wall).
+  const at = (off: number) => {
+    const t = [Math.cos(0.5 + off), Math.sin(0.5 + off), 0];
+    let best = -1;
+    let k = 0;
+    for (let q = 0; q < d.width * d.height; q++) {
+      const u = domeDir(((q % d.width) + 0.5) / d.width, (Math.floor(q / d.width) + 0.5) / d.height);
+      const c = u[0] * t[0]! + u[1] * t[1]! + u[2] * t[2]!;
+      if (c > best) ((best = c), (k = q));
+    }
+    return d.data[k * 4 + 1]! / plain.data[k * 4 + 1]!;
+  };
+  assert.ok(dir.length === 3);
+  const centre = at(0);
+  const rim = at((9 * Math.PI) / 180);
+  // Through both walls at the centre: 2 magnitudes, a sixth of the light.
+  assert.ok(Math.abs(centre - 10 ** -0.8) < 0.03, `${centre}`);
+  assert.ok(rim < centre, `${rim} ${centre}`);
 });
 
 test("the dome eases in after the stars, and settles", () => {

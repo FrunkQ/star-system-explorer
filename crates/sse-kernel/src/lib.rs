@@ -113,6 +113,9 @@ mod reference;
 mod scenario;
 mod sea;
 mod sky;
+mod sky_nebulae;
+#[cfg(test)]
+mod sky_nebulae_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
@@ -9137,6 +9140,7 @@ impl Kernel {
                 min_halo_msun,
                 galaxy_reach_mpc,
                 points,
+                nebulae,
             } => {
                 let u = self.universe()?;
                 // Y5b: the system's frame in the galaxy with the drawing form, the same frame
@@ -9178,6 +9182,7 @@ impl Kernel {
                                 min_halo_msun: min_halo_msun.unwrap_or(0.0),
                                 galaxy_reach_mpc,
                                 points: points.unwrap_or(false),
+                                nebulae: nebulae.unwrap_or(false),
                             },
                         )
                     },
