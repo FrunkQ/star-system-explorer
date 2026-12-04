@@ -6,6 +6,7 @@
 // - a phone has Undo and Redo (in More, since the tools column is hidden there);
 // - on a short phone, where worlds' buttons overlap, a tap picks the world whose centre is nearest, and a tap on a
 //   world's name picks that world;
+// - the landing site's times of day and Land can be pressed on a phone, not under the ruler;
 // - after Undo the card shows the value put back as soon as the Undo has landed, not the undone one until a later
 //   read comes back (in True that read waits seconds behind the surface reads).
 import { spawn } from "node:child_process";
@@ -109,6 +110,34 @@ try {
     await sp.waitForFunction(() => document.querySelector(".pin[aria-pressed='true']"), null, { timeout: 20000 });
     assert.equal(await sp.locator(".pin[aria-pressed='true']").first().getAttribute("aria-label"), named.name, `a tap on ${named.name}'s name picks ${named.name}: ${JSON.stringify(named)}`);
     await small.close();
+  }
+  // The landing site on a phone: scrolled to, the times of day and Land are above the stuck ruler, where a press
+  // reaches them (the wide screen's offset under its view controls once pushed them under it).
+  {
+    const lc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const lp = await lc.newPage();
+    lp.on("pageerror", (e) => errors.push(e.message));
+    await lp.goto(base);
+    await lp.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
+    await lp.locator('[data-door="sol"]').click();
+    await lp.waitForSelector(MARS, { timeout: 90000 });
+    await lp.waitForTimeout(2000);
+    await lp.locator(MARS).first().click({ button: "right", force: true });
+    await lp.locator('[data-action="land"]').first().click();
+    await lp.waitForSelector("[data-landmark-row]", { timeout: 90000 });
+    await lp.locator("[data-landmark-row]").first().click();
+    await lp.waitForSelector("[data-land]", { timeout: 60000 });
+    for (const sel of ['[data-time="dusk"]', "[data-land]"]) {
+      const el = lp.locator(sel).first();
+      await el.scrollIntoViewIfNeeded();
+      const free = await el.evaluate((e) => {
+        const b = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+      });
+      assert.ok(free, `${sel} can be pressed on a phone, not under the ruler`);
+    }
+    await shot(lp, "phone-land-above-ruler");
+    await lc.close();
   }
   assert.deepEqual(errors, []);
   await browser.close();

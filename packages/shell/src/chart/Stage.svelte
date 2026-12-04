@@ -275,6 +275,12 @@
       inset: auto;
       padding: 12px 16px;
     }
+    /* The view controls are in the flow on a phone, so nothing is pushed down under them: the wide screen's offset
+       (top: the controls' height) only shifted the page down over the stuck ruler, and the landing site's times of day
+       and Land sat under it where no press could reach them (3 Dec 2026). */
+    .stage[data-viewbar]:is([data-screen], [data-page]) .area-chart {
+      top: auto;
+    }
     .undo-note {
       position: absolute;
       left: 88px;

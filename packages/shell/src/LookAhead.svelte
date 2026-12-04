@@ -8,7 +8,7 @@
   Explore's button reads "Keep on Edit…": it switches desk with the look-ahead still open, and Edit offers the keeps.
 -->
 <script lang="ts">
-  import { KIND_WORDS, fmtAge, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
+  import { KIND_WORDS, fmtAge, fmtAgeAmong, specFromScene, subjectNames, type LookedAhead, type SystemScene, type SystemSpec, type ViewSession } from "../../ui-contract/src/index.ts";
 
   let {
     session,
@@ -53,26 +53,34 @@
   let why = $state<number | null>(null);
   const id = $props.id();
 
+  // Each run and each throw-away takes the next turn: an answer that comes back after a later one was asked for (a
+  // run still ageing when Throw away is pressed, or pressed twice) is thrown away itself, never shown over it (3 Dec
+  // 2026, a phone: the branch still showed after Throw away).
+  let turn = 0;
   /** Run the look-ahead to `target`; `showEnd` puts the scrubber on the target age rather than on now. */
   export async function run(showEnd = false) {
     if ("error" in prepared) return void (problem = prepared.error);
+    const mine = ++turn;
     busy = true;
     problem = null;
-    if (ahead) await session.discardBranch(ahead.branch);
+    const old = ahead;
+    if (old) await session.discardBranch(old.branch);
     const r = await session.lookAhead(prepared.spec, target * 1000);
+    if (mine !== turn) return void (r.ok && (await session.discardBranch(r.result.branch)));
     busy = false;
     if (!r.ok) return void ((problem = r.code === "bad_target" ? `Pick an age after now (${fmtAge(nowGyr * 1000)}).` : r.message), (ahead = null));
     ahead = r.result;
     at = showEnd ? Math.max(0, r.result.snapshots.length - 1) : 0;
   }
-  // Throwing away waits its turn on the kernel (behind a system's surfaces, it can take seconds): say so meanwhile.
-  let dropping = $state(false);
+  // Thrown away at once: the chart goes back to the main line on the press, and the kernel drops the branch when its
+  // turn comes (behind a system's surfaces, it can take seconds).
   async function drop() {
-    dropping = true;
-    if (ahead) await session.discardBranch(ahead.branch);
-    dropping = false;
+    ++turn;
+    const old = ahead;
     ahead = null;
     at = 0;
+    busy = false;
+    if (old) await session.discardBranch(old.branch);
   }
   async function keep(moveNow: boolean) {
     if (!ahead) return;
@@ -87,6 +95,8 @@
     open = false;
   }
   const snap = $derived(ahead?.snapshots[at]);
+  // The age shown, with enough figures to tell it from the snapshots either side (they crowd at a star's quick turns).
+  const snapAge = $derived(snap && ahead ? fmtAgeAmong(snap.age_myr, ahead.snapshots[at - 1]?.age_myr, ahead.snapshots[at + 1]?.age_myr) : "");
   const beyond = $derived(!!ahead && !!snap && snap.age_myr > ahead.now_myr + ahead.horizon_myr);
   function jump(age: number) {
     if (!ahead) return;
@@ -115,8 +125,8 @@
       {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
       {#if ahead && snap}
         <label class="scrub">
-          <span>Showing <b>{fmtAge(snap.age_myr)}</b>: {snap.star.phase}, {snap.star.colour}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>
-          <input type="range" min="0" max={ahead.snapshots.length - 1} step="1" bind:value={at} aria-label="Age shown" aria-valuetext={fmtAge(snap.age_myr)} />
+          <span>Showing <b>{snapAge}</b>: {snap.star.phase}, {snap.star.colour}{#if beyond}<span class="pf">one plausible future</span>{/if}</span>
+          <input type="range" min="0" max={ahead.snapshots.length - 1} step="1" bind:value={at} aria-label="Age shown" aria-valuetext={snapAge} />
         </label>
         <p class="note">Beyond {fmtAge(ahead.now_myr + ahead.horizon_myr)} the details are one plausible future, not a prediction: small differences now grow too large to follow.</p>
         <ol class="events" aria-label="What happens">
@@ -131,10 +141,10 @@
           {/each}
         </ol>
         <div class="row actions">
-          <button type="button" class="linkbtn" onclick={drop} disabled={dropping}>{dropping ? "Throwing away…" : "Throw away"}</button>
+          <button type="button" class="linkbtn" onclick={drop}>Throw away</button>
           {#if canKeep}
             <button type="button" class="linkbtn" onclick={() => keep(false)} title="The future events join the chronicle; now stays where it is">Keep as history</button>
-            <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {fmtAge(snap.age_myr)}</button>
+            <button type="button" class="linkbtn" onclick={() => keep(true)} title="Keep it and move the system's now to the age shown">Keep and move now to {snapAge}</button>
           {:else}
             <button type="button" class="linkbtn" data-keep-on-build onclick={() => onbuild?.()} title="Keeping changes the campaign, which is done on the Edit desk: this switches to Edit with the look-ahead still open">Keep on Edit…</button>
           {/if}
