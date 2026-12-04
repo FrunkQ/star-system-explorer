@@ -31,13 +31,14 @@ mass transfer and flares"; this log is BX6's record.
 - Core contract (`tests/golden/contract.jsonl`) and area goldens: every multiple system's worlds change; blessed
   after merging main (core lane).
 
-## Tests (each new one seen red without its fix where it guards one)
+## Tests (the formation trim and the companion light tests were seen red with their fix removed; the rest test new behaviour that main cannot show)
 - `sse-formation/src/multiple_tests.rs`: lone star unchanged; a wide pair grows round both stars, each cut by the
   other, worlds inside their lasting edge, budgets closed; a close pair's main disc is round both and its worlds lie
   outside the nearest lasting orbit; a triple shares exactly its gas down the tree; the cut and the Holman and
   Wiegert limits by hand; drawn multiples of the G0 patch grow companion worlds.
 - `sse-kernel/src/companion_worlds_tests.rs`: adopted, a companion's worlds are written round it and lit by it.
-- `ui-contract/test/adopt.test.ts`: preview and read-back both hang the companion's worlds on it.
+- `ui-contract/test/adopt.test.ts`: preview and read-back both hang the companion's worlds on it. `replay.test.ts` now compares the replay (the main disc) with the main disc's worlds.
+- Updated to the design: `sse-kernel` `classify_preview` test reads a star as a body whose own segment is a star (a companion's worlds live under it).
 
 ## Not done (BX6b)
 Ageing companion worlds with their star; small bodies of other discs; quadruple draws; discs that feel each other.

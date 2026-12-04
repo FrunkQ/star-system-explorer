@@ -20,7 +20,7 @@ fn a_companions_worlds_circle_it_and_feel_its_light() {
             &mut k,
             serde_json::json!({"op":"adopt","formation":{
                 "seed": format!("bx6-pair-{n}"), "system": system,
-                "star_pins": {"primary_mass": 1.0, "companions": [{"mass": 0.9, "a_au": 300.0}]}
+                "star_pins": {"primary_mass": 1.0, "companions": [{"mass": 0.3, "a_au": 300.0}]}
             }}),
         );
         assert!(a["events"].is_array(), "{a}");
@@ -46,7 +46,10 @@ fn a_companions_worlds_circle_it_and_feel_its_light() {
             let row = &facts[a.as_str()];
             assert_eq!(row["parent"], companion.as_str(), "{a}");
             assert!(a.starts_with(&companion), "addressed under its star: {a}");
-            // Lit by the companion, not by the primary 300 AU away (about 16 K).
+            // Lit by the 0.3 solar-mass companion (about a hundredth of the
+            // Sun's light), not by the primary: a black body at the primary's
+            // distance a would be 278 K / sqrt(a), the companion's about a
+            // third of that.
             let au = row["orbit.semi_major_axis"].as_f64().unwrap() / sse_core::sheet::AU;
             let surf = r["surfaces"]
                 .as_array()
@@ -55,8 +58,10 @@ fn a_companions_worlds_circle_it_and_feel_its_light() {
                 .find(|s| s["address"] == a.as_str())
                 .unwrap_or_else(|| panic!("a surface for {a}"));
             let t = surf["t_surface_now_k"].as_f64().unwrap();
-            if au < 3.0 {
-                assert!(t > 100.0, "{a} at {au} AU is {t} K");
+            if au < 3.0 && surf["kind"] != "giant" {
+                let primary_lit = 278.0 / au.sqrt();
+                assert!(t < 0.6 * primary_lit, "{a} at {au} AU is {t} K");
+                assert!(t > 0.2 * primary_lit, "{a} at {au} AU is {t} K");
             }
         }
         found += theirs.len();
