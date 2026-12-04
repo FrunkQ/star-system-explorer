@@ -8,7 +8,7 @@
 <script lang="ts" module>
   import { composeFaces, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
   // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
-  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readTrueWorld, type TrueAir } from "../../body/src/true-store.ts";
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readTrueWorld, onStirred, noteClockRunning, type TrueAir } from "../../body/src/true-store.ts";
   /** Stars read for True's living star, by system and star (a string: why there is none). */
   const liveStars = new Map<string, LiveStar | string>();
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
@@ -570,6 +570,9 @@
     const sel = ctx.workspace.selection;
     // The campaign's clock moving tells the kernel, then bumps the revision.
     void ctx.workspace.revision;
+    // JB7: a giant's face read again when the clock starts, stops, or runs a couple of days from it.
+    void ctx.workspace.clock;
+    void giantTick;
     const g = ++trueGen;
     // Held (the start sheet covers the stage, or a door is entering a system): no faces read for a system nobody can
     // see yet, so the door's own kernel calls are not queued behind them (AF3: the Solar System took 13.6 s to open in
@@ -600,6 +603,23 @@
         trueSeasons.delete(key), trueSeasonal.delete(key);
         dropFiner(key);
       }
+      // JB7: a giant's face is the kernel's stirred picture for one date, rolled by its jets while the clock runs
+      // (System3D). It is read again once the clock is a couple of days from it (only the folds while the clock runs),
+      // and once the clock stops away from its date or after a quick read (mixed face, folds, then the traced still).
+      const c0 = untrack(() => ctx.workspace.clock);
+      const tm0 = untrack(() => ctx.workspace.time);
+      // The kernel's date now, as the faces carry theirs.
+      const T0 = c0 && tm0 ? Number(tm0.epoch_s) + clockAt(c0, performance.now()) : undefined;
+      if (T0 !== undefined)
+        for (const w of worlds) {
+          const key = `${sys}|${w.address}`;
+          const a = trueAirs.get(key);
+          if (a?.faceAt_s === undefined || !trueSurfaces.has(key)) continue;
+          const off = Math.abs(T0 - a.faceAt_s);
+          const running = c0!.rate !== 0;
+          if (running ? off < GIANT_REKEY_S : off < GIANT_REST_S && !a.quick) continue;
+          trueSurfaces.delete(key), trueAirs.delete(key), trueSaid.delete(key);
+        }
       let none = 0;
       let noneWhy = "";
       let done = 0;
@@ -637,7 +657,13 @@
         if (!trueSurfaces.has(key)) {
           reading = { done, of: order.length, none, why: noneWhy, inView, ahead: left.length };
           const addr = s.address;
+          const cr = untrack(() => ctx.workspace.clock);
+          const tr = untrack(() => ctx.workspace.time);
           await readTrueWorld(ctx, sys, addr, label(s), {
+            quick: !!cr && cr.rate !== 0,
+            // The picture clock's date, a whole hour (JB7): a world read while the clock runs, or after it stops away
+            // from the campaign's now, is drawn for the date shown.
+            ...(cr && tr ? { at_s: Math.round((Number(tr.epoch_s) + clockAt(cr, performance.now())) / 3600) * 3600 } : {}),
             tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
             stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
@@ -658,12 +684,41 @@
       reading = { done, of: order.length, none, why: noneWhy, inView: false, ahead: 0 };
     })());
   });
+  // JB7: while the clock runs, a nudge to the reader once a giant's face is a couple of days of clock old.
+  let giantTick = $state(0);
+  $effect(() => {
+    const c = ctx.workspace.clock;
+    const sys = scene.system;
+    if (!c || c.rate === 0) return;
+    const timer = setInterval(() => {
+      const tm = untrack(() => ctx.workspace.time);
+      if (!tm) return;
+      const T = Number(tm.epoch_s) + clockAt(c, performance.now());
+      for (const [key, a] of trueAirs) if (key.startsWith(`${sys}|`) && a.faceAt_s !== undefined && Math.abs(T - a.faceAt_s) >= GIANT_REKEY_S) return void giantTick++;
+    }, 1000);
+    return () => clearInterval(timer);
+  });
+  // Whether the clock runs, for every reader of a giant's face (JB7: only the quick picture while it does).
+  $effect(() => noteClockRunning(!!ctx.workspace.clock && ctx.workspace.clock.rate !== 0));
+  // A giant's stirred pictures as they come (JB5), whoever read the world: each takes the place of the face shown.
+  $effect(() => {
+    const sys = scene.system;
+    return onStirred((key, _was, still) => {
+      if (!key.startsWith(`${sys}|`)) return;
+      const addr = key.slice(sys.length + 1);
+      const now = untrack(() => surfaces.get(addr));
+      if (now && now !== still) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
+    });
+  });
   // PQ-CL2: the chosen world's clouds follow the clock (Alex, 1 Dec: "cheat using shaders ... just let it roll"). The
   // kernel's decks are read at dates on a lattice (a day apart, or wider at faster rates so a read comes at most about
   // every CLOUD_KEY_WALL_S of real time), one ahead of the clock, and the GPU rolls the last toward the next by each
   // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
   // pictures a world, dropped once the clock has passed them.
   const CLOUD_KEY_WALL_S = 2;
+  /** JB7: how far the clock runs from a giant's face before a fresh one is read while it plays, and once it stops. */
+  const GIANT_REKEY_S = 2 * sheetConstant("day");
+  const GIANT_REST_S = sheetConstant("day") / 4;
   $effect(() => {
     const sys = scene.system;
     const sel = ctx.workspace.selection;
@@ -1136,7 +1191,7 @@
   {#if flightFigs}<FlightHud figures={flightFigs} name={flightName} why={hudTick("why")} />{/if}
   {#if dims === "3d"}
     {#snippet in3d(band: string, base: boolean)}
-      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} ships={ctx.ships?.() ?? null} tracks={tracksOn} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} />
+      <System3D bodies={bodies3d} bands={bands3d} selection={ctx.workspace.selection} onselect={(id) => ctx.workspace.select(id)} title={scene.title} seen={shownView.seen} onturned={() => ctx.workspace.turned?.()} trueLook={looksTrue} {surfaces} {airs} {umbras} {plumes} aurorae={aurorae?.key === scene.system ? aurorae.map : undefined} {starColour} {trueNote} star={liveStar} {band} glow={wholeGlow.get(band)} {fields} realScale={shownView.scale === "real"} hud={base && shownView.hud} reframe={shownView.framed} pencil={base && pencilOn ? pencilled : undefined} range={ctx.rangeRings?.() ?? []} sky={shownView.sky ? (skyBehind ?? undefined) : undefined} onsky={(hit) => (skyHit = hit)} skyMark={skyHit && keptSky && looksTrue ? skyHit : null} long={shownView.exposure === "long"} ev={shownView.ev} onground={(g) => (groundView = g)} oncamera={keepCamera} aim={aim3d} onaimed={() => (ctx.workspace.aim = null)} clock={ctx.workspace.clock ?? null} epoch_s={ctx.workspace.time ? Number(ctx.workspace.time.epoch_s) : undefined} ships={ctx.ships?.() ?? null} tracks={tracksOn} onship={(c) => ctx.workspace.select(c)} pressFrames={pressFrames(ctx.workspace.desk)} frameAsk={ctx.workspace.frameAsk ?? null} onframeask={() => (ctx.workspace.frameAsk = null)} onframing={(f) => (ctx.workspace.framing = f)} cameraTools={!asPlayers(L)} />
     {/snippet}
     {#if viewed.composite}
       <!-- Composite (XO17): the system drawn once per band and laid into one picture. -->
