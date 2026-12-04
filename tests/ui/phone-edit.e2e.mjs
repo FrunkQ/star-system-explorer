@@ -165,6 +165,14 @@ try {
     await wp.waitForTimeout(1600);
     await tapCentre(".ahead > button");
     await wp.waitForSelector('.guide-walk[data-walk-step="far"][data-walk-phase="show"]', { timeout: 10000 });
+    // The control is reachable from the moment its step begins: the caption sheet once slid up over it for 200 ms on
+    // its way above it, and a tap in that time went to the caption (4 Dec 2026, CI).
+    const free = await wp.evaluate(() => {
+      const c = [...document.querySelectorAll(".ahead .chip")].find((e) => e.textContent.includes("+20"));
+      const b = c.getBoundingClientRect();
+      return c.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+    });
+    assert.ok(free, "+20 Gyr is not under the walk's caption as its step begins");
     const box = wp.getByLabel("Target age in Gyr");
     const before = Number(await box.inputValue());
     await tapCentre('.ahead .chip:has-text("+20")');
