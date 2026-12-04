@@ -27,4 +27,12 @@ cp -r tests/harness/. dist/harness/
 rm -f dist/harness/run-node.mjs dist/harness/run-browsers.mjs dist/harness/bench.mjs
 # The fudge register and the build rulings as one readable page each, from main's row files (scripts/registers.py).
 node scripts/build-registers.mjs dist
+# BP1: the kernel's built-in files carry their content hash in their names, so they never change: cache them for
+# ever. Their index (builtin/index.json) keeps the host's default, checked on each visit, so pack updates arrive.
+cat > dist/_headers <<'HEADERS'
+/kernel/builtin/files/*
+  Cache-Control: public, max-age=31536000, immutable
+/harness/pkg/builtin/files/*
+  Cache-Control: public, max-age=31536000, immutable
+HEADERS
 echo "site ready in dist/"

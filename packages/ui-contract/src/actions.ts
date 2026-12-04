@@ -89,6 +89,8 @@ export const OBJECT_ACTIONS: readonly ActionDef[] = [
   { id: "copy", label: () => "Copy", group: "change", desks: ["explore", "build"], key: "Control+C" },
   { id: "paste", label: () => "Paste here", group: "change", desks: ["build"], key: "Control+V", why: (_t, s) => onBranch(s) },
   { id: "add", label: () => "Add here…", group: "change", desks: ["build"], kinds: HOSTS, key: "A", why: (_t, s) => onBranch(s) },
+  // Add by hand (parity P5a): a stock ship, station or site from the packs, round a star (the ghost says how far) or at a world.
+  { id: "add_construct", label: () => "Put a ship or station here…", group: "change", desks: ["build"], kinds: [...HOSTS, ...LANDABLE], why: (_t, s) => onBranch(s) },
   {
     id: "cut",
     label: () => "Cut",

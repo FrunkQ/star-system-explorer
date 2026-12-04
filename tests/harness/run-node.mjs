@@ -3,8 +3,11 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 const here = dirname(fileURLToPath(import.meta.url));
-const { initSync, harness_run, engines_run } = await import(join(here, "pkg/sse_wasm.js"));
+const wasm = await import(join(here, "pkg/sse_wasm.js"));
+const { initSync, harness_run, engines_run } = wasm;
 initSync({ module: readFileSync(join(here, "pkg/sse_wasm_bg.wasm")) });
+// BP1: the kernel compiles in no pack text; hand it the built-in files from the repo.
+for (const p of JSON.parse(wasm.builtin_missing())) wasm.provide_builtin(p, readFileSync(join(here, "../..", p), "utf8"));
 const r = JSON.parse(harness_run());
 const g = JSON.parse(readFileSync(join(here, "../golden/harness.json"), "utf8"));
 const ok = r.overall === g.overall && r.encoding_failures === 0;

@@ -1,5 +1,8 @@
 # SSE4 free camera and the one object menu (track FC)
 
+**Words (Alex, 4 Dec 2026; section 8): Zoom is the focal length, Lens is which light.** Where this note was first
+written, "lens" meant the focal length; it now says Zoom for that, and Lens only for the one lens system's control.
+
 Status: **ACCEPTED by Alex, 30 Nov 2026 01:51 UTC** ("do it the simple, correct scientific way - which I think is yes to your queries"; read by the coordinator as yes to questions 2, 3 and 5 to 12, with 4, 13, 14 and 15 from his 01:50 words on the breadcrumb and doing framing and navigation together). Proposed the same night. Design only, no code. Written by the thread "Design the free camera for Explore" (Fable). Read against main at 255d0f7c. Status: `handover/status/free-camera.md`. FC1 is built by the thread "Build one-press framing and navigation".
 
 Asked for by Alex, 30 Nov 01:36 to 01:39 UTC: "In explore mode it should be possible to have extreme control of the camera and be able to go anywhere, shoot anything. And have framing and zooming tools. Single ability to click on objects (right click?) and have options to frame them centrally, orbit/land/enter them (planets, ships), able to decide where and" (cut off there). And on postcards: "prob a new postcard metadata, distance and framing"; "with lens and time it should be 100% replicable?"
@@ -16,7 +19,7 @@ Asked for by Alex, 30 Nov 01:36 to 01:39 UTC: "In explore mode it should be poss
 |---|---|---|
 | System chart (2D) | Flat. Zoom and slide. Double-click opens a planet's moons. | Not a camera, and need not be. |
 | System 3D, True, Wireframe (one view, `System3D`) | Circles the body at the centre: turn, tilt, distance, slide. True comes down to a grazing orbit and tips to the horizon by itself. | Lens fixed at 45°. Always looks at the centre. No roll. Sliding switches the close-up off and the camera stops being recorded. Double-click only enters bodies that have moons. |
-| Globe | Turn and tip. The world is always drawn whole. | No distance, no lens. |
+| Globe | Turn and tip. The world is always drawn whole. | No distance, no zoom. |
 | Ground (Land) | Walk, turn, look up and down, drone. | Lens fixed at 60°. |
 | Sky window and telescope | Aims at a target, nudges, zoom in doublings to 64x. | The only view with a real zoom, and it is its own. |
 | Galaxy 3D, ship plans | Turn and zoom, each its own code. | |
@@ -27,12 +30,12 @@ So there are six cameras, each with its own limits, and one record that fits onl
 
 ## 3. Where a user is stuck
 
-1. **No lens.** With a fixed 45° field the only way to make a world bigger is to move closer, which changes the perspective. That is why the photo shoot got moons too close or planets tiny: Saturn from 6 million km needs a narrow lens, not a nearer camera.
+1. **No zoom.** With a fixed 45° field the only way to make a world bigger is to move closer, which changes the perspective. That is why the photo shoot got moons too close or planets tiny: Saturn from 6 million km needs a long focal length, not a nearer camera.
 2. **One subject, dead centre.** No foreground and background (Earthrise, Earth and Moon together, the Galilean family), and nothing off-centre.
 3. **Cannot stand still and look around.** The camera always swings round its subject.
 4. **Cannot stand just anywhere.** The camera belongs to the centred body; a spacecraft's vantage has no home.
 5. **No roll, no picture shape.** A square Hasselblad frame or a tilted horizon cannot be set.
-6. **Nothing says what the numbers are.** Distance, lens and phase are not shown and cannot be typed.
+6. **Nothing says what the numbers are.** Distance, zoom and phase are not shown and cannot be typed.
 7. **The menu cannot aim the camera.** It offers Open, Describe, Copy a link, Open in the Atlas, Show the players, Copy, Land on.
 
 ## 4. The proposal
@@ -47,9 +50,9 @@ The camera is five facts, the same in every view:
 | Whether it rides with the ground | new `frame`: `still` (does not turn with the world, for orbit shots) or `turning` (fixed over a spot) | implied, different per view |
 | What it looks at | new `look`: another object by address, or a fixed direction; left out means the centre of `about`, as now | missing |
 | Roll | `up` | there, never set by hand |
-| Lens and picture shape | `fov_deg`, `keep` | there, lens never changes |
+| Zoom and picture shape | `fov_deg`, `keep` | there, the field never changed until FC1's framing steps |
 
-Old cameras read unchanged. Exposure and stretch move to the lens, as the one lens design already says. The date is the bookmark's. Scale (Readable or Real) is in the view choice.
+Old cameras read unchanged. Exposure and stretch move to the lens (which light, the one lens design), as that design already says. The date is the bookmark's. Scale (Readable or Real) is in the view choice.
 
 This record belongs to the thread "Build the one lens system", which owns the postcard's view record. This note only says which two fields it needs.
 
@@ -60,14 +63,14 @@ This record belongs to the thread "Build the one lens system", which owns the po
 Offered in the place "Seen from: Free" is today, in 3D, True and Wireframe alike.
 
 - **Orbit.** Today's Free: drag swings round the subject, wheel goes closer.
-- **Look around.** The camera stays put and turns its head; the wheel changes the lens. This is what opening a postcard and "looking around" means.
+- **Look around.** The camera stays put and turns its head; the wheel changes the zoom. This is what opening a postcard and "looking around" means.
 - **Fly.** Go anywhere. Drag steers, keys or a stick move. Speed follows how near the nearest thing is, so one control works from a few km over the ground to between the planets. It is a camera: no mass, no fuel, no effect on anything. Nothing here is piloting.
 
 Leaving a system is still the place line and the crash zoom. Zooming out past the edge suggests "Out to the galaxy" and never refuses.
 
-### 4.3 Lens
+### 4.3 Zoom (the focal length; called "lens" in this note until 4 Dec)
 
-Lens is separate from distance. A small lens control sits on the view with named stops (wide, normal, portrait, long, telescope), shown both ways: "250 mm, 8° across". The range is the one the record already allows (0.01° to 170°). The telescope's zoom becomes this same control.
+Zoom is separate from distance. A small Zoom control sits on the view with named stops (Wide, Normal, Portrait, Long, Telescope), shown both ways: "250 mm, 5.5° across" (focal lengths are quoted against a 24 mm frame height, as a 35 mm camera's). Built range 14 to 2000 mm; the record allows 0.01° to 170°. The telescope's zoom becomes this same control. Which light the picture is taken in is the Lens, the one lens system's shared control (section 8).
 
 ### 4.4 Framing tools
 
@@ -86,17 +89,17 @@ What SSE4 keeps: the ladder, its order, the skipping, the star's exception, the 
 
 What SSE4 does better:
 - **The steps are visible.** A small strip on the view names them (With moons, Alone, With parent, Whole system) and marks where you are. Pressing the object still walks them, but nobody has to discover that by pressing.
-- **A step may change the lens, not only the distance.** In Real scale "with moons" from close up is a fisheye; the shot function picks a longer lens from further back instead.
+- **A step may change the zoom, not only the distance.** In Real scale "with moons" from close up is a fisheye; the shot function picks a longer focal length from further back instead.
 - **It works on any set**, not only parent and children: "Frame these" is the same function given two or more things.
 - **Every step is a camera record**, so a step can be bookmarked, sent as a postcard or used by a walk.
-- **Lens stops** as in 4.3.
+- **Zoom stops** as in 4.3.
 
 Rarer, in the camera's own menu (right click on empty space):
 - **Frame these**: with two or more things selected, fit them all (Earth and Moon). The ladder's own function.
-- **Hold its size, change the lens**: moves the camera as the lens changes so the subject stays the same size. This is the direct fix for "too close or tiny".
+- **Hold its size, change the zoom**: moves the camera as the zoom changes so the subject stays the same size. This is the direct fix for "too close or tiny". (Built with the Zoom in FC3, as the mock-up put it in the Zoom row.)
 - **Guides**: picture shape (screen, square, 3:2, 16:9, upright), thirds, centre cross, level. The shape is what `keep` stores.
 - **Roll** and **Level the horizon**.
-- **Camera numbers**: distance, height, lens, field width at the subject, phase angle, how much of the frame the subject fills. Each can be typed. This is how a real photograph's stated distance and lens go straight in.
+- **Camera numbers**: distance, height, zoom, lens (which light), field width at the subject, phase angle, how much of the frame the subject fills. Each can be typed. This is how a real photograph's stated distance and lens go straight in.
 - **Follow**: keep the subject framed as the clock runs.
 - **Back to the picture**: after looking around from a postcard, one press returns. The card itself never changes.
 
@@ -119,7 +122,7 @@ Right click on empty space gives the camera's menu: Fly here, Look here, Take a 
 
 ### 4.6 Phones
 
-Press and hold is right click (built, opens as a sheet). A tap frames and a second tap steps the ladder, as on desktop. One finger turns, two slide, pinch moves closer. The lens is the on-screen control. Phones get Orbit, Look around, Frame and the menu first; Fly follows with an on-screen stick. The simpler renderer draws the same record, as a still on low-power devices, so there is always a picture.
+Press and hold is right click (built, opens as a sheet). A tap frames and a second tap steps the ladder, as on desktop. One finger turns, two slide, pinch moves closer. The zoom is the on-screen control. Phones get Orbit, Look around, Frame and the menu first; Fly follows with an on-screen stick. The simpler renderer draws the same record, as a still on low-power devices, so there is always a picture.
 
 ### 4.7 Presses
 
@@ -175,7 +178,7 @@ Ruled by Alex, 30 Nov 2026 01:56 UTC: "the bookmarks/postcards would be the othe
 - Every existing bookmark reads as a postcard as it stands. One without a camera opens at its view's fixed framing, as now, and gains its camera the next time it is taken again. One whose date "follows now" stays so: it is a postcard of a place, where a fixed date makes it a postcard of a moment. The card says which.
 - The Run desk's Bookmarks panel becomes the same Postcards list.
 
-**The Postcards picker on the bar.** One button, beside Find. It lists the cards in the folders marked "Show in navigation", each row a small picture, a name and where it is. A pick sets the camera, lens and date from the card. How it arrives depends on whose view it is (Alex, 30 Nov 01:57, corrected a moment later: "postcards on gm view instantly snap. postcards on player view will have a start place to zoom... explore - same"):
+**The Postcards picker on the bar.** One button, beside Find. It lists the cards in the folders marked "Show in navigation", each row a small picture, a name and where it is. A pick sets the camera, zoom, lens and date from the card. How it arrives depends on whose view it is (Alex, 30 Nov 01:57, corrected a moment later: "postcards on gm view instantly snap. postcards on player view will have a start place to zoom... explore - same"):
   - **Edit: it snaps.** A cut, at once. (Alex, 01:57: "gm view - edit view - sorry": by the GM's view he meant Edit.)
   - **The players' view: it travels**, by the existing crash zoom between places, from a start place. The start place is the card's way in (`sse.approach/1`, which already sits beside a bookmark and has `from`); with none set, from where the viewer is, up to the level both places share and down again.
   - **Explore: the same as the players' view**, the zoom and not the snap.
@@ -204,7 +207,7 @@ Nothing else is new. The picture is still drawn from the record, never stored as
 | **FC1, first** | **The framing engine and navigation together** (Alex, 01:50: "done together makes sense"): one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied breadcrumb of 4.9 with a one-level picker on every crumb; the Postcards picker on the bar listing today's bookmarks and postcards; sliding no longer loses the camera | nothing; with the navigation thread, which owns the picker and the place line |
 | FC1b | Postcards are the bookmarks (4.10): the word on screen, folders, Show in navigation, Manage postcards on the wall, the Run desk's Bookmarks panel folded in | FC1; with the lens thread (record, LN4) and the postcards and Run desk owners |
 | FC2 | Record: `look` and `frame` on the camera, old ones read, the card's date carried, so a card reopens from its saved numbers alone (the 52 match poses as real numbers moved to "Build reference postcards to test renders", 1 Dec) | agreed with the lens thread |
-| FC3 | Lens control and Look around in System 3D, True and Wireframe; ladder steps may choose the lens | FC1, FC2 |
+| FC3 | Zoom control and Look around in System 3D, True and Wireframe; ladder steps may choose the zoom; the Sky switch beside the HUD (section 8) | FC1, FC2 |
 | FC4 | Menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | FC1 |
 | FC5 | Guides, camera numbers you can type, Frame these, Hold its size, roll, Follow | FC3 |
 | FC6 | Fly, speed by nearness; the phone stick | FC3 |
@@ -218,7 +221,7 @@ Each was accepted as recommended (see Status). Kept here as the record of what w
 
 1. ANSWERED by Alex, 30 Nov 01:45: nothing more was meant.
 2. **Orbit, Look around and Fly as three moves of one camera.** **Yes.**
-3. **Lens separate from distance, shown in mm and degrees.** **Yes.**
+3. **Zoom (then called lens) separate from distance, shown in mm and degrees.** **Yes.**
 4. ANSWERED, read as yes from Alex 30 Nov 01:50 ("we need the framing engine and navigation side sorted... done together makes sense"): V3's framing ladder, with the improvements of 4.4. Two parts to it:
    a. On Explore and Play a single press on an object selects and frames it, and pressing it again steps the ladder (as V3). **Yes.**
    b. On Edit a press only selects, so the picture does not jump while editing; double-click, its key or the strip frames. **Yes.**
@@ -261,3 +264,31 @@ Note: F is already "Fill the screen", so framing takes another key, chosen at bu
    so not critical it works everywhere for every user"): a card never grows into a save, and nothing heavy is built to
    widen what can be sent. Inside the user's own save every postcard always works, hand-tuned worlds included (Alex,
    13:46: "but they must work internally for a user"); only sending is optional.
+
+## 8. Alex's rulings of 4 Dec 2026 (the mock-up)
+
+Mock-up approved 4 Dec 2026 17:24 UTC (https://claude.ai/artifact/3tZfxfYGrqKybNkdNmv9Nu, source in project files
+`sse4/mockups/free-camera/free-camera-mockup.html`): "Looks good. The composite lens has a picker under it to create
+it, but apart from that we are good. That does not need to be mocked up as it should EXACTLY replicate the ones
+elsewhere (shared component + maybe that means the hud controls go there and maybe we donate the stars/galaxy glow)
+Just ensure everything is aligned and built in turn and push on." Ruling row
+`decisions/0020-rulings-during-the-build/2026-12-04-free-camera-zoom-lens-sky.md`.
+
+1. **Zoom is the focal length; Lens is which light.** The camera's focal control is called Zoom everywhere. The Lens
+   (Visible, Infrared, Ultraviolet, X-ray, Radio, Composite) is the one lens system's (`handover/design/SSE4-one-lens-design.md`).
+2. **The camera's Lens is the shared Lens control exactly** (`chart-grammar/src/LensSwitch.svelte`, inside the view
+   controls' Show fold), Composite's picker included. No camera-owned copy, so it cannot drift.
+3. **Players see only what their sensors carry** (Alex 17:18: "on player views this is limited to the sensors they
+   have"): the shared control already takes the seat's band limits (`BandLimits.seat`); LN7 passes them once ship
+   sensor parts exist. A seat looks around from where it is (question 9). Not yet written down by Alex: a card sent to
+   a seat in a band it lacks shows the nearest band it has and says so (the coordinator's assumption).
+4. **Sky and HUD live in the shared view controls** (his "maybe"; builder's choice, 4 Dec): HUD already sat in the
+   Show fold with the Lens; **Sky** (background stars and the galaxy's glow, on or off, on by default) sits beside it,
+   offered where a True view draws a sky and can leave it out (`ViewControlsSpec.sky`: System 3D True, the Body
+   screen's globe), listed quiet elsewhere. Off leaves black space and says so in the notes. Both are part of the view
+   choice, so a postcard keeps them.
+5. **A card is a record redrawn each time** (Alex 17:20: "it is all post production... we could reshoot a pic and
+   allow the user to replace the wavelengths and hud any time"). On a card the Lens, HUD and Sky can be changed while
+   its camera, zoom and date stay fixed. That changes the view only; **Keep as a new postcard** is one press away and
+   makes a new card with the new choices, the first unchanged (the design thread's recommendation; not answered
+   directly, taken as accepted under "push on").

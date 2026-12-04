@@ -87,9 +87,9 @@ try {
     assert.notEqual(await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash"), hash0, "the world was added");
     await shot("4-added");
 
-    // Constructs: a placeholder for now.
+    // Constructs: the stock picker (P5a).
     await gm.locator("[data-strip-construct]").click();
-    await gm.waitForSelector("[data-construct-placeholder]");
+    await gm.waitForSelector("[data-add-construct]");
     await shot("5-construct");
 
     assert.deepEqual(errors, [], errors.join("\n"));

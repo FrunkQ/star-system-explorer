@@ -688,7 +688,7 @@
       <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
         {#if has && shownView.style === "true"}
           <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec). -->
-          <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} axes={subject.orbit?.axes ?? null} />
+          <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
         {/if}
         {#if loading}
           <p class="note">Building the surface of {subject.label}… (about a second)</p>
