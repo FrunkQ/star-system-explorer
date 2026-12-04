@@ -266,6 +266,10 @@
   const MAX = 60;
   let w = $state(0);
   let h = $state(0);
+  // On a narrow chart (a phone) the notes fold behind one Notes button: unfolded they ran to most of the chart's height
+  // and covered the worlds under them (3 Dec 2026, a tap meant for Mars on a phone). Wide, they stay a caption.
+  const narrow = $derived(w > 0 && w < 700);
+  let notesOpen = $state(false);
   // The lens (FC1): 45 degrees across the height unless a framing step chose a longer or wider one (shotFor).
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
@@ -1158,7 +1162,7 @@
   const touches = new Map<number, { x: number; y: number }>();
   function down(e: PointerEvent) {
     // A right-click asks for the object menu (below), never turns or picks.
-    if (e.button === 2 || (e.target as HTMLElement).closest("button")) return;
+    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note")) return;
     if (e.pointerType === "touch") {
       if (seen !== "free") return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1388,7 +1392,8 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
-  <p class="note">
+  {#if narrow}<button type="button" class="notes-btn" aria-expanded={notesOpen} aria-controls="s3d-notes" onclick={() => (notesOpen = !notesOpen)} data-chart-notes-open>Notes</button>{/if}
+  <p class="note" id="s3d-notes" class:folded={narrow} class:open={narrow && notesOpen}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}. Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
@@ -1567,6 +1572,7 @@
   .zoom button + button {
     border-left: 0;
   }
+  /* The notes are a caption laid over the chart: their words never take a tap meant for a world. */
   .note {
     position: absolute;
     left: 12px;
@@ -1578,5 +1584,40 @@
     gap: 4px 12px;
     font-size: 11px;
     color: var(--sse-ink-muted);
+    pointer-events: none;
+  }
+  /* Narrow: folded behind the Notes button; opened, a panel above it that scrolls and can be read and closed. */
+  .note.folded {
+    display: none;
+  }
+  .note.folded.open {
+    display: flex;
+    bottom: 56px;
+    right: 12px;
+    max-height: 50%;
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: var(--sse-panel-ground);
+    border: var(--sse-frame-width) solid var(--sse-frame-line);
+    box-shadow: var(--sse-frame-shadow);
+    z-index: 3;
+    pointer-events: auto;
+  }
+  .notes-btn {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    font-family: var(--sse-font-body);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .notes-btn[aria-expanded="true"] {
+    background: var(--sse-ink);
+    color: var(--sse-on-ink);
   }
 </style>

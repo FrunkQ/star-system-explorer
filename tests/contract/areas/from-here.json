@@ -1,0 +1,5 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "weather", "want": "from_here", "world": "Jupiter", "lat": 5.0, "lon": 0.0, "day": 0.0},
+ {"op": "weather", "want": "from_here", "world": "Mars", "lat": 0.0, "lon": 0.0, "day": 0.0}
+]

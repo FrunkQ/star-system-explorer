@@ -64,6 +64,9 @@ export interface GuideStep {
   place?: Bookmark;
   /** Features the step needs; the step is left out until they are built. */
   needs?: string[];
+  /** Only on a phone-sized screen, or only on a wider one (GW6): a control the phone keeps in More gets its own
+   * step there, and a step for a control a phone does not have is left out on one. Absent: every size. */
+  size?: "phone" | "wide";
 }
 
 export interface GuideDoc {
@@ -116,6 +119,7 @@ export function checkGuide(doc: unknown): string[] {
         }
       }
     }
+    if (s.size !== undefined && s.size !== "phone" && s.size !== "wide") out.push(`${at}: size is phone or wide`);
     if (s.gesture && !GESTURES.has(s.gesture)) out.push(`${at}: unknown gesture ${s.gesture}`);
     if (s.gesture && s.gesture !== "none" && !s.target) out.push(`${at}: a gesture needs a target to show it on`);
     if (s.gesture === "drag" && !(Array.isArray(s.drag) && s.drag.length === 2 && s.drag.every(Number.isFinite))) out.push(`${at}: a drag needs [dx, dy]`);
@@ -135,10 +139,14 @@ export function guideShown(doc: GuideDoc, built: ReadonlySet<string>): boolean {
   return (doc.needs ?? []).every((n) => built.has(n)) && guideSteps(doc, built).length > 0;
 }
 
-/** The steps that are left in: those whose needs are all built. */
-export function guideSteps(doc: GuideDoc, built: ReadonlySet<string>): GuideStep[] {
-  return doc.steps.filter((s) => (s.needs ?? []).every((n) => built.has(n)));
+/** The steps that are left in: those whose needs are all built, and that are for this size of screen (`phone`
+ * true on a phone-sized one; left out, every size counts). */
+export function guideSteps(doc: GuideDoc, built: ReadonlySet<string>, phone?: boolean): GuideStep[] {
+  return doc.steps.filter((s) => (s.needs ?? []).every((n) => built.has(n)) && (phone === undefined || !s.size || (s.size === "phone") === phone));
 }
+
+/** Where a phone-sized screen begins, in CSS pixels: narrower than this is a phone (the walk's sheet, `size` steps). */
+export const GUIDE_PHONE_W = 640;
 
 /** What the app looks like to a walk, read by the shell on every change. */
 export interface GuideSeen {

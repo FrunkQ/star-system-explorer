@@ -27,7 +27,6 @@ quiet staging_dv # runs only sse.ship.stage_dv, a closed form that reads no cons
 still start_job
 still step_job
 quiet tech_of # reads the tech level recorded
-still weather
 quiet who_holds # reads the record
 quiet withdraw # withdraws a record entry
 untested add_actor
