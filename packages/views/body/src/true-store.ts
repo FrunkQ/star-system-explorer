@@ -64,6 +64,8 @@ export function finerGround(key: string, fine: readonly SurfaceTile[]): TrueAir 
 }
 
 const reading = new Map<string, Promise<void>>();
+/** Each world's latest read, counted: a stirred picture is taken only from the latest. */
+const readGen = new Map<string, number>();
 /** What a reader of one world's look may want to know on the way (the system chart's season and stirred-still hooks). */
 export interface TrueReadHooks {
   /** Each surface tile answer as it arrives. */
@@ -128,23 +130,26 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
     const quick = hooks.quick ?? clockRunning;
     const f = await readTrueFace(reader, system, address, { ...(quick ? { quick: true } : {}), ...(hooks.at_s !== undefined ? { at_s: hooks.at_s } : {}) });
     if (typeof f !== "string") trueSaid.set(key, f.said);
+    const gen = (readGen.get(key) ?? 0) + 1;
+    readGen.set(key, gen);
     let stored: TrueTexture | string | undefined;
     let pending: { still: TrueTexture; final: boolean } | null = null;
     let flush = () => {};
     // A giant's stirred pictures as they are built (JB5): the folds first, then the traced still, each taking the
     // place of what is shown, unless the world has been read again meanwhile; the folds never replace the still.
     if (typeof f !== "string" && (f.stirred || f.stirredSoon)) {
-      let soon: TrueTexture | null = null;
       let last = false;
       // A stirred picture that comes before the face is stored waits for it (it was dropped, and the grey disc stayed:
       // AC-ProArt, 4 Dec), then takes its place.
+      // Taken while this read is still the world's latest (another read of it since, for a new date, wins), whatever
+      // has been laid over the face meanwhile: matching the picture itself refused the re-render after a stop
+      // (AC-ProArt, 4 Dec).
       const put = (still: TrueTexture, final: boolean) => {
         if (!stored) return void (pending = { still, final });
         const was = trueSurfaces.get(key);
-        if (typeof stored === "string" || !was || typeof was === "string" || (was !== stored && was !== soon)) return;
+        if (typeof stored === "string" || !was || typeof was === "string" || readGen.get(key) !== gen) return;
         if (final) last = true;
         else if (last) return;
-        else soon = still;
         trueSurfaces.set(key, still);
         hooks.stirred?.(was, still);
         for (const fn of stirredListeners) fn(key, was, still);

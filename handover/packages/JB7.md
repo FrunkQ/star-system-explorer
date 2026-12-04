@@ -25,6 +25,8 @@ Alex, 4 Dec 2026, answering "folds then traced?": "Solid. Please go on. Doing th
   alpha 0, every drawn place writes alpha 1, an age with places left undrawn is drawn again whole, and a second miss
   folds on the processor instead.
 
+Third look (a31aa5a3): stopped loads clean (face 14 to 16 s, folds 18 to 21 s built once, traced still 31 to 36 s, no grey disc); fresh folds while playing, but only about once per 15 s of play (a face read takes that long, so the roll waits at its 4-day cap between); the re-render after a stop built but refused (the swap matched the picture itself; now each world's latest read wins, by a count); the Great Red Spot still streaked while playing (storms now held as ovals in the roll; `?roll=off` draws faces unrolled, to tell the roll from the face).
+
 ## Not yet
 
 - AC-ProArt, 4 Dec (b6fe0f86): the folds and traced still were built but never reached the screen, and a jump never re-rendered: the side globe or the background warm-up read Jupiter before the chart, so the chart's own hooks never ran, and faces read that way carried no date to roll from. Now every reader's stirred picture reaches the chart (`onStirred`), faces carry the kernel's date (`AirLook.at_s`), the running clock is noted store-wide (only folds while it runs), and the chart re-reads on the clock starting or stopping and once a second while a face is two days old. Second look (b28313bc): stopped, the stages reach the screen (face 14 s, folds 19 s, traced still 32 s); but no fresh face while playing or after stopping, the Great Red Spot smeared along its band while playing, and 1 load in 5 stayed grey. Causes and fixes:

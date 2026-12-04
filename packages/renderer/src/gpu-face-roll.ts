@@ -84,7 +84,7 @@ export function makeFaceRoll(map: DataTexture, rowEast: Float64Array): FaceRoll 
         const half = (0.75 * s.size_km * 1000) / radius_m / (Math.PI / 180);
         const c = Math.max(0.02, Math.cos((s.lat_deg * Math.PI) / 180));
         const row = Math.min(rows - 1, Math.max(0, Math.floor(((s.lat_deg + 90) / 180) * rows)));
-        v.set(s.lat_deg, s.lon_deg, half / c, half);
+        v.set(s.lat_deg, s.lon_deg, (half * Math.max(s.aspect ?? 1, 1)) / c, half);
         uDrift.array[k] = east[row]! / (radius_m * c) / (2 * Math.PI);
       }
     },

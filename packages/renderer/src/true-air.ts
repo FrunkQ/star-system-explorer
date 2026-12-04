@@ -618,6 +618,8 @@ export interface FlowStorm {
   lat_deg: number;
   lon_deg: number;
   size_km: number;
+  /** Length along the band over width (an oval); 1 when absent. */
+  aspect?: number;
 }
 
 const DEG = Math.PI / 180;
@@ -1076,7 +1078,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   }
   // A giant read closer carries its storms where the face draws them (JB7: the GPU rolls each whole); otherwise only a
   // view that carries the bands asks for them (the size comparison), and the rest skip the kernel call.
-  if (look.flow && detail) look.flow.storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ lat_deg: x.lat_deg, lon_deg: x.lon_deg, size_km: x.size_km }));
+  if (look.flow && detail) look.flow.storms = liveSystems({ day, systems: [...detail.systems] } as WeatherMap).map((x) => ({ lat_deg: x.lat_deg, lon_deg: x.lon_deg, size_km: x.size_km, aspect: (x as WeatherSystem & { aspect?: number }).aspect ?? 1 }));
   else if (look.flow && opts.storms) {
     // The storms, so each is carried as one piece as the bands slide (VP-A1).
     const live = detail?.systems ?? (await (async () => {
