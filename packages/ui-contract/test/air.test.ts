@@ -41,13 +41,14 @@ test("names from the data sheet, formulas written out", () => {
   assert.equal(formulaOf("ch4"), "CH₄");
 });
 
-test("Kinds for air come from the catalogued Solar System: Venus, Titan, Earth, Mars, Pluto, thickest first", async () => {
+test("Kinds for air come from the catalogued Solar System: Venus, Titan, Earth, Mars, Triton, Pluto, thickest first", async () => {
   const { readSol } = await import("../src/sol.ts");
   const { airKinds, airKindEdits, gasesToAdd } = await import("../src/air.ts");
   const sol = readSol(JSON.parse(readFileSync(new URL("../../../packs/base-sol/pack.json", import.meta.url), "utf8")));
   const k = airKinds(sol);
   // Titan's air is catalogued from Huygens (IG2), 1467 hPa, so it sits between Venus and Earth.
-  assert.deepEqual(k.map((x) => x.id), ["venus", "titan", "earth", "mars", "pluto"]);
+  // Triton's air is catalogued from Voyager 2 and the 2017 occultation (PQ10b), 1.41 Pa, just above Pluto's 1.3 Pa.
+  assert.deepEqual(k.map((x) => x.id), ["venus", "titan", "earth", "mars", "triton", "pluto"]);
   assert.equal(k[2]!.label, "Like Earth");
   assert.equal(k[2]!.pressure_pa, 101400);
   // Mars's air on Earth: the pressure, Mars's gases, and Earth's methane and hydrogen (not in Mars's list) to nothing.
