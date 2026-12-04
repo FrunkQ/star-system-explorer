@@ -40,6 +40,8 @@ pub(crate) struct Ask<'a> {
     pub galaxy_reach_mpc: Option<f64>,
     /// Y5b: the stars as columns for drawing (`points`), with `sun_mag`.
     pub points: bool,
+    /// Y5n1: the glowing regions round hot young stars.
+    pub nebulae: bool,
 }
 
 /// A number kept to `k` decimal places, for the drawing form's columns
@@ -269,6 +271,21 @@ pub(crate) fn sky_from_here(
             .min(sky.max_radius_pc)
         })
         .collect();
+    // Y5n1: a region is taken to be no brighter to the eye than the stars
+    // that light it (see `sky_nebulae`), and one fainter than
+    // NEBULA_LIMIT_MAG in all is lost in the band,
+    // so the nebula walk takes each class's radius at that limit.
+    let nebula_radii: Vec<f64> = if ask.nebulae {
+        let lim = ask.limit_mag.min(crate::sky_nebulae::NEBULA_LIMIT_MAG);
+        tops.iter()
+            .map(|top| {
+                (10.0 * m::pow(10.0, (lim + sky.radius_margin_mag - probe(*top)) / 5.0))
+                    .min(sky.max_radius_pc)
+            })
+            .collect()
+    } else {
+        vec![]
+    };
     let (found, per, reads) = if ask.stars {
         st.sky_walk(&radii, obs, t)
             .map_err(|e| err("bad_request", e))?
@@ -416,6 +433,24 @@ pub(crate) fn sky_from_here(
     } else {
         (vec![], serde_json::Value::Null)
     };
+    // Y5n1: the glowing regions round hot young stars.
+    let nebulae = if ask.nebulae {
+        Some(crate::sky_nebulae::nebulae_seen(
+            st,
+            sky,
+            crate::sky_nebulae::Ask {
+                obs,
+                axes: &ax,
+                t_myr: t,
+                cone,
+                limit_mag: ask.limit_mag.min(crate::sky_nebulae::NEBULA_LIMIT_MAG),
+                radii_pc: &nebula_radii,
+                pc_m,
+            },
+        )?)
+    } else {
+        None
+    };
     let truncated = stars.len() > ask.max_stars;
     stars.truncate(ask.max_stars);
     // When the list is cut, the faintest star kept: ask sky_glow with this
@@ -427,7 +462,7 @@ pub(crate) fn sky_from_here(
         ask.limit_mag
     };
     if ask.points {
-        return Ok(serde_json::json!({
+        let mut out = serde_json::json!({
             "galaxy": st.galaxy.to_string(),
             "observer": {"address": obs_addr, "xyz_pc": obs},
             "t_myr": t,
@@ -444,9 +479,14 @@ pub(crate) fn sky_from_here(
             "truncated": truncated,
             "kept_to_mag": kept_to_mag,
             "conventions": "points: one entry a star in each column, brightest first in the limit band; dir is a galactic unit vector, three numbers a star (x toward l 0, b 0; z the north galactic pole); mag holds Vega magnitudes per band; sun_mag is the Sun's photosphere from 1 au in each band; positions are where each star was when its light left",
-        }));
+        });
+        if let Some((n, w)) = nebulae {
+            out["nebulae"] = serde_json::Value::Array(n);
+            out["nebula_walk"] = w;
+        }
+        return Ok(out);
     }
-    Ok(serde_json::json!({
+    let mut out = serde_json::json!({
         "galaxy": st.galaxy.to_string(),
         "observer": {"address": obs_addr, "xyz_pc": obs},
         "t_myr": t,
@@ -463,5 +503,10 @@ pub(crate) fn sky_from_here(
         "truncated": truncated,
         "kept_to_mag": kept_to_mag,
         "conventions": "l is measured from the direction of the galaxy's centre, b from its plane toward +z; magnitudes are Vega unless m_ab; counts are cumulative (stars brighter than mag); positions are where each star was when its light left",
-    }))
+    });
+    if let Some((n, w)) = nebulae {
+        out["nebulae"] = serde_json::Value::Array(n);
+        out["nebula_walk"] = w;
+    }
+    Ok(out)
 }

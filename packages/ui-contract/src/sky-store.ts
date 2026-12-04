@@ -55,6 +55,37 @@ export interface KeptGalaxies {
   at_ms: number;
 }
 
+/**
+ * Y5n2: the glowing regions round hot young stars seen from the place, brightest first (kernel `sky_from_here` with
+ * `nebulae`; sky nebulae design). Each is made from the stars that light it: a glow (99 when it has none) and a blue
+ * haze as eye magnitudes with a linear colour of unit luminance, three numbers a region, and the angular radii of the
+ * glow and of the dusty shell, whose V extinction through one wall dims what lies behind it.
+ */
+export interface KeptNebulae {
+  n: number;
+  address: string[];
+  dir: Float32Array;
+  distance_pc: Float32Array;
+  phase: string[];
+  age_myr: Float32Array;
+  glow_radius_deg: Float32Array;
+  glow_mag: Float32Array;
+  glow_rgb: Float32Array;
+  shell_radius_deg: Float32Array;
+  shell_a_v: Float32Array;
+  haze_mag: Float32Array;
+  haze_rgb: Float32Array;
+  /** The same through the camera recipe (light counted by its energy, 400 to 700 nm): what a long exposure shows. */
+  glow_camera_mag: Float32Array;
+  glow_camera_rgb: Float32Array;
+  haze_camera_mag: Float32Array;
+  haze_camera_rgb: Float32Array;
+  /** The decoration seed (the kernel's 16 hex digits, low 32 bits): wisps only, never facts. */
+  seed: Uint32Array;
+  why: string[][];
+  at_ms: number;
+}
+
 type M3 = [[number, number, number], [number, number, number], [number, number, number]];
 
 /** The kept stars as columns, brightest first in V: one entry a star in each. */
@@ -102,6 +133,8 @@ export interface KeptSky {
   /** Y5d: the dome's two facts, once a view that draws the dome has asked (the band comes last). */
   glow?: KeptGlow;
   galaxies?: KeptGalaxies;
+  /** Y5n2: the glowing regions, read with the galaxies. */
+  nebulae?: KeptNebulae;
 }
 
 /** What the store needs of a session: its universe, to key by, and the kernel's sky read. */
@@ -159,6 +192,36 @@ export function readGalaxies(list: RawGalaxy[], bands: readonly string[], at_ms:
   };
 }
 
+type Seen = { mag: number; rgb: number[] } | null | undefined;
+type RawNebula = { address: string; dir: number[]; distance_pc?: number; phase?: string; age_myr?: number; glow_radius_deg?: number; glow?: Seen; shell_radius_deg?: number; shell_a_v?: number; haze?: Seen; glow_camera?: Seen; haze_camera?: Seen; seed?: string; why?: string[] };
+
+/** The kernel's nebula list as columns. */
+export function readNebulae(list: RawNebula[], at_ms: number): KeptNebulae {
+  const rgb = (s: Seen) => (s && Array.isArray(s.rgb) ? [s.rgb[0] ?? 0, s.rgb[1] ?? 0, s.rgb[2] ?? 0] : [0, 0, 0]);
+  return {
+    n: list.length,
+    address: list.map((x) => x.address),
+    dir: Float32Array.from(list.flatMap((x) => [x.dir[0] ?? 0, x.dir[1] ?? 0, x.dir[2] ?? 0])),
+    distance_pc: Float32Array.from(list, (x) => x.distance_pc ?? 0),
+    phase: list.map((x) => x.phase ?? ""),
+    age_myr: Float32Array.from(list, (x) => x.age_myr ?? 0),
+    glow_radius_deg: Float32Array.from(list, (x) => x.glow_radius_deg ?? 0),
+    glow_mag: Float32Array.from(list, (x) => x.glow?.mag ?? 99),
+    glow_rgb: Float32Array.from(list.flatMap((x) => rgb(x.glow))),
+    shell_radius_deg: Float32Array.from(list, (x) => x.shell_radius_deg ?? 0),
+    shell_a_v: Float32Array.from(list, (x) => x.shell_a_v ?? 0),
+    haze_mag: Float32Array.from(list, (x) => x.haze?.mag ?? 99),
+    haze_rgb: Float32Array.from(list.flatMap((x) => rgb(x.haze))),
+    glow_camera_mag: Float32Array.from(list, (x) => x.glow_camera?.mag ?? 99),
+    glow_camera_rgb: Float32Array.from(list.flatMap((x) => rgb(x.glow_camera))),
+    haze_camera_mag: Float32Array.from(list, (x) => x.haze_camera?.mag ?? 99),
+    haze_camera_rgb: Float32Array.from(list.flatMap((x) => rgb(x.haze_camera))),
+    seed: Uint32Array.from(list, (x) => parseInt((x.seed ?? "0").slice(-8), 16) >>> 0),
+    why: list.map((x) => (Array.isArray(x.why) ? x.why.filter((w) => typeof w === "string") : [])),
+    at_ms,
+  };
+}
+
 function bytesOf(p: SkyPoints): number {
   let b = p.dir.byteLength + p.distance_pc.byteLength + p.light_time_yr.byteLength + p.teff_k.byteLength + p.luminosity_lsun.byteLength + p.double.byteLength + p.pinned.byteLength;
   for (const v of Object.values(p.mag)) b += v.byteLength;
@@ -175,6 +238,12 @@ function domeBytes(k: KeptSky): number {
     for (const m of g.morphology) b += m.length * 2 + 16;
     for (const v of Object.values(g.mag)) b += v.byteLength;
     for (const a of g.address) b += a.length * 2 + 16;
+  }
+  const n = k.nebulae;
+  if (n) {
+    b += n.dir.byteLength * 5 + n.distance_pc.byteLength * 11;
+    for (const a of n.address) b += a.length * 2 + 16;
+    for (const w of n.why) for (const x of w) b += x.length * 2 + 16;
   }
   return b;
 }
@@ -234,7 +303,7 @@ export class SkyStore {
   /** Read what is missing up to `upTo` (and the dome, once the stars are whole), once: a read already going is waited for, then asked again. */
   #want(r: SkyReader, observer: string | null, key: string, upTo: number, dome: boolean, onError?: (message: string) => void): void {
     const hit = this.#kept.get(key);
-    const domeDue = dome && upTo >= SKY_LIMIT && !!r.skyGlow && !hit?.galaxies;
+    const domeDue = dome && upTo >= SKY_LIMIT && !!r.skyGlow && !(hit?.galaxies && hit.nebulae);
     if (hit && hit.limit_mag >= upTo && !domeDue) return;
     const busy = this.#reading.get(key);
     if (busy) return void busy.then(() => this.#want(r, observer, key, upTo, dome, onError));
@@ -248,12 +317,12 @@ export class SkyStore {
   }
 
   /** The sky from a place with its dome (glow, then galaxies). */
-  untilDome(r: SkyReader, observer: string | null): Promise<KeptSky> {
+  untilDome(r: SkyReader, observer: string | null, has: (k: KeptSky) => boolean = (k) => !!k.galaxies): Promise<KeptSky> {
     return new Promise((ok, no) => {
       let done = false;
       let stop: (() => void) | undefined;
       const end = () => void ((done = true), stop?.());
-      stop = this.read(r, observer, (k) => void (!done && k.galaxies && (end(), ok(k))), { dome: true, onError: (m) => void (end(), no(new Error(m))) });
+      stop = this.read(r, observer, (k) => void (!done && has(k) && (end(), ok(k))), { dome: true, onError: (m) => void (end(), no(new Error(m))) });
       if (done) stop();
     });
   }
@@ -296,11 +365,13 @@ export class SkyStore {
    */
   async #fillDome(r: SkyReader, observer: string | null, key: string): Promise<void> {
     const have = this.#kept.get(key);
-    if (!have || have.galaxies || !r.skyGlow) return;
+    if (!have || (have.galaxies && have.nebulae) || !r.skyGlow) return;
     if (have.from === "sun" && observer !== null) {
       const sun = await this.untilDome(r, null);
-      const now_ = this.#kept.get(key) ?? have;
-      return this.#keep(key, { ...now_, glow: sun.glow!, galaxies: sun.galaxies! });
+      this.#keep(key, { ...(this.#kept.get(key) ?? have), glow: sun.glow!, galaxies: sun.galaxies!, ...(sun.nebulae ? { nebulae: sun.nebulae } : {}) });
+      if (sun.nebulae || !this.#heard(key)) return;
+      const withNebulae = await this.untilDome(r, null, (k) => !!k.nebulae);
+      return this.#keep(key, { ...(this.#kept.get(key) ?? have), nebulae: withNebulae.nebulae! });
     }
     const bands = [SKY_BLUE, SKY_EYE];
     let kept = have;
@@ -314,10 +385,21 @@ export class SkyStore {
       this.#keep(key, kept);
     }
     if (!this.#heard(key)) return;
-    const s = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
-    if (!s.ok) throw new Error(s.message);
-    const list = ((s.sky as { galaxies?: RawGalaxy[] }).galaxies ?? []).filter((g) => Array.isArray(g.dir));
-    kept = { ...(this.#kept.get(key) ?? kept), galaxies: readGalaxies(list, bands, now()) };
+    if (!kept.galaxies) {
+      const s = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: true });
+      if (!s.ok) throw new Error(s.message);
+      const list = ((s.sky as { galaxies?: RawGalaxy[] }).galaxies ?? []).filter((g) => Array.isArray(g.dir));
+      kept = { ...(this.#kept.get(key) ?? kept), galaxies: readGalaxies(list, bands, now()) };
+      kept.bytes = bytesOf(kept.points) + domeBytes(kept);
+      this.#keep(key, kept);
+    }
+    // Y5n2: the glowing regions last, on their own read (about as long as the naked-eye stars'), so the band and
+    // galaxies are not held back for them; the dome is baked again when they come.
+    if (!this.#heard(key)) return;
+    const n = await r.skyFromHere({ behind: true, ...(kept.from === "system" && observer ? { observer } : {}), limit_mag: SKY_GALAXY_LIMIT, band: SKY_EYE, bands, stars: false, galaxies: false, nebulae: true });
+    if (!n.ok) throw new Error(n.message);
+    const nebulae = ((n.sky as { nebulae?: RawNebula[] }).nebulae ?? []).filter((x) => Array.isArray(x.dir));
+    kept = { ...(this.#kept.get(key) ?? kept), nebulae: readNebulae(nebulae, now()) };
     kept.bytes = bytesOf(kept.points) + domeBytes(kept);
     this.#keep(key, kept);
   }

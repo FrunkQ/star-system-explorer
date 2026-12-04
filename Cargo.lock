@@ -843,6 +843,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-light",
+ "sse-light-door",
  "sse-physics",
  "sse-reference",
 ]

@@ -3101,6 +3101,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         points: Option<bool>,
+        /// Y5n1: the glowing regions round hot young stars too (default
+        /// false), in `nebulae`, brightest first, with `nebula_walk`. Each is
+        /// made from the stars that light it (sky nebulae design): where it
+        /// is, how far, its glow and its blue haze as an eye magnitude and a
+        /// linear colour, angular radii of the glow and of its dusty shell,
+        /// the shell's V extinction, and why.
+        #[serde(default)]
+        #[ts(optional)]
+        nebulae: Option<bool>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
