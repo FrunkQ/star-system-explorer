@@ -136,6 +136,10 @@ pub struct SurfaceSettings {
     pub caves: caves::CaveSettings,
     #[serde(default)]
     pub core: core::CoreSettings,
+    /// PQ6b: the data sheet rows each bare ground material reads, airless
+    /// and under air (`ice_ground::GroundRows`).
+    #[serde(default)]
+    pub ground: ice_ground::GroundRows,
     /// PQ10a: the top layer of icy ground (empty: PQ12's two-material lag).
     #[serde(default)]
     pub top_layer: top_layer::TopLayerSettings,

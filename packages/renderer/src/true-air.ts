@@ -9,7 +9,7 @@ import CLOUD_ROWS from "./cloud-rows.json" with { type: "json" };
 import { constant, say, sheetUnitFactor, SURFACE_MATERIALS } from "../../ui-contract/src/index.ts";
 import type { Json, SurfaceTile } from "../../ui-contract/src/index.ts";
 import { trueSurface, type TrueTexture } from "./true-look.ts";
-import { readGroundOptics, withGround } from "./ground-optics.ts";
+import { groundRowsOf, readGroundOptics, withGround } from "./ground-optics.ts";
 import { airShapeOf, type AirShape } from "./air-luts.ts";
 import { airFactsOf, airFromOptics, airRequest, KERNEL_GASES } from "./atmosphere.ts";
 import { detailGiant, readGiantDetail } from "./giant-detail.ts";
@@ -971,7 +971,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
   const stains = s.ok && !giantDeck ? await readStains(k, s.record) : [];
   // Bare ground in its measured colour from the data sheet (ground-optics.ts, VP3 part 5), then stained.
   const ground =
-    s.ok && !giantDeck ? trueSurface(withGround(s.tiles, await readGroundOptics(k)), 128, 64, stains) : null;
+    s.ok && !giantDeck ? trueSurface(withGround(s.tiles, await readGroundOptics(k, groundRowsOf(s.record, body))), 128, 64, stains) : null;
   const groundWhy = s.ok ? String((s.refused[0] as { why?: string } | undefined)?.why ?? "no surface tiles") : s.message;
   const now = await k.campaignNow();
   const at_s = now.ok && now.at_s !== undefined ? Number(now.at_s) : undefined;

@@ -25,7 +25,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -99,7 +99,7 @@
       const r = reads as Partial<MatterReader>;
       const record = (t as { record?: unknown }).record;
       if (r.readMatter && record !== undefined) stainsOf.set(key, await readStains(r as MatterReader, record));
-      const laid = r.readMatter ? stainTiles(withGround(t.tiles, await readGroundOptics(r as MatterReader)), stainsOf.get(key) ?? []) : t.tiles.map((x) => softenGround(x));
+      const laid = r.readMatter ? stainTiles(withGround(t.tiles, await readGroundOptics(r as MatterReader, groundRowsOf(record, sub.address))), stainsOf.get(key) ?? []) : t.tiles.map((x) => softenGround(x));
       if (g !== gen) return;
       globes.set(key, laid);
       tiles = laid;

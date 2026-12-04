@@ -2276,6 +2276,21 @@ pub(crate) fn resolved_system(
                 {
                     v["weathering"] = serde_json::to_value(w).expect("plain data");
                 }
+                // PQ6b: the data sheet rows its bare ground reads (soil on an
+                // airless world, rock under air), for the picture's hue. A
+                // world with no ground (a giant) has none.
+                if !b.deep_envelope && e.kind != "cloud-deck" {
+                    let airless = b.pressure_bar < sse_surface::weathering::AIR_STOPS_BAR;
+                    v["ground"] = serde_json::json!({
+                        "airless": airless,
+                        "rows": s.ground.for_world(airless),
+                        "why": if airless {
+                            "with no air to stop micrometeorites, its bare ground is soil they have gardened, matured by space"
+                        } else {
+                            "its air stops micrometeorites and the star's wind, so its bare ground is unweathered rock"
+                        },
+                    });
+                }
                 // PQ12: fresh ice settling on it, and from where.
                 let fresh = fresh_ice_of(&bodies, &envelopes, b, seed);
                 if let Some(fi) = &fresh {
