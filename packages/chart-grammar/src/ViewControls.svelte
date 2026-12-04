@@ -15,7 +15,9 @@
   import { opensFrom } from "./motion.ts";
   import { COMPOSITE, EXPOSURE_WORDS, COMPOSITE_WORD, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, withField, type BandLimits, type BandPick, type ViewExposure, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../../ui-contract/src/index.ts";
 
-  let { spec, choice, onchange, compact = false, limits = {} }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; compact?: boolean; limits?: BandLimits } = $props();
+  // `only: "show"`: just the Show fold's switches, laid out open, for a place that keeps the style, the side it is seen
+  // from and the scale fixed (a postcard, design 8.5: its lens, HUD and sky change, its camera never).
+  let { spec, choice, onchange, compact = false, limits = {}, only }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; compact?: boolean; limits?: BandLimits; only?: "show" } = $props();
   const o = $derived(viewOptions(spec, choice, limits));
   const legend = $derived(o.composite ? compositeLegend({ layers: o.layers }, VIEW_BAND_WORDS) : null);
   // A band names its lens beside it where it has several ("Infrared: Thermal infrared"); Visible's first, the chart's
@@ -57,6 +59,48 @@
   });
 </script>
 
+{#snippet showFields()}
+    <div class="field">
+      <span class="k" aria-hidden="true">HUD</span>
+      <Segmented label="HUD" value={o.shown.hud ? "on" : "off"} options={o.huds} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, hud: v === "on" }))} />
+    </div>
+    {#if skyOffered}
+      <div class="field" title="The background stars and the galaxy's glow behind the picture">
+        <span class="k" aria-hidden="true">Sky</span>
+        <Segmented label="Sky" value={o.shown.sky ? "on" : "off"} options={o.skies} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, sky: v === "on" }))} />
+      </div>
+    {/if}
+    {#if o.fields.some((f) => !f.unavailable && f.value === "on")}
+      <div class="field">
+        <span class="k" aria-hidden="true">Field</span>
+        <Segmented label="Field" value={o.fieldOn ? "on" : "off"} options={o.fields} onchange={(v: "off" | "on") => ((open = false), onchange(withField(choice, v === "on")))} />
+      </div>
+    {/if}
+    {#if o.lensOn}
+      <LensSwitch {spec} {choice} {onchange} {limits} onpicked={picked} />
+      {#if o.line}<p class="hint" data-lens-line data-step={o.step ?? ""}>{o.line}</p>{/if}
+      <div class="field">
+        <span class="k" aria-hidden="true">Exposure</span>
+        <Segmented label="Exposure" value={o.shown.exposure} options={o.exposures} onchange={(e: ViewExposure) => ((open = false), onchange({ ...choice, exposure: e }))} />
+      </div>
+      <div class="field">
+        <span class="k" aria-hidden="true">Stops</span>
+        <Segmented label="Stops" value={String(o.shown.ev)} options={o.evs} onchange={(v: string) => onchange({ ...choice, ev: Number(v) })} />
+      </div>
+      {#if o.reliefOn}
+        <div class="field">
+          <span class="k" aria-hidden="true">Relief</span>
+          <Segmented label="Relief" value={String(o.shown.relief)} options={o.reliefs} onchange={(v: string) => onchange({ ...choice, relief: Number(v) })} />
+        </div>
+      {/if}
+    {/if}
+{/snippet}
+
+{#if only === "show"}
+  <div class="vc show-only" data-view-controls data-show-only data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-view-lens={o.lens.id} role="group" aria-label="Show: overview and light">
+    {@render showFields()}
+  </div>
+{:else}
 <div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-show-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   <div class="field">
     <span class="k" aria-hidden="true">View style</span>
@@ -75,46 +119,14 @@
     <button type="button" class="chip" bind:this={chip} aria-expanded={open} aria-controls="{uid}-more" data-view-more title={o.lensOn ? "HUD and Lens: the overview drawn over the view, and how it is seen" : "HUD: the overview drawn over the view (the Lens is in True)"} onclick={() => (open = !open)}>{summary} <span aria-hidden="true">▾</span></button>
     {#if open}
       <div class="pop" id="{uid}-more" role="group" aria-label="Show: overview and light" use:opensFrom={() => chip}>
-        <div class="field">
-          <span class="k" aria-hidden="true">HUD</span>
-          <Segmented label="HUD" value={o.shown.hud ? "on" : "off"} options={o.huds} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, hud: v === "on" }))} />
-        </div>
-        {#if skyOffered}
-          <div class="field" title="The background stars and the galaxy's glow behind the picture">
-            <span class="k" aria-hidden="true">Sky</span>
-            <Segmented label="Sky" value={o.shown.sky ? "on" : "off"} options={o.skies} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, sky: v === "on" }))} />
-          </div>
-        {/if}
-        {#if o.fields.some((f) => !f.unavailable && f.value === "on")}
-          <div class="field">
-            <span class="k" aria-hidden="true">Field</span>
-            <Segmented label="Field" value={o.fieldOn ? "on" : "off"} options={o.fields} onchange={(v: "off" | "on") => ((open = false), onchange(withField(choice, v === "on")))} />
-          </div>
-        {/if}
-        {#if o.lensOn}
-          <LensSwitch {spec} {choice} {onchange} {limits} onpicked={picked} />
-          {#if o.line}<p class="hint" data-lens-line data-step={o.step ?? ""}>{o.line}</p>{/if}
-          <div class="field">
-            <span class="k" aria-hidden="true">Exposure</span>
-            <Segmented label="Exposure" value={o.shown.exposure} options={o.exposures} onchange={(e: ViewExposure) => ((open = false), onchange({ ...choice, exposure: e }))} />
-          </div>
-          <div class="field">
-            <span class="k" aria-hidden="true">Stops</span>
-            <Segmented label="Stops" value={String(o.shown.ev)} options={o.evs} onchange={(v: string) => onchange({ ...choice, ev: Number(v) })} />
-          </div>
-          {#if o.reliefOn}
-            <div class="field">
-              <span class="k" aria-hidden="true">Relief</span>
-              <Segmented label="Relief" value={String(o.shown.relief)} options={o.reliefs} onchange={(v: string) => onchange({ ...choice, relief: Number(v) })} />
-            </div>
-          {/if}
-        {/if}
+        {@render showFields()}
       </div>
     {/if}
   </div>
   {#if legend}<p class="legend" data-composite-legend data-mapped={legend.mapped ? "yes" : "no"}>{legend.text}</p>{/if}
   {#if o.shown.seen === "free" && o.turnable}<p class="hint" data-free-hint>{FREE_HINT}</p>{/if}
 </div>
+{/if}
 
 <style>
   .vc {

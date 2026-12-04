@@ -5,7 +5,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
+  import { stackProvides, railOf, scalesOf, type RailScale, DEPTHS, isDepth, type Depth, cellHalo, firstView, readViewChoice, type ViewChoice, DEFAULT_VIEW, nextTrail, parsePlaceHash, placeHash, placeRank, placeSteps, isLocalGalaxy, LOCAL_GALAXY_SCREEN, readRecent, rememberPlace, samePlace, PLACE_EVENT, PLACE_SCALES, PLACE_WORDS, type Place, type PlaceNote, type PlaceScale, type Shown, partShows, SHIPPED_DESKS, deskDoc, deskKeeps, isDesk, type Desk, deskLevelOf, recallForDesk, keepForDesk, rulerOpens, keepRulerSpan, deskFor, screenOnDesk, deskMemoryKey, landingLinkSite, landingTitle, orbitTitle, ORBIT_SCREEN } from "../../ui-contract/src/index.ts";
   import { PLACE_SCREENS } from "./documents/scales.ts";
   import FlightFollower from "./run/FlightFollower.svelte";
   import { applyEdits, applySetup, type AtomInfo, type SifterDoc, enterFacts, observeOf, type AuthoredFacts, checkScreen, deriveScene, gmSeat, redoEdit, subjectOf, systemOrder, undoEdit, type CheckedScreen, type DerivationDoc, type ScreenDoc, type SystemScene, type ViewHandle, type ViewModule, type ViewSession } from "../../ui-contract/src/index.ts";
@@ -86,7 +86,7 @@
   import { POSTCARD_SCREENS } from "./postcards/screens.postcards.svelte.ts";
   import { visit, openOwn, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./postcards/visits.svelte.ts";
   import { loadSets, postcardSets } from "./postcards/sets.svelte.ts";
-  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate } from "../../ui-contract/src/index.ts";
+  import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark } from "../../ui-contract/src/index.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
   import routeDoc from "./documents/route.gm.json";
@@ -308,11 +308,21 @@
       if (desk !== "build") chooseDesk("build");
       pasteText(t);
     };
+    // FC4: Take a postcard from the camera's menu: this view, its camera, zoom, lens and date, kept on a card.
+    const take = () => {
+      // makePostcard fixes the new bookmark's date to now, as for any bookmark made a postcard.
+      const b = markHere();
+      ws.bookmarks = addBookmark(ws.bookmarks ?? [], b);
+      const why = makePostcard(b);
+      if (why) clipNote = why;
+    };
     window.addEventListener(GO_BOOKMARK_EVENT, go);
     window.addEventListener(PASTE_CLIP_EVENT, paste);
+    window.addEventListener("sse:take-postcard", take);
     return () => {
       window.removeEventListener(GO_BOOKMARK_EVENT, go);
       window.removeEventListener(PASTE_CLIP_EVENT, paste);
+      window.removeEventListener("sse:take-postcard", take);
     };
   });
   // "Make a postcard" on a Bookmarks row (PC5): the bookmark's date is fixed and the wall opens on it.
@@ -2121,8 +2131,21 @@
   // More's edit group says what the object menu says: the same words and keys, from the one list.
   const moreWords = (id: string) => actionById(id)!.label({ address: ws.selection ?? "", kind: "", label: selName ?? "" });
   const moreKey = (id: string) => keyWords(actionById(id)!.key!);
+  /** FC4: a camera action from the object menu, in the system's 3D view: a flat chart turns to 3D first (suggest, never
+   * refuse), and the ask waits for the view to be there to take it. */
+  async function cameraAction(address: string, move: "frame" | "orbit" | "look-at" | "look-from") {
+    let opened = false;
+    if (railScale !== "system" || ws.screen !== "system") ((railScale = "system"), (ws.screen = "system"), (opened = true));
+    const v = ws.view ?? DEFAULT_VIEW;
+    if (v.style !== "3d" && v.style !== "true") (setView({ ...v, style: "3d", seen: v.seen === "above" ? "tilted" : v.seen }), (opened = true));
+    if (opened) for (let i = 0; i < 4; i++) await tick();
+    ws.select(address);
+    ws.frameAsk = { id: address, ...(move === "frame" ? {} : { move }), n: ++frameAsks };
+  }
   async function runAction(id: string, address: string) {
     ws.select(address);
+    if (id === "frame" || id === "orbit" || id === "look_at" || id === "look_from") return cameraAction(address, id === "look_at" ? "look-at" : id === "look_from" ? "look-from" : id);
+    if (id === "enter") return (toWorld(address), go("cutaway"));
     if (id === "open") return toWorld(address);
     if (id === "describe") return describe(address);
     if (id === "copy") return copyBody();

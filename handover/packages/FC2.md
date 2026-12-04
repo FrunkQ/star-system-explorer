@@ -31,3 +31,12 @@ and 8 (Alex's mock-up approval of 4 Dec 2026). Builder thread "Build the free ca
 - Lens thread (LN4): its row asks the camera record for the frame's shape and an aim offset; `keep` and `look` carry
   them. The camera's Lens is the shared `LensSwitch`, untouched.
 - Postcards: a card front draws with the card's Sky; it still draws with the HUD off whatever the card says (FC3b).
+
+## Part two (FC3b, FC4, FC5 part 1), 4 Dec 2026
+- A card's Lens, HUD and Sky changed on the card with "Keep as a new postcard"; card fronts honour their HUD.
+- Camera group first on the object menu (Frame, Orbit, Look at from here, Look from, Enter) and the empty-space camera
+  menu (Look here, Take a postcard, Hold its size, Reset).
+- Camera numbers with the distance typed in, and guides over the picture.
+- Evidence: `free-camera.e2e.mjs` (all of the above, Chromium), `free-camera.test.ts` (10, with an absolute check of
+  the numbers: a 6,371 km world from ten radii at 50 mm fills 0.4188 of the height over a 30,580.8 km field),
+  `actions.test.ts`, `object-menu.e2e.mjs`. Screenshots in `sse4/handover-screens/FC2-screens/` (fc3b, fc4, fc5).

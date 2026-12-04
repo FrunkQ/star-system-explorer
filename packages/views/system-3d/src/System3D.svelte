@@ -22,7 +22,7 @@
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
-  import { HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, sameDirection, zoomSlider, zoomWords, drawn, type PoseLook } from "../../../ui-contract/src/index.ts";
+  import { HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, sameDirection, zoomSlider, zoomWords, drawn, cameraNumbers, readFigure, sayNumber, sayText, type PoseLook } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
@@ -513,7 +513,8 @@
     askSeen = a.n;
     untrack(() => {
       const id = a.id === "@system" ? root : a.id;
-      if (byId(id)) {
+      if (byId(id) && a.move) cameraMove(id, a.move);
+      else if (byId(id)) {
         if (a.step) (a.id !== "@system" && onselect(id), void frameAt(id, a.step));
         else press(id, true);
       }
@@ -614,6 +615,160 @@
     dist = Math.min(MAX, Math.max(MIN, r));
     pan = [0, 0];
   }
+  /** Where a body is drawn in the frame in view (the centre at the origin); null when it is drawn in another frame. */
+  function drawnAt(id: string): Vec3 | null {
+    if (id === centreId) return [0, 0, 0];
+    const n = lay?.nodes.find((x) => x.id === id);
+    return n ? [n.local[0], n.local[1], n.local[2]] : null;
+  }
+  // FC4 (design 4.5): the object menu's camera moves. Orbit frames it as a press would, so the camera then circles
+  // it. Look at turns the head only (the eye stays). Look from puts the eye just off its near side, looking at what
+  // was in view. A body drawn in another frame is first framed with its parent, where it is drawn.
+  function cameraMove(id: string, m: "orbit" | "look-at" | "look-from") {
+    if (m === "orbit") return press(id, true);
+    onselect(id);
+    const at = drawnAt(id);
+    if (!at) {
+      const b = byId(id);
+      if (b?.parent) void frameAt(id, "parent").then(() => cameraMove(id, m));
+      return;
+    }
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    ladder = null;
+    handMoved = true;
+    if (seen !== "free") onturned?.();
+    const eye = eyeAt;
+    if (m === "look-at") {
+      heldEye = [...eye];
+      head = headOf([at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]]);
+      return;
+    }
+    // Look from: the eye stands four of its drawn radii off it, toward where the camera was, looking where it looked.
+    const b = byId(id)!;
+    const off = unitOf([eye[0] - at[0], eye[1] - at[1], eye[2] - at[2]]);
+    const r = Math.max(1e-6, sizeOf(b, id === centreId)) * 4;
+    const from: Vec3 = [at[0] + off[0] * r, at[1] + off[1] * r, at[2] + off[2] * r];
+    const lookAt = cam.look;
+    heldEye = from;
+    head = headOf([lookAt[0] - from[0], lookAt[1] - from[1], lookAt[2] - from[2]]);
+  }
+  // FC5 (design 4.4): the camera numbers, said through the units engine, and the distance typed straight in (a real
+  // photograph's stated distance goes in as written). Guides (picture shape, thirds, centre) are composition aids over
+  // the picture; the shape is not yet kept on the record (with LN4, which owns the card's frame).
+  const subjectNumbers = $derived.by(() => {
+    const b = centreBody;
+    if (!b?.radius_m || !(centreR > 0)) return null;
+    const d_m = (Math.hypot(...eyeAt) / centreR) * b.radius_m;
+    const n = cameraNumbers(d_m, b.radius_m, fovDeg);
+    return { name: b.name, d_m, n };
+  });
+  let distTyped = $state<string | null>(null);
+  let distWhy = $state<string | null>(null);
+  function typeDistance(text: string) {
+    distTyped = null;
+    const b = centreBody;
+    if (!b?.radius_m || !(centreR > 0)) return;
+    const r = readFigure(text, "length", { unit: "km" });
+    if (!r.ok) return void (distWhy = r.why);
+    if (!(r.si > b.radius_m)) return void (distWhy = `That is inside ${b.name}`);
+    distWhy = null;
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    handMoved = true;
+    ladder = null;
+    // From the centre of the subject, along the line the camera is on now.
+    const e = unitOf(eyeAt);
+    const toDist = (r.si / b.radius_m) * centreR;
+    if (lookingAround || pan[0] !== 0 || pan[1] !== 0) {
+      dropHead();
+      pan = [0, 0];
+      yaw = Math.atan2(e[1], e[0]);
+      pitch = Math.max(-ORBIT_PITCH_MAX, Math.min(ORBIT_PITCH_MAX, Math.asin(Math.max(-1, Math.min(1, e[2])))));
+    }
+    dist = Math.max(MIN, toDist);
+    if (toDist < MIN) distWhy = `As near as the camera comes here: ${sayText((MIN / centreR) * b.radius_m, "length")}${realScale ? "" : " (Real scale comes closer)"}`;
+  }
+  const GUIDE_SHAPES: readonly { v: number; name: string }[] = [
+    { v: 0, name: "Screen" },
+    { v: 1, name: "Square" },
+    { v: 1.5, name: "3:2" },
+    { v: 16 / 9, name: "16:9" },
+    { v: 0.8, name: "Upright 4:5" },
+  ];
+  let guideShape = $state(0);
+  let thirds = $state(false);
+  let centreCross = $state(false);
+  /** The picture's frame for a guide shape, in host pixels: centred, as large as fits. */
+  const guideBox = $derived.by(() => {
+    if (!guideShape || !(w > 0) || !(h > 0)) return { x: 0, y: 0, w, h };
+    let bw = w;
+    let bh = w / guideShape;
+    if (bh > h) ((bh = h), (bw = h * guideShape));
+    return { x: (w - bw) / 2, y: (h - bh) / 2, w: bw, h: bh };
+  });
+
+  // FC4: the camera's menu on empty space. Fly here waits for FC6; the guides, typed numbers and Frame these are FC5.
+  let camMenu = $state<{ x: number; y: number } | null>(null);
+  /** The direction from the eye through a point on the picture (host pixels), as the renderer's basis has it. */
+  function rayAt(x: number, y: number): Vec3 {
+    const f = unitOf([cam.look[0] - eyeAt[0], cam.look[1] - eyeAt[1], cam.look[2] - eyeAt[2]]);
+    const up: Vec3 = Math.abs(f[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
+    const r = unitOf([f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]);
+    const u: Vec3 = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    const t = Math.tan(FOV / 2);
+    const sx = ((x - w / 2) / Math.max(1, h / 2)) * t;
+    const sy = (-(y - h / 2) / Math.max(1, h / 2)) * t;
+    return unitOf([f[0] + sx * r[0] + sy * u[0], f[1] + sx * r[1] + sy * u[1], f[2] + sx * r[2] + sy * u[2]]);
+  }
+  function lookHere(x: number, y: number) {
+    const d = rayAt(x, y);
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    ladder = null;
+    handMoved = true;
+    if (seen !== "free") onturned?.();
+    heldEye = [...eyeAt];
+    head = headOf(d);
+  }
+  function resetCamera() {
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    dropHead();
+    ladder = null;
+    pitch = SEEN_ELEVATION.tilted;
+    yaw = -0.6;
+    dist = 26;
+    pan = [0, 0];
+    fovDeg = LENS_DEG;
+  }
+  function camPick(what: string) {
+    const at = camMenu;
+    camMenu = null;
+    if (!at) return;
+    if (what === "look-here") return lookHere(at.x, at.y);
+    if (what === "move") return setMove(lookingAround ? "orbit" : "look");
+    if (what === "hold") return void (holdSize = !holdSize);
+    if (what === "postcard") return void host?.dispatchEvent(new CustomEvent("sse:take-postcard", { bubbles: true }));
+    if (what === "reset") return resetCamera();
+  }
+  $effect(() => {
+    if (!camMenu) return;
+    const away = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".cam-menu")) camMenu = null;
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && ((camMenu = null), e.stopPropagation());
+    document.addEventListener("pointerdown", away, true);
+    document.addEventListener("keydown", esc, true);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      document.removeEventListener("keydown", esc, true);
+    };
+  });
   /** Turn the head by a drag or a key: radians right and up. */
   function turnHead(right: number, upBy: number) {
     if (!head) return;
@@ -1250,7 +1405,7 @@
   const touches = new Map<number, { x: number; y: number }>();
   function down(e: PointerEvent) {
     // A right-click asks for the object menu (below), never turns or picks.
-    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note, .cam")) return;
+    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note, .cam, .cam-menu")) return;
     if (e.pointerType === "touch") {
       if (seen !== "free") return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1368,8 +1523,15 @@
   // The menu on any object (V3 gap 38): a right-click near a body on the canvas asks for that body's menu, as a
   // right-click on its pin does (the pin carries data-address, which the shell watches).
   function context(e: MouseEvent) {
-    if (e.shiftKey || (e.target as HTMLElement).closest("[data-address]")) return;
+    if (e.shiftKey || (e.target as HTMLElement).closest("[data-address], .cam, .cam-menu")) return;
     const id = nearestAt(e.clientX, e.clientY);
+    // Empty space: the camera's own menu (FC4, design 4.5 and question 7), on the GM's seats.
+    if (!id && cameraTools && host) {
+      e.preventDefault();
+      const box = host.getBoundingClientRect();
+      camMenu = { x: e.clientX - box.left, y: e.clientY - box.top };
+      return;
+    }
     if (!id) return;
     e.preventDefault();
     host?.dispatchEvent(new CustomEvent("sse:object-menu", { bubbles: true, detail: { address: id, x: e.clientX, y: e.clientY } }));
@@ -1457,6 +1619,25 @@
 >
   <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true" data-quality={quality || undefined}></canvas>
   <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
+  {#if cameraTools && (guideShape || thirds || centreCross) && w > 0 && h > 0}
+    {@const g = guideBox}
+    <svg class="guides" viewBox="0 0 {w} {h}" width={w} height={h} aria-hidden="true" data-guides={guideShape || "screen"}>
+      {#if guideShape}
+        <path class="mask" fill-rule="evenodd" d="M0 0H{w}V{h}H0Z M{g.x} {g.y}V{g.y + g.h}H{g.x + g.w}V{g.y}Z" />
+        <rect class="edge" x={g.x} y={g.y} width={g.w} height={g.h} />
+      {/if}
+      {#if thirds}
+        {#each [1 / 3, 2 / 3] as t (t)}
+          <line x1={g.x + g.w * t} y1={g.y} x2={g.x + g.w * t} y2={g.y + g.h} />
+          <line x1={g.x} y1={g.y + g.h * t} x2={g.x + g.w} y2={g.y + g.h * t} />
+        {/each}
+      {/if}
+      {#if centreCross}
+        <line x1={w / 2 - 18} y1={h / 2} x2={w / 2 + 18} y2={h / 2} />
+        <line x1={w / 2} y1={h / 2 - 18} x2={w / 2} y2={h / 2 + 18} />
+      {/if}
+    </svg>
+  {/if}
   {#if skyMarkAt}
     <svg class="sky-mark" style="left: {skyMarkAt.x}px; top: {skyMarkAt.y}px" viewBox="-12 -12 24 24" aria-hidden="true" data-sky-mark={skyMark?.kind}>
       <circle r="6" />
@@ -1513,9 +1694,42 @@
           </div>
           <input type="range" min="0" max="1000" value={zoomSlider(zoomMm)} aria-label="Zoom" oninput={(e) => setZoomMm(mmOfSlider(Number((e.currentTarget as HTMLInputElement).value)))} data-zoom-slider />
           <output data-zoom-words>{zoomWords(fovDeg)}</output>
+          {#if subjectNumbers}
+            <span class="k">Camera numbers</span>
+            <dl class="nums" data-camera-numbers>
+              <dt><label for="s3d-dist">From the centre of {subjectNumbers.name}</label></dt>
+              <dd><input id="s3d-dist" type="text" inputmode="decimal" value={distTyped ?? sayText(subjectNumbers.d_m, "length")} oninput={(e) => (distTyped = (e.currentTarget as HTMLInputElement).value)} onkeydown={(e) => e.key === "Enter" && typeDistance((e.currentTarget as HTMLInputElement).value)} onchange={(e) => typeDistance((e.currentTarget as HTMLInputElement).value)} data-camera-distance /></dd>
+              {#if subjectNumbers.n}
+                <dt>Field at {subjectNumbers.name}</dt><dd data-camera-field>{sayText(subjectNumbers.n.field_m, "length")}</dd>
+                <dt>{subjectNumbers.name} fills</dt><dd data-camera-fills>{sayNumber(subjectNumbers.n.fills * 100, 2)}% of the height</dd>
+              {/if}
+            </dl>
+            {#if distWhy}<p class="zwhy" role="status">{distWhy}</p>{/if}
+            {#if !realScale}<p class="zwhy">Readable scale: the distance is to {subjectNumbers.name} itself; other worlds are not drawn to scale.</p>{/if}
+          {/if}
+          <span class="k">Guides</span>
+          <div class="stops">
+            <select aria-label="Picture shape" value={String(guideShape)} onchange={(e) => (guideShape = Number((e.currentTarget as HTMLSelectElement).value))} data-guide-shape>
+              {#each GUIDE_SHAPES as g (g.v)}<option value={String(g.v)}>{g.name}</option>{/each}
+            </select>
+            <button type="button" aria-pressed={thirds} onclick={() => (thirds = !thirds)} data-guide-thirds>Thirds</button>
+            <button type="button" aria-pressed={centreCross} onclick={() => (centreCross = !centreCross)} data-guide-centre>Centre</button>
+          </div>
           <button type="button" aria-pressed={holdSize} disabled={lookingAround} title={lookingAround ? "Hold its size moves the camera, which stays put while looking around" : "Moves the camera as the zoom changes so the subject stays the same size"} onclick={() => (holdSize = !holdSize)} data-zoom-hold>Hold its size</button>
         </div>
       {/if}
+    </div>
+  {/if}
+  {#if camMenu}
+    <div class="cam-menu" role="menu" aria-label="Camera" style="left: {Math.max(4, Math.min(camMenu.x, w - 230))}px; top: {Math.max(4, Math.min(camMenu.y, h - 230))}px" data-camera-menu>
+      <p class="cm-head">Camera</p>
+      <button type="button" role="menuitem" onclick={() => camPick("look-here")} data-camera-action="look-here">Look here</button>
+      <button type="button" role="menuitem" onclick={() => camPick("move")} data-camera-action="move">{lookingAround ? "Orbit again" : "Look around from here"}</button>
+      <hr />
+      <button type="button" role="menuitem" onclick={() => camPick("postcard")} data-camera-action="postcard">Take a postcard</button>
+      <button type="button" role="menuitem" disabled={lookingAround} onclick={() => camPick("hold")} data-camera-action="hold">{holdSize ? "Stop holding its size" : "Hold its size, change the zoom"}</button>
+      <hr />
+      <button type="button" role="menuitem" onclick={() => camPick("reset")} data-camera-action="reset">Reset the camera</button>
     </div>
   {/if}
   <div class="zoom" role="group" aria-label="Zoom">
@@ -1720,6 +1934,90 @@
   .cam > button + button {
     border-left: 0;
   }
+  .guides {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .guides .mask {
+    fill: var(--sse-ground);
+    fill-opacity: 0.6;
+  }
+  .guides .edge {
+    fill: none;
+    stroke: var(--sse-accent, var(--sse-ink));
+    stroke-width: 1.5;
+  }
+  .guides line {
+    stroke: var(--sse-accent, var(--sse-ink));
+    stroke-opacity: 0.6;
+    stroke-width: 1;
+  }
+  .zpop .nums {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    margin: 0;
+  }
+  .zpop .nums dt {
+    color: var(--sse-ink-muted);
+  }
+  .zpop .nums dd {
+    margin: 0;
+  }
+  .zpop .nums input {
+    width: 100%;
+    font: inherit;
+  }
+  .zpop .zwhy {
+    margin: 0;
+    font-size: 11.5px;
+    color: var(--sse-ink-muted);
+  }
+  .cam-menu {
+    position: absolute;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    min-width: 220px;
+    padding: 4px 0;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    font-family: var(--sse-font-body);
+    font-size: 13px;
+  }
+  .cam-menu .cm-head {
+    margin: 2px 12px 4px;
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sse-ink-muted);
+  }
+  .cam-menu button {
+    text-align: left;
+    padding: 7px 12px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+  .cam-menu button:hover,
+  .cam-menu button:focus-visible {
+    background: var(--sse-ground);
+  }
+  .cam-menu button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .cam-menu hr {
+    width: 100%;
+    margin: 4px 0;
+    border: 0;
+    border-top: var(--sse-line) solid var(--sse-rule, var(--sse-ink-muted));
+  }
   .cam.narrow {
     right: 104px;
     bottom: 12px;
@@ -1743,6 +2041,8 @@
     gap: 6px;
     padding: 10px;
     min-width: 260px;
+    max-height: min(70vh, 560px);
+    overflow: auto;
     border: var(--sse-line) solid var(--sse-ink);
     background: var(--sse-ground-raised);
     color: var(--sse-ink);

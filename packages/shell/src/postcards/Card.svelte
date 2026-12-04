@@ -3,6 +3,10 @@
   // of a postcard (left the caption and why it looks like this; right where, when, how, who, the message and what it
   // travels with; foot Go there, Send, Save picture). Presentation only.
   import { untrack } from "svelte";
+  import ViewControls from "../../../chart-grammar/src/ViewControls.svelte";
+  import { SYSTEM_CHART_CONTROLS } from "../../../views/system-chart/src/controls.ts";
+  import { BODY_CONTROLS } from "../../../views/body/src/controls.ts";
+  import { DEFAULT_VIEW, frontView, type PostcardView } from "../../../ui-contract/src/index.ts";
   import { COMPOSITE, COMPOSITE_WORD, choiceBand, chosenLens, creditWords, goesWith, packsNeeded, sayNumber, SCALE_WORDS, VIEW_BAND_WORDS, VIEW_STYLE_WORDS, STAMP_SIDE, stampOf, type Postcard, type SystemScene, type ViewBand, type ViewChoice, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { dateWords, defaultCalendar, formatYears, fromPackCalendar } from "../../../chart-grammar/src/index.ts";
   import { drawStill, stillBlocker } from "./still.ts";
@@ -22,6 +26,7 @@
     onkeep,
     onstamp,
     onpack,
+    onkeepnew,
   }: {
     ctx: ViewContext;
     scene: SystemScene;
@@ -44,7 +49,28 @@
     onstamp?: (uri: string) => void;
     /** The envelope to send: a campaign postcard is packed for sending first. */
     onpack?: () => Promise<Postcard | string>;
+    /** Keep the card as seen now (another lens, HUD or sky) as a new postcard; the card itself never changes. */
+    onkeepnew?: (view: PostcardView) => void;
   } = $props();
+
+  // FC3b (free camera design 8.5; Alex 4 Dec 2026, "it is all post production"): a card is a record drawn again, so its
+  // Lens, HUD and Sky (and exposure) can be changed here while its camera, zoom and date stay fixed. That changes the
+  // view only; "Keep as a new postcard" makes a new card with the new choices. The controls are the shared view
+  // controls' Show switches (the one Lens control, Composite's picker included), never a copy.
+  let look = $state<PostcardView | null>(null);
+  let restyling = $state(false);
+  const baseView = $derived<PostcardView>(frontView(card.bookmark.view ?? DEFAULT_VIEW));
+  const lookSpec = $derived(card.bookmark.instrument === "body" ? BODY_CONTROLS : SYSTEM_CHART_CONTROLS);
+  function relook(c: PostcardView) {
+    const v: PostcardView = { ...c, style: baseView.style, seen: baseView.seen, scale: baseView.scale ?? "readable", ...(baseView.mix ? { mix: baseView.mix } : {}) };
+    look = JSON.stringify(v) === JSON.stringify(baseView) ? null : v;
+  }
+  const shownCard = $derived.by((): Postcard => {
+    if (!look) return card;
+    const p = card.bookmark.pose;
+    const pose = p ? { ...p, exposure: { mode: look.exposure === "eye" ? ("eye" as const) : look.exposure === "long" ? ("long" as const) : p.exposure.mode, ev: typeof look.ev === "number" ? look.ev : p.exposure.ev } } : undefined;
+    return { ...card, bookmark: { ...card.bookmark, view: look, ...(pose ? { pose } : {}) } };
+  });
 
   let side = $state<"front" | "back">("front");
   let canvasHost = $state<HTMLElement | undefined>();
@@ -56,7 +82,7 @@
   const blocker = $derived(stillBlocker(card, scene));
 
   $effect(() => {
-    const c = card;
+    const c = shownCard;
     const host = canvasHost;
     if (!host) return;
     untrack(() => void draw(c, host));
@@ -77,7 +103,8 @@
       host.replaceChildren(r.photo.canvas);
       drawn = r.photo.canvas;
       note = r.photo.note;
-      const s = stampOf(r.photo.canvas, STAMP_SIDE);
+      // The stamp is the card's own picture: a look under another lens is not kept as it.
+      const s = c === card ? stampOf(r.photo.canvas, STAMP_SIDE) : null;
       if (s) onstamp?.(s);
     } catch (e) {
       if (g === gen) why = `No picture: ${e instanceof Error ? e.message : String(e)}`;
@@ -136,7 +163,18 @@
       <button type="button" class="ctl" data-postcard-turn onclick={() => (side = "back")}>Turn over</button>
       {#if reachable && ongo}<button type="button" class="ctl" data-postcard-go onclick={ongo}>Go there</button>{/if}
       <button type="button" class="ctl" data-postcard-send onclick={() => (sending = true)}>Send</button>
+      <button type="button" class="ctl" aria-expanded={restyling} data-postcard-relook title="See this card under another lens, with or without the HUD and sky: the camera, zoom and date stay as taken" onclick={() => (restyling = !restyling)}>Lens, HUD, Sky</button>
     </div>
+    {#if restyling}
+      <div class="relook" data-postcard-relook-panel>
+        <ViewControls only="show" spec={lookSpec} choice={look ?? baseView} onchange={relook} />
+        <p class="relook-said" data-postcard-relook-said>{look ? "Seen again: the card itself is unchanged." : "As taken. The camera, zoom and date stay as they are."}</p>
+        <div class="relook-acts">
+          {#if look}<button type="button" class="ctl" data-postcard-relook-back onclick={() => (look = null)}>Back to the card</button>{/if}
+          {#if look && onkeepnew}<button type="button" class="ctl" data-postcard-keep-new onclick={() => look && onkeepnew?.(look)}>Keep as a new postcard</button>{/if}
+        </div>
+      </div>
+    {/if}
   </div>
   <div class="face back" hidden={side !== "back"} data-postcard-back>
     <div class="left">
@@ -234,6 +272,32 @@
     position: absolute;
     right: 8px;
     top: 8px;
+    display: flex;
+    gap: 6px;
+  }
+  .relook {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    max-height: 60%;
+    overflow: auto;
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    border: var(--sse-line) solid var(--sse-ink);
+    border-radius: var(--sse-radius);
+  }
+  .relook-said {
+    margin: 0;
+    font-size: 12px;
+    color: var(--sse-ink-muted);
+  }
+  .relook-acts {
     display: flex;
     gap: 6px;
   }
