@@ -12,7 +12,7 @@ struct Fxs {
     worlds: Vec<Fx>,
 }
 
-fn world(label: &str) -> Conditions {
+pub(crate) fn world(label: &str) -> Conditions {
     let f: Fxs =
         serde_json::from_str(include_str!("../../../tests/fixtures/weather/worlds.json")).unwrap();
     f.worlds
@@ -131,7 +131,8 @@ fn the_wind_moves_sand_on_pluto_but_never_on_the_moon() {
     assert!(own.mean_wind_m_s > 0.1 && own.sustained > 0.0, "{own:?}");
     // With Telfer et al.'s 1-10 m/s winds and lofted grains, sand moves
     // and dunes are active on its rainless ice.
-    let s = saltation::saltation(ss, 1.0 / (296.8 * 40.0), 0.62, grain, 6.0, 1.0);
+    let mu = saltation::viscosity(ss, &cp.gases, cp.mean_molar_kg, 40.0);
+    let s = saltation::saltation(ss, 1.0 / (296.8 * 40.0), mu, 0.62, grain, 6.0, 1.0);
     assert!(
         s.fluid_wind_m_s > 100.0,
         "starting needs storms Pluto never has"
@@ -143,7 +144,7 @@ fn the_wind_moves_sand_on_pluto_but_never_on_the_moon() {
     assert!(s.transport_share > 0.05);
     assert!(saltation::dune_activity(ss, s.transport_share, 0.0) > 0.99);
     // Not lofted, the same wind never starts it.
-    let dry = saltation::saltation(ss, 1.0 / (296.8 * 40.0), 0.62, grain, 6.0, 0.0);
+    let dry = saltation::saltation(ss, 1.0 / (296.8 * 40.0), mu, 0.62, grain, 6.0, 0.0);
     assert!(dry.transport_share < 1e-6);
     // The Moon: no air, no saltation, no dunes, at any wind.
     let moon = orbit(&cs, &world("Moon"), 4500.0);

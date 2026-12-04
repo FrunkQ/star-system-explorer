@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
+  import { closeMin, outlineRadius, haloReachDeg, FACE_STEPS, grazeLook, groundUnder, orbitEye, orbitOf, zoomNear, type GroundView, longGain, domeGain, longDome, basis, trueLook as trueFace, shadeFor, umbraKey, BELT_DUST, beltAt, beltParticles, drawStarNow, liveFace, readingStar, poleOf, magShape, placeMag, type FieldReadJson, type MagShape, thermalGrey, THERMAL_DECADES, turnAt, project, startGpu, tree, type Camera, type Gpu, type GpuGlow, type GpuLight, type StarNow, type LiveStar, type TrueTexture, type CloudDecks, type Vec3, type AirShape, type PlumeFacts, plumeNote, LIBRARY, TrueRun, cometNote, cometTails, comaPicture, ionColour, isActive, showing, hexLinear, linearCss, exposeAurora, daylightFlux, type AuroraDraw, type AuroraPlan, type CometActivity } from "../../../renderer/src/index.ts";
   import { SYSTEM_TRUE } from "../../../renderer/src/recipes.ts";
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
@@ -90,7 +90,7 @@
     /** True look: each world's aurora plan by body id (renderer true-aurora.ts), drawn as shells in Visible. */
     aurorae?: ReadonlyMap<string, { plan: AuroraPlan; radius_m: number }>;
     /** True look: each world's air, by body id (renderer true-air.ts `readTrueFace`): its clouds alone, drawn over its ground, and its air's rim (VP-A3, VP-A4). */
-    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: { slope_variance: number; normal_reflectance: number } }>;
+    airs?: ReadonlyMap<string, { ground?: TrueTexture; clouds?: TrueTexture; cloudsNext?: CloudDecks | null; air?: AirShape; flatten?: number; stretch?: [number, number, number]; sea?: { slope_variance: number; normal_reflectance: number } }>;
     /** True look: the light each body's air bends into its shadow on another (renderer eclipse-read.ts `readUmbras`), by `umbraKey(caster, receiver)`; none, a black umbra. */
     umbras?: ReadonlyMap<string, [number, number, number]>;
     /** True look: the star's colour (its surface temperature's, as a CSS colour). */
@@ -266,6 +266,10 @@
   const MAX = 60;
   let w = $state(0);
   let h = $state(0);
+  // On a narrow chart (a phone) the notes fold behind one Notes button: unfolded they ran to most of the chart's height
+  // and covered the worlds under them (3 Dec 2026, a tap meant for Mars on a phone). Wide, they stay a caption.
+  const narrow = $derived(w > 0 && w < 700);
+  let notesOpen = $state(false);
   // The lens (FC1): 45 degrees across the height unless a framing step chose a longer or wider one (shotFor).
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
@@ -759,6 +763,8 @@
   const FACE_DISC = 0.92;
   const XRAY_DISC = 0.6;
   let faceBuf: { width: number; data: Uint8ClampedArray } | null = null;
+  /** The band a star's face is drawn in (the primary's and every companion's alike): X-ray, else visible light. */
+  const faceLight = () => (trueBand === "xray" ? "xray" : "visible");
   let faceVersion = 0;
   function faceFor(b: Body3D, radius: number) {
     const s = star;
@@ -787,7 +793,7 @@
     // frame cost the Sun's system most of its frame rate (GPU check, 28 Nov 2026).
     const drawn = `${b.id}|${starId(s)}|${width}|${haloWidth}|${starT}|${starRate}|${xray ? 1 : 0}|${calm ? 1 : 0}|${Math.round(Math.log(discDeg) * 1000)}`;
     if (drawn !== faceDrawn || faceBuf.width !== width) {
-      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: xray ? "xray" : "visible", disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
+      starNow = drawStarNow(faceBuf, xray ? null : haloBuf, s, { t: starT, clock: starRate, span: starRate / STAR_PICTURES_PER_S, calm, light: faceLight(), disc, lat_deg: 7, disc_deg: discDeg, reach_deg: reachDeg });
       faceDrawn = drawn;
       ++faceVersion;
     }
@@ -811,7 +817,7 @@
     const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
     const px = ((radius / Math.max(1e-6, d)) * (h / 2)) / Math.tan(cam.fovY / 2) * 2 * dpr;
     const xray = trueBand === "xray";
-    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: xray ? "xray" : "visible", disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
+    return liveFace(b.id, s, { px, t: s.age_s, clock: 0, span: 0, calm: true, light: faceLight(), disc: xray ? XRAY_DISC : FACE_DISC, lat_deg: 7 }).face;
   }
   // Each star read gets its own number, so a new read of the same body is drawn afresh.
   const starIds = new WeakMap<object, number>();
@@ -975,8 +981,9 @@
             // Infrared draws every body by its own heat, the star included; X-ray draws the star's corona and leaves
             // the worlds dark (they give off almost none).
             const face = isStar && !mag && trueBand !== "infrared" && trueBand !== "whole" ? (b.parent === null ? faceFor(b, outline) : companionFace(b, outline)) : undefined;
-            // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius.
-            const radius = face ? outline : drawnR;
+            // A face picture stands at the outline; a sphere (Mag, Infrared) at the body's own radius. A pulsating star's
+            // face swells and shrinks with it (XO19, the kernel's radius now over its steady radius).
+            const radius = (face ? outline : drawnR) * (isStar && face ? (starNow?.pulse.radius ?? 1) : 1);
             // Mag: the worlds dark under their fields, the star a dim grey (its own field is not drawn yet).
             const emit = mag ? (isStar ? 0.35 : magShapes.has(b.id) ? 0.18 : 0.08) : trueBand === "infrared" ? thermalGrey(b.t_k ?? 0, starK) : trueBand === "whole" ? (glow?.get(b.id) ?? 0) : trueBand === "xray" && !isStar ? 0 : undefined;
             // The body's face from the one door every True view uses (renderer true-body.ts): surface, rings, and
@@ -986,7 +993,7 @@
             const pf = visible ? plumes.get(b.id) : undefined;
             const toLight = lightOf(b);
             const a = airs.get(b.id);
-            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
+            const look = trueFace({ key: b.id, star: isStar, colour: isStar ? (b.parent === null && starColour) || colour(b) : faint, ...(b.radius_m ? { radius_m: b.radius_m } : {}), ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: pictureT } : t ? { surface: t } : {}), ...(a?.air && emit === undefined ? { air: a.air } : {}), ...(a?.flatten ? { flatten: a.flatten } : {}), ...(a?.stretch && b.parent ? { stretch: a.stretch, toward: towardHost(b.id, b.parent) } : {}), ...(b.rings && emit === undefined ? { rings: b.rings, ...(b.ring_kernel ? { ring_kernel: b.ring_kernel } : {}) } : {}), pole: b.axes ? b.axes[1] : poleOf(b.tilt_rad), ...(face ? { face } : {}), ...(visible && b.t_k ? { heat: { t_k: b.t_k, star: daylightOf(b) } } : {}), ...(pf && b.radius_m ? { plumes: { facts: pf, toLight, toEye: neg(relOf(b.id)) } } : {}), ...(b.small ? { figure: b.small.figure } : b.figure ? { figure: b.figure } : {}), ...(visible && !mag ? { aurora: auroraOf(b) } : {}) });
             const shade = emit === undefined && !isStar ? shadeOf(b) : null;
             return { id: b.id, rel: relOf(b.id), radius, ring: b.mark?.ring ?? false, selected: b.id === selection, ...look, ...(b.axes && !isStar ? { frame: spinFrame(b.axes) } : {}), ...(emit !== undefined ? { emit } : {}), ...(shade ? { shade } : {}) };
           });
@@ -1155,7 +1162,7 @@
   const touches = new Map<number, { x: number; y: number }>();
   function down(e: PointerEvent) {
     // A right-click asks for the object menu (below), never turns or picks.
-    if (e.button === 2 || (e.target as HTMLElement).closest("button")) return;
+    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note")) return;
     if (e.pointerType === "touch") {
       if (seen !== "free") return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1185,7 +1192,11 @@
   // A click picks the body nearest the pointer, not whichever pin happens to lie on top (at Real scale the inner worlds'
   // pins overlap) and not only a 26 px pin: anywhere on a body's drawn disc, or a little round a point of light.
   const radiusPx = (b: Body3D, depth: number) => (sizeOf(b, b === lay?.centre) * (b.mark?.ring ? 1.9 : 1) * (h / 2 / Math.tan(cam.fovY / 2))) / depth;
-  function nearestAt(clientX: number, clientY: number): string | null {
+  // A press on a world's name is that world's unless it is right on another's dot (3 Dec 2026, a phone in True: a press
+  // on Venus's name went to Earth). The buttons keep one order: moving them while the camera turns loses a press.
+  /** The world whose centre is nearest a press, within reach of it. On a name (`onName`) only a press on a world's own
+   * dot is taken from the name's world: a name is generous to press, and a neighbour's reach must not steal it. */
+  function nearestAt(clientX: number, clientY: number, onName = false): string | null {
     if (!host) return null;
     const r = host.getBoundingClientRect();
     const x = clientX - r.left;
@@ -1194,7 +1205,7 @@
     for (const { b, p } of pins) {
       if (!p) continue;
       const d = Math.hypot(p.x - x, p.y - y);
-      if (d > Math.max(22, radiusPx(b, p.depth) + 6)) continue;
+      if (d > (onName ? Math.max(8, radiusPx(b, p.depth) + 2) : Math.max(22, radiusPx(b, p.depth) + 6))) continue;
       if (!best || d < best.d) best = { id: b.id, d };
     }
     return best?.id ?? null;
@@ -1366,7 +1377,7 @@
         data-address={b.id}
         data-x={p.x.toFixed(2)}
         data-y={p.y.toFixed(2)}
-        onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY) ?? b.id) : b.id)}
+        onclick={(e) => press(e.detail ? (nearestAt(e.clientX, e.clientY, !!(e.target as Element).closest(".name")) ?? b.id) : b.id)}
         ondblclick={(e) => (e.stopPropagation(), dbl(e))}
         data-known={pencil ? (pencil(b.id) ? "no" : "yes") : undefined}
       ><span class="dot"></span>{#if labels}<span class="name" class:hover={!hud} class:pencil={pencil?.(b.id)}>{b.name}{#if pencil?.(b.id)}<span class="sr"> (not known to the table)</span>{/if}</span>{/if}</button>
@@ -1385,7 +1396,8 @@
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
   </div>
-  <p class="note">
+  {#if narrow}<button type="button" class="notes-btn" aria-expanded={notesOpen} aria-controls="s3d-notes" onclick={() => (notesOpen = !notesOpen)} data-chart-notes-open>Notes</button>{/if}
+  <p class="note" id="s3d-notes" class:folded={narrow} class:open={narrow && notesOpen}>
     {#if lay?.unplaced.length}<span>Position not known: {lay.unplaced.map((b) => b.name).join(", ")}.</span>{/if}
     <span>{realScale ? "Real scale: distances and sizes in proportion (a world smaller than a pixel shows as a point)" : "Distances on a log scale, sizes not to scale"}{distanceNote}. Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason})` : "…"}.</span>
     {#if isTrue && (using === "canvas" || trueNote)}<span data-true-note>{using === "canvas" ? "True needs a GPU: this device draws the chart's look." : trueNote}</span>{/if}
@@ -1564,6 +1576,7 @@
   .zoom button + button {
     border-left: 0;
   }
+  /* The notes are a caption laid over the chart: their words never take a tap meant for a world. */
   .note {
     position: absolute;
     left: 12px;
@@ -1575,5 +1588,40 @@
     gap: 4px 12px;
     font-size: 11px;
     color: var(--sse-ink-muted);
+    pointer-events: none;
+  }
+  /* Narrow: folded behind the Notes button; opened, a panel above it that scrolls and can be read and closed. */
+  .note.folded {
+    display: none;
+  }
+  .note.folded.open {
+    display: flex;
+    bottom: 56px;
+    right: 12px;
+    max-height: 50%;
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: var(--sse-panel-ground);
+    border: var(--sse-frame-width) solid var(--sse-frame-line);
+    box-shadow: var(--sse-frame-shadow);
+    z-index: 3;
+    pointer-events: auto;
+  }
+  .notes-btn {
+    position: absolute;
+    left: 12px;
+    bottom: 12px;
+    min-height: 36px;
+    padding: 0 10px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    font-family: var(--sse-font-body);
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .notes-btn[aria-expanded="true"] {
+    background: var(--sse-ink);
+    color: var(--sse-on-ink);
   }
 </style>

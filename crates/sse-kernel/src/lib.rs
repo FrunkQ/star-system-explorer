@@ -54,6 +54,9 @@ mod formation_record;
 mod formation_record_tests;
 mod frame;
 mod frames;
+mod from_here;
+#[cfg(test)]
+mod from_here_tests;
 #[cfg(test)]
 mod from_star_tests;
 mod galaxies;
@@ -81,6 +84,8 @@ mod life;
 #[cfg(test)]
 mod life_tests;
 #[cfg(test)]
+mod light_curve_tests;
+#[cfg(test)]
 mod matter_tests;
 pub mod motion;
 #[cfg(test)]
@@ -105,12 +110,17 @@ mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
 pub mod protocol;
+mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
 mod reference;
 mod scenario;
 mod sea;
 mod sky;
+mod sky_deaths;
+mod sky_nebulae;
+#[cfg(test)]
+mod sky_nebulae_tests;
 mod slot;
 #[cfg(test)]
 mod slot_tests;
@@ -1302,6 +1312,55 @@ fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry
 }
 
 impl Kernel {
+    /// Run `f` on the NAV system a request names: a NAV `fixture`, an inline
+    /// `nav` system, or a universe `system` (formed on first use, its air read).
+    fn with_nav_source<T>(
+        &mut self,
+        fixture: Option<String>,
+        nav: Option<serde_json::Value>,
+        system: Option<String>,
+        at_s: Option<i64>,
+        f: impl FnOnce(nav::Source) -> Result<T, Response>,
+    ) -> Result<T, Response> {
+        match (fixture.as_deref(), nav.as_ref(), system) {
+            (Some(x), None, None) => f(nav::Source::Fixture(x)),
+            (None, Some(n), None) => f(nav::Source::Inline(n)),
+            (None, None, Some(system)) => {
+                let a: Address = system
+                    .parse()
+                    .map_err(|e| err("bad_address", format!("{e}")))?;
+                let u = self
+                    .universe
+                    .as_mut()
+                    .ok_or_else(|| err("no_universe", "open a universe first"))?;
+                if !u.root.contains(&a) {
+                    return Err(err(
+                        "bad_address",
+                        format!("{a} is not in universe {}", u.root),
+                    ));
+                }
+                if !u.runs.contains_key(&system) {
+                    if let Some(req) = adopt::formation_request(&u.chronicle, &a) {
+                        let (_, run, _) = systems::form(req.into())?;
+                        u.runs.insert(system.clone(), run);
+                    }
+                }
+                f(nav::Source::System {
+                    ch: &u.chronicle,
+                    system: &a,
+                    at_s,
+                    run: u.runs.get(&system),
+                    ports: &[],
+                    air: true,
+                })
+            }
+            _ => Err(err(
+                "bad_request",
+                "give one of a fixture, a nav system or a universe system",
+            )),
+        }
+    }
+
     pub fn new() -> Self {
         Kernel {
             atoms: kernel_atoms(),
@@ -1376,8 +1435,10 @@ impl Kernel {
         // Its moons, for the tides a landing site reads.
         let (_, moons) = ice_ages::orbit_inputs(&s.climate, &u.seed, &w.bodies, &b);
         let env = sse_surface::envelope(&s, &b);
-        // The epoch the survey reads the body at, so both keep one key.
-        let epoch_gyr = (b.age_gyr + w.shift_gyr).max(0.0);
+        // The epoch the survey reads the body at, so both keep one key:
+        // the Orbit atlas's thousand-year date (KR1), so the land and the
+        // climate below are reused across nearby dates.
+        let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
         // Orbit-level map, kept by body and date so a re-read reuses them.
@@ -4991,6 +5052,21 @@ impl Kernel {
                 window,
                 prominences,
             } => systems::read_activity(stars, seed.as_deref(), at_s, window, prominences)?,
+            Request::ReadLightCurve {
+                stars,
+                seed,
+                at_s,
+                from_s,
+                to_s,
+                samples,
+            } => systems::read_light_curve(
+                stars,
+                seed.as_deref(),
+                at_s.map(|t| t.0),
+                from_s.map(|t| t.0),
+                to_s.map(|t| t.0),
+                samples.unwrap_or(0),
+            )?,
             Request::ReadField {
                 bodies,
                 fixture,
@@ -5354,8 +5430,11 @@ impl Kernel {
                 window_days,
                 prefer,
                 rescue,
+                aim,
+                dials,
             } => {
                 let ports = ports.unwrap_or_default();
+                let computer = aim.is_some() || dials.is_some();
                 let ask = |source| nav::Ask {
                     source,
                     ship: &ship,
@@ -5365,6 +5444,8 @@ impl Kernel {
                     window_days,
                     prefer: prefer.as_deref(),
                     rescue: rescue.as_ref(),
+                    aim: aim.as_deref(),
+                    dials: dials.as_ref(),
                     sheet: &self.observe.reference,
                     engines: &self.observe.engines,
                 };
@@ -5397,7 +5478,7 @@ impl Kernel {
                             at_s,
                             run: u.runs.get(&system),
                             ports: &ports,
-                            air: false,
+                            air: computer,
                         }))?
                     }
                     _ => {
@@ -7705,6 +7786,15 @@ impl Kernel {
                     state_hash: latest_hash(&u.chronicle),
                 }
             }
+            Request::StagingDv {
+                stages,
+                payload,
+                payload_kg,
+                at_s,
+            } => {
+                let u = self.universe()?;
+                budgets::staging_dv(u, &stages, payload.as_deref(), payload_kg, at_s)?
+            }
             Request::TransferPropellant {
                 from,
                 to,
@@ -8113,8 +8203,154 @@ impl Kernel {
             } => {
                 let (s, _) =
                     self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
-                let (pieces, notes) = flights::solve_one(&piece, &s, accel_g)?;
-                Response::FlightSolved { pieces, notes }
+                let (pieces, marks, notes) = flights::solve_one(&piece, &s, accel_g)?;
+                Response::FlightSolved {
+                    pieces,
+                    marks,
+                    notes,
+                }
+            }
+            Request::CanFly {
+                ship,
+                from,
+                stops,
+                cargo_t,
+                depart_s,
+                fixture,
+                nav,
+                system,
+                at_s,
+            } => {
+                let sheet = self.observe.reference.clone();
+                let engines = self.observe.engines.clone();
+                let verdict = self.with_nav_source(fixture, nav, system, at_s, |source| {
+                    nav::can_fly(
+                        source,
+                        nav::FlyAsk {
+                            ship: &ship,
+                            from: &from,
+                            stops: &stops,
+                            cargo_t,
+                            depart_s,
+                            sheet: &sheet,
+                            engines: &engines,
+                        },
+                    )
+                })?;
+                Response::FlyVerdict { verdict }
+            }
+            Request::PlacesFor {
+                ship,
+                from,
+                body,
+                known,
+                cargo_t,
+                depart_s,
+                fixture,
+                nav,
+                system,
+                at_s,
+                dials,
+                window_days,
+            } => {
+                let sheet = self.observe.reference.clone();
+                let engines = self.observe.engines.clone();
+                let known = known.unwrap_or_default();
+                let places = self.with_nav_source(fixture, nav, system, at_s, |source| {
+                    nav::places_for(
+                        source,
+                        nav::FlyAsk {
+                            ship: &ship,
+                            from: &from,
+                            stops: &[],
+                            cargo_t,
+                            depart_s,
+                            sheet: &sheet,
+                            engines: &engines,
+                        },
+                        &body,
+                        &known,
+                        dials.as_ref(),
+                        window_days,
+                    )
+                })?;
+                Response::PlacesFound { places }
+            }
+            Request::CommitFlight {
+                construct,
+                legs,
+                accel_g,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, _) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let flight = flights::commit(
+                    u,
+                    &s,
+                    flights::Commit {
+                        construct: &construct,
+                        legs: &legs,
+                        accel_g,
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightCommitted {
+                    flight,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::ChangeFlight {
+                construct,
+                change,
+                when_s,
+                to,
+                dry_run,
+                writer,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let result = flights::change(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    flights::Change {
+                        construct: &construct,
+                        change: &change,
+                        when_s,
+                        to,
+                        dry_run: dry_run.unwrap_or(false),
+                        writer: writer.unwrap_or_else(|| "gm".into()),
+                        at_s,
+                    },
+                )?;
+                Response::FlightChanged {
+                    result,
+                    record_hash: record_hash(u),
+                }
+            }
+            Request::FlightNow {
+                construct,
+                at_s,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let u = self.universe()?;
+                let now = flights::now(u, &construct, &s, key.as_deref(), at_s)?;
+                Response::FlightNowIs { now }
             }
             Request::FlightTrack {
                 construct,
@@ -8911,6 +9147,7 @@ impl Kernel {
                 min_halo_msun,
                 galaxy_reach_mpc,
                 points,
+                nebulae,
             } => {
                 let u = self.universe()?;
                 // Y5b: the system's frame in the galaxy with the drawing form, the same frame
@@ -8952,6 +9189,7 @@ impl Kernel {
                                 min_halo_msun: min_halo_msun.unwrap_or(0.0),
                                 galaxy_reach_mpc,
                                 points: points.unwrap_or(false),
+                                nebulae: nebulae.unwrap_or(false),
                             },
                         )
                     },

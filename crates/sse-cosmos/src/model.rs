@@ -6,7 +6,9 @@ use sse_pack::PackManifest;
 use sse_resolve::Distribution;
 use std::collections::BTreeMap;
 
-pub const BASE_COSMOS_JSON: &str = include_str!("../../../packs/base-cosmos/pack.json");
+pub fn base_cosmos_json() -> &'static str {
+    sse_builtin::text("packs/base-cosmos/pack.json")
+}
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -197,7 +199,7 @@ impl PatchModel {
 
     /// The shipped Milky-Way-like default.
     pub fn milky_way_like() -> Self {
-        let p = PackManifest::from_json(BASE_COSMOS_JSON).expect("base-cosmos pack parses");
+        let p = PackManifest::from_json(base_cosmos_json()).expect("base-cosmos pack parses");
         Self::from_pack(&p).expect("base-cosmos patch model is valid")
     }
 

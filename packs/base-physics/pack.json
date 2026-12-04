@@ -1818,6 +1818,76 @@
         "range": null
       },
       {
+        "description": "all hydrogen-bearing gases counted as H2, share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.hydrogen_total_mixing",
+        "range": null
+      },
+      {
+        "description": "O2 in the air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount",
+        "range": null
+      },
+      {
+        "description": "O2 in today's air, moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "air.o2_amount_at_pal",
+        "range": null
+      },
+      {
+        "description": "O2's share of the air by moles",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_mixing_ratio",
+        "range": null
+      },
+      {
+        "description": "O2 in the air against today's (present atmospheric level)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "air.o2_relative_pal",
+        "range": null
+      },
+      {
         "description": "pressure at an air's reference level, where heights are counted from (Pa)",
         "dim": [
           -1,
@@ -1857,6 +1927,20 @@
           0
         ],
         "id": "atmosphere.column_mass",
+        "range": null
+      },
+      {
+        "description": "O2 a year that hydrogen lost to space leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.escape_oxygen_left",
         "range": null
       },
       {
@@ -1913,6 +1997,20 @@
           0
         ],
         "id": "atmosphere.grazing_column",
+        "range": null
+      },
+      {
+        "description": "hydrogen lost to space a year, as H2",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "atmosphere.hydrogen_escape",
         "range": null
       },
       {
@@ -2686,6 +2784,20 @@
         "range": null
       },
       {
+        "description": "whether a body keeps one face to what it orbits: 1 if so, 0 if it turns",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.locked",
+        "range": null
+      },
+      {
         "description": "power a body radiates in total",
         "dim": [
           2,
@@ -3117,6 +3229,300 @@
           0
         ],
         "id": "core.thermal_expansion",
+        "range": null
+      },
+      {
+        "description": "old organic carbon carried into the mantle a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.carbon_subduction",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "CH4/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ch4_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "reductant carried from the upper crust into the lower a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.exchange",
+        "range": null
+      },
+      {
+        "description": "share of the crust's iron that is ferrous",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.ferrous_share",
+        "range": null
+      },
+      {
+        "description": "the crust's oxygen fugacity against the QFM buffer, log units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.fo2_vs_qfm",
+        "range": null
+      },
+      {
+        "description": "gypsum in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.gypsum_rel",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from low-graphite rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_low_graphite",
+        "range": null
+      },
+      {
+        "description": "H2/CO2 in metamorphic fluid from graphite-saturated rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.h2_ratio_saturated",
+        "range": null
+      },
+      {
+        "description": "iron in the lower crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the lower crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.lower_reductant",
+        "range": null
+      },
+      {
+        "description": "a reduced gas against CO2 in metamorphic fluid",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.metamorphic_gas_ratio",
+        "range": null
+      },
+      {
+        "description": "pyrite in the rocks against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.pyrite_rel",
+        "range": null
+      },
+      {
+        "description": "old organic carbon in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon",
+        "range": null
+      },
+      {
+        "description": "today's sedimentary organic carbon",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.sediment_carbon_today",
+        "range": null
+      },
+      {
+        "description": "time today's subduction takes to carry down today's sedimentary carbon",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.subduction_time",
+        "range": null
+      },
+      {
+        "description": "iron in the upper crust",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_iron",
+        "range": null
+      },
+      {
+        "description": "reductant in the upper crust, as moles of ferrous iron",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant",
+        "range": null
+      },
+      {
+        "description": "the upper crust's ferrous iron as fresh rock",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "crust.upper_reductant_start",
+        "range": null
+      },
+      {
+        "description": "time to turn the upper crust over",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.upper_turnover",
+        "range": null
+      },
+      {
+        "description": "old organic carbon to weather, against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "crust.weatherable_carbon_rel",
         "range": null
       },
       {
@@ -5727,6 +6133,20 @@
         "range": null
       },
       {
+        "description": "the interior's heat against today's Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.heat_rel_earth",
+        "range": null
+      },
+      {
         "description": "a giant's share of heavy elements by mass",
         "dim": [
           0,
@@ -5892,6 +6312,20 @@
           0
         ],
         "id": "interior.parcel_temperature",
+        "range": null
+      },
+      {
+        "description": "how much a material thins sideways as it is stretched (Poisson's ratio)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "interior.poisson_ratio",
         "range": null
       },
       {
@@ -6231,6 +6665,20 @@
         "range": null
       },
       {
+        "description": "carbon fixed by oxygen-making life a year",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "life.carbon_production",
+        "range": null
+      },
+      {
         "description": "the imaginary part of the refractive index: how strongly the material soaks up light inside it",
         "dim": [
           0,
@@ -6298,6 +6746,34 @@
           0
         ],
         "id": "light.collision_strength",
+        "range": null
+      },
+      {
+        "description": "cosine of the star's angle from straight up: 1 overhead, 0 on the horizon",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.cosine_zenith",
+        "range": null
+      },
+      {
+        "description": "sum over a mixture's materials of share over density times grain size: their grains' cross-section per kilogram",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.cross_section_weight",
         "range": null
       },
       {
@@ -6438,6 +6914,20 @@
           0
         ],
         "id": "light.halo_radius",
+        "range": null
+      },
+      {
+        "description": "light on a surface as the eye weighs it",
+        "dim": [
+          -2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "id": "light.illuminance",
         "range": null
       },
       {
@@ -6651,6 +7141,20 @@
         "range": null
       },
       {
+        "description": "1 if a dark-adapted eye sees the light, 0 if not",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.seen",
+        "range": null
+      },
+      {
         "description": "temperature of the layer a disc's light comes from at one point",
         "dim": [
           0,
@@ -6693,6 +7197,34 @@
         "range": null
       },
       {
+        "description": "light at one wavelength from each point of a surface into each direction, per unit of solid angle",
+        "dim": [
+          -1,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.spectral_radiance",
+        "range": null
+      },
+      {
+        "description": "light on a surface as a share of full sunlight at Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.sunlight_share",
+        "range": null
+      },
+      {
         "description": "share of excited atoms that give off their light rather than lose it in a collision",
         "dim": [
           0,
@@ -6704,6 +7236,20 @@
           0
         ],
         "id": "light.surviving_share",
+        "range": null
+      },
+      {
+        "description": "share of a beam of light that comes straight through a layer",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.transmittance",
         "range": null
       },
       {
@@ -6746,6 +7292,20 @@
           0
         ],
         "id": "light.wavelength",
+        "range": null
+      },
+      {
+        "description": "sum over a mixture's materials of each one's cross-section weight times its grains' albedo",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.weighted_albedo",
         "range": null
       },
       {
@@ -7715,6 +8275,34 @@
         "range": null
       },
       {
+        "description": "mass per square metre of the top layer light sees and radiation works in",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "model.layer_column",
+        "range": null
+      },
+      {
+        "description": "mass per square metre of ground that what lands is stirred into",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "model.mixed_column",
+        "range": null
+      },
+      {
         "description": "moment of inertia over M R² (0.4 uniform, lower when mass sinks to the centre)",
         "dim": [
           0,
@@ -7824,6 +8412,20 @@
           0
         ],
         "id": "nebula.ionised_radius",
+        "range": null
+      },
+      {
+        "description": "power in one line leaving each square metre of a glowing front",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "nebula.line_surface_flux",
         "range": null
       },
       {
@@ -8160,6 +8762,20 @@
           0
         ],
         "id": "ocean.slope_variance",
+        "range": null
+      },
+      {
+        "description": "the sea's sulfate against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ocean.sulfate_rel",
         "range": null
       },
       {
@@ -9085,6 +9701,20 @@
         "range": null
       },
       {
+        "description": "a world's surface area",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "planet.surface_area",
+        "range": null
+      },
+      {
         "description": "global mean surface temperature",
         "dim": [
           0,
@@ -9309,6 +9939,20 @@
           0
         ],
         "id": "plasma.ion_mass",
+        "range": null
+      },
+      {
+        "description": "mean mass of a plasma's ions in atomic mass units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ion_mass_number",
         "range": null
       },
       {
@@ -9984,6 +10628,286 @@
         "range": null
       },
       {
+        "description": "organic carbon's burial efficiency against today's",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_efficiency_rel",
+        "range": null
+      },
+      {
+        "description": "what the air does to today's organic burial share",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.burial_factor",
+        "range": null
+      },
+      {
+        "description": "land biomass against today's, as fire allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.fire_biomass_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur laid down as gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur dissolved out of gypsum a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.gypsum_weathering",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried in the sea a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.marine_organic_burial",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of the metamorphosed crust a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.metamorphic_reductants",
+        "range": null
+      },
+      {
+        "description": "organic carbon buried a year, and the O2 it leaves behind",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.organic_burial",
+        "range": null
+      },
+      {
+        "description": "O2 taken a year by weathering of old organic carbon",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxidative_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 after a step's other sources and sinks, before weathering",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_before_weathering",
+        "range": null
+      },
+      {
+        "description": "O2 oxidative weathering took over a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.oxygen_weathered",
+        "range": null
+      },
+      {
+        "description": "land production against today's, as photorespiration allows",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.photorespiration_factor",
+        "range": null
+      },
+      {
+        "description": "sulfur buried as pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_burial",
+        "range": null
+      },
+      {
+        "description": "sulfur weathered out of pyrite a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.pyrite_weathering",
+        "range": null
+      },
+      {
+        "description": "a store's size at the start of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount",
+        "range": null
+      },
+      {
+        "description": "a store's size at the end of a step",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_amount_after",
+        "range": null
+      },
+      {
+        "description": "the share of a store lost a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "redox.reservoir_loss_rate",
+        "range": null
+      },
+      {
+        "description": "what flows into a store a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.reservoir_supply",
+        "range": null
+      },
+      {
+        "description": "reducing gases out of volcanoes a year, O2-equivalent",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.volcanic_reductants",
+        "range": null
+      },
+      {
+        "description": "oxidative weathering at today's air, mol O2 a year",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "id": "redox.weathering_rate_at_pal",
+        "range": null
+      },
+      {
         "description": "gas a neutron star has swallowed from a companion",
         "dim": [
           0,
@@ -10219,6 +11143,20 @@
           0
         ],
         "id": "remnant.hydrogen_layer_mass",
+        "range": null
+      },
+      {
+        "description": "mean mass of the ions in a white dwarf's core, atomic mass units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "remnant.ion_mass",
         "range": null
       },
       {
@@ -10712,6 +11650,20 @@
         "range": null
       },
       {
+        "description": "a stack's whole mass when that stage's propellant is spent",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.burnout_mass",
+        "range": null
+      },
+      {
         "description": "people aboard",
         "dim": [
           0,
@@ -10751,6 +11703,20 @@
           0
         ],
         "id": "ship.data_rate",
+        "range": null
+      },
+      {
+        "description": "change of speed a burn gives",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.delta_v",
         "range": null
       },
       {
@@ -10989,6 +11955,20 @@
           0
         ],
         "id": "ship.split_surface",
+        "range": null
+      },
+      {
+        "description": "a stack's whole mass when a stage lights",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.start_mass",
         "range": null
       },
       {
@@ -11418,6 +12398,20 @@
         "range": null
       },
       {
+        "description": "a star's light now over its steady light",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.light_multiplier",
+        "range": null
+      },
+      {
         "description": "bolometric luminosity, typical for the star's mass on the main sequence",
         "dim": [
           2,
@@ -11488,6 +12482,258 @@
         "range": null
       },
       {
+        "description": "a star's own fixed draw between 0 and 1, from its key",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_draw",
+        "range": null
+      },
+      {
+        "description": "a harmonic's phase in a light curve's Fourier shape, radians",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_harmonic_phase",
+        "range": null
+      },
+      {
+        "description": "a harmonic's size over the first in a light curve's Fourier shape",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_harmonic_ratio",
+        "range": null
+      },
+      {
+        "description": "1 where the helium valve (helium's second ionisation) drives a star to pulsate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_helium_valve",
+        "range": null
+      },
+      {
+        "description": "1 where the iron opacity bump drives a hot star's fast pressure ringing",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_iron_valve",
+        "range": null
+      },
+      {
+        "description": "which mode: 0 the basic in-and-out ringing, 1 the first overtone, 2 the second",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_mode",
+        "range": null
+      },
+      {
+        "description": "most modes a pulsating star rings in at once",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_modes",
+        "range": null
+      },
+      {
+        "description": "a light curve shape's peak height",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_norm",
+        "range": null
+      },
+      {
+        "description": "share of full pulsators ringing in the first overtone",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_overtone_share",
+        "range": null
+      },
+      {
+        "description": "period of one of a pulsating star's modes",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_period",
+        "range": null
+      },
+      {
+        "description": "how far through its beat a pulsating star is, in turns",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_phase",
+        "range": null
+      },
+      {
+        "description": "half a pulsating star's radius swing over its mean radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_radius_swing",
+        "range": null
+      },
+      {
+        "description": "share of stars in an instability domain seen to pulsate",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_share",
+        "range": null
+      },
+      {
+        "description": "turns that put a light curve's peak at phase 0",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_shift",
+        "range": null
+      },
+      {
+        "description": "1 where the iron opacity bump drives a B star's slow sloshing",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_slow_iron_valve",
+        "range": null
+      },
+      {
+        "description": "place across the helium instability strip, 0 at its cool edge, 1 at its hot edge",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_strip_place",
+        "range": null
+      },
+      {
+        "description": "speed of a pulsating star's surface, outward positive",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_surface_speed",
+        "range": null
+      },
+      {
+        "description": "half a pulsating star's surface temperature swing over its mean",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.pulse_temperature_swing",
+        "range": null
+      },
+      {
         "description": "photospheric radius of a star",
         "dim": [
           1,
@@ -11499,6 +12745,20 @@
           0
         ],
         "id": "star.radius",
+        "range": null
+      },
+      {
+        "description": "a star's radius now over its steady radius",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.radius_multiplier",
         "range": null
       },
       {
@@ -11600,6 +12860,20 @@
         "range": null
       },
       {
+        "description": "a star's surface temperature now over its steady value",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "star.temperature_multiplier",
+        "range": null
+      },
+      {
         "description": "time a star's light takes to carry off its envelope's binding energy",
         "dim": [
           0,
@@ -11656,6 +12930,34 @@
         "range": null
       },
       {
+        "description": "cosine of the angle from the middle of the face a locked moon turns away from its orbit's motion",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.apex_cosine",
+        "range": null
+      },
+      {
+        "description": "mass of slow plasma ions landing on a moon's ground per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.cold_ion_flux",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -11667,6 +12969,20 @@
           0
         ],
         "id": "surface.creep_diffusivity",
+        "range": null
+      },
+      {
+        "description": "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.darkened_share",
         "range": null
       },
       {
@@ -11754,6 +13070,20 @@
         "range": null
       },
       {
+        "description": "diameter of one grain of ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.grain_diameter",
+        "range": null
+      },
+      {
         "description": "share of light the ground sends back",
         "dim": [
           0,
@@ -11765,6 +13095,20 @@
           0
         ],
         "id": "surface.ground_reflectance",
+        "range": null
+      },
+      {
+        "description": "one material's share by mass of the ground beneath the top layer",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ground_share",
         "range": null
       },
       {
@@ -11796,6 +13140,48 @@
         "range": null
       },
       {
+        "description": "one material's share by mass of the top layer of a world's ground, the part light sees",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.layer_share",
+        "range": null
+      },
+      {
+        "description": "mass of one material landing on a world's top layer per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.layer_supply",
+        "range": null
+      },
+      {
+        "description": "mass of everything landing on a world's top layer per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.layer_supply_total",
+        "range": null
+      },
+      {
         "description": "depth of snow or of an air's frost lying on the ground (m)",
         "dim": [
           1,
@@ -11821,6 +13207,34 @@
           0
         ],
         "id": "surface.maturity",
+        "range": null
+      },
+      {
+        "description": "power that charged particles put into the top layer of a world's ground",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.radiation_power",
+        "range": null
+      },
+      {
+        "description": "share of the top layer's carbon-bearing ice turned to red residue by radiation",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.reddened_share",
         "range": null
       },
       {
@@ -12297,6 +13711,20 @@
           0
         ],
         "id": "time.step",
+        "range": null
+      },
+      {
+        "description": "length of one step of a run",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "time.step_length",
         "range": null
       },
       {

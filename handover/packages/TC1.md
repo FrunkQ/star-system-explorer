@@ -46,3 +46,9 @@ A colourant that cannot form says why in plain words (`GiantLayout.colour_why_no
 - Catalogued Jupiter carries no PH3 yet (a value read from Fletcher et al. 2009 would add Jupiter's own thin upper haze; PR 895's Jupiter fit would then need a check).
 - Measured k for P2H4 and Fuller et al. 1998's S8 table.
 - Hot giants' colourants (silicate and metal clouds) wait on sheet rows.
+
+## Follow-up, 3 Dec 2026
+
+- The hydrocarbon haze's Jupiter reference is now read, not estimated: 0.03 at 550 nm, Zhang et al. 2013's low-latitude stratospheric haze (it was 0.1, which PR 895's Jupiter fit never saw). Jupiter's mean blue/green, Sol from above: 0.805 to 0.840 (observed 0.85, B−V 0.83).
+- Saturn's colour (3 Dec, later): at low and middle latitudes Saturn's stratospheric haze is thin, 0.01 to 0.05 at 0.9 µm (Muñoz et al. 2004, Temma et al. 2005, Sanz-Requena et al. 2019), close to what the hydrocarbon row gives; the 0.2 of Sromovsky et al. 2021 is the summer pole. Saturn's tan comes from the blue-absorbing upper tropospheric haze (Pérez-Hoyos et al. 2005), the phosphorus haze row. Its estimated k, 1 µm radius and reference 10 at 814 nm are replaced by one retrieval, Sanz-Requena et al. 2019 table 3 (k from 225 to 937 nm, radius 0.15 µm, τ 28 at 900 nm); the real index stays Wohlfarth's 1.74, as theirs was held at 1.43. Saturn's mean blue/green goes from 0.55 to 0.60 (observed about 0.69), red/green from 0.97 to 1.10.
+- Goldens `weather-giants.json`, `weather.json`, `areas/giants.jsonl`, `areas/climate.jsonl` re-blessed for the new amount.

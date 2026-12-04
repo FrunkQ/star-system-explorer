@@ -1387,6 +1387,95 @@ fn airless_ground_weathers_with_exposure_age() {
     }
 }
 
+/// PQ6b: under air, rock the wind sweeps bare of its dust mantle (PQ19) is
+/// unweathered rock, so it reflects as the data sheet's fresh basalt does at
+/// 550 nm (USGS BR93-46B, 0.092), not as an airless world's space-weathered
+/// Apollo soil (0.136 for basalt, 0.25 for regolith). Venus's and Mars's swept
+/// rock is that dark and its mantled ground brighter. The
+/// airless Moon still reads its Apollo soils. Each world's record names the
+/// rows its picture reads.
+#[test]
+fn bare_ground_under_air_is_measured_rock() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let addr = |name: &str| {
+        r["facts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .find(|(_, f)| f["name"] == name)
+            .map(|(a, _)| a.clone())
+            .unwrap()
+    };
+    let tiles: Vec<serde_json::Value> = (0..6)
+        .map(|f| serde_json::json!({"face":f,"level":0,"x":0,"y":0}))
+        .collect();
+    // Mean and least albedo of bare regolith and basalt samples.
+    let mut rock = |name: &str| {
+        let s = send(
+            &mut k,
+            serde_json::json!({"op":"survey_surface","system":SOL,"body":addr(name),"limit":0,"tiles":tiles}),
+        );
+        assert_eq!(s["type"], "surface_surveyed", "{s}");
+        let (mut al, mut least, mut n) = (0.0, 1.0f64, 0.0);
+        for t in s["survey"]["tiles"].as_array().unwrap() {
+            for (i, x) in t["albedo"].as_array().unwrap().iter().enumerate() {
+                let m = t["material"][i].as_u64().unwrap();
+                if t["cover"][i] == 0 && (m == 0 || m == 2) {
+                    let a = x.as_f64().unwrap() / 1000.0;
+                    al += a;
+                    least = least.min(a);
+                    n += 1.0;
+                }
+            }
+        }
+        assert!(n > 0.0, "{name} has bare rock");
+        (al / n, least)
+    };
+    let venus = rock("Venus");
+    assert!(
+        (venus.1 - 0.092).abs() < 0.003,
+        "Venus: swept rock {venus:?}"
+    );
+    let mars = rock("Mars");
+    assert!((mars.1 - 0.092).abs() < 0.003, "Mars: swept rock {mars:?}");
+    assert!(
+        mars.0 > mars.1 + 0.05,
+        "Mars: mantled ground brighter {mars:?}"
+    );
+    let moon = rock("Moon").0;
+    assert!(
+        moon > 0.1 && moon < 0.16,
+        "the Moon keeps its soils: {moon}"
+    );
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let record = |name: &str| {
+        let a = addr(name);
+        r["surfaces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|x| x["address"] == a.as_str())
+            .unwrap()["ground"]
+            .clone()
+    };
+    let mars = record("Mars");
+    assert_eq!(mars["airless"], false, "{mars}");
+    assert_eq!(mars["rows"]["regolith"]["fresh"], "basalt-fresh", "{mars}");
+    let moon = record("Moon");
+    assert_eq!(moon["airless"], true, "{moon}");
+    assert_eq!(
+        moon["rows"]["basalt"]["mature"], "lunar-soil-mature-mare",
+        "{moon}"
+    );
+}
+
 /// The giants carry their measured 1 bar temperatures, so Saturn's top deck
 /// is ammonia ice (and takes the chromophore), not the ice giants' methane.
 #[test]
@@ -2265,5 +2354,151 @@ fn giants_colours_come_from_their_gas_mix() {
     assert!(
         blue(jupiter) < 1.0 && blue(saturn) < 1.0,
         "gas giants are warm: {jupiter:?} {saturn:?}"
+    );
+}
+
+/// PQ10a: the top layer of open airless ice, per world: what radiation has
+/// made of the organics its fresh ice carries, and the colour that gives.
+/// Printed for the eye; gated only where the physics holds today (the belts
+/// carry fast electrons only, and Saturn's ring is fed too strongly, HF6).
+#[test]
+fn top_layer_colours_icy_ground() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let facts = r["facts"].as_object().unwrap().clone();
+    let surfaces = r["surfaces"].as_array().unwrap().clone();
+    let mut rows = vec![
+        "| World | Belts W/m² | Dust % | Red % | Dark % | R 650 | G 550 | B 450 | Tiles R/B |"
+            .to_string(),
+    ];
+    let mut got = std::collections::BTreeMap::new();
+    for w in [
+        "Europa",
+        "Ganymede",
+        "Callisto",
+        "Mimas",
+        "Enceladus",
+        "Tethys",
+        "Dione",
+        "Rhea",
+        "Iapetus",
+        "Miranda",
+        "Ariel",
+        "Umbriel",
+        "Titania",
+        "Oberon",
+        "Triton",
+        "Charon",
+    ] {
+        let Some((a, _)) = facts.iter().find(|(_, f)| f["name"] == w) else {
+            continue;
+        };
+        let Some(sf) = surfaces.iter().find(|s| s["address"] == a.as_str()) else {
+            continue;
+        };
+        let tiles: Vec<serde_json::Value> = (0..6)
+            .map(|face| serde_json::json!({"body":a,"face":face,"level":0,"x":0,"y":0}))
+            .collect();
+        let t = send(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":SOL,"tiles":tiles}),
+        );
+        let (mut rb, mut n) = ([0.0; 3], 0.0);
+        for tile in t["tiles"].as_array().unwrap() {
+            let Some(top) = tile["top_rgb"].as_array() else {
+                continue;
+            };
+            for c in top.chunks(3) {
+                if c[1].as_f64().unwrap_or(0.0) > 0.0 {
+                    for (x, v) in rb.iter_mut().zip(c) {
+                        *x += v.as_f64().unwrap() / 1000.0;
+                    }
+                    n += 1.0;
+                }
+            }
+        }
+        let tl = &sf["top_layer"];
+        let pct = |k: &str| {
+            tl["shares"][k]
+                .as_f64()
+                .map_or("-".into(), |x| format!("{:.3}", x * 100.0))
+        };
+        let rgb = |i: usize| {
+            tl["reflectance_650_550_450"][i]
+                .as_f64()
+                .unwrap_or(f64::NAN)
+        };
+        let tiles_rb = if n > 0.0 { rb[0] / rb[2] } else { f64::NAN };
+        rows.push(format!(
+            "| {w} | {} | {} | {} | {} | {:.3} | {:.3} | {:.3} | {:.3} |",
+            sf["radiation"]["belt_w_m2"]
+                .as_f64()
+                .map_or("-".into(), |x| format!("{x:.2e}")),
+            pct("dust"),
+            pct("red"),
+            pct("dark"),
+            rgb(0),
+            rgb(1),
+            rgb(2),
+            tiles_rb
+        ));
+        got.insert(w, (tl.clone(), n, tiles_rb));
+    }
+    let table = rows.join("\n");
+    println!("{table}");
+    // Every open-ice world's tiles carry the layer's colour.
+    for w in ["Europa", "Callisto", "Enceladus", "Rhea", "Umbriel"] {
+        assert!(
+            got[w].1 > 0.0,
+            "{w} has no top-layer colour on its tiles\n{table}"
+        );
+    }
+    // Jupiter's particles redden Europa's ice; Callisto, far out with
+    // little energy and almost no fresh ice to carry organics, far less.
+    let red = |w: &str| {
+        got[w].0["shares"]["red"].as_f64().unwrap_or(0.0)
+            + got[w].0["shares"]["dark"].as_f64().unwrap_or(0.0)
+    };
+    assert!(red("Europa") > 0.0, "{table}");
+    assert!(red("Callisto") < red("Europa") / 100.0, "{table}");
+    // PQ10c: the plasma strikes Europa's trailing face with more energy,
+    // which turns more of its snow's organics red, so that face is darker
+    // and redder than its leading face (design section 10). Io's sulphur is
+    // worked out but not drawn yet (fudge `pq10c-sulphur-not-drawn`), so the
+    // difference is small.
+    let face = |w: &str, f: &str, i: usize| {
+        got[w].0[f]["reflectance_650_550_450"][i]
+            .as_f64()
+            .unwrap_or(f64::NAN)
+    };
+    let mut faces = vec!["| World | Face | Sulphur % | R 650 | G 550 | B 450 |".to_string()];
+    for w in ["Io", "Europa", "Ganymede", "Callisto"] {
+        let Some(g) = got.get(w) else { continue };
+        for f in ["trailing", "leading"] {
+            if g.0[f].is_null() {
+                continue;
+            }
+            faces.push(format!(
+                "| {w} | {f} | {:.3} | {:.3} | {:.3} | {:.3} |",
+                g.0[f]["shares"]["sulphur"].as_f64().unwrap_or(0.0) * 100.0,
+                face(w, f, 0),
+                face(w, f, 1),
+                face(w, f, 2)
+            ));
+        }
+    }
+    let faces = faces.join("\n");
+    println!("{faces}");
+    assert!(
+        face("Europa", "trailing", 1) < face("Europa", "leading", 1),
+        "{faces}"
+    );
+    assert!(
+        face("Europa", "trailing", 0) / face("Europa", "trailing", 2)
+            > face("Europa", "leading", 0) / face("Europa", "leading", 2),
+        "{faces}"
     );
 }

@@ -976,6 +976,37 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         prominences: Option<serde_json::Value>,
     },
+    /// A star's light now and its light curve (XO19, exotic objects design
+    /// 15.2 to 15.5): for each of `stars` (`read_activity`'s star conditions
+    /// plus `metallicity_z`, the Sun's when left out), whether a heat valve
+    /// works in it (helium, iron or the slow iron valve, read off its
+    /// temperature, light and metals), the modes it rings in with periods
+    /// from its own mean density, their swing and shape, the star at `at_s`
+    /// (default its age), its light now with every modulator, and with
+    /// `from_s`, `to_s` and `samples` that many samples between. Each mode's
+    /// phase at a date t is the fraction part of t / period + phase_offset
+    /// (0 at its greatest heat); `light_curve` carries the first mode's
+    /// period, swing and a date of phase 0 for readers that only draw.
+    ReadLightCurve {
+        #[ts(type = "unknown[]")]
+        stars: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        seed: Option<String>,
+        /// A date in seconds: a whole number is read exactly (TP1).
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<sse_core::time::Seconds>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        from_s: Option<sse_core::time::Seconds>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        to_s: Option<sse_core::time::Seconds>,
+        #[serde(default)]
+        #[ts(optional)]
+        samples: Option<usize>,
+    },
     /// What stops the wind at each body (MF6 part 1): for each of `bodies`
     /// (radius, dipole moment, air, the star's wind there, the host for a
     /// moon, conducting layers), the obstacle (own field, air or bare
@@ -1428,6 +1459,21 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         rescue: Option<serde_json::Value>,
+        /// The flight computer (TV15): what to do on arrival (`hold`,
+        /// `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share`
+        /// of the tank, `risk` safe|some|any, `by_s`). Either one adds
+        /// `computer` to the reply: the named course families, each with
+        /// its real name, four facts, ends, strip and what it breaks, the
+        /// recommendation and which wish decided it, and the push slider's marks.
+        #[serde(default)]
+        #[ts(optional, type = "\"hold\" | \"dock\" | \"land\" | \"fly_past\"")]
+        aim: Option<String>,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
+        )]
+        dials: Option<serde_json::Value>,
     },
     /// A ship at each of some worlds (aerobraking and landing on the
     /// physics): aerocapture, entry and landing, runway landing, powered
@@ -2240,6 +2286,172 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV14: can this ship fly this itinerary? The same planner the flight
+    /// computer flies and the same checks a ship at a world gets, stop by
+    /// stop from `from` with the tanks carried on: `{can: yes|cost|no,
+    /// words, stops: [{to, name, aim, can, words, days?, refuels?,
+    /// propellant_left_t?, dv_left_m_s?, checks}], fails: [{stop, what,
+    /// words, would_pass}] worst first, missing: [words], dv_full_m_s}`.
+    /// `stops` are `{to, aim: hold|dock|land|fly_past}`; `cargo_t` replaces
+    /// the cargo aboard. The builder's "What can it do?" and the place
+    /// picker ask this and nothing else. Read only.
+    CanFly {
+        #[ts(type = "unknown")]
+        ship: serde_json::Value,
+        from: String,
+        #[ts(type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\" }>")]
+        stops: Vec<sse_nav::canfly::Stop>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_t: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        depart_s: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+    },
+    /// TV20: the places of one world a ship might go to (the place picker's
+    /// list and map draw from this alone): `{body, name, from, places: [{kind:
+    /// low_orbit|sync_orbit|high_orbit|l_point|construct|site|ground|dive|point,
+    /// name, target {body, r_m?, l_point?, id?}, default_aim, figures,
+    /// verdict {can: yes|cost|no, words, way_out}, notes}]}`. Every kind is
+    /// listed, reachable or not, with the reason. `known` lists the
+    /// constructs and sites the asking seat knows of there (`{kind:
+    /// construct|site, id, name, r_m?}`). Read only.
+    PlacesFor {
+        #[ts(type = "unknown")]
+        ship: serde_json::Value,
+        from: String,
+        body: String,
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "Array<{ kind: \"construct\" | \"site\", id: string, name: string, r_m?: number }>"
+        )]
+        known: Option<Vec<sse_nav::places::Known>>,
+        #[serde(default)]
+        #[ts(optional)]
+        cargo_t: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        depart_s: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        /// The course list's dials and window (as `plan_route`), so each
+        /// place is worded from the course the list recommends.
+        #[serde(default)]
+        #[ts(
+            optional,
+            type = "{ push_g?: number; fuel_share?: number; risk?: \"safe\" | \"some\" | \"any\"; by_s?: number }"
+        )]
+        dials: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        window_days: Option<f64>,
+    },
+    /// TV10: planned legs (flight-log pieces whose course is a voyage leg,
+    /// as `plan_voyage` gives them) solved and written to the construct's
+    /// log in one go, tagged with one flight id, with depart and arrive
+    /// stops. The planned pieces and events already ahead of the ship from
+    /// the first leg's start are withdrawn first (a new plan replaces the
+    /// old). `accel_g` is the ship's thrust for torch legs. With a NAV
+    /// `fixture`, an inline `nav` system or a universe `system`.
+    CommitFlight {
+        construct: String,
+        #[ts(type = "unknown[]")]
+        legs: Vec<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        accel_g: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV10: change a construct's flight at `when_s` (design section 10):
+    /// `cancel` drops the plan ahead and keeps the path it is on (in orbit,
+    /// on the ground or docked it simply stays; on its way it drifts on the
+    /// conic it was on), replying what that does and its risk; `put_back`
+    /// (GM) withdraws the flight under way as if it had not flown; `move`
+    /// (GM) puts it at once in the state `to` gives (an orbit, landed or
+    /// docked piece state). Each writes a dated line saying so. Delay and a
+    /// new course are a cancel and a new `commit_flight`.
+    ChangeFlight {
+        construct: String,
+        change: String,
+        when_s: i64,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        to: Option<serde_json::Value>,
+        /// Say what the change would do (for cancel: `does` and `risk`) and write nothing.
+        #[serde(default)]
+        #[ts(optional)]
+        dry_run: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        writer: Option<String>,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
+    /// TV2: where a construct is in its flights at `at_s`, read from its
+    /// flight log on the record (the one record of where a ship is; the
+    /// screens' `party.at` reads this): `{stage, at?, with?, kind, r_m?,
+    /// v_m_s?, words, mark, arrive_s?, departs_s?, next_mark?}`. `stage` is
+    /// parked, landed, docked, mounted, coasting, burning, before_capture,
+    /// between_stars, gone, or before (its log has not begun); `at` is the
+    /// place's address while parked, landed, docked or mounted; `cancel`
+    /// `{does, risk}` says what cancelling would do at that second. With a NAV
+    /// `fixture`, an inline `nav` system or a universe `system`. Writes nothing.
+    FlightNow {
+        construct: String,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
     /// TV3: every ship in a system at `at_s` (ship flight design section 7):
     /// each construct with a flight log on the record, and each log held
     /// with `hold_flights`, placed by one closed-form read of its log. A read
@@ -2515,6 +2727,25 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         reason: Option<String>,
+        at_s: i64,
+    },
+    /// CM5 part 2: the delta-v of a stack that drops each stage as it
+    /// empties (design 6.5). `stages` in the order they burn, each a
+    /// `construct` (its whole mass and kept `fuel.propellant_t` at `at_s`)
+    /// or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether
+    /// it `drops` when spent (default true). `payload` constructs or
+    /// `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`.
+    StagingDv {
+        #[ts(
+            type = "{ construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean }[]"
+        )]
+        stages: Vec<crate::budgets::StageIn>,
+        #[serde(default)]
+        #[ts(optional)]
+        payload: Option<Vec<String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        payload_kg: Option<f64>,
         at_s: i64,
     },
     /// The GM answers a queued intent; yes applies it at `at_s` (default: when it was sent).
@@ -2870,6 +3101,15 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         points: Option<bool>,
+        /// Y5n1: the glowing regions round hot young stars too (default
+        /// false), in `nebulae`, brightest first, with `nebula_walk`. Each is
+        /// made from the stars that light it (sky nebulae design): where it
+        /// is, how far, its glow and its blue haze as an eye magnitude and a
+        /// linear colour, angular radii of the glow and of its dusty shell,
+        /// the shell's V extinction, and why.
+        #[serde(default)]
+        #[ts(optional)]
+        nebulae: Option<bool>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
@@ -3317,6 +3557,7 @@ impl Request {
             Request::ReadNebulae { .. } => "read_nebulae",
             Request::SurveyPlanets { .. } => "survey_planets",
             Request::ReadActivity { .. } => "read_activity",
+            Request::ReadLightCurve { .. } => "read_light_curve",
             Request::ReadField { .. } => "read_field",
             Request::ReadComposition { .. } => "read_composition",
             Request::ReadInventory { .. } => "read_inventory",
@@ -3395,6 +3636,11 @@ impl Request {
             Request::SolveFlight { .. } => "solve_flight",
             Request::FlightTrack { .. } => "flight_track",
             Request::ShipsAt { .. } => "ships_at",
+            Request::FlightNow { .. } => "flight_now",
+            Request::CommitFlight { .. } => "commit_flight",
+            Request::CanFly { .. } => "can_fly",
+            Request::PlacesFor { .. } => "places_for",
+            Request::ChangeFlight { .. } => "change_flight",
             Request::HoldFlights { .. } => "hold_flights",
             Request::SetCampaignNow { .. } => "set_campaign_now",
             Request::CampaignNow => "campaign_now",
@@ -3413,6 +3659,7 @@ impl Request {
             Request::MountConstruct { .. } => "mount_construct",
             Request::ReleaseConstruct { .. } => "release_construct",
             Request::TransferPropellant { .. } => "transfer_propellant",
+            Request::StagingDv { .. } => "staging_dv",
             Request::Programs { .. } => "programs",
             Request::AttachProgram { .. } => "attach_program",
             Request::DetachProgram { .. } => "detach_program",
@@ -3670,6 +3917,11 @@ pub fn ops() -> Vec<OpInfo> {
             "per star: a few block evaluations; flares are one draw per time bin per energy decade, capped at 2000 listed",
         ),
         o(
+            "read_light_curve",
+            Cost::Light,
+            "per star: about 700 formula block runs and 128 visible-band integrals to settle each mode, then one block run per mode and one band integral per sample (at most 4096)",
+        ),
+        o(
             "read_field",
             Cost::Trivial,
             "per body: a few closed-form blocks",
@@ -3864,6 +4116,11 @@ pub fn ops() -> Vec<OpInfo> {
         o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
         o("flight_track", Cost::Light, "the log assembled and solved once, then points closed-form"),
         o("ships_at", Cost::Light, "one closed-form read per logged ship; held logs solved once per system"),
+        o("can_fly", Cost::Medium, "one in-system voyage search per stop, and the world checks where it lands"),
+        o("places_for", Cost::Medium, "up to four in-system voyage searches (hold, dock, land, pass) and the world checks"),
+        o("commit_flight", Cost::Light, "one solve per leg, then one record event per piece"),
+        o("change_flight", Cost::Light, "the log solved once, then a few record events"),
+        o("flight_now", Cost::Light, "the construct's log solved once (cached), then one closed-form read"),
         o("hold_flights", Cost::Light, "parses the logs; solved on the first read in each system"),
         o(
             "orbit_stability",
@@ -4535,6 +4792,13 @@ pub enum Response {
         #[ts(type = "unknown[]")]
         stars: Vec<serde_json::Value>,
     },
+    /// `read_light_curve`: each of `stars` is `{ address, pulsation, now,
+    /// light_now, light_curve, samples? }` with `sse_activity::pulse`'s
+    /// `Pulsation`, `Now` and `LightNow`.
+    LightCurveRead {
+        #[ts(type = "unknown[]")]
+        stars: Vec<serde_json::Value>,
+    },
     /// `read_field`: each of `bodies` is `sse_field::FieldRead` (obstacle
     /// candidates and winner, flaring, host bubble, induced layers, why,
     /// stand-ins, references).
@@ -4993,6 +5257,15 @@ pub enum Response {
         event_id: String,
         state_hash: String,
     },
+    /// `staging_dv`: per stage `{dv_m_s, start_kg, burnout_kg, dropped_kg,
+    /// construct?}`, the sum, the block each stage ran, and notes.
+    StagingWorked {
+        #[ts(type = "unknown[]")]
+        stages: Vec<serde_json::Value>,
+        dv_m_s: f64,
+        block: String,
+        notes: Vec<String>,
+    },
     /// `transfer_propellant`: the kept level each side holds after
     /// (`{address, t}`), the constructs whose mounts it crossed, the whole
     /// mass moved with it (0 when neither has a `construct.mass_kg`), the
@@ -5088,11 +5361,16 @@ pub enum Response {
         #[ts(optional, type = "unknown")]
         at: Option<serde_json::Value>,
     },
-    /// `solve_flight`: the pieces to write in place of the planned one, and
-    /// notes (why a leg could not be solved; it is then returned unchanged).
+    /// `solve_flight`: the pieces to write in place of the planned one, the
+    /// leg's marks, and notes (why a leg could not be solved; it is then returned unchanged).
     FlightSolved {
         #[ts(type = "unknown[]")]
         pieces: Vec<serde_json::Value>,
+        /// TV2: the leg's dated marks, `{kind, at_s, words, r_m?, dv_m_s?,
+        /// mark?}`: depart, burn (leaving the parking orbit), turnover,
+        /// capture (into the parking orbit at the far end), arrive.
+        #[ts(type = "unknown[]")]
+        marks: Vec<serde_json::Value>,
         notes: Vec<String>,
     },
     /// `flight_track`: `{construct, name, from_s, to_s, runs: [{from_s,
@@ -5101,6 +5379,35 @@ pub enum Response {
     FlightTrackIs {
         #[ts(type = "unknown")]
         track: serde_json::Value,
+    },
+    /// `can_fly`: the verdict (see the request).
+    FlyVerdict {
+        #[ts(type = "unknown")]
+        verdict: serde_json::Value,
+    },
+    /// `places_for`: the places of a world (see the request).
+    PlacesFound {
+        #[ts(type = "unknown")]
+        places: serde_json::Value,
+    },
+    /// `commit_flight`: `{flight_id, entries, replaced, pieces, marks,
+    /// depart_s, arrive_s, notes}`, and the record's hash after.
+    FlightCommitted {
+        #[ts(type = "unknown")]
+        flight: serde_json::Value,
+        record_hash: String,
+    },
+    /// `change_flight`: `{change, withdrawn, written, does?, risk?,
+    /// flight_id?}`, and the record's hash after.
+    FlightChanged {
+        #[ts(type = "unknown")]
+        result: serde_json::Value,
+        record_hash: String,
+    },
+    /// `flight_now`: where the construct is in its flights (see the request).
+    FlightNowIs {
+        #[ts(type = "unknown")]
+        now: serde_json::Value,
     },
     /// `ships_at`: each ship placed here (`{construct, name, source, kind,
     /// r_m, v_m_s?, with?, stood_in?, mark, words}`; every record ship, and

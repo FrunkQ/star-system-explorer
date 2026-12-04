@@ -7,22 +7,14 @@
 -->
 <script lang="ts" module>
   import type { LiveStar, TrueTexture } from "../../../renderer/src/index.ts";
-  // Surfaces read once per world for the page's life: about 3 s each from the kernel.
-  const kept = new Map<string, TrueTexture | string>();
   // This system's own stars as the kernel's activity reads them (spin, cells, spots, flares), once per page.
   const keptStars = new Map<string, LiveStar | string>();
-  // A giant's winds, read with its face: the bands slide and the storms turn as the globe turns (VP-A1).
-  const flows = new Map<string, AirFlow>();
-  const flats = new Map<string, number>();
-  // P10b: a locked moon's three axes over its mean radius, drawn on its globe's own frame (x its long axis).
-  const stretches = new Map<string, [number, number, number]>();
-  // Worlds whose surface is being read now, shared by every lineup on the page.
-  const reading = new Map<string, Promise<void>>();
 </script>
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, readTrueFace, readTrueShape, ringEdge, spinAt, startGpu, trueLook, type AirFlow, type FaceReader, type ShapeReader, type Gpu, type GpuItem, type GpuRing, type LineupView, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
+  import { readTrueWorld, trueAirs, trueSurfaces } from "../../body/src/true-store.ts";
+  import { bodySeconds, globeFrame, smallBodyMesh, graticule, liveFace, nearSide, readLiveStar, ringEdge, spinAt, startGpu, trueLook, flowAtWidth, type AirFlow, type Gpu, type GpuItem, type GpuRing, type LineupView, type StarReader, type Vec3 } from "../../../renderer/src/index.ts";
   import { canvasScale, clockAt, cycleAt, reachKm, type SmallShape, type CompareItem, type Placed, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -114,6 +106,25 @@
     return out;
   }
   const token = (name: string, fallback: string) => rgb(`var(${name}, var(${fallback}))`);
+  // A world's spin flattening, a locked moon's three axes and a giant's winds, from the one store with its face.
+  const airOf = (k: string) => trueAirs.get(`${system}|${k}`);
+  // A giant carried by its winds is moved pixel by pixel each frame (true-air.ts `flowFace`), so the lineup carries a
+  // copy of the store's face and its winds 256 across (box-averaged once a face), as it read its own before the store.
+  // The face and its winds must match in size, or flowFace leaves the face where it is.
+  const FLOW_W = 256;
+  const carried = new WeakMap<TrueTexture, { face: TrueTexture; flow: AirFlow }>();
+  function forFlow(t: TrueTexture, flow: AirFlow): { face: TrueTexture; flow: AirFlow } {
+    if (t.width <= FLOW_W && flow.width === t.width && flow.height === t.height) return { face: t, flow };
+    let had = carried.get(t);
+    if (!had) carried.set(t, (had = flowAtWidth(t, flow, FLOW_W)));
+    return had;
+  }
+  // Its face as the lineup draws it, with the winds that carry it when it has them.
+  const lookOf = (k: string): { face: TrueTexture; flow?: AirFlow } | undefined => {
+    const t = surfaces.get(k);
+    const fl = airOf(k)?.flow;
+    return t && fl ? forFlow(t, fl) : t ? { face: t } : undefined;
+  };
 
   // True: each of this system's worlds' own surface, read in the background on the GM's seat. One read per world at a
   // time across every run of this effect (a re-laid grid re-runs it, and two loops once read the same world twice); a
@@ -129,14 +140,15 @@
         for (const i of worlds) {
           if (gone) return;
           const key = `${system}|${i.key}`;
-          if (!kept.has(key)) {
-            if (!reading.has(key)) reading.set(key, readOne(key, i.key).finally(() => reading.delete(key)));
-            await reading.get(key);
+          // The one store of True looks (views/body true-store.ts): the very faces the system view and the card wear,
+          // read once for the page whichever view asks first.
+          if (!trueSurfaces.has(key)) {
+            await readTrueWorld(ctx, system, i.key, i.label).catch((e: unknown) => void trueSurfaces.set(key, `failed: ${String(e)}`));
             if (gone) return;
           }
-          const t = kept.get(key);
+          const t = trueSurfaces.get(key);
           if (t && typeof t !== "string") {
-            if (!surfaces.has(i.key)) surfaces = new Map(surfaces).set(i.key, t);
+            if (surfaces.get(i.key) !== t) surfaces = new Map(surfaces).set(i.key, t);
           } else if (!plain.includes(i.label)) plain = [...plain, i.label];
           onsurfaces?.({ read: surfaces.size, plain, of: worlds.length });
         }
@@ -144,20 +156,6 @@
     );
     return () => (gone = true);
   });
-  async function readOne(key: string, body: string): Promise<void> {
-    try {
-      // Ground, then today's clouds and haze; a giant is its cloud decks, with the winds that carry them (true-air.ts).
-      // The lineup carries every giant by its winds each frame (flowFace), so its finer face is kept at 256 across.
-      const f = await readTrueFace(ctx.session as unknown as FaceReader, system, body, { storms: true, detail_px: 256 });
-      kept.set(key, typeof f === "string" ? "none" : f.tex);
-      if (typeof f !== "string" && f.flow) flows.set(key, f.flow);
-      // How much its spin flattens it (TA6): Jupiter and Saturn side by side show it plainly.
-      const shape = await readTrueShape(ctx.session as unknown as ShapeReader, system, body);
-      if (typeof shape !== "string") shape.stretch ? stretches.set(key, shape.stretch) : flats.set(key, shape.f);
-    } catch (e) {
-      kept.set(key, `failed: ${String(e)}`);
-    }
-  }
 
   // True: this system's own stars live, the same star as the system's True (star-now.ts): churning cells, spots
   // drifting by latitude, the kernel's flares. No glare here: the lineup compares sizes side by side.
@@ -244,7 +242,7 @@
         const starFace = live ? liveFace(`${system}|${i.key}`, live, { t: live.age_s + starT, clock: starRate, span: starRate / 10, calm: still, px: 2 * p.r * dpr }).face : undefined;
         const face =
           look === "true"
-            ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${system}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(surfaces.get(i.key) ? { surface: surfaces.get(i.key)! } : {}), ...(flats.has(`${system}|${i.key}`) ? { flatten: flats.get(`${system}|${i.key}`)! } : {}), ...(stretches.has(`${system}|${i.key}`) ? { stretch: stretches.get(`${system}|${i.key}`)! } : {}), ...(flows.has(`${system}|${i.key}`) ? { flow: { flow: flows.get(`${system}|${i.key}`)!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
+            ? trueLook({ ...(starFace ? { face: starFace } : {}), key: `${system}|${i.key}`, star: i.kind === "star", colour: i.kind === "star" ? rgb(colour(i)) : faint, radius_m: i.radius_km * 1000, ...(lookOf(i.key) ? { surface: lookOf(i.key)!.face } : {}), ...(airOf(i.key)?.flatten ? { flatten: airOf(i.key)!.flatten! } : {}), ...(airOf(i.key)?.stretch ? { stretch: airOf(i.key)!.stretch! } : {}), ...(lookOf(i.key)?.flow ? { flow: { flow: lookOf(i.key)!.flow!, dt_s: bodyDt(i.day_h) } } : {}), ...(i.rings ? { rings: i.rings.map((r) => ({ name: "", inner_m: r.inner_km * 1000, outer_m: r.outer_km * 1000, tau: r.tau, albedo: r.albedo })) } : {}), ...(lumps.get(i.key) ? { figure: lumps.get(i.key)! } : {}), pole: f[2] })
             : { colour: rgb(colour(i)), ...(i.kind === "star" ? { shines: true } : {}) };
         // A lump seeded by its address alone, as the system's True and the Body globe seed it: the same lump everywhere.
         const lump = lumps.get(i.key);

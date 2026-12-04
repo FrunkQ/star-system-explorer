@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundUnderSnow, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
+import { cleanSnowAlbedo, forgetGroundOptics, groundReflectance, groundRowsOf, groundUnderSnow, readGroundOptics, reflectanceAt, rowBands, withGround, GROUND_ROWS } from "../src/ground-optics.ts";
 import { sampleColour, SURFACE_MATERIALS, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { readFileSync } from "node:fs";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -96,6 +96,29 @@ test("a row with only a refractive index is drawn as a thick layer of its grains
   const dark = rowBands({ optical: { refractive_index: { lambda_nm: [400, 700], n: [1.7, 1.7], k: [0.01, 0.01] } } })!;
   for (const v of dark) assert.ok(v < 0.2, `dark ${dark}`);
   assert.equal(rowBands({ optical: {} }), null);
+});
+
+test("PQ6b: the airless naming here is the pack's; a world's record names its own rows, kept by its address", async () => {
+  const pack = JSON.parse(readFileSync(new URL("../../../packs/base-surface/pack.json", import.meta.url), "utf8"));
+  const ground = pack.provides.other.surface.ground;
+  assert.deepEqual(GROUND_ROWS, ground.airless, "ground-rows.json is a copy of base-surface ground.airless");
+  forgetGroundOptics();
+  const mars = { address: "u:x/sys:sol/mars", ground: { airless: false, rows: ground.under_air } };
+  assert.equal(groundRowsOf(mars).basalt!.fresh, "basalt-fresh");
+  // Finer tiles come without the record: the world's rows are remembered by its address.
+  assert.equal(groundRowsOf(undefined, mars.address).regolith!.fresh, "basalt-fresh");
+  assert.equal(groundRowsOf(undefined, "u:x/sys:sol/moon"), GROUND_ROWS);
+  // Rock under air reads its one fresh row whatever the tile's maturity.
+  const o = await readGroundOptics(
+    {
+      async readMatter(ask: { id?: string }) {
+        return ask.id === "basalt-fresh" ? { ok: true as const, value: { row: { optical: { reflectance: { lambda_nm: [450, 550, 650], r: [0.077, 0.092, 0.107] } } } } } : { ok: false as const, message: "no row" };
+      },
+    },
+    groundRowsOf(mars),
+  );
+  assert.deepEqual(groundReflectance(o, "basalt", 1), [0.107, 0.092, 0.077]);
+  forgetGroundOptics();
 });
 
 test("PQ15d: under snow the kernel's albedo mixes ground and snow by area; the ground is drawn at its own", async () => {

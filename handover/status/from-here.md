@@ -5,19 +5,19 @@ Design: `design/SSE4-from-here-design.md`, **ACCEPTED by Alex 25 Nov 2026 12:15 
 
 What it is, in one line: the standing view (Land, SL1) gains a station that can be anywhere in a fluid (so it works down through a gas giant), a third Exposure stop "As lit", and four Aids, off by default, folded under the HUD chip and remembered: Range markers (posts, buoys, floaters), a Colour card held in a glove, a Light meter, and Listen (a clip played as that air would carry it; silence in a vacuum).
 
-Nothing is built. FH is a code only, never shown in the product.
+First cut built (thread "Build the views from inside a giant", Dec 2026): FH1 to FH3 done; FH8 and FH9 in a first form, the "Go down" view a giant's Surface opens. Log: `packages/FH1-FH3.md`. FH is a code only, never shown in the product.
 
 | Package | State | Owner |
 |---|---|---|
-| FH1 the column continued down, real deck tops and bases, checked ranges | next | climate and weather |
-| FH2 light down the column (two-stream by wavelength, glow by Kirchhoff) | next | light and nebulae |
-| FH3 op `read_from_here`, named levels, limits (golden-changing) | next | kernel |
+| FH1 the column continued down, real deck tops and bases, checked ranges | done (giants; ground worlds not yet) | Build the views from inside a giant |
+| FH2 light down the column (two-stream by wavelength, glow by Kirchhoff) | done: `sse_light::descent`, blocks `sse.light.layer_glow`, `beam_through` | Build the views from inside a giant |
+| FH3 op `read_from_here`, named levels, limits (golden-changing) | done as weather want `from_here` (area golden `from-here`) | Build the views from inside a giant |
 | FH4 how far a thing shows, the lost-because reasons, lamp reach | next | light and nebulae |
 | FH5 the eye: `sse.eye.*` blocks, observer row, patch-pair distances | next; needs nothing | light and nebulae |
 | FH6 sheet rows: card substances, gas relaxation rows, the standard lamp | next; needs nothing | data sheet |
 | FH7 sound in a gas: `sse.sound.*` blocks, reach of a shout | next | light and nebulae (question 9) |
-| FH8 standing view at any height, fog term by colour, As lit, Eye with settling | next | renderer |
-| FH9 decks from inside: volumes, shafts, towers, thick-air sky, glow | next | giant bands, clouds and hazes |
+| FH8 standing view at any height, fog term by colour, As lit, Eye with settling | first cut: giants only, As lit and Long exposure; Eye (needs FH5) not yet | Build the views from inside a giant |
+| FH9 decks from inside: volumes, shafts, towers, thick-air sky, glow | first cut: decks as billowed layers, thick-air sky, glow; GPU volumes, shafts, towers next | Build the views from inside a giant |
 | FH10 range markers as constructs, floater sizing block, labels | next | renderer |
 | FH11 the colour card and glove, home corners, ties, Lamp | next | renderer |
 | FH12 Aids in the shared view controls, light meter, sounding line, Go down | next; can start on fixtures | chart room, with landing run-through |

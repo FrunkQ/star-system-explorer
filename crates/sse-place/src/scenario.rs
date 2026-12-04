@@ -5,11 +5,10 @@ use sse_core::{Address, Seed};
 use sse_pack::PackManifest;
 
 pub fn place_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-place/pack.json"))
-        .expect("place pack")
+    PackManifest::from_json(sse_builtin::text("packs/base-place/pack.json")).expect("place pack")
 }
 pub fn physics_pack() -> PackManifest {
-    PackManifest::from_json(include_str!("../../../packs/base-physics/pack.json"))
+    PackManifest::from_json(sse_builtin::text("packs/base-physics/pack.json"))
         .expect("physics pack")
 }
 pub fn model() -> Model {
@@ -20,8 +19,7 @@ pub fn model() -> Model {
     .expect("model")
 }
 pub fn systems() -> Vec<System> {
-    serde_json::from_str(include_str!("../../../tests/fixtures/place/systems.json"))
-        .expect("systems")
+    serde_json::from_str(sse_builtin::text("tests/fixtures/place/systems.json")).expect("systems")
 }
 pub fn system(name: &str) -> System {
     systems()

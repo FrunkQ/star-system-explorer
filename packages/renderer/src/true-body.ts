@@ -8,10 +8,13 @@ import type { AuroraDraw } from "./aurora.ts";
 import type { Vec3 } from "./frames.ts";
 import { kernelProfile, ringProfile, type KernelRing, type RingBand, type RingLookData } from "./rings.ts";
 import type { TrueTexture } from "./true-look.ts";
+import type { CloudDecks } from "./cloud-cover.ts";
+import type { DeckTime } from "./gpu-cloud-decks.ts";
 import { drawnGlow, hotGlow } from "./hot-glow.ts";
 import { plumeBrightness, plumeGrains, type PlumeFacts } from "./plumes.ts";
 import { flowFace, type AirFlow } from "./true-air.ts";
 import { airLuts, type AirLuts, type AirShape } from "./air-luts.ts";
+import { constant } from "../../ui-contract/src/index.ts";
 
 export interface TrueBody {
   /** Unique among what is drawn: keys the textures and ring profiles uploaded once. */
@@ -44,6 +47,12 @@ export interface TrueBody {
   flow?: { flow: AirFlow; dt_s: number };
   /** Its clouds and haze alone (true-air.ts `AirLook.clouds`), drawn as a lit layer over `surface` (VP-A4). */
   clouds?: TrueTexture;
+  /**
+   * PQ-CL2: the kernel's next picture of its decks and the picture clock's time now (seconds since the campaign's
+   * epoch): the decks roll from `clouds.decks` (read for its own `at_s`) toward this one by their zonal winds.
+   */
+  cloudsNext?: CloudDecks | null;
+  cloudsAt_s?: number;
   /** Its air in its own radius (true-air.ts `readTrueAir`): the rim and terminator (VP-A3). */
   air?: AirShape;
   /**
@@ -143,6 +152,27 @@ const pictureId = (t: TrueTexture): number => {
   return n;
 };
 
+/**
+ * PQ-CL2: where the picture clock stands between a world's two cloud pictures. The share of the next is how far the
+ * clock has come from the last's date toward the next's; each is rolled from its own date. With no time or no dated
+ * picture, the decks as read.
+ */
+/** How far a lone key (no next yet) is carried by its winds, seconds: a day. */
+const CARRY_ALONE_S = constant("day");
+
+function decksNow(b: TrueBody): { next?: CloudDecks | null; time?: DeckTime } {
+  const a = b.clouds?.decks;
+  const t = b.cloudsAt_s;
+  if (!a || t === undefined || a.at_s === undefined || !(b.radius_m && b.radius_m > 0)) return {};
+  const n = b.cloudsNext && b.cloudsNext.at_s !== undefined && b.cloudsNext.at_s > a.at_s ? b.cloudsNext : null;
+  const gap = n ? n.at_s! - a.at_s : CARRY_ALONE_S;
+  const share = n ? (t - a.at_s) / gap : 0;
+  // A key is carried no further than the gap between keys: while a fresh key is still being read, the picture waits
+  // rather than shearing the jets' rows apart over many days of wind.
+  const carry = (s: number) => Math.max(-gap, Math.min(gap, s));
+  return { next: n, time: { since_a_s: carry(t - a.at_s), since_b_s: n ? carry(t - n.at_s!) : 0, b_share: share, radius_m: b.radius_m } };
+}
+
 /** A body's face in True. */
 export function trueLook(b: TrueBody): TrueLook {
   const out: TrueLook = { colour: b.colour };
@@ -163,7 +193,7 @@ export function trueLook(b: TrueBody): TrueLook {
     out.pole = b.pole;
     if (b.toward) out.toward = b.toward;
   }
-  if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds };
+  if (!b.star && b.clouds) out.clouds = { key: `${b.key}|clouds`, texture: b.clouds, ...decksNow(b) };
   if (!b.star && b.air) {
     const key = `${b.key}|air|${b.air.beta.join(",")}|${b.air.scale_height}|${b.air.haze ? `${b.air.haze.tau},${b.air.haze.albedo.join(",")}` : ""}`;
     if (!tables.has(key)) tables.set(key, airLuts(b.air));

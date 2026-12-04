@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
   import { constant, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { cycleActivity, drawCorona, narrateCorona, churningGranules, coronaScaleHeight, CORONA_K, cycleOf, drawStar, flaresAt, flareWhiteLight, limbLumps, narrateLumps, patchContrast, patchRadiusDeg, readLiveStar, GRANULE_DT, granulesShow, narrateGranules, narrateStar, SPOT_DELTA_K, spotsOf, regionShare, STAR_REFERENCES, type Convection, type LiveStar, type StarDraw, type StarReader } from "../../../renderer/src/index.ts";
+  import { cycleActivity, drawCorona, narrateCorona, churningGranules, coronaScaleHeight, CORONA_K, cycleOf, drawStar, flaresAt, flareWhiteLight, limbLumps, narrateLumps, patchContrast, patchRadiusDeg, readLiveStar, GRANULE_DT, granulesShow, narrateGranules, narrateStar, SPOT_DELTA_K, spotsOf, regionShare, STAR_REFERENCES, beatPoints, pulseLine, type Convection, type LiveStar, type StarDraw, type StarReader } from "../../../renderer/src/index.ts";
 
   // `bare` draws the disc alone, in the `light` given (the body card's picture); the Body screen adds the facts and switch.
   let { ctx, scene, address, label, size, bare = false, light = "visible" }: { ctx: ViewContext; scene: SystemScene; address: string; label: string; size: number; bare?: boolean; light?: StarDraw["light"] } = $props();
@@ -126,6 +126,15 @@
       <dd>{Math.round(got.teff).toLocaleString("en-GB")} K, darker towards the limb (grey atmosphere)</dd>
       <dt>Granules</dt>
       <dd data-granule-words>{narrateGranules(conv, discPx)}{granules && narrateLumps(lumps, discPx) ? ` ${narrateLumps(lumps, discPx)}` : ""}</dd>
+      {#if got.pulse?.modes.length}
+        {@const beat = beatPoints(got.pulse.modes[0]!, 120, 36)}
+        <dt>Pulsating</dt>
+        <dd data-pulse>
+          {pulseLine(got.pulse)}{got.pulse.label ? ` (${got.pulse.label})` : ""}
+          <svg class="beat" viewBox="0 0 120 36" width="120" height="36" role="img" aria-label="One beat: its light (solid) and its size (dashed), out of step by a quarter beat"><polyline class="light" points={beat.light} /><polyline class="size" points={beat.radius} /></svg>
+          <small>{got.pulse.why.join(" ")} Solid: light; dashed: size.</small>
+        </dd>
+      {/if}
       <dt>Activity</dt>
       <dd data-regime>{got.activity.regime}{spin_days ? `, turning every ${spin_days.toFixed(1)} days (${got.activity.rotation_from})` : ""}</dd>
       <dt>Spots</dt>
@@ -165,6 +174,19 @@
   .disc:focus-visible {
     outline: 2px solid var(--sse-accent);
     outline-offset: 4px;
+  }
+  .beat {
+    display: block;
+    margin: 4px 0 2px;
+  }
+  .beat polyline {
+    fill: none;
+    stroke: var(--sse-ink);
+    stroke-width: 1.2;
+  }
+  .beat .size {
+    stroke: var(--sse-ink-muted);
+    stroke-dasharray: 3 2;
   }
   .facts {
     display: grid;

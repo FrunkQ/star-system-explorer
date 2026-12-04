@@ -1560,10 +1560,10 @@
     ws.screen = "system";
     showSystem(SOL);
   }
-  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri and Kepler-16 as measured, entered
+  // The double-star doors (BC1's starters, packs/base-starters): Alpha Centauri, Sirius, Procyon, 61 Cygni and Kepler-16 as measured, entered
   // once as catalogued facts by the same door as the Solar System (same sheet shape, one batch per source), then opened
   // like any system in the campaign. They open at the campaign's own date; only Sol sets the clock to today.
-  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", kepler_16: "Kepler-16" } as const;
+  const STARTER_TITLES = { alpha_centauri: "Alpha Centauri", sirius: "Sirius", procyon: "Procyon", "61_cygni": "61 Cygni", kepler_16: "Kepler-16" } as const;
   async function openStarter(id: keyof typeof STARTER_TITLES) {
     const s = session;
     if (!s) return;
@@ -1649,9 +1649,23 @@
     // "Carry on" keeps the desk last used; a verb lands on a desk that has what it opens (Explore first).
     chooseDesk(deskFor(desk, (d) => startShows(a, d)));
     // Every option opens in the Solar System unless a campaign is open (Alex, 29 Nov): with no kept campaign, a verb
-    // that opens a place's screen enters the Solar System first.
+    // that opens a place's screen enters the Solar System first. With one, it opens in the system the last visit was
+    // in (Carry on's place), so a person who was in the Solar System is not sent back to the base system (GW6).
     const placed = "screen" in a || "world" in a || "desk" in a || "control" in a;
-    const first = placed && !carryOn && built("sol") && viewing?.system !== SOL ? openSol() : Promise.resolve();
+    const back = carryOn && carryTo ? carryTo.system : null;
+    const first = !placed
+      ? Promise.resolve()
+      : !carryOn
+        ? built("sol") && viewing?.system !== SOL
+          ? openSol()
+          : Promise.resolve()
+        : back !== null && back !== (viewing?.system ?? "")
+          ? back === SOL && built("sol")
+            ? openSol()
+            : adoptedSystems.some((x) => x.system === back)
+              ? (showSystem(back), tick())
+              : Promise.resolve()
+          : Promise.resolve();
     // After the desk's parts are drawn, so a control such as Light is there to press.
     void first.then(tick).then(() => {
       if ("door" in a) {
@@ -1949,6 +1963,11 @@
   let addDialog: HTMLDialogElement | undefined = $state();
   // The time ruler's height, for what docks above it on a phone (the handles' open strip, ED7).
   let rulerH = $state(0);
+  // On a phone the ruler is stuck to the foot of the screen: whatever is scrolled to (a walk's target, a pressed body)
+  // stops above it, not under it (html's scroll-padding-bottom in the phone styles reads this).
+  $effect(() => {
+    document.documentElement.style.setProperty("--sse-ruler-h", `${rulerH}px`);
+  });
   let addFor = $state<{
     address: string;
     label: string;
@@ -2290,6 +2309,11 @@
           <button type="button" data-more-fresh onclick={() => ((moreOpen = false), openFresh())} title="Alpha: forget this browser's remembered choices, or everything, and open as a new visitor">Start fresh… <small>alpha</small></button>
           <button type="button" class="ask-more" onclick={() => ((moreOpen = false), (agentsOpen = true), agentsDialog?.showModal())}>Ask Tars, Orac or Minerva</button>
           <div class="depth-more" data-always={partShows("depth", desk) ? undefined : ""}><span class="depth-k">Depth</span><Segmented label="Depth in More" value={depth} options={DEPTHS} onchange={chooseDepth} /></div>
+          {#if hasTool(ws.lens, "undo") && (partShows("tools", desk, "undo") || ws.branch)}
+            <!-- On a phone the tools column is hidden, so More carries Undo and Redo (3 Dec 2026: a phone had no Undo). -->
+            <button type="button" class="undo-more" data-more-undo disabled={ws.undo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void undo(true))}>Undo <kbd>Ctrl+Z</kbd></button>
+            <button type="button" class="undo-more" data-more-redo disabled={ws.redo.length === 0 || ws.mode !== "edit" || !!ws.branch} onclick={() => ((moreOpen = false), void undo(false))}>Redo <kbd>Ctrl+Shift+Z</kbd></button>
+          {/if}
           {#if clipArmed}
             <!-- The edit group reads its words and keys from the one action list (ui-contract actions.ts), as the object menu does. -->
             <button type="button" data-more-copy disabled={!ws.selection} onclick={() => ((moreOpen = false), void copyBody())}>{moreWords("copy")} {selName ?? "a body"} <kbd>{moreKey("copy")}</kbd></button>
@@ -2775,7 +2799,8 @@
   .menu button[aria-pressed="true"] {
     color: var(--sse-accent-ink);
   }
-  .menu .ask-more {
+  .menu .ask-more,
+  .menu .undo-more {
     display: none;
   }
   .menu small {
@@ -3084,6 +3109,10 @@
   }
   /* Phone: the same card and ruler without the wide chart (H8.5). */
   @media (max-width: 760px) {
+    /* What is scrolled into view stops a finger's margin above the stuck ruler, never under it or flush on it. */
+    :global(html) {
+      scroll-padding-bottom: calc(var(--sse-ruler-h, 0px) + 16px);
+    }
     .app {
       grid-template-rows: 56px auto auto auto auto;
       height: auto;
@@ -3125,7 +3154,8 @@
     .barbtn.ask {
       display: none;
     }
-    .menu .ask-more {
+    .menu .ask-more,
+    .menu .undo-more {
       display: flex;
     }
     .lens-k,

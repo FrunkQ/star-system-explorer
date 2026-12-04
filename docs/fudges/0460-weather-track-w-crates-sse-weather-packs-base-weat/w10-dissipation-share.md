@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `wind10.dissipation_share` 0.015 (`crates/sse-climate/src/wind.rs`, `drag_scale`) | The share of the heat the ground hands the air that ends as the wind's dissipation at the ground | Earth's boundary layer dissipates about 1.5 W/m² of a convective heat flux near 100 W/m² (Peixoto and Oort 1992, the Lorenz energy cycle); taken as one share on every world. It brings Venus to 0.2 to 0.5 m/s and Titan to 0.5 to 0.7 at 10 m, as measured | The heat engine's own efficiency per world (Rennó and Ingersoll 1996) | from a budget |

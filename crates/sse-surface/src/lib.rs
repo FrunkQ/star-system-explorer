@@ -36,6 +36,7 @@ pub mod sketch;
 pub mod stains;
 pub mod starlight;
 pub mod survey;
+pub mod top_layer;
 pub mod tubes;
 pub mod wear;
 pub mod weathering;
@@ -135,6 +136,13 @@ pub struct SurfaceSettings {
     pub caves: caves::CaveSettings,
     #[serde(default)]
     pub core: core::CoreSettings,
+    /// PQ6b: the data sheet rows each bare ground material reads, airless
+    /// and under air (`ice_ground::GroundRows`).
+    #[serde(default)]
+    pub ground: ice_ground::GroundRows,
+    /// PQ10a: the top layer of icy ground (empty: PQ12's two-material lag).
+    #[serde(default)]
+    pub top_layer: top_layer::TopLayerSettings,
     pub rules: Vec<Rule>,
     pub regimes: BTreeMap<String, RegimeDef>,
     /// The one climate wear and cover read (W7a): the climate pack in the
@@ -181,7 +189,7 @@ impl SurfaceSettings {
 }
 
 /// The quantities a rule may test, all evaluated at one date.
-pub const QUANTITIES: [&str; 16] = [
+pub const QUANTITIES: [&str; 17] = [
     "deep_envelope",
     "molten",
     "t_surface_k",
@@ -198,6 +206,7 @@ pub const QUANTITIES: [&str; 16] = [
     "tidal_w_m2",
     "round_ratio",
     "shell_activity",
+    "shell_renewal",
 ];
 
 // ---------------------------------------------------------------- bodies
@@ -317,6 +326,14 @@ pub struct Body {
     /// heat is given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tidal_rounding_gyr: Option<f64>,
+    /// HF4c.2: the share of the given tidal heat known to be made in the
+    /// rock, 0 to 1. Absent, a world with an ocean under its ice makes it in
+    /// the shell, which the stiff rock beneath hardly follows; a world whose
+    /// rock is itself soft makes it there, as Enceladus's porous core
+    /// (Choblet et al. 2017, Nature Astronomy 1, 841,
+    /// doi:10.1038/s41550-017-0289-8), which the response does not model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tidal_rock_share: Option<f64>,
     #[serde(default)]
     pub orbit: Option<Orbit>,
     /// Spin-orbit locked; computed from the orbit when not given.
@@ -602,6 +619,12 @@ struct Ctx<'a> {
     /// A lone moon's heat on its birth orbit and its rounding time, Gyr
     /// (HF6.2): its heat then follows the orbit down.
     rounding: Option<(f64, f64)>,
+    /// The thermal history's tidal heat by date, W/m² (HF4c.1): once worked,
+    /// the regimes read it in place of the shared response.
+    tidal_steps: Option<Vec<(f64, f64)>>,
+    /// HF4c.2: the heat an ice shell made in itself by date, W/m², from the
+    /// thermal history (None before it has run: no shell heat known).
+    shell_steps: Option<Vec<(f64, f64)>>,
     locked: bool,
 }
 
@@ -689,12 +712,24 @@ impl Ctx<'_> {
             ("tidal_w_m2", tidal),
             ("round_ratio", round_ratio(b)),
             ("shell_activity", shell_activity(self.t_surface(t_gyr), q)),
+            (
+                "shell_renewal",
+                shell_renewal(
+                    self.shell_steps
+                        .as_deref()
+                        .map_or(0.0, |v| steps_at(v, t_gyr)),
+                    q,
+                ),
+            ),
         ])
     }
 
     /// Tidal heat flow at a date: today's, or a lone moon's on its rounding
     /// orbit then (HF6.2), plus any past span covering it.
     fn tidal_at(&self, t_gyr: f64) -> f64 {
+        if let Some(v) = &self.tidal_steps {
+            return steps_at(v, t_gyr);
+        }
         let own = match self.rounding {
             Some((birth, tau)) => rounded_heat(birth, t_gyr, tau),
             None => self.tidal,
@@ -804,6 +839,65 @@ pub fn shell_activity(t_surface_k: f64, q_w_m2: f64) -> f64 {
     x4 / (1.0 + x4)
 }
 
+/// How strongly an ice shell renews its surface, 0 to 1 (HF4c.2): the heat
+/// `shell_w_m2` its own tidal flexing makes in it against the heat rising
+/// from beneath, the rest of `q_w_m2`. A shell heated mostly from within
+/// warms its convecting interior to melting: hot, partly molten plumes rise
+/// to the base of the stiff lid and break the ground (lenticulae and chaos;
+/// Tobie et al. 2003, JGR 108, 5124, doi:10.1029/2003JE002099; Sotin et
+/// al. 2002, GRL 29, 1233, doi:10.1029/2001GL013844). Smooth in
+/// (shell / below)⁴, so it crosses one half where the two are equal
+/// (fudge register hf4c-shell-renewal-balance). Europa's shell makes about
+/// 0.012 W/m² over 0.005 from its rock (Hussmann et al. 2002, Icarus 156,
+/// 143, doi:10.1006/icar.2001.6776, find about 0.02 W/m² in all; Howell
+/// 2021, PSJ 2, 129, doi:10.3847/PSJ/abfe10, 0.024); Ganymede's and Callisto's make
+/// almost none now. Cracks crossing the whole shell are the plumes' test
+/// (`shell_activity`), not renewal's.
+pub fn shell_renewal(shell_w_m2: f64, q_w_m2: f64) -> f64 {
+    let below = (q_w_m2 - shell_w_m2).max(0.0);
+    if shell_w_m2 <= 0.0 {
+        return 0.0;
+    }
+    if below <= 0.0 {
+        return 1.0;
+    }
+    let x = shell_w_m2 / below;
+    let x4 = x * x * x * x;
+    x4 / (1.0 + x4)
+}
+
+/// The depth of a world's water as an outer shell of ice density over the
+/// rest, m (0 for a world with none): the layer an ocean can hide in.
+pub fn water_layer_m(b: &Body) -> f64 {
+    let r = b.radius_earth * R_EARTH_M;
+    let mass = b.mass_earth * M_EARTH_KG;
+    let w = crate::ice_ground::water_share(b).clamp(0.0, 1.0);
+    if b.deep_envelope || r <= 0.0 || mass <= 0.0 || w <= 0.0 {
+        return 0.0;
+    }
+    let v_body = 4.0 / 3.0 * m::PI * r * r * r;
+    let v_water = (w * mass / RHO_ICE).min(v_body);
+    r - m::cbrt((v_body - v_water) * 3.0 / (4.0 * m::PI))
+}
+
+/// The conductive thickness of an ice shell carrying `q_w_m2` out to a
+/// surface at `t_surface_k`, m: d = 651 ln(T_melt / T_surface) / q.
+pub fn ice_shell_m(t_surface_k: f64, q_w_m2: f64) -> f64 {
+    K_ICE_651 * m::ln(T_MELT_ICE_K / t_surface_k.max(1.0)) / q_w_m2.max(1e-12)
+}
+
+/// How surely liquid lies under a world's ice, 0 to 1: its water layer
+/// `layer_m` against the shell that conducts `q_w_m2`, smooth in
+/// (layer / shell)⁴ (a shell thinner than the layer leaves liquid under it).
+pub fn ocean_under_ice(layer_m: f64, t_surface_k: f64, q_w_m2: f64) -> f64 {
+    if layer_m <= 0.0 || q_w_m2 <= 0.0 || t_surface_k >= T_MELT_ICE_K {
+        return 0.0;
+    }
+    let x = layer_m / ice_shell_m(t_surface_k, q_w_m2).max(1.0);
+    let x4 = x * x * x * x;
+    x4 / (1.0 + x4)
+}
+
 /// Classify one world over its life.
 /// A world's mean surface temperature at `t_gyr` on its own axis (the star's
 /// age, as `Body::age_gyr` is), K: the same climate its envelope and tiles
@@ -841,6 +935,8 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
         fits,
         tidal,
         rounding,
+        tidal_steps: None,
+        shell_steps: None,
         locked,
     }
 }
@@ -877,8 +973,14 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
 pub const ENVELOPES_KEPT: usize = 256;
 
 /// A world's envelope worked out now, never from the kept ones.
-pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
-    let cx = ctx_of(s, b);
+/// The regime timeline from the classifier's rules, sampled each step and
+/// bisected at each crossing: its spans, the events between them and the
+/// regime now.
+fn classify(
+    s: &SurfaceSettings,
+    b: &Body,
+    cx: &Ctx,
+) -> (Vec<RegimeSpan>, Vec<RegimeEvent>, String) {
     // Sample dates: 0, the magma ocean's end, then every step to the present.
     let age = b.age_gyr.max(0.0);
     let mut dates = vec![0.0];
@@ -923,21 +1025,27 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
             }
             let at = if t == me { me } else { hi };
             let new = cx.rule_at(at);
-            timeline.push(span(&cx, &s.rules[cur].regime, start, at));
+            timeline.push(span(cx, &s.rules[cur].regime, start, at));
             events.push(RegimeEvent {
                 t_gyr: at,
                 subject: b.address.clone(),
                 from: s.rules[cur].regime.clone(),
                 to: s.rules[new].regime.clone(),
-                cause: cause(&cx, cur, new, at),
+                cause: cause(cx, cur, new, at),
             });
             cur = new;
             start = at;
         }
         prev = t;
     }
-    timeline.push(span(&cx, &s.rules[cur].regime, start, age));
-    let regime = s.rules[cur].regime.clone();
+    timeline.push(span(cx, &s.rules[cur].regime, start, age));
+    (timeline, events, s.rules[cur].regime.clone())
+}
+
+pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+    let mut cx = ctx_of(s, b);
+    let age = b.age_gyr.max(0.0);
+    let (timeline, events, regime) = classify(s, b, &cx);
     let def = &s.regimes[&regime];
     let r = b.radius_earth * R_EARTH_M;
     let mut env = SurfaceEnvelope {
@@ -973,7 +1081,25 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         omega: mean_motion(b, o),
         given: b.tidal_w_m2.is_some(),
     });
-    env.core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    let core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    env.core = core;
+    // The regimes again with the history's own tidal heat (HF4c.1 closing
+    // the classifier's shared copy): what the timeline's heat flow, plumes
+    // and shells read. The history itself kept the first pass's lids.
+    if let Some(c) = env.core.as_ref() {
+        cx.tidal_steps = Some(c.steps.iter().map(|x| (x.t_gyr, x.heat_tidal)).collect());
+        cx.shell_steps = Some(c.steps.iter().map(|x| (x.t_gyr, x.shell_heat)).collect());
+        let (timeline, events, regime) = classify(s, b, &cx);
+        let def = &s.regimes[&regime];
+        env.kind = def.kind.clone();
+        env.regime_label = def.label.clone();
+        env.dial = def.dial.clone();
+        env.speculative = def.speculative;
+        env.source = def.source.clone();
+        env.regime_now = regime;
+        env.timeline = timeline;
+        env.events = events;
+    }
     // The heat its own response gave now is the world's tidal heat (the
     // given heat where one is given): what plumes, ice and the rest read.
     if let Some(now) = env.core.as_ref().and_then(|c| c.steps.last()) {
@@ -989,6 +1115,23 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         }
     }
     env
+}
+
+/// A value kept by date, read linearly between dates and held past the
+/// ends.
+fn steps_at(v: &[(f64, f64)], t: f64) -> f64 {
+    let Some(first) = v.first() else { return 0.0 };
+    if t <= first.0 {
+        return first.1;
+    }
+    for w in v.windows(2) {
+        let ((t0, y0), (t1, y1)) = (w[0], w[1]);
+        if t <= t1 {
+            let f = if t1 > t0 { (t - t0) / (t1 - t0) } else { 1.0 };
+            return y0 + (y1 - y0) * f;
+        }
+    }
+    v.last().map_or(0.0, |x| x.1)
 }
 
 /// The orbit's mean motion, rad/s: the frequency a locked moon is flexed at.
@@ -1051,6 +1194,10 @@ fn describe(k: &str, v: f64) -> String {
             v
         ),
         "tidal_w_m2" => format!("tidal heat {:.3} W/m²", v),
+        "shell_renewal" => format!(
+            "ice shell renewal {:.2} (heat made in the shell against heat from below)",
+            v
+        ),
         _ => format!("{} {}", k.replace('_', " "), fmt_num(v)),
     }
 }
@@ -1121,6 +1268,7 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 },
                 tidal_w_m2: None,
                 tidal_rounding_gyr: None,
+                tidal_rock_share: None,
                 orbit: Some(Orbit {
                     a_au: p.a_au,
                     e: p.e,

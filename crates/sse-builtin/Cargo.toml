@@ -1,0 +1,9 @@
+[package]
+name = "sse-builtin"
+description = "SSE4 built-in files: the base packs and shipped fixtures, one copy each, by repository path"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]

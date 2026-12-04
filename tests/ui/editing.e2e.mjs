@@ -121,8 +121,11 @@ try {
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hash0);
     await gm.waitForFunction(() => /(^|about )1 AU$/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
     await shot(gm, `build-followed-${vp}`);
+    const hashEdited = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await gm.keyboard.press("Control+z");
     await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
+    // The card shows the value Undo put back at once; the state hash follows when the campaign's status is next read.
+    await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashEdited, { timeout: 20000 });
 
     // Drag the mark and let go: one change. Esc during a drag writes nothing.
     if (!(await strip.isVisible())) await row.locator('[data-handle="orbit"]').click();
@@ -154,8 +157,10 @@ try {
     // put; Esc puts it back and writes nothing.
     if (vp === "desk") {
       await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+      const hashDragged = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
       await gm.keyboard.press("Control+z");
       await gm.waitForFunction(() => /1\.52 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 20000 });
+      await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashDragged, { timeout: 20000 });
       await gm.waitForTimeout(1000); // the chart redraws Mars back at 1.52 AU after the card
       const hit = gm.locator('.area-chart .body[aria-label^="Mars,"] .hit').first();
       const sun = gm.locator('.area-chart .body[aria-label^="Sun"] .hit').first();

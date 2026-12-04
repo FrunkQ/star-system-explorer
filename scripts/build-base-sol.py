@@ -220,8 +220,25 @@ MOON_SURFACE = {
         "atmosphere.composition.ch4": val(TITAN_CH4, "1", "niemann2005", check="unverified",
                                           note="by volume near the surface (GCMS)"),
     },
+    # Triton (PQ10b): Voyager 2's radio occultation re-read with the 2017
+    # stellar occultation gives 14.1 +/- 0.4 microbar at the surface,
+    # nitrogen in vapour-pressure equilibrium with its ice (Marques Oliveira
+    # et al. 2022, abstract and introduction read 3 Dec 2026); methane about
+    # 1e-4 by volume (Tyler et al. 1989, abstract read 3 Dec 2026). Carbon
+    # monoxide (a few 1e-4, Lellouch et al. 2010) is left out: not read.
+    "triton": {
+        "planet.surface_temperature": val(38.0, "K", "tyler1989", note="the ice's temperature for vapour-pressure equilibrium, Voyager 2 (1989)"),
+        "atmosphere.surface_pressure": val(1.41, "Pa", "marquesoliveira2022", note="14.1 +/- 0.4 microbar (2017), back at the 1989 Voyager value"),
+        "atmosphere.main": val("n2", "substance", "marquesoliveira2022", note="nitrogen with a trace of methane, by volume"),
+        "atmosphere.composition.n2": val(0.9999, "1", "tyler1989", note="by volume; carbon monoxide left out (not read)"),
+        "atmosphere.composition.ch4": val(1e-4, "1", "tyler1989", note="about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"),
+    },
 }
 MOON_SURFACE_SOURCES = [
+    {"id": "marquesoliveira2022", "text": "Marques Oliveira, J. et al. 2022, A&A 659, A136: Triton's atmosphere from the 5 October 2017 stellar occultation (surface 14.1 +/- 0.4 microbar; Voyager 2 radio occultation re-analysed to agree)",
+     "status": "verified", "doi": "10.1051/0004-6361/202141443"},
+    {"id": "tyler1989", "text": "Tyler, G. L. et al. 1989, Science 246, 1466: Voyager radio science observations of Neptune and Triton (Triton's air in vapour-pressure equilibrium with its ice near 38 K, methane mixing ratio about 1e-4)",
+     "status": "verified", "doi": "10.1126/science.246.4936.1466"},
     {"id": "fulchignoni2005", "text": "Fulchignoni, M. et al. 2005, Nature 438, 785: in situ measurements of the physical characteristics of Titan's environment (surface 93.65 +/- 0.25 K, 1467 +/- 1 hPa)",
      "status": "verified", "doi": "10.1038/nature04314"},
     {"id": "niemann2005", "text": "Niemann, H. B. et al. 2005, Nature 438, 779: the abundances of constituents of Titan's atmosphere from the GCMS instrument on the Huygens probe (nitrogen and methane; methane share unverified)",
@@ -377,6 +394,7 @@ INTERIOR_SOURCES = [
     {"id": "lainey2009", "text": "Lainey, V., Arlot, J.-E., Karatekin, O. and Van Hoolst, T. 2009, Nature 459, 957: Strong tidal dissipation in Io and Jupiter from astrometric observations (Jupiter's k2/Q = (1.102 +/- 0.203) x 10^-5; Io's heat flow 2.24 +/- 0.45 W/m2 from its dissipation)", "status": "unverified", "doi": "10.1038/nature08108"},
     {"id": "lainey2017", "text": "Lainey, V. et al. 2017, Icarus 281, 286: New constraints on Saturn's interior from Cassini astrometric data (Saturn's k2/Q = (1.59 +/- 0.74) x 10^-4)", "status": "verified", "doi": "10.1016/j.icarus.2016.07.014"},
     {"id": "williams-boggs2016", "text": "Williams, J. G. and Boggs, D. H. 2016, Celestial Mechanics and Dynamical Astronomy 126, 89: Secular tidal changes in lunar orbit and Earth rotation (the Moon recedes 3.82 cm a year)", "status": "unverified", "doi": "10.1007/s10569-016-9702-3"},
+    {"id": "choblet2017", "text": "Choblet, G., Tobie, G., Sotin, C. et al. 2017, Nature Astronomy 1, 841: powering prolonged hydrothermal activity inside Enceladus (tidal friction in the unconsolidated core)", "status": "unverified", "doi": "10.1038/s41550-017-0289-8"},
     {"id": "howett2011", "text": "Howett, C. J. A., Spencer, J. R., Pearl, J. and Segura, M. 2011, JGR 116, E03003: High heat flow from Enceladus' south polar region measured using 10-600 cm-1 Cassini/CIRS data (15.8 +/- 3.1 GW from the south polar terrain)", "status": "verified", "doi": "10.1029/2010JE003718"},
 ]
 
@@ -399,6 +417,10 @@ TIDAL_K2_OVER_Q = {"jupiter": (1.102e-5, "lainey2009", "from a century of the Ga
 HEAT_FLOW = {"io": (2.24, "lainey2009", "2.24 +/- 0.45 W/m2 from Io's tidal dissipation, close to its infrared emission"),
              "enceladus": (15.8e9 / (4.0 * 3.141592653589793 * 252.1e3 ** 2), "howett2011",
                            "the south polar terrain's 15.8 +/- 3.1 GW over the whole moon: a lower limit")}
+# HF4c.2: where a measured heat is made, when it is known. Enceladus's is made in its porous rock core (Choblet et
+# al. 2017), which the tidal response does not model; without this the ocean under its ice would put it in the shell.
+HEAT_FLOW_ROCK_SHARE = {"enceladus": (1.0, "choblet2017",
+                                "tidal friction in the unconsolidated, water-filled rock core makes most of the heat")}
 GIANT_IMPACT = {"earth": (0.11, "canup-asphaug2001", "the Moon-forming impact"),
                 "venus": (0.1, "marchi2023", "a mantle-melting giant impact, modelled after Marchi et al. 2023 and Bussmann et al. 2025")}
 
@@ -486,6 +508,9 @@ def tide_facts(pid):
     if pid in HEAT_FLOW:
         h = HEAT_FLOW[pid]
         out["interior.heat_flow"] = val(h[0], "W/m2", h[1], note=h[2], check="unverified")
+    if pid in HEAT_FLOW_ROCK_SHARE:
+        w = HEAT_FLOW_ROCK_SHARE[pid]
+        out["interior.heat_flow_rock_share"] = val(w[0], "1", w[1], note=w[2], check="unverified")
     return out
 
 

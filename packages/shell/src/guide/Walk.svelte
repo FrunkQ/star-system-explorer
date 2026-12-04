@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import { guideSteps, stepDone, type Bookmark, type GuideDoc, type GuideSeen, type GuideStep } from "../../../ui-contract/src/index.ts";
+  import { GUIDE_PHONE_W, guideSteps, stepDone, type Bookmark, type GuideDoc, type GuideSeen, type GuideStep } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/index.ts";
   import { findTarget, shows } from "./find.ts";
 
@@ -30,7 +30,9 @@
     onend: (how: "done" | "left") => void;
   } = $props();
 
-  const steps: GuideStep[] = untrack(() => guideSteps(guide, built));
+  // How long a missing control is waited for before the step says it is not on screen here.
+  const LOST_MS = 25000;
+  const steps: GuideStep[] = untrack(() => guideSteps(guide, built, typeof window !== "undefined" && window.innerWidth < GUIDE_PHONE_W));
   let at = $state(0);
   let finished = $state(false);
   const step = $derived(steps[at]!);
@@ -46,6 +48,8 @@
   /** The gesture has been shown on this step; the control has been looked for a while and is not there. */
   let demoed = false;
   let lost = $state(false);
+  // The control not there yet, but the screen may still be opening (a postcard takes ~10 s, landing sites ~20 s).
+  let waiting = $state(false);
   /** How many times the gesture has been shown (on the page as data-walk-shown, for the browser test). */
   let shown = $state(0);
   let entered = 0;
@@ -57,7 +61,7 @@
   let vh = $state(typeof window === "undefined" ? 800 : window.innerHeight);
   let capW = $state(320);
   let capH = $state(160);
-  const phone = $derived(vw < 640);
+  const phone = $derived(vw < GUIDE_PHONE_W);
 
   // The layer is moved into an open modal dialog and back; `home` is the component's own node, which Svelte owns and
   // removes, so the layer is removed by hand when the walk ends wherever it is.
@@ -93,15 +97,21 @@
       if (root && host && root.parentElement !== host) host.appendChild(root);
       // The control drawn late (a screen still opening): show the gesture once it is there.
       if (found && s && !demoed && phase === "turn" && gestureOf(s) !== "none") void demo();
-      if (!found && s?.target && performance.now() - entered > 2500) lost = true;
-      else if (found) lost = false;
+      const gone = performance.now() - entered;
+      if (!found && s?.target) ((waiting = gone > 2500), (lost = gone > LOST_MS));
+      else if (found) ((lost = false), (waiting = false));
     }, 200);
     const size = () => ((vw = window.innerWidth), (vh = window.innerHeight));
     // A press on the step's control, seen before the control's own handler runs (capture), so a control that closes
     // itself still counts.
+    // A pointerup is counted a moment later, after the click it makes: counted at once, the caption changes (Done.) and
+    // can move over the control before the browser picks where a tap's click goes, so the control never gets it (4 Dec
+    // 2026, a phone: +20 Gyr and Throw away tapped during the demonstration did nothing, yet the walk moved on).
     const press = (e: Event) => {
       const t = e.target as Node | null;
-      if (el && t && el.contains(t)) pressed = true;
+      if (!el || !t || !el.contains(t)) return;
+      if (e.type === "pointerup") setTimeout(() => (pressed = true));
+      else pressed = true;
     };
     window.addEventListener("resize", size);
     document.addEventListener("click", press, true);
@@ -128,6 +138,7 @@
     stopDemo();
     demoed = false;
     lost = false;
+    waiting = false;
     entered = performance.now();
     const s = steps[i]!;
     if (s.place && goPlace) goPlace(s.place);
@@ -240,7 +251,8 @@
   // phone, a sheet at the foot. Without a control, at the foot of the stage.
   const GAP = 28;
   const cap = $derived.by(() => {
-    if (phone) return { x: 8, y: vh - capH - 8 };
+    // On a phone the sheet sits at the foot, or just above the control when the control is where the sheet would be.
+    if (phone) return box && box.y + box.h > vh - capH - 16 ? { x: 8, y: Math.max(8, box.y - capH - 16) } : { x: 8, y: vh - capH - 8 };
     const b = box;
     if (!b) return { x: Math.max(8, (vw - capW) / 2), y: vh - capH - 72 };
     const clampY = (y: number) => Math.min(Math.max(8, y), vh - capH - 8);
@@ -312,6 +324,7 @@
     {:else}
       <p class="say">{step.caption}</p>
       {#if step.target && !el && lost}<p class="lost" data-walk-lost>It isn't on screen here. Next moves on.</p>
+      {:else if step.target && !el && waiting}<p class="lost" data-walk-waiting>Still opening: it will be here in a moment.</p>
       {:else if phase === "done"}<p class="turn done" data-walk-done>{doneAtStart ? "Done already." : "Done."}</p>
       {:else if phase === "turn" && turnWords}<p class="turn" data-walk-turn>{turnWords}</p>{/if}
       <div class="row">

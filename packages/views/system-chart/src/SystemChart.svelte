@@ -7,25 +7,8 @@
 -->
 <script lang="ts" module>
   import { composeFaces, withFiner, TILE_SAMPLES, type AirShape as AirKept, type FieldReadJson, type LiveStar, type TrueTexture as Kept } from "../../../renderer/src/index.ts";
-  /** Surfaces read for True, by system and world, kept for the page (a string: why the world has none to show). */
-  const trueSurfaces = new Map<string, Kept | string>();
-  /** Plume facts from the same reads (the world's surface record), by system and world. */
-  const truePlumes = new Map<string, import("../../../renderer/src/index.ts").PlumeFacts>();
-  /** What a world's True face could not show as it is (renderer true-air.ts), by system and world. */
-  const trueSaid = new Map<string, string[]>();
-  /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), by system and world. */
-  type TrueAir = { ground?: Kept; clouds?: Kept; air?: AirKept; flatten?: number; stretch?: [number, number, number]; sea?: SeaGlint };
-  const trueAirs = new Map<string, TrueAir>();
-  /** Lays finer tiles (VP3 part 2) over the ground under a world's clouds; the new entry, or null when nothing changed. */
-  function finerGround(key: string, fine: Parameters<typeof withFiner>[1]): TrueAir | null {
-    const a = trueAirs.get(key);
-    if (!a?.ground?.faces || !fine.length) return null;
-    const ground = withFiner(a.ground, fine);
-    if (ground === a.ground) return null;
-    const next = { ...a, ground };
-    trueAirs.set(key, next);
-    return next;
-  }
+  // Every world's True look, read once for the page and shared with the body card's globe (body/src/true-store.ts).
+  import { trueSurfaces, truePlumes, trueSaid, trueAirs, finerGround, readTrueWorld, type TrueAir } from "../../body/src/true-store.ts";
   /** Stars read for True's living star, by system and star (a string: why there is none). */
   const liveStars = new Map<string, LiveStar | string>();
   /** read_field's Solar System fixture, read once for the page (Mag, V10e). */
@@ -41,7 +24,8 @@
   import ShipsLayer from "./ShipsLayer.svelte";
   import { chartProject, holderAt } from "./range-place.ts";
   import { System3D, bandsFromScene, fromSmallSample, fromSystemScene, readRings, readSmallSample, type RingReader, type SmallReader, type SmallSample } from "../../system-3d/src/index.ts";
-  import type { KernelRing } from "../../../renderer/src/index.ts";
+  import { readCloudDecks, type CloudDecks, type KernelRing } from "../../../renderer/src/index.ts";
+  import { clockAt, constant as sheetConstant } from "../../../ui-contract/src/index.ts";
   import { loadSystemAurorae, type AuroraPlan, type AuroraSystemReader, readSeaGlint, readUmbras, type GlintReader, type SeaGlint, type UmbraReader, plumeFacts, readLiveStar, readingStar, readTrueFace, readTrueShape, starsBehind, galaxiesBehind, adaptingWeights, skyDome, starCss, type AirShape, type FaceReader, type PlumeFacts, type ShapeReader, type StarReader, type TrueTexture, type GroundView } from "../../../renderer/src/index.ts";
   import { finerTiles, readDeep, wantFiner, onFinerDropped, keepSystem, noteInput, setGroundHost, mayReadAhead, readLevel, finerNotWanted, WARM_LEVEL } from "../../body/src/finer-tiles.ts";
   import { drawnSize, groundWants } from "../../../renderer/src/ground-wants.ts";
@@ -642,54 +626,14 @@
         const key = `${sys}|${s.address}`;
         if (!trueSurfaces.has(key)) {
           reading = { done, of: order.length, none, why: noneWhy, inView, ahead: left.length };
-          // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts). The surface record
-          // read on the way carries the world's plume facts (renderer plumes.ts).
-          let record: unknown = null;
-          const k = ctx.session as unknown as FaceReader;
-          // The session's own methods, bound to it (they use its private state), with its tile read noting the record.
-          const reader = new Proxy(k, {
-            get: (t, p) =>
-              p === "surfaceTiles"
-                ? async (a: string, b: string) => {
-                    const r = await ctx.session.surfaceTiles(a, b);
-                    if (r.ok) record = r.record ?? null;
-                    if (r.ok && seasonal(r.tiles)) trueSeasonal.add(key);
-                    return r;
-                  }
-                : typeof (t as unknown as Record<string | symbol, unknown>)[p] === "function"
-                  ? ((t as unknown as Record<string | symbol, (...x: unknown[]) => unknown>)[p]!).bind(t)
-                  : (t as unknown as Record<string | symbol, unknown>)[p],
-          });
-          const f = await readTrueFace(reader, sys, s.address);
-          trueSurfaces.set(key, typeof f === "string" ? f : f.tex);
-          trueSeasons.set(key, seasonOf(s.address));
-          if (typeof f !== "string") trueSaid.set(key, f.said);
-          // A giant's stirred still, when its GPU has built it (WS5): it takes the unstirred face's place.
-          if (typeof f !== "string" && f.stirred) {
-            const was = f.tex;
-            const addr = s.address;
-            void f.stirred.then((still) => {
-              if (!still || trueSurfaces.get(key) !== was) return;
-              trueSurfaces.set(key, still);
+          const addr = s.address;
+          await readTrueWorld(ctx, sys, addr, label(s), {
+            tiles: (r) => void (seasonal(r.tiles) && trueSeasonal.add(key)),
+            stirred: (was, still) => {
               if (untrack(() => surfaces.get(addr)) === was) surfaces = new Map(untrack(() => surfaces)).set(addr, still);
-            });
-          }
-          const pf = plumeFacts(record);
-          if (pf) truePlumes.set(key, pf);
-          // Its clouds alone over its ground, and its air's rim (VP-A3, VP-A4).
-          // And how much its spin flattens it (TA6).
-          const shape = await readTrueShape(ctx.session as unknown as ShapeReader, sys, s.address);
-          if (typeof shape !== "string") trueSaid.set(key, [...(trueSaid.get(key) ?? []), `${label(s)}: ${shape.said}.`]);
-          const flat = typeof shape === "string" ? {} : shape.stretch ? { stretch: shape.stretch } : { flatten: shape.f };
-          // Its seas' glint, from the kernel (EC2): only a face that shows liquid ground asks.
-          const wet = typeof f !== "string" && !!(f.ground ?? f.tex).faces?.faces.some((x) => !!x && x.liquid.some((v) => v > 0));
-          const sea = wet ? await readSeaGlint(ctx.session as unknown as GlintReader, sys, s.address) : null;
-          const seaOf = sea ? { sea } : {};
-          if (typeof f !== "string" && (f.clouds || f.air || "flatten" in flat || "stretch" in flat || sea)) trueAirs.set(key, { ...(f.ground ? { ground: f.ground } : {}), ...(f.clouds ? { clouds: f.clouds } : {}), ...(f.air ? { air: f.air } : {}), ...flat, ...seaOf });
-          // Finer tiles already read on this page (VP3 part 2) are laid over the ground at once.
-          const kept = trueSurfaces.get(key);
-          if (kept && typeof kept !== "string") trueSurfaces.set(key, withFiner(kept, finerTiles(key)));
-          finerGround(key, finerTiles(key));
+            },
+          });
+          trueSeasons.set(key, seasonOf(s.address));
         }
         const kp = truePlumes.get(key);
         if (kp && g === trueGen) plumes = new Map(plumes).set(s.address, kp);
@@ -703,6 +647,80 @@
       }
       reading = { done, of: order.length, none, why: noneWhy, inView: false, ahead: 0 };
     })());
+  });
+  // PQ-CL2: the chosen world's clouds follow the clock (Alex, 1 Dec: "cheat using shaders ... just let it roll"). The
+  // kernel's decks are read at dates on a lattice (a day apart, or wider at faster rates so a read comes at most about
+  // every CLOUD_KEY_WALL_S of real time), one ahead of the clock, and the GPU rolls the last toward the next by each
+  // deck's zonal wind (gpu-cloud-decks.ts). Stopped, the decks are the kernel's for the date shown. A few small
+  // pictures a world, dropped once the clock has passed them.
+  const CLOUD_KEY_WALL_S = 2;
+  $effect(() => {
+    const sys = scene.system;
+    const sel = ctx.workspace.selection;
+    if (!looksTrue || ctx.session.seat.authority !== "gm" || ctx.workspace.held || !sel) return;
+    const key = `${sys}|${sel}`;
+    const session = untrack(() => ctx.session) as unknown as FaceReader;
+    const keys = new Map<number, CloudDecks | null | "reading">();
+    let stopped = false;
+    let busy = false;
+    let lastRead_ms = 0;
+    const day = sheetConstant("day");
+    const tick = () => {
+      if (stopped) return;
+      const a = trueAirs.get(key);
+      const c = untrack(() => ctx.workspace.clock);
+      const time = untrack(() => ctx.workspace.time);
+      if (!a?.clouds?.decks || !c || !time) return;
+      // Until the clock first runs, the face read at the open is the kernel's picture: no second read of the same
+      // date (the worker is shared, and an edit made meanwhile should not wait behind a cloud picture).
+      if (c.rate === 0 && !keys.size) return;
+      const T = clockAt(c, performance.now());
+      const step = c.rate > 0 ? day * 2 ** Math.max(0, Math.ceil(Math.log2((c.rate * CLOUD_KEY_WALL_S) / day))) : 0;
+      const at = step ? Math.floor(T / step) * step : T;
+      // Where a read lands: as far ahead as the clock runs while the last read took (a slow device reads further
+      // ahead rather than always arriving after the clock has passed its date).
+      const lead = step ? Math.max(1, Math.ceil((lastRead_ms / 1000) * c.rate / step)) : 0;
+      const want = step ? (lead > 1 ? [at + lead * step] : [at, at + step]) : [at];
+      for (const w of want) {
+        if (busy || keys.has(w)) continue;
+        busy = true;
+        keys.set(w, "reading");
+        const t0 = performance.now();
+        void readCloudDecks(session, sys, sel, Number(time.epoch_s) + w, w).then((d) => {
+          lastRead_ms = performance.now() - t0;
+          keys.set(w, d);
+          busy = false;
+          tick();
+        });
+        break;
+      }
+      // The latest key at or before the clock, and the first after it.
+      let wa = -Infinity;
+      let wb = Infinity;
+      for (const [w, d] of keys) {
+        if (!d || d === "reading") continue;
+        if (w <= T && w > wa) wa = w;
+        if (w > T && w < wb) wb = w;
+      }
+      const A = keys.get(wa);
+      const B = step ? keys.get(wb) : null;
+      if (A && A !== "reading") {
+        const n = B && B !== "reading" ? B : null;
+        if (a.clouds.decks !== A || (a.cloudsNext ?? null) !== n) {
+          const entry: TrueAir = { ...a, clouds: { ...a.clouds, decks: A }, cloudsNext: n };
+          trueAirs.set(key, entry);
+          airs = new Map(untrack(() => airs)).set(sel, entry);
+        }
+      }
+      // Keys the clock has passed are let go (a few small pictures at most); so are keys left behind by a jump back.
+      for (const w of [...keys.keys()]) if (keys.get(w) !== "reading" && (w < wa || (w > wb && !want.includes(w)) || (!step && w !== at))) keys.delete(w);
+    };
+    const timer = setInterval(tick, 250);
+    untrack(tick);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
   });
   // PQ0: finer ground for every world drawn large (renderer ground-wants.ts, noted by the drawing), largest first,
   // a few times a second; worlds not on screen are warmed to level 1 when the page is idle (finer-tiles.ts holds

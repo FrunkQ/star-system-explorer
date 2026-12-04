@@ -34,12 +34,17 @@ impl Level {
     }
 }
 
-/// Key a climate result is kept under: world, code version, level, epoch.
+/// Key a climate result is kept under: world, code version, level, epoch
+/// snapped to the nearest thousand years, and the hash of its conditions.
+/// A climate is worked out from its conditions alone, so the epoch only
+/// labels it; snapping lets a re-read a day or a century later reuse it
+/// (KR1, Alex 3 Dec 2026). Before, every new date missed.
 pub fn key(c: &Conditions, level: Level, epoch_myr: f64) -> String {
     let facts = serde_json::to_string(c).expect("plain data");
     let h = sse_core::ContentHash::of(&facts).expect("hash").hex();
+    let kyr = m::round(epoch_myr * 1.0e3) as i64;
     format!(
-        "{}|{CLIMATE_VERSION}|{}|{epoch_myr}|{}",
+        "{}|{CLIMATE_VERSION}|{}|{kyr}kyr|{}",
         c.address,
         level.word(),
         &h[..16]
@@ -115,6 +120,12 @@ pub struct Climate {
     /// storms), m/s.
     #[serde(default)]
     pub gust_m_s: Vec<f64>,
+    /// W10: what the daytime convective boundary layer over dry ground (its
+    /// thermals) adds to the spread of each 10 m wind component, m/s, as a
+    /// day's mean: the thermals' spread times √(their share of the day).
+    /// Added in quadrature to the storms' spread over land, never over a sea.
+    #[serde(default)]
+    pub convect_m_s: Vec<f64>,
     pub albedo: Vec<f64>,
     /// Each season's steady state at phase (k + ½) / n of the year.
     pub seasons: Vec<Season>,
@@ -252,6 +263,7 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
         wind_m_s: annual.wind_m_s.clone(),
         wind10_m_s: vec![],
         gust_m_s: vec![],
+        convect_m_s: vec![],
         albedo: annual.albedo.clone(),
         condensate: annual.condensate.clone(),
         seasons,
@@ -262,6 +274,7 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
         why,
     };
     (out.wind10_m_s, out.gust_m_s) = crate::wind::ten_metre(cs, &out);
+    out.convect_m_s = crate::wind::convective(cs, &out);
     out
 }
 
@@ -435,6 +448,26 @@ impl Climate {
     /// Mean wind speed at 10 m at a latitude, m/s.
     pub fn speed10_at(&self, lat_deg: f64) -> f64 {
         let (u, s) = self.wind10_at(lat_deg);
+        crate::wind::mean_speed(u, s)
+    }
+
+    /// The 10 m wind over dry ground at a latitude: the mean eastward wind
+    /// and the spread of each component with the daytime thermals added
+    /// (W10), m/s.
+    pub fn land_wind10_at(&self, lat_deg: f64) -> (f64, f64) {
+        let (u, s) = self.wind10_at(lat_deg);
+        let c = if self.convect_m_s.len() == self.lat_deg.len() {
+            self.lerp(&self.convect_m_s, lat_deg)
+        } else {
+            0.0
+        };
+        (u, m::sqrt(s * s + c * c))
+    }
+
+    /// Mean wind speed at 10 m over dry ground at a latitude, m/s: the one
+    /// near-ground wind blown sand and dust read.
+    pub fn land_speed10_at(&self, lat_deg: f64) -> f64 {
+        let (u, s) = self.land_wind10_at(lat_deg);
         crate::wind::mean_speed(u, s)
     }
 

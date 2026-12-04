@@ -624,6 +624,20 @@ pub fn energy_bands(
     edges_kev: &[f64],
     column_kg_m2: f64,
 ) -> Vec<EnergyBand> {
+    bands_of(belts, bs, distance_m, edges_kev, Some(column_kg_m2))
+}
+
+/// `energy_bands`, with the share kept in a layer worked out only when a
+/// column is given (None leaves `in_layer_kev_cm2_s` at 0): a moon's ground
+/// reads only what arrives, and the layer's integral is most of the cost.
+fn bands_of(
+    belts: &Belts,
+    bs: &BeltSettings,
+    distance_m: f64,
+    edges_kev: &[f64],
+    column: Option<f64>,
+) -> Vec<EnergyBand> {
+    let column_kg_m2 = column.unwrap_or(0.0);
     let shape = Shape {
         index: bs.index,
         break_kev: belts.break_kev,
@@ -685,7 +699,10 @@ pub fn energy_bands(
                 from_kev: w[0],
                 to_kev: w[1],
                 incident_kev_cm2_s: log_int(w[0], w[1], &|e| per(e) * e),
-                in_layer_kev_cm2_s: log_int(w[0], w[1], &|e| per(e) * deposit(e)),
+                in_layer_kev_cm2_s: match column {
+                    Some(_) => log_int(w[0], w[1], &|e| per(e) * deposit(e)),
+                    None => 0.0,
+                },
             }
         })
         .collect()
@@ -782,7 +799,7 @@ pub(crate) fn moon_grounds(
         let l = a / r;
         let lag = spin_rate - m::sqrt(b.gm_m3_s2 / (a * a * a));
         let rel = |e_kev: f64| lag + drift_rate(q, b0, r, l, pv_of(e_kev), b.polarity);
-        let bands = energy_bands(belts, bs, a, edges, 0.0);
+        let bands = bands_of(belts, bs, a, edges, None);
         let (mut trail, mut lead) = (0.0, 0.0);
         for band in &bands {
             let mid = m::sqrt(band.from_kev * band.to_kev);

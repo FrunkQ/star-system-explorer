@@ -9,7 +9,7 @@ use sse_weather::{Conditions, Date, Pin, WeatherBlock};
 type Out = Result<Response, Response>;
 
 /// What `want` may be, as the refusal names them.
-const WANTS: &str = "climate, systems, field, patch, glint, report, column or sound";
+const WANTS: &str = "climate, systems, field, patch, glint, report, column, from_here or sound";
 
 fn to_json<T: serde::Serialize>(t: &T) -> serde_json::Value {
     serde_json::to_value(t).expect("plain data")
@@ -275,6 +275,23 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
             to_json(&sse_weather::hooks::column(
                 &block, &c, date, a.lat, a.lon, &pins, None,
             ))
+        }
+        "from_here" => {
+            // What light is like at every level of a giant's air ("From here", FH1 to FH3).
+            rule_only("from_here")?;
+            to_json(
+                &crate::from_here::read(
+                    &block,
+                    &c,
+                    date,
+                    a.lat,
+                    a.lon,
+                    &pins,
+                    &a.sheet,
+                    a.light_t_k,
+                )
+                .map_err(|e| err("no_column", e))?,
+            )
         }
         "sound" => {
             rule_only("sound")?;

@@ -40,7 +40,7 @@
     "vent_h2_mol_yr_per_w": 0.0064,
     "anoxic_below_o2": 1e-05,
     "anoxic_fe2_mol_yr_per_w": 7.0,
-    "vents_above_w_m2": 0.03,
+    "vents_above_w_m2": 0.0,
     "recycling_gyr": {
      "mobile-lid": 0.8,
      "ice-shell": 0.05
@@ -64,7 +64,7 @@
      "vent_h2_mol_yr_per_w": "Hydrothermal hydrogen, about 3e11 mol a year (Kharecha et al. 2005; Sleep and Bird 2007), over Earth's 47 TW of internal heat (Davies and Davies 2010)",
      "anoxic_fe2_mol_yr_per_w": "Ferrous iron from vents into an ocean without oxygen: about 1e15 mol a year in the Archean (Canfield et al. 2006) over about three times today's heat flow",
      "anoxic_below_o2": "The O2 mixing ratio at which the sea keeps half its vent iron: the iron supply is graded as 1 / (1 + O2 / this), the same blend the air box uses between oxic and anoxic chemistry (fudge F4); the Archean ocean was anoxic below about this (Lyons et al. 2014). Fudge L3-grades",
-     "vents_above_w_m2": "Hydrothermal vents need an interior hot enough to drive water through rock: a sketch threshold between Mars (about 0.02 W/m², no vents today) and Europa (about 0.05 W/m², tidal heat). Still a switch, not yet graded: fudge L3-vents",
+     "vents_above_w_m2": "Vents wherever liquid water lies on rock that still makes heat: water cycles through the cooling, cracking rock and comes back with hydrogen from serpentinisation, in proportion to the rock's heat (Vance et al. 2007, Astrobiology 7, 987, doi:10.1089/ast.2007.0075). 0 sets no floor; the heat read is the rock's, not an ice shell's own (Europa's rock gives about 0.005 W/m², its shell about 0.012). Fudge L3-vents",
      "recycling_gyr": "How long a surface lasts: about 0.8 Gyr under plate tectonics (the L1d fixture's Earth), about 50 Myr for an active ice shell (Europa's surface age, Zahnle et al. 2003); none for a stagnant lid",
      "reducing_above_h2": "The H2 mixing ratio at which air counts half as reducing: in hydrogen air methane is what carbon becomes without life (a giant's air), so methane there is no sign of anything (Krissansen-Totton et al. 2018, Science Advances 4, eaao5747). Graded as x^n / (x^n + this^n); methane alone weighs as evidence by its likelihood ratio to the power (1 - that) times nothing-seen's to the power of that. Fudge L3-grades",
      "reducing_hill": "How sharply air turns reducing with its hydrogen (the n above): 4 puts Earth's half a part per million at nothing and Jupiter's 86% at all but one in five thousand. Authored, fudge L3-grades",
@@ -2140,7 +2140,6 @@
     "ch4_life_oxic_yr": 9.1,
     "ch4_life_anoxic_yr": 1000.0,
     "o2_switch_fraction": 1e-05,
-    "escape_mol_yr_per_f": 6.7e+15,
     "land_weathering_factor": 4.0,
     "fire_k": 3.0,
     "ignition_slope": 48.0,
@@ -2148,6 +2147,46 @@
     "ignition_max": 5.0,
     "photorespiration": 0.5,
     "decomposer_h": 1.0,
+    "decomposer_a": 2.1276,
+    "decomposer_b": 0.755,
+    "sulfur": {
+     "pyrite_burial_mol_yr": 530000000000.0,
+     "pyrite_weathering_mol_yr": 530000000000.0,
+     "gypsum_burial_mol_yr": 1000000000000.0,
+     "gypsum_weathering_mol_yr": 1000000000000.0,
+     "marine_burial_mol_yr": 4500000000000.0,
+     "pyrite_oxygen_power": 0.5,
+     "least_oxygen": 1e-06,
+     "sulfate_mol": 4e+19,
+     "pyrite_mol": 1.8e+20,
+     "gypsum_mol": 2e+20,
+     "o2_per_s": 2.0,
+     "start_sulfate_share": 0.0,
+     "start_gypsum_share": 0.0
+    },
+    "crust": {
+     "upper_g": 2.44e+24,
+     "lower_g": 1.75e+25,
+     "iron_share": 0.07,
+     "iron_g_mol": 55.845,
+     "ratio_start": 0.111,
+     "ratio_now": 0.25,
+     "log_fo2_start": -15.8,
+     "log_fo2_now": -14.2,
+     "fit_low": -3.0,
+     "fit_high": 2.0,
+     "upper_turnover_myr": 1800.0,
+     "metamorphic_km": 0.256,
+     "carbon_fluid_mol_yr": 20000000000000.0,
+     "volcanic_mol_yr": 1500000000000.0,
+     "q_ref_mol_yr": 3000000000000.0,
+     "sediment_carbon_mol": 1.25e+21,
+     "subduction_myr": 2700.0,
+     "h2_saturated": [0.058, 1.75, 0.012, 2.44, 0.072, 0.85, -2.3, -2.1, -1.3, -1.1],
+     "h2_low_graphite": [0.383, 1.59, 0.025, 2.79, 0.187, 0.87, -2.3, -2.1, -1.3, -1.1],
+     "ch4_saturated": [14.08, 1.23, 0.06, 5.02, 0.194, 1.36, -1.5, -1.3, -0.4, 0.0],
+     "ch4_low_graphite": [1.323, 2.06, 0.015, 4.19, 0.263, 0.76, -2.0, -1.8, -1.0, -0.7]
+    },
     "sources": [
      "Oxygen as a balance of sources (organic burial, hydrogen escape) and sinks (reducing gases, oxidative weathering): Catling and Claire 2005, https://doi.org/10.1016/j.epsl.2005.06.013",
      "Hydrogen escape and methane in the Archean irreversibly oxidise the Earth: Catling, Zahnle and McKay 2001, https://doi.org/10.1126/science.1061976",
@@ -2158,7 +2197,13 @@
      "Methane lifetime 9.1 +/- 0.9 yr today (total atmospheric; tropospheric OH alone 11.2 yr) and much longer in an anoxic air: Prather, Holmes and Hsu 2012, https://doi.org/10.1029/2012GL051440; Pavlov et al. 2000, https://doi.org/10.1029/1999JE001134",
      "E3 competing sinks. Fire ignition index clamp(48 r - 9.08, 0, 5) and land-biomass factor k_fire / (k_fire - 1 + ignition) with k_fire 3: COPSE reloaded, Lenton, Daines and Mills 2018, Earth-Science Reviews 178, 1-28, eq. 4, https://doi.org/10.1016/j.earscirev.2017.12.004; photorespiration 1.5 - 0.5 O2/O2_0: COPSE, Bergman, Lenton and Watson 2004 eq. 4, https://doi.org/10.2475/ajs.304.5.397; Lenton and Watson 2000, https://doi.org/10.1029/1998GB900015 (checked at source 19 Nov 2026)",
      "Fire does not spread below about 16% O2 and rises steeply from 19 to 22%: Belcher et al. 2010, https://doi.org/10.1038/ngeo923",
-     "Aerobic decomposition lowers organic burial efficiency as O2 rises: Betts and Holland 1991, Global and Planetary Change 5, 5-18, https://doi.org/10.1016/0921-8181(91)90123-E; COPSE reloaded uses it as f(O2) = 2.1276 exp(-0.755 O2/O2_0) (Lenton et al. 2018 eq. 35). The form and strength here are a stand-in, see docs/fudges.md"
+     "Aerobic decomposition lowers organic burial efficiency as O2 rises: Betts and Holland 1991, Global and Planetary Change 5, 5-18, https://doi.org/10.1016/0921-8181(91)90123-E; used as COPSE reloaded's f(O2) = 2.1276 exp(-0.755 O2/O2_0) at every oxygen level (Lenton et al. 2018 eq. 35), so an anoxic sea buries about twice today's share (L2-feed, 27 Nov 2026)",
+     "Hydrogen escape at the diffusion limit 2.5e13 f_T cm^-2 s^-1 over the world's area (block sse.atmosphere.diffusion_limited_escape; Catling, Zahnle and McKay 2001, https://doi.org/10.1126/science.1061976), with f_T = 2 f_CH4: H2 itself is not yet in the air box",
+     "F3 sulfur cycle: COPSE's sulfate, pyrite and gypsum reservoirs and their burial and weathering forms with the Bergman 2004 values (k_mpsb = k21 = 0.53e12, k_mgsb = k22 = 1e12 mol S a year, k2_mocb 4.5e12; S0 4e19, PYR0 1.8e20, GYP0 2e20 mol; O2 changes by 2 per sulfur between sulfate and pyrite; no sulfur degassing, so the volcanic reducing gases are not counted twice): Bergman, Lenton and Watson 2004, https://doi.org/10.2475/ajs.304.5.397, as code in PALEOtoolkit's PALEOcopse.jl (ModelBergman2004.jl, read 27 Nov 2026). Earth's crustal sulfur starts as pyrite (a young crust is reduced; the Archean sea held little sulfate) and every extensive number scales with the world's area; calcium and carbonate weathering are held at today's (docs/fudges.md F3)",
+     "F2 redox half: the crust as two boxes of reductant counted as ferrous iron (upper 2.44e24 g above the weathering horizon, lower 1.75e25 g, 7% iron, Fe3+/Fe2+ 0.111 at the start and 0.25 today; upper crust turnover 1800 Myr, the share of sedimentary rock eroded against metamorphosed (Daines, Mills and Lenton 2017 Fig. 1a, rather than the 400 Myr first used); buried carbon reduces the upper crust, oxidative weathering oxidises it, metamorphic gases oxidise the lower), the crust's oxygen fugacity from its iron (eq. 27, pinned by the paper's worked values -15.8 and -14.2 and its reading of today's crust as QFM), the metamorphic H2/CO2 and CH4/CO2 fits of Table 1, metamorphic reductants km Q F_C/(1 + χCH4)(χH2 + χCH4) with the untuned km 0.256 and F_C 20 Tmol a year (eqs 29, 30), volcanic reductants 1.5 Tmol a year today: Claire, Catling and Zahnle 2006, https://doi.org/10.1111/j.1472-4669.2006.00084.x. Q is the world's heat against today's Earth (its reducing gases over 3 Tmol a year); Sack et al. 1980 Table 3, which would add the rock's composition and temperature to eq. 27, is not yet read (docs/fudges.md F2)",
+     "Volcanic reducing gases today 0.33 to 1.6 Tmol O2-equivalent a year (H2, CO and H2S, Table 1), about three times that in the Archean: Zahnle, Claire and Catling 2006, https://doi.org/10.1111/j.1472-4669.2006.00085.x",
+     "Oxidative weathering limited by both the oxygen and the supply of old organic carbon brought up by erosion: weathering ~ k_oxidw (pO2)^0.5 x C/C0, with k_oxidw 3.75 Tmol a year at today's air, sedimentary organic carbon recycled by erosion about 3.5 times as fast as by metamorphism: Daines, Mills and Lenton 2017, https://doi.org/10.1038/ncomms14379. Today's sedimentary organic carbon C0 1.25e21 mol: Bergman, Lenton and Watson 2004, https://doi.org/10.2475/ajs.304.5.397",
+     "Sedimentary organic carbon subducted 4.4 to 5.5 Mt C a year, carrying the inventory down in about 2.7 Gyr (block sse.redox.carbon_subduction): Plank and Malinverno 2026, Geochemistry, Geophysics, Geosystems, https://doi.org/10.1029/2025gc012824; about 1.1 Tmol a year, Derry 2024, PNAS, https://doi.org/10.1073/pnas.2409333121 (cross-check)"
     ]
    }
   }

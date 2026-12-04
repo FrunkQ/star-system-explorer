@@ -239,7 +239,15 @@ pub struct MainLayer {
     /// The particles' effective radius, µm, and density, kg/m³.
     pub particle_um: f64,
     pub particle_kg_m3: f64,
+    /// Its depth over a belt as a share of a zone's (zones thicker, Braude et al. 2020 section 5.2), from the
+    /// retrievals that give both, not the table decks' ratio; absent: the same everywhere.
+    #[serde(default = "whole")]
+    pub belt_share: f64,
     pub source: String,
+}
+
+fn whole() -> f64 {
+    1.0
 }
 
 /// Clouds from the air's own mix (P1): every substance on the data sheet that can condense, tested on the giant's
@@ -704,10 +712,15 @@ impl Profile {
 
 const BAR_PA: f64 = 1.0e5;
 
+/// The deepest level the column is worked out to, bar: decks are searched for going up from here, and the air
+/// below it is taken as the dry adiabat of an ideal gas no further ("From here" reads it as where checked physics
+/// ends).
+pub const COLUMN_BOTTOM_BAR: f64 = 1000.0;
+
 /// Where `test` first holds going up from 1000 bar to the top of the profile, bar: steps of a twentieth of a
 /// scale height of pressure, then 40 halvings. None when it never starts to hold (or already holds at the bottom).
 fn first_saturation(top: f64, test: &dyn Fn(f64) -> bool) -> Option<f64> {
-    let mut p = 1000.0;
+    let mut p = COLUMN_BOTTOM_BAR;
     if test(p) {
         return None;
     }
@@ -2176,11 +2189,13 @@ pub fn giant_cell(
         .map(|(k, d)| {
             if d.observed {
                 // The main cloud is global (Braude et al. 2020: "thick, global", its base the same in zones and
-                // belts); zones hold more of it than belts, so its depth takes the band share and its cover is whole.
+                // belts); zones hold more of it than belts by the observed layer's own belt share (the retrievals'
+                // zone and belt depths, not the table decks' ratio), and its cover is whole.
+                let share = cl.main_layer.as_ref().map_or(1.0, |ml| ml.belt_share);
                 deck(
                     1.0,
                     &d.condensate,
-                    d.optical_depth * band_tau,
+                    d.optical_depth * (share + (1.0 - share) * w),
                     d.particle_um,
                 )
             } else if d.from_mix {
@@ -2383,7 +2398,7 @@ pub fn fixtures() -> Vec<GiantFixture> {
     struct F {
         worlds: Vec<GiantFixture>,
     }
-    let f: F = serde_json::from_str(include_str!("../../../tests/fixtures/weather/giants.json"))
+    let f: F = serde_json::from_str(sse_builtin::text("tests/fixtures/weather/giants.json"))
         .expect("giant fixtures");
     f.worlds
 }

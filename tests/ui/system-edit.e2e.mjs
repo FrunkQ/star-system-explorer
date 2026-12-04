@@ -31,7 +31,8 @@ try {
     await gm.goto(base);
     await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 20000 });
     await gm.locator('[data-door="sol"]').click();
-    await gm.locator(".area-chart .body").first().waitFor({ timeout: 20000 });
+    // The Solar System itself, not the sample system the chart holds while Sol is still being worked out.
+    await gm.locator('.area-chart .body[aria-label^="Jupiter,"]').first().waitFor({ timeout: 30000 });
     await gm.waitForTimeout(1500);
     await desk(gm, "Edit");
     await gm.waitForTimeout(600);

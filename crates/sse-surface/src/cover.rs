@@ -650,6 +650,11 @@ pub struct Layers {
     /// on a world with no air or no ground.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dust: Vec<u8>,
+    /// PQ6b: bare rock's 550 nm reflectance under air, by material index
+    /// (`ice_ground::under_air_optics`, from base-surface `ground`): what
+    /// the wind sweeps bare of its dust mantle is unweathered rock.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rock: Vec<(u8, f64)>,
 }
 
 /// Depths at which a world reads its snow cover share off the block (PQ15c).
@@ -808,7 +813,8 @@ fn dust_mantle_grid(
             // Winds that start sand moving or, where subliming ice lofts
             // it, every wind that keeps it moving.
             // The thresholds are the cell's own; only the wind changes.
-            let sa = salt::saltation(ss, rho, g, gr, means[0], loft);
+            let mu = salt::viscosity(ss, &c.gases, c.mean_molar_kg, t);
+            let sa = salt::saltation(ss, rho, mu, g, gr, means[0], loft);
             let n = means
                 .iter()
                 .map(|u| {
@@ -1116,6 +1122,7 @@ pub fn layers(
         cover_top_m,
         year_phase: None,
         dust,
+        rock: crate::ice_ground::under_air_optics(&s.ground),
     };
     // Built layer by rule.
     if solid {
@@ -1809,9 +1816,11 @@ impl Layers {
                 break;
             }
         }
-        // PQ19: bare rock the wind keeps swept shows its own reflectance (the
-        // data sheet's, as on an airless world); under the dust mantle the
-        // regime's ground stands, mixed by the share the mantle covers.
+        // PQ19: bare rock the wind keeps swept shows its own reflectance;
+        // under the dust mantle the regime's ground stands, mixed by the
+        // share the mantle covers. PQ6b: under air the swept rock is
+        // unweathered rock, the base-surface `ground.under_air` row (fresh
+        // basalt), not an airless world's space-weathered soil.
         // The ground under lying snow or frost is the same ground, so its
         // mix holds there too and the frost's edge (PQ15d) mixes from it.
         let mut dust = 1.0;
@@ -1820,11 +1829,16 @@ impl Layers {
             if let Some(d) = self.dust_at(v) {
                 dust = d;
                 let go = crate::ice_ground::ground_optics();
-                let rock = match MATERIALS[material as usize] {
-                    "basalt" => Some(go.basalt),
-                    "regolith" => Some(go.regolith),
-                    _ => None,
-                };
+                let rock = self
+                    .rock
+                    .iter()
+                    .find(|(m, _)| *m == material)
+                    .map(|x| x.1)
+                    .or(match MATERIALS[material as usize] {
+                        "basalt" => Some(go.basalt),
+                        "regolith" => Some(go.regolith),
+                        _ => None,
+                    });
                 if let Some(r) = rock {
                     albedo = d * albedo + (1.0 - d) * r;
                 }

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/from-here.ts` `walk` (FH8) | Along a line of sight the light the air scatters toward the eye is the mean of the kernel's light from above and below (taken as even over each half of the sky) plus the beam by the phase function; scattered once, not again on its way to the eye. | The kernel gives fluxes, not the full angular light field; this is the light about at each level, read straight from the kernel. | The kernel's radiance by direction at each level (a many-stream solution), read as a table. | open |

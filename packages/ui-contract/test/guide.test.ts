@@ -78,3 +78,12 @@ test("walked walks are remembered once each", () => {
   assert.deepEqual(walkedList(withWalked(a, "zoom-out")), ["zoom-out"]);
   assert.deepEqual(walkedList(withWalked(a, "plan-a-trip")), ["zoom-out", "plan-a-trip"]);
 });
+
+test("a step can be for a phone or a wider screen only (GW6)", () => {
+  const doc = { schema: "sse.guide/1", id: "w", title: "W", steps: [{ id: "a", caption: "A." }, { id: "p", caption: "P.", size: "phone" }, { id: "d", caption: "D.", size: "wide" }] } as const;
+  assert.deepEqual(checkGuide(doc), []);
+  assert.deepEqual(guideSteps(doc as never, new Set(), true).map((s) => s.id), ["a", "p"]);
+  assert.deepEqual(guideSteps(doc as never, new Set(), false).map((s) => s.id), ["a", "d"]);
+  assert.deepEqual(guideSteps(doc as never, new Set()).map((s) => s.id), ["a", "p", "d"]);
+  assert.ok(checkGuide({ ...doc, steps: [{ id: "x", caption: "X.", size: "tablet" }] }).some((m) => m.includes("size")));
+});

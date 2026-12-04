@@ -173,7 +173,7 @@
     "system": "u:g0/patch:9:solar/cohort:1/sys:0"
   },
   {
-    "digest": "8891ccf40ddf971138470b5ac80cebcb0bf957b2e4044131210655f8ebb1f271",
+    "digest": "8bfd31d0fa3b489439c7a988f1f15ab9402ea74295d96e4678c3a5d2b80846f6",
     "story": [
       {
         "age_myr": 0.0,
@@ -256,12 +256,12 @@
         "kind": "planetary_nebula"
       },
       {
-        "age_myr": 10502.101158220712,
+        "age_myr": 10504.980516215257,
         "from": "ageing",
         "kind": "cooling_colour"
       },
       {
-        "age_myr": 10934.54322810896,
+        "age_myr": 11000.993880579077,
         "from": "ageing",
         "kind": "cooling_colour"
       }

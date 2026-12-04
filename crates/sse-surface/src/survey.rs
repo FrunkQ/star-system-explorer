@@ -62,6 +62,15 @@ pub struct SurveyOptions {
     /// the world's siblings); none settles when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fresh_ice_kg_m2_s: Option<f64>,
+    /// PQ10a: the power a planet's belts put into the top layer of the
+    /// ground, W/m² over the whole surface (the kernel works it out from the
+    /// planet's field); none when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub belt_w_m2: Option<f64>,
+    /// PQ10c: the field's particles by face (plasma design PL2), for the
+    /// top layer's trailing and leading faces; none when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plasma: Option<crate::top_layer::Plasma>,
 }
 
 impl SurveyOptions {
@@ -291,7 +300,15 @@ fn chain(
     let atlas = atlas
         .with_layers(ly)
         .with_weathering(weathering.clone())
-        .with_fresh_ice(opts.fresh_ice_kg_m2_s);
+        .with_fresh_ice(opts.fresh_ice_kg_m2_s)
+        .with_top_layer(
+            &s.top_layer,
+            opts.belt_w_m2,
+            opts.plasma.map(|p| crate::top_layer::Plasma {
+                locked: e.locked,
+                ..p
+            }),
+        );
     if !named {
         let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
         return Ok(Survey {

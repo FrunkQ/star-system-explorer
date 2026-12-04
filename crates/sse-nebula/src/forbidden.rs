@@ -67,11 +67,40 @@ pub fn per_hydrogen(element: &str) -> Result<f64, String> {
     Ok(a(element)? / a("h")?)
 }
 
+/// Sums that depend only on the light table and the blocks, not on a nebula:
+/// each balanced line's photoionisation cross-section on its energy steps.
+/// Kept for one batch of nebulae (Y5n1: a sky lists hundreds), so a block
+/// edited between batches is always read afresh.
+#[derive(Default)]
+pub struct LineCache {
+    sigma: std::collections::BTreeMap<String, Vec<f64>>,
+}
+
 /// Adds every forbidden line the light table knows to `light`, for gas of
 /// `n_h` hydrogen atoms per m³ that balances `recombinations` a second
 /// against the ionising light of `stars` (effective temperature K, radius m).
 /// Returns a sentence for the Why.
 pub fn add_forbidden_lines(
+    light: &mut LightDescription,
+    stars: &[(f64, f64)],
+    n_h: f64,
+    recombinations: f64,
+    layout: Layout,
+) -> Result<Option<String>, String> {
+    add_forbidden_lines_with(
+        &mut LineCache::default(),
+        light,
+        stars,
+        n_h,
+        recombinations,
+        layout,
+    )
+}
+
+/// As `add_forbidden_lines`, reusing `cache` across a batch: the same sums, in
+/// the same order, so the same bits.
+pub fn add_forbidden_lines_with(
+    cache: &mut LineCache,
     light: &mut LightDescription,
     stars: &[(f64, f64)],
     n_h: f64,
@@ -151,24 +180,35 @@ pub fn add_forbidden_lines(
             // Photons a second able to strip it, each by its cross-section.
             let f = &b.fit;
             let (lo, hi) = (nl.strips_ev, f.max_ev);
+            let energy = |i: usize| lo * m::pow(hi / lo, i as f64 / ENERGY_STEPS as f64);
+            if !cache.sigma.contains_key(&def.id) {
+                let mut sig = Vec::with_capacity(ENERGY_STEPS);
+                for i in 0..ENERGY_STEPS {
+                    let (e0, e1) = (energy(i), energy(i + 1));
+                    sig.push(
+                        run(
+                            "sse.nebular.photoionisation_cross_section",
+                            &[
+                                m::sqrt(e0 * e1) * ev,
+                                f.e0_ev * ev,
+                                f.sigma0_m2,
+                                f.ya,
+                                f.p,
+                                f.yw,
+                                f.y0,
+                                f.y1,
+                            ],
+                        )?[0],
+                    );
+                }
+                cache.sigma.insert(def.id.clone(), sig);
+            }
+            let sig = &cache.sigma[&def.id];
+            // The photons above each step's edge, each worked once.
+            let above: Vec<f64> = (0..=ENERGY_STEPS).map(|i| photons(energy(i))).collect();
             let mut strip = 0.0;
             for i in 0..ENERGY_STEPS {
-                let e0 = lo * m::pow(hi / lo, i as f64 / ENERGY_STEPS as f64);
-                let e1 = lo * m::pow(hi / lo, (i + 1) as f64 / ENERGY_STEPS as f64);
-                let sigma = run(
-                    "sse.nebular.photoionisation_cross_section",
-                    &[
-                        m::sqrt(e0 * e1) * ev,
-                        f.e0_ev * ev,
-                        f.sigma0_m2,
-                        f.ya,
-                        f.p,
-                        f.yw,
-                        f.y0,
-                        f.y1,
-                    ],
-                )?[0];
-                strip += (photons(e0) - photons(e1)) * sigma;
+                strip += (above[i] - above[i + 1]) * sig[i];
             }
             let mut fills = Vec::with_capacity(cells.len());
             for (_, r, _) in &cells {

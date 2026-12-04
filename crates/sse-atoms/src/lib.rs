@@ -29,6 +29,7 @@ pub mod melt;
 pub mod mie;
 pub mod nebula;
 pub mod orbit;
+pub mod oxygen;
 pub mod planet;
 pub mod plasma;
 pub mod reach;
@@ -70,10 +71,15 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
 /// One block's face (ports, settings, references, words) by its id, whether
 /// its maths is Rust or a formula file.
 pub fn decl_of(id: &str) -> sse_flow::AtomDecl {
-    atoms()
-        .into_iter()
-        .find(|a| a.decl().id == id)
-        .map(|a| a.decl().clone())
+    // Every block's face, gathered once: the blocks are fixed for the
+    // session, and building them all for each lookup was a field read's
+    // largest cost (KR5, an exact win).
+    static DECLS: std::sync::OnceLock<Vec<sse_flow::AtomDecl>> = std::sync::OnceLock::new();
+    DECLS
+        .get_or_init(|| atoms().iter().map(|a| a.decl().clone()).collect())
+        .iter()
+        .find(|d| d.id == id)
+        .cloned()
         .unwrap_or_else(|| panic!("no block {id}"))
 }
 
@@ -285,6 +291,59 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("matter.molar_mass_fe", "molar mass of iron"),
     ("matter.molar_mass_feo", "molar mass of iron oxide, FeO"),
     ("matter.molar_mass_c", "molar mass of carbon"),
+    ("air.o2_relative_pal", "O2 in the air against today's (present atmospheric level)"),
+    ("redox.burial_efficiency_rel", "organic carbon's burial efficiency against today's"),
+    ("air.o2_mixing_ratio", "O2's share of the air by moles"),
+    ("redox.fire_biomass_factor", "land biomass against today's, as fire allows"),
+    ("redox.photorespiration_factor", "land production against today's, as photorespiration allows"),
+    ("life.carbon_production", "carbon fixed by oxygen-making life a year"),
+    ("redox.burial_factor", "what the air does to today's organic burial share"),
+    ("redox.organic_burial", "organic carbon buried a year, and the O2 it leaves behind"),
+    ("redox.oxidative_weathering", "O2 taken a year by weathering of old organic carbon"),
+    ("redox.oxygen_before_weathering", "O2 after a step's other sources and sinks, before weathering"),
+    ("redox.weathering_rate_at_pal", "oxidative weathering at today's air, mol O2 a year"),
+    ("time.step_length", "length of one step of a run"),
+    ("air.o2_amount_at_pal", "O2 in today's air, moles"),
+    ("air.o2_amount", "O2 in the air, moles"),
+    ("redox.oxygen_weathered", "O2 oxidative weathering took over a step"),
+    ("redox.reservoir_amount", "a store's size at the start of a step"),
+    ("redox.reservoir_supply", "what flows into a store a year"),
+    ("redox.reservoir_loss_rate", "the share of a store lost a year"),
+    ("redox.reservoir_amount_after", "a store's size at the end of a step"),
+    ("ocean.sulfate_rel", "the sea's sulfate against today's"),
+    ("redox.marine_organic_burial", "organic carbon buried in the sea a year"),
+    ("redox.pyrite_burial", "sulfur buried as pyrite a year"),
+    ("crust.pyrite_rel", "pyrite in the rocks against today's"),
+    ("redox.pyrite_weathering", "sulfur weathered out of pyrite a year"),
+    ("redox.gypsum_burial", "sulfur laid down as gypsum a year"),
+    ("crust.gypsum_rel", "gypsum in the rocks against today's"),
+    ("redox.gypsum_weathering", "sulfur dissolved out of gypsum a year"),
+    ("redox.metamorphic_reductants", "reducing gases out of the metamorphosed crust a year, O2-equivalent"),
+    ("redox.volcanic_reductants", "reducing gases out of volcanoes a year, O2-equivalent"),
+    ("crust.ferrous_share", "share of the crust's iron that is ferrous"),
+    ("crust.fo2_vs_qfm", "the crust's oxygen fugacity against the QFM buffer, log units"),
+    ("crust.metamorphic_gas_ratio", "a reduced gas against CO2 in metamorphic fluid"),
+    ("crust.h2_ratio_saturated", "H2/CO2 in metamorphic fluid from graphite-saturated rock"),
+    ("crust.h2_ratio_low_graphite", "H2/CO2 in metamorphic fluid from low-graphite rock"),
+    ("crust.ch4_ratio_saturated", "CH4/CO2 in metamorphic fluid from graphite-saturated rock"),
+    ("crust.ch4_ratio_low_graphite", "CH4/CO2 in metamorphic fluid from low-graphite rock"),
+    ("crust.upper_reductant", "reductant in the upper crust, as moles of ferrous iron"),
+    ("crust.lower_reductant", "reductant in the lower crust, as moles of ferrous iron"),
+    ("crust.upper_iron", "iron in the upper crust"),
+    ("crust.lower_iron", "iron in the lower crust"),
+    ("crust.upper_turnover", "time to turn the upper crust over"),
+    ("crust.exchange", "reductant carried from the upper crust into the lower a year"),
+    ("interior.heat_rel_earth", "the interior's heat against today's Earth"),
+    ("crust.upper_reductant_start", "the upper crust's ferrous iron as fresh rock"),
+    ("crust.sediment_carbon_today", "today's sedimentary organic carbon"),
+    ("crust.weatherable_carbon_rel", "old organic carbon to weather, against today's"),
+    ("crust.sediment_carbon", "old organic carbon in the upper crust"),
+    ("crust.subduction_time", "time today's subduction takes to carry down today's sedimentary carbon"),
+    ("crust.carbon_subduction", "old organic carbon carried into the mantle a year"),
+    ("air.hydrogen_total_mixing", "all hydrogen-bearing gases counted as H2, share of the air by moles"),
+    ("planet.surface_area", "a world's surface area"),
+    ("atmosphere.hydrogen_escape", "hydrogen lost to space a year, as H2"),
+    ("atmosphere.escape_oxygen_left", "O2 a year that hydrogen lost to space leaves behind"),
     ("interior.redox_iw", "the mantle's oxygen fugacity against the iron-wüstite buffer at its magma ocean's surface, log10 units"),
     ("interior.redox_iw_core", "the mantle's oxygen fugacity against iron-wüstite at core formation, log10 units"),
     ("early.outgassed_hydrogen", "hydrogen a magma ocean gave off, counted as H2"),
@@ -468,6 +527,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("nebula.ionised_radius", "radius out to which a star's light keeps the gas ionised (Strömgren radius)"),
     ("nebula.recombination_rate", "hydrogen recombinations per second in a nebula"),
     ("nebula.h_alpha_power", "power in the hydrogen-alpha line"),
+    ("nebula.line_surface_flux", "power in one line leaving each square metre of a glowing front"),
     ("nebula.expansion_speed", "speed at which a nebula's shell expands"),
     ("nebula.age", "time since the nebula's cause (a star's death, an explosion, a cluster's birth)"),
     ("nebula.shell_radius", "radius of a nebula's shell or shock"),
@@ -575,6 +635,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("remnant.equilibrium_period", "the spin period gas falling onto a neutron star pushes it towards"),
     ("remnant.accreted_mass", "gas a neutron star has swallowed from a companion"),
     ("remnant.glitch_mean_step", "a pulsar's mean glitch, as a share of its spin rate"),
+    ("remnant.ion_mass", "mean mass of the ions in a white dwarf's core, atomic mass units"),
     ("binary.total_mass", "both bodies' mass together"),
     ("binary.kick_velocity", "one component of a newborn remnant's kick speed"),
     ("orbit.distance", "distance between two orbiting bodies at one moment"),
@@ -582,6 +643,28 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("star.envelope_mass", "mass of a star's convective outer layer"),
     ("star.spin_rate", "how fast a star turns, radians a second"),
     ("star.spin_down_torque", "spin angular momentum a star's wind carries off each second"),
+    // pulsating stars (XO19)
+    ("star.pulse_helium_valve", "1 where the helium valve (helium's second ionisation) drives a star to pulsate"),
+    ("star.pulse_iron_valve", "1 where the iron opacity bump drives a hot star's fast pressure ringing"),
+    ("star.pulse_slow_iron_valve", "1 where the iron opacity bump drives a B star's slow sloshing"),
+    ("star.pulse_strip_place", "place across the helium instability strip, 0 at its cool edge, 1 at its hot edge"),
+    ("star.pulse_period", "period of one of a pulsating star's modes"),
+    ("star.pulse_draw", "a star's own fixed draw between 0 and 1, from its key"),
+    ("star.pulse_radius_swing", "half a pulsating star's radius swing over its mean radius"),
+    ("star.pulse_temperature_swing", "half a pulsating star's surface temperature swing over its mean"),
+    ("star.pulse_share", "share of stars in an instability domain seen to pulsate"),
+    ("star.pulse_overtone_share", "share of full pulsators ringing in the first overtone"),
+    ("star.pulse_modes", "most modes a pulsating star rings in at once"),
+    ("star.pulse_mode", "which mode: 0 the basic in-and-out ringing, 1 the first overtone, 2 the second"),
+    ("star.pulse_harmonic_ratio", "a harmonic's size over the first in a light curve's Fourier shape"),
+    ("star.pulse_harmonic_phase", "a harmonic's phase in a light curve's Fourier shape, radians"),
+    ("star.pulse_phase", "how far through its beat a pulsating star is, in turns"),
+    ("star.pulse_shift", "turns that put a light curve's peak at phase 0"),
+    ("star.pulse_norm", "a light curve shape's peak height"),
+    ("star.radius_multiplier", "a star's radius now over its steady radius"),
+    ("star.temperature_multiplier", "a star's surface temperature now over its steady value"),
+    ("star.light_multiplier", "a star's light now over its steady light"),
+    ("star.pulse_surface_speed", "speed of a pulsating star's surface, outward positive"),
     // what stops a wind (MF6)
     ("body.ionopause_altitude", "height above the ground at which a body's air holds off the stellar wind"),
     ("magnetosphere.flaring", "how quickly a magnetosphere's boundary flares out behind the nose (Shue exponent)"),
@@ -616,6 +699,22 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.rock_feo_share", "FeO's share of a world's rock by mass: the iron its core did not take"),
     ("surface.rust_strength", "how strongly fully rusted ground takes the measured rust's colour, 0 to 1, from the iron its rock holds"),
     ("surface.fresh_ice_flux", "mass of fresh ice settling on the ground per square metre each second: plume fallout, ring grains"),
+    ("surface.layer_supply", "mass of one material landing on a world's top layer per square metre each second"),
+    ("surface.apex_cosine", "cosine of the angle from the middle of the face a locked moon turns away from its orbit's motion"),
+    ("plasma.ion_mass_number", "mean mass of a plasma's ions in atomic mass units"),
+    ("body.locked", "whether a body keeps one face to what it orbits: 1 if so, 0 if it turns"),
+    ("surface.cold_ion_flux", "mass of slow plasma ions landing on a moon's ground per square metre each second"),
+    ("surface.layer_supply_total", "mass of everything landing on a world's top layer per square metre each second"),
+    ("surface.ground_share", "one material's share by mass of the ground beneath the top layer"),
+    ("surface.layer_share", "one material's share by mass of the top layer of a world's ground, the part light sees"),
+    ("surface.radiation_power", "power that charged particles put into the top layer of a world's ground"),
+    ("model.layer_column", "mass per square metre of the top layer light sees and radiation works in"),
+    ("model.mixed_column", "mass per square metre of ground that what lands is stirred into"),
+    ("surface.reddened_share", "share of the top layer's carbon-bearing ice turned to red residue by radiation"),
+    ("surface.darkened_share", "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation"),
+    ("surface.grain_diameter", "diameter of one grain of ground"),
+    ("light.weighted_albedo", "sum over a mixture's materials of each one's cross-section weight times its grains' albedo"),
+    ("light.cross_section_weight", "sum over a mixture's materials of share over density times grain size: their grains' cross-section per kilogram"),
     ("plume.vapour_rate", "vapour a world's plumes vent each second"),
     ("plume.grain_speed", "typical speed ice grains leave a plume's vents"),
     ("plume.escaping_ice", "ice grains a world's plumes throw off faster than escape each second, feeding a ring"),
@@ -846,6 +945,10 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.noise_temperature", "system noise temperature of a receiver"),
     ("ship.bit_energy_ratio", "energy per bit over noise density a link's coding needs, as a ratio"),
     ("ship.data_rate", "bits a second a link supports"),
+    // Staging (CM5 part 2).
+    ("ship.start_mass", "a stack's whole mass when a stage lights"),
+    ("ship.burnout_mass", "a stack's whole mass when that stage's propellant is spent"),
+    ("ship.delta_v", "change of speed a burn gives"),
     ("range.spread", "beam quality M²: how much faster than a perfect beam it spreads"),
     ("range.jitter", "pointing wobble of a beam, as an angle"),
     ("range.distance", "distance from the weapon to its target"),
@@ -1047,6 +1150,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // FH2: light down a column (formulas/light.json).
+    ("light.spectral_radiance", "light at one wavelength from each point of a surface into each direction, per unit of solid angle"),
+    ("light.cosine_zenith", "cosine of the star's angle from straight up: 1 overhead, 0 on the horizon"),
+    ("light.transmittance", "share of a beam of light that comes straight through a layer"),
+    ("light.sunlight_share", "light on a surface as a share of full sunlight at Earth"),
+    ("light.illuminance", "light on a surface as the eye weighs it"),
+    ("light.seen", "1 if a dark-adapted eye sees the light, 0 if not"),
     // TC1: a grown giant's own air (formulas/atmosphere.json).
     ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
     ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),
@@ -1062,6 +1172,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.rounding_time", "time for a moon's orbit to round off by a factor e if nothing holds it"),
     // HF6.2: a lone moon's heat dies away as its orbit rounds off.
     ("tides.birth_heating_power", "the heat a moon's own tides made on the orbit it was born on"),
+    // HF4c.2: an ice shell over an ocean.
+    ("interior.poisson_ratio", "how much a material thins sideways as it is stretched (Poisson's ratio)"),
 ];
 
 /// Units the base-physics flows take that the built-in table lacks (sse_core::Units::standard): a ship's room in

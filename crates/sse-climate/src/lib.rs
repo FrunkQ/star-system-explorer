@@ -43,7 +43,7 @@ pub const CLIMATE_VERSION: &str = "climate-v1";
 
 /// The base climate pack (`packs/base-climate`).
 pub fn base_pack() -> sse_pack::PackManifest {
-    sse_pack::PackManifest::from_json(include_str!("../../../packs/base-climate/pack.json"))
+    sse_pack::PackManifest::from_json(sse_builtin::text("packs/base-climate/pack.json"))
         .expect("base-climate pack")
 }
 
@@ -73,3 +73,5 @@ mod sunlight_tests;
 mod tests;
 #[cfg(test)]
 mod water_tests;
+#[cfg(test)]
+mod wind_tests;

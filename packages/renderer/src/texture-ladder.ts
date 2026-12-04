@@ -296,6 +296,36 @@ export function sampleFaces(c: Composite, d: readonly number[]): { rgb: V3; heig
 }
 
 /**
+ * The composed surface laid flat, equirectangular, in True's texture order (true-look.ts `equirect`: row 0 at the south
+ * pole, longitude 0 at the left edge): the very ground the GPU wears, finer tiles and all, for a flat map. Where no
+ * tile was read it stays mid grey, shown, not invented.
+ */
+export function facesEquirect(c: Composite, width: number, height: number): { width: number; height: number; data: Uint8Array; mean: [number, number, number] } {
+  const data = new Uint8Array(width * height * 4);
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  let n = 0;
+  for (let j = 0; j < height; j++) {
+    const theta = Math.PI * (1 - (j + 0.5) / height);
+    const sn = Math.sin(theta);
+    const z = Math.cos(theta);
+    for (let i = 0; i < width; i++) {
+      const u = (i + 0.5) / width;
+      const at = sampleFaces(c, [-Math.cos(2 * Math.PI * u) * sn, -Math.sin(2 * Math.PI * u) * sn, z]);
+      const o = (j * width + i) * 4;
+      const [c0, c1, c2] = at ? at.rgb.map((v) => Math.max(0, Math.min(255, Math.round(v)))) : [128, 128, 128];
+      data[o] = c0!;
+      data[o + 1] = c1!;
+      data[o + 2] = c2!;
+      data[o + 3] = 255;
+      if (at) (r += c0!, g += c1!, b += c2!, n++);
+    }
+  }
+  return { width, height, data, mean: n ? [Math.round(r / n), Math.round(g / n), Math.round(b / n)] : [128, 128, 128] };
+}
+
+/**
  * The surface normal at a direction from the composed heights at true scale: the radial direction tilted against
  * the slope measured between points `step` radians either side (east and north along the surface), on a body of
  * radius `radius_m`. `exaggeration` 1 is the world as it is; any other value is a look and must be said so.

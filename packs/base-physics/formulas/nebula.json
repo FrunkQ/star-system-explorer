@@ -452,6 +452,222 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.nebula.spitzer_radius",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "start",
+     "letter": "R_S"
+    },
+    {
+     "port": "age",
+     "letter": "t"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "radius",
+     "letter": "R"
+    }
+   ],
+   "models": {
+    "c_i": {
+     "value": 10000.0,
+     "grade": "derived",
+     "source": "sound speed of 10⁴ K ionised hydrogen and helium, about 10 km/s (Spitzer 1978, chapter 12)"
+    }
+   },
+   "checks": [
+    {
+     "port": "start",
+     "min": 0,
+     "finite": true,
+     "says": "starting radius must be zero or more, got {}"
+    },
+    {
+     "port": "age",
+     "min": 0,
+     "finite": true,
+     "says": "age must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Spitzer, L. 1978, Physical Processes in the Interstellar Medium, Wiley, chapter 12: the D-type expansion of an H II region, R = R_S (1 + 7 c_i t / 4 R_S)^(4/7). doi:10.1002/9783527617722",
+    "Hosokawa, T. and Inutsuka, S. 2006, Dynamical expansion of ionization and dissociation front around a massive star, ApJ 646, 240: the 7/4 coefficient confirmed against radiation-hydrodynamic runs. doi:10.1086/504789"
+   ],
+   "shown": "R = R_S (1 + 7 c_i t / 4 R_S)^(4/7)",
+   "equation": {
+    "name": "How a hot star's glowing ball pushes outwards",
+    "formula": "R = if R_S <= 0 then 0 else R_S * (1 + 7 * c_i * t / (4 * R_S)) ^ (4 / 7)",
+    "inputs": {
+     "R_S": {
+      "kind": "nebula.ionised_radius",
+      "unit": "m",
+      "name": "radius of the glowing ball when it first fills"
+     },
+     "t": {
+      "kind": "nebula.age",
+      "unit": "s",
+      "name": "time since the star switched on"
+     },
+     "c_i": {
+      "kind": "model.ionised_sound_speed",
+      "unit": "m/s",
+      "name": "sound speed in the glowing gas"
+     }
+    },
+    "outputs": {
+     "R": {
+      "kind": "nebula.ionised_radius",
+      "unit": "m",
+      "name": "radius of the glowing ball now"
+     }
+    },
+    "source": {
+     "text": "Spitzer, L. 1978, Physical Processes in the Interstellar Medium, Wiley",
+     "doi": "10.1002/9783527617722",
+     "where": "chapter 12"
+    },
+    "explain": {
+     "curious": "The gas a hot star lights is heated to ten thousand degrees, far hotter than the cloud round it, so it swells, pushing the cold gas ahead of it into a dense dusty shell. The glow grows, thins and finally bursts out of its cloud.",
+     "science": "A D-type ionisation front: the ionised gas at about 10⁴ K is overpressured against the neutral cloud and drives a shock ahead of it; with ionisation balance holding inside, the radius grows as t^(4/7) once well past the Strömgren radius."
+    },
+    "examples": [
+     {
+      "R_S": 1e+16,
+      "t": 100000000000000.0,
+      "R": 1.9193319636265856e+17
+     }
+    ]
+   }
+  },
+  {
+   "id": "sse.nebula.shock_hbeta",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "density",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "flux",
+     "letter": "F"
+    }
+   ],
+   "models": {
+    "k_Hb": {
+     "value": 7.44e-09,
+     "grade": "fitted",
+     "source": "Dopita and Sutherland 1996: 7.44 × 10⁻⁶ erg cm⁻² s⁻¹ in Hβ from each square centimetre of a radiative shock at 100 km/s into 1 hydrogen per cm³, the shock alone without its precursor (W m⁻² here)"
+    },
+    "v_0": {
+     "value": 100000.0,
+     "grade": "fitted",
+     "source": "the fit's reference shock speed, 100 km/s (Dopita and Sutherland 1996, the Hβ fit)"
+    },
+    "n_0": {
+     "value": 1000000.0,
+     "grade": "fitted",
+     "source": "the fit's reference density, 1 hydrogen per cm³ (Dopita and Sutherland 1996, the Hβ fit)"
+    },
+    "a": {
+     "value": 2.41,
+     "grade": "fitted",
+     "source": "how steeply the Hβ flux grows with shock speed (Dopita and Sutherland 1996, the Hβ fit)"
+    }
+   },
+   "checks": [
+    {
+     "port": "speed",
+     "min": 0,
+     "finite": true,
+     "says": "shock speed must be zero or more, got {}"
+    },
+    {
+     "port": "density",
+     "min": 0,
+     "finite": true,
+     "says": "density must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Dopita, M. A. and Sutherland, R. S. 1996, Spectral signatures of fast shocks. I. Low-density model grid, ApJS 102, 161: the Hβ flux of a radiative shock, F(Hβ) = 7.44 × 10⁻⁶ (v/100 km s⁻¹)^2.41 (n/cm⁻³) erg cm⁻² s⁻¹, fitted over about 150 to 500 km/s. doi:10.1086/192255"
+   ],
+   "shown": "F = k_Hβ (v / 100 km s⁻¹)^2.41 (n / 1 cm⁻³)",
+   "equation": {
+    "name": "How brightly a shock front glows in hydrogen",
+    "formula": "F = k_Hb * (v / v_0) ^ a * n / n_0",
+    "inputs": {
+     "v": {
+      "kind": "nebula.expansion_speed",
+      "unit": "m/s",
+      "name": "speed of the shock front"
+     },
+     "n": {
+      "kind": "gas.hydrogen_density",
+      "unit": "m-3",
+      "name": "hydrogen density ahead of the shock"
+     },
+     "k_Hb": {
+      "kind": "model.shock_hbeta_coefficient",
+      "unit": "W m-2",
+      "name": "Hβ from a square metre of a 100 km/s shock into 1 hydrogen per cm³"
+     },
+     "v_0": {
+      "kind": "model.shock_reference_speed",
+      "unit": "m/s",
+      "name": "the fit's reference shock speed"
+     },
+     "n_0": {
+      "kind": "model.shock_reference_density",
+      "unit": "m-3",
+      "name": "the fit's reference density"
+     },
+     "a": {
+      "kind": "model.shock_speed_exponent",
+      "unit": "1",
+      "name": "how steeply the glow grows with speed"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "nebula.line_surface_flux",
+      "unit": "W m-2",
+      "name": "Hβ power leaving each square metre of the front"
+     }
+    },
+    "source": {
+     "text": "Dopita, M. A. and Sutherland, R. S. 1996, ApJS 102, 161",
+     "doi": "10.1086/192255",
+     "where": "section 3, the Hβ flux fit"
+    },
+    "explain": {
+     "curious": "When a supernova's blast slows enough, the gas it sweeps up cools behind the shock and glows, mostly in hydrogen's red line: the faint red loops photographs show round old explosions.",
+     "science": "Behind a radiative shock the gas cools from millions of degrees through 10⁴ K and recombines; the Hβ photons per hydrogen atom crossing the front grow with speed, so the flux scales as n v^2.41 in the shock models."
+    },
+    "examples": [
+     {
+      "v": 100000.0,
+      "n": 1000000.0,
+      "F": 7.44e-09
+     },
+     {
+      "v": 400000.0,
+      "n": 1000000.0,
+      "F": 2.1015392935687917e-07
+     }
+    ]
+   }
   }
  ]
 }

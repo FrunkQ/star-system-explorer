@@ -495,7 +495,7 @@ fn notes() -> Vec<String> {
         "the rubble is taken as CI chondrite, and one sinking time (calcium's) stands for every element".into(),
         "the mixing, opacity and retention tables are a published-table fallback for model atmosphere and envelope grids (fudge register F-WD1 and F-WD2)".into(),
         "the photosphere's density is an ideal gas's; cool helium atmospheres are dense enough that this fails".into(),
-        "cooling is the life line's Mestel law (F-S23): no crystallisation yet (B3b)".into(),
+        "cooling is Mestel's law with the core's own ions (helium, carbon-oxygen or oxygen-neon); no crystallisation, phase separation or Debye cooling yet (F-S37)".into(),
         "every figure was written from memory and is unverified until the paper search returns (1 Dec 2026)".into(),
     ]
 }

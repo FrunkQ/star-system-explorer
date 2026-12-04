@@ -20,6 +20,8 @@ In one line: free energy captured, set against the cost of staying alive, decide
 | LE-U1 Energy flow life branch | LE2, the Energy flow view (PR 670, HV) | none | built (log `handover/packages/HV2b.md`) |
 | LE-U2 Life screen card "Where the energy goes" | LE3, LE4 | none | not started |
 
+**Air box (L2-feed, held branch, 27 Nov afternoon):** F1 fixed, the sulfur cycle (F3) built, and every air-box term moved into cited physics blocks (`formulas/redox.json`). Catalogued Earth, seed "home": oxygenated at 2725 Myr, 15.6% today. F2's redox half waits on a crust redox system after 1 Dec. Four fixture tests wait on Alex. Log: `packages/L2-feed-plan.md`.
+
 ## The catalogued Earth on a correctly tilted Earth (27 Nov 2026)
 
 The chain, as found by this builder thread with the climate thread:

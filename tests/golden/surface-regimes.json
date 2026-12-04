@@ -40,10 +40,10 @@
     {
       "body": "Europa",
       "jets": null,
-      "landforms": 1295,
+      "landforms": 1480,
       "overturns": 0,
       "regime": "ice-shell",
-      "surface": "e7aa2803b72471e03aafc872ae13acb0eb508d1afa0779ecce373fd1e0ce3376",
+      "surface": "fa160ffcf1230293961ae53245001b10ebc83fe436771fed1d5d7ce3fbbd0b18",
       "tiles": [
         "d49ae4053410e235d0a5a4fd0bd79dbe852a853a50db60c5862c5bc8b432e3d2",
         "d31ae16756ea0bb20b3f93bdbc8c5269269e6d26ff648792de84a064fada907c"

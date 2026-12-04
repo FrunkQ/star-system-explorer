@@ -37,8 +37,33 @@ export function reflectanceAt(t: ReflectanceTable, nm: number): number {
 
 export const bandsOf = (t: ReflectanceTable): V3 => [reflectanceAt(t, GROUND_BANDS_NM[0]), reflectanceAt(t, GROUND_BANDS_NM[1]), reflectanceAt(t, GROUND_BANDS_NM[2])];
 
-/** The material-to-row naming (ground-rows.json). */
-export const GROUND_ROWS: Record<string, { fresh?: string; mature?: string }> = ROWS.rows;
+/** Which sheet rows each ground material reads, fresh and fully weathered. */
+export type GroundRowNames = Record<string, { fresh?: string; mature?: string }>;
+
+/**
+ * The material-to-row naming of an airless world's ground (ground-rows.json), for a world whose surface record does
+ * not say (the kernel names each world's rows in `ground.rows`, PQ6b, from base-surface `ground`; a test holds this
+ * copy to the pack's airless rows).
+ */
+export const GROUND_ROWS: GroundRowNames = ROWS.rows;
+
+const rowsByWorld = new Map<string, GroundRowNames>();
+
+/**
+ * PQ6b: the rows a world's bare ground reads, from its surface record (`ground.rows`: soil on an airless world, rock
+ * under air), remembered by the world's address for views that read its finer tiles without the record; else the
+ * airless naming.
+ */
+export function groundRowsOf(record: unknown, address?: string): GroundRowNames {
+  const r = record as { address?: unknown; ground?: { rows?: unknown } } | null | undefined;
+  const rows = r?.ground?.rows;
+  const at = address ?? (typeof r?.address === "string" ? r.address : undefined);
+  if (rows && typeof rows === "object") {
+    if (at) rowsByWorld.set(at, rows as GroundRowNames);
+    return rows as GroundRowNames;
+  }
+  return (at && rowsByWorld.get(at)) || GROUND_ROWS;
+}
 
 /** The kernel door this needs (a ViewSession has it). */
 export interface MatterReader {
@@ -62,13 +87,19 @@ export function rowBands(row: unknown): V3 | null {
   }) as V3;
 }
 
-let read: Promise<GroundOptics> | null = null;
+const reads = new Map<string, Promise<GroundOptics>>();
 
-/** Every named row's bands, read from the sheet once for the page. A row the sheet lacks is simply left out. */
-export function readGroundOptics(k: MatterReader): Promise<GroundOptics> {
-  read ??= (async () => {
+/**
+ * Every named row's bands (the airless naming unless a world's own is given, `groundRowsOf`), read from the sheet once
+ * for the page. A row the sheet lacks is simply left out.
+ */
+export function readGroundOptics(k: MatterReader, rows: GroundRowNames = GROUND_ROWS): Promise<GroundOptics> {
+  const key = JSON.stringify(rows);
+  let read = reads.get(key);
+  if (read) return read;
+  read = (async () => {
     const out: GroundOptics = {};
-    for (const [material, ids] of Object.entries(GROUND_ROWS)) {
+    for (const [material, ids] of Object.entries(rows)) {
       const o: { fresh?: V3; mature?: V3 } = {};
       for (const which of ["fresh", "mature"] as const) {
         const id = ids[which];
@@ -81,12 +112,14 @@ export function readGroundOptics(k: MatterReader): Promise<GroundOptics> {
     }
     return out;
   })();
+  reads.set(key, read);
   return read;
 }
 
 /** For tests: forget the page's copy. */
 export function forgetGroundOptics(): void {
-  read = null;
+  reads.clear();
+  rowsByWorld.clear();
 }
 
 /**
@@ -175,7 +208,10 @@ function withRows(t: SurfaceTile, o: GroundOptics, clean?: number): SurfaceTile 
     const cover = COVERS[t.cover[i]!] ?? "none";
     const under = cover === "ice" && (t.snow?.[i] ?? 0) > 0 && t.snow![i]! < 255;
     if (cover !== "none" && !under) continue;
-    const row = groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
+    // PQ10a: open airless ice carries the kernel's own top-layer colour (what has landed on it and what radiation
+    // made of it), so its hue is the kernel's, not the clean-ice row's.
+    const top = t.top_rgb && (t.top_rgb[i * 3 + 1] ?? 0) > 0 ? [0, 1, 2].map((k) => t.top_rgb![i * 3 + k]! / 1000) : null;
+    const row = top ?? groundReflectance(o, MATERIALS[t.material[i]!] ?? "", (t.maturity?.[i] ?? 255) / 255);
     const hue = row ?? bareColour(t, i).map((x) => dec(Math.round(x)));
     const a = (t.albedo[i] ?? NaN) / 1000;
     // Under lying snow or frost the kernel's albedo is the place's, ground and snow mixed: the ground takes its own.

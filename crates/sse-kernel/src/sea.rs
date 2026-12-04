@@ -827,14 +827,17 @@ mod helium_tests {
         // Helium's ripples: σ/ρ about 2e-6 m³/s², a centimetre-scale cut-off.
         let cut = sea["ripple_cutoff_m"].as_f64().expect("cut-off");
         assert!(cut > 0.002 && cut < 0.03, "{cut}");
-        // Waves under its own wind, band by band.
+        // No wind-raised waves: its only heat, about 6e-7 W/m² from inside,
+        // drives a wind of under a centimetre a second (W10's drag balance),
+        // below helium's slowest wave (about 9 cm/s). This says nothing of
+        // waves from other causes, which a superfluid would hardly damp.
         let banded = sea["waves"]["bands"]
             .as_array()
             .expect("bands")
             .iter()
             .filter(|b| b["trains"].as_array().is_some_and(|t| !t.is_empty()))
             .count();
-        assert!(banded > 0, "{text:.1500}");
+        assert_eq!(banded, 0, "{text:.1500}");
         // Helium's tiny viscosity: a 1 m wave rings for days, about 40
         // times water's (ν 2.4e-8 against 1.0e-6 m²/s).
         let he = trains(0.1, 2.0, 0.0, 9.81, 2.86e-4 / 146.0, 3.576e-6 / 146.0);

@@ -360,6 +360,7 @@ fn grow(
     area_mkm2: f64,
     base_hi: u64,
     id_prefix: &str,
+    fossil: bool,
     out: &mut Vec<Landform>,
 ) {
     let rs = &s.regime_features;
@@ -369,6 +370,11 @@ fn grow(
     let q0 = clock.heat_at(clock.t_from);
     let rules = rs.landforms.get(regime).cloned().unwrap_or_default();
     for (ri, rule) in rules.iter().enumerate() {
+        // A landform whose cover follows today's state (chaos over warm ice
+        // now) is not left behind by a regime that has ended (HF4c.2).
+        if fossil && rule.driver == "heat-now" {
+            continue;
+        }
         let base = base_hi | ((ri as u64 + 1) << 40);
         // How much of the landform the world holds now.
         let activity = match rule.driver.as_str() {
@@ -560,6 +566,7 @@ pub fn regime_surface(
         area_mkm2,
         0,
         "",
+        false,
         &mut out.landforms,
     );
     // Fossil landforms: what earlier regimes built (Ganymede's grooved
@@ -600,6 +607,7 @@ pub fn regime_surface(
             area_mkm2,
             (pi as u64 + 1) << 52,
             &tag,
+            true,
             &mut fossils,
         );
         for (j, mut l) in fossils.into_iter().enumerate() {
