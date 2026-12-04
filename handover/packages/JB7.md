@@ -27,6 +27,6 @@ Alex, 4 Dec 2026, answering "folds then traced?": "Solid. Please go on. Doing th
 
 ## Not yet
 
-- Seen in a browser on a real GPU: the roll's direction and speed, the swap to a fresh face, the settle order.
+- AC-ProArt, 4 Dec (b6fe0f86): the folds and traced still were built but never reached the screen, and a jump never re-rendered: the side globe or the background warm-up read Jupiter before the chart, so the chart's own hooks never ran, and faces read that way carried no date to roll from. Now every reader's stirred picture reaches the chart (`onStirred`), faces carry the kernel's date (`AirLook.at_s`), the running clock is noted store-wide (only folds while it runs), and the chart re-reads on the clock starting or stopping and once a second while a face is two days old. To be seen again on AC-ProArt.
 - The bar per device (5 s desktop, 10 s laptop, 15 s phone): today every GPU device builds the traced still.
 - Neptune is still built first whichever giant is chosen (every giant on the page is stirred).

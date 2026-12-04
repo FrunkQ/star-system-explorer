@@ -56,6 +56,8 @@ export interface AirLook {
    * unless `stirred` has come first. Absent where only one stirred picture is made.
    */
   stirredSoon?: Promise<TrueTexture | null>;
+  /** The kernel's date the face is for, seconds (the campaign's now when read); absent when the kernel gave none. */
+  at_s?: number;
 }
 
 /**
@@ -1014,6 +1016,7 @@ export async function readTrueFace(k: FaceReader, system: string, body: string, 
     const d = detailGiant(giant.tex, giant.flow, detail, colours, { deep: gg?.deep ?? null, tint: gg?.tint ?? null, ...(opts.detail_px ? { width: opts.detail_px } : {}) });
     return { ...giant, tex: d.tex, said: [...giant.said, ...d.said], ...(d.flow ? { flow: d.flow } : {}) };
   })() : giant;
+  if (at_s !== undefined) look.at_s = at_s;
   const mode = detail ? stirMode(opts.stir) : "off";
   const stir = mode !== "off";
   // The mixed face (JB3, design SSE4-jet-barriers-design.md 5.4): the old cloud's share of the stirred picture, each
