@@ -95,6 +95,10 @@ static FILES: &[(&str, &str)] = &[
         include_str!("../../../packs/base-physics/formulas/field.json"),
     ),
     (
+        "packs/base-physics/formulas/flight.json",
+        include_str!("../../../packs/base-physics/formulas/flight.json"),
+    ),
+    (
         "packs/base-physics/formulas/fog.json",
         include_str!("../../../packs/base-physics/formulas/fog.json"),
     ),

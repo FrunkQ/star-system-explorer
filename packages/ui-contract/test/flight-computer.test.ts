@@ -68,6 +68,11 @@ test("a chosen course is committed as one planned leg: wait, then the course's o
   const t = legOfCourse(row({ family: "hard_burn", leaves_s: -5 }), undefined, "a", "b", 0, 0) as { state: { course: { course: Record<string, unknown> } } };
   assert.equal(t.state.course.course.course, "torch");
   assert.equal(t.state.course.course.wait_days, 0);
+  // A slingshot carries its pass: the world and the time after leaving (TV16).
+  const via = { body: "body:venus", name: "Venus", at_s: 1.6e7, closest_m: 7.3e6, v_in_m_s: 6368, v_out_m_s: 6417, turn_deg: 63, dv_m_s: 27 };
+  const s = legOfCourse(row({ family: "slingshot" }), { kind: "flyby", via } as never, "a", "b", 0, 0) as { state: { course: { course: Record<string, unknown> } } };
+  assert.equal(s.state.course.course.course, "flyby");
+  assert.deepEqual(s.state.course.course.via, { body: "body:venus", at_s: 1.6e7 });
 });
 
 test("the strip lays spans along time with burns as tall as their push, and the fuel line falls", () => {

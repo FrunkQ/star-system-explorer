@@ -949,6 +949,11 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.start_mass", "a stack's whole mass when a stage lights"),
     ("ship.burnout_mass", "a stack's whole mass when that stage's propellant is spent"),
     ("ship.delta_v", "change of speed a burn gives"),
+    // Flight (TV7).
+    ("flight.closing_speed", "speed of a ship towards its target"),
+    ("flight.acceleration", "acceleration a ship's drive gives at full thrust"),
+    ("flight.braking_distance", "distance a ship needs to stop at full thrust"),
+    ("flight.burn_time", "length of a burn at steady thrust"),
     ("range.spread", "beam quality M²: how much faster than a perfect beam it spreads"),
     ("range.jitter", "pointing wobble of a beam, as an angle"),
     ("range.distance", "distance from the weapon to its target"),

@@ -2430,6 +2430,34 @@ pub enum Request {
         #[ts(optional)]
         system: Option<String>,
     },
+    /// TV6: the Flight HUD's figures for a construct at `at_s` (ship flight
+    /// design section 9.1), from its log on the record and `ship` (a NAV ship
+    /// or template, as held when the voyage under way began): `{figures:
+    /// [{id, label, value, unit, words, why}], target?, light?, voyage?,
+    /// notes}`. Figures: `dv_tanks`, `dv_needed`, `next_burn`, `speed_target`,
+    /// `range_target`, `braking` (with `committed`), `g_now`, `g_peak`; each
+    /// `why` names the block that made it (`sse.flight.*`, `sse.ship.stage_dv`)
+    /// and its inputs. `light` is the delay to `light_to`, or to the log's
+    /// first place (the construct's home) when absent. Writes nothing.
+    FlightFigures {
+        construct: String,
+        at_s: i64,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        light_to: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        nav: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+    },
     /// TV2: where a construct is in its flights at `at_s`, read from its
     /// flight log on the record (the one record of where a ship is; the
     /// screens' `party.at` reads this): `{stage, at?, with?, kind, r_m?,
@@ -2735,9 +2763,13 @@ pub enum Request {
     /// or `dry_kg` and `propellant_kg`, with its `exhaust_m_s` and whether
     /// it `drops` when spent (default true). `payload` constructs or
     /// `payload_kg` ride on top. Each stage runs `sse.ship.stage_dv`.
+    /// A stage's `beside` boosters light with it and drop as they empty
+    /// (parallel staging, CM5 part 3): each engine then gives `thrust_n`,
+    /// and each phase burns at the blended exhaust speed of the engines
+    /// firing (`sse.ship.blended_exhaust`), listed in the stage's `phases`.
     StagingDv {
         #[ts(
-            type = "{ construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean }[]"
+            type = "{ construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number, beside?: { construct?: string, dry_kg?: number, propellant_kg?: number, exhaust_m_s: number, drops?: boolean, thrust_n?: number }[] }[]"
         )]
         stages: Vec<crate::budgets::StageIn>,
         #[serde(default)]
@@ -3637,6 +3669,7 @@ impl Request {
             Request::FlightTrack { .. } => "flight_track",
             Request::ShipsAt { .. } => "ships_at",
             Request::FlightNow { .. } => "flight_now",
+            Request::FlightFigures { .. } => "flight_figures",
             Request::CommitFlight { .. } => "commit_flight",
             Request::CanFly { .. } => "can_fly",
             Request::PlacesFor { .. } => "places_for",
@@ -4121,6 +4154,7 @@ pub fn ops() -> Vec<OpInfo> {
         o("commit_flight", Cost::Light, "one solve per leg, then one record event per piece"),
         o("change_flight", Cost::Light, "the log solved once, then a few record events"),
         o("flight_now", Cost::Light, "the construct's log solved once (cached), then one closed-form read"),
+        o("flight_figures", Cost::Light, "the construct's log solved once (cached), its voyage's marks, and a few block runs"),
         o("hold_flights", Cost::Light, "parses the logs; solved on the first read in each system"),
         o(
             "orbit_stability",
@@ -5403,6 +5437,11 @@ pub enum Response {
         #[ts(type = "unknown")]
         result: serde_json::Value,
         record_hash: String,
+    },
+    /// `flight_figures`: the Flight HUD's figures (see the request).
+    FlightFiguresAre {
+        #[ts(type = "unknown")]
+        figures: serde_json::Value,
     },
     /// `flight_now`: where the construct is in its flights (see the request).
     FlightNowIs {

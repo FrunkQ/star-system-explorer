@@ -3,7 +3,7 @@
 // once per voyage. With the spaceflight history pack in the stack and the Solar System shown, the logs of the craft
 // flying around the date are read from the pack (its `logs/index.json` says which) and held beside the record for
 // drawing (`hold_flights`, never in the record). Every position is the kernel's; nothing here places a ship.
-import { constant, logsAlive, trackCovers, tracksWanted, type Json, type ShipsAt, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { constant, logsAlive, trackCovers, tracksWanted, type FlightFiguresRead, type Json, type ShipsAt, type Track, type ViewSession } from "../../../ui-contract/src/index.ts";
 
 /** A pack's files by path (its held files, or a folder on a server). */
 export type PackRead = (path: string) => Promise<Json | null>;
@@ -14,7 +14,18 @@ const ALIVE_MARGIN_S = 60 * constant("day");
 const FETCH_ROUND = 48;
 
 type IndexRow = { construct: string; path: string; from_s: number | null; to_s: number | null };
-type Want = { s: ViewSession; system: string; at_s: number; followed: string | null };
+type Want = { s: ViewSession; system: string; at_s: number; followed: string | null; ship?: unknown };
+
+/** Where each construct's light delay is measured to, kept on this device (ship flight design 9.1). */
+const LIGHT_KEY = "sse.light-to";
+function readLightTo(): Record<string, string> {
+  try {
+    const v = JSON.parse(globalThis.localStorage?.getItem(LIGHT_KEY) ?? "{}") as unknown;
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
 
 export class ShipsFeed {
   now = $state.raw<ShipsAt | null>(null);
@@ -22,6 +33,11 @@ export class ShipsFeed {
   tracks = $state.raw<ReadonlyMap<string, Track>>(new Map());
   /** Why the history pack's flights are not drawn, when they cannot be. */
   heldNote = $state<string | null>(null);
+  /** The followed ship's Flight HUD figures and light delay (TV6), at the date shown. */
+  figures = $state.raw<FlightFiguresRead | null>(null);
+  #lightTo = $state<Record<string, string>>(readLightTo());
+  #figBusy = false;
+  #figWant: Want | null = null;
 
   #system = "";
   #busy = false;
@@ -38,18 +54,54 @@ export class ShipsFeed {
   #holding = false;
 
   /** What the views read (ViewContext `ships`). */
-  view(): { now: ShipsAt; at_s: number; tracks: ReadonlyMap<string, Track> } | null {
-    return this.now ? { now: this.now, at_s: this.at_s, tracks: this.tracks } : null;
+  view(): { now: ShipsAt; at_s: number; tracks: ReadonlyMap<string, Track>; figures: FlightFiguresRead | null; lightTo: (construct: string, to: string | null) => void } | null {
+    return this.now ? { now: this.now, at_s: this.at_s, tracks: this.tracks, figures: this.figures, lightTo: (c, to) => this.setLightTo(c, to) } : null;
+  }
+
+  /** Measure a construct's light delay to `to`, or back to its home (null); kept on this device. */
+  setLightTo(construct: string, to: string | null): void {
+    const next = { ...this.#lightTo };
+    if (to) next[construct] = to;
+    else delete next[construct];
+    this.#lightTo = next;
+    try {
+      globalThis.localStorage?.setItem(LIGHT_KEY, JSON.stringify(next));
+    } catch {
+      // A private window keeps the choice for the visit only.
+    }
+    // Ask again for the same ship at the same date, with the new target.
+    if (this.#lastFig?.followed === construct) {
+      this.#figWant = this.#lastFig;
+      this.#pumpFigures();
+    }
+  }
+  #lastFig: Want | null = null;
+
+  /** The followed ship's figures, one call at a time with only the latest date waiting. */
+  #pumpFigures(): void {
+    if (this.#figBusy || !this.#figWant) return;
+    const w = this.#figWant;
+    this.#figWant = null;
+    if (!w.followed || !w.s.flightFigures) return void (this.figures = null);
+    this.#figBusy = true;
+    this.#lastFig = w;
+    const lt = this.#lightTo[w.followed];
+    void w.s.flightFigures({ construct: w.followed, at_s: w.at_s, system: w.system, ...(w.ship !== undefined ? { ship: w.ship } : {}), ...(lt ? { light_to: lt } : {}) }).then((r) => {
+      this.#figBusy = false;
+      if (w.system === this.#system) this.figures = r.ok ? r.figures : null;
+      this.#pumpFigures();
+    });
   }
 
   /**
    * The system and date shown, and the ship followed. `held` names the history pack to draw from (only for the
    * system its logs are written for), or null. A system the kernel does not hold (a fixture scene) draws no ships.
    */
-  want(s: ViewSession, system: string | null, at_s: number, followed: string | null, held: { key: string; read: PackRead } | null): void {
+  want(s: ViewSession, system: string | null, at_s: number, followed: string | null, held: { key: string; read: PackRead } | null, ship?: unknown): void {
     if (!s.shipsAt || !system) {
       this.#system = "";
       this.now = null;
+      this.figures = null;
       return;
     }
     if (system !== this.#system) {
@@ -58,7 +110,7 @@ export class ShipsFeed {
       this.tracks = new Map();
     }
     this.#holdFrom(s, system, held, at_s);
-    this.#want = { s, system, at_s, followed };
+    this.#want = { s, system, at_s, followed, ...(ship !== undefined ? { ship } : {}) };
     this.#pump();
   }
 
@@ -73,6 +125,12 @@ export class ShipsFeed {
         this.now = r.ships;
         this.at_s = w.at_s;
         this.#askTracks(w, r.ships);
+        // The Flight HUD's figures (TV6) for the followed ship, when it is one of the ships here and keeps a log of its own.
+        const own = r.ships.ships.find((x) => x.construct === w.followed);
+        if (own && own.source === "record") {
+          this.#figWant = w;
+          this.#pumpFigures();
+        } else if (this.figures) this.figures = null;
       }
       this.#pump();
     });

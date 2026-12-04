@@ -97,6 +97,8 @@ export function legOfCourse(row: CourseRow, cand: Course | undefined, from: stri
     propellant_left_t: left_t,
     words: `${row.plain} (${row.real_name})`,
     ...(cand?.arrive_v_inf_m_s !== undefined ? { arrive_v_inf_m_s: cand.arrive_v_inf_m_s } : {}),
+    // A slingshot is flown past its world at the planner's time (TV16): seconds after the course leaves.
+    ...(cand?.kind === "flyby" && cand.via ? { via: { body: cand.via.body, at_s: cand.via.at_s } } : {}),
   };
   return { from_s, to_s, state: { kind: "course", course: { kind: "planned", course: leg } }, mark: "planned" };
 }

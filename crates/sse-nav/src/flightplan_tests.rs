@@ -439,3 +439,107 @@ fn another_copy_of_the_system_is_read_by_its_keys() {
     // The torch flight and the parking orbit it ends in.
     assert_eq!(solve_leg(&leg, &p, &l, Some(1.1), None).unwrap().len(), 2);
 }
+
+/// TV16: a slingshot the flight computer offers is flown. The leg leaves
+/// Earth's parking orbit, coasts to the pass, falls past the world on one
+/// hyperbola and climbs away on another sharing its closest approach, coasts
+/// on and is captured at the far end; every join meets in metres, the pass
+/// is no lower than the planner allows, and the push there is the
+/// difference of the two periapsis speeds, as the planner reckoned it.
+#[test]
+fn a_slingshot_is_flown_past_its_world() {
+    use crate::canfly::Aim;
+    use crate::computer::{chart, Dials};
+    let s = crate::scenario::settings();
+    let sys = sol();
+    let mut big = s.ships["nuclear-thermal"].clone();
+    big.wet_t = 6000.0;
+    let req: crate::RouteRequest = serde_json::from_value(json!({
+        "ship": big, "from": "Earth", "to": "Jupiter", "window_days": 1200.0
+    }))
+    .unwrap();
+    let (plan, _) = chart(&s, &sys, &req, Aim::Hold, &Dials::default()).unwrap();
+    let c = plan
+        .candidates
+        .iter()
+        .filter(|c| c.kind == "flyby")
+        .min_by(|a, b| a.dv_m_s.total_cmp(&b.dv_m_s))
+        .expect("the planner offers a pass");
+    let v = c.via.as_ref().unwrap();
+    let (leave, arrive) = (c.depart_s.round() as i64, c.arrive_s.round() as i64);
+    let mut l = planned("Earth", "Jupiter", "flyby", leave - 10 * D, arrive, 10.0);
+    if let State::Course {
+        course: Course::Planned { course },
+    } = &mut l.pieces[1].state
+    {
+        course["via"] = json!({ "body": v.body, "at_s": v.at_s });
+    }
+    let ps = solve_leg(
+        &leg_of(&l.pieces[1]),
+        &l.pieces[1],
+        &sys,
+        Some(s.parking_radii),
+        None,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    // Wait, out of Earth's pull, coast, falling in, climbing away, coast, falling in, parked.
+    assert_eq!(ps.len(), 8);
+    let one = |p: &crate::flightlog::Piece, t: i64| {
+        FlightLog {
+            pieces: vec![p.clone()],
+            events: vec![],
+            ..l.clone()
+        }
+        .at(t, &sys)
+        .r_m
+        .unwrap()
+    };
+    for w in ps.windows(2) {
+        let t = w[1].from_s;
+        let gap = norm(sub(one(&w[0], t), one(&w[1], t)));
+        assert!(gap <= ENDS_MEET_M, "a join at {t} misses by {gap} m");
+    }
+    let log = FlightLog {
+        pieces: ps.clone(),
+        events: vec![],
+        ..l.clone()
+    };
+    let off = |n: &str, t: i64| norm(sub(log.at(t, &sys).r_m.unwrap(), at(&sys, n, t)));
+    let (earth, jup, w) = (
+        sys.body("Earth").unwrap(),
+        sys.body("Jupiter").unwrap(),
+        sys.body(&v.body).unwrap(),
+    );
+    assert!((off("Earth", leave) - s.parking_radii * earth.radius_m).abs() <= ENDS_MEET_M);
+    assert!((off("Jupiter", arrive) - s.parking_radii * jup.radius_m).abs() <= ENDS_MEET_M);
+    // Closest at the pass, and no lower than the planner's lowest pass.
+    let t_pass = ps[4].from_s;
+    assert_eq!(t_pass, leave + v.at_s.round() as i64);
+    let rp = off(&w.name, t_pass);
+    assert!(rp >= s.parking_radii * w.radius_m - 1.0, "{rp}");
+    for dt in [-3600, 3600] {
+        assert!(off(&w.name, t_pass + dt) > rp);
+    }
+    // Marks: the leaving burn, the pass, the capture.
+    let marks = log.end_burns(&sys);
+    assert_eq!(
+        marks.iter().map(|b| b.kind.as_str()).collect::<Vec<_>>(),
+        ["burn", "flyby", "capture"]
+    );
+    assert!(
+        marks[1]
+            .words
+            .starts_with(&format!("slingshot past {}", w.name)),
+        "{}",
+        marks[1].words
+    );
+    // The push is the planner's to within the patched-conic rounding of a day's ephemeris.
+    let push = marks[1].dv_m_s.unwrap();
+    assert!(
+        (push - v.dv_m_s).abs() < 0.05 * v.dv_m_s.max(200.0),
+        "{push} against {}",
+        v.dv_m_s
+    );
+    let words = log.at(t_pass - 3600, &sys).words;
+    assert!(words.contains("slingshot"), "{words}");
+}

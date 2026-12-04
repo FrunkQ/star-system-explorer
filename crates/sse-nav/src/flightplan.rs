@@ -86,6 +86,9 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
                 "coasting".to_string()
             } else if to.as_deref() == Some(around.as_str()) {
                 "falling in".to_string()
+            } else if dot(r, v) < 0.0 {
+                // Falling towards a world it is not going to: a slingshot pass (TV16).
+                format!("falling past {} for a slingshot", eph.name_of(around))
             } else {
                 format!("climbing out of {}'s pull", eph.name_of(around))
             };
@@ -358,6 +361,59 @@ fn hyperbola(v_inf: V3, e: &End, t_peri: i64, outgoing: bool) -> Option<Hyp> {
     })
 }
 
+/// A slingshot pass round a world (TV16, patched conics): the incoming and
+/// outgoing hyperbolas share one periapsis `rp` from the world's centre at
+/// `t_peri`, in the plane through both excess velocities, so the course turns
+/// from `v_in` towards `v_out`. Where the speeds differ the push at
+/// periapsis makes up the difference (a powered flyby), along the motion.
+/// The outgoing asymptote follows from the shared periapsis; any small miss
+/// against `v_out` is closed by the next coast's end offset (TV1).
+fn pass_pair(v_in: V3, v_out: V3, mu: f64, rp: f64, r_soi: f64, t_peri: i64) -> Option<(Hyp, Hyp)> {
+    let (vi, vo) = (norm(v_in), norm(v_out));
+    if vi.is_nan() || vo.is_nan() || vi < 1.0 || vo < 1.0 || r_soi <= 2.0 * rp {
+        return None;
+    }
+    let (ui, uo) = (scale(v_in, 1.0 / vi), scale(v_out, 1.0 / vo));
+    let mut h = cross(ui, uo);
+    if norm(h) < 1e-9 {
+        // No turn: any plane through the line; the one nearest the ecliptic.
+        h = sub([0.0, 0.0, 1.0], scale(ui, ui[2]));
+        if norm(h) < 1e-6 {
+            h = sub([1.0, 0.0, 0.0], scale(ui, ui[0]));
+        }
+    }
+    let h = unit(h);
+    let ecc = 1.0 + rp * vi * vi / mu;
+    let k = m::sqrt(ecc * ecc - 1.0) / ecc;
+    let s = cross(h, ui);
+    // The incoming branch's periapsis, as `hyperbola` places it, here in the shared plane.
+    let p = sub(scale(ui, 1.0 / ecc), scale(s, k));
+    let q = cross(h, p);
+    let r_p = scale(p, rp);
+    let one = |v: f64| -> Option<Hyp> {
+        let vp = m::sqrt(v * v + 2.0 * mu / rp);
+        let elements = elements_from_state(r_p, scale(q, vp), mu, t_peri)?;
+        let a = mu / (v * v);
+        let e = 1.0 + rp * v * v / mu;
+        let big_h = m::acosh((r_soi / a + 1.0) / e);
+        let mean = e * m::sinh(big_h) - big_h;
+        Some(Hyp {
+            elements,
+            parked: elements,
+            soi_s: m::round(mean / m::sqrt(mu / (a * a * a))) as i64,
+            dv_m_s: vp,
+        })
+    };
+    let (a, b) = (one(vi)?, one(vo)?);
+    Some((a, b))
+}
+
+/// A world's place at a date (the pass's frame), or the origin where the system does not hold it.
+fn rv_at(eph: &dyn Ephemeris, name: &str, t: i64) -> V3 {
+    eph.body(name, Instant::seconds(t))
+        .map_or([0.0; 3], |(r, _, _)| r)
+}
+
 /// What a planned leg (a voyage leg as Voyages writes it: `from`, `to`,
 /// `course`, `wait_days`) becomes when solved (TV1, TV2): the wait in a
 /// parking orbit round the world it leaves (the planner's own parking rule,
@@ -452,6 +508,212 @@ pub fn solve_leg(
                     }
                 };
                 flights.push(piece(depart, Some(end), State::Course { course }, None));
+            }
+            "flyby" => {
+                let via = leg
+                    .get("via")
+                    .ok_or("a slingshot leg names no world it passes")?;
+                let vb = via["body"]
+                    .as_str()
+                    .ok_or("the slingshot names no world it passes")?;
+                let at = via["at_s"]
+                    .as_f64()
+                    .ok_or("the slingshot gives no time for its pass")?;
+                let t_pass = depart + m::round(at) as i64;
+                if !(t_pass > depart && t_pass < end) {
+                    return Err(format!("the pass of {vb} is not inside the flight"));
+                }
+                let (rv, vv, _) = eph
+                    .body(vb, Instant::seconds(t_pass))
+                    .ok_or_else(|| format!("{vb} is not in this system"))?;
+                let mu_v = eph
+                    .mu_of(vb)
+                    .ok_or_else(|| format!("{vb}'s mass is not known"))?;
+                let r_soi = norm(rv) * m::pow(mu_v / mu, 0.4);
+                // The two arcs round the star, centre to centre (patched conics), each in its own world's plane.
+                let plane = |r: V3, v: V3| {
+                    let n = cross(r, v);
+                    if norm(n) > 0.0 {
+                        n
+                    } else {
+                        [0.0, 0.0, 1.0]
+                    }
+                };
+                let (tof1, tof2) = ((t_pass - depart) as f64, (end - t_pass) as f64);
+                let (el1, _, _) = coast(r1, plane(r1, v1b), rv, tof1, mu, depart)
+                    .ok_or_else(|| format!("no coast from {from} meets {vb} in time"))?;
+                let (el2, _, _) = coast(rv, plane(rv, vv), r2, tof2, mu, t_pass)
+                    .ok_or_else(|| format!("no coast from {vb} meets {to} in time"))?;
+                let (_, vc0) = el1.state(mu, 0.0);
+                let (_, vin) = el1.state(mu, tof1);
+                let (_, vout) = el2.state(mu, 0.0);
+                let (_, vct) = el2.state(mu, tof2);
+                let (v_in, v_out) = (sub(vin, vv), sub(vout, vv));
+                // The closest approach that gives the turn, no lower than the lowest pass the planner allows.
+                let r_min = eph
+                    .radius_of(vb)
+                    .map_or(0.0, |r| r * parking_radii.unwrap_or(1.1));
+                let turn =
+                    m::acos((dot(v_in, v_out) / (norm(v_in) * norm(v_out))).clamp(-1.0, 1.0));
+                let (rp, push) = crate::courses::powered_pass(
+                    mu_v,
+                    norm(v_in),
+                    norm(v_out),
+                    turn,
+                    r_min.max(1.0),
+                    0.45 * r_soi,
+                )
+                .ok_or_else(|| {
+                    format!("{vb} cannot turn the course that far, even at its lowest pass")
+                })?;
+                let (hin, hout) =
+                    pass_pair(v_in, v_out, mu_v, rp, r_soi, t_pass).ok_or_else(|| {
+                        format!("{vb}'s sphere of influence is too small for the pass")
+                    })?;
+                let dep = ef
+                    .as_ref()
+                    .and_then(|e| hyperbola(sub(vc0, v1b), e, depart, true));
+                let arr = et
+                    .as_ref()
+                    .and_then(|e| hyperbola(sub(vct, v2b), e, end, false));
+                let ta = depart + dep.as_ref().map_or(0, |h| h.soi_s);
+                let tb = end - arr.as_ref().map_or(0, |h| h.soi_s);
+                let (t_in, t_out) = (t_pass - hin.soi_s, t_pass + hout.soi_s);
+                if !(ta < t_in && t_out < tb) {
+                    return Err(format!("the pass of {vb} and the hand-overs at each end do not fit inside the flight"));
+                }
+                let near = |el: &OrbitElements, t: i64| -> V3 {
+                    add(rv_at(eph, vb, t), el.state(mu_v, (t - el.epoch_s) as f64).0)
+                };
+                let start = match (&dep, &ef) {
+                    (Some(h), Some(e)) => on(from, &h.elements, e, ta),
+                    (None, Some(e)) => wait_el.as_ref().and_then(|w| on(from, w, e, depart)),
+                    _ => Some(r1),
+                }
+                .ok_or("the leaving world gives no place")?;
+                let finish = match (&arr, &et) {
+                    (Some(h), Some(e)) => on(to, &h.elements, e, tb),
+                    (None, Some(e)) => arrive_el.as_ref().and_then(|w| on(to, w, e, end)),
+                    _ => Some(r2),
+                }
+                .ok_or("the world reached gives no place")?;
+                let vname = eph.name_of(vb);
+                if let (Some(h), Some(e)) = (&dep, &ef) {
+                    wait_el = Some(h.parked);
+                    flights.push(piece(
+                        depart,
+                        Some(ta),
+                        State::Course {
+                            course: Course::Coast {
+                                around: from.to_string(),
+                                elements: h.elements,
+                                to: to_s.clone(),
+                                from_off_m: [0.0; 3],
+                                to_off_m: [0.0; 3],
+                            },
+                        },
+                        Some(format!(
+                            "climbing out of {}'s pull after a leaving burn of {:.2} km/s from its parking orbit, {:.0} km up",
+                            eph.name_of(from),
+                            h.dv_m_s / 1000.0,
+                            (e.r_park - e.radius) / 1000.0
+                        )),
+                    ));
+                }
+                flights.push(piece(
+                    ta,
+                    Some(t_in),
+                    State::Course {
+                        course: Course::Coast {
+                            around: "star".into(),
+                            elements: el1,
+                            to: Some(vb.to_string()),
+                            from_off_m: sub(start, el1.state(mu, (ta - depart) as f64).0),
+                            to_off_m: sub(
+                                near(&hin.elements, t_in),
+                                el1.state(mu, (t_in - depart) as f64).0,
+                            ),
+                        },
+                    },
+                    Some(format!("coasting to a pass of {vname}")),
+                ));
+                let up = (rp - eph.radius_of(vb).unwrap_or(0.0)) / 1000.0;
+                flights.push(piece(
+                    t_in,
+                    Some(t_pass),
+                    State::Course {
+                        course: Course::Coast {
+                            around: vb.to_string(),
+                            elements: hin.elements,
+                            to: to_s.clone(),
+                            from_off_m: [0.0; 3],
+                            to_off_m: [0.0; 3],
+                        },
+                    },
+                    Some(format!(
+                        "falling past {vname} for its slingshot, closest {up:.0} km up"
+                    )),
+                ));
+                flights.push(piece(
+                    t_pass,
+                    Some(t_out),
+                    State::Course {
+                        course: Course::Coast {
+                            around: vb.to_string(),
+                            elements: hout.elements,
+                            to: to_s.clone(),
+                            from_off_m: [0.0; 3],
+                            to_off_m: [0.0; 3],
+                        },
+                    },
+                    Some(if push > 1.0 {
+                        format!(
+                            "swung on by {vname} with a push of {:.2} km/s at closest approach",
+                            push / 1000.0
+                        )
+                    } else {
+                        format!("swung on by {vname}, a free push")
+                    }),
+                ));
+                flights.push(piece(
+                    t_out,
+                    Some(tb),
+                    State::Course {
+                        course: Course::Coast {
+                            around: "star".into(),
+                            elements: el2,
+                            to: to_s.clone(),
+                            from_off_m: sub(
+                                near(&hout.elements, t_out),
+                                el2.state(mu, (t_out - t_pass) as f64).0,
+                            ),
+                            to_off_m: sub(finish, el2.state(mu, (tb - t_pass) as f64).0),
+                        },
+                    },
+                    None,
+                ));
+                if let (Some(h), Some(e)) = (&arr, &et) {
+                    arrive_el = Some(h.parked);
+                    flights.push(piece(
+                        tb,
+                        Some(end),
+                        State::Course {
+                            course: Course::Coast {
+                                around: to.to_string(),
+                                elements: h.elements,
+                                to: to_s.clone(),
+                                from_off_m: [0.0; 3],
+                                to_off_m: [0.0; 3],
+                            },
+                        },
+                        Some(format!(
+                            "falling in to {} for a capture burn of {:.2} km/s into a parking orbit {:.0} km up",
+                            eph.name_of(to),
+                            h.dv_m_s / 1000.0,
+                            (e.r_park - e.radius) / 1000.0
+                        )),
+                    ));
+                }
             }
             _ => {
                 let normal = cross(r1, v1b);
@@ -855,7 +1117,7 @@ fn tick_step(span: f64, n: f64) -> i64 {
 impl FlightLog {
     /// The voyages of the log: runs of travelling pieces between stops, as
     /// (first piece, last piece) indices.
-    fn voyages(&self) -> Vec<(usize, usize)> {
+    pub fn voyages(&self) -> Vec<(usize, usize)> {
         let mut out: Vec<(usize, usize)> = vec![];
         let mut open: Option<usize> = None;
         for (i, p) in self.pieces.iter().enumerate() {
@@ -927,6 +1189,47 @@ impl FlightLog {
         for w in self.pieces.windows(2) {
             let (a, b) = (&w[0], &w[1]);
             let t = b.from_s;
+            // A slingshot pass (TV16): two arcs round the same world meeting at closest approach.
+            if let (
+                State::Course {
+                    course: Course::Coast { around: wa, .. },
+                },
+                State::Course {
+                    course: Course::Coast { around: wb, .. },
+                },
+            ) = (&a.state, &b.state)
+            {
+                if wa == wb && wa != "star" && a.to_s == Some(t) {
+                    let (x, y) = (one(a, t), one(b, t));
+                    let dv = match (x.v_m_s, y.v_m_s) {
+                        (Some(u), Some(v)) => norm(sub(v, u)),
+                        _ => 0.0,
+                    };
+                    let up = match (y.r_m, eph.body(wa, Instant::seconds(t))) {
+                        (Some(r), Some((rb, _, _))) => {
+                            format!(
+                                ", closest {:.0} km up",
+                                (norm(sub(r, rb)) - eph.radius_of(wa).unwrap_or(0.0)) / 1000.0
+                            )
+                        }
+                        _ => String::new(),
+                    };
+                    let push = if dv >= 1.0 {
+                        format!(" with a push of {:.2} km/s", dv / 1000.0)
+                    } else {
+                        ", a free push".into()
+                    };
+                    out.push(TrackMark {
+                        at_s: t,
+                        kind: "flyby".into(),
+                        r_m: y.r_m,
+                        words: format!("slingshot past {}{up}{push}", eph.name_of(wa)),
+                        mark: b.mark,
+                        dv_m_s: Some(if dv >= 1.0 { dv } else { 0.0 }),
+                    });
+                    continue;
+                }
+            }
             let (leaving, world, flight) = match (&a.state, &b.state) {
                 (State::Orbit { around, .. }, s) if !travels(&a.state) && travels(s) => {
                     (true, around, b)

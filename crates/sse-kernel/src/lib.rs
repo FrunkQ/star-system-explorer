@@ -44,6 +44,9 @@ mod eclipse_tests;
 #[cfg(test)]
 mod faces_tests;
 mod fields;
+mod flight_figures;
+#[cfg(test)]
+mod flight_figures_tests;
 mod flights;
 #[cfg(test)]
 mod flights_tests;
@@ -8351,6 +8354,35 @@ impl Kernel {
                 let u = self.universe()?;
                 let now = flights::now(u, &construct, &s, key.as_deref(), at_s)?;
                 Response::FlightNowIs { now }
+            }
+            Request::FlightFigures {
+                construct,
+                at_s,
+                ship,
+                light_to,
+                fixture,
+                nav,
+                system,
+            } => {
+                let (s, key) =
+                    self.flight_nav(fixture.as_deref(), nav.as_ref(), system.as_deref())?;
+                let ship = match &ship {
+                    Some(v) => Some(nav::ship(&nav::nav_settings(), v)?),
+                    None => None,
+                };
+                let u = self.universe()?;
+                let figures = flight_figures::figures(
+                    u,
+                    &s,
+                    key.as_deref(),
+                    flight_figures::Ask {
+                        construct: &construct,
+                        at_s,
+                        ship,
+                        light_to: light_to.as_deref(),
+                    },
+                )?;
+                Response::FlightFiguresAre { figures }
             }
             Request::FlightTrack {
                 construct,

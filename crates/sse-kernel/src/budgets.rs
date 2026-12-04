@@ -278,6 +278,32 @@ pub struct StageIn {
     pub exhaust_m_s: f64,
     #[serde(default)]
     pub drops: Option<bool>,
+    /// Thrust, N: needed where engines burn side by side (`beside`), to share the burn by mass flow.
+    #[serde(default)]
+    pub thrust_n: Option<f64>,
+    /// Boosters burning beside this stage from its lighting (parallel staging, CM5 part 3), each dropped as it empties.
+    #[serde(default)]
+    pub beside: Vec<StageIn>,
+}
+
+/// The block for engines firing together (CM5 part 3): thrust over mass flow.
+pub const BLEND_BLOCK: &str = "sse.ship.blended_exhaust";
+
+/// One stage as resolved: masses in kg, exhaust and thrust, and its boosters.
+struct Part {
+    addr: Option<Address>,
+    dry: f64,
+    prop: f64,
+    v: f64,
+    drops: bool,
+    thrust: Option<f64>,
+    beside: Vec<Part>,
+}
+
+impl Part {
+    fn mass(&self) -> f64 {
+        self.dry + self.prop + self.beside.iter().map(Part::mass).sum::<f64>()
+    }
 }
 
 /// The delta-v of a stack burned stage by stage (design 6.5): stage k
@@ -307,13 +333,9 @@ pub fn staging_dv(
         })
     };
     // Each stage's dry and propellant mass, kg.
-    let mut parts: Vec<(Option<Address>, f64, f64, f64, bool)> = vec![];
-    for (i, s) in stages.iter().enumerate() {
-        let n = i + 1;
+    let resolve = |s: &StageIn, n: &str| -> Result<Part, Response> {
         if !(s.exhaust_m_s.is_finite() && s.exhaust_m_s >= 0.0) {
-            return Err(bad(format!(
-                "stage {n}: exhaust_m_s is a speed of zero or more"
-            )));
+            return Err(bad(format!("{n}: exhaust_m_s is a speed of zero or more")));
         }
         let (addr, dry, prop) = match &s.construct {
             Some(c) => {
@@ -325,13 +347,13 @@ pub fn staging_dv(
                     (None, None) => {
                         return Err(err(
                             "no_level",
-                            format!("stage {n}: {a} has no kept fuel.propellant_t; set it (set_kept) or give propellant_kg"),
+                            format!("{n}: {a} has no kept fuel.propellant_t; set it (set_kept) or give propellant_kg"),
                         ))
                     }
                 };
                 if p > m {
                     return Err(bad(format!(
-                        "stage {n}: {a} holds {p} kg of propellant in a whole mass of {m} kg"
+                        "{n}: {a} holds {p} kg of propellant in a whole mass of {m} kg"
                     )));
                 }
                 (Some(a), m - p, p)
@@ -340,15 +362,58 @@ pub fn staging_dv(
                 (Some(d), Some(p)) => (None, d, p),
                 _ => {
                     return Err(bad(format!(
-                        "stage {n}: give a construct, or dry_kg and propellant_kg"
+                        "{n}: give a construct, or dry_kg and propellant_kg"
                     )))
                 }
             },
         };
         if !(dry.is_finite() && dry >= 0.0 && prop.is_finite() && prop >= 0.0) {
-            return Err(bad(format!("stage {n}: masses of zero or more")));
+            return Err(bad(format!("{n}: masses of zero or more")));
         }
-        parts.push((addr, dry, prop, s.exhaust_m_s, s.drops.unwrap_or(true)));
+        if let Some(f) = s.thrust_n {
+            if !(f.is_finite() && f >= 0.0) {
+                return Err(bad(format!("{n}: thrust_n is a push of zero or more")));
+            }
+        }
+        Ok(Part {
+            addr,
+            dry,
+            prop,
+            v: s.exhaust_m_s,
+            drops: s.drops.unwrap_or(true),
+            thrust: s.thrust_n,
+            beside: vec![],
+        })
+    };
+    let mut parts: Vec<Part> = vec![];
+    for (i, s) in stages.iter().enumerate() {
+        let n = format!("stage {}", i + 1);
+        let mut part = resolve(s, &n)?;
+        for (j, b) in s.beside.iter().enumerate() {
+            let bn = format!("{n}, booster {}", j + 1);
+            if !b.beside.is_empty() {
+                return Err(bad(format!(
+                    "{bn}: a booster carries no boosters of its own"
+                )));
+            }
+            part.beside.push(resolve(b, &bn)?);
+        }
+        // Side by side, the burn is shared by mass flow: every engine firing needs its push and a real exhaust.
+        if !part.beside.is_empty() {
+            for (who, p) in std::iter::once((n.clone(), &part)).chain(
+                part.beside
+                    .iter()
+                    .enumerate()
+                    .map(|(j, b)| (format!("{n}, booster {}", j + 1), b)),
+            ) {
+                if !p.thrust.is_some_and(|f| f > 0.0) || p.v <= 0.0 {
+                    return Err(bad(format!(
+                        "{who}: engines burning side by side need thrust_n and exhaust_m_s above zero, to share the burn by mass flow"
+                    )));
+                }
+            }
+        }
+        parts.push(part);
     }
     let mut top = payload_kg.unwrap_or(0.0);
     if !(top.is_finite() && top >= 0.0) {
@@ -358,29 +423,107 @@ pub fn staging_dv(
         let a = crate::in_universe(&u.root, p)?;
         top += whole(&a)?;
     }
+    let block = |id: &str, ins: &[f64], n: usize| -> Result<f64, Response> {
+        sse_physics::run(id, ins)
+            .map(|o| o[0])
+            .map_err(|e| err("physics", format!("stage {n}: {e}")))
+    };
     // Everything aboard when the first stage lights.
-    let mut aboard: f64 = top + parts.iter().map(|(_, d, p, _, _)| d + p).sum::<f64>();
+    let mut aboard: f64 = top + parts.iter().map(Part::mass).sum::<f64>();
     let mut out = vec![];
     let mut sum = 0.0;
-    for (i, (addr, dry, prop, v, drops)) in parts.iter().enumerate() {
+    for (i, part) in parts.iter().enumerate() {
+        let n = i + 1;
         let m0 = aboard;
-        let m1 = m0 - prop;
-        let dv = sse_physics::run(STAGE_BLOCK, &[*v, m0, m1])
-            .map_err(|e| err("physics", format!("stage {}: {e}", i + 1)))?[0];
-        sum += dv;
-        aboard = m1;
-        let dropped = if *drops { *dry } else { 0.0 };
-        aboard -= dropped;
-        if *prop == 0.0 {
+        let mut row = if part.beside.is_empty() {
+            let m1 = m0 - part.prop;
+            let dv = block(STAGE_BLOCK, &[part.v, m0, m1], n)?;
+            sum += dv;
+            aboard = m1;
+            let dropped = if part.drops { part.dry } else { 0.0 };
+            aboard -= dropped;
+            serde_json::json!({
+                "dv_m_s": dv, "start_kg": m0, "burnout_kg": m1, "dropped_kg": dropped,
+            })
+        } else {
+            // Parallel staging (design 6.5): the core and its boosters light together; each phase runs until the next
+            // engine empties, at the engines' blended exhaust speed (BLEND_BLOCK, folded one engine at a time), and
+            // an emptied booster is dropped before the next phase.
+            let engines: Vec<&Part> = std::iter::once(part).chain(part.beside.iter()).collect();
+            let flow: Vec<f64> = engines
+                .iter()
+                .map(|e| e.thrust.unwrap_or(0.0) / e.v)
+                .collect();
+            let mut left: Vec<f64> = engines.iter().map(|e| e.prop).collect();
+            let mut phases = vec![];
+            let mut dv_stage = 0.0;
+            let mut dropped_all = 0.0;
+            let mut core_out = m0;
+            while let Some(t) = (0..engines.len())
+                .filter(|&k| left[k] > 0.0)
+                .map(|k| left[k] / flow[k])
+                .min_by(f64::total_cmp)
+            {
+                let firing: Vec<usize> = (0..engines.len()).filter(|&k| left[k] > 0.0).collect();
+                let (mut f_all, mut v_all) = (0.0, 0.0);
+                for &k in &firing {
+                    let f = engines[k].thrust.unwrap_or(0.0);
+                    v_all = block(BLEND_BLOCK, &[f_all, v_all, f, engines[k].v], n)?;
+                    f_all += f;
+                }
+                let mut burned = 0.0;
+                let mut emptied = vec![];
+                for &k in &firing {
+                    let b = if left[k] / flow[k] <= t {
+                        left[k]
+                    } else {
+                        flow[k] * t
+                    };
+                    left[k] -= b;
+                    if left[k] <= 0.0 {
+                        left[k] = 0.0;
+                        emptied.push(k);
+                    }
+                    burned += b;
+                }
+                let (m_a, m_b) = (aboard, aboard - burned);
+                let dv = block(STAGE_BLOCK, &[v_all, m_a, m_b], n)?;
+                dv_stage += dv;
+                aboard = m_b;
+                // Boosters drop as they empty; the core drops after its own burnout, below.
+                let mut dropped = 0.0;
+                for &k in &emptied {
+                    if k == 0 {
+                        core_out = aboard;
+                    } else if engines[k].drops {
+                        dropped += engines[k].dry;
+                    }
+                }
+                aboard -= dropped;
+                dropped_all += dropped;
+                phases.push(serde_json::json!({
+                    "seconds": t, "firing": firing.len(), "exhaust_m_s": v_all,
+                    "start_kg": m_a, "burnout_kg": m_b, "dv_m_s": dv, "dropped_kg": dropped,
+                }));
+            }
+            if part.prop == 0.0 {
+                core_out = aboard;
+            }
+            let core_drop = if part.drops { part.dry } else { 0.0 };
+            aboard -= core_drop;
+            dropped_all += core_drop;
+            sum += dv_stage;
+            serde_json::json!({
+                "dv_m_s": dv_stage, "start_kg": m0, "burnout_kg": core_out, "dropped_kg": dropped_all,
+                "phases": phases, "blend_block": BLEND_BLOCK,
+            })
+        };
+        if part.prop == 0.0 && part.beside.iter().all(|b| b.prop == 0.0) {
             notes.push(format!(
-                "stage {} carries no propellant, so it gives no speed",
-                i + 1
+                "stage {n} carries no propellant, so it gives no speed"
             ));
         }
-        let mut row = serde_json::json!({
-            "dv_m_s": dv, "start_kg": m0, "burnout_kg": m1, "dropped_kg": dropped,
-        });
-        if let Some(a) = addr {
+        if let Some(a) = &part.addr {
             row["construct"] = a.to_string().into();
         }
         out.push(row);

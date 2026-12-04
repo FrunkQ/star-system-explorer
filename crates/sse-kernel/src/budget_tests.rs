@@ -371,3 +371,76 @@ fn a_stage_can_be_a_construct_read_at_its_date() {
     );
     assert!(r["message"].as_str().unwrap().contains("set it"), "{r}");
 }
+
+/// CM5 part 3: boosters beside a core. Core and boosters light together;
+/// while all burn, the stack's exhaust speed is total thrust over total mass
+/// flow; the boosters drop when they empty and the core burns on alone. The
+/// sum is checked against the closed form worked by hand, and against the
+/// same propellant burned with the core's exhaust alone.
+#[test]
+fn boosters_burn_beside_the_core_and_drop_when_empty() {
+    let mut k = depot();
+    let ln = sse_core::math::ln;
+    // Core: 20 t dry, 200 t propellant, 2 MN at 3000 m/s (667 kg/s).
+    // Two boosters: 10 t dry, 100 t propellant, 3 MN at 2500 m/s each (1200 kg/s, empty after 83.3 s).
+    let booster =
+        json!({"dry_kg":10000.0,"propellant_kg":100000.0,"exhaust_m_s":2500.0,"thrust_n":3.0e6});
+    let r = staging(
+        &mut k,
+        json!({"stages":[{"dry_kg":20000.0,"propellant_kg":200000.0,"exhaust_m_s":3000.0,"thrust_n":2.0e6,
+            "beside":[booster, booster]}],"payload_kg":10000.0,"at_s":300}),
+    );
+    assert_eq!(r["type"], "staging_worked", "{r}");
+    let s = &r["stages"][0];
+    assert_eq!(s["blend_block"], "sse.ship.blended_exhaust");
+    let ph = s["phases"].as_array().unwrap();
+    assert_eq!(ph.len(), 2, "{s}");
+    // By hand: flows, the first phase's length, the core's burn in it, the blend, then the core alone.
+    let (fc, fb) = (2.0e6 / 3000.0, 3.0e6 / 2500.0);
+    let t1 = 100000.0 / fb;
+    let core1 = fc * t1;
+    let v1 = 8.0e6 / (2.0e6 / 3000.0 + 6.0e6 / 2500.0);
+    let m0 = 10000.0 + 220000.0 + 2.0 * 110000.0;
+    let m1 = m0 - 200000.0 - core1;
+    let m2 = m1 - 20000.0;
+    let m3 = m2 - (200000.0 - core1);
+    assert!(near(ph[0]["seconds"].as_f64().unwrap(), t1));
+    assert_eq!(ph[0]["firing"], 3);
+    assert!(
+        near(ph[0]["exhaust_m_s"].as_f64().unwrap(), v1),
+        "{}",
+        ph[0]
+    );
+    assert!(near(ph[0]["burnout_kg"].as_f64().unwrap(), m1));
+    assert_eq!(ph[0]["dropped_kg"], 20000.0);
+    assert!(near(ph[1]["start_kg"].as_f64().unwrap(), m2));
+    assert!(near(ph[1]["exhaust_m_s"].as_f64().unwrap(), 3000.0));
+    assert!(near(s["burnout_kg"].as_f64().unwrap(), m3));
+    assert_eq!(s["dropped_kg"], 40000.0);
+    let want = v1 * ln(m0 / m1) + 3000.0 * ln(m2 / m3);
+    assert!(
+        near(r["dv_m_s"].as_f64().unwrap(), want),
+        "{} vs {want}",
+        r["dv_m_s"]
+    );
+    // Kept on to the end, the boosters' empty shells cost speed.
+    let mut held = booster.clone();
+    held["drops"] = false.into();
+    let r2 = staging(
+        &mut k,
+        json!({"stages":[{"dry_kg":20000.0,"propellant_kg":200000.0,"exhaust_m_s":3000.0,"thrust_n":2.0e6,
+            "beside":[held, held]}],"payload_kg":10000.0,"at_s":300}),
+    );
+    assert!(
+        r2["dv_m_s"].as_f64().unwrap() < want - 100.0,
+        "{}",
+        r2["dv_m_s"]
+    );
+    // Side by side without a thrust is refused, naming the fix.
+    let r3 = staging(
+        &mut k,
+        json!({"stages":[{"dry_kg":20000.0,"propellant_kg":200000.0,"exhaust_m_s":3000.0,
+            "beside":[booster]}],"at_s":300}),
+    );
+    assert!(r3["message"].as_str().unwrap().contains("thrust_n"), "{r3}");
+}

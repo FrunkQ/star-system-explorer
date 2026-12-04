@@ -14,7 +14,8 @@ Only the owner thread edits this file. Packages are in design section 13; owners
 | CM4 the absolute conservation check (found and fixed a dock loop in RS4); propellant terms added by CM3 part 1 and burns' draws by CM5 part 1 | done 27 Nov, PR 690 | packages/CM4-conservation-check.md |
 | CM5 part 1: a burn on the flight log names the tanks it drew (its own, or across a propellant line); each draw is checked against that tank's kept level and taken from it and from its mass; CM4 counts burned propellant (design 5.4 in full) | done, PR 807 | packages/CM5-burns-draw-tanks.md |
 | CM5 part 2: the staging sum. A cited block `sse.ship.stage_dv` (Tsiolkovsky per stage) and a `staging_dv` read that runs it stage by stage, dropping each empty stage; stages can be constructs read at their date | done, this PR | packages/CM5-part2-staging-block.md |
-| CM5 part 3: parallel staging (boosters beside a core, mass-flow-weighted exhaust); the route planner's own delta-v onto the block | next, this thread | |
+| CM5 part 3: parallel staging (boosters beside a core, mass-flow-weighted exhaust, block `sse.ship.blended_exhaust`) | done 4 Dec (thread "Build the Flight HUD", with TV6) | packages/CM5-part3-parallel-staging.md |
+| CM5 part 4: the route planner's own delta-v (`ShipNav::dv_m_s`) onto the staging block; crossfeed | next | |
 | CM6 travel (design 6.6) | accepted, not started; the seam with the ship flight thread is agreed before it starts | |
 | CM7 the designer places each construct by its mount; bays, ports, turned panels | done 27 Nov, PR 686 | packages/CM7-placement.md |
 | CM8 to CM12 | accepted, not started; CM8 (renderer owner, the builder thread) waits on CM6 | |

@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, tonnesWords, cancelWords, cancelWrites, flightNow, nextStopLeg, flightOf, legsOf, pieceAt, spanFromNow, stageWords, writtenOf, type Flight, type FlightWritten, type PartyShip } from "../../../ui-contract/src/index.ts";
+  import { constant, universeSecond, tonnesWords, cancelWords, cancelWrites, flightNow, nextStopLeg, flightOf, legsOf, pieceAt, spanFromNow, stageWords, writtenOf, type Flight, type FlightWritten, type PartyShip } from "../../../ui-contract/src/index.ts";
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, voyageLogEntries, withPartyChoice, partyShipNow, FUEL_FIELDS, fuelGauges, type FuelShip, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, voyageSpan, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { legOfCourse, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
@@ -112,10 +112,11 @@
     to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
   });
 
-  // The campaign's now in seconds (the flight log's axis), and the second a delayed departure is charted from.
+  // The campaign's now on the flight log's axis, the universe second (the system's birth second plus the clock's
+  // date, as the chart, ships_at and the history pack read it), and the second a delayed departure is charted from.
   const nowS = $derived.by(() => {
     const t = ctx.workspace.time?.now_s;
-    return typeof t === "bigint" ? Number(t) : 0;
+    return typeof t === "bigint" ? Number(universeSecond(ctx.workspace.birth_s, t)) : 0;
   });
   const clocked = $derived(typeof ctx.workspace.time?.now_s === "bigint");
   let leaveFrom_s = $state<number | null>(null);
@@ -239,6 +240,10 @@
   }
   // The flight, written into the ship's flight log on the record (V8 flight log): the table flew it, so it is planned.
   let logged = $state<string | null>(null);
+  /** The ship's name at the head of its log, so the chart and its HUD call it by name (kept beside the flight's own entries). */
+  async function nameLog(construct: string) {
+    if (party?.name && construct === party.ship) await ctx.session.logFlight({ construct, at_s: nowS, name: party.name });
+  }
   async function writeLog(construct: string, p: SystemVoyagePlan | null, at_s: number): Promise<FlightWritten[]> {
     const written: FlightWritten[] = [];
     if (!p) return written;
@@ -266,6 +271,7 @@
         unsolved.push(r.message);
       }
     }
+    await nameLog(construct);
     let n = 0;
     for (const e of solved) {
       const r = await ctx.session.logFlight({ construct, at_s, ...e });
@@ -444,6 +450,7 @@
     const left = Math.max(0, propNow - (cand?.propellant_t ?? 0));
     const leg = legOfCourse(row, cand, from, to, nowS, left);
     const accel = typeof party.nav === "object" ? party.nav.accel_g : undefined;
+    await nameLog(party.ship);
     const r = await ctx.session.commitFlight({ construct: party.ship, legs: [leg], at_s: nowS, ...where, ...(typeof accel === "number" ? { accel_g: accel } : {}) });
     committing = false;
     if (!r.ok) return void (flyNote = r.code === "not_gm" ? `Asked the GM to fly ${row.plain.toLowerCase()}: flights are committed on the GM's machine.` : `Not flown: ${r.message}`);
