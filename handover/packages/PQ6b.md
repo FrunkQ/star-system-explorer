@@ -23,8 +23,10 @@ real" judges it against `mars-viking-global` and `mars-2003-close-approach`.
   its regolith is broken basalt. Both read a new sheet row, `basalt-fresh` (USGS splib05a Basalt_fresh BR93-46B,
   absolute reflectance, read from the library's ASCII file in the built-in browser on 1 Dec; `scripts/optical_rows.py`
   `rock_rows`). A material with no row keeps the regime's number and the palette's hue (fudge row).
-- **Kernel** (`sse-surface` atlas.rs, `ice_ground::under_air_optics`): under air, bare basalt and regolith take the
-  row's 550 nm reflectance, 0.092, in place of the regime's number. The airless path is unchanged.
+- **Kernel** (`sse-surface` cover.rs `Layers::sample`, `ice_ground::under_air_optics`): rebuilt on main of 4 Dec,
+  after PQ19's dust mantle. Under air, rock the wind sweeps bare of its mantle now takes the `under_air` row's 550 nm
+  reflectance, 0.092, where PQ19 had it read an airless world's space-weathered Apollo soil (0.136 basalt, 0.25
+  regolith). Mantled ground keeps the regime's number, as PQ19 left it. The airless path is unchanged.
 - **Each world's record says its rows** (`surfaces[].ground`: `airless`, `rows`, `why`), so the picture reads the
   same naming the kernel used (`ground-optics.ts` `groundRowsOf`, remembered by address for finer tiles).
   `ground-rows.json` stays as the airless fallback; a test holds it equal to the pack's `ground.airless`.
@@ -33,30 +35,19 @@ real" judges it against `mars-viking-global` and `mars-2003-close-approach`.
   in by area, brightness and all, as Io's measured sulphur already was. A film's intrinsic index (tholin) stays a hue.
   True's note says "(its measured powder's reflectance)".
 
-## What it gives (kernel run on catalogued Sol, main of 1 Dec plus this change)
+## What it gives
 
-Bare ground as drawn (level-0 tiles, after ground rows and stains), linear reflectance at 650, 550 and 450 nm, beside
-the kernel's mean tile albedo:
-
-| World | Drawn (650, 550, 450) | Kernel albedo | Stain | Before |
-|---|---|---|---|---|
-| Mars | 0.332, 0.156, 0.107 | 0.092 | rust 100% | kernel 0.300; rust a tint at that brightness |
-| Venus | 0.240, 0.141, 0.098 | 0.130 | rust 49% | kernel 0.800 on every bare sample |
-| Earth (land) | 0.356, 0.223, 0.146 | 0.280 | rust 45% | unchanged kernel; rust now laid on, so redder |
-| Moon | 0.139, 0.121, 0.102 | 0.122 | none | unchanged |
-| Mercury | 0.152, 0.132, 0.112 | 0.133 | none | unchanged |
-| Io | 0.277, 0.254, 0.138 | 0.110 | sulphur 21% | unchanged |
-
-Venus's kernel mean is above 0.092 because its sediment patches (no row yet) keep the regime's 0.8, and show pale on
-the globe. No climate or temperature sum reads tile albedo (the climate takes each world's Bond albedo), so no
-temperature or heat-flow guard moves.
+The first build (1 Dec, before PQ19) measured Mars drawn at 0.332, 0.156, 0.107 (650, 550, 450 nm) where fully rusted;
+the Moon, Mercury and Io unchanged. On main of 4 Dec the rust lies on PQ19's dust mantle only, so mantled Mars is drawn
+as MMS-2's own reflectance and swept rock as fresh basalt (0.092). No climate or temperature sum reads tile albedo (the
+climate takes each world's Bond albedo), so no temperature or heat-flow guard moves.
 MMS-2 at its 36 µm grain is 0.335, 0.155, 0.108; Mars's bright regions are near 0.3 in the red and 0.15 in the green.
 
 ## Checks
 
-- `sol_tests.rs` `bare_ground_under_air_is_measured_rock` (absolute: Mars and Venus bare rock 0.092 ± 0.002; the Moon
-  between 0.10 and 0.16; Mars's record names `basalt-fresh`, the Moon's `lunar-soil-mature-mare`). Red with the change
-  removed: "Mars: bare rock 0.30000000000195925".
+- `sol_tests.rs` `bare_ground_under_air_is_measured_rock` (absolute: Mars's and Venus's swept rock 0.092 ± 0.003,
+  Mars's mean at least 0.05 brighter; the Moon between 0.10 and 0.16; Mars's record names `basalt-fresh`, the Moon's
+  `lunar-soil-mature-mare`). Red with the change removed: "Venus: swept rock (0.5085539790370729, 0.136)".
 - `stains.test.ts` "PQ6b": MMS-2 laid on as a powder at 0.335, 0.155, 0.108 (absolute); fully rusted dark and bright
   rock come out identical; tholin stays a hue. Red with the powder branch removed.
 - `ground-optics.test.ts` "PQ6b": the fallback naming equals the pack's; a record's rows win and are remembered.
@@ -70,9 +61,8 @@ MMS-2 at its 36 µm grain is 0.335, 0.155, 0.108; Mars's bright regions are near
   it needs the world's own bulk iron before it drives any colour.
 - **Granite and sediment under air** keep the regime number and the palette (fudge `pq6b-ground-without-a-row`):
   no granite or sand spectrum was reached. Earth's land is unchanged by this package.
-- **The kernel's albedo leaves out stains' own brightness** (fudge `pq6b-stain-brightness-not-in-kernel`): drawn
-  Mars is 0.155 at 550 nm where its tiles say 0.092, as Io's sulphur already was.
-- **Mars is one even ochre.** Its rust coat is one share for the whole world, so the dark regions (where wind sweeps
-  dust off the basalt) are not there. That needs a coat that varies by place; the dirty ice design's top layer
-  (PQ10a) is the same mechanism.
+- **The kernel's albedo leaves out stains' own brightness** (fudge `pq6b-stain-brightness-not-in-kernel`): mantled
+  Mars is drawn at MMS-2's 0.155 at 550 nm where its tiles say the regime's 0.3, as Io's sulphur already was.
+- **Venus's mantled ground** keeps its regime's 0.8 (its pale patches), as PQ19 left it: a dust mantle's own
+  reflectance under air is not in the kernel.
 - Mercury still reads lunar highland soil; its real darkness is carbon (graphite), which the kernel does not hold.

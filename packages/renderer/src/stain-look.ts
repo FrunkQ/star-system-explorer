@@ -99,7 +99,7 @@ export function stainHue(f: StainFact, row: unknown, star_k = constant("T_sun"))
     }) as [number, number, number];
     const y = lum(r);
     if (!(y > 0)) return null;
-    return { kind: f.kind, material_id: f.material_id, share, hue: [r[0] / y, r[1] / y, r[2] / y], reflectance: r, from: "powder" };
+    return { kind: f.kind, material_id: f.material_id, share, ...bare, hue: [r[0] / y, r[1] / y, r[2] / y], reflectance: r, from: "powder" };
   }
   const c = seenColour(t, t.grain_um ?? STAIN_GRAIN_UM, star_k).rgb;
   const y = lum(c);
