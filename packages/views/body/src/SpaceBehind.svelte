@@ -19,6 +19,7 @@
     ready = true,
     long = true,
     axes = null,
+    stars = true,
   }: {
     ctx: ViewContext;
     system: string | null;
@@ -30,6 +31,8 @@
     long?: boolean;
     /** The world's longitude 0 and north pole in the system's frame (scene `orbit.axes`): its sky tilts and turns with it. */
     axes?: readonly [readonly [number, number, number], readonly [number, number, number]] | null;
+    /** The view's Sky switch (Alex, 4 Dec 2026): off leaves black space, with no stars or galaxy glow. */
+    stars?: boolean;
   } = $props();
 
   /** The sharpest picture drawn, pixels a side. */
@@ -88,7 +91,7 @@
     const g = c.getContext("2d");
     if (!g) return;
     const img = g.createImageData(n, n);
-    paintSpaceBehind(img, sky, lon, lat, { long, axes });
+    paintSpaceBehind(img, stars ? sky : null, lon, lat, { long, axes });
     g.putImageData(img, 0, 0);
     paintedAt = now;
     // What the last picture cost, for the walk's checks and a reader's eye.
@@ -105,6 +108,7 @@
     void px;
     void long;
     void axes;
+    void stars;
     const t = turn;
     untrack(() => {
       if (t !== lastTurn) {
@@ -120,7 +124,7 @@
   });
 </script>
 
-<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky ? "stars" : "black"} style:width="{size}px" style:height="{size}px"></canvas>
+<canvas class="space" bind:this={canvas} aria-hidden="true" data-space-behind={sky && stars ? "stars" : "black"} style:width="{size}px" style:height="{size}px"></canvas>
 
 <style>
   .space {

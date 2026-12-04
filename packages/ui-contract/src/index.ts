@@ -81,8 +81,9 @@ export type { Bookmark, Whereabouts } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
 export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
-export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, checkPose, fovToFit, globeOfPose, poseFrom, poseOfGlobe } from "./pose.ts";
-export type { Pose, PoseExposure, Vec3 } from "./pose.ts";
+export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, POSE_FRAMES, checkPose, fovToFit, globeOfPose, lookDir, poseFrom, poseOfGlobe } from "./pose.ts";
+export type { Pose, PoseExposure, PoseFrame, PoseLook, Vec3 } from "./pose.ts";
+export * from "./free-camera.ts";
 export { GROUND_TURN_MS, campaignGrounds, outsideGround, groundCandidates, pickGround, groundTurns } from "./grounds.ts";
 export type { GroundCandidate, GroundSet } from "./grounds.ts";
 export { keepStamp, stampFor, stampOf } from "./postcard-stamps.ts";

@@ -4,7 +4,9 @@
      device cannot do stay in place, quiet, with the reason as their title. Free shows how it is worked.
      How often each is used decides where it sits (Alex, 23 Nov: "how often it is used, easy flow and newbie friendly"):
      View style, Seen from and Scale are a press away; HUD and Lens, changed far less, fold into one chip that always
-     says what they are ("HUD on · Visible ▾") and opens the same two switches beside it.
+     says what they are ("HUD on · Visible ▾") and opens the same two switches beside it. Sky (Alex, 4 Dec 2026: the
+     background stars and galaxy glow on or off) sits beside the HUD in the same fold, where True draws the sky; it is
+     the same control for the free camera and every other True view, never a copy, and a postcard keeps it.
      Composite (XO17, Alex 24 Nov: "everywhere"), the band switch's last entry, shows the last mix at once and opens a
      tick list under it: presets, the bands this view and seat can draw with their colours, at most two on a phone. -->
 <script lang="ts">
@@ -32,7 +34,8 @@
   let chip = $state<HTMLButtonElement | null>(null);
   let fold = $state<HTMLDivElement | null>(null);
   // The chip says what the fold holds now: the HUD, the field when it is drawn, and in True the lens and exposure.
-  const summary = $derived([`HUD ${o.shown.hud ? "on" : "off"}`, o.fieldOn ? "Field on" : null, o.lensOn && !o.fieldOn ? lensSaid : null, o.lensOn ? EXPOSURE_WORDS[o.shown.exposure] : null].filter(Boolean).join(" · "));
+  const skyOffered = $derived(o.skies.some((x) => !x.unavailable));
+  const summary = $derived([`HUD ${o.shown.hud ? "on" : "off"}`, skyOffered && !o.shown.sky ? "Sky off" : null, o.fieldOn ? "Field on" : null, o.lensOn && !o.fieldOn ? lensSaid : null, o.lensOn ? EXPOSURE_WORDS[o.shown.exposure] : null].filter(Boolean).join(" · "));
   // A choice closes it, as a menu does; so does a press off it, or Escape, which gives the keyboard back to the chip.
   $effect(() => {
     if (!open) return;
@@ -54,7 +57,7 @@
   });
 </script>
 
-<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
+<div class="vc" class:compact data-view-controls data-style={o.shown.style} data-seen={o.shown.seen} data-scale={o.shown.scale} data-hud={o.shown.hud ? "on" : "off"} data-sky={o.shown.sky ? "on" : "off"} data-band={o.composite ? COMPOSITE : o.shown.band} data-view-lens={o.lens.id} data-lens-band={lensBand(o.lens)} data-lens-step={o.step ?? ""} data-exposure={o.shown.exposure} data-ev={o.shown.ev} data-relief={o.shown.relief} data-layers={o.layers.map((l) => l.band).join(" ")}>
   <div class="field">
     <span class="k" aria-hidden="true">View style</span>
     <Segmented label="View style" value={o.shown.style} options={o.styles} onchange={(s: ViewStyle) => onchange(pickStyle(choice, s))} />
@@ -76,6 +79,12 @@
           <span class="k" aria-hidden="true">HUD</span>
           <Segmented label="HUD" value={o.shown.hud ? "on" : "off"} options={o.huds} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, hud: v === "on" }))} />
         </div>
+        {#if skyOffered}
+          <div class="field" title="The background stars and the galaxy's glow behind the picture">
+            <span class="k" aria-hidden="true">Sky</span>
+            <Segmented label="Sky" value={o.shown.sky ? "on" : "off"} options={o.skies} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, sky: v === "on" }))} />
+          </div>
+        {/if}
         {#if o.fields.some((f) => !f.unavailable && f.value === "on")}
           <div class="field">
             <span class="k" aria-hidden="true">Field</span>
