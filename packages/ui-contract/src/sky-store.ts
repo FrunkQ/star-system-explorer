@@ -80,6 +80,8 @@ export interface KeptNebulae {
   glow_camera_rgb: Float32Array;
   haze_camera_mag: Float32Array;
   haze_camera_rgb: Float32Array;
+  /** 1 where the glow is a thin shell, bright at its rim (a planetary nebula or a supernova remnant), 0 where it fills a ball. */
+  glow_shell: Uint8Array;
   /** The decoration seed (the kernel's 16 hex digits, low 32 bits): wisps only, never facts. */
   seed: Uint32Array;
   why: string[][];
@@ -193,7 +195,7 @@ export function readGalaxies(list: RawGalaxy[], bands: readonly string[], at_ms:
 }
 
 type Seen = { mag: number; rgb: number[] } | null | undefined;
-type RawNebula = { address: string; dir: number[]; distance_pc?: number; phase?: string; age_myr?: number; glow_radius_deg?: number; glow?: Seen; shell_radius_deg?: number; shell_a_v?: number; haze?: Seen; glow_camera?: Seen; haze_camera?: Seen; seed?: string; why?: string[] };
+type RawNebula = { address: string; dir: number[]; shape?: string; distance_pc?: number; phase?: string; age_myr?: number; glow_radius_deg?: number; glow?: Seen; shell_radius_deg?: number; shell_a_v?: number; haze?: Seen; glow_camera?: Seen; haze_camera?: Seen; seed?: string; why?: string[] };
 
 /** The kernel's nebula list as columns. */
 export function readNebulae(list: RawNebula[], at_ms: number): KeptNebulae {
@@ -216,6 +218,7 @@ export function readNebulae(list: RawNebula[], at_ms: number): KeptNebulae {
     glow_camera_rgb: Float32Array.from(list.flatMap((x) => rgb(x.glow_camera))),
     haze_camera_mag: Float32Array.from(list, (x) => x.haze_camera?.mag ?? 99),
     haze_camera_rgb: Float32Array.from(list.flatMap((x) => rgb(x.haze_camera))),
+    glow_shell: Uint8Array.from(list, (x) => (x.shape === "shell" ? 1 : 0)),
     seed: Uint32Array.from(list, (x) => parseInt((x.seed ?? "0").slice(-8), 16) >>> 0),
     why: list.map((x) => (Array.isArray(x.why) ? x.why.filter((w) => typeof w === "string") : [])),
     at_ms,

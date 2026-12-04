@@ -82,7 +82,7 @@ test("a galaxy's light lands where it is seen and is kept whole", () => {
 });
 
 /** A dome with one nebula: the band 21 mag/arcsec² on the plane, a region at l 30°, b 0. */
-function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shell_a_v: number; glow?: number; haze?: number }) {
+function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shell_a_v: number; glow?: number; haze?: number; shape?: string }) {
   const band = glowOf((b) => 21 + 6 * Math.abs(b));
   const dir = [Math.cos(0.5), Math.sin(0.5), 0];
   const neb = readNebulae(
@@ -90,6 +90,7 @@ function withNebula(n: { glow_radius_deg: number; shell_radius_deg: number; shel
       {
         address: "n:1",
         dir,
+        ...(n.shape ? { shape: n.shape } : {}),
         glow_radius_deg: n.glow_radius_deg,
         shell_radius_deg: n.shell_radius_deg,
         shell_a_v: n.shell_a_v,
@@ -154,6 +155,30 @@ test("Y5n2: a dusty shell dims the band behind it, most at its rim", () => {
   // Through both walls at the centre: 2 magnitudes, a sixth of the light.
   assert.ok(Math.abs(centre - 10 ** -0.8) < 0.03, `${centre}`);
   assert.ok(rim < centre, `${rim} ${centre}`);
+});
+
+test("Y5n3: a remnant's glow is a shell, brightest at its rim, and its light is kept whole", () => {
+  const { plain, d } = withNebula({ glow_radius_deg: 10, shell_radius_deg: 10, shell_a_v: 0, glow: 2, shape: "shell" });
+  const want = 10 ** (-0.4 * (2 - V_SUN));
+  assert.ok(Math.abs((domeLight(d) - domeLight(plain)) / want - 1) < 0.01, `${domeLight(d) - domeLight(plain)} ${want}`);
+  // Mean added light in rings round the centre: the rim ring beats the middle (wisps averaged out).
+  const ring = (lo: number, hi: number) => {
+    let sum = 0;
+    let n = 0;
+    for (let q = 0; q < d.width * d.height; q++) {
+      const u = domeDir(((q % d.width) + 0.5) / d.width, (Math.floor(q / d.width) + 0.5) / d.height);
+      const a = (Math.acos(Math.min(1, u[0] * Math.cos(0.5) + u[1] * Math.sin(0.5))) * 180) / Math.PI;
+      if (a >= lo && a < hi) ((sum += d.data[q * 4 + 1]! - plain.data[q * 4 + 1]!), n++);
+    }
+    return sum / n;
+  };
+  assert.ok(ring(8, 9.5) > 1.5 * ring(0, 4), `${ring(8, 9.5)} ${ring(0, 4)}`);
+});
+
+test("Y5n3: a planetary nebula far smaller than a texel still keeps its light", () => {
+  const { plain, d } = withNebula({ glow_radius_deg: 0.01, shell_radius_deg: 0.01, shell_a_v: 0, glow: 4, shape: "shell" });
+  const want = 10 ** (-0.4 * (4 - V_SUN));
+  assert.ok(Math.abs((domeLight(d) - domeLight(plain)) / want - 1) < 0.01);
 });
 
 test("the dome eases in after the stars, and settles", () => {

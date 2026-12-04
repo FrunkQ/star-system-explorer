@@ -20,6 +20,7 @@ pub mod outflow;
 #[cfg(test)]
 mod outflow_tests;
 pub mod sky;
+pub mod sky_deaths;
 #[cfg(test)]
 mod sky_tests;
 #[cfg(test)]
