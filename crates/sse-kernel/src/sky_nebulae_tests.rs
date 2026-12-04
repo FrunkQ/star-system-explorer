@@ -63,3 +63,28 @@ fn without_asking_the_sky_is_unchanged() {
     assert!(s.get("nebulae").is_none());
     assert!(s.get("nebula_walk").is_none());
 }
+
+#[test]
+fn deaths_come_from_dying_stars_and_death_rates() {
+    let mut k = crate::Kernel::new();
+    ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"g3","seed":"g3"}),
+    );
+    let s = sky(&mut k, true);
+    let list = s["nebulae"].as_array().expect("nebulae listed");
+    eprintln!("{}", s["nebula_walk"]);
+    let of = |kind: &str| list.iter().filter(|n| n["kind"] == kind).count();
+    eprintln!(
+        "planetary {} remnants {} regions {}",
+        of("planetary"),
+        of("supernova remnant"),
+        of("star-forming")
+    );
+    for n in list.iter().filter(|n| n["kind"] != "star-forming") {
+        assert_eq!(n["shape"], "shell", "{n}");
+        assert!(n["address"].as_str().unwrap().ends_with("/nebula:0"));
+        assert!(n["shell_radius_deg"].as_f64().unwrap() > 0.0, "{n}");
+        assert!(n["mag"].as_f64().unwrap() <= 10.0);
+    }
+}

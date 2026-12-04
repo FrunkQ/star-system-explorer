@@ -150,3 +150,69 @@ fn the_same_stars_give_the_same_region() {
     let b = region(&seed(), &p, &set, 2e6 * YEAR_S).unwrap();
     assert_eq!(a, b);
 }
+
+// ── Y5n3: remnant light ─────────────────────────────────────────────────
+
+fn blast(n_h: f64) -> SnrInput {
+    SnrInput {
+        address: "u:t/sys:1/star:0/nebula:0".into(),
+        star: "u:t/sys:1/star:0".into(),
+        exploded_at_s: 0.0,
+        core_collapse: true,
+        energy_j: 1e44,
+        ejecta_kg: 5.0 * MSUN_KG,
+        ambient_h_m3: n_h,
+        remnant: None,
+    }
+}
+
+#[test]
+fn a_remnant_is_dark_until_its_shock_turns_radiative_then_glows_red() {
+    use crate::sky_deaths::{radiative_from_s, remnant_light, RADIATIVE};
+    let p = blast(1e6);
+    let seed = Seed::from_text("y5n3");
+    let s = SnrSettings::default();
+    let on = radiative_from_s(&p);
+    // Cioffi et al. 1988: about 1.3 × 10⁴ years into 1 hydrogen per cm³.
+    assert!((on / YEAR_S - 1.33e4).abs() < 200.0, "{}", on / YEAR_S);
+    let young = supernova_remnant(&seed, &p, &s, 0.5 * on).unwrap().unwrap();
+    assert!(remnant_light(&young).unwrap().lines.is_empty());
+    let old = supernova_remnant(&seed, &p, &s, 3.0 * on).unwrap().unwrap();
+    assert_eq!(old.phase, RADIATIVE);
+    let light = remnant_light(&old).unwrap();
+    let power = |id: &str| light.lines.iter().find(|l| l.line == id).unwrap().power_w;
+    // Hβ is the block's flux over the whole front, Hα the case B ratio.
+    let f = &old.shells[0];
+    let per_m2 = sse_physics::run("sse.nebula.shock_hbeta", &[f.speed_m_s, 1e6]).unwrap()[0];
+    let face = 4.0 * m::PI * f.radius_m * f.radius_m;
+    assert!((power("hb") / (per_m2 * face) - 1.0).abs() < 1e-12);
+    assert!((power("ha") / power("hb") - HA_OVER_HB).abs() < 1e-12);
+}
+
+#[test]
+fn a_remnants_bound_holds_from_its_age_on() {
+    use crate::sky_deaths::{remnant_bound_w, remnant_light};
+    let p = blast(3e5);
+    let seed = Seed::from_text("y5n3");
+    let s = SnrSettings::default();
+    for start_yr in [1e3, 3e4, 2e5] {
+        let (bound, _) = remnant_bound_w(&p, start_yr * YEAR_S).unwrap();
+        for k in 0..40 {
+            let t = start_yr * YEAR_S * m::pow(10.0, 0.1 * k as f64);
+            let Some(d) = supernova_remnant(&seed, &p, &s, t).unwrap() else {
+                continue;
+            };
+            let l = crate::sky::lines_bound_w(&remnant_light(&d).unwrap());
+            assert!(l <= bound * (1.0 + 1e-9), "{start_yr} yr: {l} > {bound}");
+        }
+    }
+}
+
+#[test]
+fn bound_densities_span_the_range_a_quarter_decade_apart() {
+    let d = crate::sky_deaths::bound_densities(1e4, 1e6);
+    assert_eq!(d.first(), Some(&1e6));
+    assert_eq!(d.last(), Some(&1e4));
+    assert_eq!(d.len(), 9);
+    assert!(crate::sky_deaths::bound_densities(1.0, 0.0).is_empty());
+}

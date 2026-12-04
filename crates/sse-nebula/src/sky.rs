@@ -169,6 +169,37 @@ fn forbidden_eye_gain() -> f64 {
         .fold(0.0, |a: f64, b| a.max(*b))
 }
 
+/// The most a glow lit by `q` ionising photons a second, from stars no hotter
+/// than `t_max_k`, can look to the eye or the camera, W as sunlight: its
+/// Balmer light exactly, at the best gain of each line, plus all the
+/// photoelectron heat its forbidden lines can give back, at the best gain any
+/// of them has.
+pub fn glow_bound_w(address: &str, q: f64, t_max_k: f64) -> Result<f64, String> {
+    let mut balmer_only = LightDescription::new(address);
+    balmer(&mut balmer_only, q);
+    Ok(lines_bound_w(&balmer_only)
+        + q * HEAT_KT
+            * sse_physics::constant_or_base("k_B").ok_or("the sheet has no k_B")?
+            * t_max_k
+            * forbidden_eye_gain().max(CAMERA_GAIN))
+}
+
+/// The most a set of lines can look to the eye or the camera, W as sunlight.
+pub fn lines_bound_w(light: &LightDescription) -> f64 {
+    light
+        .lines
+        .iter()
+        .map(|l| {
+            l.power_w
+                * line_gains()
+                    .get(&l.line)
+                    .copied()
+                    .unwrap_or(MAX_EYE_GAIN)
+                    .max(CAMERA_GAIN)
+        })
+        .sum()
+}
+
 /// As `region`, but first asks `visible` whether a region whose eye light is
 /// at most this (solar luminosities, as the Sun's V light) could be seen,
 /// and skips the line sums when not. The bound is the glow's whole
@@ -245,25 +276,7 @@ pub fn region_if(
     // at the best eye response any of them has.
     let glow_bound = if q >= set.faint_q {
         let t_max = live.iter().map(|s| s.teff_k).fold(0.0, f64::max);
-        let mut balmer_only = LightDescription::new(&p.address);
-        balmer(&mut balmer_only, q);
-        let b: f64 = balmer_only
-            .lines
-            .iter()
-            .map(|l| {
-                l.power_w
-                    * line_gains()
-                        .get(&l.line)
-                        .copied()
-                        .unwrap_or(MAX_EYE_GAIN)
-                        .max(CAMERA_GAIN)
-            })
-            .sum();
-        b + q
-            * HEAT_KT
-            * sse_physics::constant_or_base("k_B").ok_or("the sheet has no k_B")?
-            * t_max
-            * forbidden_eye_gain().max(CAMERA_GAIN)
+        glow_bound_w(&p.address, q, t_max)?
     } else {
         0.0
     };
@@ -489,6 +502,39 @@ impl Gather {
     }
 }
 
+/// Lines gathered from afar: each at its wavelength, dimmed by `a_v`
+/// magnitudes of dust (CCM).
+fn gather_lines(light: &LightDescription, eye: &EyeGrid, dil: f64, a_v: f64) -> Gather {
+    let table = forbidden::light_table();
+    let mut g = Gather::default();
+    let (lo, hi) = (eye.lambda_m[0], *eye.lambda_m.last().unwrap_or(&0.0));
+    for l in &light.lines {
+        let Some(def) = table.line(&l.line) else {
+            continue;
+        };
+        let lam = def.at_m;
+        if lam < lo || lam > hi {
+            continue;
+        }
+        let i = (((lam - lo) / eye.step_m).round() as usize).min(eye.xyz.len() - 1);
+        let ext = a_v.max(0.0) * ccm_ratio(lam, R_V);
+        g.add(l.power_w * dil * m::pow(10.0, -0.4 * ext), lam, eye.xyz[i]);
+    }
+    g
+}
+
+/// A nebula's lines seen from `distance_m` through `a_v` magnitudes of dust:
+/// (eye, camera).
+pub fn lines_seen(
+    light: &LightDescription,
+    eye: &EyeGrid,
+    distance_m: f64,
+    a_v: f64,
+) -> (Option<Seen>, Option<Seen>) {
+    let g = gather_lines(light, eye, sse_light_door::dilution(distance_m), a_v);
+    (eye.seen(g.eye), eye.seen_camera(g.chroma, g.flux))
+}
+
 /// The glow and the haze of a region as seen from `distance_m`, through `a_v`
 /// magnitudes of dust in front.
 pub fn region_seen(
@@ -498,24 +544,9 @@ pub fn region_seen(
     distance_m: f64,
     a_v: f64,
 ) -> RegionLight {
-    let dil = 1.0 / (4.0 * m::PI * distance_m * distance_m);
-    let table = forbidden::light_table();
+    let dil = sse_light_door::dilution(distance_m);
     // The glow: each line, dimmed by the dust in front and the shell's near wall.
-    let mut g = Gather::default();
-    for l in &r.light.lines {
-        let Some(def) = table.line(&l.line) else {
-            continue;
-        };
-        let lam = def.at_m;
-        let (lo, hi) = (eye.lambda_m[0], *eye.lambda_m.last().unwrap_or(&0.0));
-        if lam < lo || lam > hi {
-            continue;
-        }
-        let i = (((lam - lo) / eye.step_m).round() as usize).min(eye.xyz.len() - 1);
-        let ext = (a_v + r.shell_a_v).max(0.0) * ccm_ratio(lam, R_V);
-        let f = l.power_w * dil * m::pow(10.0, -0.4 * ext);
-        g.add(f, lam, eye.xyz[i]);
-    }
+    let g = gather_lines(&r.light, eye, dil, a_v + r.shell_a_v);
     // The haze: the stars' light the shell scatters, albedo × (1 − e^(−τ_λ)).
     let tau_v = r.shell_a_v / MAG_PER_TAU;
     let mut h = Gather::default();

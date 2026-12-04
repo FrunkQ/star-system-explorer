@@ -527,6 +527,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("nebula.ionised_radius", "radius out to which a star's light keeps the gas ionised (Strömgren radius)"),
     ("nebula.recombination_rate", "hydrogen recombinations per second in a nebula"),
     ("nebula.h_alpha_power", "power in the hydrogen-alpha line"),
+    ("nebula.line_surface_flux", "power in one line leaving each square metre of a glowing front"),
     ("nebula.expansion_speed", "speed at which a nebula's shell expands"),
     ("nebula.age", "time since the nebula's cause (a star's death, an explosion, a cluster's birth)"),
     ("nebula.shell_radius", "radius of a nebula's shell or shock"),

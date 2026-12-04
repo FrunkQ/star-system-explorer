@@ -67,18 +67,33 @@ and so do their cluster masses. That keeps a rich group as one nebula, not a pil
 
 ## 3. Deaths: rings and remnants
 
-Planetary nebulae and supernova remnants are a few tens of thousands of years old at most. Their stars are faint
-or gone, so walking every star out to a kiloparsec to find the few just-dead ones would cost millions of draws. The
-nebulae-and-light design already allows the alternative: an unvisited region holds them as counts (the patch's
-`expected_planetary_nebulae` and its remnants). So:
+Planetary nebulae and supernova remnants are young: a planetary nebula fades in a few tens of thousands of years,
+and a remnant glows for a few hundred thousand. Built in Y5n3 (4 Dec 2026), with the coordinator's rule that they
+come from the real stars and deaths the kernel already holds wherever it holds them:
 
-- Each 100 pc block in reach draws its expected count deterministically from its seed. Each nebula gets an age,
-  spread evenly over its life, and an envelope mass from the patch's dying-star mix.
-- Each one goes through the existing `planetary_nebula` and `supernova_remnant` builders, so its size, light and
-  shells are the same physics a visited one gets.
-- **Stand-in, logged in the fudge register:** these deaths are not tied to a star in the star list. Visiting the
-  place, or promoting the star, resolves a real one. Closing the loop needs a draw conditioned on "died in the
-  last 50 kyr" in the count tree. That is a later job.
+- **Remnants of massive stars come from the stars.** A star heavy enough to collapse (8 M☉ or more) is bright from
+  birth to death, so the count tree finds it in its frame, in the classes above its main-sequence light. Each frame
+  of the star draw (0.1 Myr) is walked for the stars that die inside that frame's span: the observer's frame up to
+  the date asked (shared with the region walk of section 2), then earlier frames for older remnants. Each earlier
+  frame is walked only as far as a remnant of that age could still be seen, so the walk stops by itself after a
+  frame or two. Each death goes through the existing `supernova_remnant` builder.
+- **A remnant's light is its shock.** It stays dark until the shock turns radiative (the snowplough phase of Cioffi,
+  McKee and Bertschinger 1988). Then its Hβ is the radiative-shock flux of Dopita and Sutherland 1996, a new block
+  `sse.nebula.shock_hbeta`, over the front's whole face, and its Hα is the case B ratio. That gives the red loops
+  photographs show. Metal lines wait on the shock grid.
+- **Planetary nebulae and thermonuclear remnants come from death rates.** Their stars are faint old giants, or white
+  dwarfs in pairs that the star draw does not hold, and finding the few that died in the last 50,000 years would
+  mean walking billions of faint stars. So each 200 pc block in reach draws its deaths as a Poisson process in time
+  from its patch's white-dwarf and Ia rates, keyed by block and time bin. Moving the date ages them, fades them and
+  brings new ones. Each goes through the existing `planetary_nebula` or `supernova_remnant` builder. A planetary
+  nebula's core shines with the luminosity it leaves the giant branch with (Paczynski 1970, the life line's own
+  relation).
+- **Stand-in, logged in the fudge register:** rate-drawn deaths are not tied to a star in the star list. Closing the
+  loop needs a draw conditioned on "died in the last 50 kyr" in the count tree. That is a later job.
+- **Seen against the band.** A nebula wider than a degree must be as bright per square degree as a degree-wide one at
+  magnitude 7 (about 26 mag/arcsec², several magnitudes under the band), or it is lost against the band and not
+  listed. This holds for the regions of section 2 too. Brightness per square degree does not change with distance,
+  so this one test also tells the death walks when an old, spread-out remnant can no longer be seen from anywhere.
 
 ## 4. Quiet dark clouds (later)
 
@@ -121,7 +136,7 @@ section 2, and these do not yet dim the stars behind them. That gap is logged as
 |---|---|---|
 | **Y5n1** | Kernel: the Spitzer block; regions from hot stars (sections 2 and 5); `nebulae` on `sky_from_here`; tests (one O star at fixed Q gives the textbook radius; expansion and break-out; a region dies with its star; the same input gives the same output everywhere) | none (default off) |
 | **Y5n2** | Dome: the store asks for nebulae; three layers in `sky-dome.ts`; tests (light conserved for an unresolved region; the rim dims what lies behind); screenshots | none |
-| **Y5n3** | Deaths from counts (section 3) | none |
+| **Y5n3** | Deaths (section 3): remnants of massive stars from the stars, planetary nebulae and thermonuclear remnants from death rates; the shock-light block; rings and remnants drawn as shells in the dome | one reach line (the new block) |
 | **Y5n4** | Quiet dark clouds, with the stars dimmed to match (section 4) | core: waits for the lane |
 
 ## 7. Sources
@@ -132,5 +147,8 @@ section 2, and these do not yet dim the stars behind them. That gap is logged as
   simulations.
 - Lada, C. J. and Lada, E. A. 2003, ARA&A 41, 57, doi:10.1146/annurev.astro.41.011802.094844: cluster-forming
   efficiency and clump density.
+- Dopita, M. A. and Sutherland, R. S. 1996, ApJS 102, 161, doi:10.1086/192255: the Hβ flux of radiative shocks.
+- Cioffi, D. F., McKee, C. F. and Bertschinger, E. 1988, ApJ 334, 252 (already cited): when a remnant turns radiative.
+- Paczynski, B. 1970, Acta Astron. 20, 47 (already cited): the core-mass luminosity of a star leaving the giant branch.
 - Draine, B. T. 2003, ARA&A 41, 241, doi:10.1146/annurev.astro.41.011802.094840: dust albedo in the optical.
 - Osterbrock and Ferland 2006 (already cited).

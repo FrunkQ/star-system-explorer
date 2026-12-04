@@ -117,6 +117,7 @@ mod reference;
 mod scenario;
 mod sea;
 mod sky;
+mod sky_deaths;
 mod sky_nebulae;
 #[cfg(test)]
 mod sky_nebulae_tests;

@@ -393,6 +393,7 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, data: Float32Array, w: numbe
     const glowShare = gMag < 90 ? 10 ** (-0.4 * (gMag - vSun)) : 0;
     const hazeShare = hMag < 90 ? 10 ** (-0.4 * (hMag - vSun)) : 0;
     const seed = nb.seed[n]! | 0;
+    const shellGlow = nb.glow_shell?.[n] === 1;
     // Never narrower than about a texel, so a small region still lands on one.
     const gR = Math.max(rGlow, 0.8 * texel);
     const sR = Math.max(rShell, 0.8 * texel);
@@ -423,7 +424,9 @@ function splatNebulae(sky: KeptSky, f: SystemFrame, data: Float32Array, w: numbe
         if (p > reach) continue;
         const gq = p / gR;
         const sq = p / sR;
-        const gw = glowShare > 0 && gq < 1 ? Math.sqrt(1 - gq * gq) * wisps((x / gR) * 2.5, (y / gR) * 2.5, seed) * sr : 0;
+        // A ball glows most through its middle; a thin shell (a planetary nebula, a remnant's front) at its rim.
+        const depth = shellGlow ? shellPath(gq) : Math.sqrt(1 - gq * gq);
+        const gw = glowShare > 0 && gq < 1 ? depth * wisps((x / gR) * 2.5, (y / gR) * 2.5, seed) * sr : 0;
         const hw = hazeShare > 0 && sq < 1 ? shellPath(sq) * wisps((x / sR) * 3, (y / sR) * 3, seed + 11) * sr : 0;
         // Dust: the shell's optical depth along this sight line, through both walls; a shell under a texel dims
         // only the share of the texel it covers, by its mean depth (4 walls' worth, the shell's volume over its face).

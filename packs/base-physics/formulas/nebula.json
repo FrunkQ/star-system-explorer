@@ -543,6 +543,131 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.nebula.shock_hbeta",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "speed",
+     "letter": "v"
+    },
+    {
+     "port": "density",
+     "letter": "n"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "flux",
+     "letter": "F"
+    }
+   ],
+   "models": {
+    "k_Hb": {
+     "value": 7.44e-09,
+     "grade": "fitted",
+     "source": "Dopita and Sutherland 1996: 7.44 × 10⁻⁶ erg cm⁻² s⁻¹ in Hβ from each square centimetre of a radiative shock at 100 km/s into 1 hydrogen per cm³, the shock alone without its precursor (W m⁻² here)"
+    },
+    "v_0": {
+     "value": 100000.0,
+     "grade": "fitted",
+     "source": "the fit's reference shock speed, 100 km/s (Dopita and Sutherland 1996, the Hβ fit)"
+    },
+    "n_0": {
+     "value": 1000000.0,
+     "grade": "fitted",
+     "source": "the fit's reference density, 1 hydrogen per cm³ (Dopita and Sutherland 1996, the Hβ fit)"
+    },
+    "a": {
+     "value": 2.41,
+     "grade": "fitted",
+     "source": "how steeply the Hβ flux grows with shock speed (Dopita and Sutherland 1996, the Hβ fit)"
+    }
+   },
+   "checks": [
+    {
+     "port": "speed",
+     "min": 0,
+     "finite": true,
+     "says": "shock speed must be zero or more, got {}"
+    },
+    {
+     "port": "density",
+     "min": 0,
+     "finite": true,
+     "says": "density must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Dopita, M. A. and Sutherland, R. S. 1996, Spectral signatures of fast shocks. I. Low-density model grid, ApJS 102, 161: the Hβ flux of a radiative shock, F(Hβ) = 7.44 × 10⁻⁶ (v/100 km s⁻¹)^2.41 (n/cm⁻³) erg cm⁻² s⁻¹, fitted over about 150 to 500 km/s. doi:10.1086/192255"
+   ],
+   "shown": "F = k_Hβ (v / 100 km s⁻¹)^2.41 (n / 1 cm⁻³)",
+   "equation": {
+    "name": "How brightly a shock front glows in hydrogen",
+    "formula": "F = k_Hb * (v / v_0) ^ a * n / n_0",
+    "inputs": {
+     "v": {
+      "kind": "nebula.expansion_speed",
+      "unit": "m/s",
+      "name": "speed of the shock front"
+     },
+     "n": {
+      "kind": "gas.hydrogen_density",
+      "unit": "m-3",
+      "name": "hydrogen density ahead of the shock"
+     },
+     "k_Hb": {
+      "kind": "model.shock_hbeta_coefficient",
+      "unit": "W m-2",
+      "name": "Hβ from a square metre of a 100 km/s shock into 1 hydrogen per cm³"
+     },
+     "v_0": {
+      "kind": "model.shock_reference_speed",
+      "unit": "m/s",
+      "name": "the fit's reference shock speed"
+     },
+     "n_0": {
+      "kind": "model.shock_reference_density",
+      "unit": "m-3",
+      "name": "the fit's reference density"
+     },
+     "a": {
+      "kind": "model.shock_speed_exponent",
+      "unit": "1",
+      "name": "how steeply the glow grows with speed"
+     }
+    },
+    "outputs": {
+     "F": {
+      "kind": "nebula.line_surface_flux",
+      "unit": "W m-2",
+      "name": "Hβ power leaving each square metre of the front"
+     }
+    },
+    "source": {
+     "text": "Dopita, M. A. and Sutherland, R. S. 1996, ApJS 102, 161",
+     "doi": "10.1086/192255",
+     "where": "section 3, the Hβ flux fit"
+    },
+    "explain": {
+     "curious": "When a supernova's blast slows enough, the gas it sweeps up cools behind the shock and glows, mostly in hydrogen's red line: the faint red loops photographs show round old explosions.",
+     "science": "Behind a radiative shock the gas cools from millions of degrees through 10⁴ K and recombines; the Hβ photons per hydrogen atom crossing the front grow with speed, so the flux scales as n v^2.41 in the shock models."
+    },
+    "examples": [
+     {
+      "v": 100000.0,
+      "n": 1000000.0,
+      "F": 7.44e-09
+     },
+     {
+      "v": 400000.0,
+      "n": 1000000.0,
+      "F": 2.1015392935687917e-07
+     }
+    ]
+   }
   }
  ]
 }

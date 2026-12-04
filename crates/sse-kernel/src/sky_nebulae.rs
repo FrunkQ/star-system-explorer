@@ -28,8 +28,8 @@ pub(crate) const NEBULA_CLASS_FLOOR_LSUN: f64 = 1000.0;
 pub(crate) const NEBULA_LIMIT_MAG: f64 = 7.0;
 
 /// The Sun's V magnitude from 1 au (−26.74), for the bound below.
-const SUN_V_1AU: f64 = -26.74;
-const AU_PER_PC: f64 = 206_264.806;
+pub(crate) const SUN_V_1AU: f64 = -26.74;
+pub(crate) const AU_PER_PC: f64 = 206_264.806;
 
 pub(crate) struct Ask<'a> {
     pub obs: [f64; 3],
@@ -44,7 +44,7 @@ pub(crate) struct Ask<'a> {
 
 /// The eye magnitude of `l_lsun` of sunlight seen from `au`: its light at
 /// the eye, from the light door, against the Sun's at 1 au.
-fn sunlit_mag(l_lsun: f64, au: f64) -> f64 {
+pub(crate) fn sunlit_mag(l_lsun: f64, au: f64) -> f64 {
     let share = sse_light_door::dilution(au) / sse_light_door::dilution(1.0);
     SUN_V_1AU - 2.5 * m::log10(l_lsun * share)
 }
@@ -80,9 +80,29 @@ pub(crate) fn nebulae_seen(
             }
         })
         .collect();
+    // Y5n3: the collapse classes are walked as far as a young remnant could
+    // be seen, in the same walk.
+    let eye = EyeGrid::new().map_err(|e| err("bad_request", e))?;
+    let plan = crate::sky_deaths::plan(st, sky, &ask, &eye)?;
+    let radii: Vec<f64> = radii
+        .iter()
+        .enumerate()
+        .map(|(c, r)| {
+            if c >= plan.floor_class {
+                r.max(plan.first_radius_pc)
+            } else {
+                *r
+            }
+        })
+        .collect();
     let (found, _, reads) = st
         .sky_walk(&radii, ask.obs, ask.t_myr)
         .map_err(|e| err("bad_request", e))?;
+    let first: Vec<_> = found
+        .iter()
+        .filter(|f| f.class >= plan.floor_class && f.system.mass_msun >= st.params.ns_min_msun)
+        .map(|f| f.system.clone())
+        .collect();
     let yr = JULIAN_YEAR;
     // Group the young hot stars by cell and birth: one region each.
     // Each member with its date of light and its state then (worked once:
@@ -121,7 +141,6 @@ pub(crate) fn nebulae_seen(
         groups.entry(key).or_default().push((s, then));
     }
     let mut lines = sse_nebula::forbidden::LineCache::default();
-    let eye = EyeGrid::new().map_err(|e| err("bad_request", e))?;
     let seed = sse_core::Seed::from_text(&st.galaxy.to_string());
     let gas_per_av = sky.gas_per_av_msun_pc2;
     let h_per_msun_pc3 = sse_nebula::MSUN_KG
@@ -216,20 +235,35 @@ pub(crate) fn nebulae_seen(
         };
         let a_v = a_v_of();
         let dm = dist * ask.pc_m;
-        let light = region_seen(&r, &set, &eye, dm, a_v);
-        let bright = light
-            .glow
-            .iter()
-            .chain(light.haze.iter())
-            .chain(light.glow_camera.iter())
-            .chain(light.haze_camera.iter())
-            .map(|s| s.mag)
-            .fold(f64::INFINITY, f64::min);
+        let mut light = region_seen(&r, &set, &eye, dm, a_v);
+        let deg = |radius_m: f64| m::atan2(radius_m, dm).to_degrees();
+        // Each part against the limit for its size (lost against the band
+        // when fainter per square degree than a degree-wide one at the limit).
+        let best = |a: &Option<sse_nebula::sky::Seen>, b: &Option<sse_nebula::sky::Seen>| {
+            a.iter()
+                .chain(b.iter())
+                .map(|s| s.mag)
+                .fold(f64::INFINITY, f64::min)
+        };
+        let glow_ok = best(&light.glow, &light.glow_camera)
+            <= crate::sky_deaths::limit_for(ask.limit_mag, deg(r.glow_radius_m));
+        let haze_ok = best(&light.haze, &light.haze_camera)
+            <= crate::sky_deaths::limit_for(ask.limit_mag, deg(r.shell_radius_m));
+        // A part lost against the band is not shown (the dust still dims).
+        if !glow_ok {
+            light.glow = None;
+            light.glow_camera = None;
+        }
+        if !haze_ok {
+            light.haze = None;
+            light.haze_camera = None;
+        }
+        let bright =
+            best(&light.glow, &light.glow_camera).min(best(&light.haze, &light.haze_camera));
         if bright.is_nan() || bright > ask.limit_mag {
             continue;
         }
         let (l, b) = crate::sky::lb(ask.axes, dir);
-        let deg = |radius_m: f64| m::atan2(radius_m, dm).to_degrees();
         out.push((
             bright,
             serde_json::json!({
@@ -258,10 +292,20 @@ pub(crate) fn nebulae_seen(
             }),
         ));
     }
+    // Y5n3: the deaths in sight.
+    let (deaths, dw) = crate::sky_deaths::deaths_seen(st, sky, &ask, &eye, &plan, first)?;
+    let regions = out.len();
+    out.extend(deaths);
     out.sort_by(|a, b| {
         a.0.total_cmp(&b.0)
             .then_with(|| a.1["address"].as_str().cmp(&b.1["address"].as_str()))
     });
-    let walk = serde_json::json!({"reads": reads, "young_stars": young, "listed": out.len()});
+    let walk = serde_json::json!({
+        "reads": reads,
+        "young_stars": young,
+        "regions": regions,
+        "deaths": {"frames": dw.frames, "massive_stars": dw.massive_stars, "blocks": dw.blocks, "listed": out.len() - regions},
+        "listed": out.len(),
+    });
     Ok((out.into_iter().map(|x| x.1).collect(), walk))
 }
