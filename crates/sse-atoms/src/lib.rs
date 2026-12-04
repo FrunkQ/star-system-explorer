@@ -1148,6 +1148,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // FH2: light down a column (formulas/light.json).
+    ("light.spectral_radiance", "light at one wavelength from each point of a surface into each direction, per unit of solid angle"),
+    ("light.cosine_zenith", "cosine of the star's angle from straight up: 1 overhead, 0 on the horizon"),
+    ("light.transmittance", "share of a beam of light that comes straight through a layer"),
+    ("light.sunlight_share", "light on a surface as a share of full sunlight at Earth"),
+    ("light.illuminance", "light on a surface as the eye weighs it"),
+    ("light.seen", "1 if a dark-adapted eye sees the light, 0 if not"),
     // TC1: a grown giant's own air (formulas/atmosphere.json).
     ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
     ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),

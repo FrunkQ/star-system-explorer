@@ -712,10 +712,15 @@ impl Profile {
 
 const BAR_PA: f64 = 1.0e5;
 
+/// The deepest level the column is worked out to, bar: decks are searched for going up from here, and the air
+/// below it is taken as the dry adiabat of an ideal gas no further ("From here" reads it as where checked physics
+/// ends).
+pub const COLUMN_BOTTOM_BAR: f64 = 1000.0;
+
 /// Where `test` first holds going up from 1000 bar to the top of the profile, bar: steps of a twentieth of a
 /// scale height of pressure, then 40 halvings. None when it never starts to hold (or already holds at the bottom).
 fn first_saturation(top: f64, test: &dyn Fn(f64) -> bool) -> Option<f64> {
-    let mut p = 1000.0;
+    let mut p = COLUMN_BOTTOM_BAR;
     if test(p) {
         return None;
     }
