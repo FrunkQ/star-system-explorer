@@ -150,6 +150,11 @@ pub struct FormationHistory {
     pub stars: Vec<Star>,
     /// Stage 3: the disc, its bands and its ledger.
     pub disc: Disc,
+    /// BX6: in a system of several stars, every disc (the main one, `disc`,
+    /// first) with the star its worlds circle and where their orbits last.
+    /// Empty for a lone star.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub discs: Vec<crate::multiple::HostDisc>,
     pub events: Vec<HistoryEvent>,
     pub slices: Vec<Slice>,
     /// Per value path: how it was worked out.
@@ -349,31 +354,24 @@ impl FormationHistory {
                 .then(x.subject.to_string().cmp(&y.subject.to_string()))
         });
 
-        // Stage 3: the disc round the primary, or round a close pair.
-        let companion = stars
-            .get(1)
-            .and_then(|s| s.orbit.as_ref())
-            .map(|o| (o.semi_major_axis_au, o.eccentricity));
-        let cb = companion.is_some_and(|(a, _)| a < 2.0);
-        let (host_m, host_l) = if cb {
-            (
-                stars[0].mass + stars[1].mass,
-                stars[0].life.l_zams + stars[1].life.l_zams,
-            )
-        } else {
-            (stars[0].mass, stars[0].life.l_zams.max(1.0e-4))
+        // Stage 3: one disc for a lone star; for several stars, the system's
+        // disc shared down its pairs (BX6, `multiple::discs`), the main one
+        // first.
+        let discs = crate::multiple::discs(&seed, &manifest.system, &stars, &inh);
+        let disc = match discs.first() {
+            Some(d) => d.disc.clone(),
+            None => Disc::new(disc_params(
+                &seed,
+                &manifest.system,
+                stars[0].mass,
+                stars[0].life.l_zams.max(1.0e-4),
+                inh.feh,
+                inh.alpha_fe,
+                inh.c_o,
+                inh.fuv_g0,
+            )),
         };
-        let disc = Disc::new(disc_params(
-            &seed,
-            &manifest.system,
-            host_m,
-            host_l,
-            inh.feh,
-            inh.alpha_fe,
-            inh.c_o,
-            inh.fuv_g0,
-            companion,
-        ));
+        let cb = disc.params.circumbinary;
         let water = LINES
             .iter()
             .position(|l| l.0 == "water")
@@ -394,6 +392,34 @@ impl FormationHistory {
                 disc.t_disperse, end.lines[water]
             ),
         ));
+        // BX6: the other discs of a multiple system, each said where it lies.
+        for d in discs.iter().skip(1) {
+            let p = &d.disc.params;
+            let round = if d.around_pair() {
+                format!("round the pair, outside {:.1} AU", p.inner_edge)
+            } else {
+                format!("round {}", d.host)
+            };
+            let cut = p
+                .truncation
+                .map(|t| format!(", cut off by its companion beyond {t:.1} AU"))
+                .unwrap_or_default();
+            events.push(ev(
+                0.0,
+                "disc.forms",
+                &d.namespace,
+                format!(
+                    "another disc of {:.4} solar masses settles {round}{cut}",
+                    p.mass0
+                ),
+            ));
+            events.push(ev(
+                d.disc.t_disperse,
+                "disc.clears",
+                &d.namespace,
+                format!("that disc clears after {:.1} Myr", d.disc.t_disperse),
+            ));
+        }
         events.sort_by(|x, y| {
             x.t_myr
                 .total_cmp(&y.t_myr)
@@ -570,6 +596,7 @@ impl FormationHistory {
             inheritance: inh,
             stars,
             disc,
+            discs,
             events,
             slices,
             evidence,

@@ -22,6 +22,7 @@
   import { clockAt, constant, WHOLE_BODY_DECADES, motionWords, phaseAt, pictureSpan, SEEN_ELEVATION, thermalColour, tooFast, type PictureClock, type RangeRing, type SeenFrom } from "../../../ui-contract/src/index.ts";
   import { splitAtNow, type ShipsAt, type Track } from "../../../ui-contract/src/index.ts";
   import { frameStepWords, frameSteps, nextFrameStep, shotFor, type FrameAsk, type FrameFacts, type FrameStep, type Framing } from "../../../ui-contract/src/index.ts";
+  import { HEAD_PITCH_MAX, ORBIT_PITCH_MAX, ZOOM_MM_MAX, ZOOM_MM_MIN, ZOOM_STOPS, clampMm, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, sameDirection, zoomSlider, zoomWords, drawn, type PoseLook } from "../../../ui-contract/src/index.ts";
   import { reducedMotion } from "../../../chart-grammar/src/motion.ts";
   import { rangeRingLines } from "./range-rings.ts";
   import { bandLines, hasChildren, layout, layoutReal, placedBodies, shellDots, type Band3D, type Body3D } from "./bodies.ts";
@@ -71,6 +72,7 @@
     frameAsk = null,
     onframeask,
     onframing,
+    cameraTools = false,
   }: {
     bands?: Band3D[];
     bodies: Body3D[];
@@ -132,9 +134,10 @@
     onground?: (g: GroundView | null) => void;
     /** PC2: the camera about the world at the centre (eye direction, radii out, field of view), for a bookmark or a
      * postcard made here; null when the camera has slid off it or the centre is the star. */
-    oncamera?: (c: { about: string; dir: Vec3; radii: number; fov_deg: number } | null) => void;
-    /** A postcard's or bookmark's camera to go to, once the world it is about is at the centre; `onaimed` says it was taken. */
-    aim?: { about: string; dir: Vec3; radii: number; fov_deg?: number } | null;
+    oncamera?: (c: { about: string; dir: Vec3; radii: number; fov_deg: number; look?: Vec3 } | null) => void;
+    /** A postcard's or bookmark's camera to go to, once the world it is about is at the centre; `onaimed` says it was
+     * taken. `look` (FC2): what it looks at, when not the world's centre (a direction from the eye, or a body here). */
+    aim?: { about: string; dir: Vec3; radii: number; fov_deg?: number; look?: PoseLook } | null;
     onaimed?: () => void;
     /** Range rings (RK12), drawn with the HUD round each holder (a body id) in this frame. */
     range?: readonly { holder: string; rings: readonly RangeRing[] }[];
@@ -155,6 +158,9 @@
     onframeask?: () => void;
     /** FC1: the steps the selected body has and the one in view (null after the hand has moved the camera). */
     onframing?: (f: Framing | null) => void;
+    /** FC3: the free camera's own tools on the view (Orbit or Look around, the Zoom with its stops, Hold its size): the
+     * GM's, on every desk (design question 9). A player's seat leaves them off. */
+    cameraTools?: boolean;
   } = $props();
   const trueBand = $derived(band === "xray" || band === "infrared" ? band : glow && band !== "visible" && band !== "mag" ? "whole" : "visible");
   const overlay = $derived(hud);
@@ -250,12 +256,13 @@
     pan = [0, 0];
     fovDeg = LENS_DEG;
     ladder = null;
+    dropHead();
   });
   // Changing the scale changes what a distance means: start the camera again from its usual place.
   let lastScale: boolean | null = null;
   $effect(() => {
     const r = realScale;
-    if (lastScale !== null && r !== lastScale) ((dist = 26), (pan = [0, 0]), (fovDeg = LENS_DEG), (ladder = null));
+    if (lastScale !== null && r !== lastScale) ((dist = 26), (pan = [0, 0]), (fovDeg = LENS_DEG), (ladder = null), dropHead());
     lastScale = r;
   });
   // Real scale lets the camera come much closer: the worlds are small. True lets it come down to a grazing orbit over
@@ -264,7 +271,17 @@
   const centreBody = $derived(lay?.centre);
   const centreStar = $derived(!!centreBody && centreBody.parent === null);
   const centreR = $derived(!centreBody ? 0 : realScale ? (lay ? lay.dist(centreBody.radius_m ?? 0) : 0) : 0.55);
-  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0);
+  const FOV_NARROW = fovOfMm(ZOOM_MM_MAX);
+  const FOV_WIDE = fovOfMm(ZOOM_MM_MIN);
+  // Look around (FC3, design 4.2): the eye held where it was and the head turned; null while the camera orbits.
+  let heldEye = $state<Vec3 | null>(null);
+  let head = $state<{ yaw: number; pitch: number } | null>(null);
+  const lookingAround = $derived(!!heldEye && !!head);
+  function dropHead() {
+    heldEye = null;
+    head = null;
+  }
+  const closeUp = $derived(isTrue && centreR > 0 && pan[0] === 0 && pan[1] === 0 && !lookingAround);
   const MIN = $derived(closeUp ? closeMin(centreR, centreBody?.radius_m, centreStar) : realScale ? 0.3 : 4);
   const MAX = 60;
   let w = $state(0);
@@ -277,18 +294,21 @@
   const LENS_DEG = 45;
   let fovDeg = $state(LENS_DEG);
   const FOV = $derived((fovDeg * Math.PI) / 180);
-  const eyeAt = $derived<Vec3>([pan[0] + dist * Math.cos(pitch) * Math.cos(yaw), pan[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
+  const orbitEyeAt = $derived<Vec3>([pan[0] + dist * Math.cos(pitch) * Math.cos(yaw), pan[1] + dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
+  const eyeAt = $derived<Vec3>(lookingAround ? heldEye! : orbitEyeAt);
+  const headDir = $derived<Vec3 | null>(lookingAround ? lookOfHead(head!) : null);
   const cam = $derived<Camera>({
     frame: centreId,
     eye: eyeAt,
-    // Near the world the view tips toward its horizon; from three radii out it looks at the centre.
-    look: closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV) : [pan[0], pan[1], 0],
+    // Near the world the view tips toward its horizon; from three radii out it looks at the centre. Looking around,
+    // along the head.
+    look: headDir ? [eyeAt[0] + headDir[0] * Math.max(1, dist), eyeAt[1] + headDir[1] * Math.max(1, dist), eyeAt[2] + headDir[2] * Math.max(1, dist)] : closeUp ? grazeLook(eyeAt, [0, 0, 0], centreR, FOV) : [pan[0], pan[1], 0],
     fovY: FOV,
     width: Math.max(1, w),
     height: Math.max(1, h),
   });
   // The near plane comes down under the camera's height, so the ground is never clipped.
-  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : 1e-3);
+  const nearPlane = $derived(closeUp ? Math.min(1e-3, Math.max(1e-9, (dist - centreR) * 0.2)) : lookingAround && centreR > 0 ? Math.min(1e-3, Math.max(1e-9, (Math.hypot(...eyeAt) - centreR) * 0.2)) : 1e-3);
   // The ground under the camera, for the detail ladder's deep tiles (VP3 part 4), at most five times a second.
   let groundAt = 0;
   let groundSent: string | null = null;
@@ -311,9 +331,15 @@
     // reference postcards, scripts/trailer/match-frame.mjs): a property on the chart, so a turning world writes nothing.
     if (host) (host as HTMLElement & { axesNow?: () => unknown }).axesNow = () => untrack(() => centreBody?.axes ?? null);
     if (!oncamera) return;
-    const e = centreBody && pan[0] === 0 && pan[1] === 0 ? orbitEye({ yaw, pitch, dist }, centreR) : null;
-    const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI } : null;
-    const k = c ? `${c.about}|${c.dir.join(",")}|${c.radii}` : "";
+    // FC2: a slid or looking-around camera is kept too, with what it looks at (a direction from the eye); before, a
+    // slide stopped the camera being recorded. A camera looking at the centre leaves `look` out, as before; so does the
+    // close-up, whose tip toward the horizon the view works out again from the eye.
+    const slid = pan[0] !== 0 || pan[1] !== 0 || lookingAround;
+    const e = !centreBody || !(centreR > 0) ? null : slid ? { dir: unitOf(eyeAt), radii: Math.hypot(...eyeAt) / centreR } : orbitEye({ yaw, pitch, dist }, centreR);
+    const sight: Vec3 | null = !slid ? null : (headDir ?? unitOf([pan[0] - eyeAt[0], pan[1] - eyeAt[1], -eyeAt[2]]));
+    const look = sight && e && !sameDirection(sight, [-e.dir[0], -e.dir[1], -e.dir[2]]) ? sight : null;
+    const c = e && centreBody ? { about: centreBody.id, dir: e.dir, radii: e.radii, fov_deg: (FOV * 180) / Math.PI, ...(look ? { look } : {}) } : null;
+    const k = c ? `${c.about}|${c.dir.join(",")}|${c.radii}|${c.fov_deg}|${look?.join(",") ?? ""}` : "";
     if (k === cameraSent) return;
     cameraSent = k;
     oncamera(c);
@@ -331,11 +357,17 @@
       flying += 1;
       framings += 1;
       tweening = false;
+      dropHead();
       const o = orbitOf(a.dir, a.radii, centreR);
-      yaw = o.yaw;
-      pitch = o.pitch;
-      dist = Math.min(MAX, Math.max(MIN, o.dist));
-      pan = [0, 0];
+      // FC2: a camera that looks elsewhere than the centre: where its line of sight meets the plane becomes the
+      // slide, exactly; where it never does (looking level or away), the eye is held and the head turned (Look around).
+      const eye: Vec3 = [a.dir[0] * a.radii * centreR, a.dir[1] * a.radii * centreR, a.dir[2] * a.radii * centreR];
+      const at = a.look && "at" in a.look ? lay?.nodes.find((n) => n.id === (a.look as { at: string }).at)?.local : undefined;
+      const sight: Vec3 | null = !a.look ? null : "dir" in a.look ? a.look.dir : at ? [at[0] - eye[0], at[1] - eye[1], at[2] - eye[2]] : null;
+      const slide = sight ? orbitOfEye(eye, sight) : null;
+      if (slide) ((yaw = slide.yaw), (pitch = slide.pitch), (dist = slide.dist), (pan = slide.pan));
+      else if (sight) ((heldEye = eye), (head = headOf(sight)), (yaw = o.yaw), (pitch = Math.max(-ORBIT_PITCH_MAX, Math.min(ORBIT_PITCH_MAX, o.pitch))), (dist = o.dist), (pan = [0, 0]));
+      else ((yaw = o.yaw), (pitch = o.pitch), (dist = Math.min(MAX, Math.max(MIN, o.dist))), (pan = [0, 0]));
       if (a.fov_deg && a.fov_deg > 0 && a.fov_deg < 170) fovDeg = a.fov_deg;
       aimedAt = a.about;
       onaimed?.();
@@ -349,6 +381,7 @@
     frame = id;
     dist = 26;
     fovDeg = LENS_DEG;
+    dropHead();
     ladder = { id, step: "moons" };
     onselect(id);
   }
@@ -429,6 +462,7 @@
     const target = step === "parent" ? (f.parent?.id ?? root) : step === "system" ? root : id;
     ladder = { id, step };
     handMoved = false;
+    dropHead();
     const run = ++framings;
     const still = reducedMotion() || typeof requestAnimationFrame !== "function";
     tweening = !still;
@@ -516,10 +550,11 @@
     pan = [0, 0];
     fovDeg = LENS_DEG;
     ladder = null;
+    dropHead();
     onselect(back);
   }
   // At the nearest the camera may come, with nothing chosen to enter, Zoom in has nothing left to do.
-  const atFloor = $derived(dist <= MIN * (1 + 1e-9) && !canEnterNow());
+  const atFloor = $derived(lookingAround ? fovDeg <= FOV_NARROW * (1 + 1e-9) : dist <= MIN * (1 + 1e-9) && !canEnterNow());
   function canEnterNow(): boolean {
     const sel = byId(selection);
     return !!sel && sel.id !== centreId && hasChildren(bodies, sel.id);
@@ -528,11 +563,64 @@
   function zoomBy(f: number) {
     // Near a world in True a step scales the height over its ground, so the last kilometres take as many steps as the first.
     handMoved = true;
+    // Looking around the eye stays put: the wheel and + and − change the Zoom instead (design 4.2).
+    if (lookingAround) return setZoomFov(fovDeg * f);
     const next = closeUp ? zoomNear(dist, centreR, f) : dist * f;
     const sel = byId(selection);
     if (next < MIN && sel && sel.id !== centreId && hasChildren(bodies, sel.id)) return enter(sel.id);
     if (next > MAX && centreId !== root) return leave();
     dist = Math.min(MAX, Math.max(MIN, next));
+  }
+
+  // FC3, the Zoom (design 4.3; Alex, 4 Dec 2026: the focal control is Zoom, Lens means which light): the field of view
+  // apart from the distance, in mm and degrees, with named stops. Hold its size (design 4.4) moves the camera as the
+  // field changes so the subject keeps its size; in Look around the eye stays, so it holds nothing there.
+  const unitOf = (v: Vec3): Vec3 => {
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+  let holdSize = $state(false);
+  let zoomOpen = $state(false);
+  function setZoomFov(next: number) {
+    const to = Math.max(FOV_NARROW, Math.min(FOV_WIDE, next));
+    if (!(to > 0) || to === fovDeg) return;
+    handMoved = true;
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    if (holdSize && !lookingAround) dist = Math.min(MAX * 1e3, Math.max(MIN, holdSizeDistance(dist, fovDeg, to)));
+    fovDeg = to;
+  }
+  const setZoomMm = (mm: number) => setZoomFov(fovOfMm(clampMm(mm)));
+  const zoomMm = $derived(Math.round(mmOfFov(fovDeg)));
+  // Orbit swings round the subject; Look around holds the eye and turns the head (design 4.2). Fly is FC6.
+  function setMove(m: "orbit" | "look") {
+    if (m === (lookingAround ? "look" : "orbit")) return;
+    flying += 1;
+    framings += 1;
+    tweening = false;
+    if (seen !== "free") onturned?.();
+    if (m === "look") {
+      const sight = unitOf([cam.look[0] - eyeAt[0], cam.look[1] - eyeAt[1], cam.look[2] - eyeAt[2]]);
+      heldEye = [...eyeAt];
+      head = headOf(sight);
+      return;
+    }
+    // Back to Orbit: round the point the eye is looking at on the plane, or (looking level or away) round the centre.
+    const eye = heldEye!;
+    const slide = orbitOfEye(eye, lookOfHead(head!));
+    dropHead();
+    if (slide) return void ((yaw = slide.yaw), (pitch = slide.pitch), (dist = slide.dist), (pan = slide.pan));
+    const r = Math.hypot(...eye) || dist;
+    yaw = Math.atan2(eye[1], eye[0]);
+    pitch = Math.max(-ORBIT_PITCH_MAX, Math.min(ORBIT_PITCH_MAX, Math.asin(Math.max(-1, Math.min(1, eye[2] / r)))));
+    dist = Math.min(MAX, Math.max(MIN, r));
+    pan = [0, 0];
+  }
+  /** Turn the head by a drag or a key: radians right and up. */
+  function turnHead(right: number, upBy: number) {
+    if (!head) return;
+    head = { yaw: head.yaw - right, pitch: Math.max(-HEAD_PITCH_MAX, Math.min(HEAD_PITCH_MAX, head.pitch + upBy)) };
   }
 
   // Ink from the theme: marks without a colour draw in it.
@@ -1161,16 +1249,16 @@
   // Dragging turns the camera about the centre.
   // With a mouse, dragging turns it and says so (the choice becomes Free); Shift-drag slides. On touch, one finger
   // scrolls the page until Free is chosen, so the chart never traps a scroll; in Free, two fingers slide.
-  let dragFrom: { x: number; y: number; yaw: number; pitch: number; pan: [number, number]; slide: boolean } | null = null;
+  let dragFrom: { x: number; y: number; yaw: number; pitch: number; pan: [number, number]; slide: boolean; head: { yaw: number; pitch: number } | null } | null = null;
   const touches = new Map<number, { x: number; y: number }>();
   function down(e: PointerEvent) {
     // A right-click asks for the object menu (below), never turns or picks.
-    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note")) return;
+    if (e.button === 2 || (e.target as HTMLElement).closest("button, .note, .cam")) return;
     if (e.pointerType === "touch") {
       if (seen !== "free") return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
-    dragFrom = { x: e.clientX, y: e.clientY, yaw, pitch, pan: [...pan], slide: e.shiftKey || touches.size >= 2 };
+    dragFrom = { x: e.clientX, y: e.clientY, yaw, pitch, pan: [...pan], slide: e.shiftKey || touches.size >= 2, head: head ? { ...head } : null };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
@@ -1180,6 +1268,13 @@
     if (Math.abs(dx) + Math.abs(dy) > 3) {
       handMoved = true;
       if (seen !== "free") onturned?.();
+    }
+    if (lookingAround && dragFrom.head) {
+      // Look around: the picture follows the hand, a pixel of drag a pixel of view (the field across the height).
+      const k = FOV / Math.max(1, h);
+      head = dragFrom.head;
+      turnHead(-dx * k, dy * k);
+      return;
     }
     if (dragFrom.slide || touches.size >= 2) {
       // Slide along the plane, in the direction the screen moved.
@@ -1297,7 +1392,12 @@
     const k = e.key;
     if (k.startsWith("Arrow")) handMoved = true;
     if (k.startsWith("Arrow") && seen !== "free") onturned?.();
-    if (k === "ArrowLeft") yaw -= 0.12;
+    const turn = FOV * 0.1;
+    if (lookingAround && k === "ArrowLeft") turnHead(-turn, 0);
+    else if (lookingAround && k === "ArrowRight") turnHead(turn, 0);
+    else if (lookingAround && k === "ArrowUp") turnHead(0, turn);
+    else if (lookingAround && k === "ArrowDown") turnHead(0, -turn);
+    else if (k === "ArrowLeft") yaw -= 0.12;
     else if (k === "ArrowRight") yaw += 0.12;
     else if (k === "ArrowUp") pitch = Math.min(1.45, pitch + 0.1);
     else if (k === "ArrowDown") pitch = Math.max(-1.45, pitch - 0.1);
@@ -1395,6 +1495,32 @@
     {#if centreId !== root}<button type="button" onclick={leave}>‹ {byId(root)?.name ?? title}</button><span>{hasChildren(bodies, centreId) ? "Moons of" : "Close up of"} <b>{byId(centreId)?.name}</b></span>{/if}
     {#if canEnter}<button type="button" onclick={() => enter(canEnter.id)}>Moons of {canEnter.name} ›</button>{/if}
   </div>
+  {#if cameraTools}
+    <div class="cam" class:narrow role="group" aria-label="Camera" data-camera-move={lookingAround ? "look" : "orbit"} data-zoom-mm={zoomMm} data-fov={drawn(fovDeg, 3)}>
+      {#snippet moves()}
+        <button type="button" aria-pressed={!lookingAround} title="Orbit: drag swings round the subject, the wheel goes closer" onclick={() => setMove("orbit")} data-camera-orbit>Orbit</button>
+        <button type="button" aria-pressed={lookingAround} title="Look around: the camera stays put and turns its head; the wheel changes the zoom" onclick={() => setMove("look")} data-camera-look>Look around</button>
+      {/snippet}
+      <!-- A phone keeps the picture clear for taps: the moves fold into the Zoom's panel, and the chip sits in the
+           bottom row beside + and −. -->
+      {#if !narrow}{@render moves()}{/if}
+      <button type="button" class="zchip" aria-expanded={zoomOpen} aria-controls="s3d-zoom" title="Zoom: the lens's focal length, apart from the distance" onclick={() => (zoomOpen = !zoomOpen)} data-zoom-chip>{zoomMm} mm ▾</button>
+      {#if zoomOpen}
+        <div class="zpop" id="s3d-zoom" role="group" aria-label="Zoom">
+          {#if narrow}<div class="stops moves">{@render moves()}</div>{/if}
+          <span class="k">Zoom</span>
+          <div class="stops">
+            {#each ZOOM_STOPS as st (st.mm)}
+              <button type="button" aria-pressed={zoomMm === st.mm} title="{st.mm} mm" onclick={() => setZoomMm(st.mm)} data-zoom-stop={st.mm}>{st.name}</button>
+            {/each}
+          </div>
+          <input type="range" min="0" max="1000" value={zoomSlider(zoomMm)} aria-label="Zoom" oninput={(e) => setZoomMm(mmOfSlider(Number((e.currentTarget as HTMLInputElement).value)))} data-zoom-slider />
+          <output data-zoom-words>{zoomWords(fovDeg)}</output>
+          <button type="button" aria-pressed={holdSize} disabled={lookingAround} title={lookingAround ? "Hold its size moves the camera, which stays put while looking around" : "Moves the camera as the zoom changes so the subject stays the same size"} onclick={() => (holdSize = !holdSize)} data-zoom-hold>Hold its size</button>
+        </div>
+      {/if}
+    </div>
+  {/if}
   <div class="zoom" role="group" aria-label="Zoom">
     <button type="button" aria-label="Zoom in" disabled={atFloor} onclick={() => zoomBy(1 / 1.25)}>+</button>
     <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
@@ -1575,6 +1701,86 @@
     right: 12px;
     bottom: 12px;
     display: flex;
+  }
+  /* FC3: the camera's own tools, beside the + and −. Quiet until used; the Zoom opens upward over the picture. */
+  .cam {
+    position: absolute;
+    right: 12px;
+    bottom: 56px;
+    z-index: 3;
+    display: flex;
+  }
+  .cam > button {
+    min-height: 36px;
+    padding: 0 10px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink-muted);
+    font-family: var(--sse-font-body);
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+  .cam > button + button {
+    border-left: 0;
+  }
+  .cam.narrow {
+    right: 104px;
+    bottom: 12px;
+  }
+  .cam > button[aria-pressed="true"] {
+    color: var(--sse-ink);
+    background: var(--sse-ground);
+    font-weight: 600;
+  }
+  .cam .zchip {
+    margin-left: 6px;
+    border-left: var(--sse-line) solid var(--sse-ink) !important;
+    color: var(--sse-ink);
+  }
+  .zpop {
+    position: absolute;
+    right: 0;
+    bottom: 44px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px;
+    min-width: 260px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ground-raised);
+    color: var(--sse-ink);
+    font-size: 12.5px;
+  }
+  .zpop .k {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--sse-ink-muted);
+  }
+  .zpop .stops {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .zpop button {
+    min-height: 30px;
+    padding: 0 8px;
+    border: var(--sse-line) solid var(--sse-ink);
+    background: var(--sse-ground);
+    color: var(--sse-ink);
+    font-family: var(--sse-font-body);
+    cursor: pointer;
+  }
+  .zpop button[aria-pressed="true"] {
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--sse-accent, var(--sse-ink));
+  }
+  .zpop button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .zpop input[type="range"] {
+    width: 100%;
   }
   .zoom button + button {
     border-left: 0;

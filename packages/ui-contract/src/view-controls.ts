@@ -23,6 +23,10 @@ export const SCALE_WORDS: Record<ViewScale, string> = { readable: "Readable", re
 /** HUD (Alex, 23 Nov 2026): one switch for the clutter over a True view (orbit lines, names, outlines). Off looks
  * like a photograph, on like a heads-up overview. Off by default. */
 export const HUD_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
+/** Sky (Alex, 4 Dec 2026): the background stars and the galaxy's glow behind a True view, on or off. On by default;
+ * off leaves black space, for a clean subject. A presentation choice beside the HUD, kept on a postcard with it. */
+export const SKY_WORDS: Record<"off" | "on", string> = { off: "Off", on: "On" };
+export const WHY_NO_SKY = "The sky behind is drawn in True only, where the view draws it";
 /** How True is exposed (visual polish design 16.7, Alex 24 Nov: "long exposure on by default"): a long exposure that
  * lifts faint light (the sky's stars, aurorae) by one stated ratio beside the sunlit worlds, a composite that says so,
  * or the eye's single exposure, where beside a sunlit world the stars fade as they really do. */
@@ -97,6 +101,9 @@ export interface ViewControlsSpec {
   opens?: { scale?: ViewScale };
   /** Whether True here can draw the sky's stars at a long exposure (VP2). Left out: it cannot. */
   long?: Can;
+  /** Whether True here can turn the sky behind (background stars, galaxy glow) off (Alex, 4 Dec 2026). Left out: the
+   * Sky switch is listed quiet with the reason, so it never promises what the picture does not do. */
+  sky?: Can;
   /** How finely it draws each band it draws, in its turnable styles (one lens design 3.6, LN2): marks, whole body,
    * mapped or full. Every band a view says it draws names its step (view-steps.test). A flat chart draws marks. */
   steps?: Partial<Record<ViewBand, LensStep>>;
@@ -129,6 +136,8 @@ export interface ViewChoice {
   hudOff?: string[];
   /** The HUD elements that start unticked and that the viewer has ticked. */
   hudOn?: string[];
+  /** Sky on or off: the background stars and galaxy glow behind True. Left out: on. */
+  sky?: boolean;
   /** The lens (LN1): how the picture is seen, an id from the one list (view-lens.ts), or "mine" for the viewer's own
    * Composite mix. Left out: the chart's own colours, which 3D and True show as the eye sees. */
   lens?: string;
@@ -207,7 +216,7 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; evs: ViewOption<string>[]; reliefs: ViewOption<string>[]; reliefOn: boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; evs: ViewOption<string>[]; reliefs: ViewOption<string>[]; reliefOn: boolean } {
   const style = shownStyle(spec, choice);
   const flat = !!spec.flat && style === "chart";
   const turnTo = flat && can(spec.styles["3d"]);
@@ -276,6 +285,11 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const longWhy = style !== "true" ? "A long exposure is for True" : spec.long === true ? undefined : (spec.long ?? "True here does not draw the sky's stars yet");
   const exposures: ViewOption<ViewExposure>[] = VIEW_EXPOSURES.map((e) => ({ value: e, label: EXPOSURE_WORDS[e], ...(e === "long" && longWhy ? { unavailable: longWhy } : {}) }));
   const shownExposure: ViewExposure = choice.exposure !== "eye" && !longWhy ? "long" : "eye";
+  // The Sky switch is offered where True draws the sky behind and can leave it out (`spec.sky`); elsewhere it is
+  // listed quiet. Off only by choice: where it is not offered it reads on, so nothing is hidden by a switch not shown.
+  const skyWhy = style !== "true" ? WHY_NO_SKY : spec.sky === true ? undefined : (spec.sky ?? WHY_NO_SKY);
+  const skies: ViewOption<"off" | "on">[] = (["off", "on"] as const).map((v) => ({ value: v, label: SKY_WORDS[v], ...(skyWhy ? { unavailable: skyWhy } : {}) }));
+  const shownSky = skyWhy ? true : choice.sky !== false;
   // The amount and the relief are True's, with the lens (design 3.0, 3.7). Relief shows only where the view shades by it.
   const ev = lensOn && typeof choice.ev === "number" && EV_STOPS.includes(choice.ev) ? choice.ev : 0;
   const reliefOn = lensOn && spec.relief === true;
@@ -284,7 +298,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
   const extras = [ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, evs, reliefs, reliefOn };
+  return { styles, seen, scales, huds, skies, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, evs, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";

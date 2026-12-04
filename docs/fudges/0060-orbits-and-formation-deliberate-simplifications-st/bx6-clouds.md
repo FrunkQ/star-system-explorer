@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| crates/sse-formation/src/leftovers.rs `trim_clouds`, pipeline.rs `WHOLE_CLOUD_SEPARATIONS` (BX6) | A belt or scattered disc partly outside the lasting range is cut to it with its mass kept; one wholly outside is thrown out. The comet cloud is the whole system's, from 3 widest separations out; other discs' comet clouds are dropped | Alex's ruling 4 (26 Nov 2026): the stable edge trims everything a star holds; a cloud round the whole pair outside about three separations | Each cloud's mass scaled to the share inside the range; a comet cloud built from every disc's scattered material | approximation |

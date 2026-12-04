@@ -77,7 +77,7 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
   const { lon, lat } = globeOfPose(pose);
   const recipe = view.style === "true" ? "true-colour" : "survey-relief";
   const photo = await photograph({ registry: SHIPPED_RECIPES, library: LIBRARY, recipe, knobs: { relief: TRUE_RELIEF, detail: 0.5 }, globe, air: surf.air, label: where.label, lon, lat, size, frames: opts.frames ?? 16, ...(opts.onProgress ? { onProgress: opts.onProgress } : {}) });
-  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, view.exposure !== "eye", where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null);
+  if (view.style === "true") await inSpace(photo, where.ctx, where.system, lon, lat, view.exposure !== "eye", where.scene.subjects.find((b) => b.address === where.about)?.orbit?.axes ?? null, view.sky !== false);
   return { ok: true, photo, lon, lat };
 }
 
@@ -85,10 +85,11 @@ export async function drawStill(ctx: ViewContext, scene: SystemScene, p: Postcar
  * A true-colour globe's front in black space with the sky's stars behind it, as the Body screen draws it (Alex, 2 Dec;
  * renderer space-behind.ts), tilted by the world's own axes.
  */
-async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, long: boolean, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null): Promise<void> {
+async function inSpace(photo: Photo, ctx: ViewContext, system: string, lon: number, lat: number, long: boolean, axes: readonly [readonly [number, number, number], readonly [number, number, number]] | null, withSky = true): Promise<void> {
   const fg = photo.canvas;
-  // The stars and the band behind them (the same dome as True's); a sky that cannot be read leaves black space.
-  const sky = await skyStore.untilDome(ctx.session, system).catch(() => null);
+  // The stars and the band behind them (the same dome as True's); a sky that cannot be read leaves black space, and so
+  // does a card whose Sky is off (Alex, 4 Dec 2026).
+  const sky = withSky ? await skyStore.untilDome(ctx.session, system).catch(() => null) : null;
   const back = document.createElement("canvas");
   back.width = fg.width;
   back.height = fg.height;

@@ -553,6 +553,74 @@ impl Upheaval {
     pub fn rogue(&self, address: &Address) -> Option<&Rogue> {
         self.rogues.iter().find(|r| &r.address == address)
     }
+
+    /// BX6: a companion star's pull. Worlds on orbits that do not last
+    /// (`lasts` false at their semi-major axis) are thrown out as rogues
+    /// when the violent phase settles, and belts there are scattered out
+    /// as small bodies. The ledgers stay closed: each world's mass, orbital
+    /// energy and angular momentum move to the rogues. Returns the ids lost.
+    pub fn clear_unstable(
+        &mut self,
+        system: &Address,
+        lasts: impl Fn(f64) -> bool,
+        by: &str,
+    ) -> Vec<String> {
+        let t = self.settled_myr;
+        let mut lost = vec![];
+        let mut i = 0;
+        while i < self.worlds.len() {
+            if lasts(self.worlds[i].a_au) {
+                i += 1;
+                continue;
+            }
+            let w = self.worlds.remove(i);
+            self.dynamics.energy_bound -= w.energy();
+            self.dynamics.energy_rogues += w.energy();
+            self.dynamics.angmom_bound -= w.angmom();
+            self.dynamics.angmom_rogues += w.angmom();
+            for g in 0..6 {
+                self.budget.solid_in_worlds[g] -= w.solid[g];
+                self.budget.solid_in_rogues[g] += w.solid[g];
+            }
+            self.budget.gas_in_worlds -= w.gas;
+            self.budget.gas_in_rogues += w.gas;
+            let address = system
+                .child("rogue", self.rogues.len() as u64)
+                .expect("valid");
+            self.events.push(UpheavalEvent::Ejected {
+                t_myr: t,
+                cause: None,
+                id: w.id.clone(),
+                by: by.to_string(),
+                v_inf_km_s: 0.0,
+                rogue: address.to_string(),
+            });
+            lost.push(w.id.clone());
+            self.rogues.push(Rogue {
+                address,
+                id: w.id,
+                t_myr: t,
+                by: by.to_string(),
+                v_inf_km_s: 0.0,
+                solid: w.solid,
+                gas: w.gas,
+                ledger: w.ledger,
+            });
+        }
+        let mut j = 0;
+        while j < self.belts.len() {
+            if lasts(self.belts[j].a_au) {
+                j += 1;
+                continue;
+            }
+            let b = self.belts.remove(j);
+            for g in 0..6 {
+                self.budget.solid_in_belts[g] -= b.solid[g];
+                self.budget.solid_ejected[g] += b.solid[g];
+            }
+        }
+        lost
+    }
 }
 
 pub(crate) fn fnv(parts: &[&[u8]]) -> u64 {
