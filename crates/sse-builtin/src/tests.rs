@@ -3,9 +3,17 @@ use std::path::{Path, PathBuf};
 
 #[test]
 fn the_list_is_sorted_with_no_repeats() {
-    for w in FILES.windows(2) {
-        assert!(w[0].0 < w[1].0, "{} must come before {}", w[1].0, w[0].0);
+    let all: Vec<&str> = paths().collect();
+    for w in all.windows(2) {
+        assert!(w[0] < w[1], "files.txt: {} must come before {}", w[1], w[0]);
     }
+}
+
+#[test]
+fn nothing_is_missing_when_compiled_in() {
+    assert!(missing().is_empty());
+    assert!(provide("packs/base-sol/pack.json", String::new()).is_ok());
+    assert!(provide("packs/no-such/pack.json", String::new()).is_err());
 }
 
 #[test]

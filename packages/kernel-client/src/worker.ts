@@ -3,6 +3,7 @@
 // this file has no static import of the generated wasm glue.
 import type { Request, Response } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
+import { provideBuiltin, readBuiltin, type BuiltinGlue } from "./builtin.ts";
 
 interface KernelLike {
   handle(request: string): string;
@@ -24,9 +25,13 @@ async function serve(port: Port) {
     const m = raw as ToWorker;
     if (m.kind === "init") {
       try {
+        // BP1: the built-in packs download while the kernel compiles, and are handed over before it makes anything.
+        const files = readBuiltin(m.jsUrl);
+        files.catch(() => {}); // reported below, once the kernel says it needs them
         const glue = await import(m.jsUrl);
         const exports = await glue.default(m.wasmBytes ? { module_or_path: m.wasmBytes } : undefined);
         memory = exports?.memory;
+        if (JSON.parse((glue as BuiltinGlue).builtin_missing()).length) provideBuiltin(glue as BuiltinGlue, await files);
         kernel = new glue.Kernel() as KernelLike;
         send({ kind: "ready" });
       } catch (e) {

@@ -1,11 +1,16 @@
-import init, { harness_run, engines_run, engine_names, engine_run } from "./pkg/sse_wasm.js";
+import init, * as wasm from "./pkg/sse_wasm.js";
+import { provideBuiltin, readBuiltin } from "./pkg/client/builtin.js";
 import { benchReport, runBench } from "./bench.js";
 
+const { harness_run, engines_run, engine_names, engine_run } = wasm;
 const $ = (id) => document.getElementById(id);
 $("ua").textContent = navigator.userAgent;
 
 async function main() {
+  const files = readBuiltin(new URL("./pkg/sse_wasm.js", import.meta.url).href);
   await init();
+  // BP1: the kernel compiles in no pack text; hand it the built-in files first.
+  provideBuiltin(wasm, await files);
   const golden = await (await fetch("./pkg/golden.json", { cache: "no-store" })).json();
   const t0 = performance.now(); // display only; never enters a hash
   const report = JSON.parse(harness_run());

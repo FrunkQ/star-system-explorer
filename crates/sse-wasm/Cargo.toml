@@ -12,6 +12,8 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 sse-core.workspace = true
 sse-kernel.workspace = true
+# BP1: the built-in packs are handed over by the shell, not compiled in.
+sse-builtin = { workspace = true, features = ["fetched"] }
 # K7 to K10 engines: their golden scenarios run in the browser harness.
 sse-resolve = { path = "../sse-resolve" }
 sse-sift = { path = "../sse-sift" }
