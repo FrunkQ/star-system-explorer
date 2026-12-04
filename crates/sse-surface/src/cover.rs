@@ -813,7 +813,8 @@ fn dust_mantle_grid(
             // Winds that start sand moving or, where subliming ice lofts
             // it, every wind that keeps it moving.
             // The thresholds are the cell's own; only the wind changes.
-            let sa = salt::saltation(ss, rho, g, gr, means[0], loft);
+            let mu = salt::viscosity(ss, &c.gases, c.mean_molar_kg, t);
+            let sa = salt::saltation(ss, rho, mu, g, gr, means[0], loft);
             let n = means
                 .iter()
                 .map(|u| {

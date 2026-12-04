@@ -220,8 +220,25 @@ MOON_SURFACE = {
         "atmosphere.composition.ch4": val(TITAN_CH4, "1", "niemann2005", check="unverified",
                                           note="by volume near the surface (GCMS)"),
     },
+    # Triton (PQ10b): Voyager 2's radio occultation re-read with the 2017
+    # stellar occultation gives 14.1 +/- 0.4 microbar at the surface,
+    # nitrogen in vapour-pressure equilibrium with its ice (Marques Oliveira
+    # et al. 2022, abstract and introduction read 3 Dec 2026); methane about
+    # 1e-4 by volume (Tyler et al. 1989, abstract read 3 Dec 2026). Carbon
+    # monoxide (a few 1e-4, Lellouch et al. 2010) is left out: not read.
+    "triton": {
+        "planet.surface_temperature": val(38.0, "K", "tyler1989", note="the ice's temperature for vapour-pressure equilibrium, Voyager 2 (1989)"),
+        "atmosphere.surface_pressure": val(1.41, "Pa", "marquesoliveira2022", note="14.1 +/- 0.4 microbar (2017), back at the 1989 Voyager value"),
+        "atmosphere.main": val("n2", "substance", "marquesoliveira2022", note="nitrogen with a trace of methane, by volume"),
+        "atmosphere.composition.n2": val(0.9999, "1", "tyler1989", note="by volume; carbon monoxide left out (not read)"),
+        "atmosphere.composition.ch4": val(1e-4, "1", "tyler1989", note="about 1e-4 by volume, at the vapour-pressure equilibrium with the ice"),
+    },
 }
 MOON_SURFACE_SOURCES = [
+    {"id": "marquesoliveira2022", "text": "Marques Oliveira, J. et al. 2022, A&A 659, A136: Triton's atmosphere from the 5 October 2017 stellar occultation (surface 14.1 +/- 0.4 microbar; Voyager 2 radio occultation re-analysed to agree)",
+     "status": "verified", "doi": "10.1051/0004-6361/202141443"},
+    {"id": "tyler1989", "text": "Tyler, G. L. et al. 1989, Science 246, 1466: Voyager radio science observations of Neptune and Triton (Triton's air in vapour-pressure equilibrium with its ice near 38 K, methane mixing ratio about 1e-4)",
+     "status": "verified", "doi": "10.1126/science.246.4936.1466"},
     {"id": "fulchignoni2005", "text": "Fulchignoni, M. et al. 2005, Nature 438, 785: in situ measurements of the physical characteristics of Titan's environment (surface 93.65 +/- 0.25 K, 1467 +/- 1 hPa)",
      "status": "verified", "doi": "10.1038/nature04314"},
     {"id": "niemann2005", "text": "Niemann, H. B. et al. 2005, Nature 438, 779: the abundances of constituents of Titan's atmosphere from the GCMS instrument on the Huygens probe (nitrogen and methane; methane share unverified)",
