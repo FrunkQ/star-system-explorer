@@ -45,6 +45,11 @@ export interface TrueBody {
    * drawing is, in the body's own seconds: the bands slide at their jets' speeds and the storms turn (VP-A1).
    */
   flow?: { flow: AirFlow; dt_s: number };
+  /**
+   * A giant's face rolled on the GPU by its jets while the clock runs (gpu-face-roll.ts, JB7): its winds and how long
+   * after the face's date the drawing is, seconds. Unlike `flow`, no new picture is made: the GPU reads it rolled.
+   */
+  roll?: { flow: AirFlow; since_s: number };
   /** Its clouds and haze alone (true-air.ts `AirLook.clouds`), drawn as a lit layer over `surface` (VP-A4). */
   clouds?: TrueTexture;
   /**
@@ -183,6 +188,8 @@ export function trueLook(b: TrueBody): TrueLook {
     // Carried by its winds: a new picture each time asked, uploaded into the same texture by its version.
     if (f && f.dt_s && b.radius_m && b.radius_m > 0)
       out.surface = { key: b.key, texture: flowFace(b.surface, f.flow, { radius_m: b.radius_m, dt_s: f.dt_s }), version: `${pictureId(b.surface)}:${f.dt_s}` };
+    else if (b.roll && b.radius_m && b.radius_m > 0 && b.roll.flow.rowEast.length)
+      out.surface = { key: b.key, texture: b.surface, version: pictureId(b.surface), roll: { since_s: b.roll.since_s, radius_m: b.radius_m, rowEast: b.roll.flow.rowEast, ...(b.roll.flow.storms ? { storms: b.roll.flow.storms } : {}) } };
     else out.surface = { key: b.key, texture: b.surface, version: pictureId(b.surface) };
   }
   // Liquid ground glints in its star's light (gpu-shade.ts): drawn on the face pictures, which carry where it is wet.
