@@ -14,17 +14,7 @@ pub(crate) fn one(n: u64, mass: f64, feh: f64) -> (Disc, Growth) {
         crate::inherit::z_of_feh(feh).clamp(crate::history::Z_FITS.0, crate::history::Z_FITS.1),
     );
     let l = fits.l_zams(mass);
-    let disc = Disc::new(disc_params(
-        &seed(),
-        &sys,
-        mass,
-        l,
-        feh,
-        0.0,
-        0.55,
-        300.0,
-        None,
-    ));
+    let disc = Disc::new(disc_params(&seed(), &sys, mass, l, feh, 0.0, 0.55, 300.0));
     let g = grow(&seed(), &sys, &disc);
     (disc, g)
 }

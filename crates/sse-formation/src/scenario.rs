@@ -192,7 +192,6 @@ pub fn growth_golden() -> serde_json::Value {
             0.0,
             0.55,
             300.0,
-            None,
         ));
         let g = crate::growth::grow(&seed, &sys, &disc);
         let text = serde_json::to_string(&g).expect("serialisable");
@@ -225,7 +224,6 @@ pub fn upheaval_golden() -> serde_json::Value {
             0.0,
             0.55,
             300.0,
-            None,
         ));
         let g = crate::growth::grow(&seed, &sys, &disc);
         let u = crate::violent::upheave(&seed, &sys, &disc, &g);
@@ -261,7 +259,6 @@ pub fn leftovers_golden() -> serde_json::Value {
             0.0,
             0.55,
             300.0,
-            None,
         ));
         let g = crate::growth::grow(&seed, &sys, &disc);
         let u = crate::violent::upheave(&seed, &sys, &disc, &g);

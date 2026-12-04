@@ -1,0 +1,65 @@
+//! BX6: a grown pair's companion forms worlds of its own; adopted, they are
+//! written round that star and lit by it.
+
+fn ask(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+    serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
+}
+
+#[test]
+fn a_companions_worlds_circle_it_and_feel_its_light() {
+    let mut k = crate::Kernel::new();
+    let r = ask(
+        &mut k,
+        serde_json::json!({"op":"open_universe","id":"bx6","seed":"bx6"}),
+    );
+    assert_eq!(r["type"], "universe_opened", "{r}");
+    let mut found = 0;
+    for n in 0..8 {
+        let system = format!("u:bx6/sys:{n}");
+        let a = ask(
+            &mut k,
+            serde_json::json!({"op":"adopt","formation":{
+                "seed": format!("bx6-pair-{n}"), "system": system,
+                "star_pins": {"primary_mass": 1.0, "companions": [{"mass": 0.9, "a_au": 300.0}]}
+            }}),
+        );
+        assert!(a["events"].is_array(), "{a}");
+        let r = ask(
+            &mut k,
+            serde_json::json!({"op":"resolved_system","system":system}),
+        );
+        assert_eq!(
+            r["type"],
+            "system_resolved",
+            "{}",
+            r.to_string().chars().take(300).collect::<String>()
+        );
+        let companion = format!("{system}/star:1");
+        let facts = r["facts"].as_object().expect("facts by address");
+        let theirs: Vec<&String> = facts
+            .iter()
+            .filter(|(_, row)| row["orbit.host"] == companion.as_str())
+            .filter(|(_, row)| row["body.kind"] == "planet")
+            .map(|(a, _)| a)
+            .collect();
+        for a in &theirs {
+            let row = &facts[a.as_str()];
+            assert_eq!(row["parent"], companion.as_str(), "{a}");
+            assert!(a.starts_with(&companion), "addressed under its star: {a}");
+            // Lit by the companion, not by the primary 300 AU away (about 16 K).
+            let au = row["orbit.semi_major_axis"].as_f64().unwrap() / sse_core::sheet::AU;
+            let surf = r["surfaces"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|s| s["address"] == a.as_str())
+                .unwrap_or_else(|| panic!("a surface for {a}"));
+            let t = surf["t_surface_now_k"].as_f64().unwrap();
+            if au < 3.0 {
+                assert!(t > 100.0, "{a} at {au} AU is {t} K");
+            }
+        }
+        found += theirs.len();
+    }
+    assert!(found > 0, "some companion worlds in eight pairs");
+}

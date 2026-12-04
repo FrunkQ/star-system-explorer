@@ -285,7 +285,6 @@ fn a_shattered_world_leaves_its_core_as_a_notable_metal_body() {
                 0.0,
                 0.55,
                 300.0,
-                None,
             ));
             let g = growth::grow(&seed, &sys, &dsc);
             let u = violent::upheave(&seed, &sys, &dsc, &g);

@@ -58,7 +58,7 @@ export interface FormationRequest {
   from_star?: string;
   block?: "modern" | "classic" | "classic-corrected";
   now_gyr?: number;
-  star_pins?: { primary_mass?: number; count?: number };
+  star_pins?: { primary_mass?: number; count?: number; companions?: { mass: number; a_au: number }[] };
   /** Stage 1's draws held at these values (sse_formation InheritancePins): a star picked from the gallery keeps its age and metals. */
   inherit_pins?: { feh?: number; age_gyr?: number };
   pins?: { worlds: { label: string; mass_earth: number; a_au: number; e?: number }[]; tries?: number };
@@ -101,6 +101,8 @@ export interface FormationRan {
     growth: { events: FormationEvent[] };
     /** Stage 7's leftovers: belts, discs and clouds (F5); `around` names the world a ring or swarm belongs to. */
     leftovers?: { clouds: LeftoverCloud[] };
+    /** BX6: each other disc of a multiple system, with the star its worlds and clouds circle. */
+    others?: { namespace: string; host: string; leftovers: { clouds: LeftoverCloud[] } }[];
     history: {
       inheritance: { age_gyr: number; feh: number; fuv_g0: number };
       events: FormationEvent[];
@@ -134,6 +136,8 @@ export interface LeftoverCloud {
   around: string | null;
   /** A ring's world by its address (kernel `resolved_system`, VP-R3). */
   around_address?: string;
+  /** The star it circles when that is not the primary (a companion's belt, BX6). */
+  host?: string;
   a_min_au: number;
   a_max_au: number;
   /**
@@ -197,7 +201,7 @@ export function cloudSubjects(clouds: readonly LeftoverCloud[], star: string | u
       kind: "belt",
       label: name,
       subtitle: `Leftovers of formation · ${shape === "sphere" ? `a sphere round the system, ${span}` : span}`,
-      ...(star ? { parent: star } : {}),
+      ...((c.host ?? star) ? { parent: c.host ?? star } : {}),
       band_au: [c.a_min_au, c.a_max_au],
       shape,
       facts: [{ field: "name", label: "Name", value: name, display: name, editable: false, source: "derived" }],
@@ -408,6 +412,11 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
       tags: [],
     });
   });
+  // BX6: a world grown round a companion is addressed under that star and circles it.
+  const hostOf = (address: string) => {
+    const ns = address.slice(0, address.lastIndexOf("/"));
+    return h.stars.some((x) => x.address === ns) ? ns : starAddr;
+  };
   r.run.worlds.forEach((w, i) => {
     const a = value(w, "orbit.semi_major_axis");
     const s = surf.get(w.address);
@@ -418,7 +427,7 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
       kind: "planet",
       label: name,
       subtitle: worldWords(w) + (s?.regime_label ? ` · ${s.regime_label.toLowerCase()}` : ""),
-      parent: starAddr,
+      parent: hostOf(w.address),
       ...(a !== undefined ? { orbit: { a_au: a / AU_M, phase_deg: phase(i) } } : {}),
       facts: [
         f("name", "Name", name),
@@ -434,6 +443,7 @@ export function sceneFromFormation(r: FormationRan, seed: string): SystemScene {
   });
   // Belts, discs and the Oort cloud round the star (F5 leftovers).
   subjects.push(...cloudSubjects(r.run.leftovers?.clouds ?? [], starAddr));
+  for (const o of r.run.others ?? []) subjects.push(...cloudSubjects(o.leftovers.clouds, o.host));
   const events = [...h.events, ...r.run.events]
     .filter((e) => e.text)
     .map((e, i) => ({ id: `f${i}`, at_yr: e.t_myr * 1e6, label: e.text!.length > 60 ? e.text!.slice(0, 57) + "…" : e.text!, tone: "past" as const }));
