@@ -8,7 +8,9 @@
 //   world's name picks that world;
 // - the landing site's times of day and Land can be pressed on a phone, not under the ruler;
 // - after Undo the card shows the value put back as soon as the Undo has landed, not the undone one until a later
-//   read comes back (in True that read waits seconds behind the surface reads).
+//   read comes back (in True that read waits seconds behind the surface reads), and the change card goes;
+// - the landing buttons stop a finger's margin above the ruler;
+// - a tap during a walk's demonstration reaches the control.
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -62,6 +64,7 @@ try {
   await entry.press("Enter");
   await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
   const more = gm.getByRole("button", { name: "More", exact: false }).first();
+  assert.match(await gm.locator("[data-followed]").textContent(), /0\.5\d* AU/, "the change card says the change");
   await more.click();
   const undo = gm.locator("[data-more-undo]");
   await undo.waitFor({ state: "visible" });
@@ -73,6 +76,8 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-more-redo]")?.disabled === false, null, { timeout: 60000 });
   const now = await value();
   assert.match(now, /1\.52 AU/, `the card shows the value Undo put back at once (it said "${now}")`);
+  // And the change card no longer says the change stands ("about 1.52 AU → about 0.502 AU. Undo takes it back.").
+  assert.equal(await gm.locator("[data-followed]").count(), 0, `the change card goes once its change is undone: "${await gm.locator("[data-followed]").first().textContent().catch(() => "")}"`);
   await gm.locator("[data-more-redo]").click();
   await gm.waitForFunction(() => /0\.5 AU/.test(document.querySelector('[data-handle="orbit"] .value')?.textContent ?? ""), null, { timeout: 60000 });
   // Crowded pins on a short phone (390 x 720, True, Readable): Mars's button overlaps Jupiter's. A tap at a world's
@@ -129,15 +134,45 @@ try {
     await lp.waitForSelector("[data-land]", { timeout: 60000 });
     for (const sel of ['[data-time="dusk"]', "[data-land]"]) {
       const el = lp.locator(sel).first();
-      await el.scrollIntoViewIfNeeded();
-      const free = await el.evaluate((e) => {
+      // Scrolled to as a walk scrolls to its control: from the top, only as far as needed.
+      const [free, gap] = await el.evaluate((e) => {
+        scrollTo(0, 0);
+        e.scrollIntoView({ block: "nearest", inline: "nearest" });
         const b = e.getBoundingClientRect();
-        return e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+        const ruler = document.querySelector('footer[aria-label="Time"]').getBoundingClientRect().top;
+        return [e.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)), ruler - b.bottom];
       });
       assert.ok(free, `${sel} can be pressed on a phone, not under the ruler`);
+      // And with a finger's margin above the ruler, not flush on it (4 Dec 2026: 1 px).
+      assert.ok(gap >= 12, `${sel} stops ${gap.toFixed(0)} px above the ruler; a finger needs a margin`);
     }
     await shot(lp, "phone-land-above-ruler");
     await lc.close();
+  }
+  // A walk on a phone: a tap on the step's control while the walk is still demonstrating it reaches the control. The
+  // walk once changed its caption on the pointerup and the caption moved over the control before the tap's click went
+  // anywhere (4 Dec 2026: Age the Sun's +20 Gyr and Throw away tapped about a second in did nothing).
+  {
+    const wc = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const wp = await wc.newPage();
+    wp.on("pageerror", (e) => errors.push(e.message));
+    await wp.goto(base + "?walk=age-the-sun");
+    await wp.waitForSelector('.ahead > button[data-walk-target]', { timeout: 120000 });
+    const tapCentre = async (sel) => {
+      const b = await wp.locator(sel).first().boundingBox();
+      await wp.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+    };
+    await wp.waitForTimeout(1600);
+    await tapCentre(".ahead > button");
+    await wp.waitForSelector('.guide-walk[data-walk-step="far"][data-walk-phase="show"]', { timeout: 10000 });
+    const box = wp.getByLabel("Target age in Gyr");
+    const before = Number(await box.inputValue());
+    await tapCentre('.ahead .chip:has-text("+20")');
+    await wp.waitForSelector('.guide-walk[data-walk-step="run"]', { timeout: 5000 });
+    const after = Number(await box.inputValue());
+    assert.ok(after > before + 10, `+20 Gyr tapped during the demonstration sets the age (${before} → ${after})`);
+    await shot(wp, "phone-walk-tap-in-demo");
+    await wc.close();
   }
   assert.deepEqual(errors, []);
   await browser.close();
