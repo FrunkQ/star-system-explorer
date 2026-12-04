@@ -66,8 +66,11 @@ try {
     await gm.waitForFunction(() => /giant/.test(document.querySelector("[data-star-now]")?.textContent ?? ""), null, { timeout: 20000 });
     await shot(gm, `star-red-giant-${vp}`);
     await gm.evaluate(() => (document.activeElement instanceof HTMLElement ? document.activeElement.blur() : undefined));
+    const hashGiant = await gm.locator("[data-state-hash]").first().getAttribute("data-state-hash");
     await gm.keyboard.press("Control+z");
     await gm.waitForFunction(() => /main sequence/.test(document.querySelector("[data-star-now]")?.textContent ?? ""), null, { timeout: 20000 });
+    // The card shows the value Undo put back at once; the state hash follows when the campaign's status is next read.
+    await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") !== h, hashGiant, { timeout: 20000 });
 
     // Explore: a kind is a try. The what-if opens by itself; the main line does not move; Throw away.
     await desk(gm, "Explore");
