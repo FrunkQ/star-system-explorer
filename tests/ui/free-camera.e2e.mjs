@@ -124,14 +124,14 @@ try {
   assert.equal(await skyGroup.count(), 0, "no Sky switch outside True");
   await gm.keyboard.press("Escape");
   await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
-  assert.equal(await vc.getAttribute("data-sky"), "on");
+  assert.equal(await vc.getAttribute("data-show-sky"), "on");
   await pick(gm, "Sky", "Off");
-  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-sky") === "off");
+  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "off");
   assert.match(await vc.locator("[data-view-more]").innerText(), /Sky off/);
   await gm.waitForFunction((s) => /Sky off/.test(document.querySelector(`${s} .note`)?.textContent ?? ""), S3D, { timeout: 15000 });
   await shot(gm, "fc3-sky-off");
   await pick(gm, "Sky", "On");
-  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-sky") === "on");
+  await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "on");
 
   assert.deepEqual(errors, []);
   await browser.close();
