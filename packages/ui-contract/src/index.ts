@@ -79,7 +79,7 @@ export { BoardHistory, emptyBoard, upgradeBoard, sourceOf, landing, send, lift, 
 export { BOOKMARK_SCHEMA, addBookmark, bookmarkName, bookmarkReachable, bookmarksFrom, makeBookmark, moveBookmark, nextBookmarkId, removeBookmark, renameBookmark, updateBookmark, isStamp, withStamp, STAMP_MOST_CHARS } from "./bookmark.ts";
 export type { Bookmark, Whereabouts } from "./bookmark.ts";
 // Guided walks (GW1, top-level design 3.2 and 10): steps on the real app as data, each with a caption, a gesture and "your turn".
-export { GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
+export { GUIDE_PHONE_W, GUIDE_SCHEMA, WALKED_PREF, checkGuide, guideShown, guideSteps, nameMatches, stepDone, walkedList, withWalked } from "./guide.ts";
 export type { GuideDoc, GuideDone, GuideGesture, GuideSeen, GuideStep, GuideTarget } from "./guide.ts";
 export { KEEP_ALL, POSE_FOV_MAX, POSE_FOV_MIN, checkPose, fovToFit, globeOfPose, poseFrom, poseOfGlobe } from "./pose.ts";
 export type { Pose, PoseExposure, Vec3 } from "./pose.ts";

@@ -1820,11 +1820,13 @@ fn ice_ground_blocks_match_their_sums() {
     let lag = |t: f64, f: f64| run("sse.surface.ice_dust_lag", &[t, 0.95, 0.0572, f]);
     for t in [1.4e17, 6.3e16, 1.9e15, 0.0] {
         let got = lag(t, 0.0);
-        let d = 1.0 - m::exp(-t / 7.3e16);
+        let d = 1.0 - m::exp(-t / 1.0e17);
         assert!((got[0] - d).abs() < 1e-12, "{t}: {got:?}");
     }
-    // Callisto's old ground is dark, Europa's young ground bright.
-    assert!(lag(1.4e17, 0.0)[1] < 0.25);
+    // Callisto's old ground is dark, Europa's young ground bright (mixed
+    // by area here; the atlas mixes grains in contact, PQ10a, which gives
+    // Callisto's 0.19 from the same lag share).
+    assert!(lag(1.4e17, 0.0)[1] < 0.3);
     assert!(lag(1.9e15, 0.0)[1] > 0.9);
     // 4.5 Gyr old ground under a millimetre a thousand years of snow (about
     // 3e-11 kg m⁻² s⁻¹) stays clean ice; as much ice as dark dust lands

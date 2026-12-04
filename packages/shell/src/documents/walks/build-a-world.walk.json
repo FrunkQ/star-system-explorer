@@ -68,7 +68,7 @@
       },
       "turn": "Your turn: press Undo.",
       "done": {
-        "pressed": true
+        "shows": "[aria-label=\"Tools\"] [aria-label=\"Redo\"]:not([disabled])"
       }
     }
   ],

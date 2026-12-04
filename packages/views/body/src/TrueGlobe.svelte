@@ -13,6 +13,7 @@
   import { skyStore, type KeptSky, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { fromSystemScene, placedBodies } from "../../system-3d/src/bodies.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { cameraFrom } from "./true-globe-camera.ts";
 
   let {
     ctx,
@@ -135,10 +136,8 @@
     if (c.width !== px) c.width = c.height = px;
     const [e0, e1, z] = axes;
     const a = look.air;
-    const lo = (lon * Math.PI) / 180;
-    const la = (lat * Math.PI) / 180;
-    // The camera about the world's own axes; looking at it, its north up.
-    const cam: Vec3 = [0, 1, 2].map((i) => Math.cos(la) * Math.cos(lo) * e0[i]! + Math.cos(la) * Math.sin(lo) * e1[i]! + Math.sin(la) * z[i]!) as Vec3;
+    // The camera about the world's own axes, its turn counted from the star's side (true-globe-camera.ts); north up.
+    const cam = cameraFrom(sunFrom, axes, lon, lat);
     const dist = reach / (Math.tan(FOV / 2) * FILL);
     const dz = z[0] * cam[0] + z[1] * cam[1] + z[2] * cam[2];
     const upRaw: Vec3 = Math.abs(dz) > 0.999 ? e0 : [z[0] - dz * cam[0], z[1] - dz * cam[1], z[2] - dz * cam[2]];

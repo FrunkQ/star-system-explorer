@@ -71,10 +71,15 @@ pub fn atoms() -> Vec<Box<dyn sse_flow::Atom>> {
 /// One block's face (ports, settings, references, words) by its id, whether
 /// its maths is Rust or a formula file.
 pub fn decl_of(id: &str) -> sse_flow::AtomDecl {
-    atoms()
-        .into_iter()
-        .find(|a| a.decl().id == id)
-        .map(|a| a.decl().clone())
+    // Every block's face, gathered once: the blocks are fixed for the
+    // session, and building them all for each lookup was a field read's
+    // largest cost (KR5, an exact win).
+    static DECLS: std::sync::OnceLock<Vec<sse_flow::AtomDecl>> = std::sync::OnceLock::new();
+    DECLS
+        .get_or_init(|| atoms().iter().map(|a| a.decl().clone()).collect())
+        .iter()
+        .find(|d| d.id == id)
+        .cloned()
         .unwrap_or_else(|| panic!("no block {id}"))
 }
 
@@ -692,6 +697,22 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("surface.rock_feo_share", "FeO's share of a world's rock by mass: the iron its core did not take"),
     ("surface.rust_strength", "how strongly fully rusted ground takes the measured rust's colour, 0 to 1, from the iron its rock holds"),
     ("surface.fresh_ice_flux", "mass of fresh ice settling on the ground per square metre each second: plume fallout, ring grains"),
+    ("surface.layer_supply", "mass of one material landing on a world's top layer per square metre each second"),
+    ("surface.apex_cosine", "cosine of the angle from the middle of the face a locked moon turns away from its orbit's motion"),
+    ("plasma.ion_mass_number", "mean mass of a plasma's ions in atomic mass units"),
+    ("body.locked", "whether a body keeps one face to what it orbits: 1 if so, 0 if it turns"),
+    ("surface.cold_ion_flux", "mass of slow plasma ions landing on a moon's ground per square metre each second"),
+    ("surface.layer_supply_total", "mass of everything landing on a world's top layer per square metre each second"),
+    ("surface.ground_share", "one material's share by mass of the ground beneath the top layer"),
+    ("surface.layer_share", "one material's share by mass of the top layer of a world's ground, the part light sees"),
+    ("surface.radiation_power", "power that charged particles put into the top layer of a world's ground"),
+    ("model.layer_column", "mass per square metre of the top layer light sees and radiation works in"),
+    ("model.mixed_column", "mass per square metre of ground that what lands is stirred into"),
+    ("surface.reddened_share", "share of the top layer's carbon-bearing ice turned to red residue by radiation"),
+    ("surface.darkened_share", "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation"),
+    ("surface.grain_diameter", "diameter of one grain of ground"),
+    ("light.weighted_albedo", "sum over a mixture's materials of each one's cross-section weight times its grains' albedo"),
+    ("light.cross_section_weight", "sum over a mixture's materials of share over density times grain size: their grains' cross-section per kilogram"),
     ("plume.vapour_rate", "vapour a world's plumes vent each second"),
     ("plume.grain_speed", "typical speed ice grains leave a plume's vents"),
     ("plume.escaping_ice", "ice grains a world's plumes throw off faster than escape each second, feeding a ring"),
@@ -1127,6 +1148,13 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("tides.host_k2_over_q", "how strongly the host flexes and loses energy under the moon's tide (its k2/Q)"),
     ("tides.host_radius", "radius of the host"),
     ("tides.host_power_ceiling", "the most heat the host's tide can keep feeding the moon"),
+    // FH2: light down a column (formulas/light.json).
+    ("light.spectral_radiance", "light at one wavelength from each point of a surface into each direction, per unit of solid angle"),
+    ("light.cosine_zenith", "cosine of the star's angle from straight up: 1 overhead, 0 on the horizon"),
+    ("light.transmittance", "share of a beam of light that comes straight through a layer"),
+    ("light.sunlight_share", "light on a surface as a share of full sunlight at Earth"),
+    ("light.illuminance", "light on a surface as the eye weighs it"),
+    ("light.seen", "1 if a dark-adapted eye sees the light, 0 if not"),
     // TC1: a grown giant's own air (formulas/atmosphere.json).
     ("atmosphere.giant_enrichment", "a giant's air enrichment in heavy elements over the protosolar mix, by number against hydrogen"),
     ("interior.formed_heavy_ratio", "how much richer in heavy elements a giant formed than a typical giant of its mass round its star"),

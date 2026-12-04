@@ -2784,6 +2784,20 @@
         "range": null
       },
       {
+        "description": "whether a body keeps one face to what it orbits: 1 if so, 0 if it turns",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "body.locked",
+        "range": null
+      },
+      {
         "description": "power a body radiates in total",
         "dim": [
           2,
@@ -6735,6 +6749,34 @@
         "range": null
       },
       {
+        "description": "cosine of the star's angle from straight up: 1 overhead, 0 on the horizon",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.cosine_zenith",
+        "range": null
+      },
+      {
+        "description": "sum over a mixture's materials of share over density times grain size: their grains' cross-section per kilogram",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.cross_section_weight",
+        "range": null
+      },
+      {
         "description": "rate at which electron knocks bring ions down without light, per ion per electron density",
         "dim": [
           3,
@@ -6872,6 +6914,20 @@
           0
         ],
         "id": "light.halo_radius",
+        "range": null
+      },
+      {
+        "description": "light on a surface as the eye weighs it",
+        "dim": [
+          -2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "id": "light.illuminance",
         "range": null
       },
       {
@@ -7085,6 +7141,20 @@
         "range": null
       },
       {
+        "description": "1 if a dark-adapted eye sees the light, 0 if not",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.seen",
+        "range": null
+      },
+      {
         "description": "temperature of the layer a disc's light comes from at one point",
         "dim": [
           0,
@@ -7127,6 +7197,34 @@
         "range": null
       },
       {
+        "description": "light at one wavelength from each point of a surface into each direction, per unit of solid angle",
+        "dim": [
+          -1,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.spectral_radiance",
+        "range": null
+      },
+      {
+        "description": "light on a surface as a share of full sunlight at Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.sunlight_share",
+        "range": null
+      },
+      {
         "description": "share of excited atoms that give off their light rather than lose it in a collision",
         "dim": [
           0,
@@ -7138,6 +7236,20 @@
           0
         ],
         "id": "light.surviving_share",
+        "range": null
+      },
+      {
+        "description": "share of a beam of light that comes straight through a layer",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.transmittance",
         "range": null
       },
       {
@@ -7180,6 +7292,20 @@
           0
         ],
         "id": "light.wavelength",
+        "range": null
+      },
+      {
+        "description": "sum over a mixture's materials of each one's cross-section weight times its grains' albedo",
+        "dim": [
+          2,
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "light.weighted_albedo",
         "range": null
       },
       {
@@ -8146,6 +8272,34 @@
           0
         ],
         "id": "melt.zone_volume",
+        "range": null
+      },
+      {
+        "description": "mass per square metre of the top layer light sees and radiation works in",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "model.layer_column",
+        "range": null
+      },
+      {
+        "description": "mass per square metre of ground that what lands is stirred into",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "model.mixed_column",
         "range": null
       },
       {
@@ -9771,6 +9925,20 @@
           0
         ],
         "id": "plasma.ion_mass",
+        "range": null
+      },
+      {
+        "description": "mean mass of a plasma's ions in atomic mass units",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "plasma.ion_mass_number",
         "range": null
       },
       {
@@ -12734,6 +12902,34 @@
         "range": null
       },
       {
+        "description": "cosine of the angle from the middle of the face a locked moon turns away from its orbit's motion",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.apex_cosine",
+        "range": null
+      },
+      {
+        "description": "mass of slow plasma ions landing on a moon's ground per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.cold_ion_flux",
+        "range": null
+      },
+      {
         "description": "how fast loose ground creeps downslope, as a topographic diffusivity (m² s⁻¹)",
         "dim": [
           2,
@@ -12745,6 +12941,20 @@
           0
         ],
         "id": "surface.creep_diffusivity",
+        "range": null
+      },
+      {
+        "description": "share of the top layer's carbon-bearing ice carried on to dark carbon by radiation",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.darkened_share",
         "range": null
       },
       {
@@ -12832,6 +13042,20 @@
         "range": null
       },
       {
+        "description": "diameter of one grain of ground",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.grain_diameter",
+        "range": null
+      },
+      {
         "description": "share of light the ground sends back",
         "dim": [
           0,
@@ -12843,6 +13067,20 @@
           0
         ],
         "id": "surface.ground_reflectance",
+        "range": null
+      },
+      {
+        "description": "one material's share by mass of the ground beneath the top layer",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.ground_share",
         "range": null
       },
       {
@@ -12874,6 +13112,48 @@
         "range": null
       },
       {
+        "description": "one material's share by mass of the top layer of a world's ground, the part light sees",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.layer_share",
+        "range": null
+      },
+      {
+        "description": "mass of one material landing on a world's top layer per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.layer_supply",
+        "range": null
+      },
+      {
+        "description": "mass of everything landing on a world's top layer per square metre each second",
+        "dim": [
+          -2,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.layer_supply_total",
+        "range": null
+      },
+      {
         "description": "depth of snow or of an air's frost lying on the ground (m)",
         "dim": [
           1,
@@ -12899,6 +13179,34 @@
           0
         ],
         "id": "surface.maturity",
+        "range": null
+      },
+      {
+        "description": "power that charged particles put into the top layer of a world's ground",
+        "dim": [
+          0,
+          1,
+          -3,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.radiation_power",
+        "range": null
+      },
+      {
+        "description": "share of the top layer's carbon-bearing ice turned to red residue by radiation",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.reddened_share",
         "range": null
       },
       {
