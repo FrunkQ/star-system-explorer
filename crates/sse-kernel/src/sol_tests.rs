@@ -2253,6 +2253,9 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
         serde_json::json!({"op":"resolved_system","system":SOL}),
     );
     let facts = r["facts"].as_object().unwrap().clone();
+    // Swept share of bare ground by band of latitude (edges in degrees).
+    const BANDS: [f64; 7] = [-90.0, -55.0, -30.0, 0.0, 30.0, 55.0, 90.0];
+    let by_band = std::cell::RefCell::new([[0.0f64; 2]; 6]);
     let mut look = |name: &str| -> (f64, f64, f64, f64, bool) {
         let (a, _) = facts.iter().find(|(_, f)| f["name"] == name).unwrap();
         let mut tiles = vec![];
@@ -2288,7 +2291,14 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
                         / 255.0;
                     let al = tile["albedo"][idx].as_u64().unwrap() as f64 / 1000.0;
                     bare += w;
+                    let lat = m::asin(d[2]).to_degrees();
+                    let b = BANDS
+                        .windows(2)
+                        .position(|e| lat >= e[0] && lat <= e[1])
+                        .unwrap_or(5);
+                    by_band.borrow_mut()[b][0] += w;
                     if dust < 0.5 {
+                        by_band.borrow_mut()[b][1] += w;
                         dark += w;
                         a_dark += w * al;
                     } else {
@@ -2303,9 +2313,16 @@ fn mars_dust_mantle_leaves_swept_rock_dark() {
     let share = dark / bare;
     let (ad, am) = (a_dark / dark.max(1e-9), a_dust / (bare - dark).max(1e-9));
     eprintln!("Mars: swept share of bare ground {share:.3}; albedo swept {ad:.3}, mantled {am:.3}");
+    let bands: Vec<f64> = by_band
+        .borrow()
+        .iter()
+        .map(|b| b[1] / b[0].max(1e-9))
+        .collect();
+    eprintln!("Mars swept share by band, 90S-55S-30S-0-30N-55N-90N: {bands:.2?}");
     // Measured: about a third of Mars is dark (the target in the PQ19 row).
-    // PQ19b's seasons' winds and conserved dust give 34%; the annual band
-    // winds alone gave 10%. Absolute floors.
+    // PQ19b's seasons' winds and conserved dust gave 34%, W10's wind 44%,
+    // PQ19c's slope winds and thermals 39%; the annual band winds alone
+    // gave 10%. Absolute floors.
     assert!(share > 0.2 && share < 0.5, "Mars's swept share {share}");
     assert!(
         ad < am - 0.03,

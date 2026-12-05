@@ -3064,6 +3064,20 @@
         "range": null
       },
       {
+        "description": "how strongly displaced air springs back in a stable atmosphere: its Brunt–Väisälä frequency (s-1)",
+        "dim": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "climate.buoyancy_frequency",
+        "range": null
+      },
+      {
         "description": "elementary charge, read from the master data sheet",
         "dim": [
           0,
@@ -12930,6 +12944,20 @@
         "range": null
       },
       {
+        "description": "temperature of the air at the ground in one place (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "surface.air_temperature",
+        "range": null
+      },
+      {
         "description": "cosine of the angle from the middle of the face a locked moon turns away from its orbit's motion",
         "dim": [
           0,
@@ -13210,6 +13238,34 @@
         "range": null
       },
       {
+        "description": "how far the ground cools below the air above it at night (K)",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        "id": "surface.night_inversion",
+        "range": null
+      },
+      {
+        "description": "how long the night lasts in one place (s)",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.night_length",
+        "range": null
+      },
+      {
         "description": "power that charged particles put into the top layer of a world's ground",
         "dim": [
           0,
@@ -13277,6 +13333,34 @@
           0
         ],
         "id": "surface.rust_strength",
+        "range": null
+      },
+      {
+        "description": "sine of the ground's regional slope",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.slope_sine",
+        "range": null
+      },
+      {
+        "description": "mean speed of the night's cold drainage wind down a slope (m/s)",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "surface.slope_wind",
         "range": null
       },
       {
