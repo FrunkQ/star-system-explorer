@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `gpu-ground.ts` (GU2, "Baked ground: shadows from a short march") | The ground's own shadows come from a march toward the sun of 5 to 14 samples at doubling distances over the baked levels (nearest node), and the sky a point sees from 4 ways of up to 4 samples; worked per vertex, not per pixel | a few texture reads per vertex give soft terrain shadows with the right edge for the star's size, and darker hollows, on WebGL2 too | per-pixel horizon maps baked per level when the sun moves (design 5) | Picture choice |

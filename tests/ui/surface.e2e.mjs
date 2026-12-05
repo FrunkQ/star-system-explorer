@@ -82,7 +82,8 @@ try {
     await gm.waitForSelector("[data-surface][data-phase='down']");
     const floor = Number(await gm.locator("[data-surface]").getAttribute("data-floor-m"));
     assert.ok(floor > 50 && floor < 120, `the ground at the kernel's fact floor: ${floor} m`);
-    assert.match(await gm.locator("[data-ground-note]").innerText(), /decoration/);
+    // The 3D diagram is the kernel's ground alone; finer ground is drawn in True (GU2).
+    assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground alone/);
     await gm.waitForTimeout(800);
     await shot(gm, "sl1-ground-3d");
 
@@ -101,6 +102,9 @@ try {
     // VP4 part 2b: True is placed on the land-true recipe (tier|level|rest|frames). This site has a moving sea, so the
     // view never rests here (sharpening at rest is checked on the finish itself, enlarge.e2e).
     await gm.waitForSelector("[data-surface] canvas[data-quality^='gpu-']", { timeout: 30000 });
+    // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.
+    await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-ground-levels")) >= 8, null, { timeout: 30000 });
+    assert.match(await gm.locator("[data-ground-note]").innerText(), /down to \d+ cm round the eye/);
     await gm.waitForTimeout(800);
     await shot(gm, "sl1-ground-true");
     await view(gm, "HUD", "On");

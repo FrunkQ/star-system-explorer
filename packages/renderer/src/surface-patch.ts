@@ -1,7 +1,7 @@
 // The ground round a landing site (SL1): the kernel's surface atlas tiles at the fact floor, read into one local
 // grid in metres about the site, ready to be drawn at eye height or flown over. Nothing here makes terrain: the
 // heights, covers, materials and albedos are the kernel's tile samples, interpolated. Finer than the kernel's
-// spacing the walk view adds decoration (`decoration`), which nothing in play reads (surface design 3.4).
+// spacing the ground is the baked ground (ground-clipmap.ts, GU2), which nothing in play reads (surface design 3.4).
 //
 // The local frame: x east, y north, z up, in metres, origin on the datum below the site. The ground falls away
 // with the world's curve, (x² + y²) / 2R, so the horizon is the true one for the world's size.
@@ -158,41 +158,6 @@ export const curveDrop = (d_m: number, radius_m: number): number => radius_m - M
 export const horizonDistance = (h_m: number, radius_m: number): number => Math.sqrt(Math.max(0, 2 * radius_m * h_m + h_m * h_m));
 
 /**
- * Decoration finer than the kernel's spacing (surface design 3.4: below the fact floor is decoration, may differ by
- * device, never read by play). Hashed value noise, deterministic by position, sized to the site's measured
- * roughness and fading out at the kernel's spacing so it never moves the kernel's own samples' shape.
- */
-export function decoration(x: number, y: number, roughness_m: number, spacing_m: number): number {
-  let h = 0;
-  let amp = 1;
-  let norm = 0;
-  let wl = spacing_m / 2;
-  for (let o = 0; o < 4; o++) {
-    h += amp * valueNoise(x / wl, y / wl, o);
-    norm += amp;
-    amp *= 0.5;
-    wl /= 2.2;
-  }
-  return (h / norm) * Math.min(roughness_m, spacing_m * 0.05);
-}
-
-function hash(i: number, j: number, o: number): number {
-  let s = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(o, 1442695041)) | 0;
-  s = Math.imul(s ^ (s >>> 13), 1274126177);
-  return ((s ^ (s >>> 16)) >>> 0) / 4294967295;
-}
-function valueNoise(x: number, y: number, o: number): number {
-  const i = Math.floor(x);
-  const j = Math.floor(y);
-  const a = x - i;
-  const b = y - j;
-  const sa = a * a * (3 - 2 * a);
-  const sb = b * b * (3 - 2 * b);
-  const v = (ii: number, jj: number) => hash(ii, jj, o) * 2 - 1;
-  return (v(i, j) * (1 - sa) + v(i + 1, j) * sa) * (1 - sb) + (v(i, j + 1) * (1 - sa) + v(i + 1, j + 1) * sa) * sb;
-}
-
-/**
  * The flown camera's track: where the lander is at each telemetry sample, in the site's frame. The kernel flies the
  * descent along its ground track without a heading; it is laid along `heading_deg` (from north, toward the site),
  * ending at the site, with the ground falling away by the world's curve. Altitude is the kernel's, above the site.
@@ -221,7 +186,7 @@ export interface GroundPoint {
   albedo: number;
   /** Depth of any liquid over the ground, m. */
   depth: number;
-  /** The kernel's own height here, before any decoration (contours follow it); `z` when left out. */
+  /** The kernel's own height here, before anything finer is drawn (contours follow it); `z` when left out. */
   kernel_z?: number;
 }
 
@@ -281,6 +246,21 @@ export function groundMesh(key: string, n: number, half_m: number, hole_m: numbe
       idx.push(a, a + 1, a + n, a + 1, a + n + 1, a + n);
     }
   return { key, positions, albedo, chart, kernel_z, wet, depth, floor, indices: new Uint32Array(idx), layer };
+}
+
+/**
+ * Only the cells of a mesh that touch a liquid (GU2: in True the sea is its own surface over the baked ground, which
+ * draws the floor beneath it; where they meet is the shore).
+ */
+export function wetOnly<M extends { wet: Float32Array; indices: Uint32Array }>(m: M): M {
+  const keep: number[] = [];
+  for (let t = 0; t < m.indices.length; t += 3) {
+    const a = m.indices[t]!;
+    const b = m.indices[t + 1]!;
+    const c = m.indices[t + 2]!;
+    if (m.wet[a]! > 0.5 || m.wet[b]! > 0.5 || m.wet[c]! > 0.5) keep.push(a, b, c);
+  }
+  return { ...m, indices: new Uint32Array(keep) };
 }
 
 /** A patch's ground at a point (nearest cover and material, bilinear height and albedo). */
