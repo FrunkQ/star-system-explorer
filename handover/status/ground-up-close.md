@@ -1,0 +1,26 @@
+# Status: the ground up close (track GU)
+
+Design: `design/SSE4-ground-up-close-design.md`, **accepted by Alex 5 Dec 2026 22:48 UTC** ("All sounds good"). Section 8
+lists the packages. Three builders started together on 5 Dec: GU1 (thread "Build the dusty sky at ground level"), GU2
+(thread "Build detailed ground down to centimetres"), GU3 (thread "Build ground character and landform table"). Each
+builder edits only its own rows here.
+
+What it is, in one line: the kernel's tiles stay the facts to about 80 m; below them a per-place "ground character"
+from the kernel, a GPU-baked clipmap round the eye keyed to place, generated materials coloured by measured
+reflectance, keyed rocks, and one shared sky with dust and one "between here and the sun" shadow lookup.
+
+| Package | State | Log |
+|---|---|---|
+| GU1 sky with dust at the ground: Land's sky, sunlight, sky light on the ground and aerial perspective read the shared sky tables (`air-luts.ts`) through `renderer/src/ground-air.ts`, with the aerosols in the weather op's cell nearest the site and a two-lobe grain phase from their size; the weather gives a dry thin-air world its everyday dust (`weather_formations.dust.background_optical_depth`); the eye's adaptation reads the same tables | built (this PR) | packages/GU1.md |
+| GU2 baked ground | building | |
+| GU3 ground character and landform table | building | |
+
+## For the builders after GU1
+
+- `gpu-surface.ts` offers three light functions for anything drawn at the ground (GU2's clipmap, GU5's rocks, the
+  lander): `sunLightOn(n, p)`, `skyLightOn(n, p)` and `throughAir(lit, p)`, with `p` the camera-relative position
+  (`positionWorld`; the eye sits at the origin). Keep those shapes; agreed with GU2 on 5 Dec.
+- GU6 (cloud and ring shadows) multiplies `sunT(p)` by its lookup; the sky's own march (`scatter`) is where sunbeams
+  through broken cloud would go.
+- System True's air shell (`gpu-air-shell.ts`) still uses the grey haze lobe; the two-lobe phase is on `AirShape.haze.phase`
+  for it to read.

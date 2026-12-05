@@ -199,6 +199,11 @@ export interface LandingShow {
   decl_deg?: number;
   /** The sea at the site, when it has one. */
   sea?: LandingSea | null;
+  /**
+   * GU1: the dust and haze in the air over the site today (renderer ground-air.ts `hazeAt`, from the GM's weather
+   * read): depth, albedo per colour, grey asymmetry and the grains' two-lobe phase. Absent: clear air.
+   */
+  haze?: { tau: number; albedo: [number, number, number]; g: number; phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number } } | null;
   /** How the GM's screen draws the ground (true, 3d or wireframe); a seat draws the same. */
   look?: "true" | "3d" | "wireframe";
   world: LandingWorld;
