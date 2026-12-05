@@ -198,5 +198,32 @@
       "u:cm3/sys:0/ship:ship"
     ],
     "at_s": 300
+  },
+  {
+    "op": "staging_dv",
+    "stages": [
+      {
+        "dry_kg": 20000.0,
+        "propellant_kg": 200000.0,
+        "exhaust_m_s": 3000.0,
+        "thrust_n": 2000000.0,
+        "beside": [
+          {
+            "dry_kg": 10000.0,
+            "propellant_kg": 100000.0,
+            "exhaust_m_s": 2500.0,
+            "thrust_n": 3000000.0
+          },
+          {
+            "dry_kg": 10000.0,
+            "propellant_kg": 100000.0,
+            "exhaust_m_s": 2500.0,
+            "thrust_n": 3000000.0
+          }
+        ]
+      }
+    ],
+    "payload_kg": 10000.0,
+    "at_s": 300
   }
 ]

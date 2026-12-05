@@ -788,7 +788,7 @@ fn reads_here(h: &Held, system: Option<&str>) -> bool {
 }
 
 /// A record log solved, from the cache while its entries are unchanged.
-fn record_solved(
+pub(crate) fn record_solved(
     u: &mut crate::Universe,
     c: &Address,
     key: Option<&str>,

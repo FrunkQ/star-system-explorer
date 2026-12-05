@@ -325,9 +325,6 @@ impl Ctx<'_> {
         let mut notes = vec![];
         let mut pass = None;
         let mut air_at = None;
-        if c.kind == "flyby" {
-            notes.push("solve_flight does not fly a slingshot yet: it can be read and compared, not committed".into());
-        }
         let parking_r = tb.map(|b| self.s.parking_radii * b.radius_m);
         // The arrival burn of a coast: the last short burn.
         let capture = if coasting {

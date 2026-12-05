@@ -13,7 +13,7 @@
   import Segmented from "./Segmented.svelte";
   import LensSwitch from "./LensSwitch.svelte";
   import { opensFrom } from "./motion.ts";
-  import { COMPOSITE, EXPOSURE_WORDS, COMPOSITE_WORD, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, withField, type BandLimits, type BandPick, type ViewExposure, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../../ui-contract/src/index.ts";
+  import { COMPOSITE, EXPOSURE_WORDS, COMPOSITE_WORD, FREE_HINT, VIEW_BAND_WORDS, compositeLegend, lensBand, pickScale, pickSeen, pickStyle, viewOptions, withField, withHudElement, hudElementTicked, type BandLimits, type BandPick, type ViewExposure, type ViewScale, type SeenFrom, type ViewChoice, type ViewControlsSpec, type ViewStyle } from "../../ui-contract/src/index.ts";
 
   let { spec, choice, onchange, compact = false, limits = {} }: { spec: ViewControlsSpec; choice: ViewChoice; onchange: (c: ViewChoice) => void; compact?: boolean; limits?: BandLimits } = $props();
   const o = $derived(viewOptions(spec, choice, limits));
@@ -79,6 +79,19 @@
           <span class="k" aria-hidden="true">HUD</span>
           <Segmented label="HUD" value={o.shown.hud ? "on" : "off"} options={o.huds} onchange={(v: "off" | "on") => ((open = false), onchange({ ...choice, hud: v === "on" }))} />
         </div>
+        {#if spec.hudElements?.length}
+          <!-- The HUD's elements (ship flight design 9.1): HUD on shows the ticked ones; the ticks are kept while it is off. -->
+          <fieldset class="ticks" data-hud-elements class:dim={!o.shown.hud}>
+            <legend class="k">HUD shows</legend>
+            {#each spec.hudElements as e (e.id)}
+              {@const can = e.can ?? true}
+              <label class:quiet={can !== true} title={can === true ? e.says : can}>
+                <input type="checkbox" data-hud-element={e.id} disabled={can !== true} checked={can === true && hudElementTicked(e, choice)} onchange={(ev) => onchange(withHudElement(choice, e.id, (ev.currentTarget as HTMLInputElement).checked, e.startsOff))} />
+                {e.label}
+              </label>
+            {/each}
+          </fieldset>
+        {/if}
         {#if skyOffered}
           <div class="field" title="The background stars and the galaxy's glow behind the picture">
             <span class="k" aria-hidden="true">Sky</span>
@@ -238,5 +251,31 @@
       padding: 0 8px;
       flex: none;
     }
+  }
+  .ticks {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--sse-space-1, 4px) var(--sse-space-3, 12px);
+    align-items: center;
+  }
+  .ticks legend {
+    float: left;
+    margin-right: var(--sse-space-2, 8px);
+  }
+  .ticks label {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    cursor: pointer;
+  }
+  .ticks label.quiet {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .ticks.dim label {
+    opacity: 0.6;
   }
 </style>

@@ -130,6 +130,20 @@
   "fixture": "sol"
  },
  {
+  "op": "flight_figures",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63117921600,
+  "ship": "fusion-torch",
+  "fixture": "sol"
+ },
+ {
+  "op": "flight_figures",
+  "construct": "u:fly/sys:1/ship:beowulf",
+  "at_s": 63117921600,
+  "light_to": "Jupiter",
+  "fixture": "sol"
+ },
+ {
   "op": "hold_flights",
   "source": "sol-today",
   "logs": [

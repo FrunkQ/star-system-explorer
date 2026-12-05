@@ -4,7 +4,7 @@
      from the table. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { FUEL_FIELDS, flightNow, fuelDue, tanksWords, type PartyShip, type SceneSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { FUEL_FIELDS, universeSecond, flightNow, fuelDue, tanksWords, type PartyShip, type SceneSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
   let { session, ws, subjects }: { session: ViewSession; ws: Workspace; subjects: readonly SceneSubject[] } = $props();
 
@@ -14,7 +14,8 @@
     const t = ws.time?.now_s;
     const p = ws.party;
     if (typeof t !== "bigint" || !p?.flight || session.seat.authority !== "gm") return;
-    const now = Number(t);
+    // The flight's dates are universe seconds (the log's axis), the clock's date from the system's birth.
+    const now = Number(universeSecond(ws.birth_s, t));
     untrack(() => void follow(p, now));
   });
 

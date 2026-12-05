@@ -56,6 +56,7 @@ const FAMILIES: &[&str] = &[
     "redox",
     "dust",
     "pulse",
+    "flight",
 ];
 
 /// The base pack's formula files, by family: `(family, text)`.

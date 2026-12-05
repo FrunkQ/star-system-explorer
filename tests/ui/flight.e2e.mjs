@@ -3,11 +3,13 @@
 // Traveller pack; a far trader at Earth is the party's ship. Voyages charts Earth to Mars, then on to Ceres (the
 // itinerary); Fly commits it and nothing moves at the press; Cancel says what it does now and its risk; the GM's Put
 // back undoes it; Fly again, Skip to arrival carries the ship to Mars on the campaign's clock and fuel comes off there.
+// The Flight HUD (TV6): on the chart, the followed ship's figures from the kernel, each with its Why?, the light delay
+// on its card, and the HUD's tick boxes (Enable HUD off shows none; Flight unticked hides the figures).
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, pinClock, orbitsInALine } from "./nav.mjs";
+import { go, pinClock, orbitsInALine, view } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -58,6 +60,7 @@ try {
   await desk.locator("[data-add]").click();
   const row = desk.locator("[data-construct]", { hasText: "Beowulf" });
   await row.waitFor({ timeout: 15000 });
+  const ship = await row.getAttribute("data-construct");
   if ((await row.getAttribute("aria-pressed")) !== "true") await row.click();
   await desk.locator("[data-party-ship]").click();
   await desk.locator("[data-party]").first().waitFor();
@@ -84,6 +87,51 @@ try {
   const risk = await ins.locator("[data-risk]").getAttribute("data-risk");
   assert.ok(["safe", "high"].includes(risk), risk);
   await shot(gm, "tv10-flying");
+
+  // The Flight HUD (TV6): skip on, so Beowulf is under way with Ceres still ahead; follow Beowulf on the chart and its
+  // figures come, read by the kernel from its log (before it leaves, a ship's log has not begun, so it is not charted).
+  await ins.locator("[data-skip]").click();
+  await gm.waitForFunction(() => ["flying", "stopped"].includes(document.querySelector(".insys")?.getAttribute("data-flight-stage") ?? ""), null, { timeout: 30000 });
+  await go(gm, "system");
+  const mark = gm.locator(`.area-chart [data-ship="${ship}"]`);
+  await mark.waitFor({ state: "attached", timeout: 30000 });
+  await mark.dispatchEvent("pointerdown");
+  const hud = gm.locator(`[data-flight-hud="${ship}"]`);
+  await hud.waitFor({ timeout: 30000 });
+  for (const id of ["dv_tanks", "dv_needed", "next_burn"]) assert.equal(await hud.locator(`[data-figure="${id}"]`).count(), 1, `${id} on the HUD`);
+  assert.match(await hud.locator('[data-figure="dv_tanks"] dd').innerText(), /m\/s$/);
+  assert.match(await hud.locator('[data-figure="next_burn"] dt').innerText(), /burn/i);
+  // Its card says the light delay to its home, and another target can be chosen.
+  const light = gm.locator(`[data-ship-card="${ship}"] [data-light-delay]`);
+  await light.waitFor({ timeout: 15000 });
+  assert.match(await light.innerText(), /\d+ (s|ms|min)/);
+  await shot(gm, "tv6-flight-hud");
+  // Why? ticked: each figure says how it was worked out; the Δv in the tanks names the staging block.
+  const tick = async (id, on) => {
+    const vc = gm.locator(".viewbar [data-view-controls], [data-view-controls]").first();
+    if (!(await vc.locator(`[data-hud-element="${id}"]`).isVisible())) await vc.locator("[data-view-more]").click();
+    const box = vc.locator(`[data-hud-element="${id}"]`);
+    if ((await box.isChecked()) !== on) await box.click();
+  };
+  await tick("why", true);
+  await hud.locator('[data-why="dv_tanks"]').waitFor({ timeout: 5000 });
+  assert.match(await hud.locator('[data-why="dv_tanks"]').innerText(), /sse\.ship\.stage_dv/);
+  await shot(gm, "tv6-flight-hud-why");
+  // Flight unticked: the figures go; ticked again they come back. Enable HUD off: nothing, the ticks kept.
+  await tick("flight", false);
+  await hud.waitFor({ state: "detached", timeout: 5000 });
+  await tick("flight", true);
+  await hud.waitFor({ timeout: 15000 });
+  await gm.keyboard.press("Escape");
+  await view(gm, "HUD", "Off");
+  await hud.waitFor({ state: "detached", timeout: 5000 });
+  await view(gm, "HUD", "On");
+  await hud.waitFor({ timeout: 15000 });
+  assert.equal(await gm.locator('[data-why="dv_tanks"]').count(), 1, "the Why? tick was kept while the HUD was off");
+  await tick("why", false);
+  await gm.keyboard.press("Escape");
+  await go(gm, "voyages");
+  await orbitsInALine(gm);
 
   // The GM puts it back: as if it had not left, with a line in the log.
   await ins.locator("[data-put-back]").click();

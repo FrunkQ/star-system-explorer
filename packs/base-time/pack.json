@@ -357,6 +357,7 @@
        "flight_track",
        "ships_at",
        "flight_now",
+       "flight_figures",
        "commit_flight",
        "change_flight",
        "can_fly",
