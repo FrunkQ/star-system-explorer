@@ -396,7 +396,71 @@ impl Disc {
     }
 }
 
-/// Draws and rules that set a system's disc (stage 3 inputs).
+/// A system's two disc draws: the young disc's mass as a share of the
+/// star(s) it forms round, and its characteristic radius (AU).
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct DiscDraws {
+    pub frac: f64,
+    pub rc0: f64,
+}
+
+/// Draw a system's disc share and radius (one draw per system, whatever its stars).
+pub fn disc_draws(seed: &Seed, system: &Address) -> DiscDraws {
+    let d = Draws::new(
+        *seed,
+        system.clone(),
+        Stream::new("formation.disc.v1").expect("valid"),
+    );
+    let z = |i: u64| sse_resolve::dist::std_normal_quantile(d.unit(i).clamp(1e-12, 1.0 - 1e-12));
+    // Young (class 0/I) discs: about 3 percent of the star, 0.4 dex scatter,
+    // capped near gravitational instability (0.15).
+    DiscDraws {
+        frac: (0.03 * m::pow(10.0, 0.4 * z(0))).min(0.15),
+        rc0: 30.0 * m::pow(10.0, 0.3 * z(1)),
+    }
+}
+
+/// Where a disc sits: round one star (no cavity), or round a pair (a cavity
+/// inside `inner_edge`), and the companion's cut on its outside, if any.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct DiscShape {
+    pub mass0: f64,
+    pub rc0: f64,
+    pub inner_edge: f64,
+    pub truncation: Option<f64>,
+    pub circumbinary: bool,
+}
+
+/// The disc's parameters from its shape and the system's mix and light.
+pub fn params_for(
+    shape: DiscShape,
+    host_mass: f64,
+    host_luminosity: f64,
+    mix: [f64; 6],
+    fuv_g0: f64,
+) -> DiscParams {
+    // Photoevaporation: X-ray about 1e-9 for a solar-mass star (Owen 2012), plus
+    // external FUV, about 1e-9 at 1000 G0 for a typical disc (sketch, after
+    // Haworth et al. 2018's FRIED grid), growing with disc size.
+    let mdot_int = 1.0e-9 * host_mass;
+    let mdot_ext = 1.0e-9 * (fuv_g0 / 1000.0) * (shape.rc0 / 30.0);
+    DiscParams {
+        mass0: shape.mass0,
+        rc0: shape.rc0,
+        alpha: 0.01,
+        host_mass,
+        host_luminosity,
+        kappa: 3.0,
+        mix,
+        mdot_pe: mdot_int + mdot_ext,
+        inner_edge: shape.inner_edge,
+        truncation: shape.truncation,
+        circumbinary: shape.circumbinary,
+    }
+}
+
+/// Draws and rules that set a lone star's disc (stage 3 inputs). Discs in a
+/// system of several stars come from `multiple::discs`, from the same draws.
 #[allow(clippy::too_many_arguments)]
 pub fn disc_params(
     seed: &Seed,
@@ -407,49 +471,19 @@ pub fn disc_params(
     alpha_fe: f64,
     c_o: f64,
     fuv_g0: f64,
-    companion: Option<(f64, f64)>,
 ) -> DiscParams {
-    let d = Draws::new(
-        *seed,
-        system.clone(),
-        Stream::new("formation.disc.v1").expect("valid"),
-    );
-    let z = |i: u64| sse_resolve::dist::std_normal_quantile(d.unit(i).clamp(1e-12, 1.0 - 1e-12));
-    // Young (class 0/I) discs: about 3 percent of the star, 0.4 dex scatter,
-    // capped near gravitational instability (0.15).
-    let frac = (0.03 * m::pow(10.0, 0.4 * z(0))).min(0.15);
-    let mut rc0 = 30.0 * m::pow(10.0, 0.3 * z(1));
-    let mut mass_scale = host_mass;
-    let (mut inner_edge, mut truncation, mut circumbinary) = (0.0, None, false);
-    if let Some((a, e)) = companion {
-        let peri = a * (1.0 - e);
-        if a < 2.0 {
-            // Close pair: one disc round both stars, cavity of about 2.5 separations.
-            circumbinary = true;
-            inner_edge = 2.5 * a;
-        } else {
-            let tr = peri / 3.0;
-            truncation = Some(tr);
-            rc0 = rc0.min(tr / 3.0);
-            mass_scale = host_mass;
-        }
-    }
-    // Photoevaporation: X-ray about 1e-9 for a solar-mass star (Owen 2012), plus
-    // external FUV, about 1e-9 at 1000 G0 for a typical disc (sketch, after
-    // Haworth et al. 2018's FRIED grid), growing with disc size.
-    let mdot_int = 1.0e-9 * host_mass;
-    let mdot_ext = 1.0e-9 * (fuv_g0 / 1000.0) * (rc0 / 30.0);
-    DiscParams {
-        mass0: frac * mass_scale,
-        rc0,
-        alpha: 0.01,
+    let dd = disc_draws(seed, system);
+    params_for(
+        DiscShape {
+            mass0: dd.frac * host_mass,
+            rc0: dd.rc0,
+            inner_edge: 0.0,
+            truncation: None,
+            circumbinary: false,
+        },
         host_mass,
         host_luminosity,
-        kappa: 3.0,
-        mix: mix(feh, alpha_fe, c_o),
-        mdot_pe: mdot_int + mdot_ext,
-        inner_edge,
-        truncation,
-        circumbinary,
-    }
+        mix(feh, alpha_fe, c_o),
+        fuv_g0,
+    )
 }

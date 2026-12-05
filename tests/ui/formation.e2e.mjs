@@ -52,7 +52,8 @@ try {
     await dlg.getByRole("tab", { name: "Grow a new system" }).click();
     await dlg.getByLabel("Seed").fill("first light");
     await dlg.getByRole("button", { name: "Grow it" }).click();
-    const worlds = Number(await dlg.getByLabel("Formation result").getAttribute("data-worlds", { timeout: 20000 }));
+    // The formation screen follows the main disc; a companion star's own worlds (BX6) are not in its tracks.
+    const worlds = Number(await dlg.getByLabel("Formation result").getAttribute("data-main-worlds", { timeout: 20000 }));
     await dlg.getByRole("button", { name: "Add this system to the campaign" }).click();
     await gm.waitForFunction(() => document.querySelector("[aria-label='System on the chart']")?.getAttribute("data-viewing")?.includes("sys:@first-light"), null, { timeout: 15000 });
     const h0 = await hash();

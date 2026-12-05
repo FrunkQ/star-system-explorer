@@ -245,17 +245,45 @@ export class Folds {
    * the age, in the frame of its centre; the band's shear moves the place relative to the centre before and after,
    * so a dead eddy's fold is drawn out along the band.
    */
-  place(lat: number, lon: number, age: number): [number, number] {
+  /**
+   * The drift of the storm whose outline holds a place on the table's date, degrees of longitude a second, or NaN
+   * outside every storm. Cloud inside a storm goes round in it and drifts with it, not with its row: the storm is
+   * carried as one piece (as `flowFace` carries it), and the band's shear never tears it apart.
+   */
+  stormRate(lat: number, lon: number, scale = 1): number {
+    const day = this.t.day;
+    const p = unit(lat, lon);
+    for (const st of this.storms) {
+      if (!(day >= st.born && day < st.ends)) continue;
+      const cLon = wrap(st.lon_deg + st.drift_deg_d * (day - st.day_ref));
+      if ((Math.abs(st.lat_deg - lat) / DEG) * this.a > scale * 0.5 * Math.max(st.size_km, 1) * 1000 * Math.max(st.aspect, 1)) continue;
+      const c = unit(st.lat_deg, cLon);
+      const r = scale * 0.5 * Math.max(st.size_km, 1) * 1000;
+      const k = st.aspect > 0 ? Math.sqrt(st.aspect) : 1;
+      const cp = Math.cos(st.lat_deg / DEG);
+      const e: V3 = [-Math.sin(cLon / DEG), Math.cos(cLon / DEG), 0];
+      const n: V3 = [-Math.sin(st.lat_deg / DEG) * Math.cos(cLon / DEG), -Math.sin(st.lat_deg / DEG) * Math.sin(cLon / DEG), cp];
+      const d = Math.acos(clamp(p[0] * c[0] + p[1] * c[1] + p[2] * c[2], -1, 1)) * this.a;
+      const pe = p[0] * e[0] + p[1] * e[1] + p[2] * e[2];
+      const pn = p[0] * n[0] + p[1] * n[1] + p[2] * n[2];
+      const len = Math.hypot(pe, pn) || 1;
+      if (Math.hypot((d * pe) / len / k, ((d * pn) / len) * k) < r) return st.drift_deg_d / DAY_S;
+    }
+    return NaN;
+  }
+
+  place(lat: number, lon: number, age: number, storm = this.stormRate(lat, lon)): [number, number] {
     const t = this.t;
     const a = this.a;
     const rowShift = (la: number, u: number, s: number) => ((u * s) / (a * Math.max(Math.cos(la / DEG), 1e-6))) * DEG;
-    // Back along its row to the start of the age, in that day's frame.
+    const held = !Number.isNaN(storm);
+    // Back along its row to the start of the age, in that day's frame (inside a storm, along the storm's drift).
     let pla = lat;
-    let plo = wrap(lon - rowShift(lat, zonalWind(t, lat), age * DAY_S));
+    let plo = wrap(lon - (held ? storm * age * DAY_S : rowShift(lat, zonalWind(t, lat), age * DAY_S)));
     const list = this.bins[clamp(Math.floor(lat + 90), 0, 179)]!;
     const ag = this.ofAge(age);
     // The row's wind over its cosine at the place's latitude, deg/s, renewed only when a turn moves it.
-    let rate = rowShift(pla, zonalWind(t, pla), 1);
+    let rate = held ? storm : rowShift(pla, zonalWind(t, pla), 1);
     for (let li = 0; li < list.length; li++) {
       const vi = list[li]!;
       const T = ag.T[vi]!;
@@ -324,9 +352,12 @@ export class Folds {
       const [qla, qlo] = latLon(q);
       // Back to the start of the age from its new row.
       pla = qla;
-      rate = rowShift(qla, zonalWind(t, qla), 1);
+      if (!held) rate = rowShift(qla, zonalWind(t, qla), 1);
       plo = wrap(qlo - rate * s);
     }
+    // The face draws each storm where it stands on the table's date, so cloud inside one is read in the storm's own
+    // frame: carried forward with it again, only its turning left.
+    if (held) plo = wrap(plo + storm * age * DAY_S);
     return [pla, plo];
   }
 
@@ -343,6 +374,12 @@ export class Folds {
 
   /** The picture from where each pixel `i` (row by row from the south) reads at each age `k`. */
   drawFrom(placeOf: (k: number, i: number) => [number, number], face: TrueTexture, mixed: TrueTexture | null, width: number, height: number): TrueTexture {
+    // The face draws each storm where it stands on the table's date. Cloud outside every storm is read from a face
+    // with the storms taken out (each row's colour in their place), so a place carried back along its row never
+    // reads a storm's colour from where the storm stands today and draws it out as a streak; cloud inside a storm is
+    // read from the face itself, in the storm's own frame (`place`).
+    const freeFace = this.withoutStorms(face, mixed ?? face);
+    const freeMixed = mixed ? this.withoutStorms(mixed, mixed) : freeFace;
     const out = new Uint8Array(width * height * 4);
     const acc = [0, 0, 0, 0];
     const px = [0, 0, 0, 0];
@@ -353,13 +390,14 @@ export class Folds {
       for (let x = 0; x < width; x++) {
         const i = y * width + x;
         acc.fill(0);
+        const held = !Number.isNaN(this.stormRate(-90 + (180 * (y + 0.5)) / height, -180 + (360 * (x + 0.5)) / width));
         let last: [number, number] = [0, 0];
         for (let k = 0; k < this.ages.length; k++) {
           last = placeOf(k, i);
-          readLinear(face, last[0], last[1], px);
+          readLinear(held ? face : freeFace, last[0], last[1], px);
           for (let c = 0; c < 4; c++) acc[c]! += this.weights[k]! * px[c]!;
         }
-        readLinear(mixed ?? face, last[0], last[1], px);
+        readLinear(held ? (mixed ?? face) : freeMixed, last[0], last[1], px);
         for (let c = 0; c < 4; c++) acc[c]! += this.oldWeight * px[c]!;
         const o = i * 4;
         for (let c = 0; c < 3; c++) {
@@ -371,6 +409,36 @@ export class Folds {
       }
     }
     return { width, height, data: out, mean: [mean[0]! / mw, mean[1]! / mw, mean[2]! / mw] };
+  }
+
+  /**
+   * A picture with each living storm (out to half as far again as its outline, where its drawing fades) replaced by
+   * its row's colour away from every storm, read from `rows` (the mixed face: one colour a row outside the storms).
+   */
+  private withoutStorms(f: TrueTexture, rows: TrueTexture): TrueTexture {
+    const data = f.data.slice();
+    let any = false;
+    for (let y = 0; y < f.height; y++) {
+      const lat = -90 + (180 * (y + 0.5)) / f.height;
+      let row = -1;
+      for (let x = 0; x < f.width; x++) {
+        const lon = -180 + (360 * (x + 0.5)) / f.width;
+        if (Number.isNaN(this.stormRate(lat, lon, 1.5))) continue;
+        if (row < 0) {
+          // The row's colour: the first pixel of the row (in `rows`'s own size) clear of every storm, else as it is.
+          const ry = clamp(Math.floor(((lat + 90) / 180) * rows.height), 0, rows.height - 1);
+          row = ry * rows.width;
+          for (let rx = 0; rx < rows.width; rx++)
+            if (Number.isNaN(this.stormRate(lat, -180 + (360 * (rx + 0.5)) / rows.width, 1.5))) {
+              row = ry * rows.width + rx;
+              break;
+            }
+        }
+        data.set(rows.data.subarray(row * 4, row * 4 + 4), (y * f.width + x) * 4);
+        any = true;
+      }
+    }
+    return any ? { ...f, data } : f;
   }
 }
 

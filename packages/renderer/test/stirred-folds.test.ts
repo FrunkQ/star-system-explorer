@@ -159,3 +159,20 @@ test("two frames apart at the rolling rate, fewer pixels change than when the pi
   assert.ok(slide > 100, "the picture has detail to lose");
   assert.ok(frame < slide, `${frame} pixels changed in a frame, ${slide} when it slides one pixel`);
 });
+
+test("a storm is carried whole: cloud inside it is read inside it on the table's date, whatever its row's wind", () => {
+  // One storm drifting slower than the jets around it: inside, each place reads from within the storm where the face
+  // draws it today; with its row's wind it would read band cloud many storm widths away (Jupiter's oval lost, 4 Dec).
+  const st = { lat_deg: -20, lon_deg: 40, size_km: 10000, aspect: 1.5, strength: 1, sense: 1, born: base.day - 400, ends: base.day + 400, day_ref: base.day, drift_deg_d: -2 };
+  const t = { ...quiet([], 12, { storms: [st] }), u_m_s: base.u_m_s } as FoldTable;
+  const f = new Folds(t);
+  const r = 0.5 * st.size_km;
+  let worst = 0;
+  for (const [dx, dy] of [[0, 0], [0.3, 0], [-0.4, 0.2], [0.1, -0.5], [0.5, 0.3]] as const) {
+    const lat = st.lat_deg + ((dy * r) / (t.radius_m / 1000)) * (180 / Math.PI);
+    const lon = st.lon_deg + ((dx * r * 1.2) / (t.radius_m / 1000)) * (180 / Math.PI) / Math.cos((lat * Math.PI) / 180);
+    for (const age of [2, 6, 10]) worst = Math.max(worst, km(t.radius_m, [st.lat_deg, st.lon_deg], f.place(lat, lon, age)));
+  }
+  // Absolute: inside its outline (5,000 km by 7,500 km here).
+  assert.ok(worst < 1.2 * r * 1.5, `read ${worst.toFixed(0)} km from the storm's centre`);
+});

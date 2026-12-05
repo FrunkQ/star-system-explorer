@@ -38,16 +38,18 @@ test("a grown system replays from its own record: disc, growth, the violent phas
       assert.ok(replayAt(m, m.disc.t_disperse).bodies.find((b) => b.id === first.id)!.m >= replayAt(m, first.born_myr * 1.01).bodies.find((b) => b.id === first.id)!.m);
       // After the disc clears, no disc.
       assert.equal(replayAt(m, m.disc.t_disperse * 1.2).disc, null);
-      // The end: the survivors are the run's worlds, where the run put them.
+      // The end: the survivors are the main disc's worlds, where the run put them. (A companion star's own disc,
+      // BX6, has worlds addressed under that star; the replay shows the main disc.)
       const end = replayAt(m, m.t1);
-      assert.equal(end.bodies.length, run.run.worlds.length, `${seed}: survivors are the run's worlds`);
+      const mainWorlds = run.run.worlds.filter((w) => w.address.slice(0, w.address.lastIndexOf("/")) === run.system);
+      assert.equal(end.bodies.length, mainWorlds.length, `${seed}: survivors are the run's worlds`);
       const final = (run.run as unknown as { upheaval: { worlds: { id: string; a_au: number }[] } }).upheaval.worlds;
       for (const w of final) assert.ok(Math.abs(end.bodies.find((b) => b.id === w.id)!.a_au - w.a_au) < 1e-9, `${w.id} ends at its orbit`);
       assert.equal(end.stage.n, 9);
       assert.ok(m.events.some((e) => e.kind.startsWith("impact")), `${seed}: giant impacts in words`);
       // Total mass at the end matches the run's worlds (M⊕), within rounding.
       const mEnd = end.bodies.reduce((a, b) => a + b.m, 0);
-      const mRun = run.run.worlds.reduce((a, w) => a + w.mass_earth, 0);
+      const mRun = mainWorlds.reduce((a, w) => a + w.mass_earth, 0);
       assert.ok(Math.abs(mEnd - mRun) / mRun < 0.15, `${seed}: mass ${mEnd} against ${mRun}`);
     }
     // A rogue planet leaves: first light throws two out.
