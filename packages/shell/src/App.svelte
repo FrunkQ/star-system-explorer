@@ -167,7 +167,11 @@
   });
   const mountFor = (area: string) => screen?.mounts.find((m) => m.area === area);
   /** What the chart's view draws in each view style, when it is a diagram (rule 12). */
-  const viewSpec = $derived(mountFor("chart")?.module.controls);
+  const viewSpec = $derived.by(() => {
+    const m = mountFor("chart")?.module;
+    // A view whose controls depend on its subject (a star's disc in X-rays) says so; the one set of controls follows.
+    return m?.controlsFor ? m.controlsFor(scene.subjects.find((x) => x.address === ws.selection)?.kind) : m?.controls;
+  });
   // A view that opens on its own scale (the size comparison at Real) gets it each time it is opened; the viewer's own
   // scale comes back when they leave.
   let keptScale: ViewChoice["scale"] | null = null;

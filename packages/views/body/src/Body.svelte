@@ -20,7 +20,7 @@
   import { addBookmark, isStamp, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
   import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
-  import { BODY_CONTROLS, GLOBE_LAT } from "./controls.ts";
+  import { bodyControlsFor, GLOBE_LAT } from "./controls.ts";
   import { untrack } from "svelte";
   import { DAY_S } from "../../../chart-grammar/src/calendar.ts";
   import { loadAurora, type AuroraPlan, applyEdits, editableSettings, facingStorm, keepPhoto, listPhotos, LIBRARY, mountGlobe, photograph, stillSide, TRUE_RELIEF, readFrames, readWeather, removePhoto, smallBodyShape, type GlobeRun, type RawFrames, type WeatherSystem, type WeatherTile, type MediaItem, type RecipeDoc, type RecipeEdit, type GlobeRunOptions, type GlobeStatus } from "../../../renderer/src/index.ts";
@@ -185,7 +185,7 @@
   let sentLons: number[] = [];
   let lat = $state(20);
   // The standard view controls (rule 12): the style picks the recipe, "seen from" the latitude looked down from.
-  const viewed = $derived(viewOptions(BODY_CONTROLS, ws.view ?? DEFAULT_VIEW));
+  const viewed = $derived(viewOptions(bodyControlsFor(subject?.kind), ws.view ?? DEFAULT_VIEW));
   const shownView = $derived(viewed.shown);
   // Composite (XO17): the globe draws Visible only, so a mix of Visible and Mag shows the globe with the field's cut
   // beside it; Mag alone replaces the globe as before.
@@ -682,7 +682,7 @@
   {#if !subject}
     <p class="note">Pick a world on the chart to see its globe.</p>
   {:else if subject.kind === "star"}
-    <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} />
+    <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} light={shownView.band === "xray" ? "xray" : "visible"} />
   {:else}
     <div class="top">
       <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen}>

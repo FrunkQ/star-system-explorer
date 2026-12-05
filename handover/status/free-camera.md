@@ -118,6 +118,8 @@ Found on main at 255d0f7c (design sections 2 and 3):
   with the HUD off whatever the card says; FC3b decides that with the card's own controls.
 
 ## FC3b, FC4 and FC5 part 1 (4 Dec 2026)
+
+Lens alignment (Alex, 5 Dec: "Did you unify the spectrum/hud selection between the camera and the wider UI. Kinda need to be aligned"). Checked in the code: System 3D, the window, the sky beyond, the Body globe, postcards (re-look) and the camera all read and write the one view choice through the shared `ViewControls` (Lens, HUD, Sky). Two places had their own light switch, both for a star: the Body screen's star disc (Visible / X-ray) and the body card's star picture tabs. Both now follow the one Lens: `ViewModule.controlsFor` gives the Body screen `STAR_CONTROLS` (X-ray offered) for a star, and the card's disc is drawn in the Lens's light. "Hide the disc" (a visible-light corona view) stays on the star's facts. Not a light choice and left alone: the audience lens (`allLenses`, which facts a table sees) and the explanation lenses (`Lenses.svelte`). Known gap: a postcard of a star re-looks with the world spec (no X-ray) until a card knows its subject's kind.
 - FC3b, a card is a record redrawn (design 8.5): the card's front has "Lens, HUD, Sky", which opens the shared view
   controls' Show switches (`ViewControls only="show"`: HUD, Sky, Field, the one Lens control with Composite's picker,
   Exposure, Stops, Relief) over the card's own view; style, side and scale stay as taken, and so do the camera, zoom
