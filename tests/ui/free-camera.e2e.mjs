@@ -161,6 +161,91 @@ try {
   assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + box.width / 2)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + box.height / 2)) < 3, "Vault is in the middle of the picture");
   await view.locator("[data-camera-orbit]").click();
 
+  // FC5: roll turns the picture; Level the horizon out among the worlds is no roll. Words say which way.
+  await view.locator("[data-zoom-chip]").click();
+  await view.locator("[data-camera-roll]").fill("30");
+  assert.equal(await cam.getAttribute("data-roll"), "30");
+  assert.equal(await view.locator("[data-roll-words]").innerText(), "30° clockwise");
+  await shot(gm, "fc5-roll-30");
+  await view.locator("[data-camera-level]").click();
+  assert.equal(await cam.getAttribute("data-roll"), "0");
+  assert.equal(await view.locator("[data-roll-words]").innerText(), "Level");
+  await view.locator("[data-zoom-chip]").click();
+
+  // FC5: Frame these: the camera's menu fits two or more things drawn here, by the one shot function.
+  await settled();
+  await view.locator(`[data-body='${VAULT}']`).click();
+  await settled();
+  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  await camMenu.locator("[data-camera-action='frame-these']").click();
+  const framer = view.locator("[data-frame-these]");
+  await framer.waitFor();
+  const picks = await framer.locator("[data-frame-pick]").evaluateAll((b) => b.map((x) => [x.getAttribute("data-frame-pick"), x.checked]));
+  assert.ok(picks.length >= 2 && picks.some(([id, on]) => id === VAULT && on), JSON.stringify(picks));
+  const others = picks.filter(([id, on]) => !on && id !== VAULT).map(([id]) => id);
+  if (others[0]) await framer.locator(`[data-frame-pick='${others[0]}']`).check();
+  await framer.locator("[data-frame-these-go]").click();
+  await settled();
+  const chosen = [VAULT, ...(others[0] ? [others[0]] : [])];
+  for (const id of chosen) {
+    const b = await view.locator(`[data-body='${id}']`).boundingBox();
+    assert.ok(b && b.x > box.x && b.x + b.width < box.x + box.width && b.y > box.y && b.y + b.height < box.y + box.height, `${id} is in the picture`);
+  }
+  await shot(gm, "fc5-frame-these");
+
+  // FC5: Follow keeps the chosen world in view as the clock runs; its chip says so and stops it. A world drawn here
+  // other than the one at the centre is chosen with ] (choosing, not framing).
+  let followed = null;
+  for (let i = 0; i < 8 && !followed; i++) {
+    await gm.keyboard.press("]");
+    await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+    await camMenu.waitFor();
+    if (await camMenu.locator("[data-camera-action='follow']").count()) {
+      await camMenu.locator("[data-camera-action='follow']").click();
+      followed = await cam.getAttribute("data-following");
+    } else await gm.keyboard.press("Escape");
+  }
+  assert.ok(followed && followed !== (await attr("data-frame")), `following a world drawn here: ${followed}`);
+  await view.locator("[data-following-chip]").click();
+  assert.equal(await cam.getAttribute("data-following"), null);
+
+  // FC6: Fly: W goes forward, E rises (the shell's own E, Edit, is not taken), and the stick moves the camera too.
+  await view.locator("[data-camera-fly]").click();
+  assert.equal(await cam.getAttribute("data-camera-move"), "fly");
+  await view.locator("[data-fly-stick]").waitFor();
+  await view.locator("[data-zoom-chip]").click();
+  const far = () => view.locator("[data-camera-distance]").inputValue();
+  const f0 = await far();
+  await view.focus();
+  await gm.keyboard.down("w");
+  await gm.waitForTimeout(500);
+  await gm.keyboard.up("w");
+  const f1 = await far();
+  assert.notEqual(f1, f0, `W flew the camera: ${f0} then ${f1}`);
+  await view.focus();
+  await gm.keyboard.down("e");
+  await gm.waitForTimeout(200);
+  await gm.keyboard.up("e");
+  assert.equal(await gm.locator(".app").getAttribute("data-desk"), "explore", "E rose the camera, it did not change desk");
+  const sb = await view.locator("[data-fly-stick]").boundingBox();
+  await gm.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+  await gm.mouse.down();
+  await gm.mouse.move(sb.x + sb.width / 2, sb.y + 4);
+  await gm.waitForTimeout(400);
+  await gm.mouse.up();
+  assert.notEqual(await far(), f1, "the stick flew the camera");
+  await shot(gm, "fc6-fly");
+  await view.locator("[data-zoom-chip]").click();
+  await view.locator("[data-camera-orbit]").click();
+  assert.equal(await cam.getAttribute("data-camera-move"), "orbit");
+  assert.equal(await view.locator("[data-fly-stick]").count(), 0);
+  // Back to the whole system from its usual place, as the steps below expect.
+  await view.focus();
+  for (let i = 0; i < 3; i++) await gm.keyboard.press("Escape");
+  await settled();
+  await pick(gm, "Seen from", "Tilted");
+  await settled();
+
   // Sky (Alex, 4 Dec): beside the HUD in the shared view controls, in True; quiet in 3D.
   const vc = gm.locator("[data-view-controls]").first();
   await vc.locator("[data-view-more]").click();
@@ -197,7 +282,7 @@ try {
 
   assert.deepEqual(errors, []);
   await browser.close();
-  console.log("free camera: zoom, hold its size, look around, slid camera kept, numbers, guides, both menus, sky switch, card relook: ok");
+  console.log("free camera: zoom, hold its size, look around, slid camera kept, numbers, guides, both menus, roll and level, frame these, follow, fly, sky switch, card relook: ok");
 } finally {
   server.kill();
 }

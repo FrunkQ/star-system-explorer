@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frameSteps, frameStepWords, nextFrameStep, pressFrames, shotFor, sphereDistance, type Reach } from "../src/framing.ts";
+import { frameSteps, frameStepWords, nextFrameStep, pressFrames, setSphere, shotFor, shotForSet, sphereDistance, type Reach } from "../src/framing.ts";
 
 const reach: Reach = { min: 0.3, max: 60, fov_min_deg: 2, fov_max_deg: 90 };
 const lens = { fov_deg: 45, aspect: 16 / 9 };
@@ -25,6 +25,24 @@ test("a press starts a new subject at its first step, and each further press ste
   assert.equal(nextFrameStep(s, "parent"), "moons");
   // A step the subject lacks (pressed on the strip for another) starts it again.
   assert.equal(nextFrameStep(["alone", "parent"], "moons"), "alone");
+});
+
+test("Frame these: the set's sphere holds every member, and the one shot function frames it", () => {
+  const ms = [
+    { at: [0, 0, 0] as const, r: 1 },
+    { at: [10, 0, 0] as const, r: 0.5 },
+    { at: [3, 4, 0] as const, r: 0.2 },
+  ];
+  const s = setSphere(ms)!;
+  for (const m of ms) assert.ok(Math.hypot(m.at[0] - s.centre[0], m.at[1] - s.centre[1], m.at[2] - s.centre[2]) + m.r <= s.radius + 1e-9, "every member inside");
+  // Two members: the least sphere exactly, from the far side of one to the far side of the other.
+  const two = setSphere(ms.slice(0, 2))!;
+  assert.ok(Math.abs(two.radius - 5.75) < 1e-12 && Math.abs(two.centre[0] - 4.75) < 1e-12, JSON.stringify(two));
+  assert.equal(setSphere([]), null);
+  const shot = shotForSet(ms.slice(0, 2), { fov_deg: 45, aspect: 1.5 }, { min: 0.1, max: 1000, fov_min_deg: 0.5, fov_max_deg: 90 })!;
+  assert.equal(shot.extent, two.radius);
+  assert.deepEqual(shot.centre, two.centre);
+  assert.ok(Math.abs(shot.distance - sphereDistance(two.radius, 0.9, (45 * Math.PI) / 360)) < 1e-9);
 });
 
 test("words on the strip name the parent", () => {

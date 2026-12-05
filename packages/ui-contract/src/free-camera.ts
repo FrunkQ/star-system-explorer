@@ -134,3 +134,46 @@ export function cameraNumbers(distance_m: number, radius_m: number, fov_deg: num
   const t = Math.tan((fov_deg * RAD) / 2);
   return { field_m: 2 * distance_m * t, fills: Math.tan(Math.asin(radius_m / distance_m)) / t };
 }
+
+/** The picture's right and up before any roll, for a line of sight (as the renderer's basis: the pole up, or +y when
+ * looking straight along it). */
+function unrolled(f: Vec3): { r: Vec3; u: Vec3 } {
+  const up: Vec3 = Math.abs(f[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
+  const rx = f[1] * up[2] - f[2] * up[1];
+  const ry = f[2] * up[0] - f[0] * up[2];
+  const rz = f[0] * up[1] - f[1] * up[0];
+  const l = Math.hypot(rx, ry, rz) || 1;
+  const r: Vec3 = [rx / l, ry / l, rz / l];
+  return { r, u: [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]] };
+}
+/** Roll (FC5, design 4.4): the camera's up for a line of sight `f` (a unit vector) turned by `roll` radians, as the
+ * renderer's basis turns it. This is the record's `up`. */
+export function upOfRoll(f: Vec3, roll: number): Vec3 {
+  const { r, u } = unrolled(f);
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  return [u[0] * c - r[0] * s, u[1] * c - r[1] * s, u[2] * c - r[2] * s];
+}
+/** The roll that brings a wanted up (the record's `up`, or a world's local vertical to level its horizon) to the top
+ * of the picture, for a line of sight `f`; 0 when the wanted up lies along the line of sight. */
+export function rollFor(f: Vec3, up: Vec3): number {
+  const { r, u } = unrolled(f);
+  const R = up[0] * r[0] + up[1] * r[1] + up[2] * r[2];
+  const U = up[0] * u[0] + up[1] * u[1] + up[2] * u[2];
+  return Math.hypot(R, U) < 1e-9 ? 0 : Math.atan2(-R, U);
+}
+/** Roll as a person reads it: degrees, the picture turned clockwise positive, from -180 to 180. */
+export function rollWords(roll: number): string {
+  const deg = Math.round(((((roll / RAD) % 360) + 540) % 360) - 180);
+  return deg === 0 ? "Level" : `${sayNumber(Math.abs(deg), 3)}° ${deg > 0 ? "clockwise" : "anticlockwise"}`;
+}
+
+/** Fly (FC6, design 4.2): how far the camera goes in a second, a share of its clearance from the nearest thing drawn,
+ * so one control works from just over the ground to between the worlds. Shift goes four times as fast. */
+export const FLY_SHARE_PER_S = 0.8;
+export const FLY_FAST = 4;
+/** The least clearance a flight keeps, as a share of the nearest thing's own radius: it never goes inside. */
+export const FLY_KEEP_OUT = 0.02;
+export function flySpeed(clearance: number, fast = false): number {
+  return Math.max(0, clearance) * FLY_SHARE_PER_S * (fast ? FLY_FAST : 1);
+}
