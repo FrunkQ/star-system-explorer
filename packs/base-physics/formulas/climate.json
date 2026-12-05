@@ -265,6 +265,131 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.climate.slope_wind",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "night_inversion",
+     "letter": "dT"
+    },
+    {
+     "port": "surface_temperature",
+     "letter": "T"
+    },
+    {
+     "port": "surface_gravity",
+     "letter": "g"
+    },
+    {
+     "port": "buoyancy_frequency",
+     "letter": "N"
+    },
+    {
+     "port": "slope_sine",
+     "letter": "s"
+    },
+    {
+     "port": "night_length",
+     "letter": "tn"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "slope_wind",
+     "letter": "u"
+    }
+   ],
+   "params": [],
+   "references": [
+    "Prandtl, L. 1942, Führer durch die Strömungslehre (Vieweg, Braunschweig): the steady flow of air cooled or warmed at a uniform slope, balanced by the stable air above; maximum speed e^(−π/4) sin(π/4) C g/(θ N).",
+    "Fedorovich, E. and Shapiro, A. 2009, Acta Geophysica 57, 981: structure of numerically simulated katabatic and anabatic flows along steep slopes; Prandtl's model of a slope flow held by the background stability, its jet speed 0.32 C g/(θ N) whatever the slope, and the flow's start from rest, an oscillation at N sin α. doi:10.2478/s11600-009-0027-4",
+    "Savijärvi, H. and Siili, T. 1993, Journal of the Atmospheric Sciences 50, 77: the Martian slope winds and the nocturnal PBL jet; night drainage winds on Mars's regional slopes of 10 to 20 m/s, set by the ground's strong nightly cooling. doi:10.1175/1520-0469(1993)050<0077:TMSWAT>2.0.CO;2"
+   ],
+   "shown": "u = e^(−π/4) sin(π/4) ΔT g/(T N) (1 − sin x / x), x = N sin α t_n",
+   "equation": {
+    "name": "How fast cold night air drains down a slope",
+    "formula": "x = N * s * tn\nf = if x <= 0 then 0 else 1 - sin(x) / x\nu = if N <= 0 or T <= 0 then 0 else exp(-pi / 4) * sin(pi / 4) * dT * g / (T * N) * f",
+    "inputs": {
+     "dT": {
+      "kind": "surface.night_inversion",
+      "unit": "K",
+      "name": "how far the ground cools below the air at night"
+     },
+     "T": {
+      "kind": "surface.air_temperature",
+      "unit": "K",
+      "name": "temperature of the air at the ground"
+     },
+     "g": {
+      "kind": "body.surface_gravity",
+      "unit": "m s-2",
+      "name": "gravity at the ground"
+     },
+     "N": {
+      "kind": "climate.buoyancy_frequency",
+      "unit": "s-1",
+      "name": "how stable the air above is: its buoyancy frequency"
+     },
+     "s": {
+      "kind": "surface.slope_sine",
+      "unit": "1",
+      "name": "sine of the ground's regional slope"
+     },
+     "tn": {
+      "kind": "surface.night_length",
+      "unit": "s",
+      "name": "how long the night lasts"
+     }
+    },
+    "outputs": {
+     "u": {
+      "kind": "surface.slope_wind",
+      "unit": "m s-1",
+      "name": "mean speed of the night's drainage wind down the slope"
+     }
+    },
+    "source": {
+     "text": "Fedorovich, E. and Shapiro, A. 2009, Acta Geophysica 57, 981",
+     "doi": "10.2478/s11600-009-0027-4",
+     "where": "Prandtl's slope-flow model: its jet speed, and its start from rest"
+    },
+    "explain": {
+     "curious": "At night the ground cools, and the air touching it cools too. Cold air is heavy, so on any slope it slides downhill as a steady breeze. On Mars, whose thin air and dusty ground cool fast, these night winds blow down crater walls and long slopes hard enough to sweep the dust away.",
+     "science": "Prandtl's model: air cooled by C below the stable air above (buoyancy frequency N) slides down a uniform slope, held back by its own stirring; the jet's peak speed is e^(−π/4) sin(π/4) C g/(T N), whatever the slope. Started from rest at dusk the flow swings up at the frequency N sin α (Fedorovich and Shapiro 2009), so over a night of length t_n its mean is that speed times 1 − sin x / x, x = N sin α t_n: gentle slopes never get going before dawn, steep ones reach full speed. The night's cooling C is taken as the ground's daily swing about the air."
+    },
+    "examples": [
+     {
+      "dT": 30,
+      "T": 210,
+      "g": 3.71,
+      "N": 0.006,
+      "s": 0.01,
+      "tn": 44400,
+      "u": 23.564777022157724
+     },
+     {
+      "dT": 30,
+      "T": 210,
+      "g": 3.71,
+      "N": 0.006,
+      "s": 0.002,
+      "tn": 44400,
+      "u": 1.328392329935103
+     },
+     {
+      "dT": 6,
+      "T": 285,
+      "g": 9.78,
+      "N": 0.012,
+      "s": 0.005,
+      "tn": 43200,
+      "u": 4.416913967145869
+     }
+    ]
+   }
   }
  ]
 }

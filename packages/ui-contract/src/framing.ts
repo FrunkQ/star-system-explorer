@@ -148,6 +148,43 @@ export function shotFor(step: FrameStep, f: FrameFacts, lens: Lens, reach: Reach
   return { step, extent, fill, distance, fov_deg };
 }
 
+/** One of a set to hold in view: where it is drawn and its drawn radius, in the caller's units. */
+export interface SetMember {
+  at: readonly [number, number, number];
+  r: number;
+}
+/**
+ * The sphere that holds every member (each a small sphere itself): Ritter's bounding sphere, grown to take in each
+ * member in turn. Not always the least, but within a few per cent of it and the same on every device. Null for none.
+ */
+export function setSphere(ms: readonly SetMember[]): { centre: [number, number, number]; radius: number } | null {
+  if (!ms.length) return null;
+  const dist = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
+  const far = (from: readonly number[]) => ms.reduce((best, m) => (dist(from, m.at) + m.r > dist(from, best.at) + best.r ? m : best), ms[0]!);
+  const a = far(ms[0]!.at);
+  const b = far(a.at);
+  const ab = dist(a.at, b.at);
+  let radius = (ab + a.r + b.r) / 2;
+  // The centre on the line from a to b, `radius` from a's far side.
+  const t = ab > 0 ? (radius - a.r) / ab : 0;
+  let centre: [number, number, number] = [a.at[0] + (b.at[0] - a.at[0]) * t, a.at[1] + (b.at[1] - a.at[1]) * t, a.at[2] + (b.at[2] - a.at[2]) * t];
+  for (const m of ms) {
+    const d = dist(centre, m.at);
+    if (d + m.r <= radius) continue;
+    const grown = (radius + d + m.r) / 2;
+    const k = d > 0 ? (grown - radius) / d : 0;
+    centre = [centre[0] + (m.at[0] - centre[0]) * k, centre[1] + (m.at[1] - centre[1]) * k, centre[2] + (m.at[2] - centre[2]) * k];
+    radius = grown;
+  }
+  return { centre, radius };
+}
+/** Frame these (design 4.4): THE shot function given a set: their sphere, held as a family is (nine tenths). */
+export function shotForSet(ms: readonly SetMember[], lens: Lens, reach: Reach): (Shot & { centre: [number, number, number] }) | null {
+  const s = setSphere(ms);
+  if (!s) return null;
+  return { ...shotFor("moons", { radius: s.radius, satellites: s.radius }, lens, reach), centre: s.centre };
+}
+
 /** Whether a press on an object frames it on this desk: Explore and Play yes; Edit only selects (design question 4b). */
 export function pressFrames(desk: string | undefined): boolean {
   return desk !== "build" && desk !== "edit";
@@ -166,4 +203,6 @@ export interface FrameAsk {
   id: string;
   step?: FrameStep;
   n: number;
+  /** FC4: a camera move on it in place of framing: Orbit it, Look at it from here, Look from it. */
+  move?: "orbit" | "look-at" | "look-from";
 }

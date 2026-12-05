@@ -1,7 +1,8 @@
 // PC2 part 2: a still of the system view in True from a postcard's camera (postcards design, accepted 25 Nov). The
 // same view the GM uses is drawn off screen with a private workspace (the GM's selection, camera and view are never
-// touched): the pose's world chosen and at the centre, the camera put where the pose says, HUD off, the pose's
-// exposure. Its worlds' surfaces are read as the live view reads them (and kept for it). The picture is the frame the
+// touched): the pose's world chosen and at the centre, the camera put where the pose says, the card's own HUD (off
+// unless the card says on; design 8.5, a card is the view drawn again, so its HUD and sky are post production), the
+// pose's exposure. Its worlds' surfaces are read as the live view reads them (and kept for it). The picture is the frame the
 // finish calls sharp (its running mean of jittered frames, VP4/VP5), or, where the view never holds still (a living
 // star), a few frames averaged here. Presentation only: a still never touches the kernel's state or the state hash.
 import type { Pose, PostcardView, SystemScene, ViewContext } from "../../../ui-contract/src/index.ts";
@@ -22,7 +23,7 @@ export interface ViewPhotoOptions {
   ctx: ViewContext;
   scene: SystemScene;
   pose: Pose;
-  /** The view it was made in (band, scale); style, HUD and "Seen from" are set for a photograph. */
+  /** The view it was made in (band, scale, HUD, sky); style and "Seen from" are set for a photograph. */
   view?: PostcardView;
   /** Pixels across and down. */
   width: number;
@@ -47,7 +48,7 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
   // Off the page but laid out and painted, so the view sizes itself and its frames run.
   host.style.cssText = `position:fixed;left:-${o.width + 100}px;top:0;width:${o.width}px;height:${o.height}px;overflow:hidden;pointer-events:none;`;
   document.body.append(host);
-  const view = { ...DEFAULT_VIEW, ...(o.view ?? {}), style: "true" as const, seen: "free" as const, hud: false, exposure: o.pose.exposure.mode };
+  const view = { ...DEFAULT_VIEW, ...(o.view ?? {}), style: "true" as const, seen: "free" as const, hud: o.view?.hud === true, exposure: o.pose.exposure.mode };
   const ws = { ...o.ctx.workspace, selection: o.pose.about, view, aim: o.pose, camera: null, select: () => {}, turned: () => {} };
   const ctx: ViewContext = { ...o.ctx, workspace: ws as ViewContext["workspace"] };
   const out = document.createElement("canvas");
@@ -109,6 +110,9 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
   };
   host.addEventListener("sse-frame", onFrame);
   const mounted = systemChart.mount(host, ctx, o.scene);
+  // With the HUD on, the names the view writes over its picture (buttons, not in the drawn frame) are laid onto the
+  // still where they stood, so the card says what the view said.
+  let names: { name: string; x: number; y: number; ink: string; ground: string }[] = [];
   try {
     for (;;) {
       await new Promise((r) => setTimeout(r, 50));
@@ -118,17 +122,37 @@ export async function photographView(o: ViewPhotoOptions): Promise<ViewPhoto> {
       if (now - t0 > budget || moving >= most || (allRead() && (sharp || (k > 0 && now - last >= quiet)))) break;
       o.onProgress?.(!worldRead() ? "Reading the world's surface…" : taking ? "Taking the picture…" : "Framing…");
     }
+    if (view.hud)
+      // Each in the colours the view writes it in (the theme's, read from the name itself): no colour is named here.
+      names = [...host.querySelectorAll<HTMLElement>("[aria-roledescription='3D chart'] .pin")].map((b) => {
+        const label = b.querySelector<HTMLElement>(".name");
+        const cs = label ? getComputedStyle(label) : getComputedStyle(b);
+        return { name: b.getAttribute("aria-label")?.split(",")[0] ?? "", x: Number(b.dataset.x), y: Number(b.dataset.y), ink: cs.color, ground: cs.backgroundColor };
+      }).filter((n) => n.name && Number.isFinite(n.x) && Number.isFinite(n.y) && n.x >= 0 && n.y >= 0 && n.x <= o.width && n.y <= o.height);
   } finally {
     host.removeEventListener("sse-frame", onFrame);
     mounted.dispose();
     host.remove();
   }
   g.globalAlpha = 1;
+  if (names.length) {
+    const px = Math.max(11, Math.round(o.height / 60));
+    g.font = `${px}px sans-serif`;
+    g.textBaseline = "middle";
+    for (const n of names) {
+      const x = n.x + px * 0.7;
+      const tw = g.measureText(n.name).width;
+      g.fillStyle = n.ground;
+      g.fillRect(x - px * 0.25, n.y - px * 0.65, tw + px * 0.5, px * 1.3);
+      g.fillStyle = n.ink;
+      g.fillText(n.name, x, n.y);
+    }
+  }
   const kept = k > 0;
   if (!kept) throw new Error("the view drew no frame in True on this device");
   const ms = performance.now() - t0;
   const secs = Math.round(ms / 100) / 10;
   const how = moving > 0 ? `${moving} frame${moving === 1 ? "" : "s"} averaged (the view does not hold still)` : sharp ? "held still until the finish had sharpened it" : "held still while the finish sharpened it as far as this device had time for";
-  const note = `The system view in True from the postcard's camera, drawn off screen at ${o.width} by ${o.height} px, ${how} (${secs} s).`;
+  const note = `The system view in True from the postcard's camera, drawn off screen at ${o.width} by ${o.height} px, ${how} (${secs} s).${view.hud ? " With the HUD: orbit lines and names over the picture." : ""}`;
   return { canvas: out, backend, sharp, ms, note };
 }

@@ -9,5 +9,16 @@ import { WHY_WIREFRAME_LATER, type SeenFrom, type ViewControlsSpec } from "../..
  * on a log scale). HUD: the cutaway's names and depth ticks (the globe has no overlay yet). Band: Visible is the globe; Mag replaces it with the field's cut (magnetic fields design 8 and 9: Mag replaces the
  * picture, never overlays it). Composite (XO17) with Visible and Mag shows the globe with the field's cut beside it. */
 export const BODY_CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": "The globe is already 3D: Chart draws it", true: true, wireframe: WHY_WIREFRAME_LATER }, scale: { readable: true, real: true }, hud: { chart: true, true: true }, bands: { visible: true, infrared: "The globe is drawn in visible light for now", ultraviolet: "The globe is drawn in visible light for now", xray: "The globe is drawn in visible light for now", radio: "The globe is drawn in visible light for now", mag: true }, steps: { visible: "full", mag: "mapped" }, composite: { chart: true, true: true }, long: true, sky: true };
+/** A star on the Body screen: its disc in visible light or X-rays, chosen with the one Lens like every other view (no
+ * switch of its own; Alex 5 Dec, "kinda need to be aligned"). Other bands and the field are not drawn for a star yet. */
+const STAR_NOT_YET = "A star's disc is drawn in visible light and X-rays for now";
+export const STAR_CONTROLS: ViewControlsSpec = {
+  ...BODY_CONTROLS,
+  bands: { visible: true, infrared: STAR_NOT_YET, ultraviolet: STAR_NOT_YET, xray: true, radio: STAR_NOT_YET, mag: "A star's magnetic field is not drawn yet" },
+  steps: { visible: "full", xray: "mapped" },
+  composite: undefined,
+};
+/** The Body screen's controls for its subject. */
+export const bodyControlsFor = (kind: string | undefined): ViewControlsSpec => (kind === "star" ? STAR_CONTROLS : BODY_CONTROLS);
 /** The latitude each fixed view looks down from. */
 export const GLOBE_LAT: Record<Exclude<SeenFrom, "free">, number> = { above: 90, tilted: 30, edge: 0 };

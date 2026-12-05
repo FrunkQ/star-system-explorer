@@ -11,7 +11,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { desk, more } from "./nav.mjs";
+import { desk, more, view } from "./nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const args = process.argv.slice(2);
@@ -97,10 +97,15 @@ try {
   await body("Sun").locator(".hit").click();
   await gm.locator(".area-card section.picture[data-picture='disc'] [data-body-picture='disc']").waitFor({ timeout: 20000 });
   assert.equal(await gm.locator(".area-card [data-star-picture] dl").count(), 0, "the card shows the disc alone; its facts stay on the Body screen");
-  await gm.locator(".area-card section.picture [data-show='x-ray']").click();
+  // Its light is the one Lens's (5 Dec 2026): X-ray in the view controls draws the card's disc in X-rays too.
+  assert.equal(await gm.locator(".area-card section.picture [data-show='x-ray']").count(), 0, "no light tabs of the card's own");
+  await view(gm, "View style", "True");
+  await view(gm, "Lens", "X-ray");
   await gm.locator(".area-card [data-body-picture='x-ray'] .disc[data-band='xray']").waitFor({ timeout: 20000 });
   await gm.waitForTimeout(600);
   await shot(gm, "4-star-xray");
+  await view(gm, "Lens", "Visible");
+  await view(gm, "View style", "Chart");
 
   // Build: an own picture, kept and opened on from then on; picture fields never show as facts.
   await desk(gm, "Edit");

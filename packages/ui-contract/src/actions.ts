@@ -16,7 +16,8 @@ export { DESKS, type Desk };
 export const DESK_WORDS = Object.fromEntries(SHIPPED_DESKS.map((d) => [d.id, d.label])) as Record<Desk, string>;
 
 /** How the menu groups its items, in this order, with a rule between groups. */
-export const ACTION_GROUPS = ["look", "table", "change", "ships"] as const;
+/** The camera's group comes first (free camera design 4.5): every view, the picker's rows, ships and stations get it. */
+export const ACTION_GROUPS = ["camera", "look", "table", "change", "ships"] as const;
 export type ActionGroup = (typeof ACTION_GROUPS)[number];
 
 /** The object an action is offered on. */
@@ -62,11 +63,21 @@ const AREAS = ["belt", "zone"] as const;
 const HOSTS = ["star", "planet"] as const;
 /** Worlds with ground under them, or at least a world to fly down to (the Land screen picks a site). */
 const LANDABLE = ["planet", "moon", "dwarf", "dwarf_planet", "asteroid", "comet"] as const;
+/** Worlds with an inside to show: Enter opens the Cutaway (design 4.5; ships' plans join when ships are menu targets). */
+const ENTERABLE = ["planet", "moon", "dwarf", "dwarf_planet"] as const;
 
 const onBranch = (s: ActionState) => (s.branch ? "Keep or throw away the what-if first" : null);
 
 /** Every action on an object, in menu order within each group. */
 export const OBJECT_ACTIONS: readonly ActionDef[] = [
+  // FC4, the camera's actions (free camera design 4.5, question 5): the GM's on every desk (question 9). Frame walks the
+  // framing ladder as a press does (its steps are named on the strip); Orbit puts the camera round it; Look at turns
+  // the head only; Look from puts the camera there, looking at what was in view. A view without a 3D camera turns to 3D.
+  { id: "frame", label: (t) => `Frame ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS, key: "." },
+  { id: "orbit", label: (t) => `Orbit ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS },
+  { id: "look_at", label: (t) => `Look at ${t.label} from here`, group: "camera", desks: DESKS, notKinds: AREAS },
+  { id: "look_from", label: (t) => `Look from ${t.label}`, group: "camera", desks: DESKS, notKinds: AREAS },
+  { id: "enter", label: (t) => `Enter ${t.label}`, group: "camera", desks: DESKS, kinds: ENTERABLE },
   { id: "open", label: (t) => `Open ${t.label}`, group: "look", desks: DESKS, notKinds: AREAS },
   {
     id: "describe",

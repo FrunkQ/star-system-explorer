@@ -310,6 +310,9 @@ export interface ViewModule<S = SystemScene, C = ViewContext> {
   box?: "fill" | "content";
   /** The standard view controls (interface style rule 12): what it draws in each view style and from where. Absent: not a diagram, no controls. */
   controls?: import("./view-controls.ts").ViewControlsSpec;
+  /** When what it can draw depends on the subject (a star's disc can be seen in X-rays, a world's globe not yet): the
+   * controls for a subject of this kind. The shell's one set of view controls reads this over `controls`. */
+  controlsFor?: (kind: string | undefined) => import("./view-controls.ts").ViewControlsSpec;
   /** The part's own presses a layout can switch on or off (AT13): sort, select, step... Absent: it draws none. */
   switchable?: readonly import("./part-controls.ts").PartControl[];
   mount(el: HTMLElement, ctx: C, scene: S): ViewHandle<S>;

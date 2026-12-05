@@ -5,7 +5,7 @@
 // narrowed to float32. The flattened alternative is shown to fail.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frameFor, pathTo, project, projectExact, projectFlattened, rebase, relative, tree, type Camera, type Vec3 } from "../src/frames.ts";
+import { basis, frameFor, pathTo, project, projectExact, projectFlattened, rebase, relative, tree, type Camera, type Vec3 } from "../src/frames.ts";
 
 const AU = 1.495978707e11;
 const t = tree([
@@ -15,6 +15,24 @@ const t = tree([
   { id: "moon", parent: "planet", local: [3.84e8, 1.1e7, 2.0e6] },
   { id: "lander", parent: "moon", local: [1.7374e6, 1.2e3, 0] },
 ]);
+
+test("roll turns the picture about its centre and keeps the basis square (free camera FC5)", () => {
+  const eye: Vec3 = [10, 0, 0];
+  const look: Vec3 = [0, 0, 0];
+  const flat = basis(eye, look);
+  assert.deepEqual(flat.u.map((x) => Math.round(x * 1e9) / 1e9), [0, 0, 1], "unrolled, the pole is up");
+  const q = basis(eye, look, Math.PI / 2);
+  // A quarter turn anticlockwise as the camera looks: up becomes the old left (minus right).
+  for (let i = 0; i < 3; i++) assert.ok(Math.abs(q.u[i]! + flat.r[i]!) < 1e-12 && Math.abs(q.r[i]! - flat.u[i]!) < 1e-12);
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const r = basis(eye, look, 0.7);
+  assert.ok(Math.abs(dot(r.r, r.u)) < 1e-12 && Math.abs(dot(r.f, r.u)) < 1e-12 && Math.abs(Math.hypot(...r.u) - 1) < 1e-12);
+  // The picture turns clockwise: a point above the centre moves to its right under a quarter turn.
+  const t = tree([{ id: "sun", parent: null, local: [0, 0, 0] }, { id: "up", parent: "sun", local: [0, 0, 1] }]);
+  const cam: Camera = { frame: "sun", eye, look, fovY: 1, width: 200, height: 200, roll: Math.PI / 2 };
+  const p = projectExact(t, cam, "up")!;
+  assert.ok(p.x > 100 + 5 && Math.abs(p.y - 100) < 1e-9, `the point above turned to the right: ${p.x}, ${p.y}`);
+});
 
 test("relative positions never pass through the patch's numbers", () => {
   assert.deepEqual(pathTo(t, "lander").map((n) => n.id), ["patch", "star", "planet", "moon", "lander"]);

@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkPose, lookDir, poseFrom, type Pose } from "../src/pose.ts";
-import { ZOOM_STOPS, clampMm, eyeOfOrbit, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, sameDirection, zoomSlider, zoomWords } from "../src/free-camera.ts";
+import { FLY_FAST, ZOOM_STOPS, clampMm, eyeOfOrbit, flySpeed, fovOfMm, headOf, holdSizeDistance, lookOfHead, mmOfFov, mmOfSlider, orbitOfEye, rollFor, rollWords, sameDirection, upOfRoll, zoomSlider, zoomWords } from "../src/free-camera.ts";
 import { viewOptions, type ViewControlsSpec } from "../src/view-controls.ts";
 import { frontView } from "../src/postcard.ts";
 
@@ -27,6 +27,31 @@ test("a camera can look at another object or along a direction, and say whether 
   // Up is made square to the line of sight along the look, not toward the centre.
   const tipped = poseFrom({ ...pose, up: [0, 1, 1], look: { dir: [0, 1, 0] } })!;
   assert.ok(Math.abs(tipped.up[1]) < 1e-12 && Math.abs(tipped.up[2] - 1) < 1e-12);
+});
+
+test("roll (FC5): the record's up and the roll turn into each other; level brings a world's vertical to the top", () => {
+  const f = lookOfHead({ yaw: 0.4, pitch: -0.3 });
+  for (const roll of [0, 0.3, -1.2, 2.5]) {
+    const up = upOfRoll(f, roll);
+    assert.ok(Math.abs(up[0] * f[0] + up[1] * f[1] + up[2] * f[2]) < 1e-12, "up is square to the line of sight");
+    assert.ok(Math.abs(rollFor(f, up) - roll) < 1e-12, `round trip at ${roll}`);
+  }
+  assert.ok(Math.abs(rollFor(f, [0, 0, 1])) < 1e-12, "the pole up is no roll");
+  // Over a world's ground, looking along it: level puts the local vertical (out from the centre) at the top.
+  const eye: [number, number, number] = [0.6, 0.8, 0];
+  const along: [number, number, number] = [0, 0, 1];
+  const r = rollFor(along, eye);
+  const u = upOfRoll(along, r);
+  assert.ok(Math.abs(u[0] - 0.6) < 1e-9 && Math.abs(u[1] - 0.8) < 1e-9, JSON.stringify(u));
+  assert.equal(rollWords(0), "Level");
+  assert.equal(rollWords((15 * Math.PI) / 180), "15° clockwise");
+  assert.equal(rollWords((-90 * Math.PI) / 180), "90° anticlockwise");
+});
+
+test("fly (FC6): speed is a share of the clearance, Shift four times that, never negative", () => {
+  assert.ok(Math.abs(flySpeed(10) - 8) < 1e-12);
+  assert.ok(Math.abs(flySpeed(10, true) - 8 * FLY_FAST) < 1e-12);
+  assert.equal(flySpeed(-1), 0);
 });
 
 test("a bad look or frame is refused, never half read", () => {
@@ -109,4 +134,14 @@ test("a postcard keeps its Sky and HUD with its lens (the card is a record, draw
   const other = frontView({ style: "true", seen: "free", lens: "eye", hud: true, sky: false }, { lens: "mid-ir" });
   assert.equal(other.sky, false);
   assert.equal(other.lens, "mid-ir");
+});
+
+test("camera numbers: the field at the subject and how much of the picture it fills", async () => {
+  const { cameraNumbers } = await import("../src/free-camera.ts");
+  // Absolute: a 6,371 km world from 63,710 km (ten radii) through 27 degrees (50 mm).
+  const n = cameraNumbers(63_710e3, 6_371e3, fovOfMm(50))!;
+  assert.ok(Math.abs(n.field_m - 2 * 63_710e3 * Math.tan((fovOfMm(50) / 2) * (Math.PI / 180))) < 1);
+  assert.ok(Math.abs(n.field_m / 1e3 - 30_580.8) < 0.1, String(n.field_m));
+  assert.ok(Math.abs(n.fills - 0.4189) < 1e-3, String(n.fills));
+  assert.equal(cameraNumbers(1, 2, 50), null, "inside the world");
 });
