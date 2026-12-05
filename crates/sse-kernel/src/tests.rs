@@ -3465,7 +3465,14 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
     let labelled = bodies.iter().filter(|b| !b["base"].is_null()).count();
     assert_eq!(labelled, bodies.len(), "{r}");
     for b in bodies {
-        let star = b["address"].as_str().unwrap().contains("/star:");
+        // A companion's worlds live under it (`.../star:1/body:0`, BX6): a
+        // star is the body whose own segment is a star.
+        let star = b["address"]
+            .as_str()
+            .unwrap()
+            .rsplit('/')
+            .next()
+            .is_some_and(|x| x.starts_with("star:"));
         assert_eq!(
             b["base"],
             if star { "heft/star" } else { "heft/world" },

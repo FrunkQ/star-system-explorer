@@ -1,7 +1,7 @@
 {
   "solar_patch": {
     "brown_dwarf_primaries": 0,
-    "digest": "c602afd28ac3fcb83e296a5433696e5de685ab9cc471fd777ef4363c6eaa8d65",
+    "digest": "38e0cfbd8915bf6fa5070320a33798c6d294f041fbf0df3a67ae280c902ec0a4",
     "formed": 301,
     "multiple": 51,
     "refused": 0,
@@ -25,8 +25,8 @@
       "system": 1
     },
     {
-      "events": 10,
-      "hash": "da3ad6e0d0b722e5eec3fac4f112e63d3a668b782d1c7b5d12434a3e83fc8a9f",
+      "events": 14,
+      "hash": "21596898b621ef9699b32482b31755b483cf56bd52a00eca4cdbd18fea929ede",
       "primary_mass": 0.11130943256856615,
       "slices": 122,
       "stars": 2,
@@ -49,16 +49,16 @@
       "system": 4
     },
     {
-      "events": 10,
-      "hash": "432b069f59cd9e26e770263d3d49dcbc39a0626bade7e871fc6232d1c460d61e",
+      "events": 14,
+      "hash": "2c316cd14ba43d645962bf7bb2f8f7ac07c7d623fbb35444344e8bab64b78562",
       "primary_mass": 0.1469208058972427,
       "slices": 122,
       "stars": 2,
       "system": 5
     },
     {
-      "events": 13,
-      "hash": "dae4918afdcda64a5f7ce6e6ca48209a6cc06ff17d0cbe8f54b0082109a304dc",
+      "events": 17,
+      "hash": "257616274a2f1f60e89e93ebb9948b725e2a2ea622cac16aa576ded8cd0113b3",
       "primary_mass": 3.699533320384437,
       "slices": 125,
       "stars": 2,
@@ -73,8 +73,8 @@
       "system": 7
     },
     {
-      "events": 14,
-      "hash": "2205c9a3dd118cce9dd865c870c6dc2aed28417c21bea7e69c8eb94b50792b66",
+      "events": 18,
+      "hash": "e696568c2f8a9378a073a01679fe2a05073d2e3fe3b158cfd6caaa9379d69299",
       "primary_mass": 0.08049346555052357,
       "slices": 122,
       "stars": 3,
@@ -89,8 +89,8 @@
       "system": 9
     },
     {
-      "events": 16,
-      "hash": "0fe9403c2005a3f6a5a06d13429d02bbc16af2ff5af10961e4f13b18b7e12eb5",
+      "events": 22,
+      "hash": "2a80c784381c067c40efe2e8b6e1595599758457a8cd707a7f605d7921722162",
       "primary_mass": 1.0040457251595691,
       "slices": 126,
       "stars": 3,
@@ -113,8 +113,8 @@
       "system": 12
     },
     {
-      "events": 12,
-      "hash": "2b2dac09eec790e2a5dc5f66c58d9fff32b5f89e29cf233ede48c0ac8edd60b2",
+      "events": 16,
+      "hash": "5b570048119c74084ad6fa31aff30b23d16e86507f82d41d6264b2de92348cfd",
       "primary_mass": 1.3837505859122405,
       "slices": 105,
       "stars": 2,
@@ -129,8 +129,8 @@
       "system": 14
     },
     {
-      "events": 17,
-      "hash": "f5e4800f7774d80d8b42792658db06e697785f6cc2c4cd42a0839522bc6a3d8e",
+      "events": 23,
+      "hash": "17fa02b78d986cda3b6c63173d8d0dcf934dabf29073db6591acbd5a37109723",
       "primary_mass": 0.38396711946437423,
       "slices": 123,
       "stars": 3,
@@ -169,8 +169,8 @@
       "system": 19
     },
     {
-      "events": 12,
-      "hash": "ac975f891afffe347542490232fa4b26cbd6203cab1449b412ed77610da2c142",
+      "events": 14,
+      "hash": "3d1ee75e69341ecc13f381464f7c22201bdad948c343411715ed0b9d37543a38",
       "primary_mass": 0.36917279559933885,
       "slices": 122,
       "stars": 2,

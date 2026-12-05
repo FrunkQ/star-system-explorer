@@ -92,6 +92,36 @@ test("a grown pair's companion star is drawn round the primary", async () => {
   }
 });
 
+test("a wide pair's companion grows worlds that circle it, in the preview and read back", async () => {
+  const k = nodeKernel();
+  try {
+    const s = await Session.open(k.client, gmSeat(), { id: "kestrel", seed: "k" }, packs);
+    let seen = 0;
+    for (let n = 0; n < 6 && seen === 0; n++) {
+      const system = `u:kestrel/sys:${50 + n}`;
+      const req = { seed: `kestrel-wide-${n}`, system, star_pins: { primary_mass: 1, companions: [{ mass: 0.9, a_au: 300 }] } };
+      const ran = await s.runFormation(req);
+      assert.ok(ran.ok);
+      const companion = `${system}/star:1`;
+      const preview = sceneFromFormation(ran.result, req.seed);
+      const round = (x: typeof preview) => x.subjects.filter((b) => b.kind === "planet" && b.parent === companion);
+      if (!round(preview).length) continue;
+      seen = round(preview).length;
+      assert.ok(round(preview).every((w) => w.address.startsWith(`${companion}/`)), "addressed under their star");
+      const a = await s.adopt({ formation: req });
+      assert.ok(a.ok, JSON.stringify(a));
+      const r = await s.resolvedSystem(system);
+      assert.ok(r.ok, JSON.stringify(r));
+      const scene = sceneFromResolved(r.result);
+      assert.equal(round(scene).length, seen, "the same companion worlds read back");
+      assert.ok(round(scene).every((w) => childrenOf(scene, companion).includes(w)), "the companion's frame holds them");
+    }
+    assert.ok(seen > 0, "a 0.9 solar-mass companion 300 AU out grows worlds in one of six seeds");
+  } finally {
+    k.close();
+  }
+});
+
 test("a V3 save adopts by evidence class; Sol reads back with its names", async () => {
   const k = nodeKernel();
   try {

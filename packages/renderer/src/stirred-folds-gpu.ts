@@ -7,7 +7,7 @@
 // function of its own (three r187 on WebGL names them wrongly there); sine, cosine and the arc tangent are written out
 // (SwiftShader's own are off by 1e-3); loop counts are read from data, never constants; WebGL reads targets back from the bottom row up.
 
-import { ClampToEdgeWrapping, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RenderTarget, RGBAFormat, RGFormat, RedFormat, Scene, type WebGPURenderer } from "three/webgpu";
+import { ClampToEdgeWrapping, Color, DataTexture, FloatType, Mesh, MeshBasicNodeMaterial, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RenderTarget, RGBAFormat, RGFormat, RedFormat, Scene, type WebGPURenderer } from "three/webgpu";
 import { Continue, Fn, If, Loop, abs, clamp, cross, dot, exp, float, floor, int, ivec2, length, max, min, screenCoordinate, select, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import { constant } from "../../ui-contract/src/index.ts";
 import { REACH_R } from "./stirred-carry.ts";
@@ -45,7 +45,10 @@ function raw(): MeshBasicNodeMaterial {
   return m;
 }
 
-/** The folds as a TSL program over a texture of places (lat, lon in degrees, RG), one material per read age. */
+/** A place's storm drift that means none (deg/s; no storm drifts a fifth of a turn a second). */
+const NO_STORM = 1e6;
+
+/** The folds as a TSL program over a texture of places (lat, lon in degrees, storm drift, RGBA), one material per read age. */
 export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], places: DataTexture) {
   const tex = {
     turners: dataTexture(pk.turners, 4),
@@ -139,9 +142,11 @@ export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], p
     m.fragmentNode = Fn(() => {
       const here = textureLoad(places, ivec2(int(screenCoordinate.x), int(screenCoordinate.y)));
       const lat0 = here.x;
+      // Inside a storm (stirred-folds.ts `stormRate`, B below NO_STORM): the storm's drift, never the row's.
+      const held = here.z.lessThan(NO_STORM * 0.5).toVar();
       const pla = lat0.toVar();
-      const plo = wrapLon(here.y.sub(rowRate(lat0).mul(age * DAY_S))).toVar();
-      const rate = rowRate(pla).toVar();
+      const rate = select(held, here.z, rowRate(lat0)).toVar();
+      const plo = wrapLon(here.y.sub(rate.mul(age * DAY_S))).toVar();
       const bin = clamp(floor(lat0.add(90)), 0, 179);
       const bs = at(tex.bins, bin);
       const start = int(bs.x);
@@ -219,10 +224,11 @@ export function foldsMaterials(pk: FoldPack, radius_m: number, ages: number[], p
         const qla = select(round, latOf(qr), la2).toVar();
         const qlo = select(round, lonOf(qr), lo2).toVar();
         pla.assign(qla);
-        rate.assign(rowRate(qla));
+        rate.assign(select(held, rate, rowRate(qla)));
         plo.assign(wrapLon(qlo.sub(rate.mul(s))));
       });
-      return vec4(pla, plo, 0, 1);
+      // Inside a storm, read in the storm's own frame on the table's date (stirred-folds.ts `place`).
+      return vec4(pla, select(held, wrapLon(plo.add(rate.mul(age * DAY_S))), plo), 0, 1);
     })();
     return m;
   };
@@ -252,7 +258,13 @@ export function facePlaces(width: number, height: number): Float32Array {
  */
 export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: Float32Array, width: number, height: number, opts: { bandPx?: number } = {}): Promise<Float32Array[]> {
   const pk = folds.pack();
-  const placeTex = new DataTexture(places, width, height, RGFormat, FloatType);
+  // Lat, lon, and the drift of the storm holding the place (NO_STORM outside every storm).
+  const four = new Float32Array(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const sr = folds.stormRate(places[i * 2]!, places[i * 2 + 1]!);
+    four.set([places[i * 2]!, places[i * 2 + 1]!, Number.isNaN(sr) ? NO_STORM : sr, 0], i * 4);
+  }
+  const placeTex = new DataTexture(four, width, height, RGBAFormat, FloatType);
   placeTex.magFilter = NearestFilter;
   placeTex.minFilter = NearestFilter;
   placeTex.generateMipmaps = false;
@@ -266,6 +278,8 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
   cam.position.z = 0.5;
   const was = renderer.getRenderTarget();
   const cleared = renderer.autoClear;
+  const clearAlpha = renderer.getClearAlpha();
+  const clearColour = renderer.getClearColor(new Color());
   // Each band is its own render pass. WebGPU clears the whole target at the start of a pass, scissor or not, so with
   // clearing left on every band wipes the ones before it and the places read (0, 0) (seen on AC-ProArt: a plain disc).
   renderer.autoClear = false;
@@ -279,6 +293,9 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
       quad.material = m;
       renderer.setRenderTarget(rt);
       await renderer.compileAsync(scene, cam);
+      // Cleared to alpha 0 before each age, so a band left undrawn shows (below) rather than keeping the last age's.
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear(true, false, false);
       rt.scissorTest = true;
       for (let y = 0; y < height; y += rows) {
         rt.scissor.set(0, y, width, Math.min(rows, height - y));
@@ -287,7 +304,19 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
         await renderer.readRenderTargetPixelsAsync(rt, 0, y, 1, 1);
       }
       rt.scissorTest = false;
-      const px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Float32Array;
+      let px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Float32Array;
+      // Every place drawn writes alpha 1. A band the device skipped (a pipeline not ready, a lost pass) leaves 0, and
+      // its places would all read (0, 0): a plain disc (seen once in five on AC-ProArt, 4 Dec). Drawn again whole once;
+      // still short, the fold fails and the caller folds on the processor.
+      const missed = (a: Float32Array) => {
+        for (let i = 3; i < a.length; i += 4) if (a[i] !== 1) return true;
+        return false;
+      };
+      if (missed(px)) {
+        renderer.render(scene, cam);
+        px = (await renderer.readRenderTargetPixelsAsync(rt, 0, 0, width, height)) as Float32Array;
+        if (missed(px)) throw new Error("the GPU left places undrawn");
+      }
       if (!gl) {
         out.push(Float32Array.from(px));
         continue;
@@ -300,6 +329,7 @@ export async function foldOnGpu(renderer: WebGPURenderer, folds: Folds, places: 
     return out;
   } finally {
     renderer.autoClear = cleared;
+    renderer.setClearColor(clearColour, clearAlpha);
     renderer.setRenderTarget(was);
     for (const m of prog.materials) m.dispose();
     rt.dispose();

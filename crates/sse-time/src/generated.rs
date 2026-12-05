@@ -41,35 +41,15 @@ pub struct LongLife {
 /// many worlds the system has); oceans where early life left surface water.
 pub fn spec_from_run(run: &SystemRun) -> SystemSpec {
     let h = &run.history;
-    let seed = Seed::from_text(&h.manifest.seed);
-    let mut planets = vec![];
-    for (p, w) in run.protoplanets.iter().zip(&run.worlds) {
-        let d = Draws::new(
-            seed,
-            p.address.clone(),
-            Stream::new("time.generated.v1").expect("valid stream"),
-        );
-        let u = |i: u64| d.unit(i).clamp(1e-12, 1.0 - 1e-12);
-        let i_deg = INCLINATION_SCALE_DEG * m::sqrt(-2.0 * m::ln(u(0)));
-        let mass_me = w.mass_earth
-            + if w.envelope == Envelope::Giant {
-                p.gas
-            } else {
-                0.0
-            };
-        planets.push(PlanetSpec {
-            name: p.address.to_string(),
-            address: p.address.to_string(),
-            mass_me,
-            a_au: p.a_au,
-            e: p.e.clamp(0.0, 0.9),
-            i_deg,
-            node_deg: 360.0 * u(1),
-            varpi_deg: 360.0 * u(2),
-            mean_longitude_deg: 360.0 * u(3),
-            oceans: w.envelope != Envelope::Giant && !w.desiccated && w.surface_water_oceans > 0.01,
-        });
-    }
+    // BX6: the primary's own worlds (and those round a pair it leads); a
+    // companion's worlds are `companion_planets`.
+    let mut planets: Vec<PlanetSpec> = run
+        .protoplanets
+        .iter()
+        .zip(&run.worlds)
+        .filter(|(p, _)| run.host_index(&p.address) == 0)
+        .map(|(p, w)| planet_spec(run, p, w))
+        .collect();
     planets.sort_by(|a, b| a.a_au.total_cmp(&b.a_au));
     let debris = run.leftovers.as_ref().and_then(|l| {
         l.clouds
@@ -100,6 +80,56 @@ pub fn spec_from_run(run: &SystemRun) -> SystemSpec {
         ),
         seed: Some(h.manifest.seed.clone()),
     }
+}
+
+/// One formed world as a planet of the time suite.
+pub fn planet_spec(
+    run: &SystemRun,
+    p: &sse_formation::early::Protoplanet,
+    w: &sse_formation::early::WorldStart,
+) -> PlanetSpec {
+    let seed = Seed::from_text(&run.history.manifest.seed);
+    let d = Draws::new(
+        seed,
+        p.address.clone(),
+        Stream::new("time.generated.v1").expect("valid stream"),
+    );
+    let u = |i: u64| d.unit(i).clamp(1e-12, 1.0 - 1e-12);
+    let i_deg = INCLINATION_SCALE_DEG * m::sqrt(-2.0 * m::ln(u(0)));
+    let mass_me = w.mass_earth
+        + if w.envelope == Envelope::Giant {
+            p.gas
+        } else {
+            0.0
+        };
+    PlanetSpec {
+        name: p.address.to_string(),
+        address: p.address.to_string(),
+        mass_me,
+        a_au: p.a_au,
+        e: p.e.clamp(0.0, 0.9),
+        i_deg,
+        node_deg: 360.0 * u(1),
+        varpi_deg: 360.0 * u(2),
+        mean_longitude_deg: 360.0 * u(3),
+        oceans: w.envelope != Envelope::Giant && !w.desiccated && w.surface_water_oceans > 0.01,
+    }
+}
+
+/// BX6: worlds round a companion star, each with the index of its star in
+/// the history (not aged yet: the ageing runs round the primary).
+pub fn companion_planets(run: &SystemRun) -> Vec<(usize, PlanetSpec)> {
+    let mut out: Vec<(usize, PlanetSpec)> = run
+        .protoplanets
+        .iter()
+        .zip(&run.worlds)
+        .filter_map(|(p, w)| {
+            let k = run.host_index(&p.address);
+            (k != 0).then(|| (k, planet_spec(run, p, w)))
+        })
+        .collect();
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.a_au.total_cmp(&b.1.a_au)));
+    out
 }
 
 /// Age a formed system from its present to `target_myr` (star age) and tell

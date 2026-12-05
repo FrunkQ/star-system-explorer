@@ -1216,17 +1216,28 @@ fn fmt_num(v: f64) -> String {
 pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
     let h = &run.history;
     let inh = &h.inheritance;
-    let star = &h.stars[0];
     let now_myr = inh.age_gyr * 1000.0;
-    // Settled spins and tilts from the violent phase (F4, Kokubo and Genda
-    // 2010), one per world in body order; Classic runs have none.
-    let spins = run.leftovers.as_ref().map(|l| &l.worlds);
+    // A star's distance out from the centre of what it circles, AU (0 for the primary).
+    let out_au = |k: usize| {
+        h.stars[k]
+            .orbit
+            .as_ref()
+            .map_or(0.0, |o| o.semi_major_axis_au)
+    };
     run.worlds
         .iter()
         .zip(&run.protoplanets)
-        .enumerate()
-        .map(|(i, (w, p))| {
-            let spin = spins.and_then(|v| v.get(i)).filter(|x| x.spin_hours > 0.0);
+        .map(|(w, p)| {
+            // BX6: each world under its own star's light, the others' added.
+            let own = run.host_index(&w.address);
+            let star = &h.stars[own];
+            // Settled spins and tilts from the violent phase of the disc it
+            // came from (F4, Kokubo and Genda
+            // 2010); Classic runs have none.
+            let spin = run
+                .leftovers_of(&w.address)
+                .and_then(|(l, i)| l.worlds.get(i))
+                .filter(|x| x.spin_hours > 0.0);
             let volatiles = w.surface_water_oceans >= 0.05 || w.co2_bar >= 0.1;
             Body {
                 address: w.address.clone(),
@@ -1255,14 +1266,19 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                     albedo: s.albedo_default,
                     greenhouse_k: if volatiles { s.greenhouse_k } else { 0.0 },
                     formed_myr: p.formed_myr,
-                    others: h.stars[1..]
+                    others: h
+                        .stars
                         .iter()
-                        .filter_map(|c| {
-                            let a_c = c.orbit.as_ref()?.semi_major_axis_au;
-                            Some(OtherLight {
+                        .enumerate()
+                        .filter(|(k, _)| *k != own)
+                        .map(|(k, c)| {
+                            // Pairs nest, so two stars are as far apart as
+                            // the wider of their own orbits.
+                            let a_c = out_au(k).max(out_au(own));
+                            OtherLight {
                                 life: Box::new(c.life.clone()),
                                 d_au: m::sqrt(a_c * a_c + p.a_au * p.a_au),
-                            })
+                            }
                         })
                         .collect(),
                 },

@@ -19,6 +19,8 @@ import { makeShade, type ShadeState } from "./gpu-shade.ts";
 import type { Shade } from "./eclipse.ts";
 import { makeAurora, type AuroraGpu } from "./gpu-aurora.ts";
 import { makeDeckMaterial, type DeckMaterial, type DeckTime } from "./gpu-cloud-decks.ts";
+import { makeFaceRoll, type FaceRoll } from "./gpu-face-roll.ts";
+import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
@@ -38,7 +40,13 @@ export interface GpuItem {
    * True look: the world's own surface (true-look.ts), keyed so it is uploaded once. A new `version` uploads its
    * pixels again (a giant's face carried by its winds, true-air.ts `flowFace`; a new picture, true-body.ts).
    */
-  surface?: { key: string; texture: TrueTexture; version?: number | string };
+  surface?: {
+    key: string;
+    texture: TrueTexture;
+    version?: number | string;
+    /** A giant's face rolled by its jets (gpu-face-roll.ts, JB7): seconds since its date, its radius and rows' winds. */
+    roll?: { since_s: number; radius_m: number; rowEast: Float64Array; storms?: readonly FlowStorm[] };
+  };
   /** True look: a star, drawn by its own light (not lit). */
   shines?: boolean;
   /**
@@ -382,6 +390,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     return b.material;
   };
+  const rolls = new Map<string, FaceRoll>();
   const surfaceTexture = (t: TrueTexture): DataTexture => {
     const map = new DataTexture(t.data.slice(), t.width, t.height, RGBAFormat);
     map.colorSpace = SRGBColorSpace;
@@ -392,9 +401,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
   };
   const litMat = (it: GpuItem) => {
     // One material per world: its shadows are its own.
-    const key = it.surface?.key ?? `plain:${it.colour}:${it.id}`;
+    const roll = it.surface?.roll;
+    // A rolled face has a material of its own (its colour read through the roll), so a face rolled and still differ.
+    const key = it.surface ? `${it.surface.key}${roll ? "|roll" : ""}` : `plain:${it.colour}:${it.id}`;
     const hit = litMats.get(key);
     if (hit) {
+      if (roll) rolls.get(key)?.set(roll.since_s, roll.radius_m, roll.rowEast, roll.storms);
       const map = textures.get(key);
       const v = it.surface?.version ?? 0;
       if (map && it.surface && versions.get(key) !== v) {
@@ -408,6 +420,14 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           map.dispose();
           textures.set(key, next);
           hit.map = next;
+          const r = rolls.get(key);
+          if (r && roll) {
+            r.dispose();
+            const nr = makeFaceRoll(next, roll.rowEast);
+            nr.set(roll.since_s, roll.radius_m, roll.rowEast, roll.storms);
+            rolls.set(key, nr);
+            hit.colorNode = nr.colorNode;
+          }
           hit.needsUpdate = true;
         }
         versions.set(key, v);
@@ -421,6 +441,12 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       versions.set(key, it.surface.version ?? 0);
     }
     const m = new MeshStandardNodeMaterial({ color: map ? 0xffffff : new Color(it.colour), map, roughness: 1, metalness: 0 });
+    if (map && roll) {
+      const r = makeFaceRoll(map, roll.rowEast);
+      r.set(roll.since_s, roll.radius_m, roll.rowEast, roll.storms);
+      rolls.set(key, r);
+      m.colorNode = r.colorNode;
+    }
     shadeOf(it.id).wear(m);
     litMats.set(key, m);
     return m;
@@ -881,6 +907,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       meshGeoms.forEach((g) => g.dispose());
       faces.forEach((e) => (e.tex.dispose(), e.mat.dispose()));
       litMats.forEach((m) => m.dispose());
+      rolls.forEach((r) => r.dispose());
       baker.dispose();
       mats.forEach((m) => m.dispose());
       greys.forEach((m) => m.dispose());

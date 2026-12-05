@@ -148,6 +148,9 @@
     el = s.target ? findTarget(s.target) : null;
     el?.setAttribute("data-walk-target", "");
     el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // The caption is placed against the new control at once, not a frame later against the last step's.
+    const r = el?.getBoundingClientRect();
+    box = r ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
     doneAtStart = stepDone(s, seen, start, false, (c) => shows(c));
     entering = false;
     if (doneAtStart) return void (phase = "done");
@@ -414,8 +417,12 @@
       left 200ms ease-out,
       top 200ms ease-out;
   }
+  /* A phone's sheet jumps to its place, never slides: sliding up from the foot to above the next step's control, it
+     crossed the control for 200 ms and took a tap meant for it (4 Dec 2026, CI: Age the Sun's +20 Gyr tapped as its step
+     began went to the caption). */
   .caption.sheet {
     width: calc(100vw - 16px);
+    transition: none;
   }
   @media (prefers-reduced-motion: reduce) {
     .caption {
