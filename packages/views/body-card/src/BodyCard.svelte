@@ -4,7 +4,7 @@
   derived values are read-only and open the kernel's explanation.
 -->
 <script lang="ts">
-  import { say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
+  import { lightDelayWords, say, sayNumber, CURIOUS_FACTS, HONESTY_MARKS, PICTURE_FIELDS, yearsToSeconds, namesOnStack, asPlayers, curiousDisplay, curiousSentence, sayFact, subjectClass, hostView, nextReading, headline, cardFacts, cardFor, commitEdit, factEdit, gmStamps, hasTool, primaryOf, eyesShow, fieldLandmark, hasException, secrecyRelevant, tableOf, type IntentResult, type KnownChange, type KnownTo as KnownRead, type Json, type PlayerContext, type SceneFact, type SystemScene, type ViewContext, type Vocab } from "../../../ui-contract/src/index.ts";
   import PlayerCard from "../../player-stack/src/PlayerCard.svelte";
   import { Card, CardField, KnownTo, Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
   import { parseFact } from "./parse.ts";
@@ -33,6 +33,17 @@
     if (typeof x.progress === "number") out.push({ label: "Of the way", text: `${Math.round(x.progress * 100)}%` });
     out.push({ label: "Log", text: x.source === "record" ? "this campaign's own" : `held from a pack (${x.source})` });
     return out;
+  });
+  // Light delay (ship flight design 9.1, Alex 1 Dec: "a general piece of information we need at the construct selection
+  // level... default to its nominal home"): the kernel's straight range at the date shown over c, to the construct's home
+  // or the object chosen for it here (kept per construct on this device). Players choose among what their scene shows.
+  const shipFigs = $derived(shipNow ? (ctx.ships?.()?.figures ?? null) : null);
+  const light = $derived(shipFigs && shipFigs.construct === shipNow?.construct ? (shipFigs.light ?? null) : null);
+  const lightChoices = $derived.by(() => {
+    if (!shipNow) return [];
+    const worlds = scene.subjects.filter((x) => x.kind === "star" || x.kind === "planet" || x.kind === "moon" || x.kind === "dwarf").map((x) => ({ id: x.address, name: x.label }));
+    const ships = (ctx.ships?.()?.now.ships ?? []).filter((x) => x.construct !== shipNow!.construct).map((x) => ({ id: x.construct, name: x.name || x.construct }));
+    return [...worlds, ...ships];
   });
   // The GM's lens (U9): which fields, in what order, how dense. A field it hides is untouched.
   const L = $derived(ws.lens);
@@ -250,6 +261,17 @@
         <p class="prose">{shipNow.words[0]?.toUpperCase()}{shipNow.words.slice(1)}.</p>
         <dl class="ship-facts">
           {#each shipFacts as f (f.label)}<dt>{f.label}</dt><dd>{f.text}</dd>{/each}
+          {#if light}
+            <dt><label for="light-to-{shipNow.construct}">Light delay to</label></dt>
+            <dd data-light-delay={light.delay_s} title={light.why}>
+              <select id="light-to-{shipNow.construct}" data-light-to value={light.home ? "" : light.to} onchange={(e) => ctx.ships?.()?.lightTo?.(shipNow!.construct, (e.currentTarget as HTMLSelectElement).value || null)}>
+                <option value="">Home ({light.home ? light.name : "where its log begins"})</option>
+                {#each lightChoices as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+                {#if !light.home && !lightChoices.some((c) => c.id === light.to)}<option value={light.to}>{light.name}</option>{/if}
+              </select>
+              {lightDelayWords(light.delay_s)}
+            </dd>
+          {/if}
         </dl>
         <p class="note">Its track is drawn on the chart while it is chosen: the flown part solid, the plan ahead dashed.</p>
       </div>

@@ -14,14 +14,14 @@ Only the owner thread edits this file. Packages are in the note's section 11.
 | TV3 `flight_track`, `ships_at`, `hold_flights` (the history pack's logs held beside the record) | done 29 Nov, same log | "Show ships flying on the chart" |
 | TV2 real ends: escape and capture hyperbolas at a kept parking orbit, burn marks with sizes, `solve_flight` marks, op `flight_now` (the `party.at` read) | done 1 Dec, `packages/TV2.md` | "Build flight planning in the kernel" |
 | TV5 ships and their tracks on Chart 2D and Chart 3D (all three draw paths) | done 29 Nov, same log | "Show ships flying on the chart" |
-| TV6 the Flight HUD layer | proposed | chart room |
+| TV6 the Flight HUD layer: `flight_figures`, the HUD tick boxes (Enable HUD and one tick per element), the Flight element with "Why?", light delay on the ship card | done 4 Dec, `packages/TV6.md` | "Build the Flight HUD" |
 | TV10 the itinerary, flying on the clock | done 1 Dec: screens PR 894 (`packages/TV10.md`); kernel side `commit_flight`, `change_flight` (`packages/TV10-kernel.md`) | screens: "Build the flight computer screens"; kernel: "Build flight planning in the kernel" |
-| TV7 flight formulas as named Equations (RK3's travel share) | proposed; core lane if outputs move | kernel |
+| TV7 flight formulas as named Equations (RK3's travel share) | braking distance and burn time done 4 Dec with TV6 (`packages/TV6.md`); the rest proposed; core lane if outputs move | kernel |
 | TV4 flight marks into `happenings` (needs TP6); TV8 programs that travel (J6 part 2); TV9 ship-roles pack | proposed; wait on TP6, CM3, CM5, CM6 | kernel, pack thread |
 | TV11 Wireframe; TV12 ships in True; TV13 the flight film | proposed; TV13 needs a mock-up accepted first | renderer, landing, Run desk |
 | TV14 `can_fly`, the verdict the builder's spec asks | done 1 Dec, `packages/TV14.md` | "Build flight planning in the kernel" |
 | TV15 kernel: aim, three dials and named course families on `plan_route` (`computer`) | done 1 Dec, `packages/TV15-kernel.md`; screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
-| TV16 slingshots: the search and the flight computer's row | done 1 Dec, `packages/TV16.md`; flying a slingshot (`solve_flight`) and "by way of" left | "Build flight planning in the kernel" |
+| TV16 slingshots: the search and the flight computer's row | done 1 Dec, `packages/TV16.md`; flying a slingshot done 4 Dec with TV6 (part 2); "by way of" left | "Build flight planning in the kernel" |
 | TV19 drive kinds | proposed | travel, pack thread |
 | TV20 kernel: op `places_for` (every kind of place at a world with its verdict) | done 1 Dec, `packages/TV20-kernel.md`; picker screens with "Build the flight computer screens" | "Build flight planning in the kernel" |
 | TV17 crew g limits from species and fittings | proposed | manifest thread with travel |

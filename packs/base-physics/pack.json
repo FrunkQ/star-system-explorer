@@ -4660,6 +4660,62 @@
         "range": null
       },
       {
+        "description": "acceleration a ship's drive gives at full thrust",
+        "dim": [
+          1,
+          0,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.acceleration",
+        "range": null
+      },
+      {
+        "description": "distance a ship needs to stop at full thrust",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.braking_distance",
+        "range": null
+      },
+      {
+        "description": "length of a burn at steady thrust",
+        "dim": [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.burn_time",
+        "range": null
+      },
+      {
+        "description": "speed of a ship towards its target",
+        "dim": [
+          1,
+          0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "flight.closing_speed",
+        "range": null
+      },
+      {
         "description": "most a contact's drive can accelerate it",
         "dim": [
           1,

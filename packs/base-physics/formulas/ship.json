@@ -992,6 +992,123 @@
      }
     ]
    }
+  },
+  {
+   "id": "sse.ship.blended_exhaust",
+   "version": "1.0.0",
+   "cost": "trivial",
+   "inputs": [
+    {
+     "port": "thrust_a",
+     "letter": "Fa"
+    },
+    {
+     "port": "exhaust_speed_a",
+     "letter": "va"
+    },
+    {
+     "port": "thrust_b",
+     "letter": "Fb"
+    },
+    {
+     "port": "exhaust_speed_b",
+     "letter": "vb"
+    }
+   ],
+   "outputs": [
+    {
+     "port": "exhaust_speed",
+     "letter": "v"
+    }
+   ],
+   "checks": [
+    {
+     "port": "thrust_a",
+     "min": 0,
+     "finite": true,
+     "says": "thrust must be zero or more, got {}"
+    },
+    {
+     "port": "exhaust_speed_a",
+     "min": 0,
+     "finite": true,
+     "says": "exhaust speed must be zero or more, got {}"
+    },
+    {
+     "port": "thrust_b",
+     "min": 0,
+     "finite": true,
+     "says": "thrust must be zero or more, got {}"
+    },
+    {
+     "port": "exhaust_speed_b",
+     "min": 0,
+     "finite": true,
+     "says": "exhaust speed must be zero or more, got {}"
+    }
+   ],
+   "references": [
+    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, section 4.7 (parallel staging: boosters burning beside the core; the engines firing together give the thrust over the mass flow of them all, each engine's mass flow its thrust over its exhaust speed). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+   ],
+   "shown": "v_e = (F_a + F_b) / (F_a / v_a + F_b / v_b)",
+   "equation": {
+    "name": "The exhaust speed of engines firing together",
+    "formula": "v = if Fa <= 0 and Fb <= 0 then 0 else if Fb <= 0 then va else if Fa <= 0 then vb else if va <= 0 or vb <= 0 then 0 else (Fa + Fb) / (Fa / va + Fb / vb)",
+    "inputs": {
+     "Fa": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust of the first engines"
+     },
+     "va": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "their exhaust speed"
+     },
+     "Fb": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust of the engines beside them"
+     },
+     "vb": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "their exhaust speed"
+     }
+    },
+    "outputs": {
+     "v": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "exhaust speed of them all together"
+     }
+    },
+    "source": {
+     "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
+     "url": "https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+     "where": "section 4.7"
+    },
+    "explain": {
+     "curious": "Strap boosters on a rocket and, while they burn, the whole thing behaves like one engine whose exhaust speed sits between theirs, pulled towards whichever engines throw out the most mass.",
+     "science": "Engines firing together: the thrusts add and the mass flows add, each flow the engine's thrust over its exhaust speed, so the stack's effective exhaust speed is the total thrust over the total mass flow, a mass-flow-weighted mean. Two groups at a time; more engines fold in one by one. With one group off, it is the other's own exhaust speed."
+    },
+    "examples": [
+     {
+      "Fa": 1000000.0,
+      "va": 4000.0,
+      "Fb": 1000000.0,
+      "vb": 2000.0,
+      "v": 2666.6666666666665
+     },
+     {
+      "Fa": 500000.0,
+      "va": 3000.0,
+      "Fb": 0.0,
+      "vb": 0.0,
+      "v": 3000.0
+     }
+    ]
+   }
   }
  ]
 }

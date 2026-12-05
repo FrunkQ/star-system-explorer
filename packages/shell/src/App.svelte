@@ -995,7 +995,10 @@
     if (!s || at === null) return;
     const folder = packFolder();
     const held = sc.system === SOL ? (folder ? { key: folder, read: folderRead(folder) } : (() => { const h = heldRoll(s.stack().base); return h ? { key: `stack:${s.stack().hash}`, read: h.read } : null; })()) : null;
-    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held));
+    // The Flight HUD (TV6) reads the party's ship as the table holds it when it is the one followed.
+    const p = ws.party;
+    const ship = p && p.ship === followed ? $state.snapshot(p.nav) : undefined;
+    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held, ship));
   });
   // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
   // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn

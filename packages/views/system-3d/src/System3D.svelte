@@ -67,6 +67,7 @@
     clock = null,
     epoch_s = undefined,
     ships = null,
+    tracks = true,
     onship,
     pressFrames = true,
     frameAsk = null,
@@ -147,6 +148,8 @@
     epoch_s?: number | undefined;
     /** Ships and their tracks (TV5), as the shell reads them for this system at the date shown; drawn in the star's frame. */
     ships?: { now: ShipsAt; tracks: ReadonlyMap<string, Track>; at_s: number } | null;
+    /** Whether ships' tracks are drawn with the HUD (the HUD's Tracks tick, TV6). */
+    tracks?: boolean;
     /** A ship pressed: follow it. */
     onship?: (construct: string) => void;
     /** FC1: a press on a body frames it and a further press steps the ladder (Explore, Play); false: a press only
@@ -1509,7 +1512,7 @@
         }
       }
       // Ships' tracks (TV5) with the HUD, as projected lines; the ships themselves are the buttons over the picture.
-      for (const l of hud ? shipsLocal.lines : []) {
+      for (const l of hud && tracks ? shipsLocal.lines : []) {
         g.beginPath();
         let started = false;
         for (const q of l.points) {
