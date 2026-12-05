@@ -42,6 +42,8 @@ pub(crate) struct Ask<'a> {
     pub points: bool,
     /// Y5n1: the glowing regions round hot young stars.
     pub nebulae: bool,
+    /// One octant of the stars round the observer (`Stars::octant_of`).
+    pub part: Option<u8>,
 }
 
 /// A number kept to `k` decimal places, for the drawing form's columns
@@ -190,6 +192,17 @@ pub(crate) fn sky_from_here(
     if !ask.limit_mag.is_finite() || ask.limit_mag > 30.0 {
         return Err(err("bad_request", "limit_mag must be a number up to 30"));
     }
+    if let Some(o) = ask.part {
+        if o > 7 {
+            return Err(err("bad_request", "part is an octant, 0 to 7"));
+        }
+        if ask.galaxies || ask.nebulae {
+            return Err(err(
+                "bad_request",
+                "part splits the stars only: ask galaxies and nebulae without it",
+            ));
+        }
+    }
     let table = sse_light::LightTable::base();
     let mut want = ask.bands.clone();
     if !want.is_empty() && !want.iter().any(|b| b == ask.band) {
@@ -287,7 +300,7 @@ pub(crate) fn sky_from_here(
         vec![]
     };
     let (found, per, reads) = if ask.stars {
-        st.sky_walk(&radii, obs, t)
+        st.sky_walk_part(&radii, obs, t, ask.part)
             .map_err(|e| err("bad_request", e))?
     } else {
         (vec![], vec![0; classes], 0)
@@ -304,7 +317,12 @@ pub(crate) fn sky_from_here(
             .iter()
             .any(|p| p.cell == s.cell && p.frame == s.frame && p.slot == s.slot)
     });
-    for p in pins.iter().filter(|_| ask.stars) {
+    let centre = st.walk_centre(obs, t);
+    for p in pins
+        .iter()
+        .filter(|_| ask.stars)
+        .filter(|p| ask.part.is_none_or(|o| st.octant_of(p.cell, centre) == o))
+    {
         let l = st.at(p, t).state.luminosity_lsun;
         found.push((p.clone(), st.params.class_of(l)));
     }
@@ -484,6 +502,9 @@ pub(crate) fn sky_from_here(
             out["nebulae"] = serde_json::Value::Array(n);
             out["nebula_walk"] = w;
         }
+        if let Some(o) = ask.part {
+            out["part"] = o.into();
+        }
         return Ok(out);
     }
     let mut out = serde_json::json!({
@@ -507,6 +528,9 @@ pub(crate) fn sky_from_here(
     if let Some((n, w)) = nebulae {
         out["nebulae"] = serde_json::Value::Array(n);
         out["nebula_walk"] = w;
+    }
+    if let Some(o) = ask.part {
+        out["part"] = o.into();
     }
     Ok(out)
 }

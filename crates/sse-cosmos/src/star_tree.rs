@@ -478,6 +478,20 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         centre: [f64; 3],
         radius_pc: f64,
     ) -> Result<Vec<([i64; 3], u64)>, String> {
+        self.cells_within_part(class, centre, radius_pc, None)
+    }
+
+    /// `cells_within`, kept to the cells whose centre lies in one octant
+    /// round `centre` (`Stars::octant_of`) when `part` is given: the eight
+    /// parts together are the whole sphere, each cell in exactly one, and a
+    /// branch outside the octant is never walked.
+    pub fn cells_within_part(
+        &self,
+        class: usize,
+        centre: [f64; 3],
+        radius_pc: f64,
+        part: Option<u8>,
+    ) -> Result<Vec<([i64; 3], u64)>, String> {
         let c = self.stars.params.cell_pc;
         let root_pc = self.span(0) as f64 * c;
         let lo = |v: f64| m::floor((v - radius_pc) / root_pc) as i64;
@@ -486,7 +500,9 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         for x in lo(centre[0])..=hi(centre[0]) {
             for y in lo(centre[1])..=hi(centre[1]) {
                 for z in lo(centre[2])..=hi(centre[2]) {
-                    if self.meets((0, [x, y, z]), centre, radius_pc) {
+                    if self.meets((0, [x, y, z]), centre, radius_pc)
+                        && self.in_part((0, [x, y, z]), centre, part)
+                    {
                         let n = self.root_count([x, y, z], class)?;
                         if n > 0 {
                             stack.push(((0, [x, y, z]), n));
@@ -498,17 +514,37 @@ impl<'s, 'a> TreeWalk<'s, 'a> {
         let mut out = vec![];
         while let Some((node, n)) = stack.pop() {
             if node.0 == self.depth() {
-                out.push((node.1, n));
+                if part.is_none_or(|o| self.stars.octant_of(node.1, centre) == o) {
+                    out.push((node.1, n));
+                }
                 continue;
             }
             for (ch, k) in self.split(node, class, n)? {
-                if k > 0 && self.meets(ch, centre, radius_pc) {
+                if k > 0 && self.meets(ch, centre, radius_pc) && self.in_part(ch, centre, part) {
                     stack.push((ch, k));
                 }
             }
         }
         out.sort();
         Ok(out)
+    }
+
+    /// Whether a node's box can hold a cell whose centre lies in octant
+    /// `part` round `centre` (always, with no part): on each axis the box
+    /// reaches the octant's side of the centre.
+    fn in_part(&self, n: Node, centre: [f64; 3], part: Option<u8>) -> bool {
+        let Some(o) = part else {
+            return true;
+        };
+        let size = self.span(n.0) as f64 * self.stars.params.cell_pc;
+        (0..3).all(|k| {
+            let lo = n.1[k] as f64 * size;
+            if o & (1 << k) != 0 {
+                lo + size > centre[k]
+            } else {
+                lo < centre[k]
+            }
+        })
     }
 
     /// Whether a node's box meets a sphere.

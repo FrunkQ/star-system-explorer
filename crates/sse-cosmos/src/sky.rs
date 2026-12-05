@@ -142,19 +142,54 @@ impl Stars<'_> {
         observer: [f64; 3],
         t_myr: f64,
     ) -> Result<(Vec<Found>, Vec<usize>, usize), String> {
+        self.sky_walk_part(radii_pc, observer, t_myr, None)
+    }
+
+    /// The walk's centre: the observer in grid coordinates (pc) in the
+    /// frame holding `t_myr`.
+    pub fn walk_centre(&self, observer: [f64; 3], t_myr: f64) -> [f64; 3] {
+        let frame = self.frame_of(t_myr);
+        self.to_grid(observer, frame as f64 * self.params.frame_myr)
+    }
+
+    /// Which octant round a walk's centre (grid pc) a cell's centre lies in:
+    /// bit 0 set when its x is at or past the centre's, bit 1 for y, bit 2
+    /// for z. A sky read in eight parts (`sky_walk_part`) gives each cell,
+    /// and so each star, to exactly one part.
+    pub fn octant_of(&self, cell: [i64; 3], centre: [f64; 3]) -> u8 {
+        let c = self.params.cell_pc;
+        (0..3).fold(0, |o, k| {
+            if (cell[k] as f64 + 0.5) * c >= centre[k] {
+                o | (1 << k)
+            } else {
+                o
+            }
+        })
+    }
+
+    /// `sky_walk` kept to one octant round the observer (`octant_of`) when
+    /// `part` is given, so a long sky read can be asked in eight short
+    /// ones that together find exactly the stars one walk finds.
+    pub fn sky_walk_part(
+        &self,
+        radii_pc: &[f64],
+        observer: [f64; 3],
+        t_myr: f64,
+        part: Option<u8>,
+    ) -> Result<(Vec<Found>, Vec<usize>, usize), String> {
         let frame = self.frame_of(t_myr);
         let mut walks = vec![crate::star_tree::TreeWalk::new(self, frame)];
         // GH4: the stellar halo's stars, from the remains, with their own tree.
         if self.params.key_version >= 2 && self.has_remains() {
             walks.push(crate::star_tree::TreeWalk::remains(self, frame));
         }
-        let centre = self.to_grid(observer, frame as f64 * self.params.frame_myr);
+        let centre = self.walk_centre(observer, t_myr);
         let mut out = vec![];
         let mut per = vec![];
         for (class, r) in radii_pc.iter().enumerate() {
             let before = out.len();
             for w in &walks {
-                for (cell, _) in w.cells_within(class, centre, *r)? {
+                for (cell, _) in w.cells_within_part(class, centre, *r, part)? {
                     for s in w.draw(cell, Some(class))? {
                         out.push(Found { system: s, class });
                     }

@@ -3110,6 +3110,17 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         nebulae: Option<bool>,
+        /// One eighth of the stars (0 to 7, default all): those whose 10 pc
+        /// cell's centre lies in octant `part` round the observer (bit 0 x,
+        /// bit 1 y, bit 2 z at or past the observer's, in the star grid).
+        /// The eight parts together list exactly the stars one ask lists,
+        /// each in one part, so a long picture read is asked as eight short
+        /// ones and a click or an edit never waits long behind it. Stars
+        /// only: not with `galaxies` or `nebulae`; `counts` and `max_stars`
+        /// apply to the part.
+        #[serde(default)]
+        #[ts(optional)]
+        part: Option<u8>,
     },
     /// Y3: the glow of every star the sky draw does not show, as a HEALPix
     /// map (RING order, galactic l and b from the observer) per passband:
