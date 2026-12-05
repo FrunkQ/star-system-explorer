@@ -12,7 +12,7 @@
   import NameCard from "./NameCard.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
-  import { STAR_CONTROLS } from "../../body/src/controls.ts";
+  import { STAR_CONTROLS, starLightOf } from "../../body/src/controls.ts";
   import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
   import Handles from "../../editing/src/Handles.svelte";
 
@@ -20,7 +20,7 @@
 
   const ws = $derived(ctx.workspace);
   // A star's disc on the card is drawn in the light the one Lens picks (Visible or X-ray), as on the Body screen.
-  const starLight = $derived(viewOptions(STAR_CONTROLS, ws.view ?? DEFAULT_VIEW).shown.band === "xray" ? "xray" : "visible");
+  const starLight = $derived(starLightOf(viewOptions(STAR_CONTROLS, ws.view ?? DEFAULT_VIEW).shown.band));
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
