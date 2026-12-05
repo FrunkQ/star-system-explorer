@@ -329,7 +329,18 @@ points?: boolean,
  * linear colour, angular radii of the glow and of its dusty shell,
  * the shell's V extinction, and why.
  */
-nebulae?: boolean, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
+nebulae?: boolean, 
+/**
+ * One eighth of the stars (0 to 7, default all): those whose 10 pc
+ * cell's centre lies in octant `part` round the observer (bit 0 x,
+ * bit 1 y, bit 2 z at or past the observer's, in the star grid).
+ * The eight parts together list exactly the stars one ask lists,
+ * each in one part, so a long picture read is asked as eight short
+ * ones and a click or an edit never waits long behind it. Stars
+ * only: not with `galaxies` or `nebulae`; `counts` and `max_stars`
+ * apply to the part.
+ */
+part?: number, } | { "op": "sky_glow", position_pc?: [number, number, number], t_myr?: number, limit_mag?: number, band?: string, bands?: Array<string>, nside?: bigint, } | { "op": "plan_voyage", from: string, to?: string, home?: string, ship: unknown, minimise?: string, visited?: Array<string>, known_fuel?: { [key in string]: Array<string> }, sensed_fuel?: { [key in string]: number }, surveyed?: Array<string>, gambles?: boolean, 
 /**
  * In-system voyages (part 3b): give one of a NAV `fixture`, an
  * inline `nav` system or an adopted `system` (read at `at_s`, with

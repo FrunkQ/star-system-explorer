@@ -20,6 +20,13 @@ export const SKY_BANDS = [SKY_BLUE, SKY_EYE, "Ks"] as const;
 export const SKY_STEPS = [4, 6.5] as const;
 /** The deepest sky the store reads: everything fainter is the glow's (`sky_glow` at the same limit). */
 export const SKY_LIMIT = SKY_STEPS[SKY_STEPS.length - 1]!;
+/**
+ * Each star step is asked in this many parts (`sky_from_here`'s `part`, the octants round the observer), each one short
+ * picture read behind every click and edit, then merged brightest first. The parts together are exactly the one read's
+ * stars, so a click or an edit waits for one part at most, never a whole step (the naked-eye step is about 10 s in one
+ * read in the cloud; an edit queued behind it, walk "body pictures", 5 Dec).
+ */
+export const SKY_PARTS = 8;
 /** Places kept at once; the oldest shown is dropped first. */
 export const SKY_PLACES = 8;
 /**
@@ -147,7 +154,8 @@ export interface SkyReader {
   skyGlow?(ask: Record<string, unknown>): Promise<{ ok: true; glow: unknown } | { ok: false; code: string; message: string }>;
 }
 
-type Raw = {
+/** One `sky_from_here` read in its drawing form (`points`), as the store reads it. */
+export type SkyRaw = {
   observer?: { xyz_pc?: [number, number, number] };
   system_frame?: { to_galactic?: M3; evidence?: string } | null;
   points: { n: number; address: string[]; dir: number[]; distance_pc: number[]; light_time_yr: number[]; teff_k: number[]; luminosity_lsun: number[]; double: boolean[]; pinned: boolean[]; mag: Record<string, number[]> };
@@ -155,6 +163,32 @@ type Raw = {
   limit_mag: number;
   truncated?: boolean;
 };
+type Raw = SkyRaw;
+
+/**
+ * A star step's parts as one read: every part's stars, brightest first in V and then by address (the kernel's own
+ * order, to the columns' rounding), cut where any part was cut. Place, frame and the Sun's light are the same in every part.
+ */
+export function mergeParts(parts: readonly Raw[]): Raw {
+  const first = parts[0];
+  if (!first) throw new Error("a sky read needs at least one part");
+  if (parts.length === 1) return first;
+  const rows: [number, number][] = [];
+  parts.forEach((p, k) => {
+    for (let i = 0; i < p.points.n; i++) rows.push([k, i]);
+  });
+  const eye = (r: [number, number]) => parts[r[0]]!.points.mag[SKY_EYE]?.[r[1]] ?? 99;
+  const addr = (r: [number, number]) => parts[r[0]]!.points.address[r[1]]!;
+  rows.sort((a, b) => eye(a) - eye(b) || (addr(a) < addr(b) ? -1 : addr(a) > addr(b) ? 1 : 0));
+  const col = <T>(f: (p: Raw["points"]) => T[]) => rows.map(([k, i]) => f(parts[k]!.points)[i]!);
+  const dir = rows.flatMap(([k, i]) => parts[k]!.points.dir.slice(3 * i, 3 * i + 3));
+  const mag = Object.fromEntries(Object.keys(first.points.mag).map((b) => [b, col((p) => p.mag[b] ?? [])]));
+  return {
+    ...first,
+    points: { n: rows.length, address: col((p) => p.address), dir, distance_pc: col((p) => p.distance_pc), light_time_yr: col((p) => p.light_time_yr), teff_k: col((p) => p.teff_k), luminosity_lsun: col((p) => p.luminosity_lsun), double: col((p) => p.double), pinned: col((p) => p.pinned), mag },
+    truncated: parts.some((p) => !!p.truncated),
+  };
+}
 
 /** The kernel's columns as typed arrays. */
 export function readPoints(p: Raw["points"]): SkyPoints {
@@ -421,7 +455,7 @@ export class SkyStore {
       const t0 = now();
       const prev = this.#kept.get(key);
       let kept: KeptSky;
-      const res = from === "system" ? await r.skyFromHere({ ...ask, observer }) : null;
+      const res = from === "system" ? await inParts(r, { ...ask, observer }) : null;
       // A system with no place in the galaxy yet: the Sun's sky, laid square on its frame (fudge register). Every such
       // system shares the one kept copy of the Sun's sky, read once.
       if (res && !res.ok) from = "sun";
@@ -429,7 +463,7 @@ export class SkyStore {
         const sun = await this.until(r, null, limit);
         kept = { ...sun, key, observer, from, steps: [...(prev?.steps ?? []), { limit_mag: limit, n: sun.points.n, at_ms: now() }], limit_mag: sun.limit_mag, done: sun.limit_mag >= SKY_LIMIT, read_ms: [...(prev?.read_ms ?? []), Math.round(now() - t0)], bytes: 0 };
       } else {
-        const got = res ?? (await r.skyFromHere(ask));
+        const got = res ?? (await inParts(r, ask));
         if (!got.ok) throw new Error(got.message);
         const raw = got.sky as Raw;
         const ms = now() - t0;
@@ -454,6 +488,17 @@ export class SkyStore {
       this.#keep(key, kept);
     }
   }
+}
+
+/** One star step, asked in `SKY_PARTS` parts one after another (each behind clicks and edits) and merged. */
+async function inParts(r: SkyReader, ask: Record<string, unknown>): Promise<{ ok: true; sky: Raw } | { ok: false; code: string; message: string }> {
+  const parts: Raw[] = [];
+  for (let part = 0; part < SKY_PARTS; part++) {
+    const got = await r.skyFromHere({ ...ask, part });
+    if (!got.ok) return got;
+    parts.push(got.sky as Raw);
+  }
+  return { ok: true, sky: mergeParts(parts) };
 }
 
 /** The one store for the page. */

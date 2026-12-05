@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { DOME_LONG_WHITE, DOME_SKY_FLOOR, domeDir, domeGain, longDome, skyDome, texelSr } from "../src/sky-dome.ts";
 import { pix2angRing } from "../src/sky.ts";
 import { adaptingWeights, galaxiesBehind } from "../src/stars-behind.ts";
-import { EYE_FADE_MS, readGalaxies, readNebulae, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
+import { EYE_FADE_MS, readGalaxies, readNebulae, readPoints, SKY_PARTS, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
 
 const NSIDE = 8;
 const NPIX = 12 * NSIDE * NSIDE;
@@ -191,6 +191,7 @@ test("the dome eases in after the stars, and settles", () => {
 
 test("the store reads the dome once, after the stars: the glow at the same place and limit, then the galaxies", async () => {
   const asks: string[] = [];
+  const parts: number[] = [];
   const reader: SkyReader = {
     universe: { id: "u", seed: "s" },
     async skyFromHere(ask) {
@@ -198,7 +199,9 @@ test("the store reads the dome once, after the stars: the glow at the same place
         asks.push(`galaxies ${ask.limit_mag} stars:${ask.stars}`);
         return { ok: true, sky: { galaxies: [{ address: "g", dir: [1, 0, 0], half_light_arcmin: 5, axis_ratio: 1, position_angle_deg: 0, magnitudes: [{ band: "V", m_vega: 8 }] }] } };
       }
-      asks.push(`stars ${ask.limit_mag}`);
+      // A star step comes in SKY_PARTS parts (sky-store `inParts`); each step is listed once, at its first part.
+      parts.push(Number(ask.part));
+      if (ask.part === 0) asks.push(`stars ${ask.limit_mag}`);
       const lim = Number(ask.limit_mag);
       return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: lim } };
     },
@@ -211,6 +214,8 @@ test("the store reads the dome once, after the stars: the glow at the same place
   const [a, b] = await Promise.all([store.untilDome(reader, "sys"), store.untilDome(reader, "sys")]);
   assert.equal(a, b);
   assert.deepEqual(asks, ["stars 4", "stars 6.5", "glow 6.5 at [1,2,3]", "galaxies 10 stars:false"]);
+  const eighths = Array.from({ length: SKY_PARTS }, (_, i) => i);
+  assert.deepEqual(parts, [...eighths, ...eighths], "each star step asked in its parts, in order");
   assert.equal(a.galaxies!.n, 1);
   assert.ok(a.bytes > 0);
   // A view that draws only the stars never asks for the dome.
@@ -269,7 +274,7 @@ test("a place nobody listens for any more reads no further step and no dome (a c
   const reader: SkyReader = {
     universe: { id: "u", seed: "s" },
     async skyFromHere(ask) {
-      asks.push(`${ask.galaxies ? "galaxies" : "stars"} ${ask.limit_mag} behind:${ask.behind}`);
+      if (ask.galaxies || ask.part === 0) asks.push(`${ask.galaxies ? "galaxies" : "stars"} ${ask.limit_mag} behind:${ask.behind}`);
       if (!ask.galaxies) await Promise.resolve().then(() => stop());
       return { ok: true, sky: { observer: { xyz_pc: [1, 2, 3] }, points: { n: 0, address: [], dir: [], distance_pc: [], light_time_yr: [], teff_k: [], luminosity_lsun: [], double: [], pinned: [], mag: { V: [] } }, sun_mag: { V: V_SUN }, limit_mag: Number(ask.limit_mag) } };
     },

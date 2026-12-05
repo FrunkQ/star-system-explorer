@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { adaptingWeights, longGain, seenLights, skyLight, starsBehind, starTint } from "../src/stars-behind.ts";
 import { starsOverSite } from "../src/night-sky.ts";
 import { holeSky, galactic, skyFrame } from "../src/hole-sky.ts";
-import { constant, EYE_FADE_MS, readPoints, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
+import { constant, EYE_FADE_MS, mergeParts, readPoints, SKY_PARTS, SkyStore, type KeptSky, type SkyReader } from "../../ui-contract/src/index.ts";
 
 const square = { to_galactic: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as [[number, number, number], [number, number, number], [number, number, number]] };
 
@@ -92,9 +92,12 @@ test("the store reads each place once, brightest step first, for every view that
   const reader: SkyReader = {
     universe: { id: "u", seed: "s" },
     async skyFromHere(ask) {
-      asks.push(ask);
+      // A star step comes in SKY_PARTS parts; each part answers its own stars (here every SKY_PARTS-th, from the
+      // faintest), and the store merges them brightest first.
+      if (ask.part === 0) asks.push(ask);
       const lim = Number(ask.limit_mag);
-      const mags = [1, 3, 5, 6].filter((m) => m <= lim);
+      const all = [1, 3, 5, 6].filter((m) => m <= lim);
+      const mags = all.filter((_, i) => (all.length - 1 - i) % SKY_PARTS === ask.part);
       const k = kept(mags);
       return { ok: true, sky: { points: { n: mags.length, address: [...k.points.address], dir: [...k.points.dir], distance_pc: mags.map(() => 1), light_time_yr: mags.map(() => 1), teff_k: mags.map(() => 5800), luminosity_lsun: mags.map(() => 1), double: mags.map(() => false), pinned: mags.map(() => false), mag: { V: mags, B: mags } }, sun_mag: { V: -26.76 }, limit_mag: lim } };
     },
@@ -115,10 +118,10 @@ test("systems with no place in the galaxy share one read of the Sun's sky", asyn
   const reader: SkyReader = {
     universe: { id: "u", seed: "s" },
     async skyFromHere(ask) {
-      asks.push(ask);
+      if (ask.part === 0) asks.push(ask);
       if (ask.observer) return { ok: false, code: "bad_address", message: "no place in the galaxy" };
       const lim = Number(ask.limit_mag);
-      const mags = [1, 5].filter((m) => m <= lim);
+      const mags = ask.part === 0 ? [1, 5].filter((m) => m <= lim) : [];
       return { ok: true, sky: { points: { n: mags.length, address: mags.map(String), dir: mags.flatMap(() => [1, 0, 0]), distance_pc: mags, light_time_yr: mags, teff_k: mags, luminosity_lsun: mags, double: mags.map(() => false), pinned: mags.map(() => false), mag: { V: mags } }, sun_mag: { V: -26.76 }, limit_mag: lim } };
     },
   };
@@ -128,6 +131,24 @@ test("systems with no place in the galaxy share one read of the Sun's sky", asyn
   assert.equal(a.from, "sun");
   assert.equal(b.points, a.points, "the same stars, kept once");
   assert.deepEqual(asks.filter((x) => !x.observer).map((x) => x.limit_mag), [4, 6.5], "the Sun's sky read once, brightest step first");
+});
+
+test("a star step's parts merge into one list, brightest first, ties by address, with every column kept in step", () => {
+  const part = (mags: number[], names: string[], cut = false) => ({
+    points: { n: mags.length, address: names, dir: names.flatMap((_, i) => [i, mags[i]!, 0]), distance_pc: mags.map((m) => m * 10), light_time_yr: mags, teff_k: mags.map((m) => 1000 * m), luminosity_lsun: mags, double: mags.map((m) => m > 4), pinned: names.map((a) => a === "p"), mag: { V: mags, B: mags.map((m) => m + 0.5) } },
+    sun_mag: { V: -26.76 },
+    limit_mag: 6.5,
+    truncated: cut,
+  });
+  const m = mergeParts([part([2, 5], ["b", "c"]), part([], []), part([1, 5, 6], ["a", "a2", "p"], true)]);
+  assert.equal(m.points.n, 5);
+  assert.deepEqual(m.points.address, ["a", "b", "a2", "c", "p"]);
+  assert.deepEqual(m.points.mag.V, [1, 2, 5, 5, 6]);
+  assert.deepEqual(m.points.mag.B, [1.5, 2.5, 5.5, 5.5, 6.5]);
+  assert.deepEqual(m.points.teff_k, [1000, 2000, 5000, 5000, 6000]);
+  assert.deepEqual(m.points.pinned, [false, false, false, false, true]);
+  assert.deepEqual(m.points.dir, [0, 1, 0, 0, 2, 0, 1, 5, 0, 1, 5, 0, 2, 6, 0]);
+  assert.equal(m.truncated, true, "cut where any part was cut");
 });
 
 test("the long exposure fills the nth brightest star's pixel to white, and never dims", () => {
