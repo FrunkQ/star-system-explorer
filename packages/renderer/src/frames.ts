@@ -60,13 +60,16 @@ export interface Camera {
   fovY: number;
   width: number;
   height: number;
+  /** Roll about the line of sight, radians (free camera FC5): positive turns the camera anticlockwise as it looks, so
+   * the picture turns clockwise. Absent or 0: the system's pole is up, as always. */
+  roll?: number;
 }
 
 /** Screen position in pixels (origin top left), or null behind the camera. */
 export type Pixel = { x: number; y: number; depth: number } | null;
 
-/** The camera's forward, right and up unit vectors (z is the orbital pole). */
-export function basis(eye: Vec3, look: Vec3): { f: Vec3; r: Vec3; u: Vec3 } {
+/** The camera's forward, right and up unit vectors (z is the orbital pole), turned by `roll` (radians) about forward. */
+export function basis(eye: Vec3, look: Vec3, roll = 0): { f: Vec3; r: Vec3; u: Vec3 } {
   const norm = (v: Vec3): Vec3 => {
     const l = Math.hypot(v[0], v[1], v[2]);
     return [v[0] / l, v[1] / l, v[2] / l];
@@ -76,12 +79,15 @@ export function basis(eye: Vec3, look: Vec3): { f: Vec3; r: Vec3; u: Vec3 } {
   const up: Vec3 = Math.abs(f[2]) > 0.999 ? [0, 1, 0] : [0, 0, 1];
   const r = norm([f[1] * up[2] - f[2] * up[1], f[2] * up[0] - f[0] * up[2], f[0] * up[1] - f[1] * up[0]]);
   const u: Vec3 = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-  return { f, r, u };
+  if (!roll) return { f, r, u };
+  const c = Math.cos(roll);
+  const s = Math.sin(roll);
+  return { f, r: [r[0] * c + u[0] * s, r[1] * c + u[1] * s, r[2] * c + u[2] * s], u: [u[0] * c - r[0] * s, u[1] * c - r[1] * s, u[2] * c - r[2] * s] };
 }
 
 /** Perspective projection of a camera-relative point (metres), with every operation in `num` precision. */
 function projectRel(rel: Vec3, cam: Camera, num: (x: number) => number): Pixel {
-  const { f, r, u } = basis(cam.eye, cam.look);
+  const { f, r, u } = basis(cam.eye, cam.look, cam.roll);
   const dot = (a: Vec3, b: Vec3) => num(num(num(a[0] * b[0]) + num(a[1] * b[1])) + num(a[2] * b[2]));
   const B = (v: Vec3): Vec3 => [num(v[0]), num(v[1]), num(v[2])];
   const z = dot(rel, B(f));

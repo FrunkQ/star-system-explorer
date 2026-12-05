@@ -1136,14 +1136,14 @@
   // pose's distance in metres from the world's radius); a bookmark's camera handed to the 3D view once its world is centred.
   // FC2: the camera also says what it looks at when that is not the world's centre (a slide, Look around), and that it
   // does not turn with the world (System 3D's camera stands still while the world spins under it).
-  function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number; look?: [number, number, number] } | null) {
+  function keepCamera(c: { about: string; dir: [number, number, number]; radii: number; fov_deg: number; look?: [number, number, number]; up?: [number, number, number] } | null) {
     const r = c ? untrack(() => bodies3d.find((b) => b.id === c.about)?.radius_m) : null;
-    ctx.workspace.camera = c && r ? { about: c.about, eye_dir: c.dir, eye_m: c.radii * r, up: [0, 0, 1], fov_deg: c.fov_deg, exposure: { mode: shownView.exposure === "eye" ? "eye" : "long", ev: 0 }, keep: [0, 0, 1, 1], frame: "still", ...(c.look ? { look: { dir: c.look } } : {}) } : null;
+    ctx.workspace.camera = c && r ? { about: c.about, eye_dir: c.dir, eye_m: c.radii * r, up: c.up ?? [0, 0, 1], fov_deg: c.fov_deg, exposure: { mode: shownView.exposure === "eye" ? "eye" : "long", ev: 0 }, keep: [0, 0, 1, 1], frame: "still", ...(c.look ? { look: { dir: c.look } } : {}) } : null;
   }
   const aim3d = $derived.by(() => {
     const a = ctx.workspace.aim;
     const r = a ? bodies3d.find((b) => b.id === a.about)?.radius_m : null;
-    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg, ...(a.look ? { look: a.look } : {}) } : null;
+    return a && r ? { about: a.about, dir: a.eye_dir, radii: a.eye_m / r, fov_deg: a.fov_deg, ...(a.look ? { look: a.look } : {}), up: a.up } : null;
   });
   $effect(() => {
     if (dims !== "3d") untrack(() => (ctx.workspace.camera = null));
