@@ -18,6 +18,8 @@ export const STAR_CONTROLS: ViewControlsSpec = {
   steps: { visible: "full", xray: "mapped" },
   composite: undefined,
 };
+/** The light a star's disc is drawn in for the band the one Lens picked: X-ray, else visible light (its only two). */
+export const starLightOf = (band: string | undefined): "visible" | "xray" => (band === "xray" ? "xray" : "visible");
 /** The Body screen's controls for its subject. */
 export const bodyControlsFor = (kind: string | undefined): ViewControlsSpec => (kind === "star" ? STAR_CONTROLS : BODY_CONTROLS);
 /** The latitude each fixed view looks down from. */
