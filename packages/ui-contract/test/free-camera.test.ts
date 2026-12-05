@@ -110,3 +110,13 @@ test("a postcard keeps its Sky and HUD with its lens (the card is a record, draw
   assert.equal(other.sky, false);
   assert.equal(other.lens, "mid-ir");
 });
+
+test("camera numbers: the field at the subject and how much of the picture it fills", async () => {
+  const { cameraNumbers } = await import("../src/free-camera.ts");
+  // Absolute: a 6,371 km world from 63,710 km (ten radii) through 27 degrees (50 mm).
+  const n = cameraNumbers(63_710e3, 6_371e3, fovOfMm(50))!;
+  assert.ok(Math.abs(n.field_m - 2 * 63_710e3 * Math.tan((fovOfMm(50) / 2) * (Math.PI / 180))) < 1);
+  assert.ok(Math.abs(n.field_m / 1e3 - 30_580.8) < 0.1, String(n.field_m));
+  assert.ok(Math.abs(n.fills - 0.4189) < 1e-3, String(n.fills));
+  assert.equal(cameraNumbers(1, 2, 50), null, "inside the world");
+});

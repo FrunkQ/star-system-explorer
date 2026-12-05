@@ -13,8 +13,8 @@
 
   let got = $state<LiveStar | null>(null);
   let failed = $state<string | null>(null);
-  // svelte-ignore state_referenced_locally (the starting band; the switch changes it after)
-  let band = $state<StarDraw["light"]>(light);
+  // The light it is drawn in comes from the one Lens (the view controls), on the Body screen and the card alike.
+  const band = $derived<StarDraw["light"]>(light);
   let turn = $state(0);
   /** The disc hidden, as a world in front or a coronagraph hides it, so the visible corona shows (VP-S3). */
   let hidden = $state(false);
@@ -115,10 +115,7 @@
     {#if !bare}<dl class="facts">
       <dt>View</dt>
       <dd>
-        <span class="seg" role="group" aria-label="Band">
-          <button aria-pressed={band === "visible"} onclick={() => (band = "visible")}>Visible</button>
-          <button aria-pressed={band === "xray"} onclick={() => (band = "xray")}>X-ray</button>
-        </span>
+        <span class="lens-words" data-star-lens={band}>{band === "visible" ? "Visible" : "X-ray"} (Lens, in the view controls)</span>
         {#if band === "visible"}<button class="hide" aria-pressed={hidden} onclick={() => (hidden = !hidden)} data-hide-disc>Hide the disc</button>{/if}
         <small data-corona-words={hidden && band === "visible" ? "yes" : "no"}>{band === "visible" ? (hidden ? narrateCorona(cycleActivity(got), !!cyc) : "Actual colour") : "Mapped colour: X-rays have no colour; brightness is the corona's emission measure on a log scale"}</small>
       </dd>
@@ -202,7 +199,9 @@
   dd {
     margin: 0;
   }
-  .seg button,
+  .lens-words {
+    font-size: 12px;
+  }
   .hide {
     font: inherit;
     font-size: 12px;
@@ -215,7 +214,6 @@
   .hide {
     margin-left: 6px;
   }
-  .seg button[aria-pressed="true"],
   .hide[aria-pressed="true"] {
     background: var(--sse-ink);
     color: var(--sse-ground);

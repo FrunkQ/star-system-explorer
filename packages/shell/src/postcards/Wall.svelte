@@ -2,7 +2,7 @@
   // The wall (PC3, design section 6): this campaign's postcards, then postcards opened from outside (visits), then the
   // sets from packs. A row of stamps; press one and it opens as a card. Presentation only.
   import { untrack } from "svelte";
-  import { envelope, isPostcard, type Bookmark, type Postcard, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { addBookmark, chosenLens, envelope, isPostcard, nextBookmarkId, type Bookmark, type Postcard, type PostcardView, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import Card from "./Card.svelte";
   import { keepStamp, stampFor, withStamp } from "../../../ui-contract/src/index.ts";
   import { visits, GO_BOOKMARK_EVENT, PASTE_CLIP_EVENT } from "./visits.svelte.ts";
@@ -74,6 +74,16 @@
     if (c.world.how !== "clip") return;
     window.dispatchEvent(new CustomEvent(PASTE_CLIP_EVENT, { detail: JSON.stringify(c.world.clip) }));
   }
+  // FC3b: a card seen under another lens, HUD or sky kept as a new postcard beside it (the first is unchanged); the new
+  // one opens, and draws its own stamp.
+  function keepNew(c: Postcard, view: PostcardView) {
+    const list = ws.bookmarks ?? [];
+    const { stamp: _stamp, ...rest } = c.bookmark;
+    const words = [chosenLens(view).name, view.hud ? "HUD" : null, view.sky === false ? "no sky" : null].filter(Boolean).join(", ");
+    const b: Bookmark = { ...rest, id: nextBookmarkId(list), name: `${c.name} (${words})`, view };
+    ws.bookmarks = addBookmark(list, b);
+    openId = b.id;
+  }
   const reachable = (c: Postcard) => c.bookmark.scope === scene.system;
   const newer = (c: Postcard) => (c.world.how !== "here" && c.world.made_with && kernel && c.world.made_with !== kernel ? kernel : null);
 </script>
@@ -103,6 +113,7 @@
             if (!opened.card.bookmark.stamp) toSave[opened.card.id] = uri;
           }}
           onpack={() => packForSending(ctx, scene, opened.card.bookmark, { packs, kernel, credit: [], asTable: !!ws.shared })}
+          {...opened.visiting ? {} : { onkeepnew: (v: PostcardView) => keepNew(opened.card, v) }}
         />
       {/key}
     </div>

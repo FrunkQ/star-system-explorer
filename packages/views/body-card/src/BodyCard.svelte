@@ -12,11 +12,15 @@
   import NameCard from "./NameCard.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
   import BodyPicture from "../../body/src/BodyPicture.svelte";
+  import { STAR_CONTROLS } from "../../body/src/controls.ts";
+  import { DEFAULT_VIEW, viewOptions } from "../../../ui-contract/src/index.ts";
   import Handles from "../../editing/src/Handles.svelte";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
   const ws = $derived(ctx.workspace);
+  // A star's disc on the card is drawn in the light the one Lens picks (Visible or X-ray), as on the Body screen.
+  const starLight = $derived(viewOptions(STAR_CONTROLS, ws.view ?? DEFAULT_VIEW).shown.band === "xray" ? "xray" : "visible");
   const subject = $derived(scene.subjects.find((s) => s.address === ws.selection));
   // A ship chosen on the chart (TV5): what the kernel's `ships_at` says of it at the date shown, in words. Nothing
   // here works out where it is; the figures are the kernel's, said by the units engine.
@@ -43,7 +47,7 @@
   // Pictures (Alex, 24 Nov: "same as a ship"): a world's map and globe drawn from its surface, a star's disc, and the
   // GM's own pictures; the GM adds them and the one last chosen is kept on the Edit desk (views/pictures).
   const drawnViews = $derived(
-    subject?.kind === "star" ? [{ id: "disc", label: "Visible" }, { id: "x-ray", label: "X-ray" }] : subject?.kind === "planet" || subject?.kind === "moon" ? [{ id: "globe", label: "Globe" }, { id: "map", label: "Map" }] : [],
+    subject?.kind === "star" ? [{ id: "disc", label: "Disc" }] : subject?.kind === "planet" || subject?.kind === "moon" ? [{ id: "globe", label: "Globe" }, { id: "map", label: "Map" }] : [],
   );
   const picturesEditing = $derived(ws.mode === "edit" && ctx.session.seat.authority === "gm");
   // Names (NM6): when a pack on the stack carries name schemes, "Names" opens every name the body has, by layer.
@@ -191,7 +195,7 @@
       <Pictures {ctx} subject={subject} name={subject.label} editing={picturesEditing} views={drawnViews}>
         {#snippet view(id)}
           <!-- The snippet can outlive the selection by a tick as the card closes: draw nothing then. -->
-          {#if subject}<BodyPicture {ctx} {scene} address={subject?.address ?? ""} label={subject?.label ?? ""} kind={subject?.kind ?? "planet"} show={id === "disc" || id === "x-ray" || id === "map" ? id : "globe"} />{/if}
+          {#if subject}<BodyPicture {ctx} {scene} address={subject?.address ?? ""} label={subject?.label ?? ""} kind={subject?.kind ?? "planet"} show={id === "disc" ? (starLight === "xray" ? "x-ray" : "disc") : id === "map" ? id : "globe"} />{/if}
         {/snippet}
       </Pictures>
       <!-- The handles (track ED): what you can set, one row; Build moves them, Explore shows them; Run has none. -->

@@ -117,6 +117,50 @@ try {
   assert.ok(Math.abs(backX - keptX) < 1.5, `the slid camera came back: Vault at ${keptX}, now ${backX}`);
   await shot(gm, "fc2-slid-camera-back");
 
+  // FC5: the camera numbers. The distance typed in goes straight to the camera; the field and fill are said.
+  await view.locator("[data-zoom-chip]").click();
+  const distIn = view.locator("[data-camera-distance]");
+  await distIn.fill("20 million km");
+  await distIn.press("Enter");
+  assert.equal(await distIn.inputValue(), "20 million km");
+  assert.match(await view.locator("[data-camera-fills]").innerText(), /% of the height$/);
+  // Guides: a square frame with thirds over the picture.
+  await view.locator("[data-guide-shape]").selectOption("1");
+  await view.locator("[data-guide-thirds]").click();
+  assert.equal(await view.locator("svg[data-guides]").getAttribute("data-guides"), "1");
+  await shot(gm, "fc5-numbers-guides");
+  await view.locator("[data-guide-shape]").selectOption("0");
+  await view.locator("[data-guide-thirds]").click();
+  await view.locator("[data-zoom-chip]").click();
+
+  // FC4: the camera's menu on empty space: Look here turns the head; Reset puts the camera back.
+  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  const camMenu = view.locator("[data-camera-menu]");
+  await camMenu.waitFor({ timeout: 5000 });
+  await shot(gm, "fc4-camera-menu");
+  await camMenu.locator("[data-camera-action='look-here']").click();
+  assert.equal(await cam.getAttribute("data-camera-move"), "look");
+  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  await camMenu.locator("[data-camera-action='reset']").click();
+  assert.equal(await cam.getAttribute("data-camera-move"), "orbit");
+  assert.equal(await num("data-dist"), 26);
+
+  // FC4: the object menu leads with the camera's actions; Look at turns the head toward the world, the eye unmoved.
+  await settled();
+  await view.locator(`[data-body='${VAULT}']`).click({ button: "right" });
+  const om = gm.locator("[data-object-menu]");
+  await om.waitFor({ timeout: 5000 });
+  const ids = await om.locator("[data-action]").evaluateAll((b) => b.map((x) => x.getAttribute("data-action")));
+  assert.deepEqual(ids.slice(0, 5), ["frame", "orbit", "look_at", "look_from", "enter"], String(ids));
+  await shot(gm, "fc4-object-menu");
+  const dBefore = await num("data-dist");
+  await om.locator("[data-action='look_at']").click();
+  await gm.waitForFunction(() => document.querySelector("[data-camera-move]")?.getAttribute("data-camera-move") === "look");
+  assert.equal(await num("data-dist"), dBefore, "Look at turns the head only");
+  const vb = await view.locator(`[data-body='${VAULT}']`).boundingBox();
+  assert.ok(Math.abs(vb.x + vb.width / 2 - (box.x + box.width / 2)) < 3 && Math.abs(vb.y + vb.height / 2 - (box.y + box.height / 2)) < 3, "Vault is in the middle of the picture");
+  await view.locator("[data-camera-orbit]").click();
+
   // Sky (Alex, 4 Dec): beside the HUD in the shared view controls, in True; quiet in 3D.
   const vc = gm.locator("[data-view-controls]").first();
   await vc.locator("[data-view-more]").click();
@@ -133,9 +177,27 @@ try {
   await pick(gm, "Sky", "On");
   await gm.waitForFunction(() => document.querySelector("[data-view-controls]")?.getAttribute("data-show-sky") === "on");
 
+  // FC3b: a card's Lens, HUD and Sky are changed on the card, its camera fixed; Keep as a new postcard makes a second.
+  await view.click({ button: "right", position: { x: 40, y: Math.round(box.height * 0.5) } });
+  await camMenu.locator("[data-camera-action='postcard']").click();
+  const card = gm.locator("[data-postcard]");
+  await card.waitFor({ timeout: 20000 });
+  await card.locator("[data-postcard-relook]").click();
+  const panel = card.locator("[data-postcard-relook-panel]");
+  await panel.getByRole("group", { name: "Sky", exact: true }).getByRole("button", { name: "Off", exact: true }).click();
+  assert.match(await panel.locator("[data-postcard-relook-said]").innerText(), /the card itself is unchanged/);
+  await shot(gm, "fc3b-card-relook");
+  await panel.locator("[data-postcard-keep-new]").click();
+  await gm.waitForFunction(() => /no sky/.test(document.querySelector("[data-postcard]")?.getAttribute("aria-label") ?? ""), null, { timeout: 10000 });
+  await gm.locator("[data-postcard-close]").click();
+  const tiles = await gm.locator("[data-postcard-row='campaign'] [data-postcard-tile] .name").allInnerTexts();
+  const fresh = tiles.filter((t) => /no sky/.test(t));
+  assert.equal(fresh.length, 1, `the new card beside the first: ${tiles}`);
+  assert.ok(tiles.includes(fresh[0].replace(/ \(.*\)$/, "")), `the first card is unchanged: ${tiles}`);
+
   assert.deepEqual(errors, []);
   await browser.close();
-  console.log("free camera: zoom, hold its size, look around, slid camera kept, sky switch: ok");
+  console.log("free camera: zoom, hold its size, look around, slid camera kept, numbers, guides, both menus, sky switch, card relook: ok");
 } finally {
   server.kill();
 }

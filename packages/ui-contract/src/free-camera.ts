@@ -123,3 +123,14 @@ export function sameDirection(a: Vec3, b: Vec3, deg = LOOK_SAME_DEG): boolean {
   const d = ua[0] * ub[0] + ua[1] * ub[1] + ua[2] * ub[2];
   return d >= Math.cos(deg * RAD);
 }
+
+/**
+ * The camera numbers (FC5, design 4.4) for a subject of radius `radius_m` seen from `distance_m` from its centre
+ * through a field `fov_deg` high: the field's height at the subject, and how much of the picture's height the subject
+ * fills (its own angle against the field's, as a fraction; over 1 when it overfills). Null inside the subject.
+ */
+export function cameraNumbers(distance_m: number, radius_m: number, fov_deg: number): { field_m: number; fills: number } | null {
+  if (!(distance_m > radius_m) || !(radius_m > 0) || !(fov_deg > 0)) return null;
+  const t = Math.tan((fov_deg * RAD) / 2);
+  return { field_m: 2 * distance_m * t, fills: Math.tan(Math.asin(radius_m / distance_m)) / t };
+}

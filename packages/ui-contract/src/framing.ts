@@ -166,4 +166,6 @@ export interface FrameAsk {
   id: string;
   step?: FrameStep;
   n: number;
+  /** FC4: a camera move on it in place of framing: Orbit it, Look at it from here, Look from it. */
+  move?: "orbit" | "look-at" | "look-from";
 }

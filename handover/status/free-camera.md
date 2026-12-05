@@ -14,11 +14,11 @@ menu, and the picker folded into a tidied place line. A camera, never piloting.
 |---|---|
 | FC1 framing engine and navigation: one pure shot function and the ladder in System 3D, True and Wireframe; a press frames on Explore and Play; the picker frames; the tidied place line (design 4.9) with a one-level picker on every crumb and the Postcards picker; sliding keeps the camera | part 1 (engine, ladder, press rule, steps strip) in its PR; part 2 (the place line tidy, the picker frames, Postcards picker) built, its PR follows 830; sliding keeps the camera moves to FC2, since it needs the record's `look` |
 | FC1b postcards are the bookmarks (design 4.10, Alex 30 Nov 01:56): one word on screen, folders, Show in navigation, Manage postcards on the wall, the Run desk's Bookmarks panel folded in; records and ids unchanged so nothing saved breaks | not started; needs FC1; with the lens thread (record) and the postcards and Run desk owners |
-| FC2 record: `look` and `frame` on the camera, old ones read; sliding keeps the camera (the 52 match poses moved to "Build reference postcards to test renders", 1 Dec) | built, in this PR (4 Dec); see below. The lens thread's LN4 row asks for aspect and an aim offset on the same record: `keep` and `look` carry them |
-| FC3 Zoom control and Look around; ladder steps may choose the zoom (FC1 already); the Sky switch beside the HUD; Hold its size (in the mock-up's Zoom row) | built, in this PR (4 Dec); see below |
-| FC3b a card's Lens, HUD and Sky changed on the card, camera, zoom and date fixed; "Keep as a new postcard" (design 8.5) | next, with FC4 |
-| FC4 menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | not started; needs FC1 and the mock-up |
-| FC5 guides, typed camera numbers, Frame these, roll, Follow (Hold its size came with FC3) | not started; needs FC3 |
+| FC2 record: `look` and `frame` on the camera, old ones read; sliding keeps the camera (the 52 match poses moved to "Build reference postcards to test renders", 1 Dec) | done (PR 987, 4 Dec); see below. The lens thread's LN4 row asks for aspect and an aim offset on the same record: `keep` and `look` carry them |
+| FC3 Zoom control and Look around; ladder steps may choose the zoom (FC1 already); the Sky switch beside the HUD; Hold its size (in the mock-up's Zoom row) | done (PR 987, 4 Dec); see below |
+| FC3b a card's Lens, HUD and Sky changed on the card, camera, zoom and date fixed; "Keep as a new postcard" (design 8.5) | built, in this PR; see "FC3b, FC4 and FC5 part 1" |
+| FC4 menu: Frame, Orbit, Look at from here, Look from, Enter; the empty-space camera menu | built, in this PR (Fly here waits for FC6) |
+| FC5 guides, typed camera numbers, Frame these, roll, Follow (Hold its size came with FC3) | part 1 built, in this PR: guides (shape, thirds, centre) and the camera numbers with the distance typed in. Part 2 next: Frame these (needs a selection of several), roll and Level the horizon, Follow, the guide's shape kept on the record (with LN4) |
 | FC6 Fly, speed by nearness; the phone stick | not started; needs FC3 |
 | FC7 the same record on the globe, ground, galaxy and ship plans; Look around and Back to the picture on a postcard; more picker rows; every "which one?" on the picker | not started; needs FC2, LN4 |
 
@@ -116,3 +116,28 @@ Found on main at 255d0f7c (design sections 2 and 3):
 - Not changed: press budgets, the framing ladder, the + and − buttons ("Zoom in" still moves closer while orbiting).
 - Next: FC3b (a card's Lens, HUD and Sky), FC4 (menus), FC5 (guides, numbers, Frame these). The card front still draws
   with the HUD off whatever the card says; FC3b decides that with the card's own controls.
+
+## FC3b, FC4 and FC5 part 1 (4 Dec 2026)
+
+Lens alignment (Alex, 5 Dec: "Did you unify the spectrum/hud selection between the camera and the wider UI. Kinda need to be aligned"). Checked in the code: System 3D, the window, the sky beyond, the Body globe, postcards (re-look) and the camera all read and write the one view choice through the shared `ViewControls` (Lens, HUD, Sky). Two places had their own light switch, both for a star: the Body screen's star disc (Visible / X-ray) and the body card's star picture tabs. Both now follow the one Lens: `ViewModule.controlsFor` gives the Body screen `STAR_CONTROLS` (X-ray offered) for a star, and the card's disc is drawn in the Lens's light. "Hide the disc" (a visible-light corona view) stays on the star's facts. Not a light choice and left alone: the audience lens (`allLenses`, which facts a table sees) and the explanation lenses (`Lenses.svelte`). Known gap: a postcard of a star re-looks with the world spec (no X-ray) until a card knows its subject's kind.
+- FC3b, a card is a record redrawn (design 8.5): the card's front has "Lens, HUD, Sky", which opens the shared view
+  controls' Show switches (`ViewControls only="show"`: HUD, Sky, Field, the one Lens control with Composite's picker,
+  Exposure, Stops, Relief) over the card's own view; style, side and scale stay as taken, and so do the camera, zoom
+  and date. The front draws again; "Back to the card" returns; "Keep as a new postcard" adds a new card beside the
+  first (named with what changed) and opens it. A look under another lens is never kept as the card's stamp.
+- The card front now honours its HUD (orbit lines in the picture and the names laid onto the still where the view
+  wrote them); before, every system front was drawn with the HUD off. A card taken with the HUD off (True's default)
+  draws as before.
+- FC4: the one object menu leads with the camera's group on every desk: Frame (as a press, key "."), Orbit, Look at
+  from here (the head only), Look from (the eye just off it, looking at what was in view), Enter (worlds: the
+  Cutaway). From a flat chart or another screen the system's 3D view opens first, then the move (suggest, never
+  refuse). A body drawn in another frame is framed with its parent first. `FrameAsk.move` carries the move.
+- The camera's own menu on empty space (GM seats): Look here, Look around from here or Orbit again, Take a postcard
+  (a postcard of this view, its camera, zoom, lens and date, opened on the wall), Hold its size, Reset the camera.
+- FC5 part 1, in the Zoom's panel: the camera numbers (distance from the subject's centre, typed in any length the
+  units engine reads, such as "29,000 km" or "0.5 AU"; the field's height at the subject; how much of the height it
+  fills; `cameraNumbers` in `free-camera.ts`), and guides drawn over the picture (Screen, Square, 3:2, 16:9, Upright
+  4:5; thirds; centre cross). The guide's shape is not on the record yet: the pose says `fov_deg` spans the kept box,
+  so keeping a shape needs the box's pixel shape too; that waits for LN4, which owns the card's frame.
+- Tests: `free-camera.e2e.mjs` grows to cover the numbers, guides, both menus and a card seen again and kept as a new
+  postcard; `actions.test.ts` and `object-menu.e2e.mjs` follow the camera group leading the menu.

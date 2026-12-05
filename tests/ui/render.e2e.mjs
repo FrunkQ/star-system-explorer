@@ -14,7 +14,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { go, more, view } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium, firefox, webkit, devices } = createRequire(import.meta.url)("playwright");
@@ -343,7 +343,10 @@ try {
       assert.match(await gm.locator("[data-corona-words]").innerText(), /Baumbach/);
       await shot(gm, `render-star-corona-${name}`);
       await gm.locator("[data-hide-disc]").click();
-      await gm.locator("[data-star]").getByRole("button", { name: "X-ray" }).click();
+      // X-rays come from the one Lens in the view controls (True), never a switch of the star's own (5 Dec 2026).
+      assert.equal(await gm.locator("[data-star]").getByRole("button", { name: "X-ray" }).count(), 0, "the star has no light switch of its own");
+      await view(gm, "View style", "True");
+      await view(gm, "Lens", "X-ray");
       await gm.waitForFunction(() => document.querySelector("[data-star] [data-band]")?.getAttribute("data-band") === "xray");
       await gm.waitForTimeout(200);
       const xr = await pixelsOf(gm, disc);

@@ -79,7 +79,8 @@ try {
   // The right-click also selects it, as a press does.
   assert.equal(await gm.locator(`.body[data-address="${address}"]`).getAttribute("aria-pressed"), "true");
   const explore = await ids(gm);
-  assert.deepEqual(explore.slice(0, 3), ["open", "describe", "link"]);
+  // The camera's actions lead (free camera design 4.5), then looking.
+  assert.deepEqual(explore.slice(0, 7), ["frame", "orbit", "look_at", "look_from", "enter", "open", "describe"]);
   assert.ok(explore.includes("send") && explore.includes("copy"), `Explore offers the table and Copy (${explore})`);
   assert.ok(!explore.includes("cut") && !explore.includes("add"), "nothing on Explore changes the universe");
   // Not shared yet: Show the players is greyed, with the reason in words.
@@ -88,9 +89,9 @@ try {
   assert.match(await send.innerText(), /Share with the players first/);
   assert.match(await menu.locator('[data-other-desk="build"]').innerText(), /^On Edit: Paste here/);
   // The keyboard: the first item has the focus; arrows move; Escape closes.
-  assert.equal(await gm.evaluate(() => document.activeElement?.getAttribute("data-action")), "open");
+  assert.equal(await gm.evaluate(() => document.activeElement?.getAttribute("data-action")), "frame");
   await gm.keyboard.press("ArrowDown");
-  assert.equal(await gm.evaluate(() => document.activeElement?.getAttribute("data-action")), "describe");
+  assert.equal(await gm.evaluate(() => document.activeElement?.getAttribute("data-action")), "orbit");
   await shot(gm, "menu-explore-desk");
   await gm.keyboard.press("Escape");
   await menu.waitFor({ state: "detached", timeout: 3000 });
