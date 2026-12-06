@@ -116,3 +116,17 @@ test("a passage hangs from the drawn ground whatever datum the kernel's heights 
   assert.ok(moved);
   assert.equal(standAt([moved], 250, 0, 100, 100), 70, "30 m down, as the kernel says, under the drawn ground");
 });
+
+test("the ground's hole mask marks every texel a hole reaches, and little else", async () => {
+  const { holeMaskOf } = await import("../src/gpu-ground.ts");
+  const out = new Uint8Array(512 * 512 * 4);
+  const holes = [...cave.holes, { ax: 2000, ay: 1500, bx: 2000, by: 1500, half: 5 }];
+  const [x0, y0, x1, y1] = holeMaskOf(holes, out);
+  const at = (x: number, y: number) => out[(Math.floor(((y - y0) / (y1 - y0)) * 512) * 512 + Math.floor(((x - x0) / (x1 - x0)) * 512)) * 4]! > 0;
+  for (const [x, y] of [[250, 0], [250, 9.9], [0, 0], [2000, 1500], [2004, 1500]] as const) assert.ok(at(x, y), `set at ${x},${y}`);
+  assert.ok(!at(1000, 800) && !at(400, 600), "clear far from any hole");
+  let set = 0;
+  for (let k = 0; k < out.length; k += 4) set += out[k]! > 0 ? 1 : 0;
+  assert.ok(set < 0.05 * 512 * 512, `a small share of the mask is set (${set})`);
+  assert.deepEqual(holeMaskOf([], out), [0, 0, -1, -1]);
+});
