@@ -11,7 +11,6 @@
 //! view draws (plan section 16), and a few readings: thrust, power to spare,
 //! heat to reject by temperature, and what came from nowhere.
 
-use crate::G0;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 use std::collections::BTreeMap;
@@ -98,9 +97,10 @@ pub struct EngineDef {
 }
 
 impl EngineDef {
-    /// Jet power at full thrust: half of thrust times exhaust speed, W.
+    /// Jet power at full thrust, W: the block `sse.ship.jet_power` (half of
+    /// thrust times exhaust speed at chemical speeds).
     pub fn jet_w(&self) -> f64 {
-        0.5 * self.thrust_n * self.exhaust_km_s * 1000.0
+        crate::sums::jet_power(self.thrust_n, self.exhaust_km_s * 1000.0)
     }
     fn eff(&self) -> f64 {
         self.efficiency.unwrap_or(1.0).clamp(1e-6, 1.0)
@@ -450,23 +450,24 @@ pub fn ledger(
     }
 }
 
-/// Thrust from power for an electric engine: F = 2 η P / v_e (plan 11.2), N.
+/// Thrust from power for an electric engine (plan 11.2), N: the jet carries
+/// η P, and the block `sse.ship.jet_power` says how many watts each newton
+/// of thrust carries at this exhaust speed (2 / v_e at chemical speeds).
 pub fn thrust_from_power(power_w: f64, efficiency: f64, exhaust_km_s: f64) -> f64 {
-    2.0 * efficiency * power_w / (exhaust_km_s * 1000.0).max(1e-9)
+    let per_newton = crate::sums::jet_power(1.0, (exhaust_km_s * 1000.0).max(1e-9));
+    efficiency * power_w / per_newton
 }
 
 /// The ship's readings from its fitted engines: acceleration (g) at a mass
-/// in tonnes, and the thrust-weighted exhaust speed (km/s).
+/// in tonnes (`sse.ship.thrust_to_weight`), and the exhaust speed of them
+/// all firing together, thrust over mass flow (`sse.ship.blended_exhaust`),
+/// km/s.
 pub fn readings(l: &Ledger, mass_t: f64) -> (f64, f64) {
-    let a = l.thrust_n / (mass_t * 1000.0).max(1e-9) / G0;
-    let ve = if l.thrust_n > 0.0 {
+    let a = crate::sums::thrust_to_weight(l.thrust_n, (mass_t * 1000.0).max(1e-9));
+    let (_, ve) = crate::sums::blend(
         l.engines
             .iter()
-            .map(|e| e.thrust_n * e.exhaust_km_s)
-            .sum::<f64>()
-            / l.thrust_n
-    } else {
-        0.0
-    };
-    (a, ve)
+            .map(|e| (e.thrust_n, e.exhaust_km_s * 1000.0)),
+    );
+    (a, ve / 1000.0)
 }

@@ -8,15 +8,34 @@
    "version": "1.0.0",
    "cost": "trivial",
    "inputs": [
-    { "port": "closing_speed", "letter": "v" },
-    { "port": "acceleration", "letter": "a" }
+    {
+     "port": "closing_speed",
+     "letter": "v"
+    },
+    {
+     "port": "acceleration",
+     "letter": "a"
+    }
    ],
    "outputs": [
-    { "port": "braking_distance", "letter": "d" }
+    {
+     "port": "braking_distance",
+     "letter": "d"
+    }
    ],
    "checks": [
-    { "port": "closing_speed", "min": 0, "finite": true, "says": "the closing speed must be zero or more, got {}" },
-    { "port": "acceleration", "min": 0, "finite": true, "says": "the acceleration must be zero or more, got {}" }
+    {
+     "port": "closing_speed",
+     "min": 0,
+     "finite": true,
+     "says": "the closing speed must be zero or more, got {}"
+    },
+    {
+     "port": "acceleration",
+     "min": 0,
+     "finite": true,
+     "says": "the acceleration must be zero or more, got {}"
+    }
    ],
    "references": [
     "Halliday, D., Resnick, R. and Walker, J. 2018, Fundamentals of Physics, 11th edn, Wiley, section 2.4 (motion at constant acceleration: v² = v₀² + 2aΔx, so stopping from v at a steady a takes v² / 2a). https://www.wiley.com/en-us/Fundamentals+of+Physics%2C+11th+Edition-p-9781119306856"
@@ -26,11 +45,23 @@
     "name": "How far a ship needs to stop at full thrust",
     "formula": "d = if a <= 0 then 0 else v * v / (2 * a)",
     "inputs": {
-     "v": { "kind": "flight.closing_speed", "unit": "m s-1", "name": "speed towards the target" },
-     "a": { "kind": "flight.acceleration", "unit": "m s-2", "name": "acceleration at full thrust" }
+     "v": {
+      "kind": "flight.closing_speed",
+      "unit": "m s-1",
+      "name": "speed towards the target"
+     },
+     "a": {
+      "kind": "flight.acceleration",
+      "unit": "m s-2",
+      "name": "acceleration at full thrust"
+     }
     },
     "outputs": {
-     "d": { "kind": "flight.braking_distance", "unit": "m", "name": "braking distance" }
+     "d": {
+      "kind": "flight.braking_distance",
+      "unit": "m",
+      "name": "braking distance"
+     }
     },
     "source": {
      "text": "Halliday, Resnick and Walker 2018, Fundamentals of Physics",
@@ -42,45 +73,114 @@
      "science": "Constant deceleration from v to rest covers v squared over twice the deceleration. The ship's thrust over its mass now is used throughout; a ship that burns propellant gets lighter and brakes a little harder, so the true distance is a little shorter than this. No thrust gives no braking, answered as 0 and said so by the reader."
     },
     "examples": [
-     { "v": 1000.0, "a": 10.0, "d": 50000.0 },
-     { "v": 4330.0, "a": 0.0, "d": 0.0 }
+     {
+      "v": 1000.0,
+      "a": 10.0,
+      "d": 50000.0
+     },
+     {
+      "v": 4330.0,
+      "a": 0.0,
+      "d": 0.0
+     }
     ]
    }
   },
   {
    "id": "sse.flight.burn_time",
-   "version": "1.0.0",
+   "version": "2.0.0",
    "cost": "trivial",
    "inputs": [
-    { "port": "delta_v", "letter": "dv" },
-    { "port": "exhaust_speed", "letter": "v" },
-    { "port": "start_mass", "letter": "m0" },
-    { "port": "thrust", "letter": "F" }
+    {
+     "port": "delta_v",
+     "letter": "dv"
+    },
+    {
+     "port": "exhaust_speed",
+     "letter": "v"
+    },
+    {
+     "port": "start_mass",
+     "letter": "m0"
+    },
+    {
+     "port": "thrust",
+     "letter": "F"
+    }
    ],
    "outputs": [
-    { "port": "burn_time", "letter": "t" }
+    {
+     "port": "burn_time",
+     "letter": "t"
+    }
    ],
    "checks": [
-    { "port": "delta_v", "min": 0, "finite": true, "says": "the burn's change of speed must be zero or more, got {}" },
-    { "port": "exhaust_speed", "min": 0, "finite": true, "says": "exhaust speed must be zero or more, got {}" },
-    { "port": "start_mass", "min": 0, "finite": true, "says": "the mass when the burn starts must be zero or more, got {}" },
-    { "port": "thrust", "min": 0, "finite": true, "says": "thrust must be zero or more, got {}" }
+    {
+     "port": "delta_v",
+     "min": 0,
+     "finite": true,
+     "says": "the burn's change of speed must be zero or more, got {}"
+    },
+    {
+     "port": "exhaust_speed",
+     "min": 0,
+     "finite": true,
+     "says": "exhaust speed must be zero or more, got {}"
+    },
+    {
+     "port": "start_mass",
+     "min": 0,
+     "finite": true,
+     "says": "the mass when the burn starts must be zero or more, got {}"
+    },
+    {
+     "port": "thrust",
+     "min": 0,
+     "finite": true,
+     "says": "thrust must be zero or more, got {}"
+    }
    ],
    "references": [
-    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, sections 2.3 and 4.1 (mass flow is thrust over exhaust speed; the propellant a burn of Δv uses follows from the rocket equation, m₀(1 − e^(−Δv/v_e)), so at steady thrust the burn lasts that mass over the flow). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651"
+    "Sutton, G. P. and Biblarz, O. 2017, Rocket Propulsion Elements, 9th edn, Wiley, sections 2.3 and 4.1 (mass flow is thrust over exhaust speed; the propellant a burn of Δv uses follows from the rocket equation, m₀(1 − e^(−Δv/v_e)), so at steady thrust the burn lasts that mass over the flow). https://www.wiley.com/en-us/Rocket+Propulsion+Elements%2C+9th+Edition-p-9781118753651",
+    "Ackeret, J. 1946, Zur Theorie der Raketen, Helvetica Physica Acta 19, 103 (the relativistic rocket equation: the change of speed is c tanh((v_e / c) ln(m0 / m1)), which is Tsiolkovsky's v_e ln(m0 / m1) at speeds well below light's; the ship's rest mass falls at thrust over exhaust speed); the equation is restated and derived in Haug, E. G. 2018, The ultimate limits of the relativistic rocket equation: the Planck photon rocket, arXiv:1807.10280, section 2. https://arxiv.org/abs/1807.10280"
    ],
-   "shown": "t = (m₀ v_e / F)(1 − e^(−Δv / v_e))",
+   "shown": "t = (m₀ v_e / F)(1 − m₁ / m₀), m₀ / m₁ = exp((c / v_e) artanh(Δv / c))",
    "equation": {
     "name": "How long a burn takes at steady thrust",
-    "formula": "t = if F <= 0 or v <= 0 then 0 else m0 * v / F * (1 - exp(-dv / v))",
+    "formula": "u = dv / c\ns = u * u\ny = if u < 1 / 32 then u * (1 + s * (1 / 3 + s * (1 / 5 + s * (1 / 7 + s * (1 / 9 + s * (1 / 11 + s / 13)))))) else if u >= 1 then 0 else ln((1 + u) / (1 - u)) / 2\nx = if v <= 0 then 0 else c / v * y\nt = if F <= 0 or v <= 0 then 0 else if u >= 1 then m0 * v / F else m0 * v / F * (0 - expm1(0 - x))",
     "inputs": {
-     "dv": { "kind": "ship.delta_v", "unit": "m s-1", "name": "change of speed the burn gives" },
-     "v": { "kind": "ship.exhaust_speed", "unit": "m s-1", "name": "exhaust speed" },
-     "m0": { "kind": "ship.start_mass", "unit": "kg", "name": "whole mass when the burn starts" },
-     "F": { "kind": "ship.thrust", "unit": "N", "name": "thrust" }
+     "dv": {
+      "kind": "ship.delta_v",
+      "unit": "m s-1",
+      "name": "change of speed the burn gives"
+     },
+     "v": {
+      "kind": "ship.exhaust_speed",
+      "unit": "m s-1",
+      "name": "exhaust speed"
+     },
+     "m0": {
+      "kind": "ship.start_mass",
+      "unit": "kg",
+      "name": "whole mass when the burn starts"
+     },
+     "F": {
+      "kind": "ship.thrust",
+      "unit": "N",
+      "name": "thrust"
+     },
+     "c": {
+      "kind": "constant.c",
+      "unit": "m s-1",
+      "name": "speed of light"
+     }
     },
     "outputs": {
-     "t": { "kind": "flight.burn_time", "unit": "s", "name": "length of the burn" }
+     "t": {
+      "kind": "flight.burn_time",
+      "unit": "s",
+      "name": "length of the burn"
+     }
     },
     "source": {
      "text": "Sutton and Biblarz 2017, Rocket Propulsion Elements",
@@ -89,12 +189,28 @@
     },
     "explain": {
      "curious": "A big push from a weak engine takes a long time: a chemical rocket's capture burn lasts minutes, an ion drive's the best part of a year.",
-     "science": "At steady thrust the propellant flows at F / v_e. The propellant a burn of Δv spends is m₀(1 − e^(−Δv/v_e)) by Tsiolkovsky, so the burn lasts that mass over the flow. No thrust or no exhaust speed gives 0, said so by the reader."
+     "science": "At steady thrust the ship's mass flows at F / v_e. The share of it a burn of Δv spends is 1 - m1/m0 from the relativistic rocket (the same mass ratio as sse.ship.mass_ratio; Tsiolkovsky's 1 − e^(−Δv/v_e) at chemical speeds), so the burn lasts that mass over the flow. No thrust or no exhaust speed gives 0, said so by the reader."
     },
     "examples": [
-     { "dv": 1000.0, "v": 4000.0, "m0": 10000.0, "F": 50000.0, "t": 176.9593735428761 },
-     { "dv": 1000.0, "v": 4000.0, "m0": 10000.0, "F": 0.0, "t": 0.0 }
+     {
+      "dv": 1000.0,
+      "v": 4000.0,
+      "m0": 10000.0,
+      "F": 50000.0,
+      "t": 176.95937354345378,
+      "tolerance": 1e-12
+     },
+     {
+      "dv": 1000.0,
+      "v": 4000.0,
+      "m0": 10000.0,
+      "F": 0.0,
+      "t": 0.0
+     }
     ]
+   },
+   "constants": {
+    "c": "constants/c"
    }
   }
  ]

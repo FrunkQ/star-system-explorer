@@ -955,6 +955,16 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("ship.start_mass", "a stack's whole mass when a stage lights"),
     ("ship.burnout_mass", "a stack's whole mass when that stage's propellant is spent"),
     ("ship.delta_v", "change of speed a burn gives"),
+    // One set of ship sums (SS1).
+    ("ship.mass_ratio", "mass at lighting over mass at burnout"),
+    ("ship.burned_share", "share of the mass at lighting a burn spends"),
+    ("ship.propellant_flow", "mass a drive spends each second"),
+    ("ship.exhaust_energy_per_u", "kinetic energy of each atomic mass unit of exhaust"),
+    ("ship.exhaust_light", "wavelength of a photon carrying one exhaust particle's energy"),
+    ("ship.shield_areal_density", "radiation shield mass on each square metre"),
+    ("ship.shell_area", "outer shell a shield covers"),
+    ("ship.shield_mass", "mass of a radiation shield"),
+    ("ship.thrust_to_weight", "push in standard gravities: thrust over weight at Earth"),
     // Flight (TV7).
     ("flight.closing_speed", "speed of a ship towards its target"),
     ("flight.acceleration", "acceleration a ship's drive gives at full thrust"),

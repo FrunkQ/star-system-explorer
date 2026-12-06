@@ -12,6 +12,7 @@ mod atmos;
 #[cfg(test)]
 mod atmos_tests;
 mod bake;
+mod ship_sums;
 #[cfg(test)]
 mod bake_tests;
 #[cfg(test)]
@@ -117,6 +118,8 @@ mod place_chain;
 mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
+#[cfg(test)]
+mod ship_sums_tests;
 pub mod protocol;
 mod radiation;
 #[cfg(test)]
@@ -796,6 +799,10 @@ pub struct Kernel {
     /// ND6: each pack's sources, fudges and reproduction report, worked
     /// out when the stack loaded.
     reports: Vec<trust::PackReport>,
+    /// SS1: the parts palette and ship rules in force (built-in base-parts
+    /// and base-ships, then the stack's), for `ship_sums`. Moves behind the
+    /// settings door (`sse_physics::read`) when it lands.
+    ship_parts: std::sync::Arc<sse_nav::build::ShipParts>,
     /// `reference_tiles`' private Solar System, kept until the stack loads again.
     reference: Option<Universe>,
     /// KR2: the one kept-results store (`sse_kept`), put in force for every
@@ -1386,6 +1393,7 @@ impl Kernel {
             codes: sse_codes::Codes::default(),
             universe: None,
             reports: vec![],
+            ship_parts: std::sync::Arc::new(ship_sums::parts_in(&[])),
             reference: None,
             kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
             stamp: format!("sse-kernel {KERNEL_VERSION}"),
@@ -4312,6 +4320,7 @@ impl Kernel {
                         self.atoms = atoms;
                         self.stack = Some((stack, flows));
                         self.reports = reports;
+                        self.ship_parts = std::sync::Arc::new(ship_sums::parts_in(&ms));
                         self.observe = observe;
                         self.codes = codes;
                         self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
@@ -8136,6 +8145,31 @@ impl Kernel {
                 }
                 Response::ShipPowerIs { power }
             }
+            Request::ShipSums {
+                ship,
+                build,
+                year,
+                shell_m2,
+                waste_per_jet,
+                legs,
+                refuel,
+                reserve,
+            } => Response::ShipSumsAre {
+                sums: ship_sums::answer(
+                    &self.ship_parts,
+                    &self.observe.reference,
+                    ship_sums::Ask {
+                        ship: ship.as_ref(),
+                        build: build.as_ref(),
+                        year,
+                        shell_m2,
+                        waste_per_jet,
+                        legs: legs.as_deref(),
+                        refuel: refuel.unwrap_or(false),
+                        reserve,
+                    },
+                )?,
+            },
             Request::LogFlight {
                 construct,
                 piece,

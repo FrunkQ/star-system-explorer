@@ -2216,6 +2216,40 @@ pub enum Request {
         #[ts(optional, type = "unknown")]
         radiator: Option<serde_json::Value>,
     },
+    /// SS1: the one set of ship sums. Give `ship` (a stock id or a record)
+    /// or `build` (a builder recipe, `sse.build/1`, summed from the parts
+    /// palette in force; `year` picks the truss alloy, default 2026). The
+    /// answer is the ship `record` every flight reads, its `needs` (drive at
+    /// full tanks, tanks, crew and cargo room, waste heat, radiators,
+    /// shield over `shell_m2` or the build's crew rooms), a build's
+    /// `totals`, and with `legs` the propellant for them (`refuel`,
+    /// `reserve`: default the ship's). Every figure is its block's.
+    ShipSums {
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        ship: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        build: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        year: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        shell_m2: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        waste_per_jet: Option<f64>,
+        #[serde(default)]
+        #[ts(optional, type = "{ dv_m_s: number, cargo_t?: number }[]")]
+        legs: Option<Vec<sse_nav::sums::Leg>>,
+        #[serde(default)]
+        #[ts(optional)]
+        refuel: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        reserve: Option<f64>,
+    },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav
     /// `Piece`: `{from_s, to_s?, state, mark, src?, why?}`), `event`
@@ -3731,6 +3765,7 @@ impl Request {
             Request::OrbitsAt { .. } => "orbits_at",
             Request::OrbitStability { .. } => "orbit_stability",
             Request::ShipPower { .. } => "ship_power",
+            Request::ShipSums { .. } => "ship_sums",
             Request::LogFlight { .. } => "log_flight",
             Request::FlightLog { .. } => "flight_log",
             Request::SolveFlight { .. } => "solve_flight",
@@ -4217,6 +4252,7 @@ pub fn ops() -> Vec<OpInfo> {
             "linear in bodies x times (at most 64 times); 16 Newton steps each",
         ),
         o("ship_power", Cost::Trivial, "linear in the ship's parts"),
+        o("ship_sums", Cost::Trivial, "linear in the build's parts"),
         o("log_flight", Cost::Trivial, "one record event, and one for each construct a split or join touches"),
         o("flight_log", Cost::Light, "linear in the record events; with where_at, one Kepler or Lambert solve"),
         o("solve_flight", Cost::Light, "one Lambert solve per planned leg"),
@@ -5448,6 +5484,11 @@ pub enum Response {
     ShipPowerIs {
         #[ts(type = "unknown")]
         power: serde_json::Value,
+    },
+    /// `ship_sums`: `{record, needs, totals?, legs?, blocks}`.
+    ShipSumsAre {
+        #[ts(type = "unknown")]
+        sums: serde_json::Value,
     },
     /// `log_flight`: the entry's id, the entries a split or join seeded in
     /// other constructs' logs, and notes (a split on a course seeds nothing).
