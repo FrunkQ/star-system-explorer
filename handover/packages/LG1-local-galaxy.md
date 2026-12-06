@@ -19,11 +19,14 @@ is the list of what it had to do (parity audit `handover/status/sse3-parity-2026
   systems are named where they sit at a slot. Declared under `galaxy.events` in `packs/base-time` (TP4).
 - **The map** (`LocalMap.svelte`, sums in `packages/ui-contract/src/local-map.ts`): Chart (flat, systems on stalks),
   3D (turnable: drag turns, shift-drag slides, wheel zooms, double-click resets; four set turns), True (star glow in
-  each star's colour) and Wireframe (through the wireframe look; `wire.ts` is a stand-in for the renderer's
-  `wireSvg` until the wireframe thread's PR merges). Grids: square, hex, and Traveller sectors (hex = 1 pc,
+  each star's colour) and Wireframe (the one Wireframe module's `wireSvg`, WF1, fed the theme's own inks by
+  `wire.ts`; Vector paints its dark ground). Grids: square, hex, and Traveller sectors (hex = 1 pc,
   32 by 40 sectors, subsectors A to P, the hex code under the pointer when placing). Heights stretch, distances
   can leave height out, a picture can sit behind the map.
-- **Hand tools** from SSE3: place, move (keeps height), set depth, links between systems (`set_link`: name, kind,
+- With nothing placed (a Solar System campaign, the Explore desk), the galaxy's stars still show, on by default
+  within 10 pc, round the campaign's system; one with no star of its own yet gets the stars at the Sun's distance
+  from the galaxy's centre, and says so. Found by the photoreal ladder shoot.
+- **Hand tools** from SSE3: place, move (keeps height), set depth, links between systems (`set_link`, a shared write through WD1's `write` door: name, kind,
   one way or both) and unlink, centre on any system, a list view, and "Grow a system here" on any galaxy star.
 - **Galaxies nearby** (`cluster-map/Nearby.svelte`) gains Wireframe; Chart, 3D and True were there.
 

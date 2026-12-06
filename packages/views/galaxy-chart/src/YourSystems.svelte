@@ -202,7 +202,7 @@
   const prefKey = $derived(`sse4.local-map.${root}`);
   type MapPicture = { url: string; width: number; aspect: number; cx: number; cy: number; rot_deg: number; opacity: number };
   type MapPrefs = { grid: MapGrid; stretch: number; reach: number; centre: string | null; flatDistances: boolean; picture: MapPicture | null };
-  const DEFAULT_PREFS: MapPrefs = { grid: "squares", stretch: 1, reach: 0, centre: null, flatDistances: false, picture: null };
+  const DEFAULT_PREFS: MapPrefs = { grid: "squares", stretch: 1, reach: 10, centre: null, flatDistances: false, picture: null };
   let prefs = $state<MapPrefs>({ ...DEFAULT_PREFS });
   let prefsFor = "";
   $effect(() => {
@@ -228,7 +228,12 @@
   const shownGrid = $derived<MapGrid>(prefs.grid === "traveller" && hexSize === null ? "hex" : prefs.grid);
 
   // The centre system: the GM's "Centre the map here", else the campaign's own, else the first placed.
-  const centre = $derived(placed.find((x) => x.system === prefs.centre) ?? placed.find((x) => x.system === ownSystem) ?? placed[0] ?? null);
+  // With nothing placed yet (a Solar System campaign, say), the galaxy's stars still show, round the campaign's own
+  // system (or its first), which then stands at the map's middle.
+  const loneCentre = $derived(placed.length ? null : (all.find((x) => x.system === ownSystem) ?? all[0] ?? null));
+  const centre = $derived(
+    placed.find((x) => x.system === prefs.centre) ?? placed.find((x) => x.system === ownSystem) ?? placed[0] ?? (loneCentre ? { ...loneCentre, position: { x: 0, y: 0, z: 0 } } : null),
+  );
   let local = $state<LocalStars | null>(null);
   let localProblem = $state<string | null>(null);
   let lgen = 0;
@@ -240,9 +245,20 @@
     const g = ++lgen;
     if (!reach || !c || !ctx.session.localStars) return void ((local = null), (localProblem = null));
     localProblem = null;
-    void ctx.session.localStars({ centre: c, radius_pc: reach, systems, limit: 4000 }).then((r) => {
+    const ask = { radius_pc: reach, systems, limit: 4000 };
+    void ctx.session.localStars({ centre: c, ...ask }).then(async (r) => {
       if (g !== lgen) return;
-      if (!r.ok) return void ((local = null), (localProblem = r.code === "bad_address" ? `${centre?.title ?? "This system"} has no place among the galaxy's stars yet (it is given one when it is adopted).` : r.message));
+      if (!r.ok && r.code === "bad_address" && ctx.session.localStars) {
+        // Not adopted, so no star of its own: show the stars at the Sun's distance from the galaxy's centre, and say so.
+        const sun = await ctx.session.localStars(ask);
+        if (g !== lgen) return;
+        if (sun.ok) {
+          local = readLocalStars(sun.local);
+          localProblem = `${centre?.title ?? "This system"} has no star of its own among the galaxy's yet (it is given one when it is adopted), so these are the stars at the Sun's distance from the galaxy's centre.`;
+          return;
+        }
+      }
+      if (!r.ok) return void ((local = null), (localProblem = r.message));
       local = readLocalStars(r.local);
     });
   });
@@ -257,7 +273,9 @@
     }
     return out;
   });
-  const mapSystems = $derived<MapSystem[]>(placed.map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x) })));
+  const mapSystems = $derived<MapSystem[]>(
+    (placed.length ? placed : centre && fieldStars.length ? [centre] : []).map((x) => ({ system: x.system, title: x.title, position: x.position!, pen: penFor(x), life: x.summary.life.length > 0, stars: x.summary.stars, href: link(x) })),
+  );
 
   // A field star pressed: it says what it is, and on the GM's seat it can be grown into a system (the home cell's way).
   let star = $state<LocalStar | null>(null);
@@ -390,7 +408,7 @@
     {/if}
   {/if}
 
-  {#if listed && (placed.length || canPlace)}
+  {#if listed && (placed.length || canPlace || loneCentre)}
     <div class="mapbar" data-map-bar>
       <label>Grid
         <select value={shownGrid} onchange={(e) => setPref("grid", (e.currentTarget as HTMLSelectElement).value as MapGrid)} data-map-grid-choice>
@@ -400,7 +418,7 @@
       {#if style === "3d" || style === "true" || style === "wireframe" || placed.some((x) => x.position && x.position.z !== 0)}
         <label>Heights
           <select value={String(prefs.stretch)} onchange={(e) => setPref("stretch", Number((e.currentTarget as HTMLSelectElement).value))} data-map-stretch>
-            {#each [1, 2, 5, 10] as k (k)}<option value={String(k)}>{k === 1 ? "true" : `stretched ${k}×`}</option>{/each}
+            {#each [1, 2, 5, 10] as k (k)}<option value={String(k)}>{k === 1 ? "as they are" : `stretched ${k}×`}</option>{/each}
           </select>
         </label>
       {/if}
@@ -446,7 +464,7 @@
           {/each}
         </tbody>
       </table>
-    {:else if placed.length || canPlace}
+    {:else if placed.length || canPlace || fieldStars.length}
       <LocalMap
         systems={mapSystems}
         {routes}
@@ -457,7 +475,7 @@
         grid={shownGrid}
         {hexSize}
         names={hudShows(hud, "labels")}
-        showGrid={hudShows(hud, "grid") && placed.length + fieldStars.length > 1}
+        showGrid={hudShows(hud, "grid") && mapSystems.length + fieldStars.length > 1}
         wire={wireLook}
         unitWords={unitWords}
         armed={placing ? { what: "place", say: ghostSay } : linking ? { what: "link", from: all.find((x) => x.system === linking!.from)?.position ?? undefined, say: ghostSay } : null}

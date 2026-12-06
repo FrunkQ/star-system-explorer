@@ -28,7 +28,7 @@
 <script lang="ts">
   import { Pencilled, penStyle, type Pen } from "../../../chart-grammar/src/index.ts";
   import { dragTurn, fitProjected, hexAt, hexGrid, projectPoint, squareGrid, starDot, subsectorLines, travellerHex, mapScaleBar, starColour, sayNumber, type LocalStar, type MapGrid, type MapPoint, type MapSegment, type MapTurn, type ViewStyle, type SystemRoute } from "../../../ui-contract/src/index.ts";
-  import { wireSvg, type WireLook } from "./wire.ts";
+  import { wireInk, wireSvg, type WireLook } from "./wire.ts";
 
   let {
     systems,
@@ -234,7 +234,7 @@
     }
     return out;
   });
-  const ink = $derived(wireSvg(wire, { ground: "var(--sse-ground)", line: "var(--sse-accent)" }));
+  const ink = $derived(wireSvg(wire, (void style, wireInk(svg))));
   const isTrue = $derived(style === "true");
   const isWire = $derived(style === "wireframe");
   const ghostPoint = $derived(ghost && armed?.what === "place" ? planeAt(ghost[0], ghost[1]) : null);
@@ -266,7 +266,7 @@
     data-placing={armed?.what === "place" ? "new" : undefined}
   >
     <rect class="box" x="8" y="8" width={S - 16} height={S - 16} />
-    {#if isTrue}<rect class="space" x={-S} y={-S} width={S * 3} height={S * 3} />{/if}
+    {#if isTrue}<rect class="space" x={-S} y={-S} width={S * 3} height={S * 3} />{:else if isWire && wire === "vector"}<rect x={-S} y={-S} width={S * 3} height={S * 3} fill={ink.ground} data-wire-ground />{/if}
     {#if picture && !isWire}
       {@const o = at({ x: picture.cx, y: picture.cy, z: 0 })}
       {@const ex = at({ x: picture.cx + 1, y: picture.cy, z: 0 })}
@@ -319,7 +319,7 @@
           <circle cx={p.x} cy={p.y} r={size(s) * 1.8 * k} fill="url(#lm-glow)" style="mix-blend-mode: screen" />
           <circle class="ours" cx={p.x} cy={p.y} r={(size(s) + 4) * k} />
         {:else if isWire}
-          <circle cx={p.x} cy={p.y} r={size(s) * k} style="fill: {ink.face.fill}; fill-opacity: {ink.face.fillOpacity}; stroke: {ink.face.stroke}; stroke-width: {ink.line.strokeWidth}" />
+          <circle cx={p.x} cy={p.y} r={size(s) * k} style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" />
           {#if s.stars > 1}<circle cx={p.x} cy={p.y} r={(size(s) + 4) * k} fill="none" style="stroke: {ink.line.stroke}" />{/if}
         {:else}
           <Pencilled pen={s.pen} cx={p.x} cy={p.y} r={(size(s) + (s.stars > 1 ? 4 : 0)) * k}>

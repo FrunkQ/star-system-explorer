@@ -36,6 +36,11 @@ try {
   const ys = page.locator(".ys");
   const map = ys.locator("figure.map svg");
 
+  // Nothing placed yet: the galaxy's stars still show, round the campaign's system (here at the Sun's distance, as
+  // the fixture has no star of its own).
+  await ys.locator("[data-field-star]").first().waitFor({ state: "attached", timeout: 30000 });
+  assert.match(await ys.locator("[data-local-problem]").innerText(), /Sun's distance/);
+
   // Two systems by hand: one grown where pressed, one near it.
   await ys.locator("[data-place-system]").click();
   const box = await map.boundingBox();

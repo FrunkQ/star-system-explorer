@@ -27,7 +27,7 @@
   import { onDestroy, untrack } from "svelte";
   import { galaxyFace, glowPicture, SPACE_CSS } from "../../../renderer/src/index.ts";
   import { galaxyTypePicture } from "../../../renderer/src/galaxy-types.ts";
-  import { wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
+  import { wireInk, wireSvg, type WireLook } from "../../galaxy-chart/src/wire.ts";
   import { FREE_START, NEARBY_REACHES, biggestNeighbours, foamCells, turnOf, firstInfall, pathAt, satelliteStateWords, streamArc, boundPairs, meetWords, cellHalo, galaxyDistanceWords, galaxyColour, galaxyTypeWords, haloR200, lightTravelWords, nearbyAt, nearbyRadius, nearbyScaleBar, projectNearby, readNearby, readableFactor, sci, withinReach, type HaloCell, type NearGalaxy, type NearbyRead, type NearbyReach, type NearbySeen, type NearbyTurn, type SatellitePath, type GalaxyChart, type ViewSession } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -278,7 +278,8 @@
   const isTrue = $derived(look === "true");
   // Wireframe (LG1): the same space as lines only, in the shared Wireframe looks.
   const isWire = $derived(look === "wireframe");
-  const ink = $derived(wireSvg(wire, { ground: "var(--sse-ground)", line: "var(--sse-accent)" }));
+  let wireEl = $state<SVGSVGElement | null>(null);
+  const ink = $derived(wireSvg(wire, (void look, wireInk(wireEl))));
   const pictures = new Map<string, string>();
   function pictureOf(g: NearGalaxy): string {
     let u = pictures.get(g.address);
@@ -395,7 +396,7 @@
   {:else if read}
     <div class="split">
       <figure class="map">
-        <svg class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
+        <svg bind:this={wireEl} class:wire={isWire} style={isWire ? `--wire-line: ${ink.line.stroke}; --wire-op: ${ink.line.strokeOpacity}` : undefined} data-nearby-look={look} viewBox="0 0 {S} {S}" role="img" aria-label="Galaxies within {R} megaparsecs of home, {seen === 'above' ? 'seen from above our disc' : seen === 'edge' ? 'seen edge-on along our disc' : seen === 'free' ? 'turned freely: drag to turn' : 'seen tilted'}{isTrue ? ', each in its own light' : ''}" onpointerleave={() => (hover = null)} onpointerdown={down} onpointermove={moveDrag} onpointerup={up} onpointercancel={up} class:turning={seen === "free"} data-nearby-turn={seen === "free" ? `${Math.round(turn.yaw_deg)} ${Math.round(turn.tilt_deg)}` : ""}>
           {#if !aim}<rect class="ground" x="0" y="0" width={S} height={S} style:fill={isTrue ? SPACE_CSS : undefined} data-nearby-true={isTrue ? "" : undefined} />{/if}
           {#if !isTrue || hud}
             {#if turn.tilt_deg >= 89.5}
@@ -465,7 +466,7 @@
               {:else if isTrue}
                 <circle cx={m.x} cy={m.y} r={Math.max(3, 2.5 * m.r + 1)} fill={m.colour} opacity={0.22 * lightOf(m.g)} /><circle cx={m.x} cy={m.y} r={Math.max(1.1, m.r)} fill={m.colour} opacity={lightOf(m.g)} data-galaxy-light />
               {:else if isWire && m.r > 2.5}
-                <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" style="fill: {ink.face.fill}; fill-opacity: {ink.face.fillOpacity}; stroke: {ink.face.stroke}; stroke-width: {ink.line.strokeWidth}" data-wire-galaxy />
+                <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" data-wire-galaxy />
               {:else if isWire}
                 <circle cx={m.x} cy={m.y} r={ink.dot.r + 0.4 * m.r} fill={ink.dot.fill} data-wire-galaxy />
               {:else if m.r > 2.5}
