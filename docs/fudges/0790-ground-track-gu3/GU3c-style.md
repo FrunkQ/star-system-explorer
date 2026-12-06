@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU3c-style | `ground.json` `rivers.meander_share`, `steep_slope`, `braid_coeff` | Braided above Leopold and Wolman's Earth line, steep above 3%, meandering below half the braid slope, straight between; the line is used with the same coefficients on every world | No rule separates straight from meandering channels; the braid line is fitted to Earth rivers in m³/s | A pattern rule in dimensionless flow and bank strength (Parker 1976 or Eaton et al. 2010) so other gravities and liquids shift the lines | Open |

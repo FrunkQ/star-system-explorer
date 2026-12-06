@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-rivers.ts` `RIVER_BANK_SLOPE` (GU2, "Baked ground: river bank slope") | A carved channel's banks rise from its bankfull edge to the ground at one slope, 0.5 (about 27 degrees), and its bed is a parabola from the bankfull depth at the centre to nothing at the edge | the kernel's rivers (GU3c) give each reach's bankfull width and depth, not the shape of its cross-section or banks | a bank angle from the bank material's strength and the ground character's loose layer (angle of repose for loose banks, steeper in cohesive or frozen ground), and a cross-section from the river's style (braided wide and flat, meandering asymmetric) | Stand-in |

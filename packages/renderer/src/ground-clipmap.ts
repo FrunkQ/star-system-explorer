@@ -22,6 +22,7 @@ import { cubeDirection as direction, type SurfaceTile } from "../../ui-contract/
 import { groundColours, siteFrame } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
 import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
+import { RiverCarves, type River } from "./ground-rivers.ts";
 
 type V3 = [number, number, number];
 
@@ -146,6 +147,8 @@ export interface ClipmapSetup {
   character?: readonly GroundCharacterTile[];
   /** The landform table's features round the site below the fact floor (`read_ground_character`'s site), stamped on what is drawn. */
   landforms?: readonly Landform[];
+  /** The kernel's rivers round the site (the same read's `rivers`): their channels carved into what is drawn. */
+  rivers?: readonly River[];
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
   reach_m?: number;
   /**
@@ -189,6 +192,8 @@ export class GroundClipmap {
   readonly hurstPct: Uint8Array;
   /** The landforms as stamps (null: none read). */
   readonly stamps: LandformStamps | null;
+  /** The rivers' channels as carves (null: none read). */
+  readonly carves: RiverCarves | null;
   private charByKey = new Map<string, GroundCharacterTile>();
   readonly frame: ReturnType<typeof siteFrame>;
   private byKey = new Map<string, SurfaceTile>();
@@ -213,6 +218,16 @@ export class GroundClipmap {
     this.stamps = setup.landforms?.length
       ? new LandformStamps(
           setup.landforms,
+          (d) => {
+            const { u, v } = faceCoords(this.face, d);
+            return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
+          },
+          (px, py) => this.localOfNode(px, py),
+        )
+      : null;
+    this.carves = setup.rivers?.length
+      ? new RiverCarves(
+          setup.rivers,
           (d) => {
             const { u, v } = faceCoords(this.face, d);
             return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
@@ -293,9 +308,12 @@ export class GroundClipmap {
       for (const [x0, y0, x1, y1] of rects) {
         if (k === 0) {
           for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) this.bakeKernel(i, j);
-        } else {
-          this.bakeRect(L, x0, y0, x1, y1);
-          this.stamps?.stamp(L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
+        } else this.bakeRect(L, x0, y0, x1, y1);
+        // What is drawn on top of the chain: the landforms stamped, then the rivers' channels carved through them.
+        if (this.stamps || this.carves) {
+          if (this.stamps && k > 0) this.stamps.stamp(L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
+          else for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) L.lf[mod(j, n) * n + mod(i, n)] = 0;
+          this.carves?.carve(L.h, L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
         }
       }
       L.filled = true;
@@ -513,7 +531,7 @@ export class GroundClipmap {
     for (let k = Math.min(finest, this.levels.length - 1); k >= 0; k--) {
       const px = p0x * 2 ** k;
       const py = p0y * 2 ** k;
-      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.stamps ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (this.s.cut?.at(x, y) ?? 0);
+      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.stamps || this.carves ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (this.s.cut?.at(x, y) ?? 0);
     }
     return Number.NaN;
   }

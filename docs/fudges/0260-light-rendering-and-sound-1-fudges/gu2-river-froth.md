@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-rivers.ts` `RIVER_FROTH_MAX`, `riverFroth` (GU2, "Baked ground: river froth") | White water covers a river's surface by its Froude number v / √(g d): none below 0.6, rising smoothly to 40% at 1.2 and above; on a river with no sea in view the froth's reflectance is sea foam's, about 0.6 | flow turns supercritical at Froude number 1, where standing waves and hydraulic jumps break the surface; how much of it whitens is not modelled | an air-entrainment share from the reach's slope, roughness and Froude number, and the froth's reflectance from the liquid's own optics | Stand-in |

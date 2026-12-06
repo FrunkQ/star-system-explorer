@@ -145,6 +145,29 @@
    "organic-sediment"
   ]
  },
+ "rivers": {
+  "about": "GU3c running rivers: channels along the drainage the wear already routed (no new flow run), sized by bankfull hydraulic geometry at this gravity, styled by slope, flowing, frozen or dry by the liquid's freezing point and whether the world is wet now.",
+  "bankfull_over_mean": 4.0,
+  "width_coeff": 4.63,
+  "width_shape": 0.0667,
+  "depth_coeff": 0.382,
+  "depth_shape": -0.0004,
+  "station_width_power": 0.26,
+  "station_depth_power": 0.4,
+  "braid_coeff": 0.012,
+  "braid_power": -0.44,
+  "meander_share": 0.5,
+  "steep_slope": 0.03,
+  "shields_threshold": 0.045,
+  "grain_density_kg_m3": {
+   "rock": 2650.0,
+   "ice": 917.0
+  },
+  "least_width_m": 0.5,
+  "snap_m": 400.0,
+  "step_floors": 1.0,
+  "most_rivers": 64
+ },
  "references": [
   "Shepard, M. K. et al. 2001, JGR 106(E12), 32777: the roughness of natural terrain, a planetary and remote sensing perspective (self-affine RMS height and Hurst exponents). doi:10.1029/2000JE001429",
   "McKay, D. S. et al. 1991, The lunar regolith, in Lunar Sourcebook ch. 7, Cambridge University Press (regolith 4-5 m on the maria, 10-15 m on the highlands)",
@@ -152,6 +175,11 @@
   "Basilevsky, A. T. et al. 2013, Planetary and Space Science 89, 118: survival times of meter-sized boulders on the surface of the Moon. doi:10.1016/j.pss.2013.07.011",
   "Claudin, P. and Andreotti, B. 2006, Earth and Planetary Science Letters 252, 30: a scaling law for aeolian dunes on Mars, Venus, Earth, and for subaqueous ripples (wavelength proportional to the drag length). doi:10.1016/j.epsl.2006.09.004",
   "Mellon, M. T. 1997, JGR 102(E11), 25617: small-scale polygonal features on Mars, seasonal thermal contraction cracks in permafrost. doi:10.1029/97JE02582",
-  "Gault, D. E. 1970, Radio Science 5, 273: saturation and equilibrium conditions for impact cratering on the lunar surface. doi:10.1029/RS005i002p00273"
+  "Gault, D. E. 1970, Radio Science 5, 273: saturation and equilibrium conditions for impact cratering on the lunar surface. doi:10.1029/RS005i002p00273",
+  "Parker, G., Wilcock, P. R., Paola, C., Dietrich, W. E. and Pitlick, J. 2007, JGR 112, F04005: physical basis for quasi-universal relations describing bankfull hydraulic geometry of single-thread gravel bed rivers, B g^0.2/Q^0.4 = 4.63 Qhat^0.0667, H g^0.2/Q^0.4 = 0.382 Qhat^-0.0004, Qhat = Q/(sqrt(g D) D^2). doi:10.1029/2006JF000549",
+  "Leopold, L. B. and Maddock, T. 1953, USGS Professional Paper 252: the hydraulic geometry of stream channels (at a station, width grows as Q^0.26 and depth as Q^0.40). doi:10.3133/pp252",
+  "Leopold, L. B. and Wolman, M. G. 1957, USGS Professional Paper 282-B: river channel patterns, braided, meandering and straight (braided above S = 0.012 Q^-0.44, Q bankfull in m^3/s). doi:10.3133/pp282B",
+  "Montgomery, D. R. and Buffington, J. M. 1997, GSA Bulletin 109(5), 596: channel-reach morphology in mountain drainage basins (step-pool and cascade reaches above about 3% slope). doi:10.1130/0016-7606(1997)109<0596:CRMIMD>2.3.CO;2",
+  "Burr, D. M., Emery, J. P., Lorenz, R. D., Collins, G. C. and Carling, P. A. 2006, Icarus 181, 235: sediment transport by liquid surficial flow, application to Titan (the same threshold and geometry rules with methane and ice grains). doi:10.1016/j.icarus.2005.11.012"
  ]
 }

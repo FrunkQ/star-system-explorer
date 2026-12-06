@@ -144,18 +144,28 @@ async function kernelCheck() {
   const golden = (await get("./pkg/contract.jsonl", "text")).trimEnd().split("\n");
   const worker = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
   const client = new KernelClient(browserPort(worker), { jsUrl: new URL("./pkg/sse_wasm.js", import.meta.url).href });
-  const got = await runContract(client, requests, packs);
-  const bad = got.map((l, i) => (l === golden[i] ? -1 : i)).filter((i) => i >= 0);
   // Contract areas: each on a fresh kernel in its own worker, as natively.
+  // They run beside the core run, a few workers at a time (each kernel is
+  // independent, so this changes no response, only the wall time).
   const areas = await get("./pkg/fixtures/areas.json");
-  for (const a of areas) {
-    const w = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
-    const c = new KernelClient(browserPort(w), { jsUrl: new URL("./pkg/sse_wasm.js", import.meta.url).href });
-    const g = await runContract(c, a.requests, packs);
-    g.forEach((l, i) => { if (l !== a.golden[i]) bad.push(`${a.name}:${i}`); });
-    if (g.length !== a.golden.length) bad.push(`${a.name}:length`);
-    w.terminate();
-  }
+  const areaBad = areas.map(() => []);
+  let next = 0;
+  const lane = async () => {
+    while (next < areas.length) {
+      const k = next++;
+      const a = areas[k];
+      const w = new Worker(new URL("./pkg/client/worker.js", import.meta.url), { type: "module" });
+      const c = new KernelClient(browserPort(w), { jsUrl: new URL("./pkg/sse_wasm.js", import.meta.url).href });
+      const g = await runContract(c, a.requests, packs);
+      g.forEach((l, i) => { if (l !== a.golden[i]) areaBad[k].push(`${a.name}:${i}`); });
+      if (g.length !== a.golden.length) areaBad[k].push(`${a.name}:length`);
+      w.terminate();
+    }
+  };
+  const lanes = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  const [got] = await Promise.all([runContract(client, requests, packs), ...Array.from({ length: lanes }, lane)]);
+  const bad = got.map((l, i) => (l === golden[i] ? -1 : i)).filter((i) => i >= 0);
+  for (const b of areaBad) bad.push(...b);
   const ok = bad.length === 0 && got.length === golden.length;
   const v = $("kverdict");
   v.textContent = ok
