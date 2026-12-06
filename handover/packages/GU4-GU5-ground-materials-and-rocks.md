@@ -39,6 +39,21 @@ pack or golden change.
   crumpled ground) and no kernel numbers. The bake now reads the coarser sample that covers each node (test in
   `ground-rocks.test.ts`, "coarse character tiles").
 
+- **Straight ridge lines on smooth ground (GU2's shader, on main too).** `wrap` in gpu-ground.ts took whole node
+  numbers into the texture by v − floor(v / n)·n; in single precision n / n can come out just under 1, so the wrap
+  returned n and `textureLoad` read off the texture (0). Each level got a crease along one column and one row; the
+  levels' creases line up into long straight lines, hidden on main by the crumpled ground. Found by colouring each
+  level and flattening normals (the lines went with the normals while the heights sent to the GPU matched the
+  processor's exactly). Fixed by rounding before the floor.
+- **Rocks darker than the dust beside them.** Rocks were lit by a plain matt law while the ground used the dusty law
+  and the surge. Both now use one shader function (`sunReflect` in gpu-ground.ts), rocks with a rock structure's
+  numbers (angular rubble, jointed bedrock, gravel lag by shape). The dusty law itself had one cosine too many:
+  Lommel-Seeliger radiance goes as μ0 / (μ0 + μ), so its ratio to Lambert (which already carries μ0) is
+  1 / (μ0 + μ), not 2 μ0 / (μ0 + μ); the old form dimmed dusty ground under a low sun. Matched to Lambert at the
+  stated reference geometry (`LS_REFERENCE`, sun 45° from the zenith seen from above); a test pins the μ0 law.
+  What is left of the difference is real: faces turned from the sun, and one kernel colour for rock and dust alike
+  (rock mineral colour waits on rock columns, S9).
+
 ## Costs (node, this cloud machine)
 - Rock placement near the eye, all classes: 7 to 8 ms, spread one class a frame (about 1 ms a frame).
 - Walking (stamp refresh): 0.27 ms a frame. First fill of the whole clipmap with rocks: 105 to 163 ms.
@@ -46,12 +61,10 @@ pack or golden change.
 - GPU frame time not measured (needs Alex's PC).
 
 ## Honest gaps
-- Straight ridge lines cross the ground in some shots. Not rocks (present with stamps off); probably GU3b landform
-  stamps (scarps, linear dunes) now visible because the ground is no longer crumpled. Unconfirmed.
-- Rocks take the node's kernel colour and get no surge, so near opposition they look darker than the dust. Rock
-  mineral colour waits on rock columns (S9).
+- Rock and dust share one kernel colour per node; mineral colour waits on S9.
 - Phone tier draws no rock shapes (stamps only). GU5b landing marks and the GU4.1 bushes slot are not done.
-- Sky black in the shots: GU1 (PR 999) not yet on main.
+- Sky black in some shots: GU1 (PR 999) not yet on main.
+- GPU frame time: measured on AC-ProArt separately (see the thread); not in this log yet.
 
 ## Screens
 Project files `sse4/handover-screens/L2-screens/` (headless Chromium, WebGL2, high tier forced for the shot):

@@ -467,18 +467,25 @@ export function reflectanceTable(): Float32Array {
 
 /**
  * The sun's light reflected by the ground at incidence cos μ0, emergence cos μ and phase angle g (cos g given), as a
- * multiple of a matt (Lambert) surface's at the same reflectance: the dusty share scatters by Lommel-Seeliger (2 μ0 /
- * (μ0 + μ) of Lambert: no dark limb), and the opposition surge adds B0 / (1 + tan(g/2) / h) near zero phase (Hapke
- * 2012 eq. 9.22's form). The shader works the same sum (gpu-ground.ts).
+ * multiple of a matt (Lambert) surface's at the same reflectance (Lambert's radiance already carries μ0): the dusty
+ * share scatters by Lommel-Seeliger, whose radiance goes as μ0 / (μ0 + μ), so 1 / (μ0 + μ) of Lambert's (no dark limb,
+ * and no extra dimming under a low sun), scaled to match Lambert at the reference geometry; the opposition surge adds
+ * B0 / (1 + tan(g/2) / h) near zero phase (Hapke 2012 eq. 9.22's form). The shader works the same sum (gpu-ground.ts),
+ * for the ground and for the rocks standing on it.
  */
 export function sunRatio(kind: number, mu0: number, mu: number, cosg: number): number {
   const s = STRUCTURES[kind]!;
-  const ls = (2 * mu0) / Math.max(1e-4, mu0 + mu);
+  const ls = LS_REFERENCE / Math.max(1e-4, mu0 + mu);
   const base = 1 - s.dusty + s.dusty * ls;
   const tanHalf = Math.sqrt(Math.max(0, 1 - cosg) / Math.max(1e-6, 1 + cosg));
   return (base * (1 + s.surge / (1 + tanHalf / s.surge_width))) / surgeAtReference(kind);
 }
 
+/**
+ * μ0 + μ at the reference geometry (the sun 45 degrees from the zenith, seen from straight above): the dusty share
+ * matches a matt surface there, as the surge is normalised at the same 45 degrees of phase.
+ */
+export const LS_REFERENCE = 1 + Math.SQRT1_2;
 /** tan of half the reference phase angle (45 degrees): the kernel's albedo is taken as what the ground shows there. */
 export const TAN_HALF_REFERENCE = Math.SQRT2 - 1;
 /**

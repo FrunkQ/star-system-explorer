@@ -16,7 +16,7 @@
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector2, Vector3 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, atan, asin, attribute, clamp, cos, cross, dot, exp2, float, floor, fwidth, int, ivec2, length, log2, max, min, mix, normalize, positionWorld, pow, reflect, select, sin, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
-import { KIT_SIZE, KitMaker, kitHas, kitPicture, reflectanceTable, STRUCTURES } from "./ground-materials.ts";
+import { KIT_SIZE, KitMaker, kitHas, kitPicture, LS_REFERENCE, reflectanceTable, STRUCTURES } from "./ground-materials.ts";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
 import { createRocksGpu } from "./gpu-rocks.ts";
 
@@ -58,9 +58,6 @@ export interface GroundGpu {
 export function createGroundGpu(n: number, levels: number, light: GroundLight, march: { sun: number; sky: number; rocks?: number } = GROUND_MARCH.ultra): GroundGpu {
   const group = new Group();
   group.frustumCulled = false;
-  // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
-  const rocks = createRocksGpu(light, march.rocks ?? 0);
-  group.add(rocks.group);
 
   // One grid: node numbers (i, j) as floats; quads split along the anti-diagonal, as surface-patch.ts groundMesh.
   const grid = new Float32Array(n * n * 2);
@@ -137,13 +134,39 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uR = uniform(1);
   const uSun = uniform(new Vector3(0, 0, 1));
   const uSunR = uniform(0.0047);
+  /**
+   * The one reflectance model (ground-materials.ts sunRatio): the sun's light off reflectance `alb` with structure
+   * `kind`'s numbers at normal `nrm`, camera-relative point `p` — Lommel-Seeliger for the dusty share, the opposition
+   * surge, a gloss lobe — ready for `light.lit` as the sun's part. The ground and the rocks on it both use it.
+   */
+  const sunReflect = (kind: N, alb: N, nrm: N, p: N): N => {
+    const rp = textureLoad(reflTex, ivec2(kind.mul(2), int(0)));
+    const rq = textureLoad(reflTex, ivec2(kind.mul(2).add(1), int(0)));
+    const V = normalize(p.negate());
+    const mu0 = max(dot(nrm, uSun), float(0));
+    const mu = max(dot(nrm, V), float(1e-3));
+    const cosg = clamp(dot(uSun, V), float(-0.999), float(1));
+    const tanHalf = sqrt(float(1).sub(cosg).div(float(1).add(cosg)));
+    const surge = float(1).add(rp.x.div(float(1).add(tanHalf.div(max(rp.y, float(1e-3)))))).div(max(rq.x, float(1e-3)));
+    const dusty = float(1).sub(rp.z).add(rp.z.mul(float(LS_REFERENCE).div(max(mu0.add(mu), float(1e-4)))));
+    // Gloss: a white lobe round the mirror direction (normalised Phong, exponent 40), its whole a few per cent.
+    const lobe = pow(max(dot(reflect(V.negate(), nrm), uSun), float(0)), 40).mul(21);
+    const spec = rp.w.mul(0.04).mul(lobe).div(max(mu0, float(0.05)));
+    return alb.mul(dusty.mul(surge)).add(vec3(spec));
+  };
+  // Rocks near the eye as shapes (GU5), on the tiers that draw them; farther and smaller ones are in the heights.
+  const rocks = createRocksGpu(light, march.rocks ?? 0, sunReflect);
+  group.add(rocks.group);
   const uN = float(n);
   const half = (n - 1) / 2;
 
   const P = (k: N, t: number): N => textureLoad(params, ivec2(int(t), k));
   /** Height relative to the eye at texel (x, y) of level k (whole numbers, already wrapped). */
   const hAt = (k: N, x: N, y: N): N => textureLoad(heights, ivec2(x, y)).depth(k).x;
-  const wrap = (v: N): N => v.sub(floor(v.div(uN)).mul(uN));
+  // Whole node numbers into the texture's 0..n-1. Rounded before the floor: v / n in single precision can land just
+  // under a whole number (n / n = 0.99999994 on some GPUs), and the unrounded wrap then reads texel n, off the texture,
+  // which comes back as 0 (a crease along each level's wrap column and row, seen as straight lines on smooth ground).
+  const wrap = (v: N): N => v.sub(floor(v.add(0.5).div(uN)).mul(uN));
   /** How far the ground has dropped below the site's level plane at local q from the eye (the world's curve, in a form that keeps its precision). */
   const drop = (q: N): N => {
     const s = uEyeXY.add(q);
@@ -348,19 +371,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const openSky = mix(float(1), mix(mix(aN.w, bN.w, fb), oN.w, cover), wNear);
       // The one reflectance model, with the numbers of the structure on top at this point.
       const kTop = select(cover.greaterThan(0.5), ko, select(fb.greaterThan(fa), kb, ka));
-      const rp = textureLoad(reflTex, ivec2(kTop.mul(2), int(0)));
-      const rq = textureLoad(reflTex, ivec2(kTop.mul(2).add(1), int(0)));
-      const V = normalize(p.negate());
-      const mu0 = max(dot(nrm, uSun), float(0));
-      const mu = max(dot(nrm, V), float(1e-3));
-      const cosg = clamp(dot(uSun, V), float(-0.999), float(1));
-      const tanHalf = sqrt(float(1).sub(cosg).div(float(1).add(cosg)));
-      const surge = float(1).add(rp.x.div(float(1).add(tanHalf.div(max(rp.y, float(1e-3)))))).div(max(rq.x, float(1e-3)));
-      const dusty = float(1).sub(rp.z).add(rp.z.mul(mu0.mul(2).div(max(mu0.add(mu), float(1e-4)))));
-      // Gloss: a white lobe round the mirror direction (normalised Phong, exponent 40), its whole a few per cent.
-      const lobe = pow(max(dot(reflect(V.negate(), nrm), uSun), float(0)), 40).mul(21);
-      const spec = rp.w.mul(0.04).mul(lobe).div(max(mu0, float(0.05)));
-      const sunPart = light.lit(lk.xyz.mul(dusty.mul(surge)).add(vec3(spec)), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))), float(0));
+      const sunPart = light.lit(sunReflect(kTop, lk.xyz, nrm, p), nrm, p, vShade.x.mul(min(openSky.add(0.25), float(1))), float(0));
       const skyPart = light.lit(lk.xyz, nrm, p, float(0), vShade.y.mul(openSky));
       return vec4(light.seen(sunPart.add(skyPart), p), 1);
     })();

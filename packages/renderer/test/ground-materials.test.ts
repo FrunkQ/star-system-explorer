@@ -92,11 +92,16 @@ test("the recipe follows the kernel's numbers, never the kind of world", () => {
 test("the reflectance model: matt ground is Lambert, dust has no dark limb, and brightens toward zero phase", () => {
   const ice = STRUCTURE["hard ice"]!;
   const dust = STRUCTURE["pitted regolith"]!;
-  // At the reference phase (45 degrees) with the sun and eye equally high, every structure is the kernel's albedo.
-  for (let k = 0; k < STRUCTURES.length; k++) assert.ok(Math.abs(sunRatio(k, 0.8, 0.8, Math.cos(Math.PI / 4)) - 1) < 1e-12, STRUCTURES[k]!.name);
+  // At the reference geometry (sun 45 degrees from the zenith, seen from above) every structure is the kernel's albedo.
+  for (let k = 0; k < STRUCTURES.length; k++) assert.ok(Math.abs(sunRatio(k, Math.SQRT1_2, 1, Math.SQRT1_2) - 1) < 1e-12, STRUCTURES[k]!.name);
+  // Lommel-Seeliger's radiance goes as μ0 / (μ0 + μ): seen from above, a sun at μ0 0.2 gives a third of an overhead
+  // sun's light (Lambert would give a fifth). Radiance is Lambert's (∝ μ0) times the ratio.
+  const rad = (mu0: number) => mu0 * sunRatio(dust, mu0, 1, Math.cos(Math.acos(mu0)));
+  const surgeAt = (mu0: number) => 1 + STRUCTURES[dust]!.surge / (1 + Math.tan(Math.acos(mu0) / 2) / STRUCTURES[dust]!.surge_width);
+  assert.ok(Math.abs(rad(0.2) / surgeAt(0.2) / (rad(1) / surgeAt(1)) - 0.2 / 1.2 / 0.5) < 1e-9);
   // Seen at the limb (μ → 0), dusty ground is about twice what it is face on; icy ground nearly the same.
   assert.ok(sunRatio(dust, 0.5, 0.01, Math.cos(1)) / sunRatio(dust, 0.5, 0.5, Math.cos(1)) > 1.6);
-  assert.ok(sunRatio(ice, 0.5, 0.01, Math.cos(1)) / sunRatio(ice, 0.5, 0.5, Math.cos(1)) < 1.15);
+  assert.ok(sunRatio(ice, 0.5, 0.01, Math.cos(1)) / sunRatio(ice, 0.5, 0.5, Math.cos(1)) < 1.2);
   // The surge: toward zero phase lunar dust brightens by over half; ice by a little.
   assert.ok(sunRatio(dust, 1, 1, 1) / sunRatio(dust, 1, 1, Math.cos(Math.PI / 4)) > 1.5);
   assert.ok(sunRatio(ice, 1, 1, 1) / sunRatio(ice, 1, 1, Math.cos(Math.PI / 4)) < 1.3);

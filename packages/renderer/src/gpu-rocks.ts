@@ -17,9 +17,11 @@
 // instances; none on the basic tier and phones, where rocks are bumps in the ground only.
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Fn, float, instancedDynamicBufferAttribute, max, mix, normalWorld, normalize, positionWorld, vec4 } from "three/tsl";
+import { Fn, float, instancedDynamicBufferAttribute, int, max, mix, normalWorld, normalize, positionWorld, vec4 } from "three/tsl";
+import type { Node } from "three/webgpu";
 import type { GroundLight } from "./gpu-ground.ts";
 import type { GroundClipmap, NearRock } from "./ground-clipmap.ts";
+import { STRUCTURE } from "./ground-materials.ts";
 import { ROCK_SHAPES } from "./ground-rocks.ts";
 import { mix32, unit24 } from "./place-noise.ts";
 
@@ -88,7 +90,14 @@ export interface RocksGpu {
   dispose(): void;
 }
 
-export function createRocksGpu(light: GroundLight, cap: number): RocksGpu {
+/** The structure whose reflectance numbers a rock of shape group 0 (angular), 1 (slabby), 2 (round) is lit by. */
+const ROCK_STRUCTURE = [STRUCTURE["angular rubble"]!, STRUCTURE["jointed bedrock"]!, STRUCTURE["gravel lag"]!] as const;
+
+/**
+ * `sunReflect` is the ground's own reflectance model (gpu-ground.ts): a rock is lit by the same law as the ground it
+ * stands on, with a rock structure's numbers, so the two differ only where their faces and reflectance differ.
+ */
+export function createRocksGpu(light: GroundLight, cap: number, sunReflect: (kind: Node, alb: Node, nrm: Node, p: Node) => Node): RocksGpu {
   const group = new Group();
   group.frustumCulled = false;
   const perShape = Math.max(1, Math.ceil((cap * 2) / ROCK_SHAPES));
@@ -113,7 +122,9 @@ export function createRocksGpu(light: GroundLight, cap: number): RocksGpu {
       // The open sky over the face: all of it facing up, half of it facing sideways, a little facing down.
       const sky = mix(float(0.15), float(1), max(nrm.z.mul(0.5).add(0.5), float(0)));
       const p = positionWorld;
-      return vec4(light.seen(light.lit(a, nrm, p, shade, sky), p), 1);
+      const kind = int(ROCK_STRUCTURE[Math.floor(s / 4)] ?? ROCK_STRUCTURE[0]);
+      const lit = light.lit(sunReflect(kind, a, nrm, p), nrm, p, shade, float(0)).add(light.lit(a, nrm, p, float(0), sky));
+      return vec4(light.seen(lit, p), 1);
     })();
     const mesh = new InstancedMesh(g, m, perShape);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
