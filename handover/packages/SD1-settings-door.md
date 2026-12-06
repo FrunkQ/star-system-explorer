@@ -44,6 +44,19 @@ refusal tests were seen red with the load check taken out.
 - `packages/ui-contract/test/pack-fetches.test.ts` counts `packs/<name>.json` addresses in screen code against
   `handover/packages/SD-pack-fetches.txt` (20 in 17 files). Both were seen red with a site added.
 
+## A game pack replaces data views wherever it lands
+
+CI found the first real silent redefinition: the front page's "Add the
+Traveller pack" on the Kestrel campaign. Both packs define the data views
+`observe/views/long-range` and `observe/views/scanned`, differently, and
+Traveller won without saying so. Traveller cannot name `kestrel.player-data`
+in `replaces`, because it must load on any campaign. So a `replaces` entry
+for a data thing may now leave `pack` and `range` out. The entry then means
+"this thing, in whichever lower pack has it, if any". Flows and boxes still
+name their pack. Traveller's pack now names those two views. The gate is
+`sse-pack` keys_tests `traveller_over_the_kestrel_campaign_has_no_silent_redefinition`,
+which was seen red without the two lines.
+
 ## Goldens
 
 No core golden moved and no answer moved. One area line: the `flying` area loaded a one-number nav pack because nav had no

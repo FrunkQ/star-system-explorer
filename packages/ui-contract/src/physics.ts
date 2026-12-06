@@ -29,7 +29,7 @@ export interface PackDoc {
   kernel_range: string;
   licence: string;
   fictional?: boolean;
-  replaces?: { flow: string; pack: string; range: string }[];
+  replaces?: { flow: string; pack?: string; range?: string }[];
   provides?: { flows?: FlowDoc[]; [other: string]: unknown };
   [other: string]: unknown;
 }

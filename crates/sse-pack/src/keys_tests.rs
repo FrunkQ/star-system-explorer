@@ -182,6 +182,50 @@ fn a_thing_redefined_under_a_by_id_key_is_refused_unless_replaced_out_loud() {
     assert!(keys::by_id_refusals(&[a.clone(), a.clone()]).is_empty());
 }
 
+/// A game pack does not know which campaign it lands on: it may replace a
+/// thing wherever a lower pack has it by leaving `pack` out. With a lower
+/// definition that is on purpose; with none the stack still resolves.
+#[test]
+fn a_thing_replaced_without_naming_the_pack_is_on_purpose_wherever_it_lands() {
+    let a = manifest(
+        "acme.a",
+        serde_json::json!({"engines": {"acme.ion": {"isp": 3000}}}),
+        serde_json::json!([]),
+    );
+    let g = manifest(
+        "zed.game",
+        serde_json::json!({"engines": {"acme.ion": {"isp": 4000}}}),
+        serde_json::json!([{"flow": "engines/acme.ion"}]),
+    );
+    assert!(keys::by_id_refusals(&[a.clone(), g.clone()]).is_empty());
+    let alone = crate::resolve(std::slice::from_ref(&g), "0.1.0");
+    assert!(alone.is_ok(), "{:?}", alone.err());
+    // A flow or box still names its pack.
+    let f = manifest(
+        "zed.flow",
+        serde_json::json!({}),
+        serde_json::json!([{"flow": "sse.base.planet-climate"}]),
+    );
+    assert!(crate::resolve(&[a, f], "0.1.0").is_err());
+}
+
+/// The front page's "Add the Traveller pack" on the Kestrel campaign: the
+/// game pack's own data views replace the campaign's two of the same id,
+/// said out loud, so the stack loads (seen refused in CI before).
+#[test]
+fn traveller_over_the_kestrel_campaign_has_no_silent_redefinition() {
+    let read = |p: &str| {
+        PackManifest::from_value(
+            &serde_json::from_str(&std::fs::read_to_string(repo().join(p)).unwrap()).unwrap(),
+        )
+        .unwrap()
+    };
+    let kestrel = read("packages/shell/src/documents/kestrel.player-data.pack.json");
+    let traveller = read("packs/traveller/pack.json");
+    let r = keys::by_id_refusals(&[kestrel, traveller]);
+    assert!(r.is_empty(), "{}", crate::report(&r));
+}
+
 #[test]
 fn a_whole_block_key_is_never_a_clash_however_it_is_shaped() {
     let a = manifest(

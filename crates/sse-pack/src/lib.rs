@@ -47,9 +47,15 @@ pub struct Requirement {
 pub struct Replacement {
     /// Id of the flow or box being replaced (they share one namespace).
     pub flow: String,
-    /// Pack that provides it.
+    /// Pack that provides it. A data thing (`observe/views/scanned`) may
+    /// leave it empty: the pack then replaces that thing in whichever lower
+    /// pack defines it, if any (a game pack that brings its own views does
+    /// not know which campaign it lands on). Flows and boxes always name it.
+    #[serde(default)]
     pub pack: String,
-    /// Versions of that pack this override is written against.
+    /// Versions of that pack this override is written against (empty with
+    /// an empty `pack`).
+    #[serde(default)]
     pub range: String,
 }
 
@@ -371,6 +377,9 @@ pub fn resolve(
             // it says a clash is on purpose (`layering`). Its pack and range
             // are checked like any other.
             if layering::is_data_thing(&r.flow) {
+                if r.pack.is_empty() {
+                    continue;
+                }
                 match (VersionReq::parse(&r.range), seen.get(&r.pack)) {
                     (Err(e), _) => issue(pid, format!("replaces {}@{}: {e}", r.flow, r.range)),
                     (_, None) => issue(
