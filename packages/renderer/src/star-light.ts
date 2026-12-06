@@ -12,14 +12,14 @@ export const STAR_LIGHT = 3;
  * Body globe alike (it keeps a surface's own colour below its shoulder). Alex chose it on 2 Dec 2026 after same-frame
  * pairs of Uranus, Jupiter and Mars (project files sse4/handover-screens/PQ18-screens/). "classic" keeps the old look,
  * AgX on the system view and ACES Filmic on the Body globe, for comparison. Chosen for a page by `?tone=classic` (or
- * `neutral`) in its address, or by the `sse.tone` entry in this browser's storage; read once, when a drawing starts.
+ * `neutral`) in its address, or by the `sse4.tone` entry in this browser's storage; read once, when a drawing starts.
  */
 export type ToneChoice = "classic" | "neutral";
 export const TONE_DEFAULT: ToneChoice = "neutral";
 export function toneChoice(): ToneChoice {
   let v: string | null = null;
   try {
-    v = new URLSearchParams(globalThis.location?.search ?? "").get("tone") ?? globalThis.localStorage?.getItem("sse.tone") ?? null;
+    v = new URLSearchParams(globalThis.location?.search ?? "").get("tone") ?? globalThis.localStorage?.getItem("sse4.tone") ?? null;
   } catch {
     v = null;
   }
