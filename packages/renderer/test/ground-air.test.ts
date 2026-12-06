@@ -1,12 +1,13 @@
 // GU1 (ground up close design section 5): the sky at the ground on the shared sky tables, with the dust in the air at
 // the site from the weather op. Nothing is typed per world: Mars's tan noon and blue sunset glow, Earth's blue, the
 // Moon's black sky come out of the kernel's air optics, its aerosols and their grain size. The shader in
-// gpu-surface.ts runs the same march as ground-air.ts `scatterAlong`, step for step.
+// gpu-surface.ts reads view tables that hold the march of ground-air.ts `scatterAlong` (checked against it below).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DataUtils } from "three";
 import { airShapeOf } from "../src/air-luts.ts";
-import { adaptedExposureIn, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, skyOnGround, skyRadiance, sunThrough } from "../src/ground-air.ts";
+import { adaptedExposureIn, airFromTables, airyG, cellNear, grainPhase, groundAir, hazeAt, heightAlong, meanG, rayLength, scatterAlong, skyFromTables, skyOnGround, skyRadiance, sunThrough, viewTables } from "../src/ground-air.ts";
 import { albedoOfColour, readAirTiles, readTrueAir } from "../src/true-air.ts";
 import type { WeatherCell } from "../src/weather.ts";
 import { Session } from "../../ui-contract/src/session.ts";
@@ -139,4 +140,52 @@ test("GU1 tables are cheap enough to work out once per world and day", () => {
   const exp = [0.97, 0.85, 0.7, 0.4, 0.1, 0, -0.1].map((z) => adaptedExposureIn(ga, 6, z));
   for (let i = 1; i < exp.length; i++) assert.ok(exp[i]! >= exp[i - 1]!, `exposure by sun height: ${exp.map((x) => Math.round(x * 100) / 100)}`);
   assert.ok(exp[0]! > 4 && exp[0]! < 6, `noon near the day's exposure: ${exp[0]}`);
+});
+
+test("GU1 view tables: the sky and the air before far ground, looked up, match the march to a few per cent", () => {
+  const R = 3.39e6;
+  const ga = groundAir({ ...airShapeOf({ rayleigh_m: [1.6e-7, 3.6e-7, 8.8e-7], scale_height_m: 11.1e3 }, R), haze: { tau: 0.5, albedo: dustAlbedo, g: 0.7, phase: grainPhase(1.5, dustAlbedo)! } }, R);
+  const t0 = performance.now();
+  for (const [sunDeg, z0] of [[50, 2], [8, 2], [2, 300], [-3, 2], [-10, 2]] as const) {
+    const sun = sunAt(sunDeg);
+    const vt = viewTables(ga, z0, sun[2]);
+    // Read through half floats, as the shader's textures hold them.
+    for (const t of [vt.gas, vt.grain, vt.multi, vt.depth]) for (let i = 0; i < t.length; i++) t[i] = DataUtils.fromHalfFloat(DataUtils.toHalfFloat(t[i]!));
+    const lk = [0, 0, 0];
+    const mr = [0, 0, 0];
+    const tl = [0, 0, 0];
+    const tm = [0, 0, 0];
+    for (const [az, el] of [[0, 30], [0, 3], [5, 6], [40, 1], [90, 10], [180, 0.5], [130, 60], [10, sunDeg + 2]]) {
+      const a = (az * Math.PI) / 180;
+      const e = (el * Math.PI) / 180;
+      const d = [Math.cos(e) * Math.cos(a), Math.cos(e) * Math.sin(a), Math.sin(e)];
+      skyFromTables(ga, vt, d, sun, lk);
+      skyRadiance(ga, z0, d, sun, mr, 64);
+      for (const c of [0, 1, 2]) assert.ok(Math.abs(lk[c]! - mr[c]!) <= 0.06 * mr[c]! + 1e-7, `sky sun ${sunDeg}°, az ${az} el ${el}, colour ${c}: ${lk[c]} vs ${mr[c]}`);
+      // Ground a little below the line of sight, from 30 m to 40 km away.
+      const dg = [Math.cos(a), Math.sin(a), -0.01];
+      const l = Math.hypot(dg[0]!, dg[1]!, dg[2]!);
+      const dn = dg.map((x) => x / l);
+      for (const dist of [30, 400, 3000, 12e3, 40e3]) {
+        airFromTables(ga, vt, dn, sun, dist, lk, tl);
+        scatterAlong(ga, z0, dn, sun, dist, mr, 64, tm);
+        for (const c of [0, 1, 2]) {
+          assert.ok(Math.abs(lk[c]! - mr[c]!) <= 0.06 * mr[c]! + 1e-7, `air sun ${sunDeg}°, az ${az}, ${dist} m, colour ${c}: ${lk[c]} vs ${mr[c]}`);
+          assert.ok(Math.abs(tl[c]! - tm[c]!) <= 0.01, `through sun ${sunDeg}°, ${dist} m, colour ${c}: ${tl[c]} vs ${tm[c]}`);
+        }
+      }
+    }
+  }
+  console.log(`viewTables: ${Math.round((performance.now() - t0) / 5)} ms each`);
+  // Half floats hold the tables on any world: their largest entries sit near 1, from Mars's dust to an exosphere-thin
+  // gas 10⁴ times thinner than Mars's.
+  const thin = groundAir(airShapeOf({ rayleigh_m: [1.6e-11, 3.6e-11, 8.8e-11], scale_height_m: 20e3 }, 1.2e6), 1.2e6);
+  for (const g of [ga, thin]) {
+    const vt = viewTables(g, 2, 0.5);
+    for (const t of [vt.gas, vt.multi, vt.depth]) {
+      let top = 0;
+      for (let i = 0; i < t.length; i += 4) top = Math.max(top, t[i]!, t[i + 1]!, t[i + 2]!);
+      assert.ok(top > 0.01 && top < 10, `largest entry ${top}`);
+    }
+  }
 });

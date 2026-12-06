@@ -17,9 +17,9 @@ import { createLander, type LanderPose } from "./surface-lander.ts";
 import { createGroundGpu, type GroundGpu } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Fn, Loop, abs, attribute, clamp, cos, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
-import { MS_N, TRANS_H, TRANS_W } from "./air-luts.ts";
-import { groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, type GroundAir } from "./ground-air.ts";
+import { Fn, abs, acos, attribute, clamp, cos, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sign, sin, smoothstep, sqrt, texture, uniform, varying, vec2, vec3, vec4 } from "three/tsl";
+import { TRANS_H, TRANS_W } from "./air-luts.ts";
+import { groundAir, IRR_H, IRR_MU, IRR_MU_LO, IRR_TOP_H, viewTables, VT_AZ, VT_EL, VT_SL, VT_W, type GroundAir } from "./ground-air.ts";
 
 export interface SurfaceMesh {
   key: string;
@@ -201,20 +201,28 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     return t;
   };
   const noAir = groundAir(null, 1);
+  const noView = viewTables(noAir, 0, 1);
   const tTex = lutTex(noAir.luts.transmittance, TRANS_W, TRANS_H);
-  const mTex = lutTex(noAir.luts.multiple, MS_N, MS_N);
   const eTex = lutTex(noAir.irradiance, IRR_MU, IRR_H);
+  // The view tables (ground-air.ts `viewTables`): the air's march from the eye, per direction, worked out on the
+  // processor when the eye's height or the sun's moves, so no pixel marches the air.
+  const vGas = lutTex(noView.gas, VT_W, VT_EL);
+  const vGrain = lutTex(noView.grain, VT_W, VT_EL);
+  const vMulti = lutTex(noView.multi, VT_W, VT_EL);
+  const vDepth = lutTex(noView.depth, VT_W, VT_EL);
   let airKey = noAir.key;
+  let viewKey = "";
   const uR = uniform(1); // the world's radius, m
   const uTop = uniform(0.01); // the top of the air over the radius, less 1
   const uHs = uniform(8000); // scale height, m
-  const uBeta = uniform(new Vector3(0, 0, 0)); // Rayleigh scattering at the ground, per m
-  const uHzExt = uniform(0); // the aerosols' extinction at the ground, per m
-  const uHzW = uniform(new Vector3(1, 1, 1)); // their single-scattering albedo per colour
-  const uFd = uniform(new Vector3(0, 0, 0)); // share of their scattered light in the diffraction lobe, per colour
+  const uFd = uniform(new Vector3(0, 0, 0)); // share of the aerosols' scattered light in the diffraction lobe, per colour
   const uGd = uniform(new Vector3(0.7, 0.7, 0.7)); // that lobe's asymmetry per colour
   const uGb = uniform(0.7); // the broad lobe's asymmetry
   const uIrrTop = uniform(1); // the sky-light table's top height, m
+  const uReach = uniform(20e3); // the view tables' slices reach this far, m
+  const uRate = uniform(0); // the slices are kept over this extinction, per m (ViewTables.rate)
+  const uSkyK = uniform(0); // and the sky over this
+  const uPeak = uniform(new Vector3(1, 1, 1)); // and each light table over its largest entry (gas, grain, many times)
   /** Table coordinates from a zenith cosine (−1..1) and a height in metres, half-texel inset. */
   const lutUv = (mu: Node<"float">, h: Node<"float">, w: number, hh: number) =>
     vec2(clamp(mu.add(1).mul(0.5), 0, 1).mul((w - 1) / w).add(0.5 / w), clamp(h.div(uR.mul(uTop)), 0, 1).mul((hh - 1) / hh).add(0.5 / hh));
@@ -225,54 +233,32 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     return float(1).sub(g.mul(g)).div(b.mul(sqrt(b)).mul(4 * Math.PI));
   };
   /**
-   * Light scattered toward the eye along unit direction d over a length L (m), per unit sunlight, and the air's
-   * transmittance on the way: ground-air.ts `scatterAlong`, step for step (steps crowd toward the eye, s ∝ t²).
+   * Where a unit direction d sits in the view tables (ground-air.ts `readView`): its row from the zenith cosine and
+   * its column within a block from its bearing off the sun; and the phases put back: Rayleigh's and the aerosols'.
    */
-  const scatter = (d: Node<"vec3">, L: Node<"float">, steps: number) => {
+  const viewAt = (d: Node<"vec3">) => {
     const nu = dot(d, uSun);
+    const x = sign(d.z).mul(sqrt(abs(d.z)));
+    const v = x.add(1).mul(0.5).mul((VT_EL - 1) / VT_EL).add(0.5 / VT_EL);
+    const dh = vec2(d.x, d.y);
+    const sh = vec2(uSun.x, uSun.y);
+    const c = dot(dh, sh).div(max(length(dh).mul(length(sh)), 1e-6));
+    const col = acos(clamp(c, -1, 1)).mul((VT_AZ - 1) / Math.PI).add(0.5);
     const ray = float(3 / (16 * Math.PI)).mul(nu.mul(nu).add(1));
     const ph = vec3(
       mix(hgN(uGb, nu), hgN(uGd.x, nu), uFd.x),
       mix(hgN(uGb, nu), hgN(uGd.y, nu), uFd.y),
       mix(hgN(uGb, nu), hgN(uGd.z, nu), uFd.z),
     );
-    const r0 = uR.add(uEyeZ);
-    const tau = vec3(0, 0, 0).toVar();
-    const sum = vec3(0, 0, 0).toVar();
-    Loop(steps, ({ i }) => {
-      const a = float(i).div(steps);
-      const b = float(i).add(1).div(steps);
-      const s = L.mul(a.add(b).mul(0.5).mul(a.add(b).mul(0.5)));
-      const ds = L.mul(b.mul(b).sub(a.mul(a)));
-      const q = s.mul(s).add(r0.mul(s).mul(d.z).mul(2));
-      const r = sqrt(r0.mul(r0).add(q));
-      const h = max(uEyeZ.add(q.div(r.add(r0))), 0);
-      const rho = exp(h.div(uHs).negate());
-      const muS = s.mul(nu).add(r0.mul(uSun.z)).div(uR.add(h));
-      const tSun = transAt(h, muS);
-      const psi = texture(mTex, lutUv(muS, h, MS_N, MS_N)).xyz;
-      const sR = uBeta.mul(rho);
-      const eH = uHzExt.mul(rho);
-      const sH = uHzW.mul(eH);
-      const ext = sR.add(eH);
-      const tv = exp(tau.add(ext.mul(ds).mul(0.5)).negate());
-      sum.addAssign(tv.mul(tSun.mul(sR.mul(ray).add(sH.mul(ph))).add(sR.add(sH).mul(psi))).mul(ds));
-      tau.addAssign(ext.mul(ds));
-    });
-    return { light: sum, trans: exp(tau.negate()) };
+    const read = (t: DataTexture, block: Node<"float">) => texture(t, vec2(block.mul(VT_AZ).add(col).div(VT_W), v)).level(float(0)).xyz;
+    return { ray, ph, read };
   };
-  /** Distance from the eye along zenith cosine mu to the top of the air, or to the ground if it meets it first. */
-  const rayLength = (mu: Node<"float">) => {
-    const r0 = uR.add(uEyeZ);
-    const topH = uR.mul(uTop);
-    const discG = uEyeZ.negate().mul(uR.mul(2).add(uEyeZ)).add(r0.mul(r0).mul(mu).mul(mu));
-    const discT = topH.sub(uEyeZ).mul(uR.mul(2).add(topH).add(uEyeZ)).add(r0.mul(r0).mul(mu).mul(mu));
-    const toGround = max(r0.negate().mul(mu).sub(sqrt(max(discG, 0))), 0);
-    const toTop = max(r0.negate().mul(mu).add(sqrt(max(discT, 0))), 0);
-    return select(mu.lessThan(0).and(discG.greaterThan(0)), toGround, toTop);
+  /** The sky's light along a unit direction d (to the top of the air, or the ground), the star's colour in. */
+  const skyAlong = (d: Node<"vec3">) => {
+    const { ray, ph, read } = viewAt(d);
+    const sky = float(VT_SL + 1);
+    return uSunRgb.mul(read(vGas, sky).mul(uPeak.x).mul(ray).add(read(vGrain, sky).mul(uPeak.y).mul(ph)).add(read(vMulti, sky).mul(uPeak.z)).mul(uSkyK));
   };
-  /** The sky's light along a unit direction d (to the top of the air), the star's colour and strength in. */
-  const skyAlong = (d: Node<"vec3">, steps = 16) => uSunRgb.mul(scatter(d, rayLength(d.z), steps).light);
   /** Sunlight at a point (camera-relative position p; the eye when absent), through the air. */
   const sunT = (p?: Node<"vec3">) => transAt(p ? max(uEyeZ.add(p.z), 0) : uEyeZ, uSun.z);
   /** The sun's light on a surface of normal n at camera-relative position p, through the air. */
@@ -288,13 +274,25 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
   };
   /**
    * What the eye sees of light `lit` leaving the point at camera-relative position p: dimmed by the air between and
-   * with the light that air scatters toward the eye added (8 steps of the same march).
+   * with the light that air scatters toward the eye added, read from the view tables' two slices round its distance
+   * (ground-air.ts `airFromTables`). Worked out at the mesh's corners and carried across its faces (the air changes
+   * slowly over a face, and eight table reads per pixel cost a software-drawn page a third of its frames), so p must
+   * be the mesh's own position (positionWorld, camera-relative).
    */
   const throughAir = (lit: Node<"vec3">, p: Node<"vec3">) => {
     const dist = length(p);
     const d = p.div(max(dist, 1e-3));
-    const a = scatter(d, dist, 8);
-    return lit.mul(a.trans).add(uSunRgb.mul(a.light));
+    const { ray, ph, read } = viewAt(d);
+    const sc = sqrt(min(dist.div(uReach), 1)).mul(VT_SL);
+    // (sc − fract(sc), not floor(): the sea mesh has an attribute named "floor", which hides the function in GLSL.)
+    const k0 = min(sc.sub(fract(sc)), float(VT_SL - 1));
+    const f = sc.sub(k0);
+    const k1 = k0.add(1);
+    const k = dist.mul(uRate);
+    const pick = (t: DataTexture) => mix(read(t, k0), read(t, k1), f).mul(k);
+    const light = varying(pick(vGas).mul(uPeak.x).mul(ray).add(pick(vGrain).mul(uPeak.y).mul(ph)).add(pick(vMulti).mul(uPeak.z)));
+    const trans = varying(exp(pick(vDepth).negate()));
+    return lit.mul(trans).add(uSunRgb.mul(light));
   };
 
   // The sky: a dome round the eye.
@@ -368,7 +366,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     const schlick = float(0.02).add(float(0.98).mul(pow(float(1).sub(cosV), 5)));
     const fres = select(uN.greaterThan(1), fresnelNode(uN, cosV), schlick);
     const refl = view.sub(nw.mul(dot(view, nw).mul(2)));
-    const mirrored = skyAlong(vec3(refl.x, refl.y, max(refl.z, float(0.02))), 8);
+    const mirrored = skyAlong(vec3(refl.x, refl.y, max(refl.z, float(0.02))));
     // The sun's disc mirrored, spread by the slopes finer than the trains drawn (a narrow lobe; fudge register).
     const glint = uSunRgb.mul(sunT(positionWorld)).mul(pow(max(dot(refl, uSun), float(0)), 1500)).mul(2000);
     // The water's body: light that went in, came back up from the liquid itself (the kernel's deep reflectance) or from
@@ -557,24 +555,36 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       uEyeZ.value = f.eye[2];
       uExp.value = f.exposure;
       const ga = f.air ?? noAir;
+      const put = (t: DataTexture, data: Float32Array) => {
+        const a = t.image.data as Uint16Array;
+        for (let i = 0; i < data.length; i++) a[i] = DataUtils.toHalfFloat(data[i]!);
+        t.needsUpdate = true;
+      };
       if (ga.key !== airKey) {
         airKey = ga.key;
-        const put = (t: DataTexture, data: Float32Array) => {
-          const a = t.image.data as Uint16Array;
-          for (let i = 0; i < data.length; i++) a[i] = DataUtils.toHalfFloat(data[i]!);
-          t.needsUpdate = true;
-        };
         put(tTex, ga.luts.transmittance);
-        put(mTex, ga.luts.multiple);
         put(eTex, ga.irradiance);
       }
       uR.value = ga.radius_m;
       uTop.value = ga.luts.top - 1;
       uHs.value = Math.max(1, ga.shape.scale_height * ga.radius_m);
-      uBeta.value.set(...(ga.shape.beta.map((b) => b / ga.radius_m) as [number, number, number]));
-      const hz = ga.shape.haze;
-      uHzExt.value = hz && hz.tau > 0 ? hz.tau / uHs.value : 0;
-      uHzW.value.set(...(hz?.albedo ?? [1, 1, 1]));
+      // The view tables, again only when the eye's height moves by a two-hundredth of a scale height or the sun's
+      // height by 0.03° (a few milliseconds on the processor; True looks only).
+      const zq = Math.max(0, Math.round(f.eye[2] / (uHs.value / 200)) * (uHs.value / 200));
+      const sq = Math.round(f.sun[2] / 5e-4) * 5e-4;
+      const vk = isTrue ? [ga.key, zq, sq].join("|") : viewKey;
+      if (vk !== viewKey) {
+        viewKey = vk;
+        const vt = viewTables(ga, zq, sq);
+        put(vGas, vt.gas);
+        put(vGrain, vt.grain);
+        put(vMulti, vt.multi);
+        put(vDepth, vt.depth);
+        uReach.value = vt.reach_m;
+        uRate.value = vt.rate;
+        uSkyK.value = vt.rate * ga.shape.scale_height * ga.radius_m;
+        uPeak.value.set(vt.peak.gas, vt.peak.grain, vt.peak.multi);
+      }
       uFd.value.set(...ga.phase.fd);
       uGd.value.set(...ga.phase.gd);
       uGb.value = ga.phase.gb;
@@ -655,9 +665,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       dropAll();
       lander.dispose();
       dome.geometry.dispose();
-      tTex.dispose();
-      mTex.dispose();
-      eTex.dispose();
+      for (const t of [tTex, eTex, vGas, vGrain, vMulti, vDepth]) t.dispose();
       starGeom.dispose();
       auroraSky?.dispose();
       starMat.dispose();

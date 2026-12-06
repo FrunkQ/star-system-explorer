@@ -2,7 +2,7 @@
 // draw its own closed-form single Rayleigh sky (surface-sky.ts, which stays for the canvas tier and the words); now
 // the ground reads the same tables System True builds (air-luts.ts: transmittance and multiple scattering after
 // Hillaire 2020), with the dust, haze and smoke the weather op puts in the air at the site today. This file holds what
-// the processor works out once per world and day, and the same march the shader runs (gpu-surface.ts), for tests:
+// the processor works out once per world and day, and the march behind the view tables the shader reads (gpu-surface.ts):
 //
 // - the air's shape: the kernel's Rayleigh and scale height, plus the site's aerosols from the weather op's cell
 //   nearest the site (`hazeAt`), each colour's single-scattering albedo read back from the aerosol's colour as PQ4
@@ -149,7 +149,7 @@ export function groundAir(shape: AirShape | null, radius_m: number): GroundAir {
   const ga: GroundAir = { key: "", shape, radius_m, luts, irradiance: new Float32Array(IRR_MU * IRR_H * 4), phase };
   ga.key = [radius_m, ...shape.beta, shape.scale_height, h?.tau ?? 0, ...(h?.albedo ?? []), ...phase.fd, ...phase.gd, phase.gb].join("|");
   // The sky's light on level ground: radiance over the upper hemisphere, cosine-weighted (64 directions, equal solid
-  // angle), each by the same march the shader runs.
+  // angle), each by the march below.
   const dirs = 64;
   const golden = Math.PI * (3 - Math.sqrt(5));
   const D: [number, number, number][] = [];
@@ -231,7 +231,7 @@ export function rayLength(ga: Pick<GroundAir, "luts" | "radius_m">, z0: number, 
  * Light scattered toward an eye at height z0 (m) from the air along unit direction d (site frame, z up) over a
  * length L (m), per unit sunlight arriving along `sun`, and what the air on the way lets through (`trans`): single
  * scattering by the gas (Rayleigh's phase) and by the aerosols (their phase), plus the many-times-scattered light
- * from the table. Steps crowd toward the eye (s ∝ t²), where the air is densest. The shader runs the same sums.
+ * from the table. Steps crowd toward the eye (s ∝ t²), where the air is densest. The view tables hold these sums for the shader.
  */
 export function scatterAlong(ga: GroundAir, z0: number, d: readonly number[], sun: readonly number[], L: number, out: number[], steps = 16, trans?: number[]): void {
   const R = ga.radius_m;
@@ -302,6 +302,198 @@ export function adaptedExposureIn(ga: GroundAir, day: number, sun_z: number, z_m
   const ref = light(Math.SQRT1_2);
   const now = light(sun_z);
   return day * Math.min(ADAPT_RANGE, ref / Math.max(now, ref / ADAPT_RANGE));
+}
+
+/**
+ * The view tables (GU1, design section 5's "small sky picture and small volume"): the march above, done once on the
+ * processor for every direction from the eye, so the shader looks the air up instead of marching it per pixel
+ * (Hillaire 2020's sky-view and aerial-perspective tables, the phase left out so they stay coarse and the sun's
+ * glow stays sharp). They depend on the eye's height and the sun's height only: directions are taken relative to
+ * the sun's bearing. Rows: VT_EL zenith cosines, crowded to the horizon (μ = x |x|, x = 2v − 1). Columns: VT_SL + 2
+ * blocks of VT_AZ bearings from the sun (0 to π): blocks 0..VT_SL hold the light gathered and the optical depth out
+ * to distance D (k / VT_SL)², each over its distance (block 0 is the rate at the eye); the last block holds the whole
+ * ray to the top of the air or the ground (the sky). So half floats hold them on any world, the slices are kept over
+ * the air's extinction at the ground (`rate`) and the sky over that times the scale height. Four tables: the gas's single
+ * scattering (times Rayleigh's phase in the shader), the aerosols' (times their phase), the many-times-scattered
+ * light (no phase) and, for slices, the optical depth (transmittance for the sky block).
+ */
+export const VT_EL = 64;
+export const VT_AZ = 24;
+export const VT_SL = 16;
+export const VT_W = VT_AZ * (VT_SL + 2);
+const VT_SUB = 2;
+const VT_SKY_STEPS = 24;
+
+export interface ViewTables {
+  key: string;
+  /** Distance the slices reach, m. */
+  reach_m: number;
+  /** The air's extinction at the ground in green, per m: slices are kept over it, the sky over it times the scale height. */
+  rate: number;
+  /**
+   * Each light table's largest entry, which it is kept over (so half floats keep their precision in twilight, when the
+   * light is thousands of times fainter than by day): multiply a read back by it.
+   */
+  peak: { gas: number; grain: number; multi: number };
+  gas: Float32Array;
+  grain: Float32Array;
+  multi: Float32Array;
+  depth: Float32Array;
+}
+
+/** The slices' reach from an eye at height z0: past the horizon over hills 10 km high, at least 20 km. */
+export function viewReach(ga: Pick<GroundAir, "radius_m">, z0: number): number {
+  return Math.max(20e3, Math.sqrt(2 * ga.radius_m * (Math.max(0, z0) + 10e3)));
+}
+
+/** The view tables for an eye at height z0 with the sun at zenith cosine sun_z (a few milliseconds). */
+export function viewTables(ga: GroundAir, z0: number, sun_z: number): ViewTables {
+  const R = ga.radius_m;
+  const H = ga.shape.scale_height * R;
+  const beta = ga.shape.beta.map((b) => b / R);
+  const hz = ga.shape.haze;
+  const hzExt = hz && hz.tau > 0 ? hz.tau / H : 0;
+  const w = hz?.albedo ?? [1, 1, 1];
+  const D = viewReach(ga, z0);
+  const n = VT_W * VT_EL * 4;
+  const rate = Math.max(1e-30, beta[1]! + hzExt);
+  const vt: ViewTables = { key: "", reach_m: D, rate, peak: { gas: 1, grain: 1, multi: 1 }, gas: new Float32Array(n), grain: new Float32Array(n), multi: new Float32Array(n), depth: new Float32Array(n) };
+  const T = [0, 0, 0];
+  const M = [0, 0, 0];
+  const r0 = R + z0;
+  const sinS = Math.sqrt(Math.max(0, 1 - sun_z * sun_z));
+  const gas = [0, 0, 0];
+  const grain = [0, 0, 0];
+  const multi = [0, 0, 0];
+  const tau = [0, 0, 0];
+  // One step of the march: the light gathered over ds at distance s, on top of the optical depth so far.
+  const step = (mu: number, nu: number, s: number, ds: number) => {
+    const h = Math.max(0, heightAlong(R, z0, mu, s));
+    const rho = Math.exp(-h / H);
+    const muS = (s * nu + r0 * sun_z) / (R + h);
+    readTransmittance(ga.luts, h / R, muS, T);
+    readMultiple(ga.luts, h / R, muS, M);
+    for (let c = 0; c < 3; c++) {
+      const sR = beta[c]! * rho;
+      const eH = hzExt * rho;
+      const sH = eH * w[c]!;
+      const ext = sR + eH;
+      const tv = Math.exp(-(tau[c]! + 0.5 * ext * ds));
+      gas[c]! += tv * T[c]! * sR * ds;
+      grain[c]! += tv * T[c]! * sH * ds;
+      multi[c]! += tv * (sR + sH) * M[c]! * ds;
+      tau[c]! += ext * ds;
+    }
+  };
+  const put = (row: number, block: number, j: number, scale: number, sky: boolean) => {
+    const o = (row * VT_W + block * VT_AZ + j) * 4;
+    for (let c = 0; c < 3; c++) {
+      vt.gas[o + c] = gas[c]! * scale;
+      vt.grain[o + c] = grain[c]! * scale;
+      vt.multi[o + c] = multi[c]! * scale;
+      vt.depth[o + c] = sky ? Math.exp(-tau[c]!) : tau[c]! * scale;
+    }
+    vt.gas[o + 3] = vt.grain[o + 3] = vt.multi[o + 3] = vt.depth[o + 3] = 1;
+  };
+  const clear = () => {
+    for (let c = 0; c < 3; c++) gas[c] = grain[c] = multi[c] = tau[c] = 0;
+  };
+  for (let i = 0; i < VT_EL; i++) {
+    const x = (2 * i) / (VT_EL - 1) - 1;
+    const mu = x * Math.abs(x);
+    const sinM = Math.sqrt(Math.max(0, 1 - mu * mu));
+    for (let j = 0; j < VT_AZ; j++) {
+      const nu = mu * sun_z + sinM * sinS * Math.cos((j / (VT_AZ - 1)) * Math.PI);
+      // Block 0: the rate at the eye (a step of 1 m, per km).
+      clear();
+      step(mu, nu, 0, 1);
+      put(i, 0, j, 1 / rate, false);
+      clear();
+      for (let k = 1; k <= VT_SL; k++) {
+        const a = D * ((k - 1) / VT_SL) ** 2;
+        const b = D * (k / VT_SL) ** 2;
+        for (let m = 0; m < VT_SUB; m++) step(mu, nu, a + ((m + 0.5) / VT_SUB) * (b - a), (b - a) / VT_SUB);
+        put(i, k, j, 1 / (b * rate), false);
+      }
+      clear();
+      const L = rayLength(ga, z0, mu);
+      for (let m = 0; m < VT_SKY_STEPS; m++) {
+        const a = m / VT_SKY_STEPS;
+        const b = (m + 1) / VT_SKY_STEPS;
+        step(mu, nu, L * ((a + b) / 2) ** 2, L * (b * b - a * a));
+      }
+      put(i, VT_SL + 1, j, 1 / (rate * H), true);
+    }
+  }
+  for (const k of ["gas", "grain", "multi"] as const) {
+    const t = vt[k];
+    let top = 0;
+    for (let i = 0; i < t.length; i += 4) top = Math.max(top, t[i]!, t[i + 1]!, t[i + 2]!);
+    if (top > 0) for (let i = 0; i < t.length; i += 4) for (let c = 0; c < 3; c++) t[i + c]! /= top;
+    vt.peak[k] = top > 0 ? top : 1;
+  }
+  vt.key = [ga.key, z0, sun_z].join("|");
+  return vt;
+}
+
+/** Bilinear read of one view table at zenith cosine mu, bearing from the sun phi (0..π) and block, as the shader does. */
+function readView(t: Float32Array, mu: number, phi: number, block: number, out: number[]): void {
+  const x = Math.sign(mu) * Math.sqrt(Math.abs(mu));
+  const v = Math.min(VT_EL - 1, Math.max(0, ((x + 1) / 2) * (VT_EL - 1)));
+  const u = Math.min(VT_AZ - 1, Math.max(0, (phi / Math.PI) * (VT_AZ - 1)));
+  const i0 = Math.min(VT_EL - 2, Math.floor(v));
+  const j0 = Math.min(VT_AZ - 2, Math.floor(u));
+  const fv = v - i0;
+  const fu = u - j0;
+  for (let c = 0; c < 3; c++) {
+    const at = (i: number, j: number) => t[(i * VT_W + block * VT_AZ + j) * 4 + c]!;
+    out[c] = (at(i0, j0) * (1 - fu) + at(i0, j0 + 1) * fu) * (1 - fv) + (at(i0 + 1, j0) * (1 - fu) + at(i0 + 1, j0 + 1) * fu) * fv;
+  }
+}
+
+/** Bearing between d's and the sun's horizontal directions, 0..π. */
+function bearingFromSun(d: readonly number[], sun: readonly number[]): number {
+  const dh = Math.hypot(d[0]!, d[1]!);
+  const sh = Math.hypot(sun[0]!, sun[1]!);
+  if (dh < 1e-9 || sh < 1e-9) return 0;
+  return Math.acos(Math.max(-1, Math.min(1, (d[0]! * sun[0]! + d[1]! * sun[1]!) / (dh * sh))));
+}
+
+/** The sky per unit sunlight along d, read from the view tables with the phases put back (the shader's sky). */
+export function skyFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[], sun: readonly number[], out: number[]): void {
+  const nu = d[0]! * sun[0]! + d[1]! * sun[1]! + d[2]! * sun[2]!;
+  const phi = bearingFromSun(d, sun);
+  const g = [0, 0, 0];
+  const a = [0, 0, 0];
+  const m = [0, 0, 0];
+  readView(vt.gas, d[2]!, phi, VT_SL + 1, g);
+  readView(vt.grain, d[2]!, phi, VT_SL + 1, a);
+  readView(vt.multi, d[2]!, phi, VT_SL + 1, m);
+  const ray = (3 / (16 * Math.PI)) * (1 + nu * nu);
+  const k = vt.rate * ga.shape.scale_height * ga.radius_m;
+  const P = vt.peak;
+  for (let c = 0; c < 3; c++) out[c] = (g[c]! * P.gas * ray + a[c]! * P.grain * grainPhaseAt(ga.phase, c, nu) + m[c]! * P.multi) * k;
+}
+
+/** The air between the eye and a point at distance dist along d, from the view tables: light added and let through. */
+export function airFromTables(ga: GroundAir, vt: ViewTables, d: readonly number[], sun: readonly number[], dist: number, out: number[], trans: number[]): void {
+  const nu = d[0]! * sun[0]! + d[1]! * sun[1]! + d[2]! * sun[2]!;
+  const phi = bearingFromSun(d, sun);
+  const sc = VT_SL * Math.sqrt(Math.min(1, dist / vt.reach_m));
+  const k0 = Math.min(VT_SL - 1, Math.floor(sc));
+  const f = sc - k0;
+  const ray = (3 / (16 * Math.PI)) * (1 + nu * nu);
+  const lo = [0, 0, 0];
+  const hi = [0, 0, 0];
+  const pick = (t: Float32Array, c: number) => {
+    readView(t, d[2]!, phi, k0, lo);
+    readView(t, d[2]!, phi, k0 + 1, hi);
+    return (lo[c]! * (1 - f) + hi[c]! * f) * dist * vt.rate;
+  };
+  for (let c = 0; c < 3; c++) {
+    out[c] = pick(vt.gas, c) * vt.peak.gas * ray + pick(vt.grain, c) * vt.peak.grain * grainPhaseAt(ga.phase, c, nu) + pick(vt.multi, c) * vt.peak.multi;
+    trans[c] = Math.exp(-pick(vt.depth, c));
+  }
 }
 
 export const GROUND_AIR_REFS = [

@@ -43,8 +43,15 @@ for GU2. The closed form stays in `surface-sky.ts` for the canvas tier, tests an
 `Surface.svelte`: reads the weather at the site (`readAirTiles`, 16 cells a face) when it has air, builds the tables,
 sends the haze with the landing so a player's seat draws the same sky (`LandingShow.haze`), and says so in the HUD.
 
-Deviation from the design: aerial perspective is a short march per pixel, not a "small volume" (froxels). It is exact
-at any distance and cost about the same here; a volume is the optimisation if the phone tier needs it.
+The design's "small sky picture and small volume" (second push, after CI's software-drawn landing check timed out:
+the per-pixel march made Land 3.6 times slower than main there): `ground-air.ts viewTables` runs the march once on the
+processor for every direction from the eye (64 zenith rows crowded to the horizon by 24 bearings off the sun), giving
+the whole ray (the sky) and 16 distance slices out past the horizon over 10 km hills, phase left out so the tables stay
+coarse and the sun's glow stays sharp. About 25 ms, again only when the eye rises a two-hundredth of a scale height or
+the sun moves 0.03°. Light tables are kept over their peak so half floats hold twilight. The shader reads the sky per
+pixel and the air before the ground at the mesh's corners, carried across faces. Land on software GL went from 0.8 to
+2.4 frames a second (main 3.0). Checked against the march to 6% (sky and ground at 30 m to 40 km, sun 50° to −10°, read
+through half floats).
 
 ## Checks
 
