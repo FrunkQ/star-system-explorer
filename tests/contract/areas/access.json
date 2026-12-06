@@ -1,0 +1,14 @@
+[
+ {"op": "load_stack", "packs": ["$pack:base-physics"]},
+ {"op": "open_universe", "id": "acc", "seed": "acc"},
+ {"op": "add_note", "address": "u:acc", "text": "the duke is the smuggler", "audience": "gm", "at_s": 0},
+ {"op": "add_note", "address": "u:acc", "text": "the crew's cache", "audience": ["crew"], "at_s": 0},
+ {"op": "set_caller", "caller": {"seat": "crew", "authority": "player", "audience": "crew"}},
+ {"op": "record", "address": "u:acc"},
+ {"op": "set_authored", "edit": {"address": "u:acc/sys:0/body:1", "field": "name", "value": "Mine", "occurred_at_s": 0}},
+ {"op": "replay", "request": {"op": "set_authored", "edit": {"address": "u:acc/sys:0/body:1", "field": "name", "value": "Tarn", "occurred_at_s": 0}}},
+ {"op": "scene", "scope": "u:acc/sys:0", "audience": "gm", "at_s": 0},
+ {"op": "links_in", "at_s": 0},
+ {"op": "send_intent", "seat": "gm", "intent": {"kind": "set_value", "address": "u:acc/sys:0/body:1", "field": "name", "value": "x", "at_yr": 0}, "at_s": 0},
+ {"op": "set_caller", "caller": {"seat": "gm", "authority": "gm", "audience": "gm"}}
+]

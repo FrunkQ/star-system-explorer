@@ -1,0 +1,67 @@
+# AC1: one permission check for who may see and do (6 Dec 2026)
+
+Thread "Build one permission check" (architecture review row 14). Alex: "Yes to all" (6 Dec 18:56 UTC) to the
+coordinator's item 7. Map of what was there: project file `sse4/audits/permission-map-2026-12-06.md`.
+
+## What was wrong (all read in the code, the room ones run)
+- Who you are was claimed, never checked. The kernel took `audience`, `seat`, `writer` and `by` from the request;
+  seven reads treated a missing audience as the GM's. The GM's room host checked a player's request against the seat
+  the request named, so any screen could name a more trusted seat.
+- GM notes reached every player: each applied `add_note` went to the whole room in the event log, and only the
+  opening export was cleaned.
+- Any screen in the room could feed players events, seats and data views; a screen joining without a seat was sent
+  every seat's set-up.
+- Seeing was decided in about fourteen places with five word sets (`gm`, `all`, `everyone`, `*`, `gm-only`); two copies
+  of the approval rule disagreed (the screen refused reveals, the kernel queued them); holdings and links hard-coded
+  the tier `obvious`; the op table's `gm` mark was enforced nowhere.
+
+## What is built
+- **One check, twice, run against the same cases.** `crates/sse-core/src/access.rs` and its TypeScript twin
+  `packages/ui-contract/src/access.ts`: `Caller` (seat, authority, audience, roles), `holds`/`may` (an op's need),
+  `audience_for` (a player sees only as themselves; none named never means the GM), `writer_for`, `audience_name`,
+  `seat_audience`, `rule_applies`, `sees`. Both run `tests/access/cases.json` (53 cases).
+- **One vocabulary.** The GM's seat sees as `gm` (was `all`); the tag-grant wildcard is `players`, which never covers
+  the GM (was `*`, which did); a player seat may never take `gm` or `players`; grants and reveals refuse `gm`, empty and
+  dotted audiences (`crew.default` collided with the default-view field).
+- **Who may ask each op is in the op table.** `#[op(..., needs = "...")]`: `gm`, `seat` or a role (crew roles later
+  are new values, never new checks). Left out: `gm` for a write or a `gm` op, else `seat`. A test,
+  `every_op_says_who_may_ask_it`, names the fourteen writes a player's machine may make (its opening, its own seat, branches, jobs,
+  held flights, intents, replays); any other write needs the GM. The TypeScript table carries `needs` (`needsOf`).
+- **The kernel door.** `Kernel::admit` (`crates/sse-kernel/src/caller.rs`) runs before every op: refuses a need the
+  caller lacks, sets a read's audience from the caller, checks a granted audience, records a player's writes under
+  their own seat, lets a player send intents only as itself, and refuses a player's draft disclosure in `scene`.
+  `set_caller` lowers a kernel once (it needs the GM, so it never goes back up); a player's `Session.open` does it.
+  `replay` runs one logged change as the GM's: the player's screen replaying the GM's log.
+- **The session asks the same table** in `#call` before anything reaches the kernel.
+- **Intent gates as data.** `GATES` in `crates/sse-trigger/src/intents.rs` (seat, ask, gm, with the reason) and
+  `GM_FIELDS`; the screen's `decide` reads the copy written from them
+  (`packages/contracts/src/generated/intent-gates.ts`). Reveals are now refused for players in both.
+- **The room.** The GM's machine decides each screen's seat once, at its hello: the link's seat when the link's key
+  (`GmHost.seatKey`, carried by `joinLink`) holds, else the table. Requests are judged against that seat. A manifest
+  and a `state` carry only the screen's own seat (`you` says which). A note, holding or link a seat may not see goes
+  to it as a stub (`withheld`): live, on a late join and on a resync. The campaign record is outside the universe's
+  state hash, so the screen skips the stub and stays in step. Players take changes only from peer `gm`; every hub
+  stamps `from` as the relay does, and honours `to`.
+
+## Honest limits
+- A normal player's machine still holds the universe's physics (it replays the log): hidden by the check, not secret.
+  The sealed seat stays the choice for a strict table. GM notes and other audiences' notes are now truly kept back.
+- The relay room has no authentication: anyone with the room id can join as peer `gm` and push the GM out. A GM room
+  key would close it (a worker change; asked of Alex, question 2).
+- About forty session methods still return their own early "GM only" refusals before `#call`; they are now
+  redundant with the one check and can go in a later tidy.
+- Holdings and links read with no data view are shown at the lowest rung (`sse_record::LOWEST_TIER`); passing the
+  view's own tiers needs the kernel's ladder at those call sites.
+- `set_known` writes to the universe (it is in the state hash), so a reveal for one audience still travels to all
+  screens in the log; what it reveals is the GM's choice to reveal anyway.
+
+## Golden
+- Core `tests/golden/contract.jsonl`: one line, the default GM seat's audience `all` to `gm` (deliberate, the
+  vocabulary change). New area golden `tests/golden/areas/access.jsonl`: a player seat refused the GM's truth, a
+  direct write, another audience and another seat's intent; a replayed change applied; `set_caller` refused once
+  lowered.
+
+## Gates seen red with the fix removed
+- `tests/ui/permission-room.test.ts`: with `entryShown` always true, both tests fail; with the joined-seat binding and
+  the GM-only receive removed, the room test fails.
+- `tests/golden/areas/access.jsonl` holds the door's refusals as absolute lines.

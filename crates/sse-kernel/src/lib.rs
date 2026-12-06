@@ -19,6 +19,7 @@ mod bary_tests;
 #[cfg(test)]
 mod budget_tests;
 mod budgets;
+mod caller;
 mod catalogue;
 mod caves;
 #[cfg(test)]
@@ -801,6 +802,9 @@ pub struct Kernel {
     /// ER11a: tables baked for the renderer, kept by id, subject, size and
     /// physics hash.
     baked: bake::Cache,
+    /// Who asks (`sse_core::access`): the GM's until a player's session
+    /// lowers it (`set_caller`); every request is let in as it (`admit`).
+    caller: sse_core::access::Caller,
 }
 
 impl Default for Kernel {
@@ -1386,6 +1390,7 @@ impl Kernel {
             reports: vec![],
             reference: None,
             baked: bake::Cache::default(),
+            caller: sse_core::access::Caller::gm(),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
@@ -1503,7 +1508,10 @@ impl Kernel {
         &self.physics
     }
 
-    pub fn handle(&mut self, req: Request) -> Response {
+    pub fn handle(&mut self, mut req: Request) -> Response {
+        if let Err(r) = self.admit(&mut req) {
+            return r;
+        }
         // ER1: the physics in force for the whole call, with its two views:
         // the stack's constants (MP1c; DM6: read at the call's date when any
         // constant has a history) and its sheet for the Look up block (MP17a).

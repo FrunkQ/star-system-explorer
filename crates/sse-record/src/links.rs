@@ -11,7 +11,7 @@
 //! ends it. Links live in the event's `data` only, never in the fold's facts,
 //! so no physics flow can read them.
 
-use crate::{field, kinds, Audience, RecordError, GM_WRITER};
+use crate::{field, kinds, Audience, RecordError};
 use serde::{Deserialize, Serialize};
 use sse_chronicle::{Chronicle, Event, EventBody, Evidence, Payload, Publisher, UniverseTime};
 use sse_core::cbor::Value;
