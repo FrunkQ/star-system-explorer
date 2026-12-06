@@ -11,12 +11,14 @@
 // read-only on the last state with a banner.
 //
 // Nothing here measures wall-clock time itself: the host passes `now()`.
-import { APPLIED, GRANT_VIEWS, REPLAY, type Session } from "./session.ts";
+import { APPLIED, GRANT_VIEWS, REOPENED, REPLAY, type Session } from "./session.ts";
 import { checkIntent, type Intent } from "./intent.ts";
 import { audienceOf, decide, type Seat, type Shown } from "./seat.ts";
 import type { PlayerScene } from "./player-scene.ts";
 import type { Json } from "./json.ts";
 import { publicExport } from "./campaign.ts";
+import { gunzipText, gzipText } from "./zip.ts";
+import { fromBase64, toBase64 } from "./chronicle-pack.ts";
 
 export const P2P_PROTOCOL = "sse.p2p/1";
 
@@ -79,7 +81,93 @@ export type Wire =
   /** V10 sealed seat: what joining gives, with no seed, packs or log. */
   | { t: "sealed"; to: string; sealed: SealedManifest }
   /** V10 sealed seat: a finished, filtered scene built on the GM's machine. */
-  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string };
+  | { t: "scene"; run: string; seq: number; scene: PlayerScene; scene_hash: string; clock_yr: number; held?: string }
+  /** The room would not pass a message this screen sent (worker/index.js says why): never dropped in silence. */
+  | { t: "refused"; reason: string }
+  /** A message split into parts (`splitWire`) arrived incomplete: the receiver asks again rather than wait for ever. */
+  | { t: "broken"; reason: string };
+
+/**
+ * The relay room passes one message of at most four million characters (worker/index.js `MAX_BYTES`), and an opening
+ * handover is bigger as soon as a large pack is stacked (Sol today alone is 5.4 million: the room dropped it and the
+ * player was never told, 6 Dec 2026). So the relay sends any longer message as parts of PART_CHARS, in order on its one
+ * socket, and the receiver joins them again (`partJoiner`). Each part keeps the message's `to`, so the room still sends
+ * an addressed message to its one peer.
+ */
+export const PART_CHARS = 256 * 1024;
+/**
+ * A part is at most this long on the wire: its slice of text is written inside a JSON string, where a quote or a
+ * backslash takes two characters. Half a mebibyte, well inside the room's four million and Cloudflare's own limit.
+ */
+export const PART_WIRE_MAX = 2 * PART_CHARS + 256;
+/** Parts a receiver holds for one message before giving it up: 1024 parts, a message of 256 million characters. */
+export const MAX_PARTS = 1024;
+
+interface Part {
+  t: "part";
+  id: string;
+  i: number;
+  n: number;
+  to?: string;
+  /** The joined data is the message gzipped, as base64 (`wireOut`). */
+  z?: true;
+  data: string;
+}
+
+/**
+ * One message's text as it goes to the room: itself when it fits, else its parts, each a message of its own. With
+ * `zipped`, `data` is the gzipped message as base64 and `to` is given by the caller: it always goes as parts, marked.
+ */
+export function splitWire(text: string, id: string, zipped?: { to?: string }): string[] {
+  if (!zipped && text.length <= PART_CHARS) return [text];
+  const n = Math.max(1, Math.ceil(text.length / PART_CHARS));
+  if (n > MAX_PARTS) throw new Error(`a message of ${text.length} characters is past what the room carries (${MAX_PARTS * PART_CHARS})`);
+  const to = zipped ? zipped.to : (JSON.parse(text) as { to?: unknown }).to;
+  const out: string[] = [];
+  for (let i = 0; i < n; i++) out.push(JSON.stringify({ t: "part", id, i, n, ...(typeof to === "string" ? { to } : {}), ...(zipped ? { z: true as const } : {}), data: text.slice(i * PART_CHARS, (i + 1) * PART_CHARS) } satisfies Part));
+  return out;
+}
+
+/**
+ * A message as it goes to the room, zipped when it is long (save size, 6 Dec 2026: packs and saves travel zipped). A
+ * message past ZIP_ABOVE characters is gzipped and sent as marked parts of its base64; a pack's text zips about ten to
+ * one, so the opening handover with Sol today stacked goes as three parts, not twenty-two. Shorter messages go as
+ * they are: zipping a heartbeat costs more than it saves.
+ */
+export const ZIP_ABOVE = 64 * 1024;
+export async function wireOut(m: Wire, id: string): Promise<string[]> {
+  const text = JSON.stringify(m);
+  if (text.length <= ZIP_ABOVE) return splitWire(text, id);
+  const to = (m as { to?: unknown }).to;
+  return splitWire(toBase64(await gzipText(text)), id, typeof to === "string" ? { to } : {});
+}
+
+/**
+ * Joins parts back into messages, per sender. Hand it every message as it arrives: a whole message comes back as its
+ * text, a part that completes one comes back as the joined text, a part in the middle as null, and parts that cannot
+ * make a message (one missing, out of order, too many) as a `broken` reason.
+ */
+export function partJoiner(): (m: { t?: unknown; from?: unknown }, raw: string) => { text: string; z?: true } | { broken: string } | null {
+  const open = new Map<string, { id: string; n: number; z: boolean; parts: string[] }>();
+  return (m, raw) => {
+    if (m.t !== "part") return { text: raw };
+    const p = m as unknown as Part & { from?: string };
+    const key = String(p.from ?? "");
+    const have = open.get(key);
+    if (p.i === 0) {
+      if (!Number.isInteger(p.n) || p.n < 1 || p.n > MAX_PARTS) return { broken: `a message in ${String(p.n)} parts is past what the room carries` };
+      if (have) open.delete(key);
+      open.set(key, { id: p.id, n: p.n, z: p.z === true, parts: [p.data] });
+    } else if (!have || have.id !== p.id || have.parts.length !== p.i) {
+      open.delete(key);
+      return { broken: `part ${p.i + 1} of a message arrived without the parts before it` };
+    } else have.parts.push(p.data);
+    const cur = open.get(key)!;
+    if (cur.parts.length < cur.n) return have && p.i === 0 ? { broken: "a message was cut off by the next" } : null;
+    open.delete(key);
+    return cur.z ? { text: cur.parts.join(""), z: true } : { text: cur.parts.join("") };
+  };
+}
 
 /** A screen saying hello (Switchboard, PB1): kept on its device, so it comes back as the same screen. */
 export interface ScreenHello {
@@ -187,6 +275,12 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const cbs: ((m: Wire) => void)[] = [];
   const waiting: string[] = [];
+  const join = partJoiner();
+  let sent = 0;
+  // Zipping and unzipping take a moment and are asynchronous: each side keeps its own order in one chain, so messages
+  // still go out, and are heard, in the order they were sent.
+  let outgoing: Promise<void> = Promise.resolve();
+  let incoming: Promise<void> = Promise.resolve();
   let ws: WebSocket | null = null;
   let closed = false;
   let delay = 500;
@@ -204,12 +298,24 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
       for (const m of waiting.splice(0)) s.send(m);
     };
     s.onmessage = (e) => {
+      let got: ReturnType<ReturnType<typeof partJoiner>>;
       try {
-        const m = JSON.parse(String(e.data)) as Wire & { from?: string };
-        if (m && typeof m === "object" && typeof m.t === "string") cbs.forEach((cb) => cb(m));
+        const raw = String(e.data);
+        got = join(JSON.parse(raw) as { t?: unknown; from?: unknown }, raw);
       } catch {
-        // not ours
+        return; // not ours
       }
+      if (!got) return;
+      const g = got;
+      incoming = incoming.then(async () => {
+        let m: Wire & { from?: string };
+        try {
+          m = ("broken" in g ? { t: "broken", reason: g.broken } : JSON.parse(g.z ? await gunzipText(fromBase64(g.text)) : g.text)) as Wire & { from?: string };
+        } catch {
+          m = { t: "broken", reason: "a zipped message could not be unzipped" };
+        }
+        if (m && typeof m === "object" && typeof m.t === "string") cbs.forEach((cb) => cb(m));
+      });
     };
     s.onclose = () => {
       ws = null;
@@ -221,9 +327,20 @@ export function relayHub(site: string, room: string, id: string, opts: { timeout
     id,
     opened,
     send(m) {
-      const text = JSON.stringify(m);
-      if (ws && ws.readyState === 1) ws.send(text);
-      else waiting.push(text);
+      const at = `${id}.${++sent}`;
+      outgoing = outgoing.then(async () => {
+        let texts: string[];
+        try {
+          texts = await wireOut(m, at);
+        } catch (e) {
+          // Past even what parts carry: said, never dropped in silence.
+          return cbs.forEach((cb) => cb({ t: "refused", reason: (e as Error).message }));
+        }
+        for (const text of texts) {
+          if (ws && ws.readyState === 1) ws.send(text);
+          else waiting.push(text);
+        }
+      });
     },
     onMessage(cb) {
       cbs.push(cb);
@@ -256,6 +373,8 @@ export interface HostState {
   state_hash: string;
   players: number;
   requests: number;
+  /** The last thing the room would not pass for the GM, in words (absent when all got through). */
+  problem?: string;
 }
 
 /**
@@ -266,7 +385,9 @@ export interface HostState {
 export class GmHost {
   readonly #session: Session;
   #hub: Hub | null = null;
-  readonly #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
+  #base: Omit<Manifest, "log" | "state_hash" | "clock_yr" | "data_views" | "seats" | "shown" | "party" | "screens" | "layouts">;
+  /** How many times the GM reopened a kept campaign since this host began (each starts a new run). */
+  #reopenings = 0;
   #screens: Record<string, Shown> = {};
   #layouts: Json[] = [];
   #shown: Shown | undefined;
@@ -281,6 +402,7 @@ export class GmHost {
   readonly #requests: PlayerRequest[] = [];
   /** How to answer each request: through the room it came from (a sealed seat has its own). */
   readonly #replies = new Map<string, (w: Wire) => void>();
+  #problem: string | undefined;
   onChange: (s: HostState) => void = () => {};
   /** A screen said hello with its id, name and wanted role (Switchboard). */
   onScreen: (s: ScreenHello) => void = () => {};
@@ -298,11 +420,24 @@ export class GmHost {
       session[APPLIED]((intent, r) => {
         const entry: LogEntry = { seq: this.#log.length + 1, intent: structuredClone(intent), event_id: r.event_id, state_hash: r.state_hash };
         this.#log.push(entry);
-        this.#hub?.send({ t: "event", run: base.run, entry });
+        this.#hub?.send({ t: "event", run: this.#base.run, entry });
         this.#changed();
       }),
+      // The GM put a kept campaign in place of the universe: a new run from it. Every player is sent the new manifest
+      // (its own copy of the campaign and the stack in force now), so nobody keeps replaying onto the old universe.
+      session[REOPENED]((doc) => void this.#reopen(doc)),
     );
     if (hub) this.attach(hub);
+  }
+
+  async #reopen(doc: Json) {
+    const st = this.#session.stack();
+    const packs = [...st.base, ...(st.campaign ? [st.campaign] : [])] as unknown[];
+    this.#base = { ...this.#base, run: `${this.#base.run.replace(/~\d+$/, "")}~${++this.#reopenings}`, packs, opening_export: publicExport(doc) };
+    this.#log.length = 0;
+    this.#opening_hash = await this.#session.stateHash();
+    for (const p of this.#players) this.#hub?.send({ t: "manifest", to: p, manifest: this.manifest() });
+    this.#changed();
   }
 
   /** Start serving players in a room (more than one room may be attached in turn; the last one serves). */
@@ -318,6 +453,10 @@ export class GmHost {
           hub.send({ t: "manifest", to: m.from, manifest: this.manifest() });
           this.#changed();
         } else if (m.t === "request" && m.run === this.#base.run) this.#request(m);
+        else if (m.t === "refused") {
+          this.#problem = `The players' room would not pass a message: ${m.reason}`;
+          this.#changed();
+        }
       }),
     );
   }
@@ -386,7 +525,7 @@ export class GmHost {
   }
 
   state(): HostState {
-    return { run: this.#base.run, seq: this.#log.length, state_hash: this.#hash(), players: this.#players.size, requests: this.#requests.length };
+    return { run: this.#base.run, seq: this.#log.length, state_hash: this.#hash(), players: this.#players.size, requests: this.#requests.length, ...(this.#problem ? { problem: this.#problem } : {}) };
   }
 
   #hash(): string {
@@ -493,8 +632,10 @@ export class PlayerReplica {
 
   /** Say hello; with `screen`, as that screen (its id kept on the device, its name, the seat it would like). */
   join(screen?: ScreenHello) {
-    this.#hub.send({ t: "hello", from: this.#hub.id, protocol: P2P_PROTOCOL, ...(screen ? { seat: screen.role, screen } : {}) });
+    this.#hello = { t: "hello", from: this.#hub.id, protocol: P2P_PROTOCOL, ...(screen ? { seat: screen.role, screen } : {}) };
+    this.#hub.send(this.#hello);
   }
+  #hello: Wire | null = null;
 
   /**
    * Ask the GM for a change (V5). The seat decides locally first: what it may
@@ -584,6 +725,8 @@ export class PlayerReplica {
 
   async #receive(m: Wire) {
     if (this.#status.state === "reload") return;
+    // A message from the GM came in parts and one went missing (a dropped connection, say): ask again, never wait on it.
+    if (m.t === "broken") return this.#session ? this.#resync(m.reason) : void (this.#hello && this.#hub.send(this.#hello));
     if (m.t === "manifest") {
       if (m.to !== this.#hub.id) return;
       return this.#load(m.manifest);

@@ -1507,7 +1507,10 @@ fn saturns_top_deck_is_ammonia_from_its_one_bar_temperature() {
         &mut k,
         serde_json::json!({"op":"weather","want":"field","system":SOL,"body":u["address"]}),
     );
-    assert!(w.to_string().contains("methane ice"), "{w:.600}");
+    // Uranus's top deck sits where its methane condenses, and what shows there is the haze held at that level
+    // (L4, Irwin et al. 2022), not Saturn's ammonia.
+    assert!(w.to_string().contains("ice giant haze"), "{w:.600}");
+    assert!(!w.to_string().contains("ammonia ice"), "{w:.600}");
 }
 
 /// IG2: a catalogued moon that carries only its mass and radius is as icy
