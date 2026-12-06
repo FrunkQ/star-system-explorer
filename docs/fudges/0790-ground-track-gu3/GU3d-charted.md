@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU3d-charted | `scripts/build-base-sol.py` `CHARTED` | One charted size per catalogued world (`surface.charted_m`, about three pixels of the best near-global mosaic): every generated feature that size or larger starts known, everywhere on that world | A first cut: coverage is not uniform (Earth's sea floor is charted far more coarsely than its land; high-resolution strips cover parts of Mars and the Moon) | A coverage map per world: charted size by region from the mosaics' footprints | Open |

@@ -2519,3 +2519,83 @@ fn top_layer_colours_icy_ground() {
         "{faces}"
     );
 }
+
+/// GU3d (Alex 6 Dec, "yes to both", "players and GMs can rename any feature,
+/// just over type"): the catalogued Mars says, as a pack fact, how finely it
+/// is charted, so its big features start known and small ones wait to be
+/// found; a name typed over a feature's address (`rename`, or a seat's
+/// `rename` intent) is the name every read shows, and taking it away puts the
+/// generated one back.
+#[test]
+fn catalogued_features_start_known_and_typed_names_win() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let mars = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Mars")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let read = |k: &mut crate::Kernel, min: f64, radius: f64| {
+        let r = send(
+            k,
+            serde_json::json!({"op":"read_ground_character","system":SOL,"body":mars,"quick":true,
+                "site":{"lat_deg":31.3,"lon_deg":20.6,"radius_m":radius,"min_size_m":min}}),
+        );
+        assert_eq!(r["type"], "ground_read", "{r}");
+        r["ground"].clone()
+    };
+    // Keyed small features: known exactly from the charted 15 m up.
+    let g = read(&mut k, 5.0, 2500.0);
+    let small = g["landforms"]["landforms"].as_array().unwrap();
+    assert!(!small.is_empty(), "{g}");
+    let mut seen = [false; 2];
+    for p in small {
+        let big = p["size_m"].as_f64().unwrap() >= 15.0;
+        assert_eq!(p["label"]["known"], big, "{p}");
+        seen[big as usize] = true;
+    }
+    assert_eq!(seen, [true, true], "both sides of the charted size");
+    // A region scan: every stamped feature is far above 15 m.
+    let g = read(&mut k, 400.0, 400_000.0);
+    let stamped = g["landforms"]["stamped"].as_array().unwrap();
+    assert!(!stamped.is_empty(), "{g}");
+    assert!(stamped.iter().all(|p| p["label"]["known"] == true), "{g}");
+    // Prominence decides notable: the feature's height over the land's own
+    // bumps at its size.
+    for p in stamped {
+        let prom = p["height_m"].as_f64().unwrap().abs() / p["relief_m"].as_f64().unwrap();
+        assert_eq!(p["label"]["notable"], prom >= 3.0, "{p}");
+    }
+    // Over-type one.
+    let l = stamped[0]["label"].clone();
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"rename","address":l["address"],"text":"Hope Mesa","at_s":0}),
+    );
+    assert_eq!(r["type"], "authored", "{r}");
+    let g = read(&mut k, 400.0, 400_000.0);
+    let named = |g: &serde_json::Value| {
+        g["landforms"]["stamped"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["label"]["id"] == l["id"])
+            .map(|p| p["label"]["name"].clone())
+            .unwrap()
+    };
+    assert_eq!(named(&g), "Hope Mesa");
+    // The same through a seat's intent; no text puts the generated name back.
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"send_intent","seat":"gm","at_s":0,
+            "intent":{"kind":"rename","address":l["address"],"at_yr":0}}),
+    );
+    assert_eq!(r["decision"]["action"], "apply", "{r}");
+    let g = read(&mut k, 400.0, 400_000.0);
+    assert_eq!(named(&g), l["name"]);
+}

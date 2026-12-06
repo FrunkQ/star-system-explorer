@@ -47,7 +47,7 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
     }
     let gs = ground::settings();
     let table = landforms::table();
-    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick, cache)?;
+    let (source, body, at_s, sv, _, record) = surveyed(a.from, a.options, a.quick, cache)?;
     let world = GroundWorld::of(sv, &gs).ok_or_else(|| {
         err(
             "no_ground",
@@ -139,12 +139,14 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
             &sv.seed,
             &sv.envelope.address,
             &table,
-        );
+        )
+        .charted(record.charted_m);
         let named = |l: Label| -> serde_json::Value {
             let mut l = l;
             if let Some(reg) = &sv.register {
                 l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
             }
+            l.name = record.name(&l.id, l.name);
             serde_json::to_value(&l).expect("plain data")
         };
         let cell_key = |c: &[u32; 4]| format!("{}.{}.{}.{}", c[0], c[1], c[2], c[3]);
@@ -153,6 +155,8 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
                 lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
                     "size_m" => Some(p.size_m),
                     "height_m" => Some(p.height_m),
+                    "relief_m" => Some(p.relief_m),
+                    "prominence" => landforms::prominence(p.height_m, p.relief_m),
                     _ => None,
                 }),
             )
@@ -183,9 +187,10 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
                     let fd = dir(f.lat_deg, f.lon_deg);
                     let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
                     if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
+                        let name = reg.name_of(&f.id, None, reg.epoch_myr).unwrap_or_default();
                         feats.push(serde_json::json!({
                             "id": f.id, "address": f.address, "kind": f.kind,
-                            "name": reg.name_of(&f.id, None, reg.epoch_myr),
+                            "name": record.name(&f.id, name),
                             "lat_deg": f.lat_deg, "lon_deg": f.lon_deg,
                             "extent_km": f.extent_km, "notable": true,
                         }));
@@ -201,6 +206,8 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
                 let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
                     "size_m" => Some(p.size_m),
                     "height_m" => Some(p.height_m),
+                    "relief_m" => Some(p.relief_m),
+                    "prominence" => landforms::prominence(p.height_m, p.relief_m),
                     _ => None,
                 });
                 o["landforms"]["landforms"][k]["label"] = named(l);

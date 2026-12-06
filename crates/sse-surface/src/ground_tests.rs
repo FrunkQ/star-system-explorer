@@ -258,8 +258,16 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
     let body: sse_core::Address = "u:test/sys:0/body:1".parse().expect("address");
     let seed = Seed::from_text("labels");
     let lab = Labeller::new(&s.features, &seed, &body, &t);
-    let size = |v: f64| move |f: &str| (f == "size_m").then_some(v);
-    let a = lab.label("butte", Some("flat-top"), "2.18.5.7", size(2000.0));
+    // A feature's numbers: size, and prominence (height over the land's own
+    // bumps at its size).
+    let at = |size: f64, prom: f64| {
+        move |f: &str| match f {
+            "size_m" => Some(size),
+            "prominence" => Some(prom),
+            _ => None,
+        }
+    };
+    let a = lab.label("butte", Some("flat-top"), "2.18.5.7", at(2000.0, 4.0));
     assert_eq!(a.id, "butte@2.18.5.7");
     assert!(
         a.address.ends_with("feature:butte@2.18.5.7"),
@@ -267,17 +275,41 @@ fn labels_are_place_keyed_data_driven_and_renameable() {
         a.address
     );
     assert!(a.name.ends_with(" Butte") && a.notable, "{a:?}");
+    // Nothing is known without a charted world.
+    assert!(!a.known, "{a:?}");
     // The same feature from any read: the same label.
     assert_eq!(
         a,
-        lab.label("butte", Some("flat-top"), "2.18.5.7", size(2000.0))
+        lab.label("butte", Some("flat-top"), "2.18.5.7", at(2000.0, 4.0))
     );
+    // Prominence, not size, makes it notable: a big feature that barely
+    // stands out from its land is not marked.
+    let flat = lab.label("butte", Some("flat-top"), "2.18.5.8", at(5000.0, 1.0));
+    assert!(!flat.notable, "{flat:?}");
     // A row with no labels entry: "<word> <row name>", the default rule.
-    let y = lab.label("yardang", Some("ridge"), "2.18.1.1", size(500.0));
+    let y = lab.label("yardang", Some("ridge"), "2.18.1.1", at(500.0, 0.5));
     assert!(y.name.ends_with(" Yardang") && !y.notable, "{y:?}");
     // A kind nobody listed still gets a label (a pack's new kind).
-    let g = lab.label("geyser-field", None, "0.12.3.4", size(1500.0));
+    let g = lab.label("geyser-field", None, "0.12.3.4", at(1500.0, 3.5));
     assert!(g.notable && !g.name.is_empty(), "{g:?}");
+    // A charted world (a catalogued world's pack fact): from that size up a
+    // feature starts known; caves never (empty charted_by).
+    let charted = Labeller::new(&s.features, &seed, &body, &t).charted(Some(1000.0));
+    assert!(
+        charted
+            .label("butte", Some("flat-top"), "2.18.5.7", at(2000.0, 4.0))
+            .known
+    );
+    assert!(
+        !charted
+            .label("yardang", Some("ridge"), "2.18.1.1", at(500.0, 0.5))
+            .known
+    );
+    let tube = charted.label("lava-tube", None, "3.1.2.0", |f| match f {
+        "size_m" | "length_m" => Some(5000.0),
+        _ => None,
+    });
+    assert!(!tube.known && tube.notable, "{tube:?}");
     assert!(is_label_id(&a.id) && !is_label_id("crater-3") && !is_label_id("@x"));
     let mut reg = Register {
         address: body.to_string(),

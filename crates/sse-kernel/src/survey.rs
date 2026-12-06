@@ -13,6 +13,7 @@ use sse_formation::pipeline::SystemRun;
 use sse_surface::atlas::TileKey;
 use sse_surface::survey::{survey_world, Survey, SurveyOptions};
 use sse_surface::{Body, SurveyState};
+use std::collections::BTreeMap;
 
 /// Surveys kept so that more tiles or another listing limit of the same
 /// world come back without re-running the stages.
@@ -58,7 +59,41 @@ pub(crate) type Surveyed<'c> = (
     Option<i64>,
     &'c Survey,
     Vec<sse_climate::forcing::MoonPull>,
+    Record,
 );
+
+/// What the record says about a world's features, read at the date and
+/// applied when a read is answered (never part of the survey, so a rename
+/// costs no new survey): how finely its pack says it is charted, and the
+/// names typed over its features with `rename` (the one path for every
+/// named thing, a feature's address being the body's child `feature:<id>`).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Record {
+    /// `surface.charted_m`: features this size or larger start known.
+    pub charted_m: Option<f64>,
+    /// Typed common names by feature id.
+    pub typed: BTreeMap<String, String>,
+}
+
+impl Record {
+    fn of(facts: &crate::adopt::Facts, body: &Address) -> Self {
+        let charted_m = facts
+            .get(body)
+            .and_then(|r| r.get("surface.charted_m"))
+            .and_then(crate::adopt::as_f64);
+        let typed = facts
+            .iter()
+            .filter(|(a, _)| a.last().kind() == "feature" && a.parent().as_ref() == Some(body))
+            .filter_map(|(a, r)| Some((a.last().key().to_string(), crate::names::typed_common(r)?)))
+            .collect();
+        Record { charted_m, typed }
+    }
+
+    /// The name shown for a feature: a typed one wins over every other.
+    pub fn name(&self, id: &str, shown: String) -> String {
+        self.typed.get(id).cloned().unwrap_or(shown)
+    }
+}
 
 pub(crate) fn surveyed<'c>(
     from: From,
@@ -77,6 +112,7 @@ pub(crate) fn surveyed<'c>(
         w.settings,
     );
     let year_ma = w.year_mean_anomaly;
+    let record = w.record;
     let key = serde_json::to_string(&(&seed, &body, epoch_gyr, quick, &opts)).expect("plain data");
     let moons = opts.moons.clone();
     match cache.iter().position(|(k, _)| *k == key) {
@@ -97,7 +133,7 @@ pub(crate) fn surveyed<'c>(
     // PQ15: the season is the date's, not the cache's.
     cache[last].1.atlas.set_year_mean_anomaly(year_ma);
     let sv = &cache[last].1;
-    Ok((source, body, at_s, sv, moons))
+    Ok((source, body, at_s, sv, moons, record))
 }
 
 /// A world to read: where it came from, the body, its seed and epoch, the
@@ -116,6 +152,7 @@ pub(crate) struct Resolved {
     /// PQ15: the mean anomaly of the orbit that makes the world's year on
     /// the date read, radians (none without a date).
     pub year_mean_anomaly: Option<f64>,
+    pub record: Record,
 }
 
 pub(crate) fn resolve(
@@ -136,6 +173,7 @@ pub(crate) fn resolve(
     }
     let mut track_before = None;
     let mut year_mean_anomaly = None;
+    let mut record = Record::default();
     let (source, body, seed, epoch_gyr, at_s): (String, Body, Seed, f64, Option<i64>) = match from {
         From::Fixture(name) => {
             let all = sse_surface::scenario::fixtures();
@@ -180,6 +218,7 @@ pub(crate) fn resolve(
                     )
                 })?;
             let age = (b.age_gyr + w.shift_gyr).max(0.0);
+            record = Record::of(&w.facts, &b.address);
             // SOL5: the record's measured air, unless the caller gave a mix.
             if opts.gases.is_none() {
                 opts.gases = crate::adopt::catalogued_gases(w.facts.get(&b.address));
@@ -254,6 +293,7 @@ pub(crate) fn resolve(
         settings: s,
         track_before,
         year_mean_anomaly,
+        record,
     })
 }
 
@@ -268,7 +308,7 @@ pub(crate) fn survey_surface(r: Request, cache: &mut Cache) -> Result<serde_json
         From::System { run, .. } => *run,
         From::Fixture(_) => None,
     };
-    let (source, body, at_s, sv, moons) = surveyed(r.from, r.options, r.quick, cache)?;
+    let (source, body, at_s, sv, moons, record) = surveyed(r.from, r.options, r.quick, cache)?;
     let mut tiles = vec![];
     let mut refused = vec![];
     for t in r.tiles {
@@ -450,6 +490,20 @@ pub(crate) fn survey_surface(r: Request, cache: &mut Cache) -> Result<serde_json
         let kept = keep(&order, r.limit);
         let mut reg_json = v(reg);
         reg_json["features"] = v(&kept.iter().map(|&i| &f[i]).collect::<Vec<_>>());
+        // Names typed over features (`rename` on the feature's address) win:
+        // listed last among the renames, at the register's date.
+        if let Some(list) = reg_json["renames"].as_array_mut() {
+            for (id, name) in &record.typed {
+                list.push(v(&sse_surface::named::Rename {
+                    feature: id.clone(),
+                    name: name.clone(),
+                    at_myr: reg.epoch_myr,
+                    audience: None,
+                    by: "typed".into(),
+                    restore: false,
+                }));
+            }
+        }
         reg_json["features_total"] = f.len().into();
         o.insert("register".into(), reg_json);
     }
