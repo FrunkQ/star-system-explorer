@@ -48,6 +48,7 @@ export { showReference } from "./reference.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
 export * from "./view-controls.ts";
+export * from "./wire-look.ts";
 export * from "./flight-hud.ts";
 export * from "./composite.ts";
 export * from "./view-lens.ts";

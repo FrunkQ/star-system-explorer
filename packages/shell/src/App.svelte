@@ -37,7 +37,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -141,12 +141,14 @@
   // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
   // recipe and a band before LN1 starts on the lens they meant.
   const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
-  ws.view = withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens());
+  // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
+  ws.view = withDeviceWire(withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens()), loadPref("wire"));
   function setView(c: ViewChoice) {
     ws.view = c;
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", deskLevelOf(railScale))) savePref(k, JSON.stringify(c));
     savePref("lens", JSON.stringify(deviceLens(c)));
+    if (c.wire) savePref("wire", c.wire);
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -812,7 +814,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens());
+      const v = withDeviceWire(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens()), loadPref("wire"));
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
