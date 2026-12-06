@@ -78,6 +78,11 @@ pack or golden change.
   As the app runs, walking drops the governor to Basic (no rock shapes) on main too: it is fed the time between
   frames, and a 55 Hz panel's 18 ms always looks over High's 16.7 ms budget. Outside this package: a budget that
   follows the display's refresh would fix it. Mars at dusk reads brighter than at midday (the eye's exposure; GU1).
+  Fixed here at the coordinator's ask: renderer `display-refresh.ts` measures the screen's refresh once a session
+  (lower quartile of 40 empty animation frames, jitter to the upper quartile) and `TrueRun` judges frame times
+  against the larger of the tier's budget and one refresh plus jitter (`judgedBudget`). Budgets are unchanged; a
+  frame that misses a refresh (twice the interval) still steps down. Applies to every True view (Land, System).
+  Not re-measured on the PC. Known: a window moved to another screen keeps the first screen's refresh.
   Screens on the PC's project files `sse4/handover-screens/L2-screens/` (`main/`, `high/`, `high-main/`).
 
 ## Screens
