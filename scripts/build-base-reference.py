@@ -152,6 +152,7 @@ SOURCES = {
     "mcgaugh2016": ("McGaugh, S. S., Lelli, F. and Schombert, J. M. 2016, Phys. Rev. Lett. 117, 201101: radial acceleration relation in rotationally supported galaxies", "10.1103/PhysRevLett.117.201101", None, "verified"),
     "randall2008": ("Randall, S. W. et al. 2008, ApJ 679, 1173: constraints on the self-interaction cross section of dark matter from the Bullet Cluster", "10.1086/587859", None, "verified"),
     "desi2024": ("DESI Collaboration (Adame, A. G. et al.) 2025, JCAP 02, 021: DESI 2024 VI, cosmological constraints from baryon acoustic oscillations", "10.1088/1475-7516/2025/02/021", None, "verified"),
+    "irwin2022-hazy": ("Irwin, P. G. J., Teanby, N. A., Fletcher, L. N., Toledo, D., Orton, G. S., Wong, M. H. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy Blue Worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (tables 2 to 4: the aerosol layers' depths, sizes and retrieved imaginary indices)", None, "https://doi.org/10.1029/2022JE007189", "verified"),
     "braude2020": ("Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Icarus 338, 113589: colour and tropospheric cloud structure of Jupiter from MUSE/VLT, retrieving a universal chromophore (table 3, retrieved imaginary index of the chromophore)", None, "https://arxiv.org/abs/1912.00918", "verified"),
     "fudge-register": ("SSE4 fudge register: an authored stand-in kept because no measured value fits (reason in docs/fudges.md)", None, "https://github.com/FrunkQ/star-system-explorer/blob/main/docs/fudges.md", "authored"),
 }
@@ -784,6 +785,17 @@ MIXTURES = [
          "k": [0.033, 0.023, 0.016, 0.0107, 0.0077, 0.0081, 0.0078, 0.0065, 0.0091, 0.0083, 0.007],
          "src": "braude2020", "retrieved_radius_um": 0.05,
          "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"}}},
+    # L4: the haze Uranus and Neptune hold where their methane condenses (Irwin et al. 2022's Aerosol-2), the layer
+    # that sets how pale each is. Its index is a retrieval from the two worlds' own spectra.
+    {"id": "ice-giant-haze", "names": {"physics": "methane-condensation haze (Aerosol-2)", "plain": "ice giant haze", "story": "ice giant haze"},
+     "recipe": {}, "by": "mass", "src": "irwin2022-hazy", "check": "verified",
+     "note": "photochemical haze from the stratosphere held where methane condenses on it, near 1.5 bar on Uranus and 2 bar on Neptune; its make-up is unknown",
+     "optical": {"refractive_index": {
+         "lambda_nm": [400.0, 500.0, 600.0, 700.0, 800.0],
+         "n": [1.4] * 5,
+         "k": [1.37e-3, 1.48e-3, 5.7e-4, 1.80e-3, 3.19e-3],
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.6,
+         "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-2, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 1.61e-3, 1.35e-3, 9.65e-4, 1.37e-3, 4.89e-3; Neptune 1.13e-3, 1.61e-3, 1.76e-4, 2.22e-3, 1.48e-3 at 0.4 to 0.8 um): least absorbing from 0.4 to 0.6 um, as they say. n: held at 1.4, the value they fixed for every layer. Radius 0.6 um, their Uranus sample inside the 0.3 to 0.8 um both worlds span (Neptune's 0.68)"}}},
     # Ship fuels by mass, one per base-nav fuel id ("fuel-" + id). Antimatter has no row: no stored density.
     {"id": "fuel-hydrogen", "names": {"physics": "liquid hydrogen", "plain": "hydrogen fuel", "story": "hydrogen"},
      "recipe": {"h2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
