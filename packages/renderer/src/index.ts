@@ -132,6 +132,8 @@ export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, h
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
 // The baked ground below the fact floor (GU2).
 export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount } from "./ground-clipmap.ts";
+export { STRUCTURES, recipeOf, sunRatio } from "./ground-materials.ts";
+export { golombekQ, rockShareAbove, ROCK_MIN_M } from "./ground-rocks.ts";
 export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";
 export { seedOf } from "./place-noise.ts";
 export { LANDFORM_SHAPES, LandformStamps, landformProfile, unpackGroundTiles } from "./ground-landforms.ts";

@@ -25,7 +25,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, STRUCTURES, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -335,6 +335,8 @@
   let groundLandforms = $state<number | null>(null);
   /** Rivers carved into the baked ground. */
   let groundRivers = $state(0);
+  /** Rocks drawn as shapes near the eye (GU5; the rest are bumps in the ground). */
+  let groundRocks = $state(0);
   /** Counts frames in which the baked ground baked something (the view is not at rest while it does). */
   let groundBaking = 0;
   /** One sentence for the ground note: how far below the fact floor is drawn, and from what. */
@@ -349,7 +351,15 @@
     const flowing = rivers.filter((r) => r.state === "flowing").length;
     const still = rivers.length - flowing;
     const rv = !rivers.length ? "" : ` ${rivers.length === 1 ? "One river channel is" : `${sayNumber(rivers.length, 0)} river channels are`} carved where the kernel routes the water; ${flowing === 0 ? "none runs now (frozen or dry)" : flowing === rivers.length ? "the water runs at the kernel's speed" : `${sayNumber(flowing, 0)} run${flowing === 1 ? "s" : ""} at the kernel's speed, ${sayNumber(still, 0)} frozen or dry`}.`;
-    return `Finer, down to ${finest} round the eye, is drawn from the kernel's ground character sample by sample (how rough at the floor, how fast bumps shrink), and ${lf}; ${tail}${rv}`;
+    return `Finer, down to ${finest} round the eye, is drawn from the kernel's ground character sample by sample (how rough at the floor, how fast bumps shrink), and ${lf}; ${tail}${rv}${groundMaterialLine(gs)}`;
+  }
+  /** GU4 and GU5: what the ground is made of and what stands on it, from the same read. */
+  function groundMaterialLine(gs: { rocks?: number; levels: number } | null): string {
+    if (!clip?.structuresUsed.size) return "";
+    const names = [...clip.structuresUsed].map((k) => STRUCTURES[k]!.name);
+    const made = names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+    const rocks = !clip.rockClasses.length ? " No rocks are worked out here." : ` Rocks follow the kernel's share and largest block${gs?.rocks ? `, ${sayNumber(gs.rocks, 0)} of them near you drawn as shapes` : ""}.`;
+    return ` Its grain is ${made}, coloured by the kernel's own reflectance.${rocks}`;
   }
   /** Read the ground character on the clip tiles and the landforms round the site (in the background), then make the baked ground again from them. */
   async function readCharacter() {
@@ -649,6 +659,7 @@
             return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo };
           },
           detail: { roughness_m: roughness },
+          air: (world!.pressure_bar ?? 0) > 0,
           ...(groundChar ? { character: groundChar.tiles, landforms: groundChar.landforms, rivers: groundChar.rivers } : {}),
           reach_m: WALK_HALF,
           cut: { boxes: openings.map((o) => [Math.min(o.ax, o.bx) - o.width_m, Math.min(o.ay, o.by) - o.width_m, Math.max(o.ax, o.bx) + o.width_m, Math.max(o.ay, o.by) + o.width_m] as const), at: (x, y) => caveCut(openings, x, y) },
@@ -1006,6 +1017,8 @@
       if (lfn !== groundLandforms) groundLandforms = lfn;
       const rvn = clip?.s.rivers?.length ?? 0;
       if (rvn !== groundRivers) groundRivers = rvn;
+      const rkn = gs?.rocks ?? 0;
+      if (rkn !== groundRocks) groundRocks = rkn;
       if (r) {
         const work = performance.now() - t0;
         if (step) r.rest.done(performance.now(), work);
@@ -1148,7 +1161,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-ground-rocks={groundRocks || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
