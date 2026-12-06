@@ -148,11 +148,11 @@ fn tile_hashes_stream_as_tuples() {
     };
     let (_, _, moon) = moon(&s);
     let (_, _, _, worn) = earth(&s);
-    let (_, mut layered) = earth_layered(&s, |_| {});
+    let (_, layered) = earth_layered(&s, |_| {});
     let mut shapes = std::collections::BTreeSet::new();
-    let mut check = |a: &Atlas| {
+    let mut check = |a: &Atlas, ma: Option<f64>| {
         for face in 0..6 {
-            let t = a.build(TileKey::new(face, 0, 0, 0).unwrap());
+            let t = a.build_in(TileKey::new(face, 0, 0, 0).unwrap(), ma);
             assert_eq!(t.hash, old(&t), "face {face}");
             shapes.insert((
                 !t.wetness.is_empty(),
@@ -162,12 +162,11 @@ fn tile_hashes_stream_as_tuples() {
             ));
         }
     };
-    check(&moon);
-    check(&worn);
-    check(&layered);
+    check(&moon, None);
+    check(&worn, None);
+    check(&layered, None);
     for ma in [0.0, 1.6, 3.1, 4.7] {
-        layered.set_year_mean_anomaly(Some(ma));
-        check(&layered);
+        check(&layered, Some(ma));
     }
     assert_eq!(shapes.len(), 4, "shapes seen {shapes:?}");
 }

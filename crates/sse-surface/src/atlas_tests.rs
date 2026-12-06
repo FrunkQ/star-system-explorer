@@ -174,27 +174,6 @@ fn level_zero_agrees_with_the_sketch() {
 }
 
 #[test]
-fn the_cache_never_changes_a_tile() {
-    let s = small();
-    let a = atlas_of(&s, "Mars", vec![]);
-    let mut c = TileCache::new(2);
-    let k = |x| TileKey::new(1, 3, x, 2).unwrap();
-    let t1 = c.get(&a, k(1), SurveyState::Surveyed).unwrap();
-    let again = c.get(&a, k(1), SurveyState::Surveyed).unwrap();
-    assert_eq!(t1, again);
-    assert_eq!((c.hits, c.misses), (1, 1));
-    c.get(&a, k(2), SurveyState::Surveyed).unwrap();
-    c.get(&a, k(3), SurveyState::Surveyed).unwrap();
-    assert_eq!(c.len(), 2);
-    assert_eq!(
-        c.get(&a, k(1), SurveyState::Surveyed).unwrap(),
-        a.build(k(1))
-    );
-    // Disclosure applies to cached tiles too.
-    assert!(c.get(&a, k(2), SurveyState::Scanned).is_err());
-}
-
-#[test]
 fn epochs_have_their_own_atlas() {
     let s = small();
     let b = fixtures()

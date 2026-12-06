@@ -5,8 +5,9 @@
 // One shader source for WebGPU and WebGL2. Baked once per world and tile read, kept in a small LRU.
 import { BackSide, NoBlending, ClampToEdgeWrapping, CubeCamera, DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, NoColorSpace, RedFormat, RGBAFormat, Scene, SphereGeometry, UnsignedByteType, Vector3 } from "three";
 import { CubeRenderTarget, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type WebGPURenderer } from "three/webgpu";
-import { abs, atan, clamp, cross, cubeTexture, dot, float, floor, Fn, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { abs, atan, clamp, cross, fwidth, cubeTexture, dot, float, floor, Fn, int, ivec2, length, max, min, mix, normalize, positionLocal, positionWorld, select, smoothstep, sRGBTransferEOTF, texture, textureLoad, transformNormalToView, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { cubeBytes, texelAngle, type Composite, type PatchPicture } from "./texture-ladder.ts";
+import { STACK_LEVELS, type GroundStack } from "./ground-stack.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -20,76 +21,126 @@ export interface Baked {
   bytes: number;
   /** The material that wears it (lit by the scene's lights, relief from the normal cube). */
   material: MeshStandardNodeMaterial;
-  /** Lay a deep patch over it (VP3 part 4), or take it off with null. The same picture again does nothing. */
-  setPatch(p: PatchPicture | null): void;
+  /** Lay the stack of fact levels over it (DN1), or take it off with null. The same pictures again do nothing. */
+  setStack(s: GroundStack | null): void;
 }
 
-/** A blank patch texture while none is laid (alpha 0: the cube shows; never all zero, so a normal read from it is not NaN). */
-const blank = () => {
-  const t = new DataTexture(new Uint8Array([128, 128, 255, 0]), 1, 1, RGBAFormat, UnsignedByteType);
-  t.needsUpdate = true;
-  return t;
-};
-
 /**
- * The deep patch's read at a direction, as the material and the GPU check use it: vec4(sRGB colour, weight) and the
- * normal. The weight is the texel's alpha, eased to nothing over the patch's outer seventh so it meets the globe
- * with no edge, and nothing behind the patch's centre.
+ * The stack of fact levels (DN1, ground-stack.ts) read at a direction, as the material and the GPU check use it:
+ * the stack's sRGB colour, its weight and its normal. Each level is a gnomonic square about its own centre; levels
+ * are mixed coarse to fine, each by its texel's alpha (read or not), eased to nothing over its outer seventh so it
+ * meets the level above with no edge, and, with `screenFade`, by its own size on screen: a level whose texels are
+ * smaller than a pixel fades out (two texels a pixel: gone), so a finer level arriving or leaving never pops and
+ * never shimmers. The pictures sit in one atlas, a row a level, so the whole stack costs two textures.
  */
-export function patchNodes(d: N) {
-  const colTex = texture(blank());
-  const norTex = texture(blank());
-  const uC = uniform(new Vector3(1, 0, 0));
-  const uE = uniform(new Vector3(0, 1, 0));
-  const uN = uniform(new Vector3(0, 0, 1));
-  const uHalf = uniform(1);
-  const uOn = uniform(0);
-  const k = dot(d, uC);
-  const a = dot(d, uE).div(k);
-  const b = dot(d, uN).div(k);
-  const at = vec2(a.div(uHalf).mul(0.5).add(0.5), b.div(uHalf).mul(0.5).add(0.5));
-  const c = colTex.sample(at) as N;
-  const edge = float(1).sub(smoothstep(0.86, 1, max(abs(a), abs(b)).div(uHalf)));
-  const w = uOn.mul(select(k.greaterThan(0), float(1), float(0))).mul(edge).mul(c.w);
-  const normal = normalize((norTex.sample(at) as N).xyz);
-  let shown: PatchPicture | null = null;
-  const textures: DataTexture[] = [];
+export function stackNodes(d: N, opts: { screenFade?: boolean; slots?: number } = {}) {
+  const S = opts.slots ?? STACK_LEVELS;
+  const screenFade = opts.screenFade ?? true;
+  let n = 1;
+  const colData = { a: new Uint8Array(S * 4) };
+  const norData = { a: new Uint16Array(S * 4) };
+  const make = () => {
+    const col = new DataTexture(colData.a, n, n * S, RGBAFormat, UnsignedByteType);
+    const nor = new DataTexture(norData.a, n, n * S, RGBAFormat, HalfFloatType);
+    for (const t of [col, nor]) {
+      t.colorSpace = NoColorSpace;
+      t.magFilter = LinearFilter;
+      t.minFilter = LinearFilter;
+      t.wrapS = ClampToEdgeWrapping;
+      t.wrapT = ClampToEdgeWrapping;
+      t.generateMipmaps = false;
+      t.needsUpdate = true;
+    }
+    return { col, nor };
+  };
+  // Never all zero: a normal read from an empty slot is (0, 0, 1), not NaN.
+  const one = DataUtils.toHalfFloat(1);
+  for (let i = 0; i < S; i++) norData.a[i * 4 + 2] = norData.a[i * 4 + 3] = one;
+  let tex = make();
+  const colTex = texture(tex.col);
+  const norTex = texture(tex.nor);
+  const uN = uniform(1);
+  const slot = Array.from({ length: S }, () => ({ c: uniform(new Vector3(1, 0, 0)), e: uniform(new Vector3(0, 1, 0)), nn: uniform(new Vector3(0, 0, 1)), half: uniform(1), on: uniform(0) }));
+  let col: N = vec3(0);
+  let nor: N = vec3(0);
+  let wt: N = float(0);
+  slot.forEach((u, s) => {
+    const k = dot(d, u.c);
+    const kk = max(k, 1e-4);
+    const a = dot(d, u.e).div(kk).div(u.half);
+    const b = dot(d, u.nn).div(kk).div(u.half);
+    const ua = clamp(a.mul(0.5).add(0.5), 0, 1);
+    const ub = clamp(b.mul(0.5).add(0.5), 0, 1);
+    // Inside its own row of the atlas, never bleeding into the next level's.
+    const inset = float(0.5).div(uN);
+    const at = vec2(ua, clamp(ub, inset, float(1).sub(inset)).add(s).div(S));
+    const c = colTex.sample(at) as N;
+    const edge = float(1).sub(smoothstep(0.86, 1, max(abs(a), abs(b))));
+    let w: N = u.on.mul(select(k.greaterThan(0), float(1), float(0))).mul(edge).mul(c.w);
+    if (screenFade) {
+      const perPx = max(fwidth(ua), fwidth(ub)).mul(uN);
+      w = w.mul(float(1).sub(smoothstep(1, 2, perPx)));
+    }
+    col = mix(col, c.xyz, w);
+    nor = mix(nor, (norTex.sample(at) as N).xyz, w);
+    wt = mix(wt, float(1), w);
+  });
+  const safe: N = max(wt, 1e-4);
+  const shown: (PatchPicture | null)[] = Array.from({ length: S }, () => null);
   return {
-    colour: c.xyz as N,
-    weight: w as N,
-    normal: normal as N,
-    set(p: PatchPicture | null) {
-      if (p === shown) return;
-      shown = p;
-      for (const t of textures.splice(0)) t.dispose();
-      if (!p) {
-        uOn.value = 0;
-        return;
+    colour: col.div(safe) as N,
+    weight: wt as N,
+    normal: normalize(select((wt as N).greaterThan(0), (nor as N).div(safe), d) as N) as N,
+    /** Lay a stack (or none). A slot whose picture has not changed is not uploaded again. */
+    set(stack: GroundStack | null) {
+      const levels = stack?.levels ?? [];
+      const n1 = levels.find((p) => p)?.n ?? n;
+      if (n1 !== n) {
+        n = n1;
+        colData.a = new Uint8Array(n * n * S * 4);
+        norData.a = new Uint16Array(n * n * S * 4);
+        for (let i = 0; i < n * n * S; i++) norData.a[i * 4 + 2] = norData.a[i * 4 + 3] = one;
+        tex.col.dispose();
+        tex.nor.dispose();
+        tex = make();
+        colTex.value = tex.col;
+        norTex.value = tex.nor;
+        uN.value = n;
+        shown.fill(null);
       }
-      const col = new DataTexture(p.rgba, p.n, p.n, RGBAFormat, UnsignedByteType);
-      const rgba = new Float32Array(p.n * p.n * 4);
-      for (let i = 0; i < p.n * p.n; i++) rgba.set([p.normal[i * 3]!, p.normal[i * 3 + 1]!, p.normal[i * 3 + 2]!, 1], i * 4);
-      const nor = new DataTexture(toHalf(rgba), p.n, p.n, RGBAFormat, HalfFloatType);
-      for (const t of [col, nor]) {
-        t.colorSpace = NoColorSpace;
-        t.magFilter = LinearFilter;
-        t.minFilter = LinearFilter;
-        t.wrapS = ClampToEdgeWrapping;
-        t.wrapT = ClampToEdgeWrapping;
-        t.generateMipmaps = false;
-        t.needsUpdate = true;
-        textures.push(t);
+      let changed = false;
+      for (let s = 0; s < S; s++) {
+        const p = levels[s] ?? null;
+        const u = slot[s]!;
+        if (p === shown[s]) continue;
+        shown[s] = p;
+        if (!p || p.n !== n) {
+          u.on.value = 0;
+          continue;
+        }
+        colData.a.set(p.rgba, s * n * n * 4);
+        const o = s * n * n * 4;
+        for (let i = 0; i < n * n; i++) {
+          norData.a[o + i * 4] = DataUtils.toHalfFloat(p.normal[i * 3]!);
+          norData.a[o + i * 4 + 1] = DataUtils.toHalfFloat(p.normal[i * 3 + 1]!);
+          norData.a[o + i * 4 + 2] = DataUtils.toHalfFloat(p.normal[i * 3 + 2]!);
+          norData.a[o + i * 4 + 3] = one;
+        }
+        u.c.value.set(...p.centre);
+        u.e.value.set(...p.east);
+        u.nn.value.set(...p.north);
+        u.half.value = p.half;
+        u.on.value = 1;
+        changed = true;
       }
-      colTex.value = col;
-      norTex.value = nor;
-      uC.value.set(...p.centre);
-      uE.value.set(...p.east);
-      uN.value.set(...p.north);
-      uHalf.value = p.half;
-      uOn.value = 1;
+      if (changed) {
+        tex.col.needsUpdate = true;
+        tex.nor.needsUpdate = true;
+      }
     },
     dispose() {
-      for (const t of textures.splice(0)) t.dispose();
+      tex.col.dispose();
+      tex.nor.dispose();
     },
   };
 }
@@ -200,7 +251,7 @@ export interface TextureBaker {
 
 export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
   const cache = new Map<string, Baked>();
-  const patches = new Map<string, ReturnType<typeof patchNodes>>();
+  const patches = new Map<string, ReturnType<typeof stackNodes>>();
   const sphere = new SphereGeometry(10, 96, 48);
   let bytes = 0;
 
@@ -266,10 +317,11 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     normalMat.dispose();
 
     // The material that wears it: colour decoded from sRGB, the relief normal carried from the body's frame to view.
-    // A deep patch (VP3 part 4) is laid over the cube where it was read, eased in at its edge.
+    // The stack of fact levels (DN1) is laid over the cube where it was read, each level eased in at its edge and by
+    // its size on screen.
     const material = new MeshStandardNodeMaterial({ roughness: 1, metalness: 0 });
     const d = normalize(positionLocal);
-    const patch = patchNodes(d);
+    const patch = stackNodes(d);
     // Only where the patch has weight: elsewhere its read can be NaN (off its side of the globe), and NaN times zero is
     // still NaN, which would black out the whole world.
     const on = patch.weight.greaterThan(0);
@@ -277,7 +329,7 @@ export function createTextureBaker(renderer: WebGPURenderer): TextureBaker {
     const cubeNor = normalize(cubeTexture(normal.texture, d).xyz.mul(2).sub(1));
     material.colorNode = sRGBTransferEOTF(select(on, mix(cubeCol, patch.colour, patch.weight), cubeCol)) as N;
     material.normalNode = transformNormalToView(select(on, normalize(mix(cubeNor, patch.normal, patch.weight)), cubeNor));
-    const b: Baked = { key, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5, material, setPatch: (p) => patch.set(p) };
+    const b: Baked = { key, signature: c.signature, size, colour, normal, bytes: cubeBytes(size) * 1.5, material, setStack: (p) => patch.set(p) };
     patches.set(key, patch);
     return b;
   }

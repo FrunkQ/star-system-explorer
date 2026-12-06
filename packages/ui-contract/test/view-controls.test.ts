@@ -12,7 +12,7 @@ test("every option is listed in the same order; what a view cannot do says why",
   assert.deepEqual(o.seen.map((x) => x.label), ["Above", "Tilted", "Edge-on", "Free"]);
   assert.equal(o.styles[2]!.unavailable, WHY_TRUE_HELD);
   assert.match(o.styles[3]!.unavailable!, /not drawn here yet/);
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1 }, "a flat chart is seen from above");
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1, wire: "lines" }, "a flat chart is seen from above");
   assert.ok(o.seen.every((x) => !x.unavailable), "turning a flat chart is offered when it has 3D");
 });
 
@@ -36,10 +36,10 @@ test("picking a fixed Seen from reframes, even the one shown; Free keeps the han
 test("a style a view cannot draw falls back to Chart, and the choice is kept for the next view", () => {
   const galaxy = flatChart();
   const o = viewOptions(galaxy, { style: "3d", seen: "free" });
-  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1 });
+  assert.deepEqual(o.shown, { style: "chart", seen: "above", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1, wire: "lines" });
   assert.ok(o.seen.slice(1).every((x) => x.unavailable), "a flat-only view cannot be turned");
   assert.equal(o.turnable, false);
-  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1 });
+  assert.deepEqual(viewOptions(system, { style: "3d", seen: "free" }).shown, { style: "3d", seen: "free", scale: "readable", hud: true, sky: true, band: "visible", framed: 0, exposure: "eye", ev: 0, relief: 1, wire: "lines" });
 });
 
 test("a kept choice is read back safely", () => {

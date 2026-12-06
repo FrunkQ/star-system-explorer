@@ -6,9 +6,10 @@
 //
 // Three looks: "true" (the light as it is, tone-mapped), "3d" (the same ground as a diagram: shaded relief in the
 // chart's colours with contour lines), "wireframe" (the mesh's edges on the chart's ground).
-import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4 } from "three";
+import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4 } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { MeshBasicNodeMaterial, PointsNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
+import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
+import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import { fresnelNode } from "./sea-node.ts";
@@ -16,7 +17,7 @@ import { createLander, type LanderPose } from "./surface-lander.ts";
 import { createGroundGpu, type GroundGpu } from "./gpu-ground.ts";
 import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
-import { Fn, abs, attribute, cos, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, abs, attribute, cos, cross, dFdx, dFdy, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, uniform, vec2, vec3, vec4 } from "three/tsl";
 
 export interface SurfaceMesh {
   key: string;
@@ -47,6 +48,9 @@ export interface SurfaceMesh {
 
 export interface SurfaceFrame {
   look: "true" | "3d" | "wireframe";
+  /** Wireframe's look (WF1, wire-look.ts): Lines when left out. The ground's grid is drawn row by row (no diagonals);
+   * Flat fills under it in the ground's colour, Flat lit shades each face by the real sun, Vector adds its light. */
+  wire?: WireLook;
   /** The eye in the site's frame, metres. */
   eye: [number, number, number];
   forward: [number, number, number];
@@ -402,8 +406,17 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     return vec4(c, 1);
   })();
   const wireNode = vec4(vec3(uInk), 1);
+  // Wireframe looks (WF1): the lines' ink, the ground's colour for Flat's fill and Flat lit's washed tone.
+  const uWireInk = uniform(new Vector3(0.13, 0.13, 0.13));
+  const uWireGround = uniform(new Vector3(1, 1, 1));
+  const uWireFill = uniform(new Vector3(0.6, 0.6, 0.6));
+  const flatShade = Fn(() => {
+    const nw = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
+    const up = select(nw.z.lessThan(0), nw.negate(), nw);
+    return float(FLAT_LIT_AMBIENT).add(float(1 - FLAT_LIT_AMBIENT).mul(max(dot(up, uSun), float(0))));
+  });
   // One set of materials per layer: a finer ring is pulled toward the eye where it overlaps a coarser one.
-  const layers = new Map<number, { true: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial }>();
+  const layers = new Map<number, { true: MeshBasicNodeMaterial; chart: MeshBasicNodeMaterial; wire: MeshBasicNodeMaterial; line: LineBasicNodeMaterial; lineAdd: LineBasicNodeMaterial; fill: MeshBasicNodeMaterial; fillLit: MeshBasicNodeMaterial }>();
   const matsFor = (layer: number) => {
     let e = layers.get(layer);
     if (!e) {
@@ -415,12 +428,23 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
         m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
         return m;
       };
-      e = { true: make(trueNode), chart: make(chartNode), wire: make(wireNode, true) };
+      // Wireframe's lines (the grid's rows, wireQuadEdges) and fills, the sea's tide on them as on the ground.
+      const line = (add: boolean) => {
+        const m = new LineBasicNodeMaterial(add ? { transparent: true, blending: AdditiveBlending, depthWrite: false } : {});
+        m.colorNode = vec4(vec3(uWireInk), add ? 0.85 : 1);
+        m.positionNode = positionLocal.add(vec3(0, 0, attribute("wet", "float").mul(uTide)));
+        return m;
+      };
+      const fill = make(vec4(vec3(uWireGround), 1));
+      const fillLit = make(vec4(vec3(uWireFill).mul(flatShade()), 1));
+      // Faces a hair behind their own lines, on top of the layer's own pull toward the eye.
+      for (const m of [fill, fillLit]) ((m.polygonOffset = true), (m.polygonOffsetFactor = (m.polygonOffsetFactor || 0) + 1), (m.polygonOffsetUnits = (m.polygonOffsetUnits || 0) + 2));
+      e = { true: make(trueNode), chart: make(chartNode), wire: make(wireNode, true), line: line(false), lineAdd: line(true), fill, fillLit };
       layers.set(layer, e);
     }
     return e;
   };
-  const allMats = () => [skyMat, ...[...layers.values()].flatMap((e) => [e.true, e.chart, e.wire])];
+  const allMats = () => [skyMat, ...[...layers.values()].flatMap((e) => [e.true, e.chart, e.wire, e.line, e.lineAdd, e.fill, e.fillLit])];
 
   // The lander on the ground (LR6): lit as the ground is, by the sun through the air and by the sky; its lamps glow.
   const lander = createLander({
@@ -453,17 +477,22 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
   const groundLight = {
     lit: (alb: Node<"vec3">, n: Node<"vec3">, _p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => alb.mul(sunLightOn(n).mul(shadow).add(skyLightOn(n).mul(sky))).div(Math.PI),
     seen: seenThroughAir,
-    ink: vec3(uInk),
+    // The near ground's Wireframe lines are drawn only in Wireframe: in the look's ink (wire-look.ts).
+    ink: vec3(uWireInk),
   };
 
   const meshes = new Map<string, Mesh>();
+  // Each mesh's grid lines for Wireframe: the same vertices (so the tide moves them too), their own index.
+  const edges = new Map<string, LineSegments>();
   let order: SurfaceMesh[] = [];
   const dropAll = () => {
     for (const m of meshes.values()) {
       scene.remove(m);
       m.geometry.dispose();
     }
+    for (const e of edges.values()) (scene.remove(e), e.geometry.dispose());
     meshes.clear();
+    edges.clear();
   };
   const bg = new Color();
   const ink = new Color();
@@ -492,6 +521,16 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
         m.renderOrder = s.layer;
         meshes.set(s.key, m);
         scene.add(m);
+        const eg = new BufferGeometry();
+        for (const name of ["position", "wet"]) eg.setAttribute(name, g.getAttribute(name));
+        eg.setIndex(new BufferAttribute(wireQuadEdges(s.positions, s.indices), 1));
+        eg.boundingSphere = g.boundingSphere;
+        const ls = new LineSegments(eg, matsFor(s.layer).line);
+        ls.frustumCulled = false;
+        ls.renderOrder = s.layer;
+        ls.visible = false;
+        edges.set(s.key, ls);
+        scene.add(ls);
       }
     },
     setLander(l) {
@@ -550,9 +589,18 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       if (hasBody) (uDeep.value.set(...op!.deep_rgb!), uAbsorb.value.set(...op!.absorb_per_m!));
       uN.value = op?.refractive_index ?? 0;
       // Diagram looks pass the theme's display colours straight through; True is light, tone-mapped and encoded.
-      bg.setStyle(f.ground, LinearSRGBColorSpace);
+      const wl = f.look === "wireframe" ? (f.wire ?? "lines") : null;
+      bg.setStyle(wl ? wireGround(wl, f.ground) : f.ground, LinearSRGBColorSpace);
       ink.setStyle(f.ink, LinearSRGBColorSpace);
       uInk.value.set(ink.r, ink.g, ink.b);
+      if (wl) {
+        const wc = new Color().setStyle(wireColour(wl, f.ink), LinearSRGBColorSpace);
+        uWireInk.value.set(wc.r, wc.g, wc.b);
+        const gc = new Color().setStyle(f.ground, LinearSRGBColorSpace);
+        uWireGround.value.set(gc.r, gc.g, gc.b);
+        const fc = new Color().setStyle(flatLitFill(f.ink, f.ground), LinearSRGBColorSpace);
+        uWireFill.value.set(fc.r, fc.g, fc.b);
+      }
       if (f.look !== lastLook) {
         lastLook = f.look;
         // True's tone mapping is the shared finish's (PBR Neutral, finish.ts); the diagram looks are drawn straight.
@@ -587,13 +635,20 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
         const m = meshes.get(s.key)!;
         m.position.set(-f.eye[0], -f.eye[1], -f.eye[2]);
         const ms = matsFor(s.layer);
-        m.material = isTrue ? ms.true : f.look === "wireframe" ? ms.wire : ms.chart;
-        m.visible = !s.looks || s.looks.includes(f.look);
+        const wl = f.look === "wireframe" ? (f.wire ?? "lines") : null;
+        m.material = isTrue ? ms.true : wl === "flat" ? ms.fill : wl === "flat-lit" ? ms.fillLit : wl ? ms.wire : ms.chart;
+        m.visible = (!s.looks || s.looks.includes(f.look)) && (wl === null || wl === "flat" || wl === "flat-lit");
+        const e = edges.get(s.key);
+        if (e) {
+          e.position.copy(m.position);
+          e.material = wl === "vector" ? ms.lineAdd : ms.line;
+          e.visible = wl !== null && (!s.looks || s.looks.includes(f.look));
+        }
 
       }
       lander.place(f.eye, f.look);
       if (ground && groundMap) {
-        groundLast = ground.place(groundMap, { look: f.look, eye: f.eye, sun: f.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
+        groundLast = ground.place(groundMap, { look: f.look, ...(f.wire ? { wire: f.wire } : {}), eye: f.eye, sun: f.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
         ground.group.visible = f.look !== "3d";
       }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
