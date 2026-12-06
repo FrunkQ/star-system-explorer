@@ -51,16 +51,8 @@ export interface Photo {
   note: string;
 }
 
-/** The k-th point of the Halton sequence in a base, in [0, 1). */
-export function halton(k: number, base: number): number {
-  let f = 1;
-  let r = 0;
-  for (let i = k; i > 0; i = Math.floor(i / base)) {
-    f /= base;
-    r += f * (i % base);
-  }
-  return r;
-}
+import { halton } from "./still.ts";
+export { halton };
 
 const nextFrame = () => new Promise<void>((r) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
 
