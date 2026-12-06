@@ -48,6 +48,8 @@ export interface CampaignSave {
     layouts?: import("./screen.ts").ScreenDoc[];
     /** The fingerprint of the Solar System sheet the campaign entered Sol from (solFingerprint; older saves have none). */
     sol_sheet?: string;
+    /** What the user made outside the kernel, by kind (made.ts): lenses, styles, symbologies, recipes, composed screens. */
+    made?: import("./made.ts").Made;
   };
   /**
    * The packs over the opening stack (Packs screen) and the campaign's own
