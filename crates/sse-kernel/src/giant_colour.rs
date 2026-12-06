@@ -302,7 +302,7 @@ impl Book {
                 // condensation level), drawn as haze particles.
                 let (optics, g) = match substance_named(sheet, name) {
                     Some(id) => (condensate_optics(sheet, &id, radius_um * 1e-6)?, CLOUD_G),
-                    None => match haze_optics(sheet, name, radius_um * 1e-6)? {
+                    None => match self.haze_optics(sheet, name, radius_um * 1e-6)? {
                         Some(o) => (Some(o), HAZE_G),
                         None => (None, CLOUD_G),
                     },
