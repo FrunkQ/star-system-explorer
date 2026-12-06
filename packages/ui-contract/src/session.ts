@@ -159,6 +159,22 @@ export interface SmallDesign {
   size_ratio?: number;
 }
 
+/** What a `read_ground_character` asks for: tiles by key (at most 16) and, optionally, the landforms round a site. */
+export interface GroundCharacterAsk {
+  system: string;
+  body: string;
+  tiles: readonly { face: number; level: number; x: number; y: number }[];
+  site?: { lat_deg: number; lon_deg: number; radius_m?: number; min_size_m?: number };
+}
+
+/** The read's answer (crates/sse-kernel/src/ground.rs): packed tiles and, when a site was asked, its landform placement. */
+export interface GroundCharacterRead {
+  floor_m: number;
+  airless: boolean;
+  tiles: { key: { face: number; level: number; x: number; y: number }; samples: number; spacing_m: number; packed: Record<string, string> }[];
+  landforms?: { floor_m: number; landforms: { row: string; shape: string; lat_deg: number; lon_deg: number; size_m: number; height_m: number; facing_rad: number }[]; counts: Record<string, number> };
+}
+
 export interface ViewSession {
   readonly seat: Readonly<Seat>;
   readonly universe: Readonly<{ id: string; seed: string; root: string }>;
@@ -213,6 +229,8 @@ export interface ViewSession {
   planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }>;
   /** The lava tube passages within `radius_km` of a site (S14a, kernel `survey_caves` on the quick survey): their fallen-roof openings are cut into the ground (renderer cave-mouths.ts). */
   surveyCaves(ask: { system: string; body: string; lat_deg: number; lon_deg: number; radius_km?: number }): Promise<{ ok: true; caves: Json } | { ok: false; code: string; message: string }>;
+  /** GU3's ground character below the fact floor: packed per-sample tiles (at most 16) and the landforms placed round a site. */
+  groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }>;
   /** A world's one climate (W7a), from a quick survey (kernel `survey_surface`, about half a second, cached by the kernel); GM only. */
   surveyClimate(system: string, body: string): Promise<{ ok: true; climate: import("./climate.ts").ClimateSummary } | { ok: false; code: string; message: string }>;
   /** A world's heat books over its life (track HF's screen): the quick survey's envelope with its core history, the same numbers that drive the world, and the climate's sunlight books (HV2b); GM only. */
@@ -1095,6 +1113,12 @@ export class Session implements ViewSession {
     if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master surveys a world's caves" };
     const r = await this.#call({ op: "survey_caves", system: ask.system, body: ask.body, quick: true, lat_deg: ask.lat_deg, lon_deg: ask.lon_deg, ...(ask.radius_km ? { radius_km: ask.radius_km } : {}) });
     return r.type === "caves_surveyed" ? { ok: true, caves: ((r as unknown as { caves: { caves?: Json } }).caves.caves ?? null) as Json } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async groundCharacter(ask: GroundCharacterAsk): Promise<{ ok: true; ground: GroundCharacterRead } | { ok: false; code: string; message: string }> {
+    if (!this.#mayLand(ask.system, ask.body)) return { ok: false, code: "not_gm", message: "only the game master reads a world's ground" };
+    const r = await this.#call({ op: "read_ground_character", system: ask.system, body: ask.body, quick: true, packed: true, tiles: ask.tiles as unknown as Json, ...(ask.site ? { site: ask.site as unknown as Json } : {}) });
+    return r.type === "ground_read" ? { ok: true, ground: (r as unknown as { ground: GroundCharacterRead }).ground } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async planDescent(ask: { system: string; body: string; lat_deg: number; lon_deg: number; lander: string | Record<string, unknown> }): Promise<{ ok: true; plan: import("./landing.ts").DescentPlan } | { ok: false; code: string; message: string }> {

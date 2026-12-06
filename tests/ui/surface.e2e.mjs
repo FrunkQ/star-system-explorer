@@ -105,6 +105,9 @@ try {
     // The baked ground (GU2): levels below the fact floor round the eye, down to centimetres, named in the note.
     await gm.waitForFunction(() => Number(document.querySelector("[data-surface]")?.getAttribute("data-ground-levels")) >= 8, null, { timeout: 30000 });
     assert.match(await gm.locator("[data-ground-note]").innerText(), /down to \d+ cm round the eye/);
+    // Then the kernel's ground character and landforms arrive (GU3's read) and the baked ground is made from them.
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.hasAttribute("data-ground-landforms"), null, { timeout: 30000 });
+    assert.match(await gm.locator("[data-ground-note]").innerText(), /kernel's ground character sample by sample/);
     await gm.waitForTimeout(800);
     await shot(gm, "sl1-ground-true");
     await view(gm, "HUD", "On");

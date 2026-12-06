@@ -307,7 +307,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         if (uploaded[k] !== L.version) {
           uploaded[k] = L.version;
           const off = k * n * n;
-          for (let j = 0; j < n * n; j++) data[off + j] = L.h[j]! - p.base;
+          for (let j = 0; j < n * n; j++) data[off + j] = L.h[j]! + L.lf[j]! - p.base;
           for (const [j, d] of c.cutsFor(k)) data[off + j] = data[off + j]! - d;
           heights.addLayerUpdate(k);
           dirty = true;

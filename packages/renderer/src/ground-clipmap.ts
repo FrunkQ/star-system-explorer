@@ -21,6 +21,7 @@
 import { cubeDirection as direction, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { groundColours, siteFrame } from "./surface-patch.ts";
 import { bump, low32, mix32 } from "./place-noise.ts";
+import { LandformStamps, NONE16, NONE8, type GroundCharacterTile, type Landform } from "./ground-landforms.ts";
 
 type V3 = [number, number, number];
 
@@ -135,8 +136,16 @@ export interface ClipmapSetup {
   lump?: (d: V3) => number;
   /** The ground where no tile was given: height (m), cover, material, albedo. */
   beyond: (d: V3) => { z: number; cover: number; material: number; albedo: number };
-  /** The ground's character here (site-wide until GU3's per-sample read lands). */
+  /** The ground's character for the whole site: what a node with no `character` tile over it draws from. */
   detail: GroundDetail;
+  /**
+   * The kernel's ground character per sample (`read_ground_character`'s tiles at `level`, unpacked): each level-0 node
+   * draws its bumps from its own sample's roughness at the floor and Hurst exponent. Where a tile says none (under a
+   * liquid), nothing finer is drawn; where no tile was read, `detail` stands in.
+   */
+  character?: readonly GroundCharacterTile[];
+  /** The landform table's features round the site below the fact floor (`read_ground_character`'s site), stamped on what is drawn. */
+  landforms?: readonly Landform[];
   /** How far from the site the levels may centre, m (the walk's reach; a descent far off sees the site's ground). */
   reach_m?: number;
   /**
@@ -154,6 +163,8 @@ export interface Level {
   oy: number;
   /** Heights, m above the datum, toroidal: node (i, j) at ((j mod n) * n + (i mod n)). */
   h: Float64Array;
+  /** The landforms' stamp on each node, m (drawn and walked on; never read by the next level's bake). */
+  lf: Float32Array;
   /** Whether this level holds anything yet. */
   filled: boolean;
   /** Bumped whenever nodes change (the GPU re-uploads the level). */
@@ -173,6 +184,12 @@ export class GroundClipmap {
   /** Level 0's material per node (MATERIALS index) and its surface age bucket (seeds the bumps: renewed ground, new bumps). */
   readonly material: Uint8Array;
   readonly era: Uint8Array;
+  /** Level 0's first bump size per node, m (the floor's roughness, capped), and its Hurst exponent in hundredths. */
+  readonly first: Float64Array;
+  readonly hurstPct: Uint8Array;
+  /** The landforms as stamps (null: none read). */
+  readonly stamps: LandformStamps | null;
+  private charByKey = new Map<string, GroundCharacterTile>();
   readonly frame: ReturnType<typeof siteFrame>;
   private byKey = new Map<string, SurfaceTile>();
   /** How many nodes were baked in total (for measuring). */
@@ -182,14 +199,27 @@ export class GroundClipmap {
     if (setup.n % 2 !== 1) throw new Error("clipmap nodes a side must be odd");
     this.s = setup;
     for (const t of setup.tiles) this.byKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
+    for (const t of setup.character ?? []) if (t.samples === setup.samples) this.charByKey.set(`${t.key.face}/${t.key.level}/${t.key.x}/${t.key.y}`, t);
     this.frame = siteFrame(setup.site.lat, setup.site.lon);
     this.face = faceOfDir(this.frame.up).face;
     this.N0 = 2 ** setup.level * setup.samples;
     const nn = setup.n * setup.n;
-    this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), filled: false, version: 0 }));
+    this.levels = Array.from({ length: setup.levels }, (_, k) => ({ k, ox: 0, oy: 0, h: new Float64Array(nn), lf: new Float32Array(nn), filled: false, version: 0 }));
     this.look = new Float32Array(nn * 4);
     this.material = new Uint8Array(nn);
     this.era = new Uint8Array(nn);
+    this.first = new Float64Array(nn);
+    this.hurstPct = new Uint8Array(nn);
+    this.stamps = setup.landforms?.length
+      ? new LandformStamps(
+          setup.landforms,
+          (d) => {
+            const { u, v } = faceCoords(this.face, d);
+            return [((u + 1) / 2) * this.N0 - 0.5, ((v + 1) / 2) * this.N0 - 0.5];
+          },
+          (px, py) => this.localOfNode(px, py),
+        )
+      : null;
   }
 
   /** Spacing of level k, m (nominal: the kernel's spacing halved k times). */
@@ -263,7 +293,10 @@ export class GroundClipmap {
       for (const [x0, y0, x1, y1] of rects) {
         if (k === 0) {
           for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) this.bakeKernel(i, j);
-        } else this.bakeRect(L, x0, y0, x1, y1);
+        } else {
+          this.bakeRect(L, x0, y0, x1, y1);
+          this.stamps?.stamp(L.lf, n, k, this.spacing(k), x0, y0, x1, y1);
+        }
       }
       L.filled = true;
       L.version++;
@@ -284,6 +317,8 @@ export class GroundClipmap {
     const n = s.n;
     const q = mod(j, n) * n + mod(i, n);
     let z: number, cover: number, material: number, albedo: number, age = 0;
+    let rough = s.detail.roughness_m !== undefined && s.detail.roughness_m > 0 ? s.detail.roughness_m : 0;
+    let hurst = Number.isFinite(s.detail.hurst) ? Math.round(s.detail.hurst! * 100) : -1;
     const inFace = i >= 0 && j >= 0 && i < this.N0 && j < this.N0;
     const t = inFace ? this.byKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`) : undefined;
     const d = s.lump ? this.dirOfNode(i, j) : null;
@@ -294,6 +329,14 @@ export class GroundClipmap {
       material = t.material[a]!;
       albedo = t.albedo[a]! / 1000;
       age = t.surface_age_myr[a] ?? 0;
+      const g = this.charByKey.get(`${this.face}/${s.level}/${Math.floor(i / S)}/${Math.floor(j / S)}`);
+      const gr = g?.channels.roughness_mm?.[a];
+      if (g && gr !== undefined) {
+        // The kernel's own number for this sample: none (under a liquid) draws nothing.
+        rough = gr === NONE16 ? 0 : gr / 1000;
+        const gh = g.channels.hurst_pct?.[a];
+        hurst = gh === undefined || gh === NONE8 ? -1 : gh;
+      }
     } else {
       const b = s.beyond(d ?? this.dirOfNode(i, j));
       z = b.z;
@@ -310,6 +353,8 @@ export class GroundClipmap {
     this.look.set([c.albedo[0], c.albedo[1], c.albedo[2], cover !== 0 ? 1 : 0], q * 4);
     this.material[q] = material;
     this.era[q] = ageBucket(age);
+    this.first[q] = Math.min(rough, FIRST_BUMP_CAP * s.spacing_m);
+    this.hurstPct[q] = hurst >= 0 ? Math.min(100, hurst) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
     this.baked++;
   }
 
@@ -333,7 +378,9 @@ export class GroundClipmap {
     const sc = 2 ** k;
     const seed = this.s.seed;
     const h2 = mix32((mix32((mix32((seed ^ 0x9e3779b9) >>> 0) ^ this.face) >>> 0) ^ k) >>> 0);
-    const amps = this.ampsAt(k);
+    const fall = this.fallAt(k);
+    const first = this.first;
+    const hp = this.hurstPct;
     const look = this.look;
     for (let jj = 0; jj < hgt; jj++) {
       const j = y0 - 1 + jj;
@@ -353,7 +400,7 @@ export class GroundClipmap {
         }
         const i0 = Math.floor((i + sc / 2) / sc);
         const q0 = q0row + mod(i0, n);
-        const amp = look[q0 * 4 + 3]! > 0.5 ? 0 : amps[this.material[q0]!]!;
+        const amp = look[q0 * 4 + 3]! > 0.5 ? 0 : first[q0]! * fall[hp[q0]!]!;
         if (!(amp > 0)) {
           R[jj * w + ii] = 0;
           continue;
@@ -422,24 +469,29 @@ export class GroundClipmap {
     return this.scratchBuf;
   }
 
-  private ampCache = new Map<number, Float64Array>();
-  /** Bump size at level k for each material, m. */
-  private ampsAt(k: number): Float64Array {
-    let a = this.ampCache.get(k);
+  private fallCache = new Map<number, Float64Array>();
+  /** How much smaller level k's bumps are than the floor's, by Hurst exponent in hundredths: 2^(−k H) (worked once a level). */
+  private fallAt(k: number): Float64Array {
+    let a = this.fallCache.get(k);
     if (!a) {
-      a = Float64Array.from(MATERIAL_SHAPE, (_, m) => this.amplitude(k, m));
-      this.ampCache.set(k, a);
+      a = Float64Array.from({ length: 101 }, (_, h) => 2 ** ((-k * h) / 100));
+      this.fallCache.set(k, a);
     }
     return a;
   }
 
-  /** The bump size at level k on this material, m (0: none worked out). */
+  /** The bump size at level k at a level-0 node (toroidal index), m (0: none worked out). */
+  amplitudeAt(k: number, q0: number): number {
+    return this.look[q0 * 4 + 3]! > 0.5 ? 0 : this.first[q0]! * this.fallAt(k)[this.hurstPct[q0]!]!;
+  }
+
+  /** The bump size at level k on a material from the site-wide `detail` alone, m (0: none worked out). */
   amplitude(k: number, material: number): number {
     const r = this.s.detail.roughness_m;
     if (!(r !== undefined && r > 0)) return 0;
-    const H = Number.isFinite(this.s.detail.hurst) ? this.s.detail.hurst! : (MATERIAL_SHAPE[material]?.hurst ?? 0.8);
+    const H = Number.isFinite(this.s.detail.hurst) ? Math.round(this.s.detail.hurst! * 100) : Math.round((MATERIAL_SHAPE[material]?.hurst ?? 0.8) * 100);
     const first = Math.min(r, FIRST_BUMP_CAP * this.s.spacing_m);
-    return first * 2 ** (-k * H);
+    return first * this.fallAt(k)[Math.min(100, H)]!;
   }
 
   /** Whether a level holds the point (level-k node units) with a margin of `m` nodes. */
@@ -461,7 +513,7 @@ export class GroundClipmap {
     for (let k = Math.min(finest, this.levels.length - 1); k >= 0; k--) {
       const px = p0x * 2 ** k;
       const py = p0y * 2 ** k;
-      if (this.holds(k, px, py)) return bilinear(this.levels[k]!, this.s.n, px, py) - (this.s.cut?.at(x, y) ?? 0);
+      if (this.holds(k, px, py)) return bilinear(this.levels[k]!.h, this.s.n, px, py) + (this.stamps ? bilinear(this.levels[k]!.lf, this.s.n, px, py) : 0) - (this.s.cut?.at(x, y) ?? 0);
     }
     return Number.NaN;
   }
@@ -527,12 +579,12 @@ function parentSlope2(P: Level, n: number, px: number, py: number, spacing: numb
   return gx * gx + gy * gy;
 }
 
-function bilinear(L: Level, n: number, px: number, py: number): number {
+function bilinear(h: Float64Array | Float32Array, n: number, px: number, py: number): number {
   const i = Math.floor(px);
   const j = Math.floor(py);
   const a = px - i;
   const b = py - j;
-  const at = (x: number, y: number) => L.h[mod(y, n) * n + mod(x, n)]!;
+  const at = (x: number, y: number) => h[mod(y, n) * n + mod(x, n)]!;
   return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b;
 }
 
