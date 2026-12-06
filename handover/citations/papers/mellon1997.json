@@ -1,0 +1,1 @@
+{"key": "mellon1997", "citation": "Mellon 1997", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/ground.rs"], "claims": ["//!   (spacing a few annual skin depths, Mellon 1997); cooling joints in"], "tier": 3}

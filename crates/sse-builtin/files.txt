@@ -68,6 +68,8 @@ packs/base-sol/motion/vsop87a.sat.json
 packs/base-sol/motion/vsop87a.ura.json
 packs/base-sol/motion/vsop87a.ven.json
 packs/base-sol/pack.json
+packs/base-surface/ground.json
+packs/base-surface/landforms.json
 packs/base-surface/pack.json
 packs/base-time/pack.json
 packs/base-weather/pack.json

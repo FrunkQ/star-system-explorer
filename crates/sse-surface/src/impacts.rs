@@ -769,6 +769,37 @@ impl CraterField {
         ns * (1.0 - m::exp(-x))
     }
 
+    /// GU3: craters at least `d_km` across per km² on ground last renewed
+    /// `age_myr` ago and wet `wet_share` of the time, and the slope of the
+    /// cumulative size law there. The same sums the drawn craters obey:
+    /// production since the renewal, thinned by saturation, cut by the air
+    /// (`atm_cut_km`: smaller craters are counted from the cut), and only as
+    /// far back as a crater of this size lasts before creep wears it to a
+    /// ghost (the fading `crater` applies). At saturation the slope is 2
+    /// (Gault 1970's equilibrium), else the production's small-crater slope.
+    pub fn small_craters(&self, d_km: f64, age_myr: f64, wet_share: f64) -> (f64, f64) {
+        let d = d_km.max(self.atm_cut_km).max(1e-6);
+        let k = crate::creep::diffusivity(&self.creep, wet_share, self.pressure_bar * 1.0e5)
+            * crate::creep::MYR_S;
+        let dm = d * 1000.0;
+        let life = if k > 0.0 {
+            self.s.degrade_coeff * dm * dm * m::ln(1.0 / self.s.ghost_fraction.max(1e-9)) / k
+        } else {
+            f64::INFINITY
+        };
+        let span = age_myr.max(0.0).min(life).min(self.epoch - self.t_from);
+        let n = self.n_prod(d, self.epoch - span, self.epoch).max(0.0);
+        let ns = self.n_sat(d);
+        let x = n / ns.max(1e-300);
+        let kept = ns * (1.0 - m::exp(-x));
+        let slope = if x >= 1.0 {
+            2.0
+        } else {
+            self.s.sfd_slope_small
+        };
+        (kept, slope)
+    }
+
     /// A date for a kept crater of size d: production-weighted, with older
     /// craters thinned by the ones that came after.
     fn date(&self, d_km: f64, u: f64) -> f64 {
