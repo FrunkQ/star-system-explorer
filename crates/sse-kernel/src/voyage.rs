@@ -149,7 +149,7 @@ pub(crate) fn plan_voyage(
     pins: &[sse_cosmos::stars::StarSystem],
     a: Ask,
 ) -> Result<serde_json::Value, Response> {
-    let s = sse_nav::scenario::settings();
+    let s = sse_nav::settings();
     let ship: sse_nav::Ship = match a.ship {
         serde_json::Value::String(id) => s.ships.get(id).cloned().ok_or_else(|| {
             err(

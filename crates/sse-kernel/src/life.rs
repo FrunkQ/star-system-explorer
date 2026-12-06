@@ -31,7 +31,7 @@ impl crate::Kernel {
         body: &str,
     ) -> Result<(String, serde_json::Value, Vec<String>), Response> {
         let (reading, seed) = self.body_reading(body)?;
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let life = sse_life::world_life::life(
             &reading,
             &[sse_life::scenario::base_life_pack()],
@@ -73,7 +73,7 @@ impl crate::Kernel {
         };
         let conditions: sse_climate::Conditions = serde_json::from_value(cj)
             .map_err(|e| err("life_failed", format!("{body}: conditions: {e}")))?;
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let env = sse_surface::envelope(&s, &b);
         let ice = sse_surface::ice_ground::ice_ground(&s, &b, &env, None);
         let climate = sse_climate::orbit(&s.climate, &conditions, epoch_myr);

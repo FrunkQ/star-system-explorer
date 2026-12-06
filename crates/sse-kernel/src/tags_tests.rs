@@ -30,7 +30,9 @@ fn an_undeclared_tag_is_refused_where_it_is_named() {
     let rules = pack("tests/fixtures/sift/rules-pack.json");
     let templates = pack("tests/fixtures/packs/rpg-templates.json");
     let triggers = pack("tests/fixtures/packs/rpg-rules.json");
-    let views = pack("tests/fixtures/packs/tarn-observe.json");
+    let mut views = pack("tests/fixtures/packs/tarn-observe.json");
+    // Its long-range view replaces the record pack's, said out loud (the by-id rule, SD1).
+    views["replaces"] = serde_json::json!([{"flow": "observe/views/long-range", "pack": "test.rpg-record", "range": "^0.1"}]);
     let record = pack("tests/fixtures/packs/rpg-record.json");
     let all = vec![
         base.clone(),

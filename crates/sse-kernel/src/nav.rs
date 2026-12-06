@@ -65,7 +65,7 @@ fn from_system(
     ports: &[String],
     with_air: bool,
 ) -> Result<(NavSystem, Option<f64>), Response> {
-    let ss = sse_surface::scenario::settings();
+    let ss = sse_surface::settings();
     let w = worlds_at(ch, system, at_s, run, &ss)?;
     let spec = w.spec.ok_or_else(|| {
         err(
@@ -734,15 +734,9 @@ pub(crate) fn places_for(
     Ok(out)
 }
 
-/// The nav settings in force (the stack's `nav`, base-nav at the bottom),
-/// or the shipped ones where no stack is in force or it gives none: the one
-/// place this file reads them, so an edit to the stack reaches every NAV op.
+/// The nav settings in force (the settings door: the stack's `nav`,
+/// base-nav as the floor): the one place this file reads them, so an edit to
+/// the stack reaches every NAV op.
 pub(crate) fn nav_settings() -> sse_nav::NavSettings {
-    let in_force = sse_physics::settings("nav")
-        .and_then(|v| serde_json::to_value(v).ok())
-        .and_then(|v| serde_json::from_value(v).ok());
-    match in_force {
-        Some(s) => s,
-        None => sse_nav::scenario::settings(),
-    }
+    (*sse_nav::settings()).clone()
 }

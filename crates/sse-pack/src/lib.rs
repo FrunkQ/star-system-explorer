@@ -14,6 +14,7 @@ use sse_flow::FlowDoc;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+pub mod keys;
 pub mod label;
 pub mod layering;
 pub mod trust;
@@ -614,3 +615,6 @@ pub fn json_numbers(v: &mut serde_json::Value) {
         _ => {}
     }
 }
+
+#[cfg(test)]
+mod keys_tests;

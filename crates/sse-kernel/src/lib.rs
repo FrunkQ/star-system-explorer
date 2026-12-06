@@ -124,6 +124,9 @@ mod reach_gate_tests;
 mod reference;
 mod scenario;
 mod sea;
+mod settings_door;
+#[cfg(test)]
+mod settings_door_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;
@@ -1433,7 +1436,7 @@ impl Kernel {
                 u.runs.insert(system.to_string(), run);
             }
         }
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let w = adopt::worlds_at(&u.chronicle, &a, at_s, u.runs.get(system), &s)?;
         let b = w
             .bodies
@@ -1785,7 +1788,7 @@ impl Kernel {
                 u.runs.insert(key.clone(), run);
             }
         }
-        let s = sse_surface::scenario::settings();
+        let s = sse_surface::settings();
         let w = adopt::worlds_at(&u.chronicle, a, None, u.runs.get(&key), &s)?;
         w.spec.ok_or_else(|| {
             err(
@@ -4281,6 +4284,15 @@ impl Kernel {
                             blocks,
                         ));
                         let _in_force = sse_physics::Scope::new(&physics);
+                        // SD1: every block the door reads parses, and no by-id
+                        // thing is redefined without `replaces`.
+                        let refused = settings_door::refusals(&physics, &ms);
+                        if !refused.is_empty() {
+                            return Ok(Response::StackRejected {
+                                report: sse_pack::report(&refused),
+                                issues: refused.iter().map(|i| i.to_string()).collect(),
+                            });
+                        }
                         let codes = match sse_codes::Codes::load(&ms) {
                             Ok(c) => c,
                             Err(problems) => {
@@ -4314,7 +4326,16 @@ impl Kernel {
                         self.reports = reports;
                         self.observe = observe;
                         self.codes = codes;
-                        self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();
+                        // Read through the door; a block that does not read
+                        // was refused above, so only an absent one is none.
+                        self.time = if ms.iter().any(|p| p.provides.other.contains_key("time")) {
+                            self.physics
+                                .read::<sse_time::epoch::TimeSettings>()
+                                .ok()
+                                .map(|t| (*t).clone())
+                        } else {
+                            None
+                        };
                         self.water_zone = zones::from_packs(&ms);
                         r
                     }
@@ -8109,7 +8130,7 @@ impl Kernel {
                 at_s,
                 radiator,
             } => {
-                let s = sse_nav::scenario::settings();
+                let s = sse_nav::settings();
                 let ship = nav::ship(&s, &ship)?;
                 let flux = flux_w_m2.unwrap_or(sse_core::sheet::S_SUN);
                 let t = at_s.unwrap_or(0);

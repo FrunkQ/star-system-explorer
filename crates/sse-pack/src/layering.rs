@@ -11,6 +11,9 @@
 //! as the era rule already says (design 3.1). One-at-a-time things (a
 //! calendar, a vocabulary) may sit in many packs; the highest is in force,
 //! which is what the kernel already does for calendars (`load_calendar`).
+//! Which keys are one-at-a-time is the key table's `whole` rule
+//! ([`crate::keys`], settings door SD1); for by-id keys a silent clash now
+//! refuses the stack in the kernel ([`crate::keys::by_id_refusals`]).
 //!
 //! Which things carry ids is read from their shape, one rule for every
 //! family, so a new kind of content is covered the day a pack carries it:
@@ -20,7 +23,8 @@
 //! (`templates/templates`, `tags/tags`, `nav_ships/ships`). Shared with the
 //! app (`packages/ui-contract/src/pack-layering.ts`) through the cases in
 //! `pack-layering-cases.json`.
-use crate::label::{is_neutral_key, one_at_a_time};
+use crate::keys::{rule_of, Rule};
+use crate::label::is_neutral_key;
 use crate::PackManifest;
 use serde::Serialize;
 use serde_json::Value as J;
@@ -134,7 +138,9 @@ pub fn layering(stack: &[PackManifest]) -> Layering {
             if is_neutral_key(k) {
                 continue;
             }
-            if one_at_a_time(k) {
+            // A whole-block key (a calendar, a vocabulary, weather) has one
+            // block in force, the top pack's: the key table says which keys.
+            if rule_of(k) == Some(Rule::Whole) {
                 once.entry(k.clone()).or_default().push(p.id.clone());
                 continue;
             }

@@ -240,6 +240,17 @@ impl TimeSettings {
     }
 }
 
+/// SD1: time settings through the settings door (key `time`, no floor: a
+/// stack without them has none). The kernel parses them when the stack loads
+/// and refuses a pack whose block does not read, where it once dropped the
+/// error.
+impl sse_physics::Settings for TimeSettings {
+    const KEY: &'static str = "time";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        TimeSettings::from_packs(stack)
+    }
+}
+
 impl<'a> Ageing<'a> {
     pub fn new(settings: &'a TimeSettings, spec: &'a SystemSpec) -> Result<Self, String> {
         Ok(Ageing {

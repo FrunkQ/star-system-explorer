@@ -146,7 +146,7 @@ pub(crate) fn resolve(
             .map_err(|e| err("bad_request", format!("options: {e}")))?,
         None => SurveyOptions::default(),
     };
-    let mut s = sse_surface::scenario::settings();
+    let mut s = (*sse_surface::settings()).clone();
     if quick {
         // Quick is the Orbit level (S16): the coarse run a full survey refines.
         s = sse_surface::detail::orbit_settings(&s);
@@ -344,7 +344,7 @@ pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> 
         // `weather` op's `climate` want): its key, cells and why.
         let k = &l.climate.world.climate;
         // W9: what each band receives at the datum, and its area label.
-        let cs = &sse_surface::scenario::settings().climate;
+        let cs = &sse_surface::settings().climate;
         let ss = &cs.saltation;
         let places: Vec<serde_json::Value> = k
             .lat_deg

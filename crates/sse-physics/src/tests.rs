@@ -117,10 +117,15 @@ fn with_puts_the_physics_and_its_two_views_in_force_and_restores_them() {
 }
 
 #[test]
-fn bare_physics_has_no_sheet_door_and_no_settings() {
+fn bare_physics_has_no_sheet_door_and_only_the_floors_settings() {
     let p = Physics::bare(Arc::new(Reference::default()));
     assert!(p.sheet_door().is_none());
-    assert_eq!(p.settings_keys().count(), 0);
+    let floor: Vec<&str> = sse_pack::keys::table()
+        .iter()
+        .filter(|k| k.floor.is_some())
+        .map(|k| k.key.as_str())
+        .collect();
+    assert_eq!(p.settings_keys().collect::<Vec<_>>(), floor);
     assert!(p.flows().is_empty());
     assert!(p.blocks().iter().next().is_some());
 }

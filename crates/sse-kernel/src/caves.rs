@@ -43,7 +43,7 @@ pub(crate) fn survey_caves(a: Ask) -> Result<serde_json::Value, Response> {
         Stream::new("surface.caves.v1").expect("valid stream"),
     );
     let caves = sse_surface::caves::passages(
-        &sse_surface::scenario::settings().caves,
+        &sse_surface::settings().caves,
         &sv.atlas,
         &sv.tubes,
         &d,

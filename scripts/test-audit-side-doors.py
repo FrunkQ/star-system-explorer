@@ -102,6 +102,12 @@ def main():
         expect(code == 0, "the hand-raised ledger matches the scan", out)
         code, out = run(root, "--check", "--base", "HEAD")
         expect(code == 1 and "LEDGER GREW sheet crates/sse-a/src/lib.rs" in out, "a grown ledger fails against the base", out)
+        # The built-in kind (SD1): `X::base()` and a Rust Default for settings are counted.
+        write(root, "crates/sse-b/src/lib.rs",
+              "fn h() { let t = LightTable::base(); }\nimpl Default for WindSettings {\n}\n")
+        code, out = run(root, "--check")
+        expect(code == 1 and "NEW SIDE DOOR built-in crates/sse-b/src/lib.rs: 2 sites" in out,
+               "a built-in read or a Rust default for settings is a new side door", out)
 
     if fails:
         for f in fails:

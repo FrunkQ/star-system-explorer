@@ -32,7 +32,7 @@ fn bad(e: impl std::fmt::Display) -> Response {
 }
 
 pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
-    let nav = sse_nav::scenario::settings();
+    let nav = sse_nav::settings();
     let d = &nav.descent;
     let lander: Lander = match a.lander {
         serde_json::Value::String(id) => d.landers.get(id).cloned().ok_or_else(|| {
@@ -66,7 +66,7 @@ pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
         site_radius_m: d.site_radius_m,
     };
     let rep = site(&sv.atlas, a.lat_deg, a.lon_deg, &limits);
-    let cover = sse_surface::scenario::settings().cover;
+    let cover = sse_surface::settings().cover.clone();
     let g = sv.envelope.gravity_m_s2;
     let radius = sv.atlas.radius_m;
     let air = &layers.air;

@@ -221,7 +221,6 @@ struct ShelfRow {
 struct Table {
     kinds: Vec<KindRow>,
     neutral: Vec<String>,
-    one_at_a_time: Vec<String>,
     what: Vec<WhatRow>,
     shelves: Vec<ShelfRow>,
     kind_shelf: std::collections::BTreeMap<String, String>,
@@ -296,11 +295,6 @@ pub fn what_of_key(key: &str) -> Option<(&'static str, PackKind)> {
 /// Keys that say who and where from, not what: they give no kind.
 pub fn is_neutral_key(key: &str) -> bool {
     table().neutral.iter().any(|k| k == key)
-}
-
-/// Things only one of which is in force (a calendar, a vocabulary; SP2).
-pub fn one_at_a_time(key: &str) -> bool {
-    table().one_at_a_time.iter().any(|k| k == key)
 }
 
 /// A pack's label from its contents (SP1). Never refuses.
