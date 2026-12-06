@@ -34,6 +34,10 @@ export interface SurfaceMesh {
   depth?: Float32Array;
   /** The ground's own reflectance under the liquid (the kernel's tile albedo). Absent: as `albedo`. */
   floor?: Float32Array;
+  /** A river's water (ground-rivers.ts): downstream unit x, y and speed, m/s, per vertex. Absent: still water. */
+  flow?: Float32Array;
+  /** A river's froth share per vertex (by its Froude number). Absent: none beyond the sea's own. */
+  froth?: Float32Array;
   indices: Uint32Array;
   /** Drawn over lower layers where they overlap (a finer ring inside a coarser one). */
   layer: number;
@@ -83,7 +87,21 @@ export interface SurfaceFrame {
   quality?: { rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number; jitter?: [number, number] };
   /** True look: the aurora over the site (aurora.ts `auroraSky`, VP-AU7), drawn by gpu-aurora-sky.ts. */
   aurora?: AuroraSky | null;
+  /** The clock rivers' ripples are carried on, seconds (wraps like the sea's). Absent: still. */
+  flow_time_s?: number;
 }
+
+/**
+ * The ripples on a river's water: two short trains either side of the flow, carried downstream at the flow's speed,
+ * each tilting the surface by up to this slope. A picture choice (fudge register "Baked ground: river ripples"): the
+ * kernel gives the flow, not the surface's roughness.
+ */
+export const RIVER_RIPPLES = [
+  { wavelength_m: 1.6, turn_rad: 0.45, slope: 0.06 },
+  { wavelength_m: 0.55, turn_rad: -0.35, slope: 0.05 },
+] as const;
+/** Froth on a river where no sea sends the liquid's own froth reflectance (sea foam's, about 0.6; a stand-in). */
+const RIVER_FOAM_ALBEDO = 0.6;
 
 /**
  * The wind-sea drawn on the water (V10k): a few long-crested deep-water wave trains round the wind's direction, each
@@ -176,6 +194,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
   const uFoamDir = uniform(0);
   const uTime = uniform(0);
   const uTide = uniform(0);
+  const uFlowTime = uniform(0);
   // The liquid's own optics when the kernel sends them (W-sea2): deep-water reflectance, absorption per metre, and
   // refractive index. uHasBody is 0 until the colour numbers come; then the water's body is the kernel's.
   const uDeep = uniform(new Vector3(0, 0, 0));
@@ -265,6 +284,21 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       sx = sx.add(slope.mul(dx));
       sy = sy.add(slope.mul(dy));
     }
+    // A river's water: its ripples carried downstream at the flow's speed (none on still water).
+    const flow = attribute("flow", "vec3");
+    const moving = select(flow.z.greaterThan(0), float(1), float(0));
+    const carried = site.sub(vec2(flow.x, flow.y).mul(flow.z.mul(uFlowTime)));
+    for (const rp of RIVER_RIPPLES) {
+      const c = Math.cos(rp.turn_rad);
+      const sn = Math.sin(rp.turn_rad);
+      const dx = flow.x.mul(c).sub(flow.y.mul(sn));
+      const dy = flow.x.mul(sn).add(flow.y.mul(c));
+      const phase = carried.x.mul(dx).add(carried.y.mul(dy)).mul((2 * Math.PI) / rp.wavelength_m);
+      const fade = float(1).sub(smoothstep(float(0.4), float(1.5), fwidth(phase)));
+      const slope = cos(phase).mul(rp.slope).mul(fade).mul(moving);
+      sx = sx.add(slope.mul(dx));
+      sy = sy.add(slope.mul(dy));
+    }
     const nw = normalize(vec3(sx.negate(), sy.negate(), 1));
     const view = normalize(positionWorld);
     const cosV = max(dot(view.negate(), nw), float(0));
@@ -289,10 +323,13 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     // Froth (W-sea4): streaks along the wind, cells 1 m across and 6 m along it; a cell is white when its hash falls
     // under the kernel's whitecap share, so the white area is that share on average (fudge register: where the froth
     // lies is a picture choice; how much is the kernel's). Lit like the ground, at the froth's own reflectance.
-    const fdx = cos(uFoamDir);
-    const fdy = cos(uFoamDir.sub(Math.PI / 2));
-    const along = site.x.mul(fdx).add(site.y.mul(fdy)).div(6);
-    const across = site.y.mul(fdx).sub(site.x.mul(fdy));
+    // On a river the streaks lie along the flow and are carried with it.
+    const fdx = mix(cos(uFoamDir), flow.x, moving);
+    const fdy = mix(cos(uFoamDir.sub(Math.PI / 2)), flow.y, moving);
+    const fsite = mix(site, carried, moving);
+    const along = fsite.x.mul(fdx).add(fsite.y.mul(fdy)).div(6);
+    const across = fsite.y.mul(fdx).sub(fsite.x.mul(fdy));
+    const cover = max(uFoamCover, attribute("froth", "float"));
     // Each cell holds at most one soft streak, an ellipse filling FOAM_FILL of the cell on average; a cell carries one
     // when its hash falls under cover / FOAM_FILL, so the white area is the kernel's share. The streak sits at a random
     // spot in its cell so the pattern does not read as a grid.
@@ -304,9 +341,9 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     const fv = fract(across).sub(0.5).sub(jy).mul(2);
     const fr = sqrt(fu.mul(fu).add(fv.mul(fv)));
     const blob = float(1).sub(smoothstep(float(0.35), float(0.95), fr));
-    const carries = select(hash.lessThan(uFoamCover.div(FOAM_FILL)), float(1), float(0));
+    const carries = select(hash.lessThan(cover.div(FOAM_FILL)), float(1), float(0));
     const foamy = carries.mul(blob).mul(float(1).sub(smoothstep(float(0.5), float(2), fwidth(across))));
-    const foamLit = vec3(uFoamAlb).mul(uSunRgb.mul(sunT()).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
+    const foamLit = vec3(max(uFoamAlb, moving.mul(RIVER_FOAM_ALBEDO))).mul(uSunRgb.mul(sunT()).mul(max(uSun.z, float(0))).add(skyLight)).div(Math.PI);
     const water = mix(clear, foamLit, foamy);
     const lit = mix(land, water, select(wet.greaterThan(0.5), float(1), float(0)));
     // Aerial perspective: the eye is at the origin, the point at positionWorld (camera-relative).
@@ -445,6 +482,8 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
         g.setAttribute("wet", new BufferAttribute(s.wet ?? new Float32Array(s.kernel_z.length), 1));
         g.setAttribute("depth", new BufferAttribute(s.depth ?? new Float32Array(s.kernel_z.length).fill(1e4), 1));
         g.setAttribute("floor", new BufferAttribute(s.floor ?? Float32Array.from({ length: s.kernel_z.length }, (_, i) => s.albedo[i * 3 + 1]!), 1));
+        g.setAttribute("flow", new BufferAttribute(s.flow ?? new Float32Array(s.kernel_z.length * 3), 3));
+        g.setAttribute("froth", new BufferAttribute(s.froth ?? new Float32Array(s.kernel_z.length), 1));
         g.setIndex(new BufferAttribute(s.indices, 1));
         g.computeVertexNormals();
         g.computeBoundingSphere();
@@ -504,6 +543,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       uFoamDir.value = froth?.dir ?? 0;
       uTime.value = sea?.time_s ?? 0;
       uTide.value = sea?.tide_m ?? 0;
+      uFlowTime.value = f.flow_time_s ?? 0;
       const op = sea?.optics;
       const hasBody = !!(op?.deep_rgb && op.absorb_per_m);
       uHasBody.value = hasBody ? 1 : 0;

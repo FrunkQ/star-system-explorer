@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `gpu-surface.ts` `RIVER_RIPPLES` (GU2, "Baked ground: river ripples") | A river's surface carries two short ripple trains (1.6 m and 0.55 m, tilting the surface by up to 0.06 and 0.05) either side of the flow, carried downstream at the kernel's speed | the kernel gives each reach's speed and heading, not its surface roughness; still water would read as a mirror and the flow would not show | surface roughness from the reach's turbulence (speed, depth and bed grain) and the wind over the water, as the sea's wave trains come from the weather | Stand-in |
