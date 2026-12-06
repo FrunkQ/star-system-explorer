@@ -29,7 +29,7 @@ of the height function, beside craters". Follows GU3 (`packages/GU3-ground-chara
   feature and the ground read did not draw one. The site read lists the stamped features in the window
   (`stamped`, with `stamped_from_m`), and their `then` rows switch on round them.
 - Table: rows given real tops above the floor (mesas to 10 km, fault scarps and wrinkle ridges to 20 km, fans
-  and moraines to 10 km, playas to 20 km). Two new rows: `cinder-cone` (200 m to 2.5 km, Wood 1980) and
+  and moraines to 10 km, playas to 20 km). Two new rows: `cinder-cone` (200 m to 2.5 km, Wood 1980; under air below 10 bar) and
   `small-shield` (1 to 20 km, Guest et al. 1992).
 
 ## Goldens
@@ -49,12 +49,16 @@ of the height function, beside craters". Follows GU3 (`packages/GU3-ground-chara
   - stamped tiles keep within their parent's tolerance (the entering class and a carried one).
 - `census_of_stamps` (ignored) counts the stamps over a grid of floor tiles per fixture world.
 
-## What reads oddly on real worlds (reported, not tuned)
-- Venus gets the most cinder cones (10 in 580 km² of sampled tiles). Cinder cones need gas-rich eruptions, which
-  Venus's 90 bar air suppresses. The row reads no air pressure. Worth a `pressure_bar` range once someone checks
-  the threshold.
-- Triton holds a 9.5 km fault scarp 477 m tall (aspect 0.05 with no relief cap). That is plausible for a
-  scarp's length, but the height is large for a cold icy crust. The row has no `relief_cap`.
+## What read oddly on real worlds, and what was fixed at the cause
+- First census: Venus got the most cinder cones (10 in 580 km² of sampled tiles), and Triton held a 9.5 km fault
+  scarp 477 m tall. Both were missing physical inputs, not knobs (coordinator, 6 Dec). Fixed in the rows:
+  - `cinder-cone` now reads `pressure_bar` (0 to 10 bar). Thick air stops the gas bursting the lava into clots
+    (Head and Wilson 1986).
+  - `fault-scarp` gets the same strength-over-gravity cap as the other tall rows (`relief_cap` 0.02 of the
+    world's largest relief).
+- After the fixes Venus has no cinder cones. Triton's scarp is still 477 m: the cap applies, but at
+  Triton's gravity (0.78 m/s²) its ice holds about 24 km of relief, so 2% of that allows it. If that looks
+  too tall, the question is Triton's `max_relief_m` (the surface layers' strength rule), not this row.
 - Earth's sampled tiles hold a 2.2 km fault scarp and, in the kernel's seeds, star dunes in the Sahara band.
   There are no mesas or fans: the quick fixture's Earth has little steep dry ground at the sampled places.
 - The Moon gets only secondary-crater chains and Mercury nothing; airless rows above 300 m are few by design.

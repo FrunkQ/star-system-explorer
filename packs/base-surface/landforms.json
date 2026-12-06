@@ -85,7 +85,7 @@
   {
    "id": "cinder-cone",
    "name": "Cinder cone",
-   "why": "A cone of loose cinders piled round a vent where gas-rich lava fountained on a young volcanic plain",
+   "why": "A cone of loose cinders piled round a vent where gas-rich lava fountained on a young volcanic plain, under air thin enough to let the gas burst the lava into clots",
    "shaper": "volcanism",
    "where": {
     "material": [
@@ -100,6 +100,10 @@
      "slope_deg": [
       0,
       12
+     ],
+     "pressure_bar": [
+      0,
+      10
      ]
     }
    },
@@ -114,7 +118,8 @@
    "lays": "basalt",
    "softens_myr": 300.0,
    "references": [
-    "Wood, C. A. 1980, Journal of Volcanology and Geothermal Research 7, 387: morphometric evolution of cinder cones (height about 0.18 of the base width when fresh; base widths 0.25 to 2.5 km). doi:10.1016/0377-0273(80)90040-2"
+    "Wood, C. A. 1980, Journal of Volcanology and Geothermal Research 7, 387: morphometric evolution of cinder cones (height about 0.18 of the base width when fresh; base widths 0.25 to 2.5 km). doi:10.1016/0377-0273(80)90040-2",
+    "Head, J. W. and Wilson, L. 1986, Journal of Geophysical Research 91, 9407: Venus's surface pressure inhibits the gas exsolution and fragmentation that drive explosive (cinder-building) eruptions. doi:10.1029/JB091iB09p09407"
    ]
   },
   {
@@ -745,7 +750,8 @@
    "size_slope": 2.0,
    "aspect": 0.05,
    "shape": "step",
-   "softens_myr": 500.0
+   "softens_myr": 500.0,
+   "relief_cap": 0.02
   },
   {
    "id": "wrinkle-ridge",
