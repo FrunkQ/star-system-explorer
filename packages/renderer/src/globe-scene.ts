@@ -236,10 +236,27 @@ export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCame
     item.mesh = { key: m.key, positions: m.positions, normals: m.normals, index: m.index };
     item.chart = { key: m.key, colours: m.colours, lamp, shade: num(relief.shade, 0.8), ambient: num(relief.ambient, 0.16) };
   }
+  // A chart draws a ringed world's bands as their edges in the ring plane (the globe's equator), the whole system framed.
+  const bands = !physical && g.stored?.rings && g.stored.radius_m ? g.stored.rings : null;
+  const ringLines: GpuRing[] = [];
+  if (bands && g.stored?.radius_m) {
+    const R = g.stored.radius_m;
+    const circle = (r: number): Vec3[] =>
+      Array.from({ length: 129 }, (_, q) => {
+        const t = (q / 128) * 2 * Math.PI;
+        const c = Math.cos(t) * r;
+        const d = Math.sin(t) * r;
+        return [frame[0][0] * c + frame[1][0] * d, frame[0][1] * c + frame[1][1] * d, frame[0][2] * c + frame[1][2] * d - EYE];
+      });
+    for (const b of bands) {
+      ringLines.push({ points: circle(b.inner_m / R), colour: "#ffffff", opacity: 0.6 }, { points: circle(b.outer_m / R), colour: "#ffffff", opacity: 0.6 });
+      top = Math.max(top, (b.outer_m / R) * 1.01);
+    }
+  }
   const scene: StageScene = {
     look: physical ? "true" : "shaded",
     items: [item],
-    rings: grat ? graticule(frame, num(grat.spacing_deg, 30), num(grat.opacity, 0.3)) : [],
+    rings: [...(grat ? graticule(frame, num(grat.spacing_deg, 30), num(grat.opacity, 0.3)) : []), ...ringLines],
     ground: "#000000",
     clear: true,
     ...(physical ? { light: { from: lamp }, finish: { exposure: num(atm?.exposure, 1), glare: false } } : {}),
