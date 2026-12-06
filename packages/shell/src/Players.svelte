@@ -19,7 +19,7 @@
   import { APP_VERSION } from "./share.svelte.ts";
   import { V3_URL } from "./alpha.ts";
   import SoundControl from "../../sound/src/SoundControl.svelte";
-  import { orbitScene, voicesFromPlayers, systemShort } from "../../ui-contract/src/index.ts";
+  import { orbitScene, voicesFromPlayers, systemShort, handedOver } from "../../ui-contract/src/index.ts";
   import { focusOf } from "../../views/player-stack/src/pick.ts";
   import stackDoc from "./documents/stack.json";
   import { PLAYER_STACK, ScreenRuntime } from "../../views/player-stack/src/index.ts";
@@ -64,9 +64,9 @@
     if (picked && typeof picked === "object" && picked.items.every((i) => PLAYER_STACK.some((v) => v.id === i.view))) return structuredClone(picked);
     const asked = typeof picked === "string" ? picked : null;
     if (asked === "composed") {
-      const raw = loadPref("composed-screen");
-      if (!raw) throw new Error("No screen has been handed over from the composer on this device.");
-      return JSON.parse(raw) as ScreenDoc;
+      const doc = handedOver();
+      if (!doc) throw new Error("No screen has been handed over from the composer on this device.");
+      return structuredClone(doc) as unknown as ScreenDoc;
     }
     // A layout the GM made (PB13) travels with the session; the shipped ones are files beside the shell.
     const made = asked?.startsWith("mine.") ? (replicaRef?.layouts ?? []).find((d) => (d as unknown as ScreenDoc).id === asked) : undefined;
