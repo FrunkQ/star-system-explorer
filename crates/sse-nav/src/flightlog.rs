@@ -419,6 +419,20 @@ pub trait Ephemeris {
     }
 }
 
+/// When a planned leg leaves (TP2): the piece's start plus any wait for a
+/// window the leg names, never past the piece's end. The same rule as
+/// `flightplan::solve_leg`, for a leg not charted yet.
+pub fn planned_departure(p: &Piece, leg: &serde_json::Value) -> i64 {
+    let wait = leg
+        .get("wait_days")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0)
+        .max(0.0);
+    p.from_s
+        .saturating_add(m::round(wait * crate::flightplan::DAY_S) as i64)
+        .min(p.to_s.unwrap_or(i64::MAX))
+}
+
 impl Ephemeris for NavSystem {
     fn body(&self, name: &str, t: Instant) -> Option<(V3, V3, f64)> {
         // The star: by word, by name, or by the system's own address (the one every body's address starts with).
@@ -561,8 +575,32 @@ impl FlightLog {
                 }
             }
             State::Course {
-                course: Course::Planned { .. },
-            } => blank("course", None, "on a planned course".into()),
+                course: Course::Planned { course },
+            } => {
+                // An unsolved leg is not drawn on its way, but where it leaves from is known: until its
+                // departure (the piece's start plus any wait for a window) the craft is at its starting place.
+                let from = course.get("from").and_then(|v| v.as_str());
+                let depart = planned_departure(p, course);
+                match from
+                    .filter(|_| t_s <= depart)
+                    .and_then(|f| eph.body(f, t).map(|b| (f, b)))
+                {
+                    Some((f, (r, v, _))) => At {
+                        kind: "course".into(),
+                        r_m: Some(r),
+                        v_m_s: Some(v),
+                        with: Some(f.to_string()),
+                        mark: Some(p.mark),
+                        words: if t_s < depart {
+                            format!("waiting at {} to leave on a planned course", eph.name_of(f))
+                        } else {
+                            format!("leaving {} on a planned course", eph.name_of(f))
+                        },
+                        progress: None,
+                    },
+                    None => blank("course", None, "on a planned course".into()),
+                }
+            }
             State::Landed { body, .. } => {
                 let r = eph.body(body, t);
                 At {

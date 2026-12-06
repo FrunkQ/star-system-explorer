@@ -26,6 +26,12 @@ Owner: thread "Finish the time pipeline" (Opus, 6 Dec 2026). Design: `handover/d
 - Views moved: App, Route, Window, Stars, InSystem, ShipBuilder, FlightFollower, RollCall and its feed, Box, Constructs, AddConstruct, Body, True air, RulerView, LookAhead, the ships feed (refuses a pack whose dates do not count from the present, with a note).
 - `scripts/build-shell.sh` no longer copies base-cosmology beside the shell: the present comes from the bundled pack.
 
+## Found by the flight checks once dates were exact
+
+- The door converted every nested `at_s`, but inside a course `at_s` also counts from the departure (burns, hazards, a slingshot's pass). A logged course went back with its burns 13.8 billion years out. Now `at_s`, `from_s` and `to_s` are dates only at the top of a request, its `piece` and its `event`; `epoch_s`, `depart_s`, `arrive_s`, `planned_at_s`, `leaves_s`, `by_s` and kin are dates anywhere (`packages/ui-contract/test/present.test.ts`, seen red on the old rule).
+- "Skip to arrival" now lands on the arrival second itself, where the next leg starts. A leg to a belt cannot be solved (an older fault: "belt:... is not in this system"; it passed before only because the clock landed a few seconds early). Such an uncharted leg now places the craft at its starting place until it leaves (`flightlog::planned_departure`, shared with `solve_leg`; test `an_unsolved_leg_is_at_its_start_until_it_leaves`), and the Flight HUD names its leaving burn with no size (`an_uncharted_leg_still_shows_its_leaving_burn_without_a_size`). On its way it is still not drawn: nothing is made up.
+- Left for the navigation owner: legs to and from a belt are never charted.
+
 ## Pluto's frost (found by PQ3 at the right date)
 
 At J2000 Pluto has thin nitrogen frost, which the old date (13.8 Gyr off) hid. Two faults showed:

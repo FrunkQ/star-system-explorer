@@ -28,18 +28,44 @@ export const FLIGHT_OPS: ReadonlySet<string> = new Set([
   "flight_now", "flight_figures", "ships_at", "flight_track", "ship_at_world", "jump_map", "window_view", "plan_voyage",
 ]);
 
-/** The date fields of a flight request (a log's pieces, events, stops and elements included); durations are never here. */
-const DATE_KEYS: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s", "epoch_s", "arrive_s", "depart_s", "planned_at_s", "where_at", "when_s", "t0_s"]);
+/**
+ * Fields that are always dates (universe seconds at the kernel) wherever they sit in a flight request: an orbit's
+ * epoch, a course's departure and arrival, a stop's planned time, a computer offer's leaving time and its "be there by".
+ */
+const ALWAYS_DATES: ReadonlySet<string> = new Set(["epoch_s", "arrive_s", "depart_s", "planned_at_s", "where_at", "when_s", "t0_s", "leaves_s", "by_s"]);
+/**
+ * Fields that are dates only at the top of a request, of its log `piece` and of its log `event`. Deeper down the same
+ * names count from a departure (a course's burns, hazards and slingshot pass, a computer strip's spans), so they are
+ * left as they are (the kernel's own types say which: a log's dates are whole i64, a course's offsets are doubles).
+ */
+const SCOPED_DATES: ReadonlySet<string> = new Set(["at_s", "from_s", "to_s"]);
+const DATED_PARTS: ReadonlySet<string> = new Set(["piece", "event"]);
 
 const TWO_53 = 2 ** 53;
 
-function mapDates(v: unknown, out: boolean, key: string): unknown {
-  if (Array.isArray(v)) return v.map((x) => mapDates(x, out, key));
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mapDates(x, out, k)]));
-  if (out) return typeof v === "number" && DATE_KEYS.has(key) && Number.isFinite(v) ? fromPresent(v) : v;
+/** `v` sits under `key`; `top` says its object is the request itself, its `piece` or its `event`. */
+function mapOut(v: unknown, key: string, top: boolean): unknown {
+  if (Array.isArray(v)) return v.map((x) => mapOut(x, key, top));
+  if (v && typeof v === "object") {
+    const dated = top && DATED_PARTS.has(key);
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mapOut(x, k, dated)]));
+  }
+  if (typeof v !== "number" || !Number.isFinite(v)) return v;
+  return ALWAYS_DATES.has(key) || (top && SCOPED_DATES.has(key)) ? fromPresent(v) : v;
+}
+
+function mapIn(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(mapIn);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mapInAt(x, k)]));
+  return v;
+}
+
+function mapInAt(v: unknown, key: string): unknown {
   if (typeof v === "bigint") return sincePresent(v);
   // A date the kernel keeps as a double (a planner's departure): read as a difference, to the double's grain there.
-  return typeof v === "number" && key.endsWith("_s") && Math.abs(v) >= TWO_53 ? v - Number(PRESENT_S) : v;
+  // An offset from a departure is far below 2^53 and is left alone.
+  if (typeof v === "number") return key.endsWith("_s") && Math.abs(v) >= TWO_53 ? v - Number(PRESENT_S) : v;
+  return mapIn(v);
 }
 
 /** Does this request cross the flight door (a flight op that names no fixture)? */
@@ -49,7 +75,8 @@ export function crossesFlightDoor(request: unknown): boolean {
 }
 
 /** A flight request's dates, seconds from the present, as universe seconds. */
-export const flightRequestOut = (request: unknown): unknown => mapDates(request, true, "");
+export const flightRequestOut = (request: unknown): unknown =>
+  Object.fromEntries(Object.entries(request as Record<string, unknown>).map(([k, x]) => [k, mapOut(x, k, true)]));
 
 /** A flight reply's dates (exact bigints, or doubles past 2^53) as seconds from the present. */
-export const flightReplyIn = (reply: unknown): unknown => mapDates(reply, false, "");
+export const flightReplyIn = (reply: unknown): unknown => mapIn(reply);
