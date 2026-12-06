@@ -68,6 +68,20 @@ try {
     await map.click({ position: { x: ((75.97 + 180) / 360) * box.width, y: ((90 - 10.5) / 180) * box.height } });
     await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site")?.startsWith("10."), null, { timeout: 15000 });
     await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 15000 });
+    // GU3d: the labelled features round the spot, from the kernel's ground reads; choosing one lands at its own place
+    // (the map's pick snaps to 0.01 degrees), under its name. Then back to the pressed spot.
+    const chip = gm.locator("[data-nearby-features] [data-feature]").first();
+    await chip.waitFor({ timeout: 30000 });
+    const feature = await chip.getAttribute("data-feature");
+    const named = (await chip.innerText()).trim();
+    assert.match(feature ?? "", /^[a-z-]+@[\d.]+$/, "a place-keyed feature id");
+    await chip.click();
+    await gm.waitForFunction((f) => document.querySelector("[data-surface]")?.getAttribute("data-site-feature") === f, feature, { timeout: 5000 });
+    await shot(gm, "gu3d-nearby-features");
+    assert.ok((await gm.locator("[data-verdict-card] h4").innerText()).startsWith(named), "the card names the feature");
+    await map.click({ position: { x: ((75.97 + 180) / 360) * box.width, y: ((90 - 10.5) / 180) * box.height } });
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site-feature") === "", null, { timeout: 5000 });
+    await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 15000 });
 
     // Land: the flown descent with the kernel's log, then skip to the ground.
     await gm.locator("[data-land]").click();
@@ -146,6 +160,35 @@ try {
     await gm.waitForSelector("[data-surface][data-look='3d']");
     await gm.locator("[data-take-off]").click();
     await gm.waitForSelector("[data-surface][data-phase='choose']");
+
+    // A site link with Land open (found by the photoreal shoot): on the same world it is taken (the address bar,
+    // written from the last landing between popstate and hashchange, used to send Land back there), and from another
+    // world the new world draws (the drawing stayed bound to the old world's canvas, and the ground showed blank).
+    const here = decodeURIComponent(await gm.evaluate(() => location.hash));
+    const sys = here.match(/u:[^/~?]+\/sys:[^/~?]+/)[0];
+    const earth = here.match(/u:[^/~?]+\/sys:[^/~?]+\/body:[^/~?]+/)[0];
+    const link = (w, site) => `#chart/world/${encodeURIComponent(sys)}/${encodeURIComponent(w)}~surface?site=${site}`;
+    const landHere = async () => {
+      await gm.waitForSelector("[data-surface]:not([data-verdict=''])", { timeout: 30000 });
+      await gm.locator("[data-land]").click();
+      await gm.waitForSelector("[data-surface][data-phase='flying'], [data-surface][data-phase='down']", { timeout: 30000 });
+      if (await gm.locator("[data-skip]").count()) await gm.locator("[data-skip]").click();
+      await gm.waitForSelector("[data-surface][data-phase='down']", { timeout: 30000 });
+    };
+    await gm.evaluate((h) => (location.hash = h), link(earth, "12.5,77"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "12.50,77.00", null, { timeout: 30000 });
+    await landHere();
+    // Away to the world's Body screen and back by a link with a new site, as the shoot does.
+    await gm.evaluate((h) => (location.hash = h), `#chart/world/${encodeURIComponent(sys)}/${encodeURIComponent(earth)}~body`);
+    await gm.waitForTimeout(1500);
+    await gm.evaluate((h) => (location.hash = h), link(earth, "-20.25,30.5"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "-20.25,30.50", null, { timeout: 30000 });
+    // The sample's Moon, authored after the Sun and Earth.
+    const other = earth.replace(/body:@2$/, "body:@3");
+    await gm.evaluate((h) => (location.hash = h), link(other, "5,40"));
+    await gm.waitForFunction(() => document.querySelector("[data-surface]")?.getAttribute("data-site") === "5.00,40.00", null, { timeout: 60000 });
+    await landHere();
+    await gm.waitForSelector("[data-surface] canvas[data-bound]", { timeout: 20000 });
 
     assert.deepEqual(errors, [], `no page errors: ${errors.join("; ")}`);
     console.log(`${name}: surface ok (verdict ${verdict}, floor ${floor} m, walked ${before} -> ${after})`);

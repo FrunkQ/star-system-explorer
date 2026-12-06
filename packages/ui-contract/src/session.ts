@@ -167,14 +167,44 @@ export interface GroundCharacterAsk {
   site?: { lat_deg: number; lon_deg: number; radius_m?: number; min_size_m?: number };
 }
 
+/** GU3d: a generated feature's one label (crates/sse-surface/src/named.rs `Label`). */
+export interface FeatureLabel {
+  /** `<kind>@<key>`, the key the feature's own place-derived whole numbers: the same from any read. */
+  id: string;
+  /** The body's child `feature:<id>`: rename it there (kernel `rename`) like any named thing. */
+  address: string;
+  kind: string;
+  /** The name it carries (a typed name wins over the generated one). */
+  name: string;
+  /** Stands out enough from the land round it to mark on a map unasked. */
+  notable: boolean;
+  /** Known from the start: large enough for its world's charting (a catalogued world's pack fact). */
+  known: boolean;
+}
+
+/** One landform the read placed or found stamped (landforms.rs `Placed`, stamps.rs `Stamp`). */
+export interface GroundLandform {
+  row: string;
+  shape: string;
+  lat_deg: number;
+  lon_deg: number;
+  size_m: number;
+  height_m: number;
+  facing_rad: number;
+  /** The land's own bumps at its size, m (its prominence is height over this). */
+  relief_m?: number;
+  label?: FeatureLabel;
+}
+
 /** The read's answer (crates/sse-kernel/src/ground.rs): packed tiles and, when a site was asked, its landform placement. */
 export interface GroundCharacterRead {
   floor_m: number;
   airless: boolean;
   tiles: { key: { face: number; level: number; x: number; y: number }; samples: number; spacing_m: number; packed: Record<string, string> }[];
-  landforms?: { floor_m: number; landforms: { row: string; shape: string; lat_deg: number; lon_deg: number; size_m: number; height_m: number; facing_rad: number }[]; counts: Record<string, number> };
+  /** Below the floor `landforms` (keyed, drawn by the GPU); `stamped` the kernel's own (and a region scan's, `scan`). */
+  landforms?: { floor_m?: number; landforms?: GroundLandform[]; stamped?: GroundLandform[]; counts?: Record<string, number>; scan?: boolean };
   /** GU3c: the rivers crossing the site window, each a downstream line of vertices (crates/sse-surface/src/rivers.rs). */
-  rivers?: { id: number; joins?: number; state: string; style: string; liquid?: string; dry_for_myr?: number; slope: number; vertices: { lat_deg: number; lon_deg: number; z_m: number; bank_m: number; width_m: number; depth_m: number; channel_width_m: number; channel_depth_m: number; speed_m_s: number; heading_rad: number; discharge_m3_s: number; channel_discharge_m3_s: number; bed_grain_m: number; bed_moving: boolean }[] }[];
+  rivers?: { id: number; label?: FeatureLabel; joins?: number; state: string; style: string; liquid?: string; dry_for_myr?: number; slope: number; vertices: { lat_deg: number; lon_deg: number; z_m: number; bank_m: number; width_m: number; depth_m: number; channel_width_m: number; channel_depth_m: number; speed_m_s: number; heading_rad: number; discharge_m3_s: number; channel_discharge_m3_s: number; bed_grain_m: number; bed_moving: boolean }[] }[];
 }
 
 export interface ViewSession {

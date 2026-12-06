@@ -9,7 +9,7 @@ export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, update
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey } from "./displays.ts";
 export type { Split, Display } from "./displays.ts";
-export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead, FeatureLabel, GroundLandform } from "./session.ts";
 export { CAMPAIGN_PACK, flowParams, editFlow, diffFlow, providerOf, campaignPack, packFor, checkRequest, flowColumns, paramText, siText } from "./physics.ts";
 export { draftId, adopted, draftParam, candidateFor, previewRequest, adoptRequest, withdrawRequest, declineRequest, benchRef } from "./physics-edit.ts";
 export type { Preview } from "./physics-edit.ts";
@@ -70,6 +70,8 @@ export * from "./chart-labels.ts";
 export * from "./overlay.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
+export { nearbyFeatures, arcM } from "./features-nearby.ts";
+export type { NearbyFeature } from "./features-nearby.ts";
 export * from "./map-controls.ts";
 export * from "./place-event.ts";
 export * from "./atlas/index.ts";

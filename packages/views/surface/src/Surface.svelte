@@ -13,7 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Landmark, PartsPalette, SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import type { Landmark, NearbyFeature, PartsPalette, SurfaceTile } from "../../../ui-contract/src/index.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
@@ -24,7 +24,7 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { nearbyFeatures, holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
@@ -58,6 +58,8 @@
   let tiles = $state<SurfaceTile[] | null>(null);
   let landmarks = $state<Landmark[]>([]);
   let world = $state<World | null>(null);
+  /** Whose world is read (`system|body`): a site link waits for its own world, never the one still on screen. */
+  let worldOf = $state("");
   let failed = $state<string | null>(null);
   /** A world with no ground: the view goes down into its air instead of landing. */
   /** Days since the campaign began, as the weather counts its clock. */
@@ -76,6 +78,7 @@
     tiles = null;
     landmarks = [];
     world = null;
+    worldOf = "";
     failed = null;
     inside = null;
     if (!sub || sub.kind === "star") return;
@@ -169,6 +172,7 @@
         ...(star_l > 0 ? { host_lsun: star_l / constant("L_sun") } : {}),
         ...(orbitA > 0 ? { orbit_m: orbitA } : {}),
       };
+      worldOf = key;
       landerPick = untrack(() => partyHere) ? "party" : suggestLander(world.pressure_bar, world.t_k);
       // The aurora over the site (VP-AU7): the same plan as the Body globe's, from read_field and this air.
       auroraPlan = null;
@@ -187,11 +191,13 @@
   $effect(() => {
     const asked = watching ? null : ctx!.workspace.landing_site;
     const sub = subject;
-    if (!asked || !sub || !world || asked.body !== sub.address) return;
+    // Only once this world is read: coming from another world, the old world is still set for a moment, and a site
+    // taken then was spent and then wiped by the new world's reset (Land drew no site; found by the photoreal shoot).
+    if (!asked || !sub || !world || asked.body !== sub.address || worldOf !== `${system}|${sub.address}`) return;
     untrack(() => {
       if (phase !== "choose") takeOff();
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
-      site = { lat: asked.lat_deg, lon: asked.lon_deg, label: near ? (near.name ?? near.original_name) : "" };
+      site = { lat: asked.lat_deg, lon: asked.lon_deg, label: asked.label ?? (near ? (near.name ?? near.original_name) : ""), ...(asked.feature ? { feature: asked.feature } : {}) };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
       if (asked.lander === "party" ? partyHere : (STOCK_LANDERS as readonly string[]).includes(asked.lander ?? "")) landerPick = asked.lander!;
       askedTime = asked.time ?? null;
@@ -241,7 +247,7 @@
   const pins = $derived(landmarks.slice(0, 24));
 
   // ── The site and its descent ──────────────────────────────────────────────────────────────
-  let site = $state<{ lat: number; lon: number; label: string } | null>(null);
+  let site = $state<{ lat: number; lon: number; label: string; feature?: string } | null>(null);
   // The lander picked on the card: a stock one, or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>("capsule");
   const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : JSON.stringify(landerPick === "party" ? "capsule" : landerPick));
@@ -274,6 +280,31 @@
     site = { lat: Math.round(lat * 100) / 100, lon: Math.round(lon * 100) / 100, label: "" };
   }
   const pickLandmark = (l: Landmark) => void (!watching && (site = { lat: l.lat_deg, lon: l.lon_deg, label: l.name ?? l.original_name }));
+  // GU3d: the labelled features round a picked spot (the kernel's ground read: landforms below and above the fact
+  // floor, and rivers), so one can be landed at exactly, at its own place, not the map's 0.01-degree pick grid.
+  let nearby = $state<NearbyFeature[]>([]);
+  let nearGen = 0;
+  /** Round the spot: the keyed small features out to the walk's reach, and the kernel's stamped ones further out. */
+  const NEARBY_SMALL = { radius_m: 2500, min_size_m: 5 };
+  const NEARBY_BIG = { radius_m: 20000, min_size_m: 1000 };
+  $effect(() => {
+    const s = site;
+    const sub = subject;
+    const sys = system;
+    const R = world?.radius_m;
+    const g = ++nearGen;
+    // A chosen feature keeps the list it was chosen from.
+    if (s?.feature) return;
+    nearby = [];
+    if (watching || !s || !sub || !R || !reads?.groundCharacter) return;
+    void Promise.all(
+      [NEARBY_SMALL, NEARBY_BIG].map((w) => reads.groundCharacter!({ system: sys, body: sub.address, tiles: [], site: { lat_deg: s.lat, lon_deg: s.lon, ...w } })),
+    ).then((rs) => {
+      if (g !== nearGen) return;
+      nearby = nearbyFeatures(rs.flatMap((r) => (r.ok ? [r.ground] : [])), s.lat, s.lon, R, 6);
+    });
+  });
+  const pickFeature = (f: NearbyFeature) => void (!watching && (site = { lat: f.lat_deg, lon: f.lon_deg, label: f.label.name, feature: f.label.id }));
   const worst = $derived(plan ? (plan.hazards.some((h) => h.level === "danger") ? "danger" : plan.hazards.some((h) => h.level === "caution") ? "caution" : "ok") : "");
   const fmtLat = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "N" : "S"}`;
   const fmtLon = (v: number) => `${Math.abs(v).toFixed(2)}° ${v >= 0 ? "E" : "W"}`;
@@ -569,12 +600,24 @@
   let hullLight = 0;
   /** The lit hull's brightness after the eye adapts to it: a mid grey (fudge register, "The lander on the ground"). */
   const HULL_GREY = 0.35;
+  // The drawing is bound to its canvas. The canvas lives inside the world's block, so a new world (a site link from
+  // another world, with Land open) makes a new canvas: the old drawing goes with the old one and a new one starts
+  // (it drew on the gone canvas, and the ground showed blank; found by the photoreal shoot).
+  let gpuCanvas: HTMLCanvasElement | null = null;
+  /** The canvas the drawing is bound to (page mark `data-bound` on the canvas that draws). */
+  let boundTo = $state<HTMLCanvasElement | null>(null);
   $effect(() => {
-    if (!canvas || using) return;
-    if (String(params.tier ?? "auto") === "canvas") return void ((using = "canvas"), (reason = "canvas tier chosen"));
-    void startSurface(canvas).then((g) => {
-      if (g) ((gpu = g), (using = "gpu"), (reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)"));
-      else ((using = "canvas"), (reason = "no GPU path on this device"));
+    const c = canvas;
+    if (!c || c === gpuCanvas) return;
+    untrack(() => {
+      if (gpuCanvas) ((gpu?.dispose(), (gpu = null)), (using = ""), (built = false), (landerSet = ""));
+      gpuCanvas = c;
+      if (String(params.tier ?? "auto") === "canvas") return void ((using = "canvas"), (reason = "canvas tier chosen"));
+      void startSurface(c).then((g) => {
+        if (c !== gpuCanvas) return void g?.dispose();
+        if (g) ((gpu = g), (boundTo = c), (using = "gpu"), (reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)"));
+        else ((using = "canvas"), (reason = "no GPU path on this device"));
+      });
     });
   });
   onDestroy(() => {
@@ -1148,7 +1191,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-site-feature={site?.feature ?? ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
@@ -1186,6 +1229,12 @@
         {#if site}
           <div class="verdict" data-verdict-card data-worst={worst}>
             <h4>{site.label || "This spot"} <span class="quiet">{fmtLat(site.lat)}, {fmtLon(site.lon)}</span></h4>
+            {#if !watching && nearby.length}
+              <div class="nearby" data-nearby-features>
+                <span class="quiet">Land at:</span>
+                {#each nearby as f (f.label.id)}<button type="button" class="chip" class:on={site.feature === f.label.id} aria-pressed={site.feature === f.label.id} onclick={() => pickFeature(f)} data-feature={f.label.id} data-notable={f.label.notable || undefined} title="{f.label.name}: {fmtM(f.size_m)} across, {fmtM(f.distance_m)} away">{f.label.name}</button>{/each}
+              </div>
+            {/if}
             {#if watching}
               <p class="quiet" data-lander-shown>Lander: {typeof show?.lander === "string" ? (LANDER_WORDS[show.lander as keyof typeof LANDER_WORDS] ?? show.lander) : "the party's ship"}</p>
             {:else}
@@ -1216,7 +1265,7 @@
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div class="stage" class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyDown} onkeyup={keyUp} data-ground>
-      <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
+      <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined} data-bound={(gpu && boundTo === canvas) || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if hud}
         <div class="hud" data-surface-hud>
@@ -1435,5 +1484,19 @@
   .time-presets button[aria-pressed="true"] {
     background: var(--sse-ink);
     color: var(--sse-ground);
+  }
+  .nearby {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    align-items: center;
+    margin: 4px 0 6px;
+  }
+  .nearby button[aria-pressed="true"] {
+    background: var(--sse-ink);
+    color: var(--sse-ground);
+  }
+  .nearby button[data-notable] {
+    font-weight: 600;
   }
 </style>

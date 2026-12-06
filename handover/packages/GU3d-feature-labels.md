@@ -45,6 +45,21 @@ a time estimate. Follows GU3c (`packages/GU3c-running-rivers.md`).
   `thing.keep`; thread "Build the one collapse engine", R0 then R3), agreed 6 Dec; who knows of it is the existing
   `set_known`. No keeper of this package's own.
 
+## Land at a labelled feature
+- Land's map snaps a press to 0.01 degrees (about 300 m on the Moon), so nobody could land at a cave mouth or any
+  feature by clicking (found by "Build caves as real passages"). Now a picked spot reads the labelled features round
+  it (two ground reads: keyed ones within 2.5 km from 5 m, stamped ones within 20 km from 1 km) and the card offers
+  them ("Land at:", notable first, then nearest; `ui-contract` `nearbyFeatures`); choosing one lands at its own
+  place under its name. A link can ask for one too: `landing_site.feature` and `.label` beside its exact lat/lon.
+  `surface.e2e` presses the map, picks a feature and checks the site is the feature's.
+- Land followed only its first site link (found by "Shoot the photoreal ladder on the PC"). Two causes, both fixed:
+  the shell's `landSite` re-landed the stale `lastLanding` instead of a new link's `landing_site` (the link's
+  hashchange set it, then a popstate read the old landing back), and Surface bound its GPU to the first canvas
+  only, so a new world (which recreates the canvas inside `{#if tiles}`) drew blank. Now a link's site wins while
+  its body matches, the GPU rebinds per canvas (`canvas[data-bound]`), and a site request waits until its world
+  has loaded. `surface.e2e` follows a second link on the same world after a detour to the body page, and a link to
+  another world; both steps time out with either fix removed.
+
 ## Region scans
 - `read_ground_character`'s `site` with `min_size_m` at least the smallest stamped size (about 300 m; the read's
   error message names it per world) is a region scan: the window may be up to 500 km (`classes.max_scan_radius_m`),

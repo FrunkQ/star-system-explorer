@@ -1301,7 +1301,15 @@
     return !!orbitWorld && !!sh && "scope" in sh && sh.scope === scene.system && !(sh.screen === ORBIT_SCREEN && sh.focus === orbitWorld.address);
   });
   const landSite = $derived.by(() => {
-    if (railScale !== "world" || ws.screen !== "surface" || !lastLanding) return "";
+    if (railScale !== "world" || ws.screen !== "surface") return "";
+    // A site a link asked for and Land has not taken yet wins over the last landing: setting the hash fires popstate
+    // then hashchange, and the address bar written between them from the last landing sent Land back to it.
+    const asked = ws.landing_site;
+    if (asked && asked.body === ws.selection) {
+      const { body: _b, ...site } = asked;
+      return JSON.stringify(site);
+    }
+    if (!lastLanding) return "";
     const l = lastLanding as { body?: string };
     const site = l.body === ws.selection ? landingLinkSite(lastLanding) : null;
     return site ? JSON.stringify(site) : "";
@@ -1392,7 +1400,7 @@
     }
     if (p.screen && SCREENS[p.screen] && scalesOf(SCREENS[p.screen]!).includes(p.scale)) ws.screen = p.screen;
     // A landing site in the link (Voyages' "Land here"): the Land screen picks it up once it has read the world.
-    if (p.site && p.world) ws.landing_site = { body: p.world, ...p.site };
+    if (p.site && p.world) ((ws.landing_site = { body: p.world, ...p.site }), (lastLanding = null));
   }
   /** Up one scale, from above the system (Esc); at a world, up to its system. */
   function upAStep() {
