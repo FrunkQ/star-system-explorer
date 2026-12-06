@@ -35,7 +35,7 @@ pub mod water;
 pub mod wind;
 
 pub use circulation::Circulation;
-pub use climate::{glance, orbit, Cache, Climate, Glance, Level, Sunlight};
+pub use climate::{glance, orbit, orbit_kept, Climate, Glance, Level, Sunlight};
 pub use conditions::{Conditions, Extra};
 pub use settings::ClimateSettings;
 
