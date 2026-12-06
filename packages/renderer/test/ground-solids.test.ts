@@ -108,3 +108,11 @@ test("a passage rising to the ground opens there (a mouth), with no hole where r
   const inside = standAt([s], 255, 0, 54.2, g(255));
   assert.ok(Math.abs(standAt([s], 262, 0, inside, g(262)) - g(262)) < 1e-9 && g(262) - inside < 1.5);
 });
+
+test("a passage hangs from the drawn ground whatever datum the kernel's heights use", () => {
+  // The kernel says ground 2100 m and floor 2070 m; the drawn frame has the ground at 100 m.
+  const shifted = { passages: survey.passages.map((p) => ({ ...p, nodes: p.nodes.map((n) => ({ ...n, ground_m: n.ground_m + 2000, floor_m: n.floor_m + 2000 })) })) };
+  const [moved] = caveSolids(shifted, ground, () => [0.2, 0.2, 0.2], 1.7e6);
+  assert.ok(moved);
+  assert.equal(standAt([moved], 250, 0, 100, 100), 70, "30 m down, as the kernel says, under the drawn ground");
+});

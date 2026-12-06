@@ -138,6 +138,16 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
   if (nodes.length < 2 || !segs.length) return null;
   const nx = (i: number) => Number(nodes[i]?.x_m ?? 0);
   const ny = (i: number) => Number(nodes[i]?.y_m ?? 0);
+  // The kernel's heights are against its own datum and the drawn frame's against the site's: hang the passage from
+  // the drawn ground by its nodes' mean offset, so the floor keeps the kernel's grade and depth below the ground.
+  let lift = 0;
+  let lifted = 0;
+  for (let i = 0; i < nodes.length; i++) {
+    const g = Number(nodes[i]?.ground_m);
+    const d = groundZ(nx(i), ny(i));
+    if (Number.isFinite(g) && Number.isFinite(d)) ((lift += d - g), lifted++);
+  }
+  lift = lifted ? lift / lifted : 0;
   const shafts = (p.openings ?? []).filter((o) => o.form === "shaft").map((o) => ({ x: nx(o.node ?? 0), y: ny(o.node ?? 0), r: Number(o.width_m ?? 0) / 2 }));
   // The side (left) unit vector of each segment, and each node's mitred side (constant width round a bend).
   const segSide = segs.map((s) => {
@@ -169,8 +179,8 @@ function passageSolid(p: PassageRec, groundZ: (x: number, y: number) => number, 
     const h = Math.max(0.5, Number(sg.height_m ?? w * 0.6));
     const len = Math.hypot(nx(j) - nx(i), ny(j) - ny(i));
     const n = Math.max(1, Math.min(200, Math.ceil(len / Math.max(2, w))));
-    const fi = Number(nodes[i]?.floor_m ?? 0);
-    const fj = Number(nodes[j]?.floor_m ?? 0);
+    const fi = Number(nodes[i]?.floor_m ?? 0) + lift;
+    const fj = Number(nodes[j]?.floor_m ?? 0) + lift;
     for (let k = 0; k < n; k++) {
       const u0 = k / n;
       const u1 = (k + 1) / n;

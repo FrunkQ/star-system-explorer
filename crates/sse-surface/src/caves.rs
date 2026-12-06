@@ -813,15 +813,7 @@ pub fn row_passages(
             }
             None => false,
         };
-        let (pts, left) = trace(
-            s,
-            atlas,
-            &uk,
-            d,
-            dc.size_m / 1000.0,
-            trace_level,
-            &mut keep,
-        );
+        let (pts, left) = trace(s, atlas, &uk, d, dc.size_m / 1000.0, trace_level, &mut keep);
         let near = pts
             .iter()
             .any(|q| r_km * m::acos(dot(site, q.0).clamp(-1.0, 1.0)) <= radius_km);
