@@ -93,6 +93,17 @@ After GU3 (PR 1000) the baked ground reads `read_ground_character`:
 - The ground note now says the finer ground is drawn from the kernel's ground character sample by sample and how
   many landforms are stamped; `data-ground-landforms` carries the count; `surface.e2e.mjs` waits for it.
 
+Real GPU (AC-ProArt, RTX 4070 laptop, Chrome on WebGPU, 6 Dec, PR 1002 at 5d1342d, Mars at 42.70, -139.19): the
+GPU keeps up on every tier. requestAnimationFrame medians were 18.0 ms (the 55 Hz display) standing, walking and in
+the drone; GPU time per frame was 24 to 36 ms median, overlapping frames. High drew 12 levels (4 cm, 0.6 million
+triangles), Basic 11 levels (8 cm, 0.19 million), the drone 7 levels (1 m). The character and 30 to 32 landforms
+landed about 0.2 s after True with no hitch. Two problems lie outside this package:
+- Main-thread stalls of 100 to 1100 ms, several every 10 s, come from the globe's True face being rebuilt behind
+  Land (stirred-folds-runner, readTrueFace/detailGiant). They drop the governor to Basic when walking, so the finest
+  levels go undrawn.
+- Land's plan (`land-true.json`) has no gpu-ultra tier, so the ultra clipmap is never built.
+Screens: `sse4/handover-screens/GU2-screens/gpu-*` on the PC's project files.
+
 Known: the landform read's window does not follow a long walk (it is read once round the landing, 2.5 km, which
 covers the 1.9 km walk and the levels fine enough to draw a 5 m feature). Profiles that call `tanh` and `exp` (step,
 mound, ring) can differ by a last bit between JavaScript engines; the bumps themselves stay exact.
