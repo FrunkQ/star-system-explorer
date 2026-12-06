@@ -185,6 +185,50 @@ pub struct Rills {
     pub relict_share: f64,
 }
 
+/// GU3c running rivers (ground design 4.2): the lookups that turn the
+/// wear's routed drainage into channels. See `crate::atlas::rivers`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct RiverSettings {
+    #[serde(default)]
+    pub about: String,
+    /// WORKAROUND (docs/fudges.md, `GU3c-bankfull`): the channel-forming
+    /// (bankfull) discharge as a multiple of the mean the wear gives.
+    pub bankfull_over_mean: f64,
+    /// Parker et al. 2007: B g^0.2 / Q^0.4 = width_coeff Q̂^width_shape,
+    /// H g^0.2 / Q^0.4 = depth_coeff Q̂^depth_shape, Q̂ = Q / (√(g D) D²).
+    pub width_coeff: f64,
+    pub width_shape: f64,
+    pub depth_coeff: f64,
+    pub depth_shape: f64,
+    /// Leopold and Maddock 1953 at a station: below bankfull the water's
+    /// width and depth fall as these powers of Q / Q_bankfull.
+    pub station_width_power: f64,
+    pub station_depth_power: f64,
+    /// Leopold and Wolman 1957: braided above S = braid_coeff Q_bf^braid_power.
+    pub braid_coeff: f64,
+    pub braid_power: f64,
+    /// WORKAROUND (`GU3c-style`): below this share of the braid slope a
+    /// channel meanders; between, it runs straight.
+    pub meander_share: f64,
+    /// Steep (step-pool, bouldery) above this slope.
+    pub steep_slope: f64,
+    /// The Shields stress at which the bed's grains start to move.
+    pub shields_threshold: f64,
+    /// Bed grain density by ground ("rock", "ice"), kg/m³.
+    pub grain_density_kg_m3: BTreeMap<String, f64>,
+    /// Narrower bankfull channels are left to the rills (ground
+    /// character), m.
+    pub least_width_m: f64,
+    /// WORKAROUND (`GU3c-snap`): how far either side of the straight line
+    /// between two drainage cells a channel looks for the lowest floor
+    /// ground, m.
+    pub snap_m: f64,
+    /// Vertex spacing along a channel, in floor spacings.
+    pub step_floors: f64,
+    /// Most rivers one site read returns.
+    pub most_rivers: usize,
+}
+
 /// The ground character settings (pack data).
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct GroundSettings {
@@ -207,6 +251,7 @@ pub struct GroundSettings {
     /// Materials a surface liquid dissolves, by liquid name (the "soluble"
     /// lookup on broad geology, design 4.0 and 4.1).
     pub soluble: BTreeMap<String, Vec<String>>,
+    pub rivers: RiverSettings,
     #[serde(default)]
     pub references: Vec<String>,
 }
