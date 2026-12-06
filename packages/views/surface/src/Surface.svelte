@@ -316,12 +316,17 @@
     });
   });
   const hazeNow = $derived<Haze | null>(watching ? (show?.haze ?? null) : hazeRead);
-  // The shared sky tables for this world's air and today's dust (ground-air.ts): worked out once per change, a few
-  // hundred milliseconds at most, never per frame.
+  // The shared sky tables for this world's air and today's dust (ground-air.ts): a few hundred milliseconds, so worked
+  // out once per change of the numbers, never per frame, and not again when the same numbers arrive as a new object (a
+  // player's seat gets the haze afresh with every landing message).
+  let airKept: { key: string; air: GroundAir } | null = null;
   const airNow = $derived.by<GroundAir | null>(() => {
     if (!world) return null;
     const a = world.air;
-    return groundAir(a ? { ...airShapeOf(a, world.radius_m), ...(hazeNow ? { haze: hazeNow } : {}) } : null, world.radius_m);
+    const shape = a ? { ...airShapeOf(a, world.radius_m), ...(hazeNow ? { haze: hazeNow } : {}) } : null;
+    const key = JSON.stringify([world.radius_m, shape]);
+    if (airKept?.key !== key) airKept = { key, air: groundAir(shape, world.radius_m) };
+    return airKept.air;
   });
   // The liquid's own numbers (W-sea2 to W-sea4), read once per sea; the words say what the kernel has not sent yet.
   const seaOptics = $derived(seaNow?.optics ? readSeaOptics(seaNow.optics) : null);
