@@ -10,7 +10,7 @@ import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
-import { go, more } from "./nav.mjs";
+import { desk, go, more } from "./nav.mjs";
 import { createRequire } from "node:module";
 
 const { chromium, firefox, webkit } = createRequire(import.meta.url)("playwright");
@@ -117,6 +117,19 @@ try {
     await shot(gm, "u6-galaxy-inked");
     await gal.locator("[data-ink-clear]").click();
     await gm.waitForFunction(() => !document.querySelector(".gal [data-inked]") && !document.querySelector(".gal path.ghost"), null, { timeout: 30000 });
+    assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "preview", "a reference galaxy is only previewed");
+    // On the Edit desk our own galaxy's history is one authored fact: inked into the campaign, and undone like any edit.
+    await desk(gm, "Edit");
+    await gal.locator("[data-halo]").selectOption("home");
+    await gm.waitForFunction(() => /\/cell:[^/]+\/halo:\d+$/.test(document.querySelector(".gal")?.getAttribute("data-galaxy") ?? ""), null, { timeout: 60000 });
+    assert.equal(await gal.locator("[data-ink-keeps]").getAttribute("data-ink-keeps"), "campaign");
+    await gal.locator("[data-ink-kind]").selectOption("starburst");
+    await gal.locator("[data-ink-t]").fill("9");
+    await gal.locator("[data-ink-add]").click();
+    await gal.locator("[data-inked]").waitFor({ timeout: 60000 });
+    await gm.keyboard.press("Control+z");
+    await gm.waitForFunction(() => !document.querySelector(".gal [data-inked]"), null, { timeout: 60000 });
+    await desk(gm, "Explore");
 
     await more(gm, "Night chart");
     await gm.waitForTimeout(300);

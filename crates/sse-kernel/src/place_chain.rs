@@ -141,26 +141,21 @@ impl Kernel {
                 _ => None,
             })
             .unwrap_or_default();
-        let home_v = cosmos::home_galaxy(&seed, &root, home.as_deref())?;
+        let home_v = cosmos::home_galaxy(&seed, &root, home.halo())?;
         let mut rungs: Vec<serde_json::Value> = vec![];
         let mut chain_marks: Vec<serde_json::Value> = vec![];
-        let t_galaxy = cosmos::with_world(
-            &seed,
-            &root,
-            home.as_deref(),
-            None,
-            |st, w, now_myr| {
-                let t = now_myr + elapsed_myr + since_now_myr;
-                // Rung 1: the halo cell in the web.
-                let side = w.hs.params.cell_mpc;
-                let cell: [i64; 3] = serde_json::from_value(home_v["cell"].clone())
-                    .map_err(|e| err("internal", e.to_string()))?;
-                let centre = cell.map(|i| (i as f64 + 0.5) * side);
-                let cell_addr = home_v["halo"]
-                    .as_str()
-                    .and_then(|h| h.rsplit_once("/halo:"))
-                    .map_or(String::new(), |x| x.0.to_string());
-                rungs.push(
+        let t_galaxy = cosmos::with_world(&seed, &root, &home, None, |st, w, now_myr| {
+            let t = now_myr + elapsed_myr + since_now_myr;
+            // Rung 1: the halo cell in the web.
+            let side = w.hs.params.cell_mpc;
+            let cell: [i64; 3] = serde_json::from_value(home_v["cell"].clone())
+                .map_err(|e| err("internal", e.to_string()))?;
+            let centre = cell.map(|i| (i as f64 + 0.5) * side);
+            let cell_addr = home_v["halo"]
+                .as_str()
+                .and_then(|h| h.rsplit_once("/halo:"))
+                .map_or(String::new(), |x| x.0.to_string());
+            rungs.push(
                     Rung {
                         rung: "web",
                         target: cell_addr.clone(),
@@ -178,18 +173,18 @@ impl Kernel {
                     }
                     .json(),
                 );
-                // Rung 2: our galaxy's halo in its cell.
-                let pos: [f64; 3] = serde_json::from_value(home_v["position_mpc"].clone())
-                    .map_err(|e| err("internal", e.to_string()))?;
-                let drift: [f64; 3] = serde_json::from_value(home_v["drift_kms"].clone())
-                    .map_err(|e| err("internal", e.to_string()))?;
-                let mut marks = vec![mark(
+            // Rung 2: our galaxy's halo in its cell.
+            let pos: [f64; 3] = serde_json::from_value(home_v["position_mpc"].clone())
+                .map_err(|e| err("internal", e.to_string()))?;
+            let drift: [f64; 3] = serde_json::from_value(home_v["drift_kms"].clone())
+                .map_err(|e| err("internal", e.to_string()))?;
+            let mut marks = vec![mark(
                     "orientation",
                     "assumed",
                     "the web's axes are taken as our galaxy's own (fudge F37): the disc's pole is the grid's z",
                 ),
             ];
-                match home_v["by"].as_str() {
+            match home_v["by"].as_str() {
                 Some("gm") => marks.push(mark("target", "chosen", "the GM chose this halo as home (set_home)")),
                 _ if home_v["fits_wish"] == false => marks.push(mark(
                     "target",
@@ -198,8 +193,8 @@ impl Kernel {
                 )),
                 _ => {}
             }
-                let r200_mpc = home_v["r200_kpc"].as_f64().map(|r| r / 1000.0);
-                rungs.push(
+            let r200_mpc = home_v["r200_kpc"].as_f64().map(|r| r / 1000.0);
+            rungs.push(
                     Rung {
                         rung: "cluster",
                         target: home_v["halo"].as_str().unwrap_or_default().to_string(),
@@ -217,41 +212,41 @@ impl Kernel {
                     }
                     .json(),
                 );
-                // Rungs 3 and 4: the star cell in the galaxy, the star in its cell.
-                let Some(pin) = pin.as_ref() else {
-                    chain_marks.push(mark(
+            // Rungs 3 and 4: the star cell in the galaxy, the star in its cell.
+            let Some(pin) = pin.as_ref() else {
+                chain_marks.push(mark(
                     "chain",
                     "missing",
                     format!("{system} has no star slot, so the chain stops at the galaxy: a system is given one when it is adopted (GZ13)"),
                 ));
-                    return Ok(t);
-                };
-                let cell_pc = st.params.cell_pc;
-                let xyz = st.at(pin, t).xyz_pc;
-                let dt = 0.01;
-                let vel = scale(
-                    sub(st.at(pin, t + dt).xyz_pc, st.at(pin, t - dt).xyz_pc),
-                    pc_myr_kms() / (2.0 * dt),
-                );
-                let sc = st.cell_at(xyz, t);
-                let grid_c = sc.map(|i| (i as f64 + 0.5) * cell_pc);
-                let c_now = st.from_grid(grid_c, t);
-                // The local standard of rest at a place: a circular orbit at the
-                // rotation curve's speed there, prograde in the disc.
-                let lsr = |p: [f64; 3]| {
-                    let r = m::sqrt(p[0] * p[0] + p[1] * p[1]).max(1e-9);
-                    let (v_c, _) = st.env.circular(r / 1000.0);
-                    [-v_c * p[1] / r, v_c * p[0] / r, 0.0]
-                };
-                let c_vel = lsr(c_now);
-                // The grid's axes at the date: the galaxy's x and y turned by the
-                // grid's angle (a cell is a box in these axes).
-                let gx = st.from_grid([1.0, 0.0, 0.0], t);
-                let (ca, sa) = (gx[0], gx[1]);
-                let to_grid = |v: [f64; 3]| [ca * v[0] + sa * v[1], -sa * v[0] + ca * v[1], v[2]];
-                let galaxy = st.galaxy.to_string();
-                let star_cell = format!("{galaxy}/cell:{}_{}_{}", sc[0], sc[1], sc[2]);
-                rungs.push(
+                return Ok(t);
+            };
+            let cell_pc = st.params.cell_pc;
+            let xyz = st.at(pin, t).xyz_pc;
+            let dt = 0.01;
+            let vel = scale(
+                sub(st.at(pin, t + dt).xyz_pc, st.at(pin, t - dt).xyz_pc),
+                pc_myr_kms() / (2.0 * dt),
+            );
+            let sc = st.cell_at(xyz, t);
+            let grid_c = sc.map(|i| (i as f64 + 0.5) * cell_pc);
+            let c_now = st.from_grid(grid_c, t);
+            // The local standard of rest at a place: a circular orbit at the
+            // rotation curve's speed there, prograde in the disc.
+            let lsr = |p: [f64; 3]| {
+                let r = m::sqrt(p[0] * p[0] + p[1] * p[1]).max(1e-9);
+                let (v_c, _) = st.env.circular(r / 1000.0);
+                [-v_c * p[1] / r, v_c * p[0] / r, 0.0]
+            };
+            let c_vel = lsr(c_now);
+            // The grid's axes at the date: the galaxy's x and y turned by the
+            // grid's angle (a cell is a box in these axes).
+            let gx = st.from_grid([1.0, 0.0, 0.0], t);
+            let (ca, sa) = (gx[0], gx[1]);
+            let to_grid = |v: [f64; 3]| [ca * v[0] + sa * v[1], -sa * v[0] + ca * v[1], v[2]];
+            let galaxy = st.galaxy.to_string();
+            let star_cell = format!("{galaxy}/cell:{}_{}_{}", sc[0], sc[1], sc[2]);
+            rungs.push(
                 Rung {
                     rung: "galaxy",
                     target: star_cell.clone(),
@@ -273,9 +268,9 @@ impl Kernel {
                 }
                 .json(),
             );
-                let (star, by) = slot.clone().expect("a pin has a slot");
-                let mut marks = vec![];
-                match by.as_str() {
+            let (star, by) = slot.clone().expect("a pin has a slot");
+            let mut marks = vec![];
+            match by.as_str() {
                 "drawn" => {}
                 "map" => marks.push(mark(
                     "position",
@@ -289,43 +284,43 @@ impl Kernel {
                     "the drawn star nearest the Sun's place that fits the system's own star (GZ13, fudge F37c)",
                 )),
             }
-                if !fits {
-                    marks.push(mark(
-                        "target",
-                        "best near",
-                        "no drawn star nearby meets every tolerance: the closest match is the slot",
-                    ));
-                }
-                if !over.is_empty() {
-                    marks.push(mark(
-                        "target",
-                        "authored over",
-                        format!(
-                            "the system's authored star is laid over the drawn one: {}",
-                            over.join(", ")
-                        ),
-                    ));
-                }
-                let keyed = star
-                    .to_string()
-                    .rsplit_once("/sys:")
-                    .map(|x| x.0.to_string())
-                    .unwrap_or_default();
-                if keyed != star_cell {
-                    marks.push(mark(
+            if !fits {
+                marks.push(mark(
+                    "target",
+                    "best near",
+                    "no drawn star nearby meets every tolerance: the closest match is the slot",
+                ));
+            }
+            if !over.is_empty() {
+                marks.push(mark(
+                    "target",
+                    "authored over",
+                    format!(
+                        "the system's authored star is laid over the drawn one: {}",
+                        over.join(", ")
+                    ),
+                ));
+            }
+            let keyed = star
+                .to_string()
+                .rsplit_once("/sys:")
+                .map(|x| x.0.to_string())
+                .unwrap_or_default();
+            if keyed != star_cell {
+                marks.push(mark(
                     "target",
                     "moved on",
                     format!("its address keeps the cell it was drawn in ({keyed}); stars go round on their own orbits, so at the date it is in {star_cell}"),
                 ));
-                }
-                let fr = frame::drawn(&seed, &system)?;
-                let to_g = fr.to_galactic();
-                marks.push(mark(
-                    "orientation",
-                    fr.evidence,
-                    format!("the system's plane: {} (fudge F38)", fr.source),
-                ));
-                rungs.push(
+            }
+            let fr = frame::drawn(&seed, &system)?;
+            let to_g = fr.to_galactic();
+            marks.push(mark(
+                "orientation",
+                fr.evidence,
+                format!("the system's plane: {} (fudge F38)", fr.source),
+            ));
+            rungs.push(
                 Rung {
                     rung: "stars",
                     target: star.to_string(),
@@ -343,9 +338,8 @@ impl Kernel {
                 }
                 .json(),
             );
-                Ok(t)
-            },
-        )?;
+            Ok(t)
+        })?;
         // Rung 5: the body in its system, when one is asked for.
         let facts: BTreeMap<Address, BTreeMap<String, Value>> = state
             .facts
