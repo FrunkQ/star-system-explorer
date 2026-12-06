@@ -155,7 +155,38 @@ pub struct SurfaceSettings {
     pub climate: sse_climate::ClimateSettings,
 }
 
+/// The surface settings a world's envelope may read, and only those (KR2,
+/// speed audit item 5): the envelope's record in the kept-results store is
+/// this view and the body, so a run that changes only the atlas or the
+/// plates (the quick Orbit survey) shares the full survey's envelope. The
+/// envelope's sums take this view, never the whole settings, so the compiler
+/// keeps the record honest: a new read must be added here, and so to the key.
+#[derive(Clone, Copy, Debug, Serialize)]
+pub struct EnvelopeSettings<'a> {
+    pub epoch_step_gyr: f64,
+    pub bisect_steps: u32,
+    pub q_crit_w_m2: f64,
+    pub albedo_default: f64,
+    pub tide: &'a Tide,
+    pub core: &'a core::CoreSettings,
+    pub rules: &'a [Rule],
+    pub regimes: &'a BTreeMap<String, RegimeDef>,
+}
+
 impl SurfaceSettings {
+    /// The part of these settings a world's envelope reads.
+    pub fn envelope_settings(&self) -> EnvelopeSettings<'_> {
+        EnvelopeSettings {
+            epoch_step_gyr: self.epoch_step_gyr,
+            bisect_steps: self.bisect_steps,
+            q_crit_w_m2: self.q_crit_w_m2,
+            albedo_default: self.albedo_default,
+            tide: &self.tide,
+            core: &self.core,
+            rules: &self.rules,
+            regimes: &self.regimes,
+        }
+    }
     /// The last pack in the stack that provides `surface` wins.
     pub fn from_packs(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
         let v = stack
@@ -615,7 +646,7 @@ fn start_of(b: &Body) -> WorldStart {
 }
 
 struct Ctx<'a> {
-    s: &'a SurfaceSettings,
+    s: EnvelopeSettings<'a>,
     b: &'a Body,
     start: WorldStart,
     fits: Option<Fits>,
@@ -908,28 +939,28 @@ pub fn ocean_under_ice(layer_m: f64, t_surface_k: f64, q_w_m2: f64) -> f64 {
 /// read. A measured temperature is carried by its star's life line from the
 /// date it was measured (TP11, time scales design section 6).
 pub fn t_surface_at(s: &SurfaceSettings, b: &Body, t_gyr: f64) -> f64 {
-    ctx_of(s, b).t_surface(t_gyr)
+    ctx_of(s.envelope_settings(), b).t_surface(t_gyr)
 }
 
-fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
+fn ctx_of<'a>(s: EnvelopeSettings<'a>, b: &'a Body) -> Ctx<'a> {
     let fits = match &b.climate {
         Climate::Star { z, .. } => Some(Fits::new(*z)),
         Climate::Fixed { then: Some(an), .. } => Some(Fits::new(an.z)),
         Climate::Fixed { then: None, .. } => None,
     };
     let rounding = match (&b.tidal_w_m2, &b.orbit, b.tidal_rounding_gyr) {
-        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, &s.tide), tau)),
+        (None, Some(o), Some(tau)) if tau > 0.0 => Some((tidal_flux(b, o, s.tide), tau)),
         _ => None,
     };
     let tidal = match (&b.tidal_w_m2, &b.orbit, rounding) {
         (Some(x), _, _) => *x,
         (None, _, Some((birth, tau))) => rounded_heat(birth, b.age_gyr, tau),
-        (None, Some(o), None) => tidal_flux(b, o, &s.tide),
+        (None, Some(o), None) => tidal_flux(b, o, s.tide),
         _ => 0.0,
     };
     let locked = match (&b.locked, &b.orbit) {
         (Some(x), _) => *x,
-        (None, Some(o)) => lock_time_gyr(b, o, &s.tide) < b.age_gyr,
+        (None, Some(o)) => lock_time_gyr(b, o, s.tide) < b.age_gyr,
         _ => false,
     };
     Ctx {
@@ -950,7 +981,7 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
 /// work a world out twice). The same world under the same settings and
 /// physics is the kept answer; outside a kernel call it is worked out fresh.
 pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
-    (*sse_kept::get::<kept::Envelope>(&(s, b))).clone()
+    (*sse_kept::get::<kept::Envelope>(&(s.envelope_settings(), b))).clone()
 }
 
 /// A world's envelope worked out now, never from the kept ones.
@@ -958,7 +989,7 @@ pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
 /// bisected at each crossing: its spans, the events between them and the
 /// regime now.
 fn classify(
-    s: &SurfaceSettings,
+    s: EnvelopeSettings<'_>,
     b: &Body,
     cx: &Ctx,
 ) -> (Vec<RegimeSpan>, Vec<RegimeEvent>, String) {
@@ -1023,7 +1054,7 @@ fn classify(
     (timeline, events, s.rules[cur].regime.clone())
 }
 
-pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
+pub fn envelope_fresh(s: EnvelopeSettings<'_>, b: &Body) -> SurfaceEnvelope {
     let mut cx = ctx_of(s, b);
     let age = b.age_gyr.max(0.0);
     let (timeline, events, regime) = classify(s, b, &cx);
@@ -1062,7 +1093,7 @@ pub fn envelope_fresh(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
         omega: mean_motion(b, o),
         given: b.tidal_w_m2.is_some(),
     });
-    let core = core::core_history(&s.core, b, &env, &heat, tide.as_ref());
+    let core = core::core_history(s.core, b, &env, &heat, tide.as_ref());
     env.core = core;
     // The regimes again with the history's own tidal heat (HF4c.1 closing
     // the classifier's shared copy): what the timeline's heat flow, plumes
