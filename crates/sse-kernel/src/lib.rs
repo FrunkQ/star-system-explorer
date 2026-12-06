@@ -1447,7 +1447,8 @@ impl Kernel {
                 )
             })?;
         // Its moons, for the tides a landing site reads.
-        let (_, moons) = ice_ages::orbit_inputs(&s.climate, &u.seed, &w.bodies, &b);
+        // (The moons alone: the orbit track beside them is the ice ages', not the weather's.)
+        let moons = ice_ages::moon_pulls(&w.bodies, &b);
         let env = sse_surface::envelope(&s, &b);
         // The epoch the survey reads the body at, so both keep one key:
         // the Orbit atlas's thousand-year date (KR1), so the land and the
@@ -5415,6 +5416,7 @@ impl Kernel {
                 branch,
                 tiles_only,
                 packed,
+                core_steps,
             } => self.resolved_system_tiles(
                 system,
                 at_s,
@@ -5423,6 +5425,7 @@ impl Kernel {
                 adopt::TileAsk {
                     only: tiles_only.unwrap_or(false),
                     packed: packed.unwrap_or(false),
+                    core_steps: core_steps.unwrap_or(false),
                 },
             )?,
             Request::PlanRoute {
