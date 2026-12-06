@@ -46,8 +46,11 @@ export interface StackLevel {
   keys: TileKey[];
 }
 
-/** The ground under the eye (System True's GroundView): the point's direction and metres a screen pixel there. */
-export type StackView = GroundAsk;
+/**
+ * The ground under the eye (System True's GroundView): the point's direction and metres a screen pixel there, and,
+ * while moving, the point's motion (a direction's rate of change, radians a second) and its speed over the ground.
+ */
+export type StackView = GroundAsk & { velocity?: readonly number[] | null; v_m_s?: number };
 
 /**
  * The finest level whose samples are at or under STACK_PX_PER_SAMPLE pixels at the point under the eye, never past
@@ -121,4 +124,48 @@ export function stackSignature(levels: readonly (PatchPicture | null)[]): string
 /** Metres a level's sample spans (its tiles' spacing): a quarter of the way round over samples × 2^level. */
 export function levelSpacing(level: number, radius_m: number, samples: number): number {
   return (radius_m * (Math.PI / 2)) / (samples * 2 ** level);
+}
+
+// ------------------------------------------------------------------ DN2: aim ahead and the speed cap (design 3.3, 3.3a)
+
+/**
+ * Share of the kernel's measured tile rate the moving stack may plan to use (the rest is headroom for the other
+ * readers on the same worker, and for turning). A fudge row, "Way down: the speed cap".
+ */
+export const SPEED_CAP_SHARE = 0.6;
+
+/**
+ * Tiles a second the stack needs to keep every live level under the eye at speed `v_m_s` with its finest level
+ * spaced `finest_m` (a level's square is two tiles wide and is laid again after the eye moves half a tile, so each
+ * level wants about two new tiles every tile length travelled; the coarser levels add half as much again each, so
+ * the whole stack about four times the finest level's crossing rate). Proportional to speed over height (3.3a).
+ */
+export function tilesWanted(v_m_s: number, finest_m: number, samples: number): number {
+  if (!(v_m_s > 0) || !(finest_m > 0)) return 0;
+  return (4 * v_m_s) / (samples * finest_m);
+}
+
+/**
+ * The deepest level the stack may ask for while the eye moves at `v_m_s` (the speed cap): the finest whose tiles
+ * the kernel can make in time at its measured `tiles_per_s`, with SPEED_CAP_SHARE of that rate. At rest (or with no
+ * measure yet) there is no cap (30). Each level given up doubles the speed allowed.
+ */
+export function speedCap(v_m_s: number, radius_m: number, samples: number, tiles_per_s: number | null): number {
+  if (!(v_m_s > 0) || !(tiles_per_s && tiles_per_s > 0)) return 30;
+  const budget = tiles_per_s * SPEED_CAP_SHARE;
+  let L = 30;
+  while (L > STACK_TOP && tilesWanted(v_m_s, levelSpacing(L, radius_m, samples), samples) > budget) L--;
+  return L;
+}
+
+/**
+ * Where to centre the levels: the point under the eye moved on along its motion by `lead_s` seconds (the measured
+ * time to make a level), so a level is laid where the eye will be when it is ready. `velocity` is the point's rate
+ * of change as a direction (radians a second along the ground, any length), in the same frame as `toward`.
+ */
+export function aimAhead(toward: readonly number[], velocity: readonly number[] | null, lead_s: number): V3 {
+  const t = toward as V3;
+  if (!velocity || !(lead_s > 0)) return [t[0], t[1], t[2]];
+  const p: V3 = [t[0] + velocity[0]! * lead_s, t[1] + velocity[1]! * lead_s, t[2] + velocity[2]! * lead_s];
+  return unit(p);
 }
