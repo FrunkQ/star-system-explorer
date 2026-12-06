@@ -62,6 +62,7 @@ import type { KernelClient } from "../../kernel-client/src/index.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
+import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, decide, type Seat } from "./seat.ts";
 import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
@@ -1176,7 +1177,8 @@ export class Session implements ViewSession {
   async exportChronicle(): Promise<{ ok: true; export: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master saves the campaign" };
     const r = await this.#call({ op: "export_chronicle" });
-    return r.type === "chronicle_exported" ? { ok: true, export: (r as unknown as { export: Json }).export } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    // Packed (chronicle-pack.ts): every save, file and handover to players carries the events once, as bytes.
+    return r.type === "chronicle_exported" ? { ok: true, export: packExport((r as unknown as { export: Json }).export) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /**
@@ -1186,7 +1188,13 @@ export class Session implements ViewSession {
    * the GM's reopened campaign.
    */
   async importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "import_chronicle", export: doc });
+    let kernelForm: Json;
+    try {
+      kernelForm = unpackExport(doc);
+    } catch (e) {
+      return { ok: false, code: "bad_export", message: (e as Error).message };
+    }
+    const r = await this.#call({ op: "import_chronicle", export: kernelForm });
     if (r.type !== "chronicle_imported") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { state_hash: string; events: number | unknown[]; stack_matches: boolean };
     // A new universe in place of the old: whoever follows this one (the GM host) starts again from it.
