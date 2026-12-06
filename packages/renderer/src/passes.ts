@@ -167,10 +167,11 @@ export const TRUE_GROUND: PassSpec = {
   meaning: "The ground round a site and its sea, lit by the star through the air, under the sky's colour and the night's stars. Facts only: the kernel's ground, sea and air for that place. Its mesh detail is the detail ladder's, not this pass's.",
   kind: "image",
   inputs: ["site.ground", "site.sea", "body.air"],
-  tiers: ["still", "gpu-high", "gpu-basic"],
+  tiers: ["still", "gpu-ultra", "gpu-high", "gpu-basic"],
   params: [],
   cost: {
     "gpu-basic": { fixed_ms: 1.5, per_mpix_ms: 2.5, load: { geometry: 0.4, fill: 0.6 } },
+    "gpu-ultra": { fixed_ms: 1.5, per_mpix_ms: 2.5, load: { geometry: 0.4, fill: 0.6 } },
     "gpu-high": { fixed_ms: 1.5, per_mpix_ms: 2.5, load: { geometry: 0.4, fill: 0.6 } },
     still: { fixed_ms: 1.5, per_mpix_ms: 2.5, load: { geometry: 0.4, fill: 0.6 } },
   },
@@ -183,13 +184,14 @@ export const TRUE_FINISH: PassSpec = {
   meaning: "The shared finish (VP1): a high-range picture, exposure, the eye's glare from real brightness as a ladder of blurs (an eye effect, not the world), tone mapping and dither. Fewer glare rungs and a smaller glare picture cost less and spread the glare less far.",
   kind: "overlay",
   inputs: [],
-  tiers: ["still", "gpu-high", "gpu-basic"],
+  tiers: ["still", "gpu-ultra", "gpu-high", "gpu-basic"],
   params: [
     { name: "glare_rungs", type: "integer", default: 6, range: [0, 6], meaning: "Blurs in the glare ladder (each twice as wide as the last). 0 is no glare.", group: "look" },
     { name: "glare_scale", type: "number", default: 0.5, range: [0.25, 1], meaning: "Size of the glare picture against the view (a quarter, half or full).", group: "look" },
   ],
   cost: {
     "gpu-basic": { fixed_ms: 0.3, per_mpix_ms: 1.5, scale: [{ param: "glare_rungs", ref: 6, power: 1 }, { param: "glare_scale", ref: 0.5, power: 2 }], load: { fill: 1 } },
+    "gpu-ultra": { fixed_ms: 0.3, per_mpix_ms: 1.5, scale: [{ param: "glare_rungs", ref: 6, power: 1 }, { param: "glare_scale", ref: 0.5, power: 2 }], load: { fill: 1 } },
     "gpu-high": { fixed_ms: 0.3, per_mpix_ms: 1.5, scale: [{ param: "glare_rungs", ref: 6, power: 1 }, { param: "glare_scale", ref: 0.5, power: 2 }], load: { fill: 1 } },
     still: { fixed_ms: 0.3, per_mpix_ms: 1.5, scale: [{ param: "glare_rungs", ref: 6, power: 1 }, { param: "glare_scale", ref: 0.5, power: 2 }], load: { fill: 1 } },
   },
