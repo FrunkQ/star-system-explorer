@@ -2,6 +2,7 @@
 import type { AuthoredEdit } from "./AuthoredEdit";
 import type { BatchEdit } from "./BatchEdit";
 import type { FormationRequest } from "./FormationRequest";
+import type { GroundSite } from "./GroundSite";
 import type { HoldPoint } from "./HoldPoint";
 import type { InputSpec } from "./InputSpec";
 import type { JobSpec } from "./JobSpec";
@@ -204,7 +205,7 @@ galaxy_floor_msun?: number, z?: number, t_gyr?: number, centre?: [number, number
 /**
  * At most this many frames, evenly spaced, always ending on the epoch.
  */
-frames_max?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
+frames_max?: number, } | { "op": "survey_caves", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lat_deg: number, lon_deg: number, radius_km?: number, } | { "op": "read_ground_character", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, tiles?: Array<SurfaceTile>, packed?: boolean, points?: Array<[number, number]>, site?: GroundSite, } | { "op": "plan_descent", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, quick?: boolean, lander: unknown, lat_deg: number, lon_deg: number, entry?: unknown, } | { "op": "survey_surface", system?: string, body?: string, fixture?: string, at_s?: number, options?: unknown, tiles?: Array<SurfaceTile>, quick?: boolean, limit?: number, } | { "op": "systems" } | { "op": "life_view", body?: string, fixture?: string, } | { "op": "export_chronicle" } | { "op": "import_chronicle", export: unknown, } | { "op": "add_note", address: string, links?: Array<string>, text: string, tags?: Array<string>, 
 /**
  * The writing seat (default `gm`).
  */

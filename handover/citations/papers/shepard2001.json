@@ -1,0 +1,1 @@
+{"key": "shepard2001", "citation": "Shepard et al. 2001", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/ground.rs"], "claims": ["//!   σ₁ L^H at baseline L metres (Shepard et al. 2001), from the material's"], "tier": 3}

@@ -105,6 +105,10 @@ pub struct Survey {
     pub weathering: Option<crate::weathering::Weathering>,
     /// IG1: whether its bare ground is ice (None for a giant).
     pub ice_ground: Option<crate::ice_ground::IceGround>,
+    /// GU3: the settings it was surveyed under (the stack's, as handed in),
+    /// so a later read (ground character) reads the same creep, climate and
+    /// fact floor without a side door to the shipped pack.
+    pub settings: SurfaceSettings,
 }
 
 /// The day length the climate reads: given, else a locked world's orbital period.
@@ -185,6 +189,7 @@ fn chain(
             stages: vec!["envelope".into(), "cloud-deck".into()],
             weathering: None,
             ice_ground: None,
+            settings: s.clone(),
         });
     }
     let h = crate::plates::history(s, &e, seed, epoch_gyr);
@@ -322,6 +327,7 @@ fn chain(
             stages: stages.iter().map(|x| x.to_string()).collect(),
             weathering,
             ice_ground: ice,
+            settings: s.clone(),
         });
     }
     let reg = register(
@@ -346,6 +352,7 @@ fn chain(
         stages: stages.iter().map(|x| x.to_string()).collect(),
         weathering,
         ice_ground: ice,
+        settings: s.clone(),
     })
 }
 
