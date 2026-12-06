@@ -3,7 +3,7 @@
 // same save as a file the GM downloads or opens. Storage can be absent or
 // full (private windows, quotas): every call says what happened instead of
 // throwing, and the campaign always opens, fresh if it has to.
-import { checkCampaignSave, fromBase64, isKeptEvents, isPacked, toBase64, KEPT_EVENTS, PACKED_EVENTS, type CampaignSave, type Json, type KeptEvents, type PackedEvents } from "../../ui-contract/src/index.ts";
+import { checkCampaignSave, fetchExplorers, fromBase64, gzipText, isKeptEvents, isPacked, toBase64, KEPT_EVENTS, PACKED_EVENTS, type CampaignSave, type Json, type KeptEvents, type PackedEvents } from "../../ui-contract/src/index.ts";
 
 export const CAMPAIGN_KEY = "sse4.campaign";
 /** A save that could not be reopened is set aside here, never thrown away. */
@@ -63,9 +63,13 @@ export function clearStored(): void {
   }
 }
 
-/** Offer a save as a file download. */
-export function download(save: CampaignSave, name: string): void {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(save)], { type: "application/json" }));
+/**
+ * Offer a save as a file download: gzipped (save size, 6 Dec 2026), its packs named, never copied in (`fileSave`).
+ * The Open door unzips it (zip.ts fileText).
+ */
+export async function download(save: CampaignSave, name: string): Promise<void> {
+  const bytes = await gzipText(JSON.stringify(await fileSave(save)));
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/gzip" }));
   const a = document.createElement("a");
   a.href = url;
   a.download = name;
@@ -75,23 +79,24 @@ export function download(save: CampaignSave, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-// Big packs kept beside the save (CM0). Local storage holds about five million characters for the whole site, and a
-// pack added to the campaign is part of its save; Sol today alone is over four million. So a pack bigger than
-// KEEP_INLINE is kept once in this browser's IndexedDB, by the SHA-256 of its text, and the kept save names it with a
-// `sse.pack.kept/1` stub. Reopening puts the pack back before anything else reads the save. The file a GM downloads
-// (Save campaign) always carries every pack in full, so it opens anywhere. Without IndexedDB (a private window, say)
-// the pack stays in the save, exactly as before.
+// Packs kept beside the save (CM0; save size, 6 Dec 2026, Alex: "Yes to all", installed packs referred to by name and
+// never copied in). A pack added to the campaign is installed once in this browser's IndexedDB, by the SHA-256 of its
+// text, and every save names it with a `sse.pack.kept/1` stub: its id, version, fingerprint and, when it came from
+// Explorers, the link it came from. The kept save and the downloaded file both carry the stub only. Reopening puts the
+// pack back from this browser; a file opened in another browser fetches each pack it lacks from its Explorers link and
+// checks its fingerprint, or says which pack to add first. Without IndexedDB (a private window, say) the pack stays in
+// the save in full, exactly as before.
 export const PACK_DB = "sse-packs";
 const PACK_STORE = "packs";
 export const KEPT_PACK = "sse.pack.kept/1";
-/** Characters of pack text above which a pack is kept beside the save rather than in it. */
-export const KEEP_INLINE = 256 * 1024;
 
 export interface KeptPack {
   format: typeof KEPT_PACK;
   id: string;
   version: string;
   sha256: string;
+  /** The Explorers link the pack came from, when it came from one: another browser fetches it from there. */
+  from?: string;
 }
 
 const isKept = (x: unknown): x is KeptPack => !!x && typeof x === "object" && (x as KeptPack).format === KEPT_PACK && typeof (x as KeptPack).sha256 === "string";
@@ -130,6 +135,15 @@ async function sha256(text: string): Promise<string> {
 
 // The same pack object is saved after every change: its stub is worked out once.
 const stubs = new WeakMap<object, KeptPack>();
+// Where a pack came from, by "id version", until its stub is made (a stub keeps it from then on, and a reopened save
+// carries it on). By name, not by object: the stack holds its own copies of what was added.
+const origins = new Map<string, string>();
+const named = (doc: { id?: unknown; version?: unknown }) => `${String(doc.id ?? "")} ${String(doc.version ?? "")}`;
+
+/** Say where a pack came from (its Explorers link), so saves can name it there. */
+export function packCameFrom(doc: { id?: unknown; version?: unknown }, link: string): void {
+  origins.set(named(doc), link);
+}
 
 // The universe's events kept beside the save the same way (save size, 6 Dec 2026): the save's packed events
 // (chronicle-pack.ts) are kept in IndexedDB as the bytes themselves, by their SHA-256, and the save names them with a
@@ -183,9 +197,8 @@ async function fullEvents(save: CampaignSave): Promise<{ save: CampaignSave | nu
   return { save: { ...save, export: out }, problem: null };
 }
 
-/** The save as it is kept in this browser: big packs and the universe's events replaced by stubs, each kept once in IndexedDB. */
-export async function slimSave(full: CampaignSave): Promise<CampaignSave> {
-  const save = await slimEvents(full);
+/** The save's packs installed in IndexedDB and named by stubs; a pack stays in full only where IndexedDB is not there. */
+async function stubPacks(save: CampaignSave): Promise<CampaignSave> {
   const added = save.stack?.added ?? [];
   if (!added.some((p) => p && typeof p === "object" && !isKept(p))) return save;
   let db: IDBDatabase | null | undefined;
@@ -197,18 +210,15 @@ export async function slimSave(full: CampaignSave): Promise<CampaignSave> {
     }
     let stub = stubs.get(p);
     if (!stub) {
-      const text = JSON.stringify(p);
-      if (text.length <= KEEP_INLINE) {
-        out.push(p);
-        continue;
-      }
       db ??= await packDb();
       if (!db) {
         out.push(p);
         continue;
       }
+      const text = JSON.stringify(p);
       const doc = p as { id?: unknown; version?: unknown };
-      const s: KeptPack = { format: KEPT_PACK, id: String(doc.id ?? ""), version: String(doc.version ?? ""), sha256: await sha256(text) };
+      const from = origins.get(named(doc));
+      const s: KeptPack = { format: KEPT_PACK, id: String(doc.id ?? ""), version: String(doc.version ?? ""), sha256: await sha256(text), ...(from ? { from } : {}) };
       const have = await step(db, "readonly", (st) => st.count(s.sha256));
       if (!have && (await step(db, "readwrite", (st) => st.put(text, s.sha256))) === null) {
         out.push(p);
@@ -223,8 +233,22 @@ export async function slimSave(full: CampaignSave): Promise<CampaignSave> {
   return { ...save, stack: { ...save.stack!, added: out as Json[] } };
 }
 
-/** A kept save with its packs and events put back; a problem in words when something it names is no longer in this browser. */
-export async function fullSave(kept: CampaignSave): Promise<{ save: CampaignSave | null; problem: string | null }> {
+/** The save as it is kept in this browser: its packs and the universe's events replaced by stubs, each kept once in IndexedDB. */
+export async function slimSave(full: CampaignSave): Promise<CampaignSave> {
+  return stubPacks(await slimEvents(full));
+}
+
+/** The save as a downloaded file carries it: its packs named by stubs, its events packed in the file itself. */
+export async function fileSave(full: CampaignSave): Promise<CampaignSave> {
+  return stubPacks(full);
+}
+
+/**
+ * A kept save, or an opened file, with its packs and events put back; a problem in words when something it names is
+ * neither in this browser nor to be had from where it came. `get` fetches a pack this browser lacks from its Explorers
+ * link (a file opened in another browser); a fetched pack is installed here before the save is reopened.
+ */
+export async function fullSave(kept: CampaignSave, get?: typeof fetch): Promise<{ save: CampaignSave | null; problem: string | null }> {
   const ev = await fullEvents(kept);
   if (!ev.save) return ev;
   const save = ev.save;
@@ -232,23 +256,40 @@ export async function fullSave(kept: CampaignSave): Promise<{ save: CampaignSave
   if (!added.some(isKept)) return { save, problem: null };
   const db = await packDb();
   const out: unknown[] = [];
+  const read = async (text: string | null, p: KeptPack): Promise<unknown> => {
+    try {
+      return text && (await sha256(text)) === p.sha256 ? JSON.parse(text) : null;
+    } catch {
+      return null;
+    }
+  };
   for (const p of added) {
     if (!isKept(p)) {
       out.push(p);
       continue;
     }
-    const text = db ? await step<string>(db, "readonly", (st) => st.get(p.sha256) as IDBRequest<string>) : null;
-    let doc: unknown = null;
-    try {
-      doc = text && (await sha256(text)) === p.sha256 ? JSON.parse(text) : null;
-    } catch {
-      doc = null;
+    let doc = await read(db ? await step<string>(db, "readonly", (st) => st.get(p.sha256) as IDBRequest<string>) : null, p);
+    if (!doc && p.from && get) {
+      const r = await fetchExplorers(p.from, get);
+      // The pack's own text, as this browser writes it, must match the fingerprint the save names.
+      let text: string | null = null;
+      try {
+        text = r.ok ? JSON.stringify(JSON.parse(r.text)) : null;
+      } catch {
+        text = null;
+      }
+      const fetched = await read(text, p);
+      if (fetched) {
+        doc = fetched;
+        if (db) await step(db, "readwrite", (st) => st.put(JSON.stringify(fetched), p.sha256));
+      }
     }
     if (!doc) {
       db?.close();
-      return { save: null, problem: `the pack ${p.id} ${p.version} it uses is no longer kept in this browser` };
+      return { save: null, problem: p.from ? `the pack ${p.id} ${p.version} it uses is not in this browser and could not be fetched from Explorers` : `it uses the pack ${p.id} ${p.version}, which is not in this browser: add that pack first` };
     }
     stubs.set(doc as object, p);
+    if (p.from) origins.set(named(p), p.from);
     out.push(doc);
   }
   db?.close();

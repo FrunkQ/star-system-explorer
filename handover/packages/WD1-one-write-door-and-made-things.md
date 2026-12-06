@@ -68,3 +68,27 @@ state hash from a fresh kernel, packed text at most 70% of the hex form, damaged
 Left for the kernel (proposed to "Build the one collapse engine"): a catalogue sheet entered (Sol, the starters) and
 the shipped sample are the larger part of what is left (64 events, about 50 KB of the 61 KB, for Sol alone) and could be
 kept as one reference to a built-in sheet and its fingerprint.
+
+# WD3: packs named, never copied in; files and big room messages zipped
+
+Alex, 6 Dec 2026 ("Yes to all", to the coordinator's catch-up item 5): saves as packed binary in IndexedDB, installed
+packs referred to by name and never copied in; packs and saves travel zipped.
+
+- `campaign-store.ts`: every pack added to the campaign is installed once in IndexedDB (`sse-packs`, by the SHA-256 of
+  its text) and every save names it with a `sse.pack.kept/1` stub (id, version, fingerprint, and the Explorers link it
+  came from, when it came from one). Before, only packs over 256 K were kept apart, and the downloaded file copied every
+  pack in full (Sol today: 5.4 million characters). The downloaded file now carries stubs too (`fileSave`).
+- Opening a file: `fullSave(save, fetch)` puts each pack back from this browser, else fetches it from its Explorers link
+  and checks the fingerprint, else refuses with "it uses the pack X v, which is not in this browser: add that pack
+  first". Nothing is replaced on a refusal. Without IndexedDB a pack stays in the save in full, as before.
+- `packages/ui-contract/src/zip.ts`: gzip through the browser's own CompressionStream. Save campaign downloads
+  `sse-campaign-<title>-<date>.json.gz`; the one Open door unzips any gzipped file first (a V3 .sse.zip starts PK, a gzip
+  file 1f 8b, so they cannot be confused).
+- `p2p.ts` `wireOut`: a room message over 64 K characters goes gzipped, as marked parts of its base64, in order on one
+  chain each way. The opening handover with Sol today stacked: 5.4 million characters zip to 0.54 MB (0.72 million as
+  base64), three parts instead of twenty-two.
+
+Gates (seen red with zipping turned off): `tests/ui/room-parts.test.ts` (the late joiner's handover is under a quarter
+of the manifest's length; a zipped round trip keeps `to`); `tests/ui/saves.e2e.mjs` (kept save and file name the pack,
+file is gzip and reopens to the same state hash, a fresh browser context is told which pack to add first);
+`tests/ui/campaign.e2e.mjs` reads the gzipped file.

@@ -85,10 +85,10 @@ export function savedEvents(s: CampaignSave): number {
   return exportEvents(s.export) ?? 0;
 }
 
-/** A file name for a downloaded save: "sse-campaign-kestrel-reach-2026-11-19.json". */
+/** A file name for a downloaded save, gzipped (save size, 6 Dec 2026): "sse-campaign-kestrel-reach-2026-11-19.json.gz". */
 export function saveFileName(title: string, saved_at: string): string {
   const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "campaign";
-  return `sse-campaign-${slug}-${saved_at.slice(0, 10)}.json`;
+  return `sse-campaign-${slug}-${saved_at.slice(0, 10)}.json.gz`;
 }
 
 /**
