@@ -59,7 +59,8 @@ export async function startGpu(canvas: HTMLCanvasElement, opts: { timing?: boole
   return createGpu(canvas, opts);
 }
 // R3: the still tier, "take photograph", and photographs kept on this device.
-export { photograph, halton, stillSide } from "./photograph.ts";
+export { photograph, stillSide } from "./photograph.ts";
+export { halton } from "./still.ts";
 export type { Photo, PhotoOptions } from "./photograph.ts";
 export { keepPhoto, listPhotos, removePhoto } from "./media.ts";
 export type { MediaItem } from "./media.ts";

@@ -35,6 +35,7 @@
   import BodyRing from "./BodyRing.svelte";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
+  import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -489,6 +490,42 @@
     untrack(() => run)?.setFace(faceOf(d));
   });
 
+  // True wears the shared store's look when the store has this world (the system view and the card's globe fill it):
+  // its stained and finer ground, clouds, air and rings, so the main globe and the card's are one picture (world stage
+  // step C; Alex 2 Dec, "should be identical"). Until then True is worn from this view's own tiles.
+  const trueKey = $derived(subject ? `${scene.system}|${subject.address}` : "");
+  let trueVersion = $state(0);
+  let globeRun = $state.raw<GlobeRun | null>(null);
+  $effect(() => {
+    const k = trueKey;
+    if (!k) return;
+    return onTrue(k, () => trueVersion++);
+  });
+  $effect(() => {
+    void trueVersion;
+    const r = globeRun;
+    const k = trueKey;
+    if (!r) return;
+    untrack(() => {
+      const t = trueSurfaces.get(k);
+      const a = trueAirs.get(k);
+      const radius_m = radiusM ?? undefined;
+      r.setTrueLook(
+        t && typeof t !== "string"
+          ? {
+              key: k,
+              star: false,
+              // Seen only where no face covers it: the theme's faint ink, as the main view's.
+              colour: (host && (getComputedStyle(host).getPropertyValue("--sse-ink-faint").trim() || getComputedStyle(host).getPropertyValue("--sse-ink-muted").trim())) || "grey",
+              ...(radius_m ? { radius_m } : {}),
+              ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: 0 } : { surface: t }),
+              ...(a?.air ? { air: a.air } : {}),
+              ...(a?.flatten ? { flatten: a.flatten } : {}),
+            }
+          : null,
+      );
+    });
+  });
   // One runtime per globe element; settings and turns are passed to it.
   $effect(() => {
     const h = host;
@@ -505,6 +542,7 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    globeRun = r;
     // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
     // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
     // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
@@ -521,6 +559,7 @@
     return () => {
       r.dispose();
       run = null;
+      globeRun = null;
       gs = null;
     };
   });
