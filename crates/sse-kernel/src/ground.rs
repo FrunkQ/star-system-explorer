@@ -125,6 +125,10 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
         let placed = landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
             .map_err(|e| err("bad_request", e))?;
         o["landforms"] = serde_json::to_value(&placed).expect("plain data");
+        // GU3c: the channels the wear's drainage cuts across the window.
+        let rivers =
+            sse_surface::atlas::rivers::at_site(&world, site.lat_deg, site.lon_deg, radius);
+        o["rivers"] = serde_json::to_value(&rivers).expect("plain data");
     }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
