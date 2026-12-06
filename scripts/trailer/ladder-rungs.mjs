@@ -121,7 +121,8 @@ export const POI_WORLDS = [
   { id: "earth", name: "Earth", body: "body:2", radius_m: 6371e3, per: 3, centres: [[64, -19], [19.4, -155.3], [36, -112]] },
   { id: "mercury", name: "Mercury", body: "body:0", radius_m: 2439.7e3, per: 2, centres: [[0, 0], [30, 160]] },
 ];
-/** Where to stand for a feature `size_m` across: far enough south that it fills the view, near enough to see over the
- * horizon (40 m up on Mars sees about 3.7 km). */
-export const poiStandOff = (size_m) => Math.min(6000, Math.max(350, size_m * 1.1));
+/** Where to stand for a feature `size_m` across: near enough that it is well inside the 2.5 km round the landing
+ * where Land stamps landforms (Surface.svelte LANDFORM_RADIUS) and the 1.9 km the drone may fly, far enough back to
+ * see it whole from the ground. */
+export const poiStandOff = (size_m) => Math.min(1200, Math.max(300, size_m * 0.8));
 export { onTheGround, world as worldLink };

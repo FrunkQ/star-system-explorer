@@ -340,6 +340,38 @@ function pickPois(list, per) {
   return [...best.values()].slice(0, per);
 }
 
+/** From the drone (40 m up, Land's own), come in toward the feature, which lies `back` metres north (Land faces north
+ * on arrival), until its centre is a comfortable distance ahead, then tip the camera down so it fills the middle of
+ * the frame. Keys fly the drone, a vertical drag tips it (0.004 rad a pixel, Surface.svelte). */
+async function frameFromDrone(page, back, size) {
+  const stage = page.locator("[data-surface] .stage").first();
+  await stage.focus().catch(() => {});
+  const want = Math.max(size * 0.5, 200);
+  const fly = Math.max(0, Math.min(1800, back - want));
+  const fast = 14 * 4; // the drone's speed with Shift, m/s
+  if (fly > 0) {
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("ArrowUp");
+    await page.waitForTimeout((fly / fast) * 1000);
+    await page.keyboard.up("ArrowUp");
+    await page.keyboard.up("Shift");
+  }
+  const ahead = back - fly;
+  const pitch = Math.atan2(40, ahead) + 0.08;
+  const box = await stage.boundingBox();
+  if (box) {
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + pitch / 0.004, { steps: 8 });
+    await page.mouse.up();
+  }
+  // The baked ground follows the eye: let it catch up with the flight before the shot.
+  const rec = {};
+  await settle(page, { settleMs: 10000 }, rec);
+  return { flown_m: Math.round(fly), ahead_m: Math.round(ahead), pitch_deg: Math.round(((pitch * 180) / Math.PI) * 10) / 10 };
+}
+
 async function shootPois(ctx) {
   const dir = join(out, "poi");
   mkdirSync(dir, { recursive: true });
@@ -371,6 +403,7 @@ async function shootPois(ctx) {
             await box.setChecked(drone);
             await page.waitForTimeout(3000);
           } else if (drone && !(await box.count())) continue;
+          if (drone) rec.drone = await frameFromDrone(page, back, f.size_m ?? 500);
           const file = `poi/${base_name}-${how}.png`;
           const canvas = await mainCanvas(page);
           if (canvas) await canvasAlone(page, canvas, join(out, file));
