@@ -769,7 +769,7 @@ Model access **[decided]**: bring your own key. Reuse the Ovid Next agent system
   sse-nav         route planning, hazards, drift
   sse-sift        rule predicates, classification, sifters, significance
   sse-observe     disclosure tiers, data views, scene building
-  sse-suite       suite socket and coordinator
+  (sse-suite      suite socket and coordinator: removed 6 Dec 2026 (three-engines proposal, Alex yes): nobody used it; the ownership rule stays as words in the time scales design, and a socket returns shaped by the first real outside suite)
   sse-kernel      the message API tying the above together
   sse-wasm        wasm-bindgen surface for the worker
   sse-cli         native tool: validate packs, run golden tests, import V3, hash universes

@@ -17,7 +17,7 @@ Only the owner thread edits this file. One row per package: update it in the sam
 | K7 envelopes, partitioning, resolve, feasibility | done (kernel track) | packages/K7.md |
 | K8 rules, classification, sifters, significance | done (kernel track) | packages/K8.md |
 | K9 disclosure tiers, data views, scene building | done (kernel track) | packages/K9.md |
-| K10 suite socket and coordinator | done (kernel track) | packages/K10.md |
+| K10 suite socket and coordinator | done (kernel track), then removed 6 Dec 2026 (three-engines proposal, Alex yes): nobody used it; the ownership rule stays as words in the time scales design, and a socket returns shaped by the first real outside suite | packages/K10.md |
 | G0 default Milky-Way-like patch envelope | done (kernel track) | packages/G0.md |
 | G1 cosmology, cosmic web, epochs | done (kernel track) | packages/G1.md |
 | G2 haloes per cell, growth, spin, mergers | done (kernel track) | packages/G2.md |

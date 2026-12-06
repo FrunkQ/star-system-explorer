@@ -27,7 +27,6 @@ engines! {
     "resolve" => sse_resolve::scenario::golden(),
     "sift" => sse_sift::scenario::golden(),
     "observe" => sse_observe::scenario::golden(),
-    "suite" => sse_suite::scenario::golden(),
     "formation" => sse_formation::scenario::golden(),
     "formation-early" => sse_formation::scenario::early_golden(),
     "classify" => sse_sift::scenario::classify_golden(),
@@ -65,7 +64,7 @@ engines! {
     "gravity" => sse_gravity::scenario::golden(),
 }
 
-/// Run the engine golden scenarios (resolve, sift, observe, suite and the
+/// Run the engine golden scenarios (resolve, sift, observe and the
 /// rest); returns their digests as JSON text, keyed like tests/golden/*.json.
 #[wasm_bindgen]
 pub fn engines_run() -> String {

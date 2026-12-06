@@ -780,7 +780,6 @@ dependencies = [
  "sse-pack",
  "sse-physics",
  "sse-reference",
- "sse-suite",
  "sse-world",
 ]
 
@@ -1022,17 +1021,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sse-suite"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "sse-chronicle",
- "sse-core",
- "sse-flow",
-]
-
-[[package]]
 name = "sse-surface"
 version = "0.1.0"
 dependencies = [
@@ -1106,7 +1094,6 @@ dependencies = [
  "sse-place",
  "sse-resolve",
  "sse-sift",
- "sse-suite",
  "sse-surface",
  "sse-time",
  "wasm-bindgen",
