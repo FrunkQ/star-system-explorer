@@ -1,6 +1,7 @@
 //! `survey_caves`: S14a's Site-level cave survey. A world is surveyed
 //! (through the same cache as `survey_surface`), and the lava-tube passages
-//! within `radius_km` of a site are placed from its tube fields' envelopes.
+//! within `radius_km` of a site are placed from its tube fields' envelopes,
+//! with the landform table's passage rows (GU10) beside them.
 
 use crate::err;
 use crate::protocol::Response;
@@ -42,15 +43,23 @@ pub(crate) fn survey_caves(a: Ask, cache: &mut Cache) -> Result<serde_json::Valu
         sv.envelope.address.clone(),
         Stream::new("surface.caves.v1").expect("valid stream"),
     );
-    let caves = sse_surface::caves::passages(
-        &sse_surface::scenario::settings().caves,
-        &sv.atlas,
-        &sv.tubes,
-        &d,
-        a.lat_deg,
-        a.lon_deg,
-        radius,
-    );
+    let cs = sse_surface::scenario::settings().caves;
+    let mut caves =
+        sse_surface::caves::passages(&cs, &sv.atlas, &sv.tubes, &d, a.lat_deg, a.lon_deg, radius);
+    // GU10: the landform table's passage rows (solution caves, ice caves).
+    let gs = sse_surface::ground::settings();
+    if let Some(world) = sse_surface::ground::GroundWorld::of(sv, &gs) {
+        let table = sse_surface::landforms::table();
+        let (rows, more) = sse_surface::caves::row_passages(
+            &cs,
+            &world,
+            &table,
+            a.lat_deg,
+            a.lon_deg,
+            caves.radius_km,
+        );
+        caves.add_rows(rows, more);
+    }
     let mut o = serde_json::json!({
         "body": body.address.to_string(),
         "label": body.label,

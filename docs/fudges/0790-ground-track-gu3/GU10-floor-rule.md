@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU10-floor-rule | `caves.rs` `build_row` | A row cave runs downhill on the ground over it; its floor falls straight from its start to the ground where the land drops below that start (a mouth), else by the row's grade, kept under a quarter-width roof | No groundwater flow is solved: the water that made the passage drained along the steepest way out, and only reaches daylight where the land falls below where it sank | A hydraulic gradient from the water table and the rock's dip, passages following bedding and joints | Open |

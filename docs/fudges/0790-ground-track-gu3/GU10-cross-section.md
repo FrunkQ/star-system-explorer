@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU10-cross-section | `packages/renderer/src/ground-solids.ts` `ARCH`, `WALL_ABOVE` | Every roofed passage is drawn with one flat-floored arch cross-section; an opening's walls run 0.5 m above the ground they meet | The kernel gives width and height only; the 0.5 m hides the drawn ground's finer detail at the rim (the walls face inward, so nothing shows from outside) | A cross-section per cave kind (tube, canyon, keyhole) from the kernel; walls meeting the baked ground's own rim heights | Open |
