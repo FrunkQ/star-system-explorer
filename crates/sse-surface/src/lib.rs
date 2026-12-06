@@ -27,6 +27,7 @@ pub mod giant_field;
 pub mod ground;
 pub mod ice_ground;
 pub mod impacts;
+pub mod kept;
 pub mod landforms;
 pub mod measured;
 pub mod named;
@@ -945,36 +946,13 @@ fn ctx_of<'a>(s: &'a SurfaceSettings, b: &'a Body) -> Ctx<'a> {
     }
 }
 
-/// A world's envelope, worked out once for the physics in force and kept
-/// (Alex's "draw once": never work a world out twice). Asking for the same
-/// world with the same settings gives the kept answer; the oldest kept world
-/// is dropped past [`ENVELOPES_KEPT`]. An edit to the physics starts afresh.
+/// A world's envelope: worked out once and kept in the kernel's store
+/// (stage `surface.envelope`, [`kept::Envelope`]; Alex's "draw once": never
+/// work a world out twice). The same world under the same settings and
+/// physics is the kept answer; outside a kernel call it is worked out fresh.
 pub fn envelope(s: &SurfaceSettings, b: &Body) -> SurfaceEnvelope {
-    let key = serde_json::to_string(&(s, b)).expect("serialisable");
-    let kept = sse_physics::memo("sse-surface.envelopes", || {
-        std::sync::Mutex::new((
-            std::collections::BTreeMap::<String, SurfaceEnvelope>::new(),
-            std::collections::VecDeque::<String>::new(),
-        ))
-    });
-    if let Some(e) = kept.lock().expect("envelopes lock").0.get(&key) {
-        return e.clone();
-    }
-    let e = envelope_fresh(s, b);
-    let mut k = kept.lock().expect("envelopes lock");
-    if k.0.insert(key.clone(), e.clone()).is_none() {
-        k.1.push_back(key);
-        while k.1.len() > ENVELOPES_KEPT {
-            if let Some(old) = k.1.pop_front() {
-                k.0.remove(&old);
-            }
-        }
-    }
-    e
+    (*sse_kept::get::<kept::Envelope>(&(s, b))).clone()
 }
-
-/// How many worlds' envelopes are kept for the physics in force.
-pub const ENVELOPES_KEPT: usize = 256;
 
 /// A world's envelope worked out now, never from the kept ones.
 /// The regime timeline from the classifier's rules, sampled each step and

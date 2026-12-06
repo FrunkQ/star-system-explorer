@@ -11,16 +11,9 @@ use sse_chronicle::Chronicle;
 use sse_core::{Address, Seed};
 use sse_formation::pipeline::SystemRun;
 use sse_surface::atlas::TileKey;
-use sse_surface::survey::{survey_world_measured, Survey, SurveyOptions};
+use sse_surface::survey::{Survey, SurveyOptions};
 use sse_surface::{Body, SurveyState};
 use std::collections::BTreeMap;
-
-/// Surveys kept so that more tiles or another listing limit of the same
-/// world come back without re-running the stages.
-pub const CACHE_SIZE: usize = 4;
-
-/// Recent surveys by key (seed, body, epoch, quick, options), newest last.
-pub(crate) type Cache = Vec<(String, Survey)>;
 
 /// The seed fixture worlds are surveyed under (no universe needed).
 pub const FIXTURE_SEED: &str = "sse.survey-fixture";
@@ -49,15 +42,14 @@ pub(crate) struct Request<'a> {
     pub reference: &'a sse_reference::Reference,
 }
 
-/// A world surveyed (or found in the cache): where it came from, the body,
-/// the time read, and the survey.
-/// A survey with what it was read from: the source, the body, the time, the
+/// A world surveyed (from the kernel's store, stage `surface.survey`, or
+/// worked out and kept): where it came from, the body, the time read, the
 /// survey, and the moons raising tides and steering the spin axis.
-pub(crate) type Surveyed<'c> = (
+pub(crate) type Surveyed = (
     String,
     Body,
     Option<i64>,
-    &'c Survey,
+    Kept,
     Vec<sse_climate::forcing::MoonPull>,
     Record,
 );
@@ -95,12 +87,42 @@ impl Record {
     }
 }
 
-pub(crate) fn surveyed<'c>(
+/// A kept survey, and the season of the date it was asked for: the survey
+/// is shared and never changed (KR2), so the season goes with each tile
+/// read ([`Kept::tile`]) instead of being set on the atlas.
+pub(crate) struct Kept {
+    survey: std::sync::Arc<Result<Survey, String>>,
+    /// PQ15: the mean anomaly of the orbit that makes the world's year on
+    /// the date read (none without a date: the year's mean).
+    season: Option<f64>,
+}
+
+impl std::ops::Deref for Kept {
+    type Target = Survey;
+    fn deref(&self) -> &Survey {
+        self.survey
+            .as_ref()
+            .as_ref()
+            .expect("a refused survey is answered before a Kept is made")
+    }
+}
+
+impl Kept {
+    /// One tile of the survey's atlas at the asked date's season.
+    pub fn tile(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+    ) -> Result<sse_surface::atlas::Tile, sse_surface::atlas::Refusal> {
+        self.atlas.tile_in(key, state, self.season)
+    }
+}
+
+pub(crate) fn surveyed(
     from: From,
     options: Option<&serde_json::Value>,
     quick: bool,
-    cache: &'c mut Cache,
-) -> Result<Surveyed<'c>, Response> {
+) -> Result<Surveyed, Response> {
     let w = resolve(from, options, quick)?;
     let (source, body, seed, epoch_gyr, at_s, opts, s) = (
         w.source,
@@ -111,48 +133,27 @@ pub(crate) fn surveyed<'c>(
         w.opts,
         w.settings,
     );
-    let year_ma = w.year_mean_anomaly;
-    let record = w.record;
-    let measured = w.measured;
-    let key = serde_json::to_string(&(
-        &seed,
-        &body,
-        epoch_gyr,
-        quick,
-        &opts,
-        measured.as_ref().map(|m| &m.source),
-    ))
-    .expect("plain data");
     let moons = opts.moons.clone();
-    match cache.iter().position(|(k, _)| *k == key) {
-        Some(i) => {
-            let hit = cache.remove(i);
-            cache.push(hit);
-        }
-        None => {
-            // L7: a real world's measured heights replace the generated ones from the first stage that reads
-            // ground, and its IAU names replace the invented names of the real features the map holds.
-            let mut sv = survey_world_measured(&s, &body, &seed, epoch_gyr, &opts, measured)
-                .map_err(|e| err("survey_refused", e))?;
-            if let (Some(mw), Some(resolved)) = (sv.atlas.measured(), sv.atlas.resolved_km()) {
-                let names = sse_surface::measured::names(&mw.world)
-                    .map_err(|n| err("needs_files", n.to_string()))?;
-                let body = sv.envelope.address.clone();
-                if let Some(reg) = &mut sv.register {
-                    reg.adopt_real_names(&body, &names, |f| f.extent_km < resolved);
-                }
-            }
-            if cache.len() >= CACHE_SIZE {
-                cache.remove(0);
-            }
-            cache.push((key, sv));
-        }
+    // Quick is in the record through its settings (the Orbit level's). L7: a real world's measured heights (by
+    // id, loaded by `resolve`) replace the generated ones from the first stage that reads ground, and its IAU
+    // names replace the invented names of the real features the map holds.
+    let survey = sse_kept::get::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
+        settings: &s,
+        body: &body,
+        seed: &seed,
+        epoch_gyr,
+        opts: &opts,
+        measured: w.measured.as_ref().map(|m| m.world.as_str()),
+    });
+    if let Err(e) = survey.as_ref() {
+        return Err(err("survey_refused", e.clone()));
+    }
+    let sv = Kept {
+        survey,
+        // PQ15: the season is the date's, never the kept survey's.
+        season: w.year_mean_anomaly,
     };
-    let last = cache.len() - 1;
-    // PQ15: the season is the date's, not the cache's.
-    cache[last].1.atlas.set_year_mean_anomaly(year_ma);
-    let sv = &cache[last].1;
-    Ok((source, body, at_s, sv, moons, record))
+    Ok((source, body, at_s, sv, moons, w.record))
 }
 
 /// A world to read: where it came from, the body, its seed and epoch, the
@@ -243,6 +244,11 @@ pub(crate) fn resolve(
             record = Record::of(&w.facts, &b.address);
             measured = crate::adopt::measured_of(w.facts.get(&b.address))
                 .map_err(|e| err("needs_files", e))?;
+            // L7: and its IAU names, before the survey that adopts them is asked for.
+            if let Some(mw) = &measured {
+                sse_surface::measured::names(&mw.world)
+                    .map_err(|n| err("needs_files", n.to_string()))?;
+            }
             // SOL5: the record's measured air, unless the caller gave a mix.
             if opts.gases.is_none() {
                 opts.gases = crate::adopt::catalogued_gases(w.facts.get(&b.address));
@@ -322,7 +328,7 @@ pub(crate) fn resolve(
     })
 }
 
-pub(crate) fn survey_surface(r: Request, cache: &mut Cache) -> Result<serde_json::Value, Response> {
+pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> {
     if r.tiles.len() > MAX_TILES {
         return Err(err(
             "too_many_tiles",
@@ -333,13 +339,13 @@ pub(crate) fn survey_surface(r: Request, cache: &mut Cache) -> Result<serde_json
         From::System { run, .. } => *run,
         From::Fixture(_) => None,
     };
-    let (source, body, at_s, sv, moons, record) = surveyed(r.from, r.options, r.quick, cache)?;
+    let (source, body, at_s, sv, moons, record) = surveyed(r.from, r.options, r.quick)?;
     let mut tiles = vec![];
     let mut refused = vec![];
     for t in r.tiles {
         let why = match TileKey::new(t.face, t.level, t.x, t.y) {
             None => Some("bad tile key".to_string()),
-            Some(key) => match sv.atlas.tile(key, SurveyState::Surveyed) {
+            Some(key) => match sv.tile(key, SurveyState::Surveyed) {
                 Ok(tile) => {
                     tiles.push(serde_json::to_value(&tile).expect("plain data"));
                     None

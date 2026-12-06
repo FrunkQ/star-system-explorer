@@ -20,9 +20,9 @@
 //! request; a click, a hover or a list never starts Survey work).
 
 use crate::atlas::Atlas;
-use crate::plates::{guide_settings, PLATES_VERSION};
-use crate::survey::{SurveyOptions, SURVEY_VERSION};
-use crate::{Body, SurfaceEnvelope, SurfaceSettings};
+use crate::plates::guide_settings;
+use crate::survey::SurveyOptions;
+use crate::{Body, SurfaceSettings};
 use serde::{Deserialize, Serialize};
 use sse_core::draw::Seed;
 use sse_core::math as m;
@@ -78,17 +78,6 @@ pub fn orbit_settings(s: &SurfaceSettings) -> SurfaceSettings {
 /// are read from the exact date elsewhere.
 pub fn orbit_epoch_gyr(epoch_gyr: f64) -> f64 {
     m::round(epoch_gyr * 1.0e6) / 1.0e6
-}
-
-/// The key under which an Orbit atlas may be reused: the world, the code
-/// and the level, at `orbit_epoch_gyr`. Equal keys give identical atlases.
-pub fn orbit_key(env: &SurfaceEnvelope, seed: &Seed, epoch_gyr: f64) -> String {
-    format!(
-        "{DETAIL_VERSION}/{PLATES_VERSION}/{SURVEY_VERSION}/orbit/{}/{}/{}",
-        serde_json::to_string(seed).expect("plain data"),
-        env.address,
-        m::round(epoch_gyr * 1.0e6) as i64
-    )
 }
 
 /// The Orbit-level atlas of `body` at `epoch_gyr`: every surface stage but

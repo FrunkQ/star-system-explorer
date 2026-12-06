@@ -148,6 +148,30 @@ pub fn survey_world_measured(
     chain(s, body, seed, epoch_gyr, opts, true, measured)
 }
 
+/// L7: [`survey_world_measured`] of a real world, its IAU names adopted: the register's features the measured map
+/// holds take their real names, and only generated features smaller than the map resolves stay.
+///
+/// # Errors
+/// As the survey; or when the world's names are not loaded (the kernel loads them before it asks).
+pub fn survey_world_real(
+    s: &SurfaceSettings,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+) -> Result<Survey, String> {
+    let mut sv = survey_world_measured(s, body, seed, epoch_gyr, opts, measured)?;
+    if let (Some(mw), Some(resolved)) = (sv.atlas.measured(), sv.atlas.resolved_km()) {
+        let names = crate::measured::names(&mw.world).map_err(|n| n.to_string())?;
+        let body = sv.envelope.address.clone();
+        if let Some(reg) = &mut sv.register {
+            reg.adopt_real_names(&body, &names, |f| f.extent_km < resolved);
+        }
+    }
+    Ok(sv)
+}
+
 /// The Orbit detail level of `body` (S16): every stage but the feature
 /// register, on the coarse grid of `detail::orbit_settings`. Its plate run
 /// is the one a survey refines.

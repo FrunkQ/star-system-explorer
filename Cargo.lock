@@ -565,6 +565,7 @@ dependencies = [
  "sse-builtin",
  "sse-core",
  "sse-flow",
+ "sse-kept",
  "sse-pack",
  "sse-physics",
  "sse-reference",
@@ -636,6 +637,7 @@ dependencies = [
  "sse-builtin",
  "sse-core",
  "sse-flow",
+ "sse-kept",
  "sse-light",
  "sse-physics",
  "sse-reference",
@@ -720,6 +722,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sse-kept"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "sse-core",
+]
+
+[[package]]
 name = "sse-kernel"
 version = "0.1.0"
 dependencies = [
@@ -741,6 +753,7 @@ dependencies = [
  "sse-gravity",
  "sse-hazard",
  "sse-import-v3",
+ "sse-kept",
  "sse-life",
  "sse-light",
  "sse-light-door",
@@ -898,6 +911,7 @@ dependencies = [
  "sse-core",
  "sse-flow",
  "sse-formula",
+ "sse-kept",
  "sse-pack",
  "sse-reference",
 ]
@@ -1045,6 +1059,7 @@ dependencies = [
  "sse-climate",
  "sse-core",
  "sse-formation",
+ "sse-kept",
  "sse-light-door",
  "sse-pack",
  "sse-physics",
