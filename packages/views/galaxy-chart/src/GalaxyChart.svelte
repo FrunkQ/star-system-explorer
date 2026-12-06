@@ -206,7 +206,7 @@
   ];
 </script>
 
-<div class="gal" data-galaxy={chart?.halo ?? ""} data-leading-seen={seenArms} bind:this={root}>
+<div class="gal" data-galaxy={chart?.halo ?? ""} data-morphology={chart?.morphology ?? ""} data-leading-seen={seenArms} bind:this={root}>
   <div class="bar">
     <label>Galaxy
       <select value={halo} onchange={(e) => chooseHalo(e.currentTarget.value as HaloKey)} data-halo>

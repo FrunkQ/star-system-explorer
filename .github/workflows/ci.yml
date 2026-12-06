@@ -257,8 +257,8 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin embed foam galaxy3d known-replay known
-            expected: "editing|Build planet and star editing;galaxy|Build galaxy charts and histories"
+            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin editing embed foam galaxy galaxy3d known-replay known
+            expected: ""
           - group: 2
             tests: landing-table mag page-turn party picker place-notes place playbook power reference replay
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
