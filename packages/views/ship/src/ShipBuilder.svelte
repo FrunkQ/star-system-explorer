@@ -18,6 +18,7 @@
     ship = null,
     saved = null,
     onkeep,
+    keepLabel = "Keep with the ship",
     readonly = false,
     catalogue = [],
     onopen,
@@ -31,6 +32,8 @@
     /** Keep the build with its ship (offered on the Edit desk). */
     /** Keep the build with the ship: the recipe, and its free docking ports as `port.<id>.*` facts (portFacts). */
     onkeep?: (r: BuildRecipe, ports: Record<string, unknown>) => void;
+    /** The Keep button's words: "Keep with the ship" on a ship's Edit desk, "Keep as a design" on the Workshop. */
+    keepLabel?: string;
     /** The picture alone: a card off its edit desk. */
     readonly?: boolean;
     /** Example ships to open (the catalogue, the default start), and how to open one ("" for a blank build). */
@@ -848,7 +851,7 @@
       <div class="grow"></div>
       {#if station && opened === `assembly:${station.a.id}`}<label class="era" data-station><span class="lbl">{station.a.name} on</span><input type="range" min="0" max={station.days.length - 1} step="1" value={station.i} oninput={(e) => station && ((station.i = Number(e.currentTarget.value)), showStation())} aria-label="The day the station is shown on" data-station-day /><b data-station-day-out>{stationDay}</b>{#if stationNews.length}<span class="tag" title={stationNews.map((x) => `${nameOf(x.key)} ${x.what}`).join(", ")}>{stationNews.length === 1 ? `${nameOf(stationNews[0]!.key)} ${stationNews[0]!.what}` : `${stationNews.length} changes`}</span>{/if}</label>{/if}
       {#if (catalogue.length || examples.length || assemblies.length || rockets.length) && onopen}<button type="button" class="btn" onclick={() => (pop = pop === "ships" ? null : "ships")} data-example-ships>Example ships ▾</button>{/if}
-      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>Keep with the ship</button>{/if}
+      {#if onkeep}<button type="button" class="btn" onclick={() => { const r = $state.snapshot(recipe) as BuildRecipe; onkeep?.(r, layout ? portFacts(r, layout.placed) : {}); }} disabled={!recipe.parts.length} data-keep-build>{keepLabel}</button>{/if}
       {#if places.length > 1 && palette?.broker}<button type="button" class="btn" onclick={() => (pop = pop === "broker" ? null : "broker")} data-broker>Build it for me</button>{/if}
       <button type="button" class="btn primary" onclick={whatCanItDo} disabled={asking || !layout?.pieces.length || !massKnown} title={massKnown ? undefined : `What it can do ${needsMass}`} data-what-can-it-do>{asking ? "Asking..." : "What can it do?"}</button>
       <button type="button" class="btn icon" onclick={fullscreen} title="Full screen" aria-label="Full screen">⛶</button>

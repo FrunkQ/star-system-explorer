@@ -342,10 +342,7 @@ pub fn as_built(p: &Part, b: &BuiltPart) -> Part {
 #[serde(tag = "how", rename_all = "snake_case")]
 pub enum MassFrom {
     /// Its own figure.
-    Own {
-        kg: f64,
-        figure: Figure,
-    },
+    Own { kg: f64, figure: Figure },
     /// Inside another placed part's own figure.
     Inside { within: String },
     /// A tank's wall by the thin-wall block.
@@ -442,11 +439,7 @@ pub fn fuel_density(stores: &sums::Stores, fuel: &str) -> Option<f64> {
 }
 
 /// The truss rule in a year: (kg per m³ of cylinder, share, alloy name, why).
-fn truss_in(
-    rule: &StructureRule,
-    sheet: &Sheet,
-    year: f64,
-) -> Option<(f64, f64, String, String)> {
+fn truss_in(rule: &StructureRule, sheet: &Sheet, year: f64) -> Option<(f64, f64, String, String)> {
     let r = (sheet.alloys)(&rule.ref_alloy)?;
     let ry = r.yield_strength?;
     let mut best: Option<(&StructureAlloy, Alloy)> = None;
@@ -458,9 +451,9 @@ fn truss_in(
             continue;
         };
         let Some(y) = al.yield_strength else { continue };
-        let worse = best
-            .as_ref()
-            .is_some_and(|(_, b)| b.density / b.yield_strength.unwrap_or(f64::INFINITY) <= al.density / y);
+        let worse = best.as_ref().is_some_and(|(_, b)| {
+            b.density / b.yield_strength.unwrap_or(f64::INFINITY) <= al.density / y
+        });
         if !worse {
             best = Some((a, al));
         }
@@ -474,7 +467,10 @@ fn truss_in(
 /// and yield over the yield factor.
 fn allowed_stress(a: &Alloy, ultimate: f64, yield_f: f64) -> Option<f64> {
     let u = a.tensile.map(|u| u / ultimate).unwrap_or(f64::INFINITY);
-    let y = a.yield_strength.map(|y| y / yield_f).unwrap_or(f64::INFINITY);
+    let y = a
+        .yield_strength
+        .map(|y| y / yield_f)
+        .unwrap_or(f64::INFINITY);
     let m = u.min(y);
     (m.is_finite() && m > 0.0).then_some(m)
 }
@@ -500,7 +496,11 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
         gaps: vec![],
         truss_kg_m3: None,
     };
-    let fuel0 = r.fuels.first().cloned().unwrap_or_else(|| "propellant".into());
+    let fuel0 = r
+        .fuels
+        .first()
+        .cloned()
+        .unwrap_or_else(|| "propellant".into());
     let carried = r.structure_t.is_some_and(|s| s > 0.0);
     let truss = palette
         .structure
@@ -573,8 +573,9 @@ pub fn totals(r: &Recipe, palette: &Palette, sheet: &Sheet, year: f64) -> Totals
                 row: row.clone(),
                 counted: !carried,
             }
-        } else if let Some((rule, (kg_m3, share, alloy, why))) =
-            truss.as_ref().filter(|(rule, _)| rule.kinds.contains(&p.kind))
+        } else if let Some((rule, (kg_m3, share, alloy, why))) = truss
+            .as_ref()
+            .filter(|(rule, _)| rule.kinds.contains(&p.kind))
         {
             let kg = kg_m3
                 * core::f64::consts::PI
@@ -701,7 +702,7 @@ fn wall(p: &Part, sheet: &Sheet) -> Option<(f64, f64, String, f64)> {
         return None;
     }
     let kg = sums::tank_wall(pr, v, a.density, s, TANK_SHAPE_FACTOR);
-    (kg.is_finite() && kg >= 0.0).then(|| (kg, pr, a.name, s))
+    (kg.is_finite() && kg >= 0.0).then_some((kg, pr, a.name, s))
 }
 
 /// The build as the ship record every flight and sum reads: masses from

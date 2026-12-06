@@ -74,7 +74,10 @@ test("totals are the parts' own figures summed, and what they cannot count is na
   const rl10 = PALETTE.parts.find((p) => p.id === "engine-rl10a-3")!.figures;
   assert.equal(t.thrust_n, rl10.thrust_n!.v);
   assert.equal(t.exhaust_km_s, rl10.exhaust_km_s!.v);
-  assert.ok(t.missing.some((m) => m.includes("No mass given")), t.missing.join(" | "));
+  // Every part weighs by its own figure, its wall, its kind's row or the truss rule, and says which: nothing is left
+  // uncounted here (a part with none is named instead, ship-masses.test.ts).
+  assert.deepEqual(t.unmassed, [], t.missing.join(" | "));
+  for (const k of ["hab", "tank", "engine", "rad", "dish"]) assert.ok(t.mass_said[k], k);
   assert.equal(l.record.exhaust_km_s, rl10.exhaust_km_s!.v);
   assert.ok(l.record.wet_t > l.record.dry_t);
 });

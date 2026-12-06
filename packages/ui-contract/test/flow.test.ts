@@ -106,8 +106,9 @@ test("the Power card: three columns, broken books from Nowhere on the GM's seat 
     assert.ok(sized.ok && sized.power.radiators?.length === 2, JSON.stringify(sized));
     const hot = sized.power.radiators!.find((x) => x.reject_k === 900)!;
     assert.equal(hot.block, "sse.ship.radiator_area");
-    // 1 / (faces × emissivity × σ T⁴) per watt: the block's area, checked against its own worked example in sse-atoms.
-    assert.ok(hot.area_m2 > 0 && hot.heat_w > 0);
+    // Stefan-Boltzmann by hand, as a check on the block: A = W / (faces × ε × σ T⁴), σ = 5.670374419e-8 (CODATA 2018).
+    const want = hot.heat_w / ((rule.two_sided ? 2 : 1) * rule.emissivity * 5.670374419e-8 * 900 ** 4);
+    assert.ok(Math.abs(hot.area_m2 / want - 1) < 1e-9, `${hot.area_m2} against ${want}`);
     assert.equal(powerReadings(sized.power, rule).find((x) => x.label === "Hot radiators")?.block, "sse.ship.radiator_area");
     const read = powerReadings(p, rule);
     assert.deepEqual(read.map((x) => x.label), ["Thrust", "Power to spare", "Hot radiators", "Cool radiators", "How visible"]);
@@ -129,6 +130,4 @@ test("the Power card: three columns, broken books from Nowhere on the GM's seat 
   } finally {
     await k.close();
   }
-});
-  assert.ok(Math.abs(a / ex.A! - 1) < 1e-9, `${a} against ${ex.A}`);
 });

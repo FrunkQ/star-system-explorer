@@ -12,7 +12,6 @@ mod atmos;
 #[cfg(test)]
 mod atmos_tests;
 mod bake;
-mod ship_sums;
 #[cfg(test)]
 mod bake_tests;
 #[cfg(test)]
@@ -118,8 +117,6 @@ mod place_chain;
 mod place_chain_tests;
 #[cfg(test)]
 mod power_books_tests;
-#[cfg(test)]
-mod ship_sums_tests;
 pub mod protocol;
 mod radiation;
 #[cfg(test)]
@@ -127,6 +124,9 @@ mod reach_gate_tests;
 mod reference;
 mod scenario;
 mod sea;
+mod ship_sums;
+#[cfg(test)]
+mod ship_sums_tests;
 mod sky;
 mod sky_deaths;
 mod sky_nebulae;

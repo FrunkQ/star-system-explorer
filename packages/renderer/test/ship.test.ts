@@ -48,8 +48,9 @@ test("the antimatter probe stays under light speed and its exhaust can make gamm
   near(d.delta_v_m_s, c * Math.tanh(beta * Math.log(s.wet_t / s.dry_t)), 1e-9, "relativistic delta-v");
   assert.ok(d.delta_v_m_s < c);
   assert.ok(d.delta_v_m_s < s.exhaust_km_s * 1e3 * Math.log(s.wet_t / s.dry_t), "less than the classical answer");
-  const gamma = 1 / Math.sqrt(1 - beta * beta);
-  near(d.mass_flow_kg_s * gamma * beta * c, d.thrust_n, 1e-9, "momentum flux is the thrust");
+  // The ship's rest mass falls at F / v_e exactly (Ackeret): the exhaust carries away its own rest mass and the energy
+  // that moves it, so the exhaust's rest-mass flow is that over gamma, and its momentum flux is the thrust.
+  near(d.mass_flow_kg_s * beta * c, d.thrust_n, 1e-9, "the ship's mass flow times exhaust speed is the thrust");
   assert.equal(bandOf(d.photon_m), "gamma rays");
   assert.equal(bandOf((await needs(SHIPS["fusion-torch"])).drive.photon_m), "X-rays");
 });
@@ -75,7 +76,7 @@ test("each tank holds its propellant at the stored density, and the shield is it
   // With the record's fuel shares, deuterium and helium-3 split by their reaction mass ratio.
   const sharedShip = { ...SHIPS["fusion-torch"], fuel_shares: { deuterium: 2.014, "helium-3": 3.016 } };
   const shared = hullFromShip(sharedShip, await drawn(sharedShip)).parts;
-  near(shared.find((p) => p.name === "liquid deuterium")!.mass_t!, 1000 * (2.014 / 5.03), 1e-12, "deuterium share");
+  near(shared.find((p) => p.name === "liquid heavy hydrogen")!.mass_t!, 1000 * (2.014 / 5.03), 1e-12, "deuterium share");
   const probe = hullFromShip(SHIPS["relativistic-probe"], await drawn(SHIPS["relativistic-probe"]));
   assert.ok(probe.parts.some((p) => p.stand_in && p.name === "antimatter"));
   assert.match(probe.notes.join(" "), /antimatter is stored is not on the master data sheet/);

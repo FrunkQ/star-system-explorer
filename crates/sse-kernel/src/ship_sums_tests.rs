@@ -11,7 +11,8 @@ fn ask(k: &mut Kernel, v: J) -> J {
 /// A kernel with the master data sheet loaded (fuel densities, alloys).
 fn kernel() -> Kernel {
     let mut k = Kernel::new();
-    let sheet: J = serde_json::from_str(sse_builtin::text("packs/base-reference/pack.json")).unwrap();
+    let sheet: J =
+        serde_json::from_str(sse_builtin::text("packs/base-reference/pack.json")).unwrap();
     let r = ask(&mut k, json!({"op": "load_stack", "packs": [sheet]}));
     assert_eq!(r["type"], "stack_loaded", "{r}");
     k
@@ -31,7 +32,10 @@ fn example(id: &str) -> J {
 #[test]
 fn a_stock_ship_is_summed_by_its_blocks() {
     let mut k = kernel();
-    let r = ask(&mut k, json!({"op": "ship_sums", "ship": "chemical-transfer"}));
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "ship": "chemical-transfer"}),
+    );
     assert_eq!(r["type"], "ship_sums_are", "{r}");
     let s = &r["sums"];
     let rec = &s["record"];
@@ -44,7 +48,10 @@ fn a_stock_ship_is_summed_by_its_blocks() {
     // The one law at chemical speeds is Tsiolkovsky's to a part in a billion,
     // and never above it (absolute: the relativistic sum is the smaller).
     let classical = ve * sse_core::math::ln(wet / dry);
-    assert!(dv < classical && (classical - dv) / classical < 1e-9, "{dv} {classical}");
+    assert!(
+        dv < classical && (classical - dv) / classical < 1e-9,
+        "{dv} {classical}"
+    );
     assert_eq!(s["blocks"]["delta_v_m_s"], "sse.ship.stage_dv");
     // Its mass flow is thrust over exhaust speed.
     let d = &s["needs"]["drive"];
@@ -66,7 +73,10 @@ fn near_light_the_rocket_law_is_relativistic_everywhere() {
     // Classical would say 0.23 c: the law must not.
     assert!(dv < 0.229 * c);
     // Staging the same burn gives the same change of speed.
-    let st = ask(&mut k, json!({"op": "open_universe", "id": "ss1", "seed": "ss1"}));
+    let st = ask(
+        &mut k,
+        json!({"op": "open_universe", "id": "ss1", "seed": "ss1"}),
+    );
     assert_eq!(st["type"], "universe_opened", "{st}");
     let one = ask(
         &mut k,
@@ -88,7 +98,10 @@ fn near_light_the_rocket_law_is_relativistic_everywhere() {
 #[test]
 fn a_build_is_summed_from_its_parts() {
     let mut k = kernel();
-    let r = ask(&mut k, json!({"op": "ship_sums", "build": example("kestrel"), "year": 1975}));
+    let r = ask(
+        &mut k,
+        json!({"op": "ship_sums", "build": example("kestrel"), "year": 1975}),
+    );
     assert_eq!(r["type"], "ship_sums_are", "{r}");
     let s = &r["sums"];
     let t = &s["totals"];
@@ -102,7 +115,13 @@ fn a_build_is_summed_from_its_parts() {
         .values()
         .filter(|m| m["how"] == "wall")
         .collect();
-    assert!(!walls.is_empty() && walls.iter().all(|w| w["block"] == "sse.ship.tank_wall_mass"), "{t}");
+    assert!(
+        !walls.is_empty()
+            && walls
+                .iter()
+                .all(|w| w["block"] == "sse.ship.tank_wall_mass"),
+        "{t}"
+    );
     // The record is what the sums read: wet is dry plus propellant.
     let rec = &s["record"];
     let wet = rec["wet_t"].as_f64().unwrap();
@@ -115,14 +134,25 @@ fn a_build_is_summed_from_its_parts() {
 #[test]
 fn every_example_ship_sums() {
     let mut k = kernel();
-    for id in ["kestrel", "harbour", "lander", "long-hauler", "frame", "wayfarer"] {
+    for id in [
+        "kestrel",
+        "harbour",
+        "lander",
+        "long-hauler",
+        "frame",
+        "wayfarer",
+    ] {
         let r = ask(&mut k, json!({"op": "ship_sums", "build": example(id)}));
         assert_eq!(r["type"], "ship_sums_are", "{id}: {r}");
         let t = &r["sums"]["totals"];
         assert!(t["dry_t"].as_f64().unwrap() > 0.0, "{id}: {t}");
         // Every part of an example is on the palette.
         assert!(
-            !t["gaps"].as_array().unwrap().iter().any(|g| g["why"] == "not_on_palette"),
+            !t["gaps"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|g| g["why"] == "not_on_palette"),
             "{id}: {t}"
         );
     }
@@ -145,7 +175,8 @@ fn engines_firing_together_blend_by_mass_flow() {
 #[test]
 fn legs_are_fuelled_by_the_rocket_law_backwards() {
     let mut k = kernel();
-    let ship = json!({"name": "Tug", "accel_g": 0.1, "exhaust_km_s": 4.0, "wet_t": 30.0, "dry_t": 10.0});
+    let ship =
+        json!({"name": "Tug", "accel_g": 0.1, "exhaust_km_s": 4.0, "wet_t": 30.0, "dry_t": 10.0});
     let r = ask(
         &mut k,
         json!({"op": "ship_sums", "ship": ship, "reserve": 0.0,

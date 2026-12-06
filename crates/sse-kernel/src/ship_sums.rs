@@ -7,7 +7,7 @@ use crate::protocol::Response;
 use crate::{err, nav};
 use serde_json::{json, Map, Value as J};
 use sse_nav::build::{self, Alloy, ShipParts};
-use sse_nav::sums::{self, Leg, Stores, StoredPart, SumsIn};
+use sse_nav::sums::{self, Leg, StoredPart, Stores, SumsIn};
 use std::collections::BTreeMap;
 
 /// The year a build's truss alloy is read in when the ask gives none.
@@ -16,10 +16,11 @@ const DEFAULT_YEAR: f64 = 2026.0;
 /// The built-in base-parts and base-ships (the floor), then each loaded
 /// pack's, bottom first.
 pub(crate) fn parts_in(ms: &[sse_pack::PackManifest]) -> ShipParts {
-    let floor: Vec<sse_pack::PackManifest> = ["packs/base-parts/pack.json", "packs/base-ships/pack.json"]
-        .iter()
-        .filter_map(|p| sse_pack::PackManifest::from_json(sse_builtin::text(p)).ok())
-        .collect();
+    let floor: Vec<sse_pack::PackManifest> =
+        ["packs/base-parts/pack.json", "packs/base-ships/pack.json"]
+            .iter()
+            .filter_map(|p| sse_pack::PackManifest::from_json(sse_builtin::text(p)).ok())
+            .collect();
     let layers: Vec<BTreeMap<String, J>> = floor.iter().chain(ms).map(layer).collect();
     ShipParts::from_stack(layers.iter())
 }
@@ -36,7 +37,10 @@ fn layer(m: &sse_pack::PackManifest) -> BTreeMap<String, J> {
     }
     let files: Vec<String> = match out.get("builds").map(|b| &b["parts"]) {
         Some(J::String(s)) => vec![s.clone()],
-        Some(J::Array(a)) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect(),
+        Some(J::Array(a)) => a
+            .iter()
+            .filter_map(|x| x.as_str().map(String::from))
+            .collect(),
         _ => vec![],
     };
     if let Some(sse_core::cbor::Value::Map(held)) = o.get("contents") {
@@ -62,7 +66,11 @@ fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a
 /// with no density, is left out (its tanks are not sized).
 fn store_of(r: &sse_reference::Reference, fuel: &str) -> Option<Vec<StoredPart>> {
     let mix = row(r, "mixtures", &format!("fuel-{fuel}"))?;
-    if mix.get("by").and_then(J::as_str).is_some_and(|b| b != "mass") {
+    if mix
+        .get("by")
+        .and_then(J::as_str)
+        .is_some_and(|b| b != "mass")
+    {
         return None;
     }
     let recipe = mix.get("recipe")?.as_object()?;
@@ -119,13 +127,11 @@ pub(crate) fn answer(
 ) -> Result<J, Response> {
     let bad = |m: String| err("bad_value", m);
     let recipe: Option<build::Recipe> = match a.build {
-        Some(b) => Some(
-            serde_json::from_value(b.clone()).map_err(|e| bad(format!("build: {e}")))?,
-        ),
+        Some(b) => Some(serde_json::from_value(b.clone()).map_err(|e| bad(format!("build: {e}")))?),
         None => None,
     };
     let given = match (a.ship, &recipe) {
-        (Some(s), None) => Some(nav::ship(&sse_nav::scenario::settings(), s)?),
+        (Some(s), None) => Some(nav::ship(&nav::nav_settings(), s)?),
         (None, Some(_)) => None,
         _ => return Err(bad("give one of ship or build".into())),
     };
@@ -141,9 +147,9 @@ pub(crate) fn answer(
     }
     let mut stores: Stores = BTreeMap::new();
     for f in fuels {
-        if !stores.contains_key(&f) {
-            if let Some(s) = store_of(reference, &f) {
-                stores.insert(f, s);
+        if let std::collections::btree_map::Entry::Vacant(e) = stores.entry(f) {
+            if let Some(s) = store_of(reference, e.key()) {
+                e.insert(s);
             }
         }
     }

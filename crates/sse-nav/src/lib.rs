@@ -14,7 +14,6 @@
 //! not small. Moons and planets' pulls along the way come later.
 
 pub mod build;
-pub mod sums;
 pub mod canfly;
 pub mod computer;
 pub mod courses;
@@ -33,6 +32,7 @@ pub mod power;
 pub mod refuel;
 pub mod scenario;
 pub mod sky;
+pub mod sums;
 pub mod voyage;
 
 use kepler::{Elements, V3};

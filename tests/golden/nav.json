@@ -22,7 +22,7 @@
         }
       ],
       "case": "chemical",
-      "plan": "9bbb10fe7acac5423e134ac441ac0c6995a22cfa6eb76f77615dac6e48bfb81f",
+      "plan": "caf0bb418f3ceec0d2fcafc3613685fd28d454fcdb275baf6be2a823923aea89",
       "refused": 0,
       "ways_out": []
     },
@@ -31,19 +31,19 @@
         {
           "days": "5.9663",
           "difficulty": "moderate",
-          "dv_m_s": "1247664.925",
+          "dv_m_s": "1247656.032",
           "id": "torch-100"
         },
         {
-          "days": "10.9844",
+          "days": "10.9845",
           "difficulty": "routine",
-          "dv_m_s": "623832.463",
+          "dv_m_s": "623828.016",
           "id": "torch-50"
         },
         {
-          "days": "27.5759",
+          "days": "27.5761",
           "difficulty": "easy",
-          "dv_m_s": "249532.985",
+          "dv_m_s": "249531.206",
           "id": "torch-20"
         },
         {
@@ -72,14 +72,14 @@
         }
       ],
       "case": "torch",
-      "plan": "4288d067e291211f0e0cceef49a392592e9e3baa6e2b57424099b5b743f5a3d1",
+      "plan": "14705a06b2b05ec576abf77dde82e1009425a5d1e04a90fab5cf56736788e116",
       "refused": 0,
       "ways_out": []
     },
     {
       "candidates": [],
       "case": "drift",
-      "plan": "7ba213dc35f5e7e0fa4ac1d1107f9f5034edd151746ee450593d7f21e6706dde",
+      "plan": "2798a3195968ebec51982393fd12836a94c2c069cbf076d4ff718b664e45dbd0",
       "refused": 0,
       "ways_out": [
         {

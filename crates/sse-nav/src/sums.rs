@@ -60,56 +60,70 @@ fn run<const N: usize>(id: &str, inputs: &[f64]) -> [f64; N] {
 }
 
 pub fn stage_dv(v: f64, m0: f64, m1: f64) -> f64 {
-    run::<1>(STAGE_DV, &[v, m0, m1])[0]
+    let [x] = run(STAGE_DV, &[v, m0, m1]);
+    x
 }
 /// (mass ratio, burned share) for a burn of `dv` at exhaust speed `v`.
 pub fn mass_ratio(dv: f64, v: f64) -> (f64, f64) {
-    let [r, f] = run::<2>(MASS_RATIO, &[dv, v]);
+    let [r, f] = run(MASS_RATIO, &[dv, v]);
     (r, f)
 }
 pub fn speeds_added(a: f64, b: f64) -> f64 {
-    run::<1>(SPEEDS_ADDED, &[a, b])[0]
+    let [x] = run(SPEEDS_ADDED, &[a, b]);
+    x
 }
 pub fn jet_power(thrust: f64, v: f64) -> f64 {
-    run::<1>(JET_POWER, &[thrust, v])[0]
+    let [x] = run(JET_POWER, &[thrust, v]);
+    x
 }
 pub fn propellant_flow(thrust: f64, v: f64) -> f64 {
-    run::<1>(PROPELLANT_FLOW, &[thrust, v])[0]
+    let [x] = run(PROPELLANT_FLOW, &[thrust, v]);
+    x
 }
 pub fn blended_exhaust(fa: f64, va: f64, fb: f64, vb: f64) -> f64 {
-    run::<1>(BLENDED_EXHAUST, &[fa, va, fb, vb])[0]
+    let [x] = run(BLENDED_EXHAUST, &[fa, va, fb, vb]);
+    x
 }
 pub fn thrust_to_weight(thrust: f64, mass_kg: f64) -> f64 {
-    run::<1>(THRUST_TO_WEIGHT, &[thrust, mass_kg])[0]
+    let [x] = run(THRUST_TO_WEIGHT, &[thrust, mass_kg]);
+    x
 }
 /// (energy per atomic mass unit, J; photon wavelength, m).
 pub fn exhaust_particle(v: f64) -> (f64, f64) {
-    let [e, l] = run::<2>(EXHAUST_PARTICLE, &[v]);
+    let [e, l] = run(EXHAUST_PARTICLE, &[v]);
     (e, l)
 }
 pub fn stowed_volume(mass_kg: f64, density: f64) -> f64 {
-    run::<1>(STOWED_VOLUME, &[mass_kg, density])[0]
+    let [x] = run(STOWED_VOLUME, &[mass_kg, density]);
+    x
 }
 pub fn load_mass(density: f64, volume_m3: f64) -> f64 {
-    run::<1>(LOAD_MASS, &[density, volume_m3])[0]
+    let [x] = run(LOAD_MASS, &[density, volume_m3]);
+    x
 }
 pub fn crew_volume(crew: f64, per_person: f64, net_to_gross: f64) -> f64 {
-    run::<1>(CREW_VOLUME, &[crew, per_person, net_to_gross])[0]
+    let [x] = run(CREW_VOLUME, &[crew, per_person, net_to_gross]);
+    x
 }
 pub fn waste_heat(jet_w: f64, per_jet: f64) -> f64 {
-    run::<1>(WASTE_HEAT, &[jet_w, per_jet])[0]
+    let [x] = run(WASTE_HEAT, &[jet_w, per_jet]);
+    x
 }
 pub fn radiator_area(heat_w: f64, k: f64, emissivity: f64, faces: f64) -> f64 {
-    run::<1>(RADIATOR_AREA, &[heat_w, k, emissivity, faces])[0]
+    let [x] = run(RADIATOR_AREA, &[heat_w, k, emissivity, faces]);
+    x
 }
 pub fn tank_wall(pressure: f64, volume: f64, density: f64, stress: f64, shape: f64) -> f64 {
-    run::<1>(TANK_WALL, &[pressure, volume, density, stress, shape])[0]
+    let [x] = run(TANK_WALL, &[pressure, volume, density, stress, shape]);
+    x
 }
 pub fn shield_mass(areal_kg_m2: f64, area_m2: f64) -> f64 {
-    run::<1>(SHIELD_MASS, &[areal_kg_m2, area_m2])[0]
+    let [x] = run(SHIELD_MASS, &[areal_kg_m2, area_m2]);
+    x
 }
 pub fn burn_time(dv: f64, v: f64, m0: f64, thrust: f64) -> f64 {
-    run::<1>(BURN_TIME, &[dv, v, m0, thrust])[0]
+    let [x] = run(BURN_TIME, &[dv, v, m0, thrust]);
+    x
 }
 
 /// Engines firing together, folded one at a time through
@@ -271,7 +285,8 @@ pub fn ship_sums(s: &Ship, i: &SumsIn) -> Needs {
     let flow = propellant_flow(thrust, ve);
     let dv = if s.is_sail() { 0.0 } else { s.dv_m_s() };
     let (e, photon) = exhaust_particle(ve);
-    let ev = e / sse_core::sheet::E;
+    // Electronvolts per joule from the sheet in force (row `e`).
+    let ev = sse_physics::constant_or_base("e").map_or(0.0, |q| e / q);
     let drive = Drive {
         thrust_n: thrust,
         mass_flow_kg_s: flow,
@@ -463,7 +478,11 @@ pub fn legs_propellant(
         let start = after * grow(l.dv_m_s);
         per[i] = start - after;
         // Before this leg the cargo of the leg before it was aboard instead.
-        let before = if i > 0 { legs[i - 1].cargo_t } else { l.cargo_t };
+        let before = if i > 0 {
+            legs[i - 1].cargo_t
+        } else {
+            l.cargo_t
+        };
         after = start - l.cargo_t + before;
     }
     (per.iter().sum(), per)
