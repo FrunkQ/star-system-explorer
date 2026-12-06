@@ -101,7 +101,8 @@ try {
   // Link the two, then take the link away.
   await ys.locator(`li:has(b:text("Anchor")) [data-link-from]`).first().click();
   await ys.locator("[data-link-armed]").waitFor();
-  await ys.locator("svg a.sys", { hasText: "Outpost" }).click();
+  // Anchor and Outpost sit 3 pc apart on a 10 pc star field, so their marks can overlap: press Outpost itself.
+  await ys.locator("svg a.sys", { hasText: "Outpost" }).dispatchEvent("click");
   const lf = ys.locator("[data-link-form]");
   await lf.locator("[data-link-name]").fill("the Short Hop");
   await lf.locator("[data-link-save]").click();
