@@ -137,21 +137,31 @@ fn conditions_decide() {
 #[test]
 fn flare_energies_follow_the_power_law() {
     let s = Settings::default();
+    // Four stars' ten years pooled, so the count in each decade is large
+    // enough that the ratio test fails on a bad law and not on one seed's luck
+    // (one star alone missed the band for about one seed in forty: sweep at
+    // the draw change, 6 Dec 2026). A ten-year window is the most one ask lists.
     let a = activity(&seed(), &ev_lac(), &s).unwrap();
     let f = flares(&seed(), &a, d(0.0), d(10.0 * JULIAN_YEAR), 1e24, &[], &s).unwrap();
-    let count = |lo: f64, hi: f64| {
-        f.flares
-            .iter()
-            .filter(|x| x.energy_j >= lo && x.energy_j < hi)
-            .count() as f64
-    };
-    let (n24, n25, n26) = (count(1e24, 1e25), count(1e25, 1e26), count(1e26, 1e27));
-    assert!(n24 > 1000.0, "{n24}");
-    assert!((n24 / n25 - 10.0).abs() < 2.5, "{n24} {n25}");
-    assert!(n26 > 3.0 && n26 < 40.0, "{n26}");
     // Expected count matches what was drawn to a few percent.
-    let expected = act::flare_rate_above(a.xray_w, 1e24, act::FLARE_K, 2.0) * 10.0 * JULIAN_YEAR;
-    let total = f.flares.len() as f64;
+    let rate = |a: &Activity| {
+        act::flare_rate_above(a.xray_w, 1e24, act::FLARE_K, 2.0) * 10.0 * JULIAN_YEAR
+    };
+    let mut all: Vec<f64> = f.flares.iter().map(|x| x.energy_j).collect();
+    let mut expected = rate(&a);
+    for k in 1..4 {
+        let sd = Seed::from_text(&format!("activity-tests-{k}"));
+        let a = activity(&sd, &ev_lac(), &s).unwrap();
+        let f = flares(&sd, &a, d(0.0), d(10.0 * JULIAN_YEAR), 1e24, &[], &s).unwrap();
+        all.extend(f.flares.iter().map(|x| x.energy_j));
+        expected += rate(&a);
+    }
+    let count = |lo: f64, hi: f64| all.iter().filter(|&&e| e >= lo && e < hi).count() as f64;
+    let (n24, n25, n26) = (count(1e24, 1e25), count(1e25, 1e26), count(1e26, 1e27));
+    assert!(n24 > 4000.0, "{n24}");
+    assert!((n24 / n25 - 10.0).abs() < 2.5, "{n24} {n25}");
+    assert!(n26 > 12.0 && n26 < 160.0, "{n26}");
+    let total = all.len() as f64;
     assert!(
         (total / expected - 1.0).abs() < 0.08,
         "{total} vs {expected}"

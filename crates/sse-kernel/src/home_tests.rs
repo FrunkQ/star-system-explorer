@@ -137,7 +137,8 @@ fn the_gm_can_make_another_galaxy_home_and_undo_it() {
 /// wiped an early-forming galaxy, merger-brought stars left dark) fail here.
 #[test]
 fn every_default_home_is_a_whole_lit_galaxy_within_its_wish() {
-    for seed in ["g3", "gz12", "sse4", "alpha", "beta", "gamma"] {
+    // The universes of the GZ12 test (beta swapped for delta at the draw change).
+    for seed in ["g3", "gz12", "sse4", "alpha", "delta", "gamma"] {
         let mut k = open(seed);
         let h = ask(&mut k, r#"{"op":"home_galaxy"}"#)["home"].clone();
         assert_eq!(h["fits_wish"], true, "{seed}: {h}");

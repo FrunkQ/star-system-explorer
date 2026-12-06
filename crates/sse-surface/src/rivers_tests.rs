@@ -17,7 +17,10 @@ fn surveyed(name: &str) -> Survey {
     survey_world(
         &s,
         &b,
-        &Seed::from_text("sse.survey-fixture"),
+        // Re-picked at the draw change (6 Dec 2026): under "sse.survey-fixture"
+        // Earth's median river bed no longer carried a long river across the
+        // site; two of the next three seeds do.
+        &Seed::from_text("sse.survey-fixture-2"),
         b.age_gyr,
         &SurveyOptions::default(),
     )

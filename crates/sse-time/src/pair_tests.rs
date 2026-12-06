@@ -708,15 +708,19 @@ fn a_driven_dwarf_never_comes_away_from_its_lobe() {
 /// is spun up to milliseconds while the gas buries its field: a recycled
 /// pulsar. Its spin never passes the period the gas pushes it towards, nor
 /// the orbit at its own surface.
+///
+/// System 47 since the draw change of 6 Dec 2026: most such pairs come
+/// apart at the supernova kick (6 of 160 systems stay bound and recycle,
+/// against 2 of 40 with the old draws), and system 10's no longer does.
 #[test]
 fn a_fed_neutron_star_is_recycled_to_milliseconds() {
     let n = Node::Pair {
         a: Box::new(Node::Star {
-            address: "u:t/sys:10/star:0".into(),
+            address: "u:t/sys:47/star:0".into(),
             mass_msun: 15.0,
         }),
         b: Box::new(Node::Star {
-            address: "u:t/sys:10/star:1".into(),
+            address: "u:t/sys:47/star:1".into(),
             mass_msun: 1.5,
         }),
         separation_au: 4.0,
@@ -766,15 +770,18 @@ fn a_fed_neutron_star_is_recycled_to_milliseconds() {
 /// gives from its whole (degenerate) mass, so the feed runs to the end of
 /// the line instead of creeping at 1e-8 solar masses a step until the step
 /// limit stops it (it stopped at 11961 Myr before).
+///
+/// System 14 since the draw change of 6 Dec 2026 (2 of 60 systems reach
+/// the brown dwarf feed, against 4 of 40 with the old draws).
 #[test]
 fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
     let n = Node::Pair {
         a: Box::new(Node::Star {
-            address: "u:t/sys:7/star:0".into(),
+            address: "u:t/sys:14/star:0".into(),
             mass_msun: 12.0,
         }),
         b: Box::new(Node::Star {
-            address: "u:t/sys:7/star:1".into(),
+            address: "u:t/sys:14/star:1".into(),
             mass_msun: 1.2,
         }),
         separation_au: 3.0,

@@ -171,10 +171,13 @@ fn ice_ages_and_the_land_of_then() {
         }],
         ..SurveyOptions::default()
     };
+    // Re-picked at the draw change (6 Dec 2026). Ice ages on this Earth come
+    // on only for some drawn lands: 4 of 8 seeds with the new draws, 2 of 8
+    // with the old, so the first seed tried is not always one.
     let f = surface_frames(
         &settings(),
         &b,
-        &Seed::from_text("sse4-frames-tests"),
+        &Seed::from_text("sse4-frames-tests-4"),
         b.age_gyr,
         &opts,
         false,

@@ -16,7 +16,16 @@ fn generated_systems_age_with_one_story() {
             serde_json::to_string(&a).unwrap(),
             serde_json::to_string(&b).unwrap()
         );
-        assert_eq!(a.spec.planets.len(), r.worlds.len());
+        // The primary's own worlds (BX6: a companion's worlds are its own
+        // list); a run whose companion held worlds first showed with the
+        // draw change of 6 Dec 2026.
+        let own = r
+            .protoplanets
+            .iter()
+            .zip(&r.worlds)
+            .filter(|(p, _)| r.host_index(&p.address) == 0)
+            .count();
+        assert_eq!(a.spec.planets.len(), own);
         for w in a.story.windows(2) {
             assert!(
                 w[0].age_myr <= w[1].age_myr,

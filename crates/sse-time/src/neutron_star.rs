@@ -334,11 +334,14 @@ pub fn birth(
     let p0 =
         (s.birth_period_s[0] + s.birth_period_s[1] * d.normal(0)).max(s.shortest_birth_period_s);
     // Born a magnetar or not (F-NS3); the field from the matching spread.
+    // Draw indices: normal(0) reads draws 0 and 1, the magnetar test draw 2,
+    // normal(2) draws 4 and 5, normal(3) draws 6 and 7 (normal(1) would read
+    // draw 2 again and tie the field to the magnetar test).
     let magnetar_birth = d.unit(2) < s.magnetar_share;
     let log_b = if magnetar_birth {
         s.magnetar_log_field_t[0] + s.magnetar_log_field_t[1] * d.normal(3)
     } else {
-        s.log_field_t[0] + s.log_field_t[1] * d.normal(1)
+        s.log_field_t[0] + s.log_field_t[1] * d.normal(2)
     };
     let field = m::exp(m::ln(10.0) * log_b);
     let r = s.radius_m;

@@ -12,7 +12,7 @@
         "consumer.2.land-surface",
         0.0,
         4167276783414874.0,
-        "grazers of the land"
+        "grazers of the land, some flying"
       ],
       [
         "consumer.2.ocean-sunlit",
@@ -24,7 +24,7 @@
         "consumer.3.land-surface",
         0.0,
         416727678341487.44,
-        "hunters of the land, some flying"
+        "hunters of the land"
       ],
       [
         "consumer.3.ocean-sunlit",
@@ -93,7 +93,7 @@
         "symbiotic partners in the sunlit sea"
       ]
     ],
-    "hash": "b3ac9d578272c5cdd460c571b3566d9ef6bfa3ebb51e4c20b332bba1e42e23c2",
+    "hash": "2c649a994b6d3ed36a45c2c6db9ece950d33e2ffb6b2a00ec801dbaa25006884",
     "relations": 32,
     "traits": {
       "colour_options": [
@@ -105,13 +105,13 @@
         "day and night rhythms"
       ],
       "flight": "feasible",
-      "handedness": "right-handed amino acids",
+      "handedness": "left-handed amino acids",
       "max_flyer_kg": 250.0,
       "max_land_animal_kg": 70000.0,
       "origin": "its own origin (no transfer between worlds is modelled yet)",
       "pace": 1.5587918659165705,
       "photon_peak_nm": 635.8281358281358,
-      "producer_colour": "green",
+      "producer_colour": "yellow-green",
       "senses": [
         "chemical sensing",
         "vision",
@@ -188,7 +188,7 @@
         "gas-making microbes"
       ]
     ],
-    "hash": "b0a4d603194ed936877947ead98bc0ff677797dd3527c6b0364d3cd954b0f5a9",
+    "hash": "15c6274198e6fb2637b5be025eb0845de99accbe2b0b8877694b01476c81fa46",
     "relations": 21,
     "traits": {
       "colour_options": [
@@ -200,7 +200,7 @@
         "day and night rhythms"
       ],
       "flight": "not_evolved",
-      "handedness": "right-handed amino acids",
+      "handedness": "left-handed amino acids",
       "max_flyer_kg": null,
       "max_land_animal_kg": null,
       "origin": "its own origin (no transfer between worlds is modelled yet)",

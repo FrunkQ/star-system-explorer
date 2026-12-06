@@ -547,6 +547,7 @@ fn galaxy_chart_of(
         seed: *a.seed,
         address: addr.clone(),
         remains: Default::default(),
+        texture: Default::default(),
     };
     let now = g.now.t_gyr;
     // Galaxy-wide events over the whole history (mergers, inked starbursts, nucleus episodes).
@@ -1215,6 +1216,7 @@ pub(crate) fn reconstruct_origin(
         seed: *seed,
         address: addr,
         remains: Default::default(),
+        texture: Default::default(),
     };
     let now_gyr = g.now.t_gyr + a.elapsed_gyr;
     let at = a
@@ -1313,6 +1315,7 @@ pub(crate) fn with_world<R>(
         seed: *seed,
         address: addr.clone(),
         remains: Default::default(),
+        texture: Default::default(),
     };
     let st = sse_cosmos::stars::Stars {
         env: &env,
@@ -2129,7 +2132,10 @@ mod tests {
         };
         let r = k.handle_json(&serde_json::json!({"op": "load_stack", "packs": [pack("packs/base-reference/pack.json"), pack("packs/base-physics/pack.json")]}).to_string());
         assert!(r.contains("stack_loaded"), "{r}");
-        let r = k.handle_json(r#"{"op":"open_universe","id":"g3","seed":"g3"}"#);
+        // "gz12" since the draw change (6 Dec 2026): in g3 and sse4 the home
+        // now sits by a rich group (about 1e14 suns, edge near 4 Mpc), outside
+        // the Local-Group range this test checks; gz12, alpha and delta are not.
+        let r = k.handle_json(r#"{"op":"open_universe","id":"gz12","seed":"gz12"}"#);
         assert!(r.contains("universe_opened"), "{r}");
         let plain = ask(
             &mut k,

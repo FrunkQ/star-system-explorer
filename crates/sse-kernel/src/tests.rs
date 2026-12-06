@@ -888,7 +888,7 @@ fn adopt_age_and_read_back_a_system() {
     );
 
     // Formation: one event, facts in the importer's names, read back with surfaces and tiles.
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let r = send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),
@@ -1215,7 +1215,7 @@ fn save_and_reopen_a_universe_and_read_life_views() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home seed"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),
@@ -1400,7 +1400,7 @@ fn survey_surface_serves_layers_register_and_tiles() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     assert_eq!(
         send(
             &mut k,
@@ -1815,7 +1815,7 @@ fn plan_route_gives_courses_and_ways_out() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     assert_eq!(
         send(
             &mut k,
@@ -2211,7 +2211,7 @@ fn orbits_clock_and_calendar() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let r = send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),
@@ -3611,7 +3611,7 @@ fn read_field_for_a_whole_system() {
         &mut k,
         serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
     );
-    let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+    let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
     let r = send(
         &mut k,
         serde_json::json!({"op": "adopt", "formation": form}),

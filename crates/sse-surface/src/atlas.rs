@@ -336,11 +336,9 @@ pub fn face_tangents(d: [f64; 3]) -> (u8, f64, f64) {
     )
 }
 
-fn mix(mut z: u64) -> u64 {
-    z = z.wrapping_add(0x9E37_79B9_7F4A_7C15);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^ (z >> 31)
+/// One SplitMix64 step (the golden-ratio add, then the shared finaliser).
+fn mix(z: u64) -> u64 {
+    sse_core::draw::mix64(z.wrapping_add(0x9E37_79B9_7F4A_7C15))
 }
 
 fn lattice(key: u64, oct: u32, i: i64, j: i64, k: i64) -> f64 {

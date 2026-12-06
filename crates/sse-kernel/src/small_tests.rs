@@ -11,6 +11,10 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
 }
 
 const SYS: &str = "u:small/sys:1";
+// Formation seeds re-picked for the draw change, 6 Dec 2026: "kernel-form-100"
+// (plain open) has belts and an icy reservoir for a made comet;
+// "kernel-form-112" (ringed open) has a ring round a world. Rings are rare
+// (two systems in 180 formed while re-picking), so the old picks lost theirs.
 
 fn open() -> crate::Kernel {
     let packs = crate::contract::load_packs(&root().join("tests/fixtures/packs"));
@@ -30,7 +34,7 @@ fn open() -> crate::Kernel {
     );
     let r = send(
         &mut k,
-        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-9","system":SYS,"star_pins":{"primary_mass":1.0}}}),
+        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-100","system":SYS,"star_pins":{"primary_mass":1.0}}}),
     );
     assert_ne!(r["type"], "error", "{r}");
     k
@@ -211,7 +215,7 @@ fn open_ringed() -> crate::Kernel {
     );
     let r = send(
         &mut k,
-        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-81","system":SYS,"star_pins":{"primary_mass":1.0}}}),
+        serde_json::json!({"op":"adopt","formation":{"seed":"kernel-form-112","system":SYS,"star_pins":{"primary_mass":1.0}}}),
     );
     assert_ne!(r["type"], "error", "{r}");
     k

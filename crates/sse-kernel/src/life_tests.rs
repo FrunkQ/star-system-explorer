@@ -2,7 +2,7 @@
 //! and every world of a grown system go through `life_view` by their
 //! addresses on the chart.
 
-use crate::sol_tests::open_sol;
+use crate::sol_tests::{open_sol, open_sol_seeded};
 use std::path::PathBuf;
 
 fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
@@ -10,6 +10,8 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
 }
 
 const SOL: &str = "u:home/sys:sol";
+/// A universe seed where catalogued Earth's one drawn history reaches land.
+const EARTH_SEED: &str = "home-5";
 
 fn address(k: &mut crate::Kernel, name: &str) -> String {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
@@ -45,9 +47,13 @@ fn held(r: &serde_json::Value) -> String {
 /// Catalogued Earth grows its own life from its measured climate, air and
 /// ocean: land life under an oxygen air the coupled air box builds, with
 /// the history's events and epochs. Nothing about Earth is a fixture here.
+///
+/// Universe seed "home-5": Earth's history is one draw, and in 16 universe
+/// seeds it reaches land in 11 (old draws) and 9 (since the draw change of
+/// 6 Dec 2026, when the "home" seed's own history stopped short of land).
 #[test]
 fn catalogued_earth_grows_land_life_and_its_own_oxygen() {
-    let mut k = open_sol(&[]);
+    let mut k = open_sol_seeded(EARTH_SEED);
     let r = life(&mut k, "Earth");
     let v = &r["view"];
     assert_eq!(v["signatures"]["alive"], true, "{v}");
@@ -75,7 +81,7 @@ fn catalogued_earth_grows_land_life_and_its_own_oxygen() {
     assert!(v["epochs"].as_array().unwrap().len() >= 3);
     assert!(held(&r).contains("held through the whole history"));
     // The same world twice is the same life.
-    let again = life(&mut open_sol(&[]), "Earth");
+    let again = life(&mut open_sol_seeded(EARTH_SEED), "Earth");
     assert_eq!(r, again);
 }
 
@@ -127,7 +133,7 @@ fn every_world_of_a_grown_system_answers() {
             &mut k,
             serde_json::json!({"op": "open_universe", "id": "home", "seed": "home"}),
         );
-        let form = serde_json::json!({"seed": "adopt-1", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
+        let form = serde_json::json!({"seed": "adopt-31", "system": "u:home/sys:5", "star_pins": {"primary_mass": 1.0}});
         let r = send(
             &mut k,
             serde_json::json!({"op": "adopt", "formation": form}),
@@ -179,7 +185,7 @@ fn every_world_of_a_grown_system_answers() {
 /// 130 TW with a surplus; Europa's ocean is alive, barely, with its numbers.
 #[test]
 fn life_view_carries_the_energy_ledger() {
-    let mut k = open_sol(&[]);
+    let mut k = open_sol_seeded(EARTH_SEED);
     let e = life(&mut k, "Earth");
     let w = &e["view"]["energy"]["world"];
     let c = w["captured_w"].as_f64().unwrap();
@@ -189,7 +195,8 @@ fn life_view_carries_the_energy_ledger() {
     assert!(w["surplus_w"].as_f64().unwrap() > 0.0, "{w}");
     assert_eq!(w["brought_in_w"], 0.0);
     assert!(e["view"]["energy"]["absorbed_sunlight_w"].is_null());
-    let eu = life(&mut k, "Europa");
+    // Europa in the "home" universe, where its drawn history has life.
+    let eu = life(&mut open_sol(&[]), "Europa");
     let hs = eu["view"]["energy"]["habitats"].as_array().unwrap();
     let living: Vec<_> = hs
         .iter()

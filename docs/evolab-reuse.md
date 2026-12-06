@@ -19,7 +19,7 @@ SSE only through adapters. So reuse is by contract, not by copying a runtime.
 
 | Evolution Lab contract | SSE4 counterpart | State |
 |---|---|---|
-| `CTR-RANDOM-DRAW` order-independent named randomness | Keyed draws `sse.draw.sha256.v1` (K2, ADR 0004) | Same idea. Evolution Lab's draws are TypeScript and were not checked against our algorithm in K0, so assume no byte match; the suite socket (K10) runs mechanisms on SSE4 draws. |
+| `CTR-RANDOM-DRAW` order-independent named randomness | Keyed draws `sse.draw.v2` (K2, ADR 0004) | Same idea. Evolution Lab's draws are TypeScript and were not checked against our algorithm in K0, so assume no byte match; the suite socket (K10) runs mechanisms on SSE4 draws. |
 | `CTR-EVENT-TIME` occurrence, activation, recognition | Chronicle fold order (activated_at, recognised_at, id) (K3) | Matches. |
 | `CTR-CHRONICLE`, `CTR-CHECKPOINT`, `CTR-FORK-MANIFEST` | Chronicle, checkpoints, branches (K3) | Matches. A fork is a branch. |
 | `CTR-RUN-MANIFEST`, `CTR-RUN` | RunManifest (K3) | Matches; the suite adds its mechanism versions to it. |

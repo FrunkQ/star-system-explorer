@@ -22,8 +22,23 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
     open_sol_with(&[], extra)
 }
 
+/// `open_sol` in a universe of another seed (the address stays `u:home`).
+/// Earth's own history is one draw of the life model; a test of what that
+/// history usually reaches names a seed where it does.
+pub(crate) fn open_sol_seeded(seed: &str) -> crate::Kernel {
+    open_sol_in(seed, &[], &[])
+}
+
 /// `open_sol` with more packs on top of the sheet and base-physics.
 fn open_sol_with(
+    more: &[serde_json::Value],
+    extra: &[(&str, &str, serde_json::Value)],
+) -> crate::Kernel {
+    open_sol_in("home", more, extra)
+}
+
+fn open_sol_in(
+    seed: &str,
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
@@ -42,7 +57,7 @@ fn open_sol_with(
     assert_eq!(r["type"], "stack_loaded", "{r}");
     send(
         &mut k,
-        serde_json::json!({"op":"open_universe","id":"home","seed":"home"}),
+        serde_json::json!({"op":"open_universe","id":"home","seed":seed}),
     );
     let pack: serde_json::Value = serde_json::from_str(
         &std::fs::read_to_string(root().join("packs/base-sol/pack.json")).unwrap(),

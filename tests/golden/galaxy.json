@@ -1,47 +1,47 @@
 {
-  "chronicle_head": "b8e8d197621fb801f4bf730ed453a1631ab17eac72386c0a9e53abfd2b5293e5",
+  "chronicle_head": "2040a157bfb3c4b33753c36617b78c3838b1e168f3e0925d00d968310f203141",
   "galaxies": [
     {
-      "black_hole": 1052057.8471971045,
-      "core_collapse_per_century": 0.19735481218533207,
+      "black_hole": 916863.7494379714,
+      "core_collapse_per_century": 0.1975908671779918,
       "disc_kpc": 1.4544476248896168,
-      "galaxy_digest": "9c47ba4dcc42c97c64cac06b1ff4a13ff7024e7a6b31c16e4bd220e588a51a9a",
+      "galaxy_digest": "93b992478c48fd51f1935b68204fff00e18aa2a895d9e3b440c5302d484fbb04",
       "halo": "u:g3/halo:dwarf",
-      "ia_per_century": 0.030607639044584363,
+      "ia_per_century": 0.030642043362350782,
       "morphology": "irregular",
-      "rings_digest": "3ab84c7fef854b8b23c9165efc1cc930e51f558ce57a3f567cda5f37316ca313",
-      "sfr": 0.13665085103613123,
-      "solar_ring_feh": -0.503349059359822,
-      "stars": 671022330.9072071,
-      "z_gas": 0.003645688251031714
+      "rings_digest": "755aa576b7e511b83146dfdecc6f27cccc638405c4881d47acf112864bbc7ccd",
+      "sfr": 0.13681991339914146,
+      "solar_ring_feh": -0.5031505083934062,
+      "stars": 652749458.9615637,
+      "z_gas": 0.003649033399770702
     },
     {
-      "black_hole": 37914622.38009431,
-      "core_collapse_per_century": 3.167209032318748,
+      "black_hole": 44961852.39431606,
+      "core_collapse_per_century": 2.9430870998178005,
       "disc_kpc": 3.13352377353024,
-      "galaxy_digest": "d854a817bf63ea8107101514982c12953cc0ca78e4021402dbf1f00c5a8b580e",
+      "galaxy_digest": "9e573bb6089152195f72767a36b41737ea14e8fc18e5fdd2f3fb1165112b5572",
       "halo": "u:g3/halo:milky-way-like",
-      "ia_per_century": 0.6515600811204707,
-      "morphology": "barred",
-      "rings_digest": "ff104d5827814b071575a2044a86133033820032dc12ed4b2058b84413e195ba",
-      "sfr": 2.4485770662084154,
-      "solar_ring_feh": 0.14741699552215454,
-      "stars": 29517338187.628582,
-      "z_gas": 0.018471255134718433
+      "ia_per_century": 0.6228033537810646,
+      "morphology": "disc",
+      "rings_digest": "5d0255b083f31f3196c375c1ddd4f5fe3460cf2876a48c556111ee29e4a3b9a2",
+      "sfr": 2.269573878265911,
+      "solar_ring_feh": 0.15281184065213813,
+      "stars": 31598330517.612705,
+      "z_gas": 0.018257747713473594
     },
     {
-      "black_hole": 87910156.82827595,
-      "core_collapse_per_century": 0.3651512903843876,
+      "black_hole": 77957139.22224174,
+      "core_collapse_per_century": 0.3761048329481956,
       "disc_kpc": 6.751008005495218,
-      "galaxy_digest": "3db40a6bf5fadf48d832dc061958f1de2a565be1d191b8a85dd526a4ee0507e1",
+      "galaxy_digest": "58e0ecd830ed930dbb13050ffbf3d063ecd6c931dd1ae55769e68cbedc573960",
       "halo": "u:g3/halo:group",
-      "ia_per_century": 0.1656782306246117,
+      "ia_per_century": 0.17573906502404665,
       "morphology": "elliptical",
-      "rings_digest": "f8f49a6369d3c20bc1b8ae71f28702ff4316e774689aa0aa5d08dd8dae8d3fb3",
-      "sfr": 0.010339905426354415,
-      "solar_ring_feh": 0.2773704252365701,
-      "stars": 70831581818.95903,
-      "z_gas": 0.02328578390690655
+      "rings_digest": "73438902b28f86404923891c12be969a9096696226e268c4fcc93c4caa9c5409",
+      "sfr": 0.013639366071378183,
+      "solar_ring_feh": 0.29761155503316533,
+      "stars": 70300247591.79741,
+      "z_gas": 0.02627108608858307
     }
   ]
 }

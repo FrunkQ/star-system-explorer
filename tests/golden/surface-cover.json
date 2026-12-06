@@ -22,31 +22,31 @@
       "climate": "u:sol/sys:0/body:3|climate-v1|orbit|4500000kyr|2bad334d1058ece0",
       "deposits": 0,
       "features": {
-        "continent": 7,
+        "continent": 6,
         "deep": 1,
-        "ice-cap": 16,
-        "island": 20,
+        "ice-cap": 10,
+        "island": 22,
         "mine": 20,
         "ocean": 1,
-        "peak": 17,
+        "peak": 13,
         "port": 12,
-        "range": 18,
-        "sea": 4,
+        "range": 14,
+        "sea": 5,
         "settlement": 40
       },
       "first_names": [
-        "Nahal Ocean",
-        "Sea of Vencoul",
-        "Sea of Hallodor",
-        "Sea of Zenorna",
-        "Sea of Isis"
+        "Naanbe Ocean",
+        "Sea of Thuco",
+        "Sea of Venor",
+        "Sea of Rimique",
+        "Sea of Urvelra"
       ],
-      "layers": "92ee85a626e8adc8b94cc5c31e6c319f98dba0b3d68afa1a3b0a8b9113397fc9",
-      "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
+      "layers": "c8245909cdb98c8625433ededdf08ccba4f4a6f02cd422662e9829911f84fa22",
+      "register": "9287f37b907ae928449d9c6ba7f86a63573cbc3b4b4e062df5000e6eb6f9ebad",
       "tiles": [
-        "e61d0d95d489298dc87b494dd8afd3a0e1e5d39cce73bfda5c7fd59a9ec83a41",
-        "0d5ad07e2a24a01c7991ee79f997c5ea941a9902e83d65d159bc14d8d4f51c4e",
-        "2c715d86b131b56102035565ced58f49afb3bee7d6ed8914a3149b7661d1da8a"
+        "79054e1e8848697bcc8edc1ee7faea70dd4dc9e69a36841ae93e9aca6f43c5c9",
+        "6043d6a8b432f0e4e3c82233fc54810deca178bd8e7517417a6c9fd313de7a4f",
+        "44f48ac2830abbc073a89c831c40485948d6e417da25c6eb4a0200f456e18199"
       ]
     },
     {
@@ -55,28 +55,28 @@
       "built": 2,
       "cells": 1,
       "climate": "u:sol/sys:0/body:3/moon:1|climate-v1|orbit|4500000kyr|3f859691d16f033c",
-      "deposits": 601,
+      "deposits": 578,
       "features": {
         "base": 2,
-        "crater": 1243,
+        "crater": 1140,
         "deep": 1,
-        "peak": 5,
-        "plains": 42,
-        "range": 5
+        "peak": 6,
+        "plains": 37,
+        "range": 6
       },
       "first_names": [
-        "Orri Range",
-        "Mount Orbe",
-        "Venelmi Range",
-        "Mount Mior",
-        "Ororbe Range"
+        "Dorel Range",
+        "Mount Antelzen",
+        "Driorbe Range",
+        "Mount Ganque",
+        "Isloka Range"
       ],
-      "layers": "9742964973fa28ed2e30925cca260f1a65fa1fd2c49e45d1720c8bb7a8f0e075",
-      "register": "704853807a378d884f63c40b88596b53e73b057fb3469773a24ebe7c17fc85a7",
+      "layers": "276661b12b8ac7b723654f11ab0982dc94d651226abdc99ff584ec17d2794007",
+      "register": "d7340a39000577df17d05434b3b40f6187d498750b13222904b4f6b7bf4c8b7a",
       "tiles": [
-        "a8d3682e654f46e191c37dd98a0f90fb7e7e04e63277a6861af91c9462bad27f",
-        "2a6b8928ea0000cacef4451630b8171e93ea74b04e89c9d68f52f3bd890bf4b5",
-        "736bafbdfcecc70fb540143ac4aad5e63d81869b9c71788deca22ec4ac6abd1e"
+        "03fa8a2948e0fba771b030a0580fa84fd85ac4c7952317ebbd327d5bc8ac9667",
+        "4cbf6994c703d069559bf7a2a8ec3f336cd803576227df1a328c64ed5225ad8b",
+        "9e38f5c65bbae3dc1e9629deca353bb5cffda3f27a5a2f7ff72b1e395192bae1"
       ]
     }
   ]

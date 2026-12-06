@@ -386,7 +386,9 @@ mod tests {
     #[test]
     fn a_jump_courier_finds_the_nearest_unvisited_star_and_a_route_to_another() {
         let mut k = Kernel::new();
-        let r = k.handle_json(r#"{"op":"open_universe","id":"v8","seed":"v8"}"#);
+        // "v9" since the draw change (6 Dec 2026): in v8 the first star of the
+        // home cell now has no neighbour within 2 pc; v9 to v12 all do.
+        let r = k.handle_json(r#"{"op":"open_universe","id":"v9","seed":"v9"}"#);
         assert!(r.contains("universe_opened"), "{r}");
         let cell = ask(&mut k, r#"{"op":"star_cell"}"#);
         let systems = cell["cell"]["systems"].as_array().unwrap();
@@ -559,7 +561,8 @@ mod tests {
             .unwrap();
         assert_eq!(ships.len(), 18);
         let mut k = Kernel::new();
-        let r = k.handle_json(r#"{"op":"open_universe","id":"v8","seed":"v8"}"#);
+        // The universe of the courier test above (v9 since the draw change).
+        let r = k.handle_json(r#"{"op":"open_universe","id":"v9","seed":"v9"}"#);
         assert!(r.contains("universe_opened"), "{r}");
         let cell = ask(&mut k, r#"{"op":"star_cell"}"#);
         let from = cell["cell"]["systems"][0]["address"]

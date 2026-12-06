@@ -1026,6 +1026,7 @@ pub fn run_manifest(
             seed,
             address: addr.clone(),
             remains: Default::default(),
+            texture: Default::default(),
         };
         let ev = Events {
             env: &env,

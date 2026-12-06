@@ -109,8 +109,13 @@ fn most_are_pulsars_young_and_dead_old() {
     }
     assert!(young > n * 8 / 10, "{young}");
     assert!(old < n / 10, "{old}");
+    // The mean birth field of the whole population: ordinary and magnetar
+    // births in their shares (the old target left the magnetars out, a 0.19
+    // dex miss it passed by luck; found at the draw change, 6 Dec 2026).
     let mean = logs / n as f64;
-    assert!((mean - s.log_field_t[0]).abs() < 0.15, "{mean}");
+    let want =
+        (1.0 - s.magnetar_share) * s.log_field_t[0] + s.magnetar_share * s.magnetar_log_field_t[0];
+    assert!((mean - want).abs() < 0.15, "{mean} against {want}");
 }
 
 #[test]

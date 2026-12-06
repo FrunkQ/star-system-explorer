@@ -272,8 +272,13 @@ fn a_shattered_world_leaves_its_core_as_a_notable_metal_body() {
     let s = Settings::default();
     let fits = Fits::new(sse_formation::hurley::Z_SUN);
     let mut found = false;
-    'outer: for text in ["f3-golden", "sb-psyche-1", "sb-psyche-2", "sb-psyche-3"] {
-        let seed = Seed::from_text(text);
+    // A rare outcome (about one drawn system in 130, old draws and new alike),
+    // so the search runs over a dozen seeds of 24 systems (widened at the draw
+    // change, 6 Dec 2026, when the first four held none).
+    let texts =
+        std::iter::once("f3-golden".to_string()).chain((1..=12).map(|k| format!("sb-psyche-{k}")));
+    'outer: for text in texts {
+        let seed = Seed::from_text(&text);
         for n in 0..24u64 {
             let sys = scenario::system(n);
             let dsc = disc::Disc::new(disc::disc_params(
