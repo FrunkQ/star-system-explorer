@@ -272,8 +272,15 @@ export function broadcastHub(room: string, id: string): Hub {
  * `opened` settles true on the first connection, false if none within
  * `timeoutMs` (the caller may then use a same-browser room instead).
  */
-export function relayHub(site: string, room: string, id: string, opts: { timeoutMs?: number } = {}): Hub & { opened: Promise<boolean> } {
+/** A fresh GM key for a relay room: the room keeps its hash, and refuses any other screen that joins as the GM. */
+export function gmRoomKey(): string {
+  const b = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+export function relayHub(site: string, room: string, id: string, opts: { timeoutMs?: number; key?: string } = {}): Hub & { opened: Promise<boolean> } {
   const url = new URL(`signal/${room}?peer=${encodeURIComponent(id)}`, site);
+  if (opts.key) url.searchParams.set("key", opts.key);
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   const cbs: ((m: Wire) => void)[] = [];
   const waiting: string[] = [];

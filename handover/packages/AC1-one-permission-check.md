@@ -43,11 +43,23 @@ coordinator's item 7. Map of what was there: project file `sse4/audits/permissio
   state hash, so the screen skips the stub and stays in step. Players take changes only from peer `gm`; every hub
   stamps `from` as the relay does, and honours `to`.
 
+- **GM room key (Alex 6 Dec, "Yes to these").** The relay room (`worker/index.js`) refuses a `gm` peer without a key;
+  the first GM claims the room and the room keeps only the key's SHA-256 (cleared by an alarm a week on). A later
+  `gm` with another key is refused (403), also while a live GM socket holds the claim. The GM's hub makes a fresh key
+  per room (`gmRoomKey`, `relayHub(..., { key })`). Rooms are fresh per share, so nothing carries over.
+- **Screens kept on this computer (Alex 6 Dec: target local screens as well as network ones, the user defining them
+  and placing the window).** Opening a window from "On this computer" also keeps it (`sse4.screens.kept`, per
+  computer, never with the campaign): the display it sat on, its seat and split. "Open my screens" (on the Switchboard
+  header and in the panel) reopens them all in place at a press, finding a display by label and place, else label,
+  else size and place, else opening a window to drag; Forget drops one. Local windows join as their seat with its key,
+  through the same check as a remote link. Pure parts in `ui-contract/src/displays.ts` (`keptScreensFrom`,
+  `keepScreen`, `placeKept`), tested; the run through the browser is in `switchboard.e2e.mjs`.
+
 ## Honest limits
 - A normal player's machine still holds the universe's physics (it replays the log): hidden by the check, not secret.
   The sealed seat stays the choice for a strict table. GM notes and other audiences' notes are now truly kept back.
-- The relay room has no authentication: anyone with the room id can join as peer `gm` and push the GM out. A GM room
-  key would close it (a worker change; asked of Alex, question 2).
+- The same-browser channel (BroadcastChannel, for windows on the GM's own computer) carries no key: anything running
+  in the GM's own browser is the GM's.
 - About forty session methods still return their own early "GM only" refusals before `#call`; they are now
   redundant with the one check and can go in a later tidy.
 - Holdings and links read with no data view are shown at the lowest rung (`sse_record::LOWEST_TIER`); passing the
@@ -65,3 +77,4 @@ coordinator's item 7. Map of what was there: project file `sse4/audits/permissio
 - `tests/ui/permission-room.test.ts`: with `entryShown` always true, both tests fail; with the joined-seat binding and
   the GM-only receive removed, the room test fails.
 - `tests/golden/areas/access.jsonl` holds the door's refusals as absolute lines.
+- `tests/ui/worker.test.ts` "the relay room has one GM": with the claim check removed, a second key joins and it fails.

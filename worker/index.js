@@ -1,9 +1,13 @@
 // The v4 site's Worker (H9.2): serves the built site from dist/ and relays
 // signalling for player rooms. A room is one Durable Object that forwards
 // messages between the sockets joined to it (the GM and the players' screens)
-// and stores nothing: no campaign data lives on the server.
+// and stores no campaign data: the only thing a room keeps is a hash of its
+// GM's key, cleared a week after the GM claimed it.
 //
 //   GET /signal/<room>?peer=<id>  (WebSocket)  join a room as <id>
+//   GET /signal/<room>?peer=gm&key=<k>          join as the room's GM. The first
+//     GM to join claims the room with its key; any later `gm` must bring the
+//     same key or is refused (403), so a player cannot stand in for the GM.
 //   Messages are JSON objects; the room adds `from`. One with `to` goes to that
 //   peer only; others go to every other peer. When a peer leaves, the others
 //   hear { t: "left", from }. A message over MAX_BYTES is refused back to its
@@ -21,6 +25,9 @@
 
 const ROOM = /^\/signal\/([a-z0-9]{4,40})$/;
 const PEER = /^[a-z0-9-]{1,40}$/;
+const GM = "gm";
+const KEY = /^[A-Za-z0-9_-]{16,64}$/;
+const CLAIM_MS = 7 * 86400 * 1000;
 const MAX_PEERS = 32;
 const MAX_BYTES = 4 * 1024 * 1024;
 
@@ -98,9 +105,15 @@ export default {
     if (request.headers.get("Upgrade") !== "websocket") return new Response("expected a WebSocket", { status: 426 });
     const peer = url.searchParams.get("peer") ?? "";
     if (!PEER.test(peer)) return new Response("bad peer id", { status: 400 });
+    if (peer === GM && !KEY.test(url.searchParams.get("key") ?? "")) return new Response("the GM joins with its key", { status: 403 });
     return env.ROOMS.get(env.ROOMS.idFromName(m[1])).fetch(request);
   },
 };
+
+async function keyHash(key) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(d), (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 export class SignalRoom {
   constructor(state) {
@@ -108,14 +121,34 @@ export class SignalRoom {
   }
 
   async fetch(request) {
-    const peer = new URL(request.url).searchParams.get("peer");
+    const url = new URL(request.url);
+    const peer = url.searchParams.get("peer");
     const sockets = this.state.getWebSockets();
     if (sockets.length >= MAX_PEERS) return new Response("room is full", { status: 429 });
+    const tags = [peer];
+    if (peer === GM) {
+      const key = url.searchParams.get("key") ?? "";
+      if (!KEY.test(key)) return new Response("the GM joins with its key", { status: 403 });
+      const hash = await keyHash(key);
+      // The claim: what the room stored, else the key a live GM socket carries.
+      const live = this.state.getWebSockets(GM).map((ws) => this.state.getTags(ws)[1]).find(Boolean);
+      const claim = (await this.state.storage.get("gm")) ?? live;
+      if (claim && claim !== hash) return new Response("this room already has its GM", { status: 403 });
+      if (!claim) {
+        await this.state.storage.put("gm", hash);
+        await this.state.storage.setAlarm(Date.now() + CLAIM_MS);
+      }
+      tags.push(hash);
+    }
     // A peer that reconnects replaces its old socket.
     for (const old of this.state.getWebSockets(peer)) old.close(1000, "replaced");
     const pair = new WebSocketPair();
-    this.state.acceptWebSocket(pair[1], [peer]);
+    this.state.acceptWebSocket(pair[1], tags);
     return new Response(null, { status: 101, webSocket: pair[0] });
+  }
+
+  async alarm() {
+    await this.state.storage.deleteAll();
   }
 
   webSocketMessage(ws, data) {

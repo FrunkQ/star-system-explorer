@@ -58,6 +58,55 @@ test("the Worker serves the site and sends only well-formed room joins to rooms"
   assert.equal(await (await worker.fetch(new Request("https://x/signal/../etc", ws), env)).text(), "site");
 });
 
+test("the relay room has one GM: the first key claims it, any other `gm` is refused", async () => {
+  const env = { ASSETS: { fetch: async () => new Response("site") }, ROOMS: { idFromName: (n: string) => n, get: () => ({ fetch: async () => new Response("room") }) } };
+  const ws = { headers: { Upgrade: "websocket" } };
+  assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=gm", ws), env)).status, 403, "no key, no GM");
+  assert.equal((await worker.fetch(new Request("https://x/signal/abcd1234?peer=gm&key=short", ws), env)).status, 403);
+
+  const st = fakeState() as ReturnType<typeof fakeState> & { storage: { get(k: string): Promise<unknown>; put(k: string, v: unknown): Promise<void>; setAlarm(t: number): Promise<void>; deleteAll(): Promise<void> } };
+  const kept = new Map<string, unknown>();
+  let alarm = 0;
+  st.storage = { get: async (k) => kept.get(k), put: async (k, v) => void kept.set(k, v), setAlarm: async (t) => void (alarm = t), deleteAll: async () => kept.clear() };
+  const accept = st.acceptWebSocket;
+  st.acceptWebSocket = (s: Sock, tags: string[]) => {
+    accept(s, tags);
+    (s as Sock & { tags: string[] }).tags = tags;
+  };
+  st.getTags = (s: Sock) => (s as Sock & { tags?: string[] }).tags ?? [s.tag];
+  // Stand-ins for the Workers runtime's socket pair and its 101 answer, which Node's Response refuses.
+  const g = globalThis as unknown as { WebSocketPair?: unknown; Response: typeof Response };
+  const RealResponse = g.Response;
+  g.WebSocketPair = class {
+    0 = sock("client");
+    1 = sock("server");
+  };
+  g.Response = class extends RealResponse {
+    constructor(body: BodyInit | null, init?: ResponseInit & { webSocket?: unknown }) {
+      super(body, init?.status === 101 ? { status: 200 } : init);
+    }
+  } as typeof Response;
+  try {
+    const room = new SignalRoom(st);
+    const join = (q: string) => room.fetch(new Request(`https://x/signal/abcd1234?${q}`));
+    const gmKey = "a".repeat(48);
+    assert.equal((await join(`peer=gm&key=${gmKey}`)).status, 200, "the first GM claims the room");
+    assert.ok(alarm > 0, "the claim is cleared a week on");
+    assert.equal(typeof kept.get("gm"), "string");
+    assert.notEqual(kept.get("gm"), gmKey, "only a hash is kept");
+    assert.equal((await join(`peer=gm&key=${"b".repeat(48)}`)).status, 403, "a player cannot join as the GM");
+    assert.equal((await join(`peer=gm&key=${gmKey}`)).status, 200, "the GM reconnects with its key");
+    assert.equal((await join("peer=p1")).status, 200, "players join as before");
+    // Even with the stored claim gone, the live GM socket's key still holds the room.
+    kept.clear();
+    assert.equal((await join(`peer=gm&key=${"c".repeat(48)}`)).status, 403);
+    await room.alarm();
+  } finally {
+    g.Response = RealResponse;
+    delete g.WebSocketPair;
+  }
+});
+
 test("sector data: only named reads pass, answers carry attribution and are cached", async () => {
   const { tmapUpstream, ATTRIBUTION } = await import("../../worker/index.js");
   const u = (p: string) => tmapUpstream(new URL(`https://v4.example${p}`));
