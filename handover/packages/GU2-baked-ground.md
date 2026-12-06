@@ -108,6 +108,30 @@ Known: the landform read's window does not follow a long walk (it is read once r
 covers the 1.9 km walk and the levels fine enough to draw a 5 m feature). Profiles that call `tanh` and `exp` (step,
 mound, ring) can differ by a last bit between JavaScript engines; the bumps themselves stay exact.
 
+## Part 3: running rivers (6 Dec 2026)
+
+GU3c (PR 1004, the landform thread) added `rivers` to the site read: each a downstream line of vertices with the
+water's surface `z_m`, the floor `bank_m`, the water now (`width_m`, `depth_m`), the bankfull channel
+(`channel_width_m`, `channel_depth_m`), speed and heading. Split agreed: the kernel side there, all drawing here.
+
+- **Channels carved** (`ground-rivers.ts` `RiverCarves`): per node, the lowest any nearby segment lets the ground
+  stand: a parabolic bed from z − depth at the centre up to the bankfull top at the channel's edge, then banks at
+  `RIVER_BANK_SLOPE` 0.5 until they meet the ground. The carve goes into the same per-level stamp array as the
+  landforms (after them), at every level including level 0, so the chain is untouched (a test) and a level carves a
+  channel from 3 nodes across, whole from 6. Where the floor climbs along the line and the water holds level, the
+  channel is cut down from the banks as GU3 asked.
+- **Water** (`riverMesh`): a ribbon at the surface, 1.1 times the water's width so the drawn banks make the shore,
+  marked wet so the sea's shading draws it (Fresnel, sky, glint, the liquid's body). Each vertex carries the heading
+  and speed: two short ripple trains either side of the flow are carried downstream at the kernel's speed
+  (`RIVER_RIPPLES`), and froth follows the Froude number (none below 0.6, up to 40% from 1.2; `riverFroth`). A frozen
+  river is a dry white ribbon of ice; a dry bed has only its channel. The flow's clock is the sea's.
+- **Walk**: on a river's water or ice the walk stands on its surface (`riverWaterAt`), not the bed.
+- The ground note names the rivers carved and whether their water runs; `data-ground-rivers` counts them.
+- Fudge rows: "Baked ground: river bank slope", "river ripples", "river froth".
+
+Known: the dry bed's material is the ground's own (GU4 gives beds their grain); rivers wider than the floor are not
+yet water cover in the kernel's tiles, so the far mesh beyond the baked ground shows no river.
+
 ## Next
 
 - GU4 materials on the levels (the look texture is level 0's reflectance today).

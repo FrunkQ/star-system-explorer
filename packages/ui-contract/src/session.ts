@@ -173,6 +173,8 @@ export interface GroundCharacterRead {
   airless: boolean;
   tiles: { key: { face: number; level: number; x: number; y: number }; samples: number; spacing_m: number; packed: Record<string, string> }[];
   landforms?: { floor_m: number; landforms: { row: string; shape: string; lat_deg: number; lon_deg: number; size_m: number; height_m: number; facing_rad: number }[]; counts: Record<string, number> };
+  /** GU3c: the rivers crossing the site window, each a downstream line of vertices (crates/sse-surface/src/rivers.rs). */
+  rivers?: { id: number; joins?: number; state: string; style: string; liquid?: string; dry_for_myr?: number; slope: number; vertices: { lat_deg: number; lon_deg: number; z_m: number; bank_m: number; width_m: number; depth_m: number; channel_width_m: number; channel_depth_m: number; speed_m_s: number; heading_rad: number; discharge_m3_s: number; channel_discharge_m3_s: number; bed_grain_m: number; bed_moving: boolean }[] }[];
 }
 
 export interface ViewSession {
