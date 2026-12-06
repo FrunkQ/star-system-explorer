@@ -302,6 +302,40 @@ pub fn snow_year(r: &SnowRules, temps: &[f64], precip_m: &[f64]) -> SnowYear {
 /// Depth of lying snow or frost, m, from its mass per square metre and the
 /// density of the condensate it is made of: settled snow is `snow_settled_share`
 /// of that density.
+/// PQ15c and IC1: the share of ground hidden by lying snow or frost of a
+/// depth, read off its block (`sse.surface.snow_cover_fraction`) once per
+/// call at `steps` + 1 even depths up to where it hides all but a thousandth
+/// (found by doubling). Returns that depth, m, and the shares; read them
+/// with [`cover_share_at`]. The climate's frost and the ground's picture
+/// read the same table.
+pub fn cover_share_table(steps: usize) -> (f64, Vec<f64>) {
+    let share = |d: f64| {
+        sse_physics::run("sse.surface.snow_cover_fraction", &[d])
+            .map(|o| o[0])
+            .unwrap_or(0.0)
+    };
+    let mut top = 1e-4;
+    while share(top) < 0.999 && top < 1e3 {
+        top *= 2.0;
+    }
+    let shares = (0..=steps.max(1))
+        .map(|k| share(top * k as f64 / steps.max(1) as f64))
+        .collect();
+    (top, shares)
+}
+
+/// The share hidden at `depth_m` from a [`cover_share_table`].
+pub fn cover_share_at(top_m: f64, shares: &[f64], depth_m: f64) -> f64 {
+    let n = shares.len();
+    if n < 2 || depth_m <= 0.0 {
+        return 0.0;
+    }
+    let x = (depth_m / top_m * (n - 1) as f64).min((n - 1) as f64);
+    let i = (x as usize).min(n - 2);
+    let a = x - i as f64;
+    shares[i] + (shares[i + 1] - shares[i]) * a
+}
+
 pub fn lying_depth_m(snow_settled_share: f64, kg_m2: f64, condensed_kg_m3: f64) -> f64 {
     kg_m2.max(0.0) / (condensed_kg_m3 * snow_settled_share).max(1e-9)
 }
