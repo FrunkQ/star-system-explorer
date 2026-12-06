@@ -13,7 +13,8 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, Vector2, Vector3 } from "three";
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, Vector2, Vector3 } from "three";
+import type { WireLook } from "./wire-look.ts";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 import { Discard, Fn, If, Loop, abs, atan, asin, attribute, clamp, cross, dot, float, floor, int, ivec2, length, log2, max, mix, normalize, positionWorld, select, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
@@ -37,6 +38,8 @@ export interface GroundLight {
 
 export interface GroundFrame {
   look: "true" | "3d" | "wireframe";
+  /** Wireframe's look (WF1): Vector adds the lines as light; the others draw them plain. */
+  wire?: WireLook;
   /** The eye in the site's frame, m. */
   eye: [number, number, number];
   /** Toward the sun, unit, site frame. */
@@ -298,6 +301,7 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
         const on = k <= finest;
         meshes[k]!.visible = on && f.look !== "3d";
         meshes[k]!.material = f.look === "wireframe" ? mats.wire : mats.true;
+        if (f.look === "wireframe" && mats.wire.blending !== (f.wire === "vector" ? AdditiveBlending : NormalBlending)) ((mats.wire.blending = f.wire === "vector" ? AdditiveBlending : NormalBlending), (mats.wire.transparent = f.wire === "vector"), (mats.wire.needsUpdate = true));
         if (!on) {
           places.push(null);
           continue;
