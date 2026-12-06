@@ -50,3 +50,5 @@ ground). Each pins points' numbers and a 1.5 km window's landforms.
 - Mars reads dust-mantled almost everywhere (the tile's own rule: no dust layer means fully mantled).
 - Every count, size and threshold is a fudge row (GU3-*); every citation is unverified from memory
   (`docs/citations/ground-character.md`).
+- The new `ground.wear` process changes the base-time pack, so the time crate golden's `manifest` hash was
+  re-blessed (`tests/golden/time.json`, that one line only; the run digest is unchanged).
