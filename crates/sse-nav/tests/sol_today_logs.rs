@@ -8,6 +8,11 @@ use sse_nav::scenario::sol;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// The pack's dates count from J2000.0 (its `dates` declaration); the nav
+/// fixture these tests fly the logs in (`tests/fixtures/nav/sol.json`) keeps
+/// its own clock with J2000.0 at its `t0_s`, so the logs are moved onto it.
+const FIX_J2000: i64 = 63_115_200_000;
+
 fn logs() -> BTreeMap<String, FlightLog> {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../store-packs/sol-today/logs");
     // The showcase logs (build_logs.py) and, under departed/, one per craft that left Earth orbit
@@ -23,8 +28,9 @@ fn logs() -> BTreeMap<String, FlightLog> {
     let mut out = BTreeMap::new();
     for p in names {
         let text = std::fs::read_to_string(&p).unwrap();
-        let l: FlightLog =
+        let mut l: FlightLog =
             serde_json::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
+        l.moved_by(FIX_J2000).unwrap();
         let stem = p.file_stem().unwrap().to_string_lossy().to_string();
         assert_eq!(stem, l.construct, "file name and construct");
         assert!(out.insert(stem.clone(), l).is_none(), "{stem} twice");
@@ -200,7 +206,7 @@ fn cassini_cruise_against_horizons() {
     let mut worst = 0.0_f64;
     for (date, m) in measure {
         let jd = m["jd"].as_f64().unwrap();
-        let t = (63_115_200_000.0 + (jd - 2_451_545.0) * 86_400.0) as i64;
+        let t = (FIX_J2000 as f64 + (jd - 2_451_545.0) * 86_400.0) as i64;
         let r: Vec<f64> = m["r_km"]
             .as_array()
             .unwrap()
@@ -266,7 +272,7 @@ fn iss_phase_drift_against_horizons() {
     let mut first = f64::NAN;
     for (date, m) in hz["iss_measure"].as_object().unwrap() {
         let jd = m["jd"].as_f64().unwrap();
-        let t = (63_115_200_000.0 + (jd - 2_451_545.0) * 86_400.0) as i64;
+        let t = (FIX_J2000 as f64 + (jd - 2_451_545.0) * 86_400.0) as i64;
         let r: Vec<f64> = m["r_km"]
             .as_array()
             .unwrap()
@@ -357,7 +363,7 @@ fn departed_cruise_against_horizons() {
         let l = &all[id];
         for (date, m) in dates.as_object().unwrap() {
             let jd = m["jd"].as_f64().unwrap();
-            let t = (63_115_200_000.0 + (jd - 2_451_545.0) * 86_400.0) as i64;
+            let t = (FIX_J2000 as f64 + (jd - 2_451_545.0) * 86_400.0) as i64;
             let r: Vec<f64> = m["r_km"]
                 .as_array()
                 .unwrap()
@@ -433,7 +439,7 @@ fn stations_and_crewed_flights_have_logs() {
     // 11:03 UTC (Wikidata's August date for it was wrong), and Progress 1 burns up on 8 Feb 1978.
     let soyuz17 = all["soyuz-17"].pieces.last().unwrap();
     assert!(matches!(soyuz17.state, State::Landed { .. }));
-    let feb9 = 63_115_200_000 - 9_092 * 86_400 - 3_600; // 1975 Feb 9 11:00 UTC, about (J2000 is noon)
+    let feb9 = FIX_J2000 - 9_092 * 86_400 - 3_600; // 1975 Feb 9 11:00 UTC, about (J2000 is noon)
     assert!(
         (soyuz17.from_s - feb9).abs() < 2 * 3_600,
         "Soyuz 17 lands on 9 Feb 1975"
@@ -494,8 +500,8 @@ fn crews_ride_the_craft_their_logs_fly() {
             "{} has no person",
             l["person"]
         );
-        let from = l["from_s"].as_i64().unwrap();
-        let to = l["to_s"].as_i64().unwrap_or(from + 86_400);
+        let from = l["from_s"].as_i64().unwrap() + FIX_J2000;
+        let to = l["to_s"].as_i64().map_or(from + 86_400, |t| t + FIX_J2000);
         assert!(to > from, "{l}");
         if let Some(on) = l["on"].as_str() {
             let log = all.get(on).unwrap_or_else(|| panic!("{on}: no log"));
@@ -515,7 +521,7 @@ fn crews_ride_the_craft_their_logs_fly() {
         &outside[..outside.len().min(30)]
     );
     // 20 July 1969, 20:17 UTC: Armstrong and Aldrin in Eagle on the Moon, Collins in Columbia.
-    let landing = 63_115_200_000 - 11_122 * 86_400 + 8 * 3_600 + 17 * 60 + 40;
+    let landing = -11_122 * 86_400 + 8 * 3_600 + 17 * 60 + 40;
     let mut up: Vec<(&str, &str)> = legs
         .iter()
         .filter(|l| {
@@ -681,12 +687,12 @@ fn the_log_index_lists_every_log() {
         let text = std::fs::read_to_string(dir.join(r["path"].as_str().unwrap())).unwrap();
         assert!(text.contains(id), "{id}: path");
         assert_eq!(
-            r["from_s"].as_i64().unwrap(),
+            r["from_s"].as_i64().unwrap() + FIX_J2000,
             l.pieces[0].from_s,
             "{id}: from"
         );
         assert_eq!(
-            r["to_s"].as_i64(),
+            r["to_s"].as_i64().map(|t| t + FIX_J2000),
             l.pieces.last().unwrap().to_s,
             "{id}: to"
         );

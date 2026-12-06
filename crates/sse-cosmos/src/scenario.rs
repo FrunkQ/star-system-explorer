@@ -58,6 +58,11 @@ use sse_pack::PackManifest;
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct CosmologyPack {
     pub params: Params,
+    /// The universe's present, whole seconds from the origin (time design
+    /// ruling 12A.1): the one zero point every date is read against. Set
+    /// from `params.present_s`; `params.now_gyr` is this divided.
+    #[serde(default)]
+    pub present_s: i64,
     pub web: WebParams,
     pub epochs: EpochParams,
     #[serde(default)]
@@ -95,6 +100,19 @@ pub struct CosmologyPack {
     pub slot: crate::slot::SlotParams,
 }
 
+/// A whole number of seconds from a pack value: an integer, a double with
+/// no fraction (a pack number is read as its nearest double first, TP4b), or
+/// digits.
+fn whole_seconds(v: &serde_json::Value) -> Option<i64> {
+    v.as_i64()
+        .or_else(|| {
+            v.as_f64()
+                .filter(|x| x.fract() == 0.0 && x.abs() < 9.2e18)
+                .map(|x| x as i64)
+        })
+        .or_else(|| v.as_str().and_then(|t| t.parse().ok()))
+}
+
 /// The pack fields that moved to the sheet, with the sheet's id for each.
 const SHEET_FIELDS: [(&str, &str); 7] = [
     ("h0", "H0"),
@@ -118,7 +136,9 @@ impl CosmologyPack {
         // DM1: the measured parameters live on the master data sheet's
         // Cosmos group and arrive through the constants handle. A pack that
         // still sets one is told where it went.
-        let mut now_gyr = 13.8;
+        // Time design ruling 12A.1: the present is stated once, to the
+        // second, as `present_s`; the cosmology reads it as Gyr by dividing.
+        let mut present_s = None;
         if let Some(p) = json.get_mut("params").and_then(|p| p.as_object_mut()) {
             let moved: Vec<&str> = SHEET_FIELDS
                 .iter()
@@ -131,16 +151,22 @@ impl CosmologyPack {
                     moved.join(", ")
                 ));
             }
-            if let Some(n) = p.get("now_gyr").and_then(|n| n.as_f64()) {
-                now_gyr = n;
+            if p.contains_key("now_gyr") {
+                return Err("cosmology settings: now_gyr is no longer set; the present is params.present_s, whole seconds from the origin (time design 12A.1)".into());
             }
+            present_s = p.get("present_s").and_then(whole_seconds);
         }
+        let present_s = present_s.ok_or(
+            "cosmology settings: params.present_s (whole seconds from the origin) is missing",
+        )?;
+        let now_gyr = present_s as f64 / sse_core::sheet::YR_JULIAN / 1.0e9;
         if let Some(o) = json.as_object_mut() {
             o.insert(
                 "params".into(),
                 serde_json::to_value(Params::from_cosmos(&sse_core::constants::cosmos(), now_gyr))
                     .map_err(|e| format!("cosmology settings: {e}"))?,
             );
+            o.insert("present_s".into(), present_s.into());
         }
         serde_json::from_value(json).map_err(|e| format!("cosmology settings: {e}"))
     }

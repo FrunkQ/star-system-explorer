@@ -697,8 +697,8 @@ fn look_ahead_through_the_api() {
     assert!(r["work_units"].as_u64().unwrap() > 1000);
     let e0 = &r["events"][0];
     assert_eq!(
-        e0["year"].as_i64().unwrap(),
-        9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64
+        e0["at_s"].as_i64().unwrap(),
+        (9_230_000_000 + (e0["age_myr"].as_f64().unwrap() * 1.0e6).round() as i64) * 31_557_600
     );
     // The main chronicle is untouched until commit.
     let mid = send(
@@ -2267,9 +2267,11 @@ fn orbits_clock_and_calendar() {
     eprintln!("v3 orbits: {days:?} of {}", v["bodies"]);
     assert!(days.iter().any(|d| (d.1 - 365.25).abs() < 1.0), "{days:?}");
 
-    // The campaign clock: unset, set, moved back, read.
+    // The campaign clock: unset (it reads the universe's present), set,
+    // moved back, read.
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
-    assert!(n.get("at_s").is_none(), "{n}");
+    assert_eq!(n["at_s"], crate::clock::present_s(), "{n}");
+    assert_eq!(n["set"], false, "{n}");
     let s1 = send(
         &mut k,
         serde_json::json!({"op": "set_campaign_now", "at_s": 5000}),
@@ -2281,6 +2283,7 @@ fn orbits_clock_and_calendar() {
     assert_ne!(s1["state_hash"], s2["state_hash"]);
     let n = send(&mut k, serde_json::json!({"op": "campaign_now"}));
     assert_eq!(n["at_s"], 4000);
+    assert_eq!(n["set"], true);
     assert_eq!(n["event_id"], s2["event_id"]);
 }
 
@@ -3252,8 +3255,8 @@ fn one_clock_and_the_two_ways_to_accept() {
             "{a1}"
         );
         assert_eq!(
-            a1["birth_year"].as_i64().unwrap(),
-            a0["birth_year"].as_i64().unwrap() - 2_000_000_000,
+            a1["birth_s"].as_i64().unwrap(),
+            a0["birth_s"].as_i64().unwrap() - 2_000_000_000 * 31_557_600,
             "born 2 Gyr earlier"
         );
         assert_eq!(
@@ -3295,9 +3298,10 @@ fn one_clock_and_the_two_ways_to_accept() {
             serde_json::json!({"op": "commit_look_ahead", "branch": la["branch"],
             "accept": "campaign_now", "move_now_myr": ba + 500.0}),
         );
+        // A date on the one axis: the universe's present plus 500 Myr.
         assert_eq!(
             c["campaign_now_s"].as_i64().unwrap(),
-            500_000_000 * 31_557_600,
+            crate::clock::present_s() + 500_000_000 * 31_557_600,
             "{c}"
         );
         let now = send(k, serde_json::json!({"op": "campaign_now"}));
@@ -3312,10 +3316,7 @@ fn one_clock_and_the_two_ways_to_accept() {
             (b2["age_myr"].as_f64().unwrap() - (ba + 500.0)).abs() < 1e-6,
             "{b2}"
         );
-        assert_eq!(
-            b2["birth_year"], b0["birth_year"],
-            "the clock moves, births stay"
-        );
+        assert_eq!(b2["birth_s"], b0["birth_s"], "the clock moves, births stay");
         log.push(c);
 
         // Directly: keep the composition, then an age no galaxy could give.

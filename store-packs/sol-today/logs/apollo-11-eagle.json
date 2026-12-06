@@ -4,7 +4,7 @@
  "about": "The lunar module from undocking: descent, Tranquility Base, ascent, docking and its last orbit. The descent stage stays on the Moon as its own construct.",
  "pieces": [
   {
-   "from_s": 62154279879,
+   "from_s": -960920121,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth/body:moon",
@@ -15,17 +15,17 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62154279879
+     "epoch_s": -960920121
     }
    },
    "mark": "estimated",
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "Columbia's orbit after LOI-2",
-   "to_s": 62154284933
+   "to_s": -960915067
   },
   {
-   "from_s": 62154284933,
+   "from_s": -960915067,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth/body:moon",
@@ -36,17 +36,17 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62154284933
+     "epoch_s": -960915067
     }
    },
    "mark": "recorded",
    "src": "nasa-apollo-11-mission-report",
    "writer": "pack",
    "why": "descent orbit 57.2 by 9.1 nautical miles by the onboard computer (mission report section 4)",
-   "to_s": 62154288344
+   "to_s": -960911656
   },
   {
-   "from_s": 62154288344,
+   "from_s": -960911656,
    "state": {
     "kind": "course",
     "course": {
@@ -58,10 +58,10 @@
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "powered descent, 12 min 35 s",
-   "to_s": 62154289099
+   "to_s": -960910901
   },
   {
-   "from_s": 62154289099,
+   "from_s": -960910901,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth/body:moon",
@@ -72,10 +72,10 @@
    "src": "nssdca-craft",
    "writer": "pack",
    "why": "Tranquility Base (NSSDCA 1969-059C)",
-   "to_s": 62154366880
+   "to_s": -960833120
   },
   {
-   "from_s": 62154366880,
+   "from_s": -960833120,
    "state": {
     "kind": "course",
     "course": {
@@ -87,10 +87,10 @@
    "src": "nasa-sp-4029",
    "writer": "pack",
    "why": "ascent stage lifts off; the descent stage stays",
-   "to_s": 62154367315
+   "to_s": -960832685
   },
   {
-   "from_s": 62154367315,
+   "from_s": -960832685,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth/body:moon",
@@ -101,17 +101,17 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62154367315
+     "epoch_s": -960832685
     }
    },
    "mark": "recorded",
    "src": "nasa-apollo-11-mission-report",
    "writer": "pack",
    "why": "ascent orbit 47.3 by 9.5 nautical miles (mission report section 4)",
-   "to_s": 62154380139
+   "to_s": -960819861
   },
   {
-   "from_s": 62154380139,
+   "from_s": -960819861,
    "state": {
     "kind": "docked",
     "to": "apollo-11"
@@ -119,10 +119,10 @@
    "mark": "recorded",
    "src": "nasa-sp-4029",
    "writer": "pack",
-   "to_s": 62154387730
+   "to_s": -960812270
   },
   {
-   "from_s": 62154387730,
+   "from_s": -960812270,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth/body:moon",
@@ -133,7 +133,7 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62154387730
+     "epoch_s": -960812270
     }
    },
    "mark": "estimated",
@@ -144,7 +144,7 @@
  ],
  "events": [
   {
-   "at_s": 62154284933,
+   "at_s": -960915067,
    "kind": "burn",
    "mark": "estimated",
    "src": "nasa-apollo-11-mission-report",
@@ -154,7 +154,7 @@
    "why": "descent orbit insertion, 30 s, about 76 ft/s (from memory)"
   },
   {
-   "at_s": 62154289099,
+   "at_s": -960910901,
    "kind": "landing",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -162,7 +162,7 @@
    "why": "20:17:39.9, engine cutoff 20:17:41"
   },
   {
-   "at_s": 62154366880,
+   "at_s": -960833120,
    "kind": "split",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -174,7 +174,7 @@
    "why": "the ascent stage leaves the descent stage on the surface"
   },
   {
-   "at_s": 62154366880,
+   "at_s": -960833120,
    "kind": "launch",
    "mark": "recorded",
    "src": "nasa-sp-4029",
@@ -182,7 +182,7 @@
    "why": "lunar liftoff, 17:54:00.79"
   },
   {
-   "at_s": 62154380139,
+   "at_s": -960819861,
    "kind": "join",
    "mark": "recorded",
    "src": "nasa-sp-4029",

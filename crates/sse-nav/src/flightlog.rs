@@ -339,6 +339,45 @@ pub struct FlightLog {
     pub events: Vec<LogEvent>,
 }
 
+impl FlightLog {
+    /// Every date in the log moved by `ds` whole seconds: a pack whose dates
+    /// count from an anchor (Sol today's count from the universe's present,
+    /// its `dates` declaration) is read onto the one axis by adding the
+    /// anchor (time design section 4). Refused, not wrapped, past the axis.
+    pub fn moved_by(&mut self, ds: i64) -> Result<(), String> {
+        let mv = |t: &mut i64| -> Result<(), String> {
+            *t = t
+                .checked_add(ds)
+                .ok_or_else(|| format!("a date {t} moved by {ds} s falls off the time axis"))?;
+            Ok(())
+        };
+        for p in &mut self.pieces {
+            mv(&mut p.from_s)?;
+            if let Some(t) = p.to_s.as_mut() {
+                mv(t)?;
+            }
+            match &mut p.state {
+                State::Orbit { elements, .. } => mv(&mut elements.epoch_s)?,
+                State::Course { course } => match course {
+                    Course::Lambert { arrive_s, .. } => mv(arrive_s)?,
+                    Course::Coast { elements, .. } => mv(&mut elements.epoch_s)?,
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+        for e in &mut self.events {
+            mv(&mut e.at_s)?;
+            if let What::Stop(s) = &mut e.what {
+                if let Some(t) = s.planned_at_s.as_mut() {
+                    mv(t)?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Where a craft was, in the star's frame.
 #[derive(Clone, PartialEq, Debug, Serialize)]
 pub struct At {

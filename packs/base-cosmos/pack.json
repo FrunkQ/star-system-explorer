@@ -121,7 +121,6 @@
       "patch_model": {
         "id": "milky-way-like.v1",
         "about": "Default patch envelope (galaxy design 7 and 12, stage G0): a Milky-Way-like disc so systems can be formed before any galaxy exists. Closed-form; every number is a pack default with its source. Arms, bar, local texture and events arrive with G4 and G6.",
-        "now_gyr": 13.8,
         "galaxy_start_gyr": 0.8,
         "sun_radius_kpc": 8.2,
         "sources": {

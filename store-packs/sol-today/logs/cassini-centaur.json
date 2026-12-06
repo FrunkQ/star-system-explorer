@@ -4,7 +4,7 @@
  "about": "Left in orbit about the Sun after the Earth departure burn.",
  "pieces": [
   {
-   "from_s": 63045378843,
+   "from_s": -69821157,
    "state": {
     "kind": "course",
     "course": {

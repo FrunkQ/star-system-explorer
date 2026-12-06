@@ -4,8 +4,8 @@
  "about": "RS3 test log. Big burns and flybys only (Alex, 23 Nov 2026); trims left out (fudge: big-burns-only). Times are whole universe seconds as in tests/fixtures/nav/sol.json (J2000 = 63115200000), on TT/TDB: UTC dates have TT-UTC added. Flyby times and closest distances (from the planet's centre) are Horizons' osculating periapsis passages (COMMAND -32, centre 500@599 etc., queried 23 Nov 2026). The last piece is a hyperbola about the Sun (a < 0, e > 1). The 60 days on the pad before launch are authored.",
  "pieces": [
   {
-   "from_s": 62404223432,
-   "to_s": 62409407432,
+   "from_s": -710976568,
+   "to_s": -705792568,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -17,8 +17,8 @@
    "writer": "pack"
   },
   {
-   "from_s": 62409407432,
-   "to_s": 62409411032,
+   "from_s": -705792568,
+   "to_s": -705788968,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun/body:earth",
@@ -29,7 +29,7 @@
      "node_deg": 0.0,
      "peri_deg": 0.0,
      "m0_deg": 0.0,
-     "epoch_s": 62409407432
+     "epoch_s": -705792568
     }
    },
    "mark": "estimated",
@@ -38,14 +38,14 @@
    "why": "a 185 km parking orbit stands in for the Centaur's coast before departure"
   },
   {
-   "from_s": 62409411032,
-   "to_s": 62468879285,
+   "from_s": -705788968,
+   "to_s": -646320715,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:jupiter",
-     "arrive_s": 62468879285
+     "arrive_s": -646320715
     }
    },
    "mark": "recorded",
@@ -53,14 +53,14 @@
    "writer": "pack"
   },
   {
-   "from_s": 62468879285,
-   "to_s": 62536116297,
+   "from_s": -646320715,
+   "to_s": -579083703,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:saturn",
-     "arrive_s": 62536116297
+     "arrive_s": -579083703
     }
    },
    "mark": "recorded",
@@ -68,14 +68,14 @@
    "writer": "pack"
   },
   {
-   "from_s": 62536116297,
-   "to_s": 62675445587,
+   "from_s": -579083703,
+   "to_s": -439754413,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:uranus",
-     "arrive_s": 62675445587
+     "arrive_s": -439754413
     }
    },
    "mark": "recorded",
@@ -83,14 +83,14 @@
    "writer": "pack"
   },
   {
-   "from_s": 62675445587,
-   "to_s": 62788492597,
+   "from_s": -439754413,
+   "to_s": -326707403,
    "state": {
     "kind": "course",
     "course": {
      "kind": "lambert",
      "to": "u:sol/sys:sun/body:neptune",
-     "arrive_s": 62788492597
+     "arrive_s": -326707403
     }
    },
    "mark": "recorded",
@@ -98,7 +98,7 @@
    "writer": "pack"
   },
   {
-   "from_s": 62788492597,
+   "from_s": -326707403,
    "state": {
     "kind": "orbit",
     "around": "u:sol/sys:sun",
@@ -109,7 +109,7 @@
      "node_deg": 101.6327895441973,
      "peri_deg": 130.0648468201176,
      "m0_deg": 298.1427072673571,
-     "epoch_s": 62799624000
+     "epoch_s": -315576000
     }
    },
    "mark": "recorded",
@@ -119,14 +119,14 @@
  ],
  "events": [
   {
-   "at_s": 62409407432,
+   "at_s": -705792568,
    "kind": "launch",
    "mark": "recorded",
    "src": "nssdca-voyager-2",
    "writer": "pack"
   },
   {
-   "at_s": 62409411032,
+   "at_s": -705788968,
    "kind": "burn",
    "dv_m_s": 7190.0,
    "engine": "centaur-rl10-and-te-m-364-4",
@@ -136,7 +136,7 @@
    "why": "impulsive equivalent from a 185 km parking orbit to Horizons' Earth-relative speed of 10.15 km/s a day after launch; propellant left for RS2 parts"
   },
   {
-   "at_s": 62409411032,
+   "at_s": -705788968,
    "kind": "split",
    "into": [
     "voyager-2-centaur",
@@ -149,7 +149,7 @@
    "why": "the Centaur and the propulsion module are cast off after the departure burn; the hour is estimated"
   },
   {
-   "at_s": 62468879285,
+   "at_s": -646320715,
    "kind": "flyby",
    "body": "u:sol/sys:sun/body:jupiter",
    "periapsis_m": 722902790.0,
@@ -158,7 +158,7 @@
    "writer": "pack"
   },
   {
-   "at_s": 62536116297,
+   "at_s": -579083703,
    "kind": "flyby",
    "body": "u:sol/sys:sun/body:saturn",
    "periapsis_m": 160688830.0,
@@ -167,7 +167,7 @@
    "writer": "pack"
   },
   {
-   "at_s": 62675445587,
+   "at_s": -439754413,
    "kind": "flyby",
    "body": "u:sol/sys:sun/body:uranus",
    "periapsis_m": 107157280.0,
@@ -176,7 +176,7 @@
    "writer": "pack"
   },
   {
-   "at_s": 62788492597,
+   "at_s": -326707403,
    "kind": "flyby",
    "body": "u:sol/sys:sun/body:neptune",
    "periapsis_m": 29241270.0,

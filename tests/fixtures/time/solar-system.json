@@ -5,7 +5,7 @@
  "star_mass": 1.0,
  "z": 0.0142,
  "age_myr": 4570.0,
- "birth_year": 9230000000,
+ "birth_s": 291276648000000000,
  "planets": [
   {"name": "Mercury", "address": "u:sol/sys:0/body:0", "mass_me": 0.0553, "a_au": 0.38710, "e": 0.20563, "i_deg": 7.005, "node_deg": 48.331, "varpi_deg": 77.456, "mean_longitude_deg": 252.251},
   {"name": "Venus", "address": "u:sol/sys:0/body:1", "mass_me": 0.815, "a_au": 0.72333, "e": 0.00677, "i_deg": 3.395, "node_deg": 76.680, "varpi_deg": 131.53, "mean_longitude_deg": 181.98},

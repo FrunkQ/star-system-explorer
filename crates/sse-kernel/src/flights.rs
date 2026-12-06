@@ -722,6 +722,7 @@ impl Drawn {
         system: Option<&str>,
         logs: &[serde_json::Value],
         public: bool,
+        moved_s: i64,
     ) -> (usize, Vec<String>) {
         if logs.is_empty() {
             self.held.remove(source);
@@ -734,7 +735,10 @@ impl Drawn {
         };
         let mut skipped = vec![];
         for v in logs {
-            match serde_json::from_value::<FlightLog>(v.clone()) {
+            match serde_json::from_value::<FlightLog>(v.clone())
+                .map_err(|e| e.to_string())
+                .and_then(|mut l| l.moved_by(moved_s).map(|()| l))
+            {
                 Ok(l) => {
                     let i = h.logs.len();
                     h.by_id.insert(l.construct.clone(), i);

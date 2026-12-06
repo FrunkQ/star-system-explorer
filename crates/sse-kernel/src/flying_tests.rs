@@ -250,8 +250,14 @@ fn the_packs_recorded_flights_are_held_and_drawn() {
     let mut k = open();
     let root =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../store-packs/sol-today/logs");
+    // The pack's dates count from J2000.0 (its `dates` declaration); the nav
+    // fixture "sol" keeps its own clock with J2000.0 at T0, so the logs are
+    // moved onto it here.
     let read = |f: &str| -> J {
-        serde_json::from_str(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap()
+        let mut l: sse_nav::flightlog::FlightLog =
+            serde_json::from_str(&std::fs::read_to_string(root.join(f)).unwrap()).unwrap();
+        l.moved_by(T0).unwrap();
+        serde_json::to_value(l).unwrap()
     };
     let logs = vec![
         read("voyager-2.json"),

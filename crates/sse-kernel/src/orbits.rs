@@ -693,8 +693,8 @@ type Read = (
     BTreeMap<Address, MotionNote>,
 );
 
-/// The universe second of J2000.0 for `a`'s system: `time.j2000_s` on the
-/// top of its host chain (the root star).
+/// The universe second of J2000.0 for `a`'s system, from the anchor fact on
+/// the top of its host chain (the root star).
 fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
     let mut at = a.clone();
     for _ in 0..64 {
@@ -702,10 +702,7 @@ fn anchor_of(facts: &Facts, a: &Address) -> Option<i64> {
             .get(&at)
             .and_then(|r| r.get(crate::motion::ANCHOR_FIELD))
         {
-            return match v {
-                Value::Int(i) => i64::try_from(*i).ok(),
-                v => num(v).map(|x| m::round(x) as i64),
-            };
+            return crate::motion::anchor_from(v);
         }
         let row = facts.get(&at);
         let up = row
@@ -1174,7 +1171,10 @@ pub fn campaign_now(ch: &Chronicle, root: &Address) -> (Option<i64>, Option<Stri
 #[serde(deny_unknown_fields)]
 pub struct Calendar {
     pub name: String,
-    /// Universe time of day 1 of year `epoch_year`.
+    /// Day 1 of year `epoch_year`, whole seconds from the universe's present
+    /// (`present_s`, time design section 4): a calendar is a line anchored
+    /// at the present, so a pack never types a universe date (they are past
+    /// 2^53 s, beyond what a web page's numbers hold).
     pub epoch_s: i64,
     #[serde(default)]
     pub epoch_year: i64,

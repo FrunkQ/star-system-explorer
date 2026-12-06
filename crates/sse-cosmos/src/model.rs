@@ -123,6 +123,10 @@ pub struct PatchModel {
     pub id: String,
     #[serde(default)]
     pub about: String,
+    /// The patch's present, Gyr after the origin. Not typed in a pack: it is
+    /// the cosmology's `present_s` divided (time design 12A.1), unless a
+    /// galaxy's own envelope sets the patch (`envelope.rs`).
+    #[serde(default = "present_gyr")]
     pub now_gyr: f64,
     pub galaxy_start_gyr: f64,
     pub sun_radius_kpc: f64,
@@ -179,6 +183,13 @@ impl Default for Glows {
             ambient_h_m3: 1e6,
         }
     }
+}
+
+/// The shipped cosmology's present in Gyr, from its one stated second.
+fn present_gyr() -> f64 {
+    crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
+        .map(|c| c.params.now_gyr)
+        .expect("base cosmology states its present")
 }
 
 impl PatchModel {

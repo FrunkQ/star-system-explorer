@@ -15,7 +15,9 @@ import json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 PACK = os.path.join(HERE, "..", "..", "store-packs", "sol-today")
 SRC_FILE = os.path.join(HERE, "memorials_sources.json")
-J2000_S = 63115200000
+# Dates count in seconds from J2000.0 TT (the pack's "dates" declaration): the kernel and the screens add the
+# system's own J2000 universe second (time design section 4, a pack states its anchor and is not rewritten).
+J2000_S = 0
 AU_M = 149597870700.0
 
 

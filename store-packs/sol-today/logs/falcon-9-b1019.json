@@ -4,7 +4,7 @@
  "about": "Flight 20's booster: boost-back, entry and landing burns, then down on Landing Zone 1. It never flew again.",
  "pieces": [
   {
-   "from_s": 63619219953,
+   "from_s": 504019953,
    "state": {
     "kind": "course",
     "course": {
@@ -16,10 +16,10 @@
    "src": "spaceflight101-og2",
    "writer": "pack",
    "why": "MECO at T+2:23, 75 km, 1.67 km/s; boost-back from T+3:47, entry burn T+8:01 for 20 s, landing burn T+9:11 for 33 s. Delta-v of the three burns is not published; RS5's ascent and return physics flies them",
-   "to_s": 63619220392
+   "to_s": 504020392
   },
   {
-   "from_s": 63619220392,
+   "from_s": 504020392,
    "state": {
     "kind": "landed",
     "body": "u:sol/sys:sun/body:earth",
@@ -34,7 +34,7 @@
  ],
  "events": [
   {
-   "at_s": 63619220289,
+   "at_s": 504020289,
    "kind": "entry",
    "mark": "recorded",
    "src": "spaceflight101-og2",
@@ -42,7 +42,7 @@
    "why": "entry burn start"
   },
   {
-   "at_s": 63619220392,
+   "at_s": 504020392,
    "kind": "landing",
    "mark": "recorded",
    "src": "usaf-45sw-og2",

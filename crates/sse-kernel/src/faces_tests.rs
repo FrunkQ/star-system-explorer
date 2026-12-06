@@ -9,8 +9,11 @@ use sse_core::math as m;
 use std::collections::BTreeMap;
 
 const SOL: &str = "u:home/sys:sol";
-/// The universe second of J2000.0 in base-sol (`time.j2000_s`).
-const J2000_S: i64 = 63_115_200_000;
+/// The universe second of J2000.0 in base-sol: the universe's present
+/// (base-sol's anchor is 0 s after it, time design 12A.1).
+fn j2000_s() -> i64 {
+    crate::clock::present_s()
+}
 const DAY: i64 = 86_400;
 
 type V = [f64; 3];
@@ -103,7 +106,7 @@ fn on_world(d: V, (x, y, z): (V, V, V)) -> (f64, f64) {
 #[test]
 fn every_catalogued_world_turns() {
     let mut s = Sol::new();
-    let p = s.placed(&[J2000_S + 9_000 * DAY]);
+    let p = s.placed(&[j2000_s() + 9_000 * DAY]);
     let rule = |n: &str| p[n]["at"][0]["spin"].as_str().unwrap_or("none").to_string();
     for n in [
         "Mercury", "Venus", "Earth", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto",
@@ -133,7 +136,7 @@ fn every_catalogued_world_turns() {
 fn the_moon_shows_earth_its_near_side() {
     let mut s = Sol::new();
     // 1 to 30 January 2026, daily.
-    let t0 = J2000_S + 9_497 * DAY;
+    let t0 = j2000_s() + 9_497 * DAY;
     let times: Vec<i64> = (0..30).map(|i| t0 + i * DAY).collect();
     let p = s.placed(&times);
     let moon = &p["Moon"];
@@ -160,7 +163,7 @@ fn the_moon_shows_earth_its_near_side() {
 fn io_faces_jupiter() {
     let mut s = Sol::new();
     let times: Vec<i64> = (0..12)
-        .map(|i| J2000_S + 9_000 * DAY + i * 4 * 3600)
+        .map(|i| j2000_s() + 9_000 * DAY + i * 4 * 3600)
         .collect();
     let p = s.placed(&times);
     for i in 0..times.len() {
@@ -180,7 +183,7 @@ fn io_faces_jupiter() {
 #[test]
 fn the_models_match_each_worlds_tilt_and_day() {
     let mut s = Sol::new();
-    let t = J2000_S + 9_000 * DAY;
+    let t = j2000_s() + 9_000 * DAY;
     let dt = 600;
     let p = s.placed(&[t, t + dt, t + 3600]);
     for n in [

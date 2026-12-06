@@ -22,9 +22,19 @@ pub const HALOES: [(&str, f64); 3] = [
     ("group", 1.0e13),
 ];
 
-/// The cosmology's present, Gyr after the origin (DM6's dated calls).
+/// The cosmology's present, Gyr after the origin: `present_s` divided.
 pub(crate) fn now_gyr() -> Result<f64, Response> {
     Ok(settings()?.params.now_gyr)
+}
+
+/// The universe's present, whole seconds from the origin (time design
+/// ruling 12A.1), stated once in base-cosmology. Read once per thread: the
+/// pack is compiled in and its present never changes.
+pub(crate) fn present_s() -> i64 {
+    thread_local! {
+        static PRESENT: i64 = settings().map(|c| c.present_s).expect("base cosmology states present_s");
+    }
+    PRESENT.with(|p| *p)
 }
 
 fn settings() -> Result<CosmologyPack, Response> {
