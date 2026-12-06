@@ -24,7 +24,7 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape, adaptedExposureIn, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
@@ -610,6 +610,12 @@
   onDestroy(() => {
     cancelAnimationFrame(raf);
     gpu?.dispose();
+  });
+  // Flying down or standing on the ground, every frame counts: pictures built ahead for other screens wait until the
+  // eye is back at the map or Land is left (ui-contract settle.ts `holdBackground`; 6 Dec 2026, stalls of up to 2.3 s
+  // behind Land on Mars while the world-picture warm-up ran).
+  $effect(() => {
+    if (phase === "flying" || phase === "down") return holdBackground();
   });
 
   // Quality in True (VP4 part 2b, VP5): placed by the device's measured speed on the land-true recipe, stepped down on

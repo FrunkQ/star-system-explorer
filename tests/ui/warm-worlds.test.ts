@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { noteWorldChosen, USE_KEEP, USE_KEY, warmCount, warmOrder, warmWorlds, worldUses } from "../../packages/views/body/src/warm-worlds.ts";
 import { surfaceKept } from "../../packages/views/body/src/surface.ts";
-import type { SceneSubject } from "../../packages/ui-contract/src/index.ts";
+import { holdBackground, type SceneSubject } from "../../packages/ui-contract/src/index.ts";
 
 const body = (address: string, kind: string, a_au: number, parent?: string): SceneSubject => ({ address, kind, label: address, ...(parent ? { parent } : {}), orbit: { a_au, phase_deg: 0 } }) as unknown as SceneSubject;
 const sun = { address: "sun", kind: "star", label: "Sun" } as unknown as SceneSubject;
@@ -118,6 +118,31 @@ test("while the page is busy only the chosen world is drawn; the rest wait; a st
   assert.equal(await run, 2);
   assert.deepEqual(built, ["io", "mercury"], "the chosen world at once; the next only once quiet");
   assert.equal(pauses, 3);
+});
+
+test("while a live view holds background work (Land), nothing is drawn, not even the chosen world; let go, it carries on", async () => {
+  const f = fakeSession({ id: "held" });
+  const ctx = { session: f.session } as never;
+  const release = holdBackground();
+  let pauses = 0;
+  const built: string[] = [];
+  const run = warmWorlds(ctx, "s", sol, {
+    stopped: () => built.length >= 1,
+    mayRead: () => true,
+    pause: async () => {
+      if (++pauses === 3) {
+        assert.deepEqual(f.asked, [], "nothing read while held");
+        release();
+      }
+    },
+    selected: () => "io",
+    count: 6,
+    built: (a) => built.push(a),
+  });
+  assert.equal(await run, 1);
+  assert.deepEqual(built, ["io"], "the chosen world first once let go");
+  assert.equal(pauses, 3);
+  release();
 });
 
 test("past the keep, the world shown longest ago is dropped first", async () => {

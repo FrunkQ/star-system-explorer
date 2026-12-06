@@ -8,7 +8,7 @@
 // "Most used" is this browser's own count of how often each world was chosen (kept in local storage, a convenience
 // only: a private window starts from nothing). Worlds never chosen follow in a plain order that suits a first visit:
 // planets before moons, then nearest the star first, a moon by its planet's place, then its own.
-import type { SceneSubject, ViewContext } from "../../../ui-contract/src/index.ts";
+import { backgroundHeld, type SceneSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
 import { loadSurface, surfaceKept, airRead } from "./surface.ts";
 import { yearOf } from "./ground-season.ts";
 import { readTrueWorld, trueSurfaces } from "./true-store.ts";
@@ -113,6 +113,12 @@ export async function warmWorlds(ctx: Pick<ViewContext, "session">, system: stri
   let built = 0;
   for (;;) {
     if (hooks.stopped()) return built;
+    // A live view in front (Land, flying down or standing): nothing is built, not even the chosen world, whose card is
+    // not on screen, until it lets go (settle.ts `holdBackground`).
+    if (backgroundHeld()) {
+      await hooks.pause(500);
+      continue;
+    }
     const order = warmOrder(subjects, system, hooks.selected(), worldUses()).slice(0, hooks.count);
     const next = order.find((s) => !tried.has(s.address) && !(surfaceKept(ctx, system, s.address) && airRead(ctx, system, s.address) && trueDone(system, s.address)));
     if (!next) return built;
