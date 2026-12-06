@@ -1326,6 +1326,8 @@ pub fn envelopes_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<SurfaceEnvelope
 #[cfg(test)]
 mod atlas_tests;
 #[cfg(test)]
+mod cave_rows_tests;
+#[cfg(test)]
 mod caves_tests;
 #[cfg(test)]
 mod core_tests;

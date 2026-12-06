@@ -726,6 +726,107 @@
    "shape": "tower"
   },
   {
+   "id": "solution-cave",
+   "name": "Solution cave",
+   "why": "Water seeping down through soluble rock dissolved a passage along the way it drained, toward a spring lower down",
+   "shaper": "dissolving",
+   "where": {
+    "soluble": true,
+    "ranges": {
+     "wetness": [
+      0.2,
+      1
+     ]
+    }
+   },
+   "per_km2": 0.05,
+   "scale": [
+    {
+     "field": "precip_m_yr",
+     "ref": 1.0,
+     "power": 1.0
+    }
+   ],
+   "size_m": [
+    200,
+    20000
+   ],
+   "size_slope": 1.0,
+   "aspect": 0.0,
+   "shape": "passage",
+   "facing": "downslope",
+   "references": [
+    "Palmer, A. N. 1991, GSA Bulletin 103, 1: origin and morphology of limestone caves; passages follow the hydraulic gradient from sinking points to springs, most a few to about 20 m across. doi:10.1130/0016-7606(1991)103<0001:OAMOLC>2.3.CO;2",
+    "Ford, D. and Williams, P. 2007, Karst Hydrogeology and Geomorphology, Wiley. doi:10.1002/9781118684986"
+   ],
+   "passage": {
+    "width_m": [
+     3,
+     20
+    ],
+    "height_over_width": 1.0,
+    "roof_m": [
+     10,
+     120
+    ],
+    "grade": 0.005,
+    "start": "sinkhole",
+    "end": "spring",
+    "shafts_per_km": 0.5,
+    "shaft": "collapse doline"
+   }
+  },
+  {
+   "id": "ice-cave",
+   "name": "Ice cave",
+   "why": "Summer meltwater ran down through the ice and along its bed, melting a passage that opens at the ice's edge",
+   "shaper": "ice",
+   "where": {
+    "material": [
+     "ice"
+    ],
+    "ranges": {
+     "t_k": [
+      245,
+      280
+     ],
+     "year_swing_k": [
+      5,
+      1000
+     ]
+    }
+   },
+   "per_km2": 0.05,
+   "size_m": [
+    100,
+    5000
+   ],
+   "size_slope": 1.2,
+   "aspect": 0.0,
+   "shape": "passage",
+   "facing": "downslope",
+   "references": [
+    "Gulley, J. D., Benn, D. I., Screaton, E. and Martin, J. 2009, Quaternary Science Reviews 28, 1984: mechanisms of englacial conduit formation and their implications for subglacial recharge; meltwater cuts and enlarges passages through glacier ice to its bed. doi:10.1016/j.quascirev.2009.04.002"
+   ],
+   "passage": {
+    "width_m": [
+     2,
+     10
+    ],
+    "height_over_width": 0.6,
+    "roof_m": [
+     5,
+     60
+    ],
+    "grade": 0.01,
+    "start": "moulin",
+    "end": "ice cave mouth",
+    "shafts_per_km": 1.0,
+    "shaft": "moulin",
+    "rock": "ice"
+   }
+  },
+  {
    "id": "fault-scarp",
    "name": "Fault scarp",
    "why": "A step where the ground broke and one side slipped",

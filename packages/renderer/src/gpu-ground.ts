@@ -13,10 +13,14 @@
 // - marches toward the sun over this and coarser levels for the ground's own horizon (soft shadow with the edge
 //   softness of this star's disc), and round four ways for how much sky a point sees.
 // Light and air are the surface view's own (gpu-surface.ts passes them in), so the ground is lit like everything else.
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, Vector2, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, FloatType, Group, HalfFloatType, LinearFilter, Mesh, NearestFilter, RedFormat, RepeatWrapping, RGBAFormat, Vector2, Vector3, Vector4 } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { Discard, Fn, If, Loop, abs, atan, asin, attribute, clamp, cross, dot, float, floor, int, ivec2, length, log2, max, mix, normalize, positionWorld, select, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
+import { Discard, Fn, If, Loop, abs, uniformArray, atan, asin, attribute, clamp, cross, dot, float, floor, int, ivec2, length, log2, max, mix, normalize, positionWorld, select, smoothstep, sqrt, texture, textureLoad, uniform, varyingProperty, vec2, vec3, vec4 } from "three/tsl";
 import { finestFor, GROUND_MARCH, levelPlace, type GroundClipmap } from "./ground-clipmap.ts";
+import { holesNear } from "./ground-solids.ts";
+
+/** Most holes (ground-solids.ts) cut in one frame, nearest the eye first. */
+export const MAX_GROUND_HOLES = 48;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
@@ -95,6 +99,10 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
   const uR = uniform(1);
   const uSun = uniform(new Vector3(0, 0, 1));
   const uSunR = uniform(0.0047);
+  // The holes true 3D pieces make in the ground (ground-solids.ts): a = (ax, ay, bx, by), b = (half-width, disc).
+  const uHoleA = uniformArray(Array.from({ length: MAX_GROUND_HOLES }, () => new Vector4()), "vec4");
+  const uHoleB = uniformArray(Array.from({ length: MAX_GROUND_HOLES }, () => new Vector4()), "vec4");
+  const uHoles = uniform(0, "int");
   const uN = float(n);
   const half = (n - 1) / 2;
 
@@ -248,6 +256,21 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       const t4 = P(k, 4);
       const d = vDelta;
       Discard(d.x.greaterThan(t4.x).and(d.x.lessThan(t4.z)).and(d.y.greaterThan(t4.y)).and(d.y.lessThan(t4.w)));
+      // Where a true 3D piece takes the ground away (a cave's opening or mouth), nothing of the height map is drawn.
+      const site = vec2(positionWorld.x, positionWorld.y).add(uEyeXY);
+      Loop({ start: int(0), end: int(MAX_GROUND_HOLES), type: "int", condition: "<" }, ({ i }: { i: N }) => {
+        If(i.lessThan(uHoles), () => {
+          const a: N = uHoleA.element(i);
+          const b: N = uHoleB.element(i);
+          const ab = a.zw.sub(a.xy);
+          const l2 = max(dot(ab, ab), 1e-9);
+          const t = dot(site.sub(a.xy), ab).div(l2);
+          const off = length(site.sub(a.xy).sub(ab.mul(clamp(t, float(0), float(1)))));
+          const strip = t.greaterThanEqual(0).and(t.lessThanEqual(1)).and(off.lessThan(b.x));
+          const disc = length(site.sub(a.xy)).lessThan(b.x);
+          Discard(select(b.y.greaterThan(0.5), disc, strip));
+        });
+      });
       if (kind === "wire") return vec4(light.ink, 1);
       const lk = texture(look, vUv);
       const n = normalize(vNormal);
@@ -284,6 +307,12 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       uR.value = f.radius_m;
       uSun.value.set(f.sun[0], f.sun[1], f.sun[2]);
       uSunR.value = f.sun_radius;
+      const holes = c.s.holes?.length ? holesNear([{ holes: c.s.holes }], f.eye[0], f.eye[1], MAX_GROUND_HOLES) : [];
+      uHoles.value = holes.length;
+      holes.forEach((h, i) => {
+        (uHoleA.array[i] as Vector4).set(h.ax, h.ay, h.bx, h.by);
+        (uHoleB.array[i] as Vector4).set(h.half, h.ax === h.bx && h.ay === h.by ? 1 : 0, 0, 0);
+      });
       const L0 = c.levels[0]!;
       if (L0.version !== lookVersion && L0.filled) {
         lookVersion = L0.version;

@@ -1,6 +1,7 @@
 //! `survey_caves`: S14a's Site-level cave survey. A world is surveyed
 //! (through the same cache as `survey_surface`), and the lava-tube passages
-//! within `radius_km` of a site are placed from its tube fields' envelopes.
+//! within `radius_km` of a site are placed from its tube fields' envelopes,
+//! with the landform table's passage rows (GU10) beside them.
 
 use crate::err;
 use crate::protocol::Response;
@@ -42,21 +43,52 @@ pub(crate) fn survey_caves(a: Ask, cache: &mut Cache) -> Result<serde_json::Valu
         sv.envelope.address.clone(),
         Stream::new("surface.caves.v1").expect("valid stream"),
     );
-    let caves = sse_surface::caves::passages(
-        &sse_surface::scenario::settings().caves,
-        &sv.atlas,
-        &sv.tubes,
-        &d,
-        a.lat_deg,
-        a.lon_deg,
-        radius,
-    );
+    let cs = sse_surface::scenario::settings().caves;
+    let mut caves =
+        sse_surface::caves::passages(&cs, &sv.atlas, &sv.tubes, &d, a.lat_deg, a.lon_deg, radius);
+    // GU10: the landform table's passage rows (solution caves, ice caves).
+    let gs = sse_surface::ground::settings();
+    if let Some(world) = sse_surface::ground::GroundWorld::of(sv, &gs) {
+        let table = sse_surface::landforms::table();
+        let (rows, more) = sse_surface::caves::row_passages(
+            &cs,
+            &world,
+            &table,
+            a.lat_deg,
+            a.lon_deg,
+            caves.radius_km,
+        );
+        caves.add_rows(rows, more);
+    }
     let mut o = serde_json::json!({
         "body": body.address.to_string(),
         "label": body.label,
         "source": source,
         "caves": caves,
     });
+    // Each passage's label (GU3d's scheme): one identity for maps, discovery
+    // and naming, keyed by the passage's own id; a GM's name wins.
+    let table = sse_surface::landforms::table();
+    let lab = sse_surface::named::Labeller::new(
+        &sv.settings.features,
+        &sv.seed,
+        &sv.envelope.address,
+        &table,
+    );
+    for (k, p) in caves.passages.iter().enumerate() {
+        let key = p.id.split_once('@').map_or(p.id.as_str(), |(_, k)| k);
+        let group = (p.kind != "lava-tube").then_some(sse_surface::landforms::PASSAGE);
+        let mut l = lab.label(&p.kind, group, key, |f| match f {
+            "length_m" => Some(p.length_km * 1000.0),
+            "width_m" => Some(p.width_m),
+            "depth_m" => Some(p.depth_m),
+            _ => None,
+        });
+        if let Some(reg) = &sv.register {
+            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
+        }
+        o["caves"]["passages"][k]["label"] = serde_json::to_value(&l).expect("plain data");
+    }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }
