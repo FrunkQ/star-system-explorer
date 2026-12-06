@@ -11,6 +11,7 @@ use crate::survey::{surveyed, Cache, From};
 use sse_surface::atlas::{TileKey, COVERS, MATERIALS};
 use sse_surface::ground::{self, Character, GroundWorld, Sample, CHANNELS};
 use sse_surface::landforms;
+use sse_surface::named::{Label, Labeller};
 
 /// Default landform window, m, and smallest feature, m.
 pub const DEFAULT_RADIUS_M: f64 = 2000.0;
@@ -107,12 +108,23 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
                 "site: lat_deg in -90..90 and a finite lon_deg",
             ));
         }
-        if !(radius > 0.0 && radius <= table.classes.max_radius_m) {
+        // A region scan: from the smallest stamped size up the window can
+        // be much wider (no keyed small features to place), for finding
+        // what is there in a patch (a scan, a probe, a chart of the world
+        // run patch by patch).
+        let stamped_from = landforms::carried_min_m(&sv.atlas, world.floor_level);
+        let scan = min >= stamped_from;
+        let most = if scan {
+            table.classes.max_scan_radius_m
+        } else {
+            table.classes.max_radius_m
+        };
+        if !(radius > 0.0 && radius <= most) {
             return Err(err(
                 "bad_request",
                 format!(
-                    "site radius_m above 0 and at most {}",
-                    table.classes.max_radius_m
+                    "site radius_m above 0 and at most {} (at most {} with min_size_m at least {stamped_from:.0}, a region scan)",
+                    table.classes.max_radius_m, table.classes.max_scan_radius_m
                 ),
             ));
         }
@@ -122,13 +134,97 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
                 format!("site min_size_m at least {}", table.classes.min_size_m),
             ));
         }
-        let placed = landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
-            .map_err(|e| err("bad_request", e))?;
-        o["landforms"] = serde_json::to_value(&placed).expect("plain data");
+        let lab = Labeller::new(
+            &sv.settings.features,
+            &sv.seed,
+            &sv.envelope.address,
+            &table,
+        );
+        let named = |l: Label| -> serde_json::Value {
+            let mut l = l;
+            if let Some(reg) = &sv.register {
+                l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
+            }
+            serde_json::to_value(&l).expect("plain data")
+        };
+        let cell_key = |c: &[u32; 4]| format!("{}.{}.{}.{}", c[0], c[1], c[2], c[3]);
+        let stamp_label = |p: &sse_surface::atlas::stamps::Stamp| {
+            named(
+                lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
+                    "size_m" => Some(p.size_m),
+                    "height_m" => Some(p.height_m),
+                    _ => None,
+                }),
+            )
+        };
+        if scan {
+            let centre = dir(site.lat_deg, site.lon_deg);
+            let (stamps, region_cells, world_cells) = sv.atlas.stamps_in(centre, radius, min);
+            let mut list = serde_json::to_value(&stamps).expect("plain data");
+            for (k, p) in stamps.iter().enumerate() {
+                list[k]["label"] = stamp_label(p);
+            }
+            o["landforms"] = serde_json::json!({
+                "scan": true,
+                "lat_deg": site.lat_deg,
+                "lon_deg": site.lon_deg,
+                "radius_m": radius,
+                "min_size_m": min,
+                "stamped_from_m": stamped_from,
+                "stamped": list,
+                "work": {"region_cells": region_cells, "world_cells": world_cells},
+            });
+            // The register's own features (oceans, ranges, big craters...) in
+            // the window, with the names they carry.
+            let r_world = sv.atlas.radius_m;
+            let mut feats = vec![];
+            if let Some(reg) = &sv.register {
+                for f in &reg.features {
+                    let fd = dir(f.lat_deg, f.lon_deg);
+                    let d = fd[0] * centre[0] + fd[1] * centre[1] + fd[2] * centre[2];
+                    if sse_core::math::acos(d.clamp(-1.0, 1.0)) * r_world <= radius {
+                        feats.push(serde_json::json!({
+                            "id": f.id, "address": f.address, "kind": f.kind,
+                            "name": reg.name_of(&f.id, None, reg.epoch_myr),
+                            "lat_deg": f.lat_deg, "lon_deg": f.lon_deg,
+                            "extent_km": f.extent_km, "notable": true,
+                        }));
+                    }
+                }
+            }
+            o["features"] = feats.into();
+        } else {
+            let placed = landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
+                .map_err(|e| err("bad_request", e))?;
+            o["landforms"] = serde_json::to_value(&placed).expect("plain data");
+            for (k, p) in placed.landforms.iter().enumerate() {
+                let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
+                    "size_m" => Some(p.size_m),
+                    "height_m" => Some(p.height_m),
+                    _ => None,
+                });
+                o["landforms"]["landforms"][k]["label"] = named(l);
+            }
+            for (k, p) in placed.stamped.iter().enumerate() {
+                o["landforms"]["stamped"][k]["label"] = stamp_label(p);
+            }
+        }
         // GU3c: the channels the wear's drainage cuts across the window.
         let rivers =
             sse_surface::atlas::rivers::at_site(&world, site.lat_deg, site.lon_deg, radius);
         o["rivers"] = serde_json::to_value(&rivers).expect("plain data");
+        for (k, r) in rivers.iter().enumerate() {
+            let most = |g: fn(&sse_surface::atlas::rivers::Vertex) -> f64| {
+                r.vertices.iter().map(g).fold(0.0, f64::max)
+            };
+            let l = lab.label("river", None, &r.key, |f| match f {
+                "channel_width_m" => Some(most(|v| v.channel_width_m)),
+                "channel_discharge_m3_s" => Some(most(|v| v.channel_discharge_m3_s)),
+                "width_m" => Some(most(|v| v.width_m)),
+                _ => None,
+            });
+            o["rivers"][k]["label"] = named(l);
+        }
     }
     if let Some(t) = at_s {
         o["at_s"] = t.into();

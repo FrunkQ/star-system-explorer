@@ -199,3 +199,33 @@ fn list_stamped_places() {
         }
     }
 }
+
+/// What a scan of a patch costs: every stamp of every size within a radius
+/// (Alex 6 Dec: discover what you face or probe, not the whole world).
+#[test]
+#[ignore]
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
+fn cost_of_scanning_a_patch() {
+    for name in ["Mars", "Earth", "Io", "Moon", "Venus"] {
+        let sv = surveyed(name);
+        let a = &sv.atlas;
+        let d = [0.8, 0.3, 0.52];
+        let l = m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        let d = [d[0] / l, d[1] / l, d[2] / l];
+        for (km, min) in [
+            (5.0, 300.0),
+            (25.0, 300.0),
+            (100.0, 300.0),
+            (100.0, 1000.0),
+            (500.0, 1000.0),
+        ] {
+            let t = std::time::Instant::now();
+            let (st, region, world) = a.stamps_in(d, km * 1000.0, min);
+            println!(
+                "{name}: radius {km} km from {min} m: {} stamps in {:.3}s ({region} cells; whole world {world})",
+                st.len(),
+                t.elapsed().as_secs_f64()
+            );
+        }
+    }
+}
