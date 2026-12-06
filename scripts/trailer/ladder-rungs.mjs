@@ -86,12 +86,20 @@ async function fromBesideEarth(page, ctx, rec) {
   await page.getByLabel("From beside").selectOption({ label: "Earth" }).catch(() => (rec.note = "could not choose Earth: from beside the first world"));
 }
 
+/** The window with "Stars behind" ticked (off by default, which draws the day chart inside True): the night sky. */
+async function withStarsBehind(page, ctx, rec) {
+  await fromBesideEarth(page, ctx, rec);
+  await page.getByLabel("Stars behind").check().catch(() => (rec.note = "no Stars behind box"));
+  await page.waitForSelector("[data-stars-behind=on]", { timeout: 240000 }).catch(() => (rec.note = "stars behind not drawn in 4 minutes"));
+}
+
 export const RUNGS = [
   { n: 1, id: "cosmic-web", title: "Cosmic web", hash: () => "#chart/web" },
   { n: 2, id: "galaxies-nearby", title: "Galaxies nearby", hash: () => "#chart/cluster" },
   { n: 3, id: "galaxy", title: "Whole galaxy", hash: () => "#chart/galaxy" },
   { n: 4, id: "local-stars", title: "Local stars", hash: () => "#chart/galaxy~systems" },
   { n: 5, id: "sky", title: "Sky from Earth", hash: (c) => `#chart/system/${enc(c.sys)}~window`, prepare: fromBesideEarth, settleMs: 6000 },
+  { n: 5, id: "sky-stars", title: "Sky from Earth, stars behind", hash: (c) => `#chart/system/${enc(c.sys)}~window`, prepare: withStarsBehind, settleMs: 6000, waitMs: 300000 },
   { n: 6, id: "system", title: "The Solar System", hash: (c) => `#chart/system/${enc(c.sys)}~system` },
   { n: 7, id: "earth", title: "Earth from orbit", hash: (c) => world(c, "body:2") },
   { n: 7, id: "mars", title: "Mars from orbit", hash: (c) => world(c, "body:3") },
