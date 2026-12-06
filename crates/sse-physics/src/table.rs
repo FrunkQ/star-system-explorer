@@ -476,3 +476,6 @@ pub fn check_sampling(
         within,
     })
 }
+
+// KR2: a baked table is a kept result (stage `bake.table` in the kernel).
+sse_kept::weigh_by_serde!(Table);
