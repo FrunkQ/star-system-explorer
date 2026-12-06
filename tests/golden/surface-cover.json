@@ -25,27 +25,27 @@
         "continent": 7,
         "deep": 1,
         "ice-cap": 16,
-        "island": 20,
+        "island": 18,
+        "lake": 1,
         "mine": 20,
         "ocean": 1,
         "peak": 17,
         "port": 12,
         "range": 18,
-        "sea": 4,
         "settlement": 40
       },
       "first_names": [
         "Nahal Ocean",
-        "Sea of Vencoul",
-        "Sea of Hallodor",
-        "Sea of Zenorna",
-        "Sea of Isis"
+        "Lake Isbe",
+        "Cosara",
+        "Rina",
+        "Anco"
       ],
       "layers": "92ee85a626e8adc8b94cc5c31e6c319f98dba0b3d68afa1a3b0a8b9113397fc9",
-      "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
+      "register": "a1a1bc7791d2d582d73f6b3dad2499721e57f34cee5acfa5013664b38321ec36",
       "tiles": [
         "e61d0d95d489298dc87b494dd8afd3a0e1e5d39cce73bfda5c7fd59a9ec83a41",
-        "0d5ad07e2a24a01c7991ee79f997c5ea941a9902e83d65d159bc14d8d4f51c4e",
+        "7631e75e2d6176eb37fece97822e40e815f405965337669871d9d79cd80b615a",
         "2c715d86b131b56102035565ced58f49afb3bee7d6ed8914a3149b7661d1da8a"
       ]
     },

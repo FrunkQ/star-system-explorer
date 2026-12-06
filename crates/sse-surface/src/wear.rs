@@ -116,6 +116,11 @@ pub struct Wear {
     pub lake: Vec<bool>,
     /// In a filled depression (a lake when wet, a dry basin otherwise).
     pub pit: Vec<bool>,
+    /// PQ17: each cell's filled (spill) level, metres from the datum: a
+    /// lake's water stands at it, so its shore is where the ground rises
+    /// through it. Equal to the height outside depressions.
+    #[serde(default)]
+    pub level_m: Vec<f64>,
     pub incision_m: Vec<f64>,
     /// Sediment still lying where it was laid by the epoch, metres: rivers
     /// and creep strip it before they cut the rock beneath.
@@ -806,6 +811,7 @@ pub fn wear(
         pit: (0..nc)
             .map(|c| final_net.filled[c] - h[c] > 2.0 * w.fill_epsilon_m)
             .collect(),
+        level_m: final_net.filled.iter().map(|x| x - datum).collect(),
         incision_m: (0..nc).map(|c| (heights0[c] - h[c]).max(0.0)).collect(),
         sediment_m: standing,
         dunes: (0..nc)

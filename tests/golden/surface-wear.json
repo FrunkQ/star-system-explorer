@@ -8,10 +8,10 @@
       "lakes": 22,
       "rivers": 29,
       "tiles": [
-        "4ca9343bf91f2d766fb79dfc9dc97426a726ee36fd4b1e1e24c653ca1a60b4eb",
+        "5730c4f985421c5a898065e7c82a91881a55d9ac53f8499a2f0889df89bf47b4",
         "d340f9e02ce305901c903711c549a34cc0996b5ae03aeabc336fed21a7e854a1"
       ],
-      "wear": "ae595b1e13f680b413cc43f26005c5d0fdf4788c1724ef74c1536eaa7cc235f5"
+      "wear": "9a16f4d7c61683bcc25971b827e1c703c0fff3c1ce6c59ea70d3ba98918f5055"
     },
     {
       "body": "Mars",
@@ -23,7 +23,7 @@
         "10aff25c096c456b0dedcce3d86375377d056ce9f92632f35bb627f34036c781",
         "79cbe1f19bc58c56e7375cd4a1288d42145832247694ebc961685eb19cdcd9c6"
       ],
-      "wear": "d1e13b465eca965b25d4f8680b3a078cd8301226b8e0ae882c9aab35315d9790"
+      "wear": "b5fe6add5f05ae7a14f09f6e062591051681432812a1210dd993556ac178fc09"
     }
   ]
 }
