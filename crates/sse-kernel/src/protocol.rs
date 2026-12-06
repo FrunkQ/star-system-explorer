@@ -3307,6 +3307,16 @@ pub enum Request {
     PromoteStar {
         address: String,
     },
+    /// Keep a stub through the one collapse engine (R0): it is written to the
+    /// record once, as one record shape at every level, and read back from
+    /// then on, never redrawn. `reason` is why: `look` (only where the level
+    /// keeps on a look, as stars do), `name`, `visit`, `scan`, `edit`. Keeping
+    /// again for a reason already held writes nothing. Stars only so far.
+    /// GM machine only.
+    KeepThing {
+        address: String,
+        reason: String,
+    },
     /// The campaign's own tag declarations (TG1), in the shape of a pack's
     /// `provides.other.tags`: tags the GM typed freely join it on first use.
     CampaignTags,
@@ -3785,6 +3795,7 @@ impl Request {
             Request::SkyGlow { .. } => "sky_glow",
             Request::PlanVoyage { .. } => "plan_voyage",
             Request::PromoteStar { .. } => "promote_star",
+            Request::KeepThing { .. } => "keep_thing",
             Request::CampaignTags => "campaign_tags",
             Request::ReadMatter { .. } => "read_matter",
             Request::PhaseAt { .. } => "phase_at",
@@ -4388,6 +4399,11 @@ pub fn ops() -> Vec<OpInfo> {
             "promote_star",
             Cost::Medium,
             "GM machine only in a session; draws the star once and stores its whole description in the record",
+        ),
+        o(
+            "keep_thing",
+            Cost::Medium,
+            "GM machine only in a session; draws the stub once and stores it as one engine record; again for a held reason writes nothing",
         ),
         o(
             "read_matter",
@@ -5989,6 +6005,19 @@ pub enum Response {
         event_id: Option<String>,
         #[ts(type = "unknown")]
         description: serde_json::Value,
+        state_hash: String,
+    },
+    /// `keep_thing`: the kept record's level, how it came to be and every reason
+    /// it is kept; `new` is false when nothing was written.
+    ThingKept {
+        address: String,
+        level: String,
+        how: String,
+        kept_by: Vec<String>,
+        new: bool,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        event_id: Option<String>,
         state_hash: String,
     },
     /// `atmosphere_advice`: `{body, says, redox_iw, redox_from (formation,

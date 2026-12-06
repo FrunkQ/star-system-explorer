@@ -201,27 +201,17 @@ pub(crate) fn lay_over(
     (s, over)
 }
 
-/// The facts that pin a slot star: the description (read back as stored),
-/// its searchable copies, the system it stands for, what was laid over and
-/// the drawn star it replaced.
+/// The facts that pin a slot star, as one engine record (R0): a star Thing
+/// with `how` pinned and kept by `pin`, carrying the description (read back
+/// as stored), its searchable copies, the system it stands for, what was
+/// laid over and the drawn star it replaced.
 pub(crate) fn pin_facts(
     star: &StarSystem,
     drawn: &StarSystem,
     system: &Address,
     over: &[String],
 ) -> BTreeMap<String, Value> {
-    let mut f = BTreeMap::new();
-    f.insert(
-        STAR_DESCRIPTION.to_string(),
-        Value::Text(serde_json::to_string(star).expect("plain data")),
-    );
-    f.insert("star.mass_msun".to_string(), Value::Float(star.mass_msun));
-    f.insert("star.birth_gyr".to_string(), Value::Float(star.birth_gyr));
-    f.insert("star.feh".to_string(), Value::Float(star.feh));
-    f.insert(
-        "star.companions".to_string(),
-        Value::Int(star.companions.len() as i128),
-    );
+    let mut f = crate::levels::star_facts(star);
     f.insert(SLOT_OF.to_string(), Value::Text(system.to_string()));
     f.insert(
         AUTHORED_OVER.to_string(),
@@ -231,7 +221,9 @@ pub(crate) fn pin_facts(
         DRAWN.to_string(),
         Value::Text(serde_json::to_string(drawn).expect("plain data")),
     );
-    f
+    let mut t = crate::levels::star_thing(&star.address, sse_resolve::How::Pinned, f);
+    t.kept_by = vec![sse_resolve::Keep::Pin];
+    t.to_facts()
 }
 
 /// The facts that release a slot star back to the fill.
@@ -248,6 +240,7 @@ pub(crate) fn unpin_facts() -> BTreeMap<String, Value> {
     ]
     .iter()
     .map(|k| (k.to_string(), Value::Null))
+    .chain(crate::levels::thing_nulls())
     .collect()
 }
 

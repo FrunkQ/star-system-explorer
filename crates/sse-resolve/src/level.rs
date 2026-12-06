@@ -1,0 +1,247 @@
+//! Level rows (R0, `handover/design/SSE4-one-engine-interface.md` section 3).
+//!
+//! A level is data, not code: one row in a pack says what a parent makes,
+//! how its children are keyed, counted, shared, placed and aged, what flows
+//! out of them, and what makes one permanent. Physics a row cannot say as
+//! data is a named plug-in, registered by the crate that owns that physics;
+//! the row only names it.
+
+use crate::envelope::{CountSpec, FieldSpec, LifeSpec, PartitionSpec};
+use crate::thing::Keep;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// The file format id of a levels file.
+pub const FORMAT: &str = "sse.levels/1";
+
+/// A rule: a built-in data form, or a named plug-in.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Rule<T> {
+    Plugin { plugin: String },
+    Data(T),
+}
+
+impl<T> Rule<T> {
+    pub fn plugin(&self) -> Option<&str> {
+        match self {
+            Rule::Plugin { plugin } => Some(plugin),
+            Rule::Data(_) => None,
+        }
+    }
+}
+
+/// Which hash a child's key goes through.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Family {
+    /// `sse-core`'s keyed draw: seed, address, stream, counter.
+    Keyed64,
+    /// The 32-bit place hash (`sse-surface/place_hash.rs`), bit for bit the
+    /// same on the graphics card.
+    Place32,
+}
+
+/// What a child's address and draws are made of.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Key {
+    pub family: Family,
+    /// The stream name (keyed64) or the 4-letter salt (place32).
+    #[serde(default)]
+    pub salt: Option<String>,
+    /// The whole numbers that make the key, in order (place32).
+    #[serde(default)]
+    pub parts: Vec<String>,
+    /// Bumped when the rule's answers change; kept Things keep theirs.
+    pub version: u32,
+}
+
+/// The parent's stock this level divides.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub enum Stock {
+    /// Exact whole units: children's claims sum to the parent's stock.
+    Budgets { ids: Vec<String> },
+    /// A count from a rate, not yet a share of the parent's mass. `why`
+    /// names what will close it; `tolerance` is the measured closure the
+    /// harness holds it to (0.08 = within 8 per cent).
+    Expected {
+        ids: Vec<String>,
+        tolerance: f64,
+        why: String,
+    },
+    /// Honest scenery: no stock until kept.
+    None { why: String },
+}
+
+/// A dated transfer with two ends.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Flow {
+    pub name: String,
+    /// The level (or tier) the flow lands in.
+    pub to: String,
+    #[serde(default)]
+    pub stock: Option<String>,
+}
+
+/// One level row.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Level {
+    pub id: String,
+    /// The level or tier whose stock this divides.
+    pub parent: String,
+    /// The address segment kind of a child.
+    pub child_kind: String,
+    pub key: Key,
+    pub stock: Stock,
+    pub count: Rule<CountSpec>,
+    #[serde(default)]
+    pub share: Option<Rule<PartitionSpec>>,
+    #[serde(default)]
+    pub place: Option<Rule<BTreeMap<String, FieldSpec>>>,
+    #[serde(default)]
+    pub life: Option<Rule<LifeSpec>>,
+    #[serde(default)]
+    pub flows: Vec<Flow>,
+    pub keep_on: Vec<Keep>,
+    /// True only where a thing would otherwise vanish.
+    #[serde(default)]
+    pub look_keeps: bool,
+    /// The fact prefix the level's own numbers go under.
+    pub facts: String,
+    #[serde(default)]
+    pub below: Option<String>,
+    /// The stable id pattern, where the level has one (`rock@{face}...`).
+    #[serde(default)]
+    pub label: Option<String>,
+    /// A sentence on what the level is, for the reach report and screens.
+    #[serde(default)]
+    pub about: String,
+}
+
+impl Level {
+    /// Every plug-in the row names.
+    pub fn plugins(&self) -> Vec<&str> {
+        let mut v = vec![];
+        v.extend(self.count.plugin());
+        v.extend(self.share.as_ref().and_then(|r| r.plugin()));
+        v.extend(self.place.as_ref().and_then(|r| r.plugin()));
+        v.extend(self.life.as_ref().and_then(|r| r.plugin()));
+        v
+    }
+
+    /// Whether `reason` keeps a Thing of this level.
+    pub fn keeps(&self, reason: Keep) -> bool {
+        match reason {
+            Keep::Look => self.look_keeps,
+            Keep::Pin => true,
+            r => self.keep_on.contains(&r),
+        }
+    }
+
+    /// Check the row. `known` says whether a plug-in name is registered.
+    pub fn check(&self, known: &dyn Fn(&str) -> bool) -> Result<(), String> {
+        let id = &self.id;
+        if id.is_empty() || !id.bytes().all(|c| c.is_ascii_lowercase() || c == b'-') {
+            return Err(format!("level id {id:?}: lowercase letters and dashes"));
+        }
+        if sse_core::Address::universe("x")
+            .and_then(|a| a.child(&self.child_kind, 0))
+            .is_err()
+        {
+            return Err(format!("level {id}: bad child_kind {:?}", self.child_kind));
+        }
+        match self.key.family {
+            Family::Place32 => {
+                let salt = self.key.salt.as_deref().unwrap_or("");
+                if salt.len() != 4 || !salt.bytes().all(|c| c.is_ascii_uppercase()) {
+                    return Err(format!("level {id}: a place32 key needs a 4-letter salt"));
+                }
+                if self.key.parts.is_empty() {
+                    return Err(format!("level {id}: a place32 key needs its parts"));
+                }
+            }
+            Family::Keyed64 => {}
+        }
+        if self.key.version == 0 {
+            return Err(format!("level {id}: key version starts at 1"));
+        }
+        match &self.stock {
+            Stock::Budgets { ids } if ids.is_empty() => {
+                return Err(format!("level {id}: budgets stock names no ids"))
+            }
+            Stock::Expected { why, tolerance, .. }
+                if why.trim().is_empty() || !(0.0..1.0).contains(tolerance) =>
+            {
+                return Err(format!(
+                    "level {id}: expected stock needs a why and a tolerance in [0, 1)"
+                ))
+            }
+            Stock::None { why } if why.trim().is_empty() => {
+                return Err(format!("level {id}: a level with no stock says why"))
+            }
+            _ => {}
+        }
+        if self.keep_on.contains(&Keep::Look) {
+            return Err(format!(
+                "level {id}: a look keeps only through look_keeps, not keep_on"
+            ));
+        }
+        if self.facts.is_empty() || self.facts.contains('.') {
+            return Err(format!("level {id}: facts is one prefix word"));
+        }
+        for p in self.plugins() {
+            if !known(p) {
+                return Err(format!("level {id}: unknown plug-in {p:?}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Every level row loaded, by id.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Levels {
+    pub rows: BTreeMap<String, Level>,
+}
+
+#[derive(Deserialize)]
+struct File {
+    format: String,
+    levels: Vec<Level>,
+}
+
+impl Levels {
+    /// Load levels files (`{"format": "sse.levels/1", "levels": [...]}`),
+    /// checking every row; a level id defined twice is an error.
+    pub fn load(texts: &[&str], known: &dyn Fn(&str) -> bool) -> Result<Levels, String> {
+        let mut rows = BTreeMap::new();
+        for t in texts {
+            let f: File = serde_json::from_str(t).map_err(|e| format!("levels file: {e}"))?;
+            if f.format != FORMAT {
+                return Err(format!("levels file format {:?}, want {FORMAT}", f.format));
+            }
+            for l in f.levels {
+                l.check(known)?;
+                if rows.contains_key(&l.id) {
+                    return Err(format!("level {} defined twice", l.id));
+                }
+                rows.insert(l.id.clone(), l);
+            }
+        }
+        Ok(Levels { rows })
+    }
+
+    pub fn get(&self, id: &str) -> Option<&Level> {
+        self.rows.get(id)
+    }
+
+    /// The level whose children have this address segment kind under
+    /// `parent_kind`, if exactly one does.
+    pub fn by_child_kind(&self, child_kind: &str) -> Vec<&Level> {
+        self.rows
+            .values()
+            .filter(|l| l.child_kind == child_kind)
+            .collect()
+    }
+}
