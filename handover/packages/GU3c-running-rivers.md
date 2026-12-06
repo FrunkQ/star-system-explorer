@@ -71,3 +71,13 @@ list below. The kernel's tiles do not change here.
   its beds (and a world never wet has no net), Earth's river at a site (downstream order, water under the banks
   and never uphill, the same river and vertices from a window 1 km along it); `census_of_rivers` (ignored) lists
   the fixtures.
+
+## Browser check under its wait (6 Dec)
+- The CI job "wasm (node + browsers)" timed out in WebKit (120 s wait) on main from the GU3 merge (714115c9) on;
+  Chromium and Firefox pass identically. Measured: GU3b's stamping costs under 16 ms a tile; the time is the
+  whole run (here in Chromium: engines 17 s, core contract 30 s, the 26 area files 37 s one after another, ground
+  6.5 s and landforms 4.0 s of them), sitting near the limit with large run-to-run spread on CI.
+- `tests/harness/harness.js` now runs the area files on up to three extra workers beside the core run (each area
+  already had its own fresh kernel, so no response changes). Chromium here: 81 s to 52 s. A changed golden line
+  still fails (checked by editing one landforms line: "differ at landforms:3"). The wait and the checks are
+  unchanged.
