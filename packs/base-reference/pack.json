@@ -16377,6 +16377,47 @@
      }
     },
     {
+     "id": "ice-giant-haze",
+     "names": {
+      "physics": "methane-condensation haze (Aerosol-2)",
+      "plain": "ice giant haze",
+      "story": "ice giant haze"
+     },
+     "recipe": {},
+     "by": "mass",
+     "src": "irwin2022-hazy",
+     "check": "verified",
+     "note": "photochemical haze from the stratosphere held where methane condenses on it, near 1.5 bar on Uranus and 2 bar on Neptune; its make-up is unknown",
+     "optical": {
+      "refractive_index": {
+       "lambda_nm": [
+        400.0,
+        500.0,
+        600.0,
+        700.0,
+        800.0
+       ],
+       "n": [
+        1.4,
+        1.4,
+        1.4,
+        1.4,
+        1.4
+       ],
+       "k": [
+        0.00137,
+        0.00148,
+        0.00057,
+        0.0018,
+        0.00319
+       ],
+       "src": "irwin2022-hazy",
+       "retrieved_radius_um": 0.6,
+       "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-2, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 1.61e-3, 1.35e-3, 9.65e-4, 1.37e-3, 4.89e-3; Neptune 1.13e-3, 1.61e-3, 1.76e-4, 2.22e-3, 1.48e-3 at 0.4 to 0.8 um): least absorbing from 0.4 to 0.6 um, as they say. n: held at 1.4, the value they fixed for every layer. Radius 0.6 um, their Uranus sample inside the 0.3 to 0.8 um both worlds span (Neptune's 0.68)"
+      }
+     }
+    },
+    {
      "id": "fuel-hydrogen",
      "names": {
       "physics": "liquid hydrogen",
@@ -21413,6 +21454,12 @@
      "text": "Iršič, V. et al. 2017, Phys. Rev. D 96, 023522: new constraints on the free-streaming of warm dark matter from Lyman-alpha forest data",
      "status": "verified",
      "doi": "10.1103/PhysRevD.96.023522"
+    },
+    {
+     "id": "irwin2022-hazy",
+     "text": "Irwin, P. G. J., Teanby, N. A., Fletcher, L. N., Toledo, D., Orton, G. S., Wong, M. H. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy Blue Worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (tables 2 to 4: the aerosol layers' depths, sizes and retrieved imaginary indices)",
+     "status": "verified",
+     "url": "https://doi.org/10.1029/2022JE007189"
     },
     {
      "id": "iupac2021",

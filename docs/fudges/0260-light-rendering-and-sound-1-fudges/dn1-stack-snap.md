@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-stack.ts` `levelCentre`, `STACK_PX_PER_SAMPLE`, `STACK_LEVELS` (DN1, "Way down: when a fact level is asked for") | A level's square is centred on the point under the eye snapped to a quarter of its tile and spans one tile; the finest level asked for has samples at about a screen pixel; at most six levels live | laying a level again costs tens of milliseconds, so it is laid only after the eye has moved a quarter tile at that level; six levels reach from 2.6 km to 80 m on Mars | the speed cap from measured fill time (DN2, design 3.3a), which sets the finest level by speed over height | Starting guesses, measured by the DN1 speed tests |
