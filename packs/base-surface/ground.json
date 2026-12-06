@@ -1,0 +1,157 @@
+{
+ "format": "sse.ground/1",
+ "about": "GU3 ground character (ground design 3.1): the numbers that say what the ground is like below the fact floor, each a closed sum from the tile's layers and the world's air, climate and impact history (crates/sse-surface/src/ground.rs). Stand-in constants are in the fudge register (docs/fudges, rows GU3-*).",
+ "air_min_bar": 1e-06,
+ "crater_d_m": 10.0,
+ "swing_max_share": 0.6,
+ "materials": {
+  "basalt": {
+   "rough_1m": 0.1,
+   "hurst": 0.75,
+   "rock_share": 0.2,
+   "grain_m": 0.0005,
+   "crack_m": 1.5,
+   "hard": true,
+   "erodibility": 0.2
+  },
+  "granite": {
+   "rough_1m": 0.08,
+   "hurst": 0.8,
+   "rock_share": 0.15,
+   "grain_m": 0.001,
+   "crack_m": 2.0,
+   "hard": true,
+   "erodibility": 0.15
+  },
+  "regolith": {
+   "rough_1m": 0.03,
+   "hurst": 0.85,
+   "rock_share": 0.05,
+   "grain_m": 7e-05,
+   "erodibility": 0.6
+  },
+  "ice": {
+   "rough_1m": 0.05,
+   "hurst": 0.8,
+   "rock_share": 0.08,
+   "grain_m": 0.0002,
+   "hard": true,
+   "erodibility": 0.3
+  },
+  "sediment": {
+   "rough_1m": 0.02,
+   "hurst": 0.85,
+   "rock_share": 0.03,
+   "grain_m": 0.0002,
+   "loose_m": 3.0,
+   "erodibility": 0.8
+  },
+  "lava": {
+   "rough_1m": 0.35,
+   "hurst": 0.65,
+   "rock_share": 0.45,
+   "grain_m": 0.005,
+   "crack_m": 0.6,
+   "hard": true,
+   "erodibility": 0.1
+  },
+  "organic-sediment": {
+   "rough_1m": 0.02,
+   "hurst": 0.85,
+   "rock_share": 0.02,
+   "grain_m": 0.0002,
+   "loose_m": 3.0,
+   "erodibility": 0.7
+  },
+  "carbon": {
+   "rough_1m": 0.06,
+   "hurst": 0.8,
+   "rock_share": 0.1,
+   "grain_m": 0.0001,
+   "loose_m": 1.0,
+   "erodibility": 0.4
+  }
+ },
+ "roughness": {
+  "fade_coeff": 0.016,
+  "residual": 0.3,
+  "slope_ref_deg": 30.0,
+  "dust_smooth": 0.6,
+  "dust_hurst": 0.1,
+  "snow_smooth": 0.8
+ },
+ "loose": {
+  "garden_m": 2.0,
+  "garden_power": 0.7,
+  "soil_m": 1.5,
+  "soil_myr": 1.0,
+  "dust_m": 0.5,
+  "snow_m": 1.0,
+  "repose_deg": 33.0
+ },
+ "rocks": {
+  "break_myr": 100.0,
+  "air_break_myr": 50.0,
+  "wet_speedup": 4.0,
+  "floor_share": 0.01,
+  "bury_m": 0.3,
+  "talus_from_deg": 25.0,
+  "talus_share": 0.35,
+  "max_share": 0.6,
+  "top_share": 0.0001
+ },
+ "bedforms": {
+  "ripple_grains": 500.0,
+  "dune_drag_lengths": 35.0,
+  "min_transport": 0.01,
+  "min_loose_m": 0.05,
+  "dune_loose_m": 2.0,
+  "sastrugi_snow": 0.6,
+  "sastrugi_wind_m_s": 5.0,
+  "sastrugi_m": 3.0
+ },
+ "cracks": {
+  "polygon_skin_depths": 3.0,
+  "polygon_min_swing_k": 20.0,
+  "cooling_myr": 50.0,
+  "mud_m": 0.3,
+  "mud_wet": [
+   0.15,
+   0.6
+  ],
+  "joint_loose_m": 0.3
+ },
+ "grains": {
+  "dust_m": 3e-06,
+  "gravel_m": 0.02,
+  "gravel_slope_deg": 2.0,
+  "snow_m": 0.001
+ },
+ "rills": {
+  "per_km": 5.0,
+  "precip_power": 0.5,
+  "slope_ref_deg": 10.0,
+  "relict_share": 0.3
+ },
+ "soluble": {
+  "water": [
+   "sediment",
+   "organic-sediment"
+  ],
+  "methane": [
+   "organic-sediment"
+  ],
+  "ethane": [
+   "organic-sediment"
+  ]
+ },
+ "references": [
+  "Shepard, M. K. et al. 2001, JGR 106(E12), 32777: the roughness of natural terrain, a planetary and remote sensing perspective (self-affine RMS height and Hurst exponents). doi:10.1029/2000JE001429",
+  "McKay, D. S. et al. 1991, The lunar regolith, in Lunar Sourcebook ch. 7, Cambridge University Press (regolith 4-5 m on the maria, 10-15 m on the highlands)",
+  "Golombek, M. and Rapp, D. 1997, JGR 102(E2), 4117: size-frequency distributions of rocks on Mars and Earth analog sites, F(D) = k exp(-q D), q = 1.79 + 0.152/k. doi:10.1029/96JE03319",
+  "Basilevsky, A. T. et al. 2013, Planetary and Space Science 89, 118: survival times of meter-sized boulders on the surface of the Moon. doi:10.1016/j.pss.2013.07.011",
+  "Claudin, P. and Andreotti, B. 2006, Earth and Planetary Science Letters 252, 30: a scaling law for aeolian dunes on Mars, Venus, Earth, and for subaqueous ripples (wavelength proportional to the drag length). doi:10.1016/j.epsl.2006.09.004",
+  "Mellon, M. T. 1997, JGR 102(E11), 25617: small-scale polygonal features on Mars, seasonal thermal contraction cracks in permafrost. doi:10.1029/97JE02582",
+  "Gault, D. E. 1970, Radio Science 5, 273: saturation and equilibrium conditions for impact cratering on the lunar surface. doi:10.1029/RS005i002p00273"
+ ]
+}

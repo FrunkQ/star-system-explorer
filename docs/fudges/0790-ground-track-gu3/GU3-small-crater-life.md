@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU3-small-crater-life | `impacts.rs` `CraterField::small_craters` | Small craters below the floor last only as long as the kernel's creep fading lets them, about a million years for a 10 m crater on the Moon | One fading rule for every crater, so counts agree with the drawn ones; likely too fast at small sizes (the lunar maria are pocked at 10 m) | Check the fading coefficient against small-crater degradation (Fassett and Thomson 2014) before the rocks package (GU5) reads the count | Open |

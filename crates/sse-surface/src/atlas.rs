@@ -802,6 +802,15 @@ impl Atlas {
         self.impacts.as_ref().map(|x| &x.features)
     }
 
+    /// GU3: the crater field the small craters are drawn from (None where
+    /// no impact history ran), for counts below the fact floor.
+    pub fn crater_field(&self) -> Option<&crate::impacts::CraterField> {
+        self.impacts
+            .as_ref()
+            .filter(|x| x.features.surface_from_myr.is_some())
+            .map(|x| &x.field)
+    }
+
     /// Smallest feature (crater diameter, shield width) a level carries, km.
     pub fn min_feature_km(&self, level: u8) -> f64 {
         self.settings.nyquist * self.spacing_m(level) / 1000.0

@@ -1,0 +1,258 @@
+//! `read_ground_character`: GU3's read of what a world's ground is like
+//! below the fact floor (ground design 3.1 and 4.0). A world is surveyed
+//! through the same cache as `survey_surface`; then each asked tile gets its
+//! ground character per sample (packed like KR5 tiles), each asked point its
+//! numbers with the reasons, and an asked site the landform table's features
+//! placed below the floor. Nothing here moves a tile hash.
+
+use crate::err;
+use crate::protocol::{GroundSite, Response, SurfaceTile};
+use crate::survey::{surveyed, Cache, From};
+use sse_surface::atlas::{TileKey, COVERS, MATERIALS};
+use sse_surface::ground::{self, Character, GroundWorld, Sample, CHANNELS};
+use sse_surface::landforms;
+
+/// Default landform window, m, and smallest feature, m.
+pub const DEFAULT_RADIUS_M: f64 = 2000.0;
+pub const DEFAULT_MIN_SIZE_M: f64 = 5.0;
+/// Most tiles and points one read takes.
+pub const MAX_TILES: usize = 16;
+pub const MAX_POINTS: usize = 64;
+
+pub(crate) struct Ask<'a> {
+    pub from: From<'a>,
+    pub options: Option<&'a serde_json::Value>,
+    pub quick: bool,
+    pub tiles: &'a [SurfaceTile],
+    pub packed: bool,
+    pub points: &'a [[f64; 2]],
+    pub site: Option<&'a GroundSite>,
+}
+
+pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Response> {
+    if a.tiles.len() > MAX_TILES || a.points.len() > MAX_POINTS {
+        return Err(err(
+            "bad_request",
+            format!("at most {MAX_TILES} tiles and {MAX_POINTS} points a read"),
+        ));
+    }
+    for p in a.points {
+        if !(-90.0..=90.0).contains(&p[0]) || !p[1].is_finite() {
+            return Err(err(
+                "bad_request",
+                "points: [lat_deg in -90..90, finite lon_deg]",
+            ));
+        }
+    }
+    let gs = ground::settings();
+    let table = landforms::table();
+    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick, cache)?;
+    let world = GroundWorld::of(sv, &gs).ok_or_else(|| {
+        err(
+            "no_ground",
+            format!("{} has no ground to stand on", body.label),
+        )
+    })?;
+    let mut tiles = vec![];
+    for t in a.tiles {
+        let key = TileKey::new(t.face, t.level, t.x, t.y)
+            .ok_or_else(|| err("bad_request", "bad tile key"))?;
+        let tile = sv
+            .atlas
+            .tile(key, sse_surface::SurveyState::Surveyed)
+            .map_err(|r| err("tile_refused", format!("{r:?}")))?;
+        let g = world.tile(&tile);
+        tiles.push(if a.packed {
+            packed(&g)
+        } else {
+            serde_json::to_value(&g).expect("plain data")
+        });
+    }
+    let mut reader = landforms::Reader::new(&world);
+    let mut points = vec![];
+    for p in a.points {
+        let d = dir(p[0], p[1]);
+        let Some((s, b, c)) = reader.at(d) else {
+            points.push(serde_json::json!({"lat_deg": p[0], "lon_deg": p[1], "refused": "the floor tile here cannot be read"}));
+            continue;
+        };
+        points.push(serde_json::json!({
+            "lat_deg": p[0],
+            "lon_deg": p[1],
+            "sample": sample_json(&s),
+            "t_k": b.t_k,
+            "character": ground::character_json(&c),
+            "why": why(&world, &s, &c),
+        }));
+    }
+    let mut o = serde_json::json!({
+        "body": body.address.to_string(),
+        "label": body.label,
+        "source": source,
+        "version": ground::GROUND_VERSION,
+        "floor_m": world.floor_m,
+        "airless": world.airless,
+        "tiles": tiles,
+        "points": points,
+    });
+    if let Some(l) = &world.liquid {
+        o["liquid"] = l.clone().into();
+    }
+    if let Some(site) = a.site {
+        let radius = site.radius_m.unwrap_or(DEFAULT_RADIUS_M);
+        let min = site.min_size_m.unwrap_or(DEFAULT_MIN_SIZE_M);
+        if !(-90.0..=90.0).contains(&site.lat_deg) || !site.lon_deg.is_finite() {
+            return Err(err(
+                "bad_request",
+                "site: lat_deg in -90..90 and a finite lon_deg",
+            ));
+        }
+        if !(radius > 0.0 && radius <= table.classes.max_radius_m) {
+            return Err(err(
+                "bad_request",
+                format!(
+                    "site radius_m above 0 and at most {}",
+                    table.classes.max_radius_m
+                ),
+            ));
+        }
+        if min.is_nan() || min < table.classes.min_size_m {
+            return Err(err(
+                "bad_request",
+                format!("site min_size_m at least {}", table.classes.min_size_m),
+            ));
+        }
+        let placed = landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
+            .map_err(|e| err("bad_request", e))?;
+        o["landforms"] = serde_json::to_value(&placed).expect("plain data");
+    }
+    if let Some(t) = at_s {
+        o["at_s"] = t.into();
+    }
+    Ok(o)
+}
+
+fn dir(lat: f64, lon: f64) -> [f64; 3] {
+    use sse_core::math as m;
+    let (la, lo) = (lat.to_radians(), lon.to_radians());
+    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
+}
+
+/// A ground tile with its channels as base64 of their little-endian values
+/// (KR5's packing; `CHANNELS` gives each one's bytes per value).
+fn packed(g: &ground::GroundTile) -> serde_json::Value {
+    let mut ch = serde_json::Map::new();
+    for (name, _) in CHANNELS {
+        let bytes = g.channel_bytes(name).expect("a known channel");
+        ch.insert((*name).into(), crate::adopt::base64(&bytes).into());
+    }
+    serde_json::json!({
+        "version": g.version,
+        "key": g.key,
+        "samples": g.samples,
+        "spacing_m": g.spacing_m,
+        "crater_d_m": g.crater_d_m,
+        "hash": g.hash,
+        "packed": ch,
+    })
+}
+
+fn sample_json(s: &Sample) -> serde_json::Value {
+    serde_json::json!({
+        "material": MATERIALS.get(s.material as usize).copied().unwrap_or("?"),
+        "cover": COVERS.get(s.cover as usize).copied().unwrap_or("?"),
+        "height_m": s.height_m,
+        "slope_deg": s.slope_deg,
+        "age_myr": s.age_myr,
+        "wetness": s.wetness,
+        "flow": s.flow,
+        "dust": s.dust,
+        "snow": s.snow,
+    })
+}
+
+/// The reasons, in a sentence each, for Explain and the card.
+fn why(w: &GroundWorld, s: &Sample, c: &Character) -> Vec<String> {
+    let mat = MATERIALS.get(s.material as usize).copied().unwrap_or("?");
+    let mut out = vec![];
+    if c.roughness_m.is_finite() {
+        out.push(format!(
+            "Bumps of {:.2} m at the {:.0} m floor, shrinking with size by exponent {:.2}: {mat} {:.0} Myr since it was last renewed, worn by creep{}.",
+            c.roughness_m,
+            w.floor_m,
+            c.hurst,
+            s.age_myr,
+            if w.airless { " under small impacts" } else { ", wind and water" }
+        ));
+    } else {
+        out.push("No ground to stand on here: it lies under a liquid.".into());
+        return out;
+    }
+    out.push(if w.airless {
+        format!(
+            "{:.1} m of loose regolith, gardened by impacts over its age.",
+            c.loose_m
+        )
+    } else {
+        format!(
+            "{:.1} m of loose material: soil from weathering, the dust mantle and any snow.",
+            c.loose_m
+        )
+    });
+    if c.rock_share.is_finite() {
+        out.push(format!(
+            "Rocks cover {:.1}% of the ground, the largest about {:.1} m (Golombek and Rapp's size law).",
+            100.0 * c.rock_share,
+            c.rock_max_m
+        ));
+    }
+    if c.crater_density.is_finite() {
+        out.push(format!(
+            "{:.0} craters at least {:.0} m across per km², from the world's impact history{}.",
+            c.crater_density,
+            ground::settings().crater_d_m,
+            if c.crater_slope <= 2.0 {
+                ", at equilibrium (new ones erase old)"
+            } else {
+                ""
+            }
+        ));
+    }
+    if c.bedform > 0 {
+        out.push(format!(
+            "{} {:.2} m apart: the near-ground wind moves grains {:.0}% of the time.",
+            match c.bedform {
+                1 => "Ripples",
+                2 => "Dunes",
+                _ => "Sastrugi",
+            },
+            c.bedform_wavelength_m,
+            100.0 * c.transport
+        ));
+    }
+    if c.crack > 0 {
+        out.push(format!(
+            "{} about {:.1} m apart.",
+            match c.crack {
+                1 => "Frost polygons where ground ice meets the year's swing",
+                2 => "Cooling cracks in young lava",
+                3 => "Mud cracks where wet ground dries",
+                _ => "Joints in bare hard rock",
+            },
+            c.crack_m
+        ));
+    }
+    if c.swing_k.is_finite() {
+        out.push(format!(
+            "The ground's skin swings about {:.0} K either side of its mean through a day.",
+            c.swing_k
+        ));
+    }
+    if c.soluble {
+        out.push(format!(
+            "The top dissolves in the world's {}: sinkholes and caves can form.",
+            w.liquid.as_deref().unwrap_or("liquid")
+        ));
+    }
+    out
+}

@@ -19,6 +19,36 @@ pub fn settings() -> SurfaceSettings {
         .clone()
 }
 
+/// GU3: the shipped ground character settings, parsed once.
+pub fn ground_settings() -> std::sync::Arc<crate::ground::GroundSettings> {
+    static S: std::sync::OnceLock<std::sync::Arc<crate::ground::GroundSettings>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(|| {
+        std::sync::Arc::new(
+            crate::ground::GroundSettings::from_json(sse_builtin::text(
+                "packs/base-surface/ground.json",
+            ))
+            .expect("ground settings"),
+        )
+    })
+    .clone()
+}
+
+/// GU3: the shipped landform table, parsed once.
+pub fn landform_table() -> std::sync::Arc<crate::landforms::LandformTable> {
+    static T: std::sync::OnceLock<std::sync::Arc<crate::landforms::LandformTable>> =
+        std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        std::sync::Arc::new(
+            crate::landforms::LandformTable::from_json(sse_builtin::text(
+                "packs/base-surface/landforms.json",
+            ))
+            .expect("landform table"),
+        )
+    })
+    .clone()
+}
+
 #[derive(Deserialize)]
 pub struct Fixture {
     pub expect: String,

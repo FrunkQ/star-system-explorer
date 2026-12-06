@@ -1713,6 +1713,48 @@ pub enum Request {
         #[ts(optional)]
         radius_km: Option<f64>,
     },
+    /// GU3's ground character (Site level): survey a world as
+    /// `survey_surface` does (a `fixture`, or a `body` of an adopted `system`
+    /// at `at_s`) and read what its ground is like below the fact floor:
+    /// for each of `tiles` (fact-floor keys or coarser), every sample's
+    /// numbers (packed like `resolved_system`'s tiles unless `packed` is
+    /// false); for each of `points` (`[lat_deg, lon_deg]`), the numbers in
+    /// the read's own names with the tile sample they came from; and with
+    /// `site`, the landform table's features placed below the fact floor
+    /// within `radius_m` (default 2000) of it, from `min_size_m` (default
+    /// 5) up. Read only.
+    ReadGroundCharacter {
+        #[serde(default)]
+        #[ts(optional)]
+        system: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        body: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        fixture: Option<String>,
+        #[serde(default)]
+        #[ts(optional, type = "number")]
+        at_s: Option<i64>,
+        #[serde(default)]
+        #[ts(optional, type = "unknown")]
+        options: Option<serde_json::Value>,
+        #[serde(default)]
+        #[ts(optional)]
+        quick: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        tiles: Option<Vec<SurfaceTile>>,
+        #[serde(default)]
+        #[ts(optional)]
+        packed: Option<bool>,
+        #[serde(default)]
+        #[ts(optional)]
+        points: Option<Vec<[f64; 2]>>,
+        #[serde(default)]
+        #[ts(optional)]
+        site: Option<GroundSite>,
+    },
     /// S5's descent scene: survey a world as `survey_surface` does (a
     /// `fixture`, or a `body` of an adopted `system` at `at_s`), judge the
     /// landing site at `lat_deg`, `lon_deg` (slope, roughness, liquid) and
@@ -3534,6 +3576,20 @@ pub struct SurfaceTile {
     pub y: u32,
 }
 
+/// GU3: where to place the landform table's features.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct GroundSite {
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    #[serde(default)]
+    #[ts(optional)]
+    pub radius_m: Option<f64>,
+    #[serde(default)]
+    #[ts(optional)]
+    pub min_size_m: Option<f64>,
+}
+
 /// One S1 tile of a reference body: cube face 0 to 5, level, x and y.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS)]
 #[ts(export)]
@@ -3646,6 +3702,7 @@ impl Request {
             Request::ElementsIn { .. } => "elements_in",
             Request::PlanDescent { .. } => "plan_descent",
             Request::SurveyCaves { .. } => "survey_caves",
+            Request::ReadGroundCharacter { .. } => "read_ground_character",
             Request::SurfaceFrames { .. } => "surface_frames",
             Request::Systems => "systems",
             Request::LifeView { .. } => "life_view",
@@ -4110,6 +4167,11 @@ pub fn ops() -> Vec<OpInfo> {
             "survey_caves",
             Cost::Heavy,
             "a survey as survey_surface (cached for the same world), then up to 40 steps of 5 height reads per passage near the site (tens of ms native)",
+        ),
+        o(
+            "read_ground_character",
+            Cost::Heavy,
+            "a survey as survey_surface (cached for the same world), then one fact-floor tile built per tile, point or window cell's tile (about 0.2 s each), a few closed sums per sample, and one hash per landform cell (thousands in a 2 km window)",
         ),
         o(
             "survey_surface",
@@ -5035,6 +5097,16 @@ pub enum Response {
     CavesSurveyed {
         #[ts(type = "unknown")]
         caves: serde_json::Value,
+    },
+    /// `read_ground_character`: `{body, label, source, at_s?, version,
+    /// floor_m, airless, liquid?, tiles (key, samples, spacing_m, crater_d_m,
+    /// hash, packed channels or plain arrays), points (lat_deg, lon_deg,
+    /// sample, character, why), landforms? (seed_text, table_hash, classes,
+    /// landforms (row, shape, x_m, y_m, lat_deg, lon_deg, size_m, height_m,
+    /// facing_rad, softness, cell, class), counts)}`.
+    GroundRead {
+        #[ts(type = "unknown")]
+        ground: serde_json::Value,
     },
     /// `plan_descent`: `{body, label, source, at_s?, lander, entry, site
     /// (level, spacing, height, slope, local slope, roughness, relief,
