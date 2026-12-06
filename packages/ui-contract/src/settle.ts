@@ -393,6 +393,25 @@ export function warmOrder(items: readonly WarmItem[]): WarmItem[] {
   );
 }
 
+/**
+ * Background work held while a live view is in front. A view that draws every frame round a moving eye (Land, standing
+ * on a world) takes a hold while it does; warm-ups and pictures built ahead for other screens (finer-tiles.ts
+ * `mayReadAhead`, warm-worlds.ts) wait until every hold is let go, then carry on where they were. Measured 6 Dec 2026:
+ * with the world-picture warm-up running behind Land on Mars, the page froze for 100 ms to 2.3 s several times every
+ * ten seconds until it finished, about two minutes in (each world's face is painted on the page's own thread); with
+ * it held, none from app code. Returns the release (calling it twice lets go once).
+ */
+let liveHolds = 0;
+export function holdBackground(): () => void {
+  liveHolds++;
+  let held = true;
+  return () => {
+    if (held) (held = false), liveHolds--;
+  };
+}
+/** Whether a live view holds background work back now (`holdBackground`). */
+export const backgroundHeld = (): boolean => liveHolds > 0;
+
 /** Why a warm-up holds back (design 6A): a hot device, data saver, or memory past its limit. */
 export interface WarmHost {
   hot: boolean;

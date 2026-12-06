@@ -43,6 +43,20 @@ test("the Land True recipe checks too, and walks down to half size", () => {
   const floor = plan(LAND, LIBRARY, "gpu-high", 99);
   assert.equal(floor.tier, "gpu-basic");
   assert.equal(floor.render_scale, 0.5);
+  // Ultra is Land's own tier (6 Dec 2026: it listed only High, so Ultra in Performance drew High): the ground at the
+  // clipmap's ultra rung, and its first step down falls to High.
+  assert.equal(plan(LAND, LIBRARY, "gpu-ultra").tier, "gpu-ultra");
+  assert.equal(plan(LAND, LIBRARY, "gpu-ultra", 1).tier, "gpu-high");
+  assert.equal(plan(LAND, LIBRARY, "gpu-ultra", 99).render_scale, 0.5);
+});
+
+test("Ultra chosen on a WebGPU device draws Land at Ultra, not High", async () => {
+  const LAND: RecipeDoc = JSON.parse(readFileSync(new URL("../src/recipes/land-true.json", import.meta.url), "utf8"));
+  const d = stub(0.5, "ultra");
+  d.caps = async () => ({ ...caps, backend: "webgpu", compute: true });
+  const r = new TrueRun({ recipe: LAND, library: LIBRARY, pixels: PIXELS, backend: "webgpu", source: "render.land", device: d });
+  await r.place();
+  assert.equal(r.settings().tier, "gpu-ultra");
 });
 
 test("placed by speed: a quick WebGL2 device at High, a slow one at Light", async () => {
