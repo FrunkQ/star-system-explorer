@@ -884,7 +884,10 @@ impl Register {
                 area_km2: None,
                 height_m: None,
                 formed_myr: None,
-                cause: "named by the IAU (Gazetteer of Planetary Nomenclature)".into(),
+                cause: format!(
+                    "named by the IAU (Gazetteer of Planetary Nomenclature): a {}",
+                    n.term
+                ),
                 original_name: n.name.clone(),
                 remarkable: vec![],
                 authored: false,

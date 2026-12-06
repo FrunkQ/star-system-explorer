@@ -45,14 +45,28 @@ plus the kernel's fill).
   samples drew faceted blobs.
 - **Rule now (fudge L7-fill):** each fill octave as tall as 4 x the map's local slope x its wavelength, level above
   a 3 km corner, skipping octaves the map already carries, folded into crests on steep ground. Against what the map
-  misses, every band from 305 m to 19.5 km lands within 0.3 to 1.4 times real at all four places (Everest 1.1 to
-  1.4, Alps 0.3 to 0.6, Rockies 0.6 to 0.9, Kansas 0.5 to 1.3). Test `fill_is_as_rough_as_the_map_is_steep`.
+  misses, every band from 305 m to 19.5 km lands within 0.3 to 1.4 times real at all four places (first fit; the
+  later slope-variation rule with gain 5.5 lands within 0.4 to 1.2). Test `fill_is_as_rough_as_the_map_is_steep`.
 - **Looks right:** mountain roughness, plains smooth, ridgelines from the fold; with a 610 m detail pack the
   Everest massif's silhouette comes back and the view reads as the Khumbu.
 - **Looks wrong:** from the map alone there is no dominant summit (the 19.5 km map smooths Everest to about 7 km);
   the fill is blobby and directionless from above, with no dendritic valleys and no flat glacier floors.
   Fix in the ground-character rules: carve the fill's valleys along the drainage the map already gives (GU3c's
   routing), widen valley floors where ice sat; detail tiles fix the summit.
+
+## Other worlds: fill and craters fitted to their own finer data (6 Dec, after CI)
+CI's landing walk found real Mars plains (IAU planitia, now offered as plains landmarks) all "bad ground": 73 to 120 m
+rough over 2 km, where MOLA gives 2.8 to 5.5 m. Two causes, both fixed at the cause:
+- **Generated craters everywhere.** Every generated crater below what the map holds was kept, at the generated world's
+  ages. Now a keyed draw keeps the share the place's measured roughness allows against the world's roughest ground
+  (fudge L7-craters): young plains keep few, highlands all.
+- **Earth's fill gain on Mars and the Moon.** Their small-scale ground is far smoother than their crater-made map
+  slopes suggest. The fill now reads slope *variation* (an even tilt hides nothing) and each world with finer data
+  carries its own gain (`fill_gain`): Mars 0.5 (2 km roughness within 0.65 to 0.95 of MOLA at Utopia, Isidis, Arabia),
+  Moon 0.1 (1.5 to 1.9 times LOLA in maria and highlands), Mercury 0.1 (assumed Moon-like; its 665 m map is too
+  coarse to check at 2 km), Venus unfitted. Test `utopia_planitia_is_smooth_enough_to_land_on` (2.0 m; red at 73 m).
+- IAU descriptor terms map to the register's own kinds where one fits (`kinds` in ground.json: planitia to plains,
+  mons to peak, tholus and patera to shield, satellite feature to crater), the term kept in the feature's cause.
 
 ## Findings the real map exposed (not loosened, reported)
 - Earth's winter sea freezes at 50 to 58 N with real geography (no ocean heat transport) and polar-desert snow is

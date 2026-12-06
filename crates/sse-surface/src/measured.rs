@@ -175,24 +175,32 @@ pub fn decode_level(bytes: &[u8], parent: Option<&Level>) -> Result<Level, Strin
 /// Root mean square of a tile's residuals (steps of `quantum`) in blocks of [`BLOCK`] samples, inside the border.
 fn block_slope(hs: &[i32], samples: u32, quantum: i32) -> Vec<f32> {
     // Rounding to whole steps adds q²/12 to the mean square slope (two axes of a central difference); taken off.
+    // The block's mean tilt is taken off too: a broad even slope (Mars's northern plains fall gently for thousands of
+    // kilometres) hides no rough ground; how much the slope varies does.
     let noise = (quantum as f64) * (quantum as f64) / 12.0;
     let w = (samples + 2) as usize;
     let nb = samples.div_ceil(BLOCK) as usize;
     let mut out = vec![0.0f32; nb * nb];
     for by in 0..nb {
         for bx in 0..nb {
-            let (mut sum, mut cnt) = (0.0f64, 0u32);
+            let mut g = vec![];
             for j in by * BLOCK as usize..((by + 1) * BLOCK as usize).min(samples as usize) {
                 for i in bx * BLOCK as usize..((bx + 1) * BLOCK as usize).min(samples as usize) {
                     let c = (j + 1) * w + i + 1;
                     let gx = (hs[c + 1] - hs[c - 1]) as f64 * 0.5;
                     let gy = (hs[c + w] - hs[c - w]) as f64 * 0.5;
-                    sum += gx * gx + gy * gy;
-                    cnt += 1;
+                    g.push((gx, gy));
                 }
             }
-            out[by * nb + bx] =
-                sse_core::math::sqrt((sum / cnt.max(1) as f64 - noise).max(0.0)) as f32;
+            let n = g.len().max(1) as f64;
+            let (mx, my) = g.iter().fold((0.0, 0.0), |(a, b), (x, y)| (a + x, b + y));
+            let (mx, my) = (mx / n, my / n);
+            let var = g
+                .iter()
+                .map(|(x, y)| (x - mx) * (x - mx) + (y - my) * (y - my))
+                .sum::<f64>()
+                / n;
+            out[by * nb + bx] = sse_core::math::sqrt((var - noise).max(0.0)) as f32;
         }
     }
     out
@@ -207,6 +215,9 @@ pub struct Measured {
     pub source: String,
     /// The measurement's own spacing, metres (finer levels than this are oversampled).
     pub data_spacing_m: f64,
+    /// The 90th percentile of the finest level's block slopes (metres per sample): the world's roughest ground,
+    /// which carries the generated crater population in full (see [`Measured::crater_share`]).
+    rough_slope: f64,
     levels: Vec<Level>,
 }
 
@@ -252,10 +263,17 @@ impl Measured {
         if levels.is_empty() {
             return Err("measured heights: no levels".into());
         }
+        let mut all: Vec<f32> = levels
+            .last()
+            .map(|l| l.slope.values().flatten().copied().collect())
+            .unwrap_or_default();
+        all.sort_by(f32::total_cmp);
+        let rough_slope = all.get(all.len() * 9 / 10).copied().unwrap_or(0.0) as f64;
         Ok(Measured {
             world: String::new(),
             source: source.to_string(),
             data_spacing_m,
+            rough_slope,
             levels,
         })
     }
@@ -317,6 +335,17 @@ impl Measured {
         cr(row(j0 - 1.0), row(j0), row(j0 + 1.0), row(j0 + 2.0), fy)
     }
 
+    /// L7: the share of the generated craters too small for the map that a place keeps, 0 to 1: as rough as the
+    /// measured ground is here against the world's roughest ground. Young smooth plains (Utopia, the maria) keep few,
+    /// old rough highlands all; the map's own roughness stands in for the surface age the real world's map does not
+    /// carry (fudge L7-craters).
+    pub fn crater_share(&self, d: [f64; 3]) -> f64 {
+        if self.rough_slope <= 0.0 {
+            return 1.0;
+        }
+        (self.slope_at(d) / self.rough_slope).clamp(0.0, 1.0)
+    }
+
     /// The measured ground's root mean square slope at a direction at the finest level held, metres per sample of
     /// that level, bilinear between its blocks.
     pub fn slope_at(&self, d: [f64; 3]) -> f64 {
@@ -363,6 +392,9 @@ pub struct GroundEntry {
     /// The packing script's total of every decoded height, per level (the decoding check).
     #[serde(default)]
     pub sums: Vec<i64>,
+    /// This world's own fill gain, where its finer source data fitted one (fudge L7-fill); else the table's.
+    #[serde(default)]
+    pub fill_gain: Option<f64>,
     /// The world's IAU place names (`scripts/build-iau-names.py`), an on-demand path; None where the IAU names
     /// nothing (Earth's places are not the IAU's to name).
     #[serde(default)]
@@ -375,7 +407,11 @@ pub struct GroundEntry {
 pub struct RealName {
     pub id: u64,
     pub name: String,
+    /// The register's own kind where the table's `kinds` maps the IAU descriptor to one (`planitia` to `plains`,
+    /// so landing, maps and walks read real plains as plains), else the descriptor itself.
     pub kind: String,
+    /// The IAU descriptor term (`planitia`, `mons`, `crater`).
+    pub term: String,
     pub lat_deg: f64,
     pub lon_deg: f64,
     pub diameter_km: f64,
@@ -412,7 +448,14 @@ pub fn names(id: &str) -> Result<std::sync::Arc<Vec<RealName>>, Need> {
                     Some(RealName {
                         id: r.get(0)?.as_u64()?,
                         name: r.get(1)?.as_str()?.to_string(),
-                        kind: r.get(2)?.as_str()?.to_string(),
+                        kind: {
+                            let term = r.get(2)?.as_str()?;
+                            t.kinds
+                                .get(term)
+                                .cloned()
+                                .unwrap_or_else(|| term.to_string())
+                        },
+                        term: r.get(2)?.as_str()?.to_string(),
                         lat_deg: r.get(3)?.as_f64()?,
                         lon_deg: r.get(4)?.as_f64()?,
                         diameter_km: r.get(5)?.as_f64()?,
@@ -435,6 +478,9 @@ pub struct GroundTable {
     #[serde(default)]
     pub about: String,
     pub fill: FillRule,
+    /// IAU descriptor term to the register's own feature kind, where one fits.
+    #[serde(default)]
+    pub kinds: BTreeMap<String, String>,
     pub worlds: BTreeMap<String, GroundEntry>,
 }
 

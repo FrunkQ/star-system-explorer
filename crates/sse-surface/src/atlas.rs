@@ -477,8 +477,12 @@ impl Atlas {
                 .child_key("measured", &mw.source)
                 .expect("valid measured key");
         }
-        if m.is_some() {
-            self.fill = crate::measured::table().fill.clone();
+        if let Some(mw) = &m {
+            let t = crate::measured::table();
+            self.fill = t.fill.clone();
+            if let Some(g) = t.worlds.get(&mw.world).and_then(|e| e.fill_gain) {
+                self.fill.slope_gain = g;
+            }
         }
         self.measured = m;
         self
@@ -504,6 +508,23 @@ impl Atlas {
             .level(level)
             .map_or(self.settings.tile_samples, |l| l.samples) as f64;
         self.radius_m * (m::PI / 2.0) / (s * (1u64 << level) as f64)
+    }
+
+    /// L7: whether a generated crater is drawn: smaller than the map holds, and on a real world kept by a keyed draw
+    /// against the share its place's measured roughness allows ([`crate::measured::Measured::crater_share`]).
+    fn keeps_crater(&self, d_km: f64, dir: [f64; 3], id: &str) -> bool {
+        if !self.fills(d_km) {
+            return false;
+        }
+        match &self.measured {
+            None => true,
+            Some(mw) => {
+                crate::place_hash::unit(crate::place_hash::fold(
+                    crate::place_hash::fnv1a32(id),
+                    &[0x4c37],
+                )) < mw.crater_share(dir)
+            }
+        }
     }
 
     /// L7: whether a generated feature this size is drawn (on a measured world, only below what the map resolves).
@@ -1432,7 +1453,7 @@ impl Atlas {
             let min = self.min_feature_km(level);
             for c in &ly.craters {
                 if c.d_km >= min
-                    && self.fills(c.d_km)
+                    && self.keeps_crater(c.d_km, c.dir, &c.id)
                     && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
                         <= half + 1.1 * c.d_km / rk
                 {
@@ -1470,7 +1491,11 @@ impl Atlas {
             m::acos(crate::sketch::dot(d, centre).clamp(-1.0, 1.0)) <= half + reach_km / rk
         };
         for c in &f.craters {
-            if !c.ghost && c.d_km >= min && self.fills(c.d_km) && near(c.dir, 1.1 * c.d_km) {
+            if !c.ghost
+                && c.d_km >= min
+                && self.keeps_crater(c.d_km, c.dir, &c.id)
+                && near(c.dir, 1.1 * c.d_km)
+            {
                 tf.tags.push(c.id.clone());
                 tf.craters.push(c.clone());
             }
@@ -1528,7 +1553,10 @@ impl Atlas {
             }
             for (face, i, j) in all {
                 for c in ip.field.cell_craters(f.listed_d_km, k, face, i, j) {
-                    if c.d_km >= min && self.fills(c.d_km) && near(c.dir, 1.1 * c.d_km) {
+                    if c.d_km >= min
+                        && self.keeps_crater(c.d_km, c.dir, &c.id)
+                        && near(c.dir, 1.1 * c.d_km)
+                    {
                         tf.craters.push(c);
                     }
                 }

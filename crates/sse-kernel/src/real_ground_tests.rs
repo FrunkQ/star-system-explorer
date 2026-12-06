@@ -85,7 +85,7 @@ fn roughness_m(t: &serde_json::Value, samples: usize) -> f64 {
 
 /// Finer than Earth's map (19.5 km), the generated fill is as rough as the measured ground is steep: at 76 m the
 /// Himalaya by Everest come out rough and central Kansas smooth, absolute in metres (real ground at 76 m from SRTM:
-/// 7.9 m and 0.4 m on this measure, the kernel 11.7 m and 0.2 m; the fill was fitted to what the map misses, fudge
+/// 7.9 m and 0.4 m on this measure, the kernel 9.1 m and 0.1 m; the fill was fitted to what the map misses, fudge
 /// L7-fill). Went red with the fill gain at 0 (Everest 0.03 m).
 #[test]
 fn fill_is_as_rough_as_the_map_is_steep() {
@@ -100,6 +100,63 @@ fn fill_is_as_rough_as_the_map_is_steep() {
     eprintln!("roughness at 76 m: Everest {everest:.2} m, Kansas {kansas:.2} m");
     assert!(everest > 3.0, "Everest's ground is too smooth: {everest} m");
     assert!(kansas < 1.0, "Kansas's ground is too rough: {kansas} m");
+}
+
+/// Utopia Planitia is smooth enough to land on, as Viking 2 and Zhurong did: the median roughness over 2 km
+/// (heights less their best plane, as a landing site is judged) in the level-8 tile there is under 5 m, absolute (MOLA
+/// at 463 m gives 2.8 m). Generated craters everywhere and an Earth-fitted fill made it 73 m (fudges L7-craters,
+/// L7-fill); went red with the crater share and Mars's own fill gain removed.
+#[test]
+fn utopia_planitia_is_smooth_enough_to_land_on() {
+    let mut k = open_sol(&[]);
+    let mars = address_of(&mut k, "Mars");
+    let (f, x, y, _) = key_at(46.7, 117.5, 8, 256);
+    let t = tile(&mut k, &mars, (f, x, y), 8);
+    let h: Vec<f64> = t["elevation_dm"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_f64().unwrap() / 10.0)
+        .collect();
+    let r = 24usize; // 2 km at about 81 m
+    let mut rough = vec![];
+    let mut cy = r;
+    while cy + r < 256 {
+        let mut cx = r;
+        while cx + r < 256 {
+            let (mut n, mut sum, mut sx, mut sy, mut sxx, mut syy) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+            for j in cy - r..=cy + r {
+                for i in cx - r..=cx + r {
+                    let (dx, dy, v) = (i as f64 - cx as f64, j as f64 - cy as f64, h[j * 256 + i]);
+                    n += 1.0;
+                    sum += v;
+                    sx += dx * v;
+                    sy += dy * v;
+                    sxx += dx * dx;
+                    syy += dy * dy;
+                }
+            }
+            let (mean, bx, by) = (sum / n, sx / sxx, sy / syy);
+            let mut e2 = 0.0;
+            for j in cy - r..=cy + r {
+                for i in cx - r..=cx + r {
+                    let (dx, dy) = (i as f64 - cx as f64, j as f64 - cy as f64);
+                    let e = h[j * 256 + i] - (mean + bx * dx + by * dy);
+                    e2 += e * e;
+                }
+            }
+            rough.push(m::sqrt(e2 / n));
+            cx += r;
+        }
+        cy += r;
+    }
+    rough.sort_by(f64::total_cmp);
+    let median = rough[rough.len() / 2];
+    eprintln!("Utopia Planitia: median roughness over 2 km {median:.1} m");
+    assert!(
+        median < 5.0,
+        "Utopia Planitia is too rough to land on: {median} m"
+    );
 }
 
 /// Olympus Mons stands where MOLA put it, in the globe tile the System view draws, absolute in metres; and the
@@ -163,7 +220,7 @@ fn real_places_carry_their_iau_names() {
         .iter()
         .find(|f| f["original_name"] == "Olympus Mons")
         .unwrap_or_else(|| panic!("no Olympus Mons in {} features", feats.len()));
-    assert_eq!(olympus["kind"], "mons");
+    assert_eq!(olympus["kind"], "peak");
     let id = olympus["id"].as_str().unwrap().to_string();
     assert!(id.starts_with("iau@"), "{id}");
     assert!(
