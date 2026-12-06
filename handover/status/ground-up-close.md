@@ -13,7 +13,17 @@ reflectance, keyed rocks, and one shared sky with dust and one "between here and
 |---|---|---|
 | GU1 sky with dust at the ground: Land's sky, sunlight, sky light on the ground and aerial perspective read the shared sky tables (`air-luts.ts`) through `renderer/src/ground-air.ts`, with the aerosols in the weather op's cell nearest the site and a two-lobe grain phase from their size; the weather gives a dry thin-air world its everyday dust (`weather_formations.dust.background_optical_depth`); the eye's adaptation reads the same tables | built (this PR) | packages/GU1.md |
 | GU2 baked ground | building | |
-| GU3 ground character and landform table | building | |
+| GU3 Ground character and the landform table | done (PR 1000, 6 Dec): kernel read `read_ground_character` (tiles packed, points with reasons, site landforms), ground settings `packs/base-surface/ground.json` and the 25-row table `packs/base-surface/landforms.json`, read through the physics in force; area golden `ground` over 13 worlds | packages/GU3-ground-character.md |
+
+## Agreed between GU2 and GU3 (5 Dec 2026)
+
+- One place hash for kernel and shader: lowbias32, seed FNV-1a 32 of the body address (the read's `seed_text`), keys
+  folded `h = mix(seed ^ 0x9e3779b9)` then `h = mix(h ^ n)`; a unit number is `(h >> 8) / 2^24`. Test vectors in
+  `crates/sse-surface/src/ground_tests.rs` and `packages/renderer/test/ground-clipmap.test.ts` must agree.
+- Ground character names as GU2's `GroundDetail`; packed tiles carry each channel as whole numbers
+  (`sse_surface::ground::CHANNELS`, 0xFFFF and 0xFF for none); absent means draw nothing.
+- Landform record: row, shape, x_m, y_m, lat_deg, lon_deg, size_m, height_m, facing_rad, softness, cell, class; profiles
+  are `landforms::profile`.
 
 ## For the builders after GU1
 
