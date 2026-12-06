@@ -204,9 +204,11 @@ export function globeScene(g: GlobeLook): { scene: StageScene; camera: StageCame
   let top = 1;
   if (physical && g.stored) {
     // The store's look, turned to this view: its pole is the globe's.
-    const l = trueLook({ ...g.stored, pole: frame[2] });
+    // With no stored ground yet (only its rings known), the tiles this view prepared, as below.
+    const l = trueLook({ ...g.stored, surface: g.stored.surface ?? picture(g.shown), pole: frame[2] });
     Object.assign(item, l, { id: "globe", rel, radius: 1, frame });
-    if (l.air) top = Math.max(top, (1 + 10 * l.air.shape.scale_height) * 1.01);
+    if (!l.air && atm && g.air) item.air = airOf(g.air, num(atm.thickness, 1));
+    if (item.air) top = Math.max(top, (1 + 10 * item.air.shape.scale_height) * 1.01);
     if (l.rings) top = Math.max(top, l.rings.outer * 1.01);
     if (g.aurora) {
       item.aurora = { key: `aurora:${g.aurora.layers.length}|${g.aurora.top}`, draw: g.aurora, pole: frame[2] };

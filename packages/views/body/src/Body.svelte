@@ -36,6 +36,7 @@
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
   import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -510,17 +511,21 @@
       const t = trueSurfaces.get(k);
       const a = trueAirs.get(k);
       const radius_m = radiusM ?? undefined;
+      // Its rings, as the system view and the card's globe have them (the scene's own reading).
+      const ringed = fromSystemScene(scene, () => null as never).find((b) => b.id === subject?.address);
+      const stored = t && typeof t !== "string" ? t : null;
       r.setTrueLook(
-        t && typeof t !== "string"
+        stored || ringed?.rings
           ? {
               key: k,
               star: false,
               // Seen only where no face covers it: the theme's faint ink, as the main view's.
               colour: (host && (getComputedStyle(host).getPropertyValue("--sse-ink-faint").trim() || getComputedStyle(host).getPropertyValue("--sse-ink-muted").trim())) || "grey",
               ...(radius_m ? { radius_m } : {}),
-              ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: 0 } : { surface: t }),
+              ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: 0 } : stored ? { surface: stored } : {}),
               ...(a?.air ? { air: a.air } : {}),
               ...(a?.flatten ? { flatten: a.flatten } : {}),
+              ...(ringed?.rings ? { rings: ringed.rings, ...(ringed.ring_kernel ? { ring_kernel: ringed.ring_kernel } : {}) } : {}),
             }
           : null,
       );
