@@ -1,4 +1,4 @@
-import { WHY_TRUE_HELD, WHY_WIREFRAME_LATER, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+import { WHY_WIREFRAME_LATER, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
 
 /**
  * The galaxy chart in the one set of view controls (rule 12; V9t). Chart is the face-on diagram with its rings,
@@ -18,11 +18,13 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
 };
 
 /**
- * Your systems (V3 gaps 17, 18 and 39): a flat map seen from above. HUD is the overlay: the grid (every scale-bar
- * length) and the systems' names; routes and the systems themselves always show.
+ * Your systems, the Local galaxy (V3 gaps 17, 18 and 39; LG1, parity F1 and F2): Chart is the map seen from above with
+ * each system on its stalk; 3D turns it (above, tilted, edge-on, Free by dragging) with drop lines and a depth stretch;
+ * True shows each star in its own colour and light against black; Wireframe is the same space as lines. HUD in every
+ * style: the grid (square, hex or Traveller's sector hexes) and the names; routes and the systems themselves always show.
  */
 export const YOUR_SYSTEMS_CONTROLS: ViewControlsSpec = {
-  styles: { chart: true, "3d": "The campaign's map is drawn from above for now", true: WHY_TRUE_HELD, wireframe: WHY_WIREFRAME_LATER },
+  styles: { chart: true, "3d": true, true: true, wireframe: true },
   flat: true,
-  hud: { chart: true },
+  hud: { chart: true, "3d": true, true: true, wireframe: true },
 };
