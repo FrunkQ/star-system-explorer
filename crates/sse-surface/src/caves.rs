@@ -740,7 +740,10 @@ pub fn row_passages(
             cells.insert((f, ci, cj));
         }
     }
-    let mut reader = Reader::new(world);
+    // The cell's choice reads the land at about a quarter of a cell: the
+    // floor's own tiles over a window this wide cost seconds and change nothing
+    // a 2 km choice can see.
+    let mut reader = Reader::coarse(world, atlas.level_for(edge / 4.0));
     let trace_level = atlas.level_for(
         s.step_m[0]
             .max(1.0)

@@ -483,6 +483,7 @@ struct Kept {
 pub struct Reader<'w, 'a> {
     pub world: &'w GroundWorld<'a>,
     tiles: BTreeMap<TileKey, Kept>,
+    level: u8,
 }
 
 impl<'w, 'a> Reader<'w, 'a> {
@@ -490,6 +491,18 @@ impl<'w, 'a> Reader<'w, 'a> {
         Reader {
             world,
             tiles: BTreeMap::new(),
+            level: world.floor_level,
+        }
+    }
+
+    /// A reader of coarser tiles than the floor (never finer), for choices
+    /// made on cells far larger than the floor's spacing: the samples it
+    /// reads are no finer than the choice needs, so a wide window stays cheap.
+    pub fn coarse(world: &'w GroundWorld<'a>, level: u8) -> Self {
+        Reader {
+            world,
+            tiles: BTreeMap::new(),
+            level: level.min(world.floor_level),
         }
     }
 
@@ -497,7 +510,7 @@ impl<'w, 'a> Reader<'w, 'a> {
     /// where the floor tile cannot be read.
     pub fn at(&mut self, d: [f64; 3]) -> Option<(Sample, Band, Character)> {
         let atlas: &Atlas = self.world.atlas;
-        let level = self.world.floor_level;
+        let level = self.level;
         let (f, u, v) = face_of(d);
         let n = (1u64 << level) as f64;
         let fu = (u + 1.0) * 0.5 * n;
