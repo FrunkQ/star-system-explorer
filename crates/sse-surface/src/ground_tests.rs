@@ -247,3 +247,55 @@ fn caps_scale_with_what_the_rock_holds_up() {
     let we = GroundWorld::of(&earth, &gs).unwrap();
     assert!(wm.max_relief_m > 3.0 * we.max_relief_m);
 }
+
+/// Labels: one identity per generated feature, names and notability from
+/// the table's data, renames by id.
+#[test]
+fn labels_are_place_keyed_data_driven_and_renameable() {
+    use crate::named::{is_label_id, Labeller, Register, Rename};
+    let s = settings();
+    let t = landforms::table();
+    let body: sse_core::Address = "u:test/sys:0/body:1".parse().expect("address");
+    let seed = Seed::from_text("labels");
+    let lab = Labeller::new(&s.features, &seed, &body, &t);
+    let size = |v: f64| move |f: &str| (f == "size_m").then_some(v);
+    let a = lab.label("butte", Some("flat-top"), "2.18.5.7", size(2000.0));
+    assert_eq!(a.id, "butte@2.18.5.7");
+    assert!(
+        a.address.ends_with("feature:butte@2.18.5.7"),
+        "{}",
+        a.address
+    );
+    assert!(a.name.ends_with(" Butte") && a.notable, "{a:?}");
+    // The same feature from any read: the same label.
+    assert_eq!(
+        a,
+        lab.label("butte", Some("flat-top"), "2.18.5.7", size(2000.0))
+    );
+    // A row with no labels entry: "<word> <row name>", the default rule.
+    let y = lab.label("yardang", Some("ridge"), "2.18.1.1", size(500.0));
+    assert!(y.name.ends_with(" Yardang") && !y.notable, "{y:?}");
+    // A kind nobody listed still gets a label (a pack's new kind).
+    let g = lab.label("geyser-field", None, "0.12.3.4", size(1500.0));
+    assert!(g.notable && !g.name.is_empty(), "{g:?}");
+    assert!(is_label_id(&a.id) && !is_label_id("crater-3") && !is_label_id("@x"));
+    let mut reg = Register {
+        address: body.to_string(),
+        epoch_myr: 4500.0,
+        level: 0,
+        features: vec![],
+        renames: vec![],
+    };
+    let rn = |f: &str| Rename {
+        feature: f.into(),
+        name: "Hope Mesa".into(),
+        at_myr: 4500.0,
+        audience: None,
+        by: "player".into(),
+        restore: false,
+    };
+    reg.rename(rn(&a.id)).expect("a label id is renameable");
+    assert!(reg.rename(rn("nothing-here")).is_err());
+    assert_eq!(reg.name_over(&a.id, None, 4500.0, &a.name), "Hope Mesa");
+    assert_eq!(reg.name_over(&y.id, None, 4500.0, &y.name), y.name);
+}

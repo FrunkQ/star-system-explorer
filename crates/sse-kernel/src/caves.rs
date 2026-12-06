@@ -66,6 +66,29 @@ pub(crate) fn survey_caves(a: Ask, cache: &mut Cache) -> Result<serde_json::Valu
         "source": source,
         "caves": caves,
     });
+    // Each passage's label (GU3d's scheme): one identity for maps, discovery
+    // and naming, keyed by the passage's own id; a GM's name wins.
+    let table = sse_surface::landforms::table();
+    let lab = sse_surface::named::Labeller::new(
+        &sv.settings.features,
+        &sv.seed,
+        &sv.envelope.address,
+        &table,
+    );
+    for (k, p) in caves.passages.iter().enumerate() {
+        let key = p.id.split_once('@').map_or(p.id.as_str(), |(_, k)| k);
+        let group = (p.kind != "lava-tube").then_some(sse_surface::landforms::PASSAGE);
+        let mut l = lab.label(&p.kind, group, key, |f| match f {
+            "length_m" => Some(p.length_km * 1000.0),
+            "width_m" => Some(p.width_m),
+            "depth_m" => Some(p.depth_m),
+            _ => None,
+        });
+        if let Some(reg) = &sv.register {
+            l.name = reg.name_over(&l.id, None, reg.epoch_myr, &l.name);
+        }
+        o["caves"]["passages"][k]["label"] = serde_json::to_value(&l).expect("plain data");
+    }
     if let Some(t) = at_s {
         o["at_s"] = t.into();
     }

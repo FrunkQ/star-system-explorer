@@ -13,5 +13,8 @@
  {"op": "read_ground_character", "fixture": "Triton", "quick": true, "points": [[0, 0], [-30, 90]], "site": {"lat_deg": 0, "lon_deg": 0, "radius_m": 1500.0, "min_size_m": 10.0}},
  {"op": "read_ground_character", "fixture": "Mars", "quick": true, "options": {"reshape": [{"op": "pin", "id": "gu3-plateau", "lat_deg": 10.0, "lon_deg": 30.0, "height_m": 6000.0, "radius_km": 20.0, "at_myr": 0.0}, {"op": "raise-range", "id": "gu3-range", "from": [-10.0, 20.0], "to": [-10.0, 40.0], "height_m": 5000.0, "width_km": 40.0, "at_myr": 0.0}]}, "points": [[10, 30], [10.3, 30], [-10, 30]], "site": {"lat_deg": 10.3, "lon_deg": 30.0, "radius_m": 1500.0, "min_size_m": 10.0}},
  {"op": "read_ground_character", "fixture": "Jupiter", "quick": true, "points": [[0, 0]]},
- {"op": "read_ground_character", "fixture": "Earth", "quick": true, "points": [[20.2606, 106.8763]], "site": {"lat_deg": 20.2606, "lon_deg": 106.8763, "radius_m": 2500.0, "min_size_m": 10.0}}
+ {"op": "read_ground_character", "fixture": "Earth", "quick": true, "points": [[20.2606, 106.8763]], "site": {"lat_deg": 20.2606, "lon_deg": 106.8763, "radius_m": 2500.0, "min_size_m": 10.0}},
+ {"op": "read_ground_character", "fixture": "Io", "quick": true, "site": {"lat_deg": 15.0, "lon_deg": 120.0, "radius_m": 50000.0, "min_size_m": 400.0}},
+ {"op": "read_ground_character", "fixture": "Mars", "quick": true, "site": {"lat_deg": 31.3, "lon_deg": 20.6, "radius_m": 200000.0, "min_size_m": 1000.0}},
+ {"op": "read_ground_character", "fixture": "Earth", "quick": true, "site": {"lat_deg": 20.2606, "lon_deg": 106.8763, "radius_m": 100000.0, "min_size_m": 1000.0}}
 ]

@@ -267,6 +267,49 @@ impl<'a> Run<'a> {
         out
     }
 
+    /// Every stamp of every class whose centre lies within `ang` (radians)
+    /// of `centre`: a scan of a patch (a region survey for features).
+    /// Only classes that can hold a feature of `min_size_m` or more are
+    /// visited (the small classes hold most of the cells).
+    pub(crate) fn stamps_in(&mut self, centre: [f64; 3], ang: f64, min_size_m: f64) -> Vec<Stamp> {
+        let mut out = vec![];
+        for j in (0..self.classes).rev() {
+            if self.sizes(j).1 < min_size_m {
+                continue;
+            }
+            for (f, i, jj) in self.cells_near(j, centre, ang) {
+                if let Some(st) = self.cell(j, f, i, jj) {
+                    if m::acos(dot(st.dir, centre).clamp(-1.0, 1.0)) <= ang
+                        && st.size_m >= min_size_m
+                    {
+                        out.push(st);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// The work of a scan: candidate cells within `ang` of a place, and on
+    /// the whole world, over the classes `stamps_in` visits for
+    /// `min_size_m`. Whole numbers, so a device turns them into its own
+    /// time estimate (a chart of the world is many region scans).
+    pub(crate) fn scan_work(&self, ang: f64, min_size_m: f64) -> (u64, u64) {
+        let r = self.atlas.radius_m;
+        let (mut region, mut world) = (0u64, 0u64);
+        for j in 0..self.classes {
+            let (_, hi) = self.sizes(j);
+            if hi < min_size_m {
+                continue;
+            }
+            let (cl, edge_m) = self.cell_level(hi);
+            world = world.saturating_add(6u64.saturating_mul(1u64 << (2 * cl.min(30))));
+            let cap = 2.0 * m::PI * r * r * (1.0 - m::cos(ang.min(m::PI)));
+            region = region.saturating_add(m::ceil(cap / (edge_m * edge_m)) as u64);
+        }
+        (region, world)
+    }
+
     /// The cell level of a class whose largest size is `hi`, and a cell's edge, m.
     fn cell_level(&self, hi: f64) -> (u32, f64) {
         let edge0 = m::PI / 2.0 * self.atlas.radius_m;

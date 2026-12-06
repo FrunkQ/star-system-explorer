@@ -199,6 +199,14 @@ pub struct Classes {
     pub max_cells: usize,
     /// Widest window one read may ask for, m (radius).
     pub max_radius_m: f64,
+    /// Widest region scan (only features the kernel stamps, from their
+    /// smallest size up), m (radius).
+    #[serde(default = "max_scan_radius")]
+    pub max_scan_radius_m: f64,
+}
+
+fn max_scan_radius() -> f64 {
+    500_000.0
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -208,8 +216,30 @@ pub struct LandformTable {
     pub about: String,
     pub classes: Classes,
     pub rows: Vec<Row>,
+    /// How generated features are labelled for maps and naming, by kind
+    /// (a row id, "river", a cave kind, or a group such as a row's shape),
+    /// with a "default" entry. Data, so a pack adds a kind without code.
+    #[serde(default)]
+    pub labels: BTreeMap<String, LabelRule>,
     #[serde(default)]
     pub references: Vec<String>,
+}
+
+/// One kind's labelling: its name pattern (`{}` stands for the generated
+/// word) and when one counts as notable (any condition holding).
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct LabelRule {
+    #[serde(default)]
+    pub pattern: Option<String>,
+    #[serde(default)]
+    pub notable: Vec<NotableRule>,
+}
+
+/// Notable where the feature's `field` is at least `at_least`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct NotableRule {
+    pub field: String,
+    pub at_least: f64,
 }
 
 impl LandformTable {

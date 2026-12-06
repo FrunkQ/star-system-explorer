@@ -1,11 +1,12 @@
 {
  "format": "sse.landforms/1",
- "about": "GU3 landform table (ground design 4.0 and 4.0a): rows of where, how many, how big and which shape, placed by the whole-number place hash one candidate a cell (crates/sse-surface/src/landforms.rs). Rows read the tile's fields and the ground character; larger features are placed first and smaller rows read the slope they made and the rows they switch on (then). Below the fact floor the GPU bake stamps them (GU2); above it the same rows become kernel height (GU3b). Counts and sizes are first cuts (fudge register rows GU3-*); a pack may add or replace rows.",
+ "about": "GU3 landform table (ground design 4.0 and 4.0a): rows of where, how many, how big and which shape, placed by the whole-number place hash one candidate a cell (crates/sse-surface/src/landforms.rs). Rows read the tile's fields and the ground character; larger features are placed first and smaller rows read the slope they made and the rows they switch on (then). Below the fact floor the GPU bake stamps them (GU2); above it the same rows become kernel height (GU3b). Counts and sizes are first cuts (fudge register rows GU3-*); a pack may add or replace rows. Labels (`labels`): Labels for generated features (maps, discovery, naming): by kind (a row id, river, a cave kind), then by group (a row's shape), then default. pattern: {} is the generated word (a kind with no pattern is named '<word> <row name>'); notable: any condition holding marks it on a map unasked. Kinds are rows here, so a pack adds one without code.",
  "classes": {
   "cell_sizes": 4.0,
   "min_size_m": 1.0,
   "max_cells": 200000,
-  "max_radius_m": 5000.0
+  "max_radius_m": 5000.0,
+  "max_scan_radius_m": 500000.0
  },
  "rows": [
   {
@@ -973,5 +974,154 @@
    ]
   }
  ],
+ "labels": {
+  "default": {
+   "notable": [
+    {
+     "field": "size_m",
+     "at_least": 1000.0
+    },
+    {
+     "field": "height_m",
+     "at_least": 100.0
+    }
+   ]
+  },
+  "river": {
+   "pattern": "{} River",
+   "notable": [
+    {
+     "field": "channel_width_m",
+     "at_least": 20.0
+    }
+   ]
+  },
+  "lava-tube": {
+   "pattern": "{} Tube",
+   "notable": [
+    {
+     "field": "length_m",
+     "at_least": 1000.0
+    }
+   ]
+  },
+  "passage": {
+   "pattern": "{} Caves",
+   "notable": [
+    {
+     "field": "length_m",
+     "at_least": 1000.0
+    }
+   ]
+  },
+  "cinder-cone": {
+   "pattern": "{} Cone",
+   "notable": [
+    {
+     "field": "height_m",
+     "at_least": 50.0
+    },
+    {
+     "field": "size_m",
+     "at_least": 500.0
+    }
+   ]
+  },
+  "small-shield": {
+   "pattern": "{} Tholus",
+   "notable": []
+  },
+  "sea-stack": {
+   "pattern": "{} Stack",
+   "notable": [
+    {
+     "field": "height_m",
+     "at_least": 20.0
+    }
+   ]
+  },
+  "karst-tower": {
+   "pattern": "{} Tower",
+   "notable": [
+    {
+     "field": "height_m",
+     "at_least": 50.0
+    }
+   ]
+  },
+  "butte": {
+   "pattern": "{} Butte",
+   "notable": [
+    {
+     "field": "height_m",
+     "at_least": 50.0
+    },
+    {
+     "field": "size_m",
+     "at_least": 1000.0
+    }
+   ]
+  },
+  "playa": {
+   "pattern": "{} Playa",
+   "notable": []
+  },
+  "sinkhole": {
+   "pattern": "{} Sink",
+   "notable": [
+    {
+     "field": "size_m",
+     "at_least": 100.0
+    }
+   ]
+  },
+  "collapse-pit": {
+   "pattern": "{} Pit",
+   "notable": [
+    {
+     "field": "size_m",
+     "at_least": 100.0
+    }
+   ]
+  },
+  "pingo": {
+   "pattern": "{} Pingo",
+   "notable": [
+    {
+     "field": "height_m",
+     "at_least": 20.0
+    }
+   ]
+  },
+  "alluvial-fan": {
+   "pattern": "{} Fan",
+   "notable": []
+  },
+  "fault-scarp": {
+   "pattern": "{} Rupes",
+   "notable": []
+  },
+  "wrinkle-ridge": {
+   "pattern": "{} Dorsum",
+   "notable": []
+  },
+  "moraine-ridge": {
+   "pattern": "{} Moraine",
+   "notable": []
+  },
+  "landslide-scar": {
+   "pattern": "{} Slide",
+   "notable": []
+  },
+  "star-dune": {
+   "pattern": "{} Dune",
+   "notable": [
+    {
+     "field": "height_m",
+     "at_least": 100.0
+    }
+   ]
+  }
+ },
  "references": []
 }
