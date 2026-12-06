@@ -57,7 +57,8 @@ vertex for shadows and sky on ultra). That needs a real GPU (Alex's PC); the mar
 `groundStats`, `SurfaceMesh.looks`, and an aerial-perspective helper that GU1 replaces with its `throughAir`);
 `surface-patch.ts` (`decoration()` removed, `wetOnly` added); `packages/views/surface/src/Surface.svelte` (the meshes,
 `groundAt`, the ground note, `data-ground-levels`); `tests/ui/surface.e2e.mjs` (the note and the levels);
-`packages/renderer/test/ground-clipmap.test.ts`. Fudge rows "Baked ground: ..." (four); citations section "Baked
+`packages/renderer/test/ground-clipmap.test.ts`; part 2: `packages/renderer/src/ground-landforms.ts`,
+`packages/renderer/test/ground-landforms.test.ts`. Fudge rows "Baked ground: ..." (four); citations section "Baked
 ground (GU2)" in `docs/citations/light-reference.md` (metadata unverified: Crossref unreachable from the container).
 
 ## Screens
@@ -66,9 +67,72 @@ Project files `sse4/handover-screens/GU2-screens/` (headless WebGL2, sample Eart
 tier): eye level at midday, looking down, at the feet, dusk shadows, the lander in the morning, wireframe from a drone
 and looking down. Picture judgements wait for GU4 (materials), per Alex's "picture judgements wait".
 
+## Part 2: the kernel's ground character and landforms (6 Dec 2026)
+
+After GU3 (PR 1000) the baked ground reads `read_ground_character`:
+
+- **Per-sample bumps.** Land asks for the character of the clip tiles (packed, 16 a read) in the background after
+  landing, then makes the clipmap again from it. Each level-0 node takes its own sample's `roughness_mm` (capped at
+  5% of the spacing as before) and `hurst_pct`; a sample the kernel leaves without roughness (under a liquid) draws
+  no bumps; a node with no tile read falls back to the site's roughness and the material table. The size factor
+  2^(−kH) is a table of 101 values a level, so the bake loops still use only additions and multiplications. Same
+  numbers, same ground: a kernel saying 3 m and Hurst 0.70 bakes bit for bit what the site-wide 3 m did on basalt (a
+  test).
+- **Landforms stamped.** The same read with `site` (radius 2500 m, smallest 5 m) gives the landform table's
+  features below the floor, each placed by the kernel's keyed draw. `ground-landforms.ts` draws them with the
+  kernel's own profiles (a TS copy of `landforms::profile`, tested at fixed points). A stamp is kept in its own array
+  per level (`lf`, 32-bit) and added to what is drawn, walked on and shadowed; the next level's bake never reads it,
+  so the detail still weighs nothing over the kernel's ground (a test: the chain is bit-equal with and without
+  stamps). A level draws a feature from 3 nodes across it, whole from 6, so features fade in with distance rather
+  than pop. Stamps are summed in feature order, so they are the same whichever way the eye walked (a test).
+- Kernel cost (Node, Mars and Moon fixtures, the survey cached): the site's landforms 240 ms at 5 m (2 m would visit
+  more cells than the read allows, 276k to 318k against 200k); 16 packed tiles 80 ms. About 28 to 33 features in the
+  2.5 km window (Mars: blowouts and fault scarps; Moon: scree aprons, a landslide scar, secondary chains).
+- Bake cost (ultra, 255 nodes, 13 levels, 40 features): first fill 106 ms (was 128 without character), walking
+  0.12 ms a frame (was 0.09). Memory: one 32-bit stamp per node per level, 3.4 MB on ultra.
+- The ground note now says the finer ground is drawn from the kernel's ground character sample by sample and how
+  many landforms are stamped; `data-ground-landforms` carries the count; `surface.e2e.mjs` waits for it.
+
+Real GPU (AC-ProArt, RTX 4070 laptop, Chrome on WebGPU, 6 Dec, PR 1002 at 5d1342d, Mars at 42.70, -139.19): the
+GPU keeps up on every tier. requestAnimationFrame medians were 18.0 ms (the 55 Hz display) standing, walking and in
+the drone; GPU time per frame was 24 to 36 ms median, overlapping frames. High drew 12 levels (4 cm, 0.6 million
+triangles), Basic 11 levels (8 cm, 0.19 million), the drone 7 levels (1 m). The character and 30 to 32 landforms
+landed about 0.2 s after True with no hitch. Two problems lie outside this package:
+- Main-thread stalls of 100 to 1100 ms, several every 10 s, come from the globe's True face being rebuilt behind
+  Land (stirred-folds-runner, readTrueFace/detailGiant). They drop the governor to Basic when walking, so the finest
+  levels go undrawn.
+- Land's plan (`land-true.json`) has no gpu-ultra tier, so the ultra clipmap is never built.
+Screens: `sse4/handover-screens/GU2-screens/gpu-*` on the PC's project files.
+
+Known: the landform read's window does not follow a long walk (it is read once round the landing, 2.5 km, which
+covers the 1.9 km walk and the levels fine enough to draw a 5 m feature). Profiles that call `tanh` and `exp` (step,
+mound, ring) can differ by a last bit between JavaScript engines; the bumps themselves stay exact.
+
+## Part 3: running rivers (6 Dec 2026)
+
+GU3c (PR 1004, the landform thread) added `rivers` to the site read: each a downstream line of vertices with the
+water's surface `z_m`, the floor `bank_m`, the water now (`width_m`, `depth_m`), the bankfull channel
+(`channel_width_m`, `channel_depth_m`), speed and heading. Split agreed: the kernel side there, all drawing here.
+
+- **Channels carved** (`ground-rivers.ts` `RiverCarves`): per node, the lowest any nearby segment lets the ground
+  stand: a parabolic bed from z − depth at the centre up to the bankfull top at the channel's edge, then banks at
+  `RIVER_BANK_SLOPE` 0.5 until they meet the ground. The carve goes into the same per-level stamp array as the
+  landforms (after them), at every level including level 0, so the chain is untouched (a test) and a level carves a
+  channel from 3 nodes across, whole from 6. Where the floor climbs along the line and the water holds level, the
+  channel is cut down from the banks as GU3 asked.
+- **Water** (`riverMesh`): a ribbon at the surface, 1.1 times the water's width so the drawn banks make the shore,
+  marked wet so the sea's shading draws it (Fresnel, sky, glint, the liquid's body). Each vertex carries the heading
+  and speed: two short ripple trains either side of the flow are carried downstream at the kernel's speed
+  (`RIVER_RIPPLES`), and froth follows the Froude number (none below 0.6, up to 40% from 1.2; `riverFroth`). A frozen
+  river is a dry white ribbon of ice; a dry bed has only its channel. The flow's clock is the sea's.
+- **Walk**: on a river's water or ice the walk stands on its surface (`riverWaterAt`), not the bed.
+- The ground note names the rivers carved and whether their water runs; `data-ground-rivers` counts them.
+- Fudge rows: "Baked ground: river bank slope", "river ripples", "river froth".
+
+Known: the dry bed's material is the ground's own (GU4 gives beds their grain); rivers wider than the floor are not
+yet water cover in the kernel's tiles, so the far mesh beyond the baked ground shows no river.
+
 ## Next
 
-- GU3's `read_ground_character` per sample (roughness, Hurst, loose layer) in place of the site-wide roughness and
-  the material table; its landform rows below the floor stamped in the bake (shapes from `landforms::profile`).
 - GU4 materials on the levels (the look texture is level 0's reflectance today).
 - A real-GPU frame time on the three tiers.

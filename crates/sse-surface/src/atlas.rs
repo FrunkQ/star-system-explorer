@@ -24,6 +24,8 @@ use sse_core::math as m;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
+#[path = "rivers.rs"]
+pub mod rivers;
 #[path = "stamps.rs"]
 pub mod stamps;
 
@@ -248,6 +250,8 @@ struct PlateSurface {
     land_material: Option<u8>,
     /// From S3: per cell, (river, lake, thick sediment, drainage in cells).
     flow: Option<Vec<(bool, bool, bool, f64)>>,
+    /// GU3c: the wear's drainage net, for channels (None unworn).
+    net: Option<rivers::RiverNet>,
 }
 
 impl std::fmt::Debug for PlateSurface {
@@ -485,6 +489,7 @@ impl Atlas {
             oceans: sl.is_some(),
             land_material: None,
             flow: None,
+            net: None,
         });
         a
     }
@@ -547,6 +552,7 @@ impl Atlas {
                     })
                     .collect(),
             ),
+            net: rivers::RiverNet::from_wear(worn, s.wear.river_area_cells * cell),
         });
         a
     }
@@ -2146,7 +2152,7 @@ impl TileCache {
 pub struct Heights<'a> {
     atlas: &'a Atlas,
     level: u8,
-    tiles: Vec<(TileKey, TileFeatures, TileLandforms)>,
+    tiles: Vec<(TileKey, TileFeatures, TileLandforms, Vec<stamps::Stamp>)>,
 }
 
 impl Heights<'_> {
@@ -2158,16 +2164,22 @@ impl Heights<'_> {
             None => {
                 let mut tags = vec![];
                 let lands = a.tile_landforms(key, &mut tags);
-                self.tiles.push((key, a.tile_features(key), lands));
+                let st = stamps::for_tile(a, key);
+                self.tiles.push((key, a.tile_features(key), lands, st));
                 self.tiles.len() - 1
             }
         };
-        let (_, feats, lands) = &self.tiles[i];
+        let (_, feats, lands, st) = &self.tiles[i];
         let rk = a.radius_m / 1000.0;
         let (mut h, _) = a.height(d, a.octaves_at(self.level));
         h += feats.height(d, rk);
         for l in &lands.relief {
             h += crate::regimes::landform_height(l, d, rk).0;
+        }
+        // GU3b's stamps, as `build` adds them (it was missing here: paths
+        // and pins read the land without them).
+        for x in st {
+            h += x.height_at(d, a.radius_m);
         }
         if let Some(c) = a.regime_layer.as_ref().and_then(|r| r.clouds.as_ref()) {
             h += c.at(d, rk).1;
