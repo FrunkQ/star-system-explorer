@@ -239,13 +239,15 @@ fn dir(lat: f64, lon: f64) -> [f64; 3] {
     [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
 }
 
-/// A ground tile with its channels as base64 of their little-endian values
-/// (KR5's packing; `CHANNELS` gives each one's bytes per value).
+/// A ground tile with its channels as their little-endian values (KR5's
+/// packing; `CHANNELS` gives each one's bytes per value): base64 text, or raw
+/// bytes on the binary lane ([`crate::lane::bytes`]).
 fn packed(g: &ground::GroundTile) -> serde_json::Value {
     let mut ch = serde_json::Map::new();
-    for (name, _) in CHANNELS {
+    for (name, width) in CHANNELS {
         let bytes = g.channel_bytes(name).expect("a known channel");
-        ch.insert((*name).into(), crate::adopt::base64(&bytes).into());
+        let dtype = crate::lane::dtype(*width, false);
+        ch.insert((*name).into(), crate::lane::bytes(dtype, bytes));
     }
     serde_json::json!({
         "version": g.version,

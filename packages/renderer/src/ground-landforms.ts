@@ -43,12 +43,12 @@ export interface GroundCharacterTile {
   channels: Record<string, Uint16Array | Uint8Array>;
 }
 
-/** A packed tile as the read sends it: each channel base64 of its little-endian values. */
+/** A packed tile as the read sends it: each channel base64 of its little-endian values, or on the binary lane (OT2) its typed array. */
 export interface PackedGroundTile {
   key: SurfaceTile["key"];
   samples: number;
   spacing_m: number;
-  packed: Record<string, string>;
+  packed: Record<string, string | Uint8Array | Uint16Array | Int32Array | Uint32Array>;
 }
 
 function fromBase64(s: string): Uint8Array {
@@ -64,7 +64,12 @@ export function unpackGroundTiles(tiles: readonly PackedGroundTile[]): GroundCha
     const channels: Record<string, Uint16Array | Uint8Array> = {};
     for (const [name, bytes] of CHARACTER_CHANNELS) {
       const s = t.packed[name];
-      if (typeof s !== "string") continue;
+      if (s === undefined) continue;
+      if (typeof s !== "string") {
+        if (s.BYTES_PER_ELEMENT !== bytes || s instanceof Int32Array || s instanceof Uint32Array) throw new Error(`ground channel ${name} came ${s.BYTES_PER_ELEMENT} bytes wide, not ${bytes}`);
+        channels[name] = s;
+        continue;
+      }
       const b = fromBase64(s);
       if (bytes === 1) channels[name] = b;
       else {

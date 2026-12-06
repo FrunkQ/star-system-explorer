@@ -94,3 +94,11 @@ a variant is a new field on `args::<Variant>`: the handler's pattern must name i
 If your branch added an arm to the old `dispatch` match in `lib.rs`: move the arm's body into
 a handler (step 3), add the `#[op]` line (step 1) and drop your edits to `Request::op`,
 `ops()` and `READ_ONLY_OPS` (all gone).
+
+## Bulky answers (the binary lane)
+
+An answer with a large block of numbers (a tile channel, a grid) holds it packed as little-endian
+bytes and writes the field with `crate::lane::bytes(dtype, bytes)`. Off the lane that is base64
+text (goldens and the command line see that); asked through `callRaw(request, lanes)` the bytes
+travel beside the text and `parseLane` hands the reader a typed array. Never write base64 by hand.
+See `handover/packages/OT2-binary-lane.md`.

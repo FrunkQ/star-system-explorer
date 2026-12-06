@@ -1,3 +1,3 @@
-export { KernelClient, browserPort, setCallObserver } from "./client.ts";
-export type { CallTiming, Capability, Edge, JobOptions, Port } from "./client.ts";
+export { KernelClient, browserPort, parseLane, setCallObserver } from "./client.ts";
+export type { CallTiming, Capability, Edge, JobOptions, LaneArray, Port } from "./client.ts";
 export { runContract } from "./contract.ts";
