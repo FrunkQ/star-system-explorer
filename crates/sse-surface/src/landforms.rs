@@ -1,0 +1,818 @@
+//! GU3: the landform table (ground design 4.0). One table of rows in a pack,
+//! read the same way at every size: no new simulation, only deterministic
+//! choices made from the broad land the kernel already holds.
+//!
+//! Each row says where a feature can be (ranges on the tile's fields and the
+//! ground character, [`crate::ground`]), how many per km², how big (a size
+//! law whose top is capped by the relief this world's rock holds up at its
+//! gravity, `Layers::max_relief_m`), and which of a small shared library of
+//! shapes it is. Placing is a keyed draw, not a search: every cell of the
+//! cube face at each size class holds at most one candidate, chosen and kept
+//! by the whole-number place hash ([`crate::place_hash`]) against the rows'
+//! expected counts, so a feature is a pure function of place, the same from
+//! any window and on any device.
+//!
+//! Layers read the layer above: size classes are placed largest first, and a
+//! smaller class reads the slope the larger features made and is boosted by
+//! their `then` rows, so a cliff row fires on the edge a flat-top made and a
+//! scree row under the cliff, without anyone writing "mesa with talus".
+//!
+//! GU3 places features below the fact floor, for the GPU bake to stamp
+//! (GU2); the same rows above the floor become kernel height (GU3b, the core
+//! lane), and this module places none of those.
+
+use crate::atlas::{direction, face_of, Atlas, TileKey, MATERIALS};
+use crate::ground::{Band, Character, GroundWorld, Sample, BEDFORMS, CRACKS};
+use crate::place_hash::{fnv1a32, fold, unit};
+use serde::{Deserialize, Serialize};
+use sse_core::math as m;
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const LANDFORMS_VERSION: &str = "surface-landforms-v1";
+
+/// The shared shape library (design 4.0). A profile is a height fraction at
+/// a point given in half-sizes along the feature's facing (`x`) and across
+/// it (`y`); the GPU bake runs the same profiles (GU2).
+pub const SHAPES: [&str; 14] = [
+    "cone", "shield", "dome", "bowl", "pit", "step", "ridge", "flat-top", "tower", "trench",
+    "channel", "fan", "mound", "ring",
+];
+
+/// Fields a row's `where` ranges may name.
+pub const FIELDS: [&str; 19] = [
+    "height_m",
+    "slope_deg",
+    "age_myr",
+    "wetness",
+    "flow",
+    "dust",
+    "snow",
+    "abs_lat_deg",
+    "gravity_m_s2",
+    "pressure_bar",
+    "t_k",
+    "swing_k",
+    "year_swing_k",
+    "loose_m",
+    "rock_share",
+    "transport",
+    "precip_m_yr",
+    "steadiness",
+    "crater_density",
+];
+
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Where {
+    /// Inclusive ranges on [`FIELDS`].
+    #[serde(default)]
+    pub ranges: BTreeMap<String, [f64; 2]>,
+    /// The ground is one of these materials ([`MATERIALS`]).
+    #[serde(default)]
+    pub material: Vec<String>,
+    /// The ground character's bedform is one of these ([`BEDFORMS`]).
+    #[serde(default)]
+    pub bedform: Vec<String>,
+    /// The ground character's cracks are one of these ([`CRACKS`]).
+    #[serde(default)]
+    pub crack: Vec<String>,
+    #[serde(default)]
+    pub liquid: Option<bool>,
+    #[serde(default)]
+    pub airless: Option<bool>,
+    #[serde(default)]
+    pub soluble: Option<bool>,
+}
+
+/// `per_km2` times (field / ref)^power, the field floored at `ref` × 1e-3.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scale {
+    pub field: String,
+    #[serde(rename = "ref")]
+    pub reference: f64,
+    pub power: f64,
+}
+
+/// Rows switched on round a placed feature: within `within` of its size
+/// from its centre, the row's count is multiplied by `boost`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Then {
+    pub row: String,
+    pub within: f64,
+    pub boost: f64,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Row {
+    pub id: String,
+    pub name: String,
+    pub why: String,
+    /// The shaper (wind, liquid, sun, ice, dissolving, tectonics, volcanism,
+    /// impacts, mass wasting).
+    pub shaper: String,
+    #[serde(default, rename = "where")]
+    pub where_: Where,
+    /// Features per km² where the row is live.
+    pub per_km2: f64,
+    #[serde(default)]
+    pub scale: Vec<Scale>,
+    /// Smallest and largest feature, m (diameter, or length for linear shapes).
+    pub size_m: [f64; 2],
+    /// Cumulative size law exponent: N(>s) ∝ s^−slope.
+    pub size_slope: f64,
+    /// Height over size; negative for pits, bowls, trenches and channels.
+    pub aspect: f64,
+    /// Height may not pass this share of the world's largest relief (rock
+    /// strength over gravity).
+    #[serde(default)]
+    pub relief_cap: Option<f64>,
+    pub shape: String,
+    /// none, downslope or wind.
+    #[serde(default = "none")]
+    pub facing: String,
+    /// What it exposes or lays down (feeds the ground recipe, GU4).
+    #[serde(default)]
+    pub lays: Option<String>,
+    /// e-folding of its relief with its own age, Myr.
+    #[serde(default)]
+    pub softens_myr: Option<f64>,
+    #[serde(default)]
+    pub then: Vec<Then>,
+    #[serde(default)]
+    pub references: Vec<String>,
+}
+
+fn none() -> String {
+    "none".into()
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Classes {
+    /// A cell is this many times the class's largest size across.
+    pub cell_sizes: f64,
+    /// Smallest feature a read may ask for, m.
+    pub min_size_m: f64,
+    /// Most cells one read may visit.
+    pub max_cells: usize,
+    /// Widest window one read may ask for, m (radius).
+    pub max_radius_m: f64,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LandformTable {
+    pub format: String,
+    pub about: String,
+    pub classes: Classes,
+    pub rows: Vec<Row>,
+    #[serde(default)]
+    pub references: Vec<String>,
+}
+
+impl LandformTable {
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let t: LandformTable = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        t.check()?;
+        Ok(t)
+    }
+
+    /// Every name a row uses is one the kernel knows; sizes are ordered.
+    pub fn check(&self) -> Result<(), String> {
+        if self.format != "sse.landforms/1" {
+            return Err(format!("landforms: format {:?}", self.format));
+        }
+        let ids: BTreeSet<&str> = self.rows.iter().map(|r| r.id.as_str()).collect();
+        if ids.len() != self.rows.len() {
+            return Err("landforms: two rows share an id".into());
+        }
+        for r in &self.rows {
+            let bad = |what: &str| Err(format!("landform {}: {what}", r.id));
+            if !SHAPES.contains(&r.shape.as_str()) {
+                return bad(&format!("shape {:?} is not in the library", r.shape));
+            }
+            if !["none", "downslope", "wind"].contains(&r.facing.as_str()) {
+                return bad(&format!("facing {:?}", r.facing));
+            }
+            if !(r.size_m[0] > 0.0 && r.size_m[1] > r.size_m[0]) {
+                return bad("size_m must be [smallest, largest], smallest above 0");
+            }
+            if !(r.per_km2 >= 0.0 && r.size_slope > 0.0) {
+                return bad("per_km2 at or above 0 and size_slope above 0");
+            }
+            for f in r
+                .where_
+                .ranges
+                .keys()
+                .chain(r.scale.iter().map(|s| &s.field))
+            {
+                if !FIELDS.contains(&f.as_str()) {
+                    return bad(&format!("field {f:?} is not one a row may read"));
+                }
+            }
+            for x in &r.where_.material {
+                if !MATERIALS.contains(&x.as_str()) {
+                    return bad(&format!("material {x:?}"));
+                }
+            }
+            for x in &r.where_.bedform {
+                if !BEDFORMS.contains(&x.as_str()) {
+                    return bad(&format!("bedform {x:?}"));
+                }
+            }
+            for x in &r.where_.crack {
+                if !CRACKS.contains(&x.as_str()) {
+                    return bad(&format!("crack {x:?}"));
+                }
+            }
+            for t in &r.then {
+                if !ids.contains(t.row.as_str()) {
+                    return bad(&format!("then names no row {:?}", t.row));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The table's hash, so a read names the rows it placed from.
+    pub fn hash(&self) -> String {
+        sse_core::ContentHash::of(&serde_json::to_string(self).expect("plain data"))
+            .expect("hash")
+            .hex()
+    }
+}
+
+/// The landform table in force: the stack's `landforms` settings block where
+/// a pack provides one (parsed and checked as the shipped file is), else the
+/// shipped table.
+pub fn table() -> std::sync::Arc<LandformTable> {
+    sse_physics::settings("landforms")
+        .and_then(|v| LandformTable::from_json(&serde_json::to_string(&v).ok()?).ok())
+        .map(std::sync::Arc::new)
+        .unwrap_or_else(crate::scenario::landform_table)
+}
+
+/// A profile's height fraction at `x` half-sizes along the facing and `y`
+/// across it (design 4.0's library).
+pub fn profile(shape: &str, x: f64, y: f64) -> f64 {
+    let r = m::sqrt(x * x + y * y);
+    let along = |w: f64| if y.abs() <= 1.0 { w } else { 0.0 };
+    match shape {
+        "cone" => (1.0 - r).max(0.0),
+        "shield" => (1.0 - r * r).max(0.0),
+        "dome" => m::sqrt((1.0 - r * r).max(0.0)),
+        "bowl" => (1.0 - r * r).max(0.0),
+        "pit" => {
+            let r2 = r * r;
+            (1.0 - r2 * r2).max(0.0)
+        }
+        // A scarp across the facing: high behind (x < 0), low ahead, the
+        // face a tenth of the size wide.
+        "step" => along(0.5 * (1.0 - m::tanh(x / 0.1))) * (1.0 - smooth(0.8, 1.0, x.abs())),
+        "ridge" | "trench" => along((1.0 - x.abs() / 0.2).max(0.0)),
+        "channel" => along((1.0 - (x / 0.1) * (x / 0.1)).max(0.0)),
+        "flat-top" => 1.0 - smooth(0.7, 0.8, r),
+        "tower" => {
+            let r2 = r * r;
+            let r4 = r2 * r2;
+            (1.0 - r4 * r4).max(0.0)
+        }
+        // Spreads downslope (x > 0) from its apex.
+        "fan" => {
+            if x >= 0.0 {
+                (1.0 - r).max(0.0)
+            } else {
+                0.0
+            }
+        }
+        // Bell-shaped, held to its footprint.
+        "mound" => m::exp(-3.0 * r * r) * (1.0 - smooth(0.8, 1.0, r)),
+        "ring" => {
+            let d = (r - 0.8) / 0.15;
+            m::exp(-d * d) * (1.0 - smooth(0.9, 1.0, r))
+        }
+        _ => 0.0,
+    }
+}
+
+fn smooth(a: f64, b: f64, x: f64) -> f64 {
+    let t = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// One placed feature.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Placed {
+    pub row: String,
+    pub shape: String,
+    /// East and north of the asked site, m.
+    pub x_m: f64,
+    pub y_m: f64,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub size_m: f64,
+    /// Peak height above the ground, m; negative for pits and channels.
+    pub height_m: f64,
+    /// Radians from east, counter-clockwise.
+    pub facing_rad: f64,
+    /// Share of its fresh relief left, 0 to 1.
+    pub softness: f64,
+    /// Its cell: face, level, i, j (the key the GPU repeats).
+    pub cell: [u32; 4],
+    pub class: u32,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct ClassInfo {
+    pub class: u32,
+    pub size_m: [f64; 2],
+    pub level: u32,
+    pub cells: usize,
+}
+
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Placement {
+    pub version: String,
+    /// The text the place hash is seeded from (FNV-1a 32 of it).
+    pub seed_text: String,
+    pub table_hash: String,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub radius_m: f64,
+    pub min_size_m: f64,
+    /// Features at or above this size are the kernel's height (GU3b): none placed here.
+    pub floor_m: f64,
+    pub classes: Vec<ClassInfo>,
+    pub landforms: Vec<Placed>,
+    /// Count by row id.
+    pub counts: BTreeMap<String, u32>,
+}
+
+/// Tag folded into every landform key ("LF").
+const TAG: u32 = 0x4c46;
+
+fn to_dir(lat_deg: f64, lon_deg: f64) -> [f64; 3] {
+    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
+    [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)]
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The site's east and north unit vectors.
+fn frame(lat_deg: f64, lon_deg: f64) -> ([f64; 3], [f64; 3]) {
+    let (la, lo) = (lat_deg.to_radians(), lon_deg.to_radians());
+    (
+        [-m::sin(lo), m::cos(lo), 0.0],
+        [
+            -m::sin(la) * m::cos(lo),
+            -m::sin(la) * m::sin(lo),
+            m::cos(la),
+        ],
+    )
+}
+
+/// A floor tile with its climate band, kept while a read runs.
+struct Kept {
+    tile: crate::atlas::Tile,
+    band: Band,
+}
+
+/// Reads the ground character at any direction from floor tiles built once.
+pub struct Reader<'w, 'a> {
+    pub world: &'w GroundWorld<'a>,
+    tiles: BTreeMap<TileKey, Kept>,
+}
+
+impl<'w, 'a> Reader<'w, 'a> {
+    pub fn new(world: &'w GroundWorld<'a>) -> Self {
+        Reader {
+            world,
+            tiles: BTreeMap::new(),
+        }
+    }
+
+    /// The floor sample under a direction, its band and character; None
+    /// where the floor tile cannot be read.
+    pub fn at(&mut self, d: [f64; 3]) -> Option<(Sample, Band, Character)> {
+        let atlas: &Atlas = self.world.atlas;
+        let level = self.world.floor_level;
+        let (f, u, v) = face_of(d);
+        let n = (1u64 << level) as f64;
+        let fu = (u + 1.0) * 0.5 * n;
+        let fv = (v + 1.0) * 0.5 * n;
+        let x = (m::floor(fu).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+        let y = (m::floor(fv).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+        let key = TileKey::new(f, level, x, y)?;
+        if !self.tiles.contains_key(&key) {
+            let tile = atlas.tile(key, crate::SurveyState::Surveyed).ok()?;
+            let (lat, _) = crate::ground::tile_centre(&tile);
+            let band = self.world.band(lat);
+            self.tiles.insert(key, Kept { tile, band });
+        }
+        let k = self.tiles.get(&key)?;
+        let s = k.tile.samples as f64;
+        let si = ((fu - x as f64) * s).clamp(0.0, s - 1.0) as usize;
+        let sj = ((fv - y as f64) * s).clamp(0.0, s - 1.0) as usize;
+        let sample = Sample::of(&k.tile, sj * k.tile.samples as usize + si);
+        let ch = self.world.character(&sample, &k.band);
+        Some((sample, k.band.clone(), ch))
+    }
+}
+
+/// What a row's `where` reads at a candidate.
+struct Here<'h> {
+    s: &'h Sample,
+    b: &'h Band,
+    c: &'h Character,
+    w: &'h GroundWorld<'h>,
+    slope_deg: f64,
+}
+
+impl Here<'_> {
+    fn field(&self, f: &str) -> f64 {
+        match f {
+            "height_m" => self.s.height_m,
+            "slope_deg" => self.slope_deg,
+            "age_myr" => self.s.age_myr,
+            "wetness" => self.s.wetness.unwrap_or(0.0),
+            "flow" => self.s.flow as f64,
+            "dust" => self
+                .s
+                .dust
+                .unwrap_or(if self.w.airless { 0.0 } else { 1.0 }),
+            "snow" => self.s.snow,
+            "abs_lat_deg" => self.b.lat_deg.abs(),
+            "gravity_m_s2" => self.w.gravity,
+            "pressure_bar" => self.w.pressure_bar,
+            "t_k" => self.b.t_k,
+            "swing_k" => self.c.swing_k,
+            "year_swing_k" => self.b.year_swing_k,
+            "loose_m" => self.c.loose_m,
+            "rock_share" => self.c.rock_share,
+            "transport" => self.c.transport,
+            "precip_m_yr" => self.b.precip_m_yr,
+            "steadiness" => self.c.bedform_steadiness,
+            "crater_density" => self.c.crater_density,
+            _ => f64::NAN,
+        }
+    }
+
+    fn live(&self, w: &Where) -> bool {
+        let mat = MATERIALS
+            .get(self.s.material as usize)
+            .copied()
+            .unwrap_or("");
+        if !w.material.is_empty() && !w.material.iter().any(|x| x == mat) {
+            return false;
+        }
+        if !w.bedform.is_empty()
+            && !w
+                .bedform
+                .iter()
+                .any(|x| x == BEDFORMS[self.c.bedform as usize])
+        {
+            return false;
+        }
+        if !w.crack.is_empty() && !w.crack.iter().any(|x| x == CRACKS[self.c.crack as usize]) {
+            return false;
+        }
+        if w.liquid.is_some_and(|l| l != self.w.liquid.is_some()) {
+            return false;
+        }
+        if w.airless.is_some_and(|a| a != self.w.airless) {
+            return false;
+        }
+        if w.soluble.is_some_and(|x| x != self.c.soluble) {
+            return false;
+        }
+        // A NaN field fails every range: no number, no feature.
+        w.ranges.iter().all(|(f, [lo, hi])| {
+            let v = self.field(f);
+            v >= *lo && v <= *hi
+        })
+    }
+}
+
+/// The share of a row's size law that falls in [lo, hi), with its top
+/// at `top` (N(>s) ∝ s^−b between the row's smallest size and `top`).
+fn class_share(r: &Row, top: f64, lo: f64, hi: f64) -> f64 {
+    let (a, z) = (r.size_m[0], top);
+    if z <= a {
+        return 0.0;
+    }
+    let (l, h) = (lo.max(a), hi.min(z));
+    if h <= l {
+        return 0.0;
+    }
+    let b = r.size_slope;
+    let cum = |s: f64| m::pow(s, -b);
+    (cum(l) - cum(h)) / (cum(a) - cum(z))
+}
+
+/// The row's largest feature on this world: its own top, or what its
+/// height cap allows.
+fn top_size(r: &Row, w: &GroundWorld) -> f64 {
+    match r.relief_cap {
+        Some(c) if r.aspect != 0.0 => r.size_m[1].min(c * w.max_relief_m / r.aspect.abs()),
+        _ => r.size_m[1],
+    }
+}
+
+/// Inverse of the size law within [lo, hi).
+fn size_in(b: f64, lo: f64, hi: f64, u: f64) -> f64 {
+    let r = m::pow(hi / lo, -b);
+    lo * m::pow(1.0 - u * (1.0 - r), -1.0 / b)
+}
+
+/// Place the table's features between `min_size_m` and the fact floor
+/// within `radius_m` of a site.
+pub fn place(
+    world: &GroundWorld,
+    t: &LandformTable,
+    lat_deg: f64,
+    lon_deg: f64,
+    radius_m: f64,
+    min_size_m: f64,
+) -> Result<Placement, String> {
+    let atlas = world.atlas;
+    let r_world = atlas.radius_m;
+    let seed = fnv1a32(&atlas_address(atlas));
+    let site = to_dir(lat_deg, lon_deg);
+    let (east, north) = frame(lat_deg, lon_deg);
+    let floor = world.floor_m;
+    let mut classes = vec![];
+    let mut k = 0u32;
+    while min_size_m * (1u64 << k) as f64 <= floor * 0.5 && k < 24 {
+        let lo = min_size_m * (1u64 << k) as f64;
+        let hi = (2.0 * lo).min(floor);
+        let cell_m = t.classes.cell_sizes * hi;
+        let edge0 = m::PI / 2.0 * r_world;
+        let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
+        classes.push((k, lo, hi, level));
+        k += 1;
+    }
+    // Cells per class, gathered by walking the window on a grid finer than a cell.
+    let mut cells_by_class = vec![];
+    let mut total = 0usize;
+    for &(_, _, _, level) in &classes {
+        let edge = m::PI / 2.0 * r_world / (1u64 << level) as f64;
+        let step = 0.5 * edge;
+        let reach = radius_m + edge;
+        let steps = m::ceil(reach / step) as i64;
+        if ((2 * steps + 1) * (2 * steps + 1)) as usize > 8 * t.classes.max_cells {
+            return Err("ask a smaller window or a larger smallest size".into());
+        }
+        let mut set = BTreeSet::new();
+        for j in -steps..=steps {
+            for i in -steps..=steps {
+                let (x, y) = (i as f64 * step, j as f64 * step);
+                let d = offset(site, east, north, x, y, r_world);
+                let (f, u, v) = face_of(d);
+                let n = (1u64 << level) as f64;
+                let ci = (((u + 1.0) * 0.5 * n).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+                let cj = (((v + 1.0) * 0.5 * n).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+                set.insert((f, ci, cj));
+            }
+        }
+        total += set.len();
+        if total > t.classes.max_cells {
+            return Err(format!(
+                "{} cells is more than one read visits ({}): ask a smaller window or a larger smallest size",
+                total, t.classes.max_cells
+            ));
+        }
+        cells_by_class.push(set);
+    }
+    let mut reader = Reader::new(world);
+    let mut placed: Vec<Placed> = vec![];
+    let mut info = vec![];
+    let row_index: BTreeMap<&str, usize> = t
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (r.id.as_str(), i))
+        .collect();
+    for (ci, &(k, lo, hi, level)) in classes.iter().enumerate() {
+        let n = (1u64 << level) as f64;
+        let cells = &cells_by_class[ci];
+        info.push(ClassInfo {
+            class: k,
+            size_m: [lo, hi],
+            level,
+            cells: cells.len(),
+        });
+        let parents_end = placed.len();
+        for &(f, i, j) in cells {
+            let key = |field: u32| fold(seed, &[TAG, k, f as u32, level, i, j, field]);
+            let du = (i as f64 + unit(key(1))) / n;
+            let dv = (j as f64 + unit(key(2))) / n;
+            let d = direction(f, 2.0 * du - 1.0, 2.0 * dv - 1.0);
+            if m::acos(dot(d, site).clamp(-1.0, 1.0)) * r_world > radius_m {
+                continue;
+            }
+            let Some((s, b, c)) = reader.at(d) else {
+                continue;
+            };
+            // Under a liquid there is no ground for a landform.
+            if !c.roughness_m.is_finite() {
+                continue;
+            }
+            let (x, y) = (r_world * dot(d, east), r_world * dot(d, north));
+            // Larger features already placed: the slope they made here, and
+            // the rows they switch on.
+            let (mut gx, mut gy) = (0.0, 0.0);
+            let mut boost = vec![1.0; t.rows.len()];
+            for p in &placed[..parents_end] {
+                let (dx, dy) = (x - p.x_m, y - p.y_m);
+                let dist = m::sqrt(dx * dx + dy * dy);
+                if dist > 1.5 * p.size_m {
+                    continue;
+                }
+                let (g0, g1) = gradient(p, dx, dy);
+                gx += g0;
+                gy += g1;
+                if let Some(&pr) = row_index.get(p.row.as_str()) {
+                    for th in &t.rows[pr].then {
+                        if dist <= th.within * p.size_m {
+                            if let Some(&ti) = row_index.get(th.row.as_str()) {
+                                boost[ti] *= th.boost;
+                            }
+                        }
+                    }
+                }
+            }
+            let tan_tile = m::tan(s.slope_deg.min(89.0).to_radians());
+            let slope_eff = m::atan(tan_tile + m::sqrt(gx * gx + gy * gy)).to_degrees();
+            let here = Here {
+                s: &s,
+                b: &b,
+                c: &c,
+                w: world,
+                slope_deg: slope_eff,
+            };
+            let edge = m::PI / 2.0 * r_world / n;
+            let area_km2 = edge * edge / 1.0e6;
+            let mut expect = vec![0.0; t.rows.len()];
+            let mut sum = 0.0;
+            for (ri, r) in t.rows.iter().enumerate() {
+                if r.per_km2 <= 0.0 || !here.live(&r.where_) {
+                    continue;
+                }
+                let mut rate = r.per_km2 * boost[ri];
+                for sc in &r.scale {
+                    let v = here.field(&sc.field).max(sc.reference * 1e-3);
+                    rate *= m::pow(v / sc.reference, sc.power);
+                }
+                let share = class_share(r, top_size(r, world), lo, hi);
+                let e = rate * share * area_km2;
+                if e.is_finite() && e > 0.0 {
+                    expect[ri] = e;
+                    sum += e;
+                }
+            }
+            if sum <= 0.0 {
+                continue;
+            }
+            // At most one candidate a cell: crowded rows share it.
+            let scale = if sum > 1.0 { 1.0 / sum } else { 1.0 };
+            let u0 = unit(key(0));
+            let mut acc = 0.0;
+            let mut pick = None;
+            for (ri, e) in expect.iter().enumerate() {
+                acc += e * scale;
+                if u0 < acc {
+                    pick = Some(ri);
+                    break;
+                }
+            }
+            let Some(ri) = pick else { continue };
+            let r = &t.rows[ri];
+            let top = top_size(r, world);
+            let (slo, shi) = (lo.max(r.size_m[0]), hi.min(top));
+            if shi <= slo {
+                continue;
+            }
+            let size = size_in(r.size_slope, slo, shi, unit(key(3)));
+            let facing = match r.facing.as_str() {
+                "wind" => {
+                    if b.wind_u_m_s >= 0.0 {
+                        0.0
+                    } else {
+                        m::PI
+                    }
+                }
+                "downslope" => downslope(world, d, east, north, gx, gy, unit(key(4))),
+                _ => m::TAU * unit(key(4)),
+            };
+            let feature_age = unit(key(5)) * s.age_myr.max(0.0);
+            let softness = r
+                .softens_myr
+                .map(|t| m::exp(-feature_age / t.max(1e-9)))
+                .unwrap_or(1.0);
+            let (lat, lon) = (
+                m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
+                m::atan2(d[1], d[0]).to_degrees(),
+            );
+            placed.push(Placed {
+                row: r.id.clone(),
+                shape: r.shape.clone(),
+                x_m: x,
+                y_m: y,
+                lat_deg: lat,
+                lon_deg: lon,
+                size_m: size,
+                height_m: r.aspect * size * softness,
+                facing_rad: facing,
+                softness,
+                cell: [f as u32, level, i, j],
+                class: k,
+            });
+        }
+    }
+    let mut counts = BTreeMap::new();
+    for p in &placed {
+        *counts.entry(p.row.clone()).or_insert(0u32) += 1;
+    }
+    Ok(Placement {
+        version: LANDFORMS_VERSION.into(),
+        seed_text: atlas_address(atlas),
+        table_hash: t.hash(),
+        lat_deg,
+        lon_deg,
+        radius_m,
+        min_size_m,
+        floor_m: floor,
+        classes: info,
+        landforms: placed,
+        counts,
+    })
+}
+
+/// The address the place hash is seeded from: the atlas's body.
+fn atlas_address(a: &Atlas) -> String {
+    a.address.to_string()
+}
+
+/// Direction `x` m east and `y` m north of a site on a sphere of radius `r`.
+fn offset(site: [f64; 3], east: [f64; 3], north: [f64; 3], x: f64, y: f64, r: f64) -> [f64; 3] {
+    let (a, b) = (x / r, y / r);
+    let d = [
+        site[0] + a * east[0] + b * north[0],
+        site[1] + a * east[1] + b * north[1],
+        site[2] + a * east[2] + b * north[2],
+    ];
+    let l = m::sqrt(dot(d, d)).max(1e-300);
+    [d[0] / l, d[1] / l, d[2] / l]
+}
+
+/// The height gradient a placed feature makes at (dx, dy) m from its centre.
+fn gradient(p: &Placed, dx: f64, dy: f64) -> (f64, f64) {
+    let half = 0.5 * p.size_m.max(1e-9);
+    let (c, s) = (m::cos(p.facing_rad), m::sin(p.facing_rad));
+    let h = |ex: f64, ey: f64| {
+        let (qx, qy) = (dx + ex, dy + ey);
+        let along = (qx * c + qy * s) / half;
+        let across = (-qx * s + qy * c) / half;
+        p.height_m * profile(&p.shape, along, across)
+    };
+    let e = 0.05 * half;
+    (
+        (h(e, 0.0) - h(-e, 0.0)) / (2.0 * e),
+        (h(0.0, e) - h(0.0, -e)) / (2.0 * e),
+    )
+}
+
+/// The downhill heading at a direction, radians from east: from the larger
+/// features' slope where they made one, else from the kernel's heights at
+/// the floor; a level place takes the keyed heading `u`.
+fn downslope(
+    w: &GroundWorld,
+    d: [f64; 3],
+    east: [f64; 3],
+    north: [f64; 3],
+    gx: f64,
+    gy: f64,
+    u: f64,
+) -> f64 {
+    if gx * gx + gy * gy > 1e-6 {
+        return m::atan2(-gy, -gx);
+    }
+    let r = w.atlas.radius_m;
+    let step = w.floor_m;
+    let mut hs = w.atlas.heights(w.floor_level);
+    let at = |hs: &mut crate::atlas::Heights, ex: f64, ey: f64| {
+        let q = offset(d, east, north, ex, ey, r);
+        hs.at(q)
+    };
+    let hx = at(&mut hs, step, 0.0) - at(&mut hs, -step, 0.0);
+    let hy = at(&mut hs, 0.0, step) - at(&mut hs, 0.0, -step);
+    if hx * hx + hy * hy <= 1e-12 {
+        return m::TAU * u;
+    }
+    m::atan2(-hy, -hx)
+}

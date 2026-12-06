@@ -1,0 +1,1 @@
+{"key": "mckay1991", "citation": "McKay et al. 1991", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-surface/src/ground.rs"], "claims": ["//!   surface age (lunar regolith, McKay et al. 1991); with air, a soil that"], "tier": 3}

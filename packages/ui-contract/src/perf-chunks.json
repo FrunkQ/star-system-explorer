@@ -35,9 +35,9 @@
     {
       "id": "surface",
       "name": "Surfaces, caves and descents",
-      "meaning": "Surface tiles and their history (plates, wear, impacts), cave surveys and descents. A survey is a deliberate act, so the budget is longer.",
+      "meaning": "Surface tiles and their history (plates, wear, impacts), cave surveys, ground character below the fact floor, and descents. A survey is a deliberate act, so the budget is longer.",
       "budget_ms": 2000,
-      "sources": ["surface_frames", "survey_surface", "survey_caves", "plan_descent"],
+      "sources": ["surface_frames", "survey_surface", "survey_caves", "read_ground_character", "plan_descent"],
       "bench": ["surface", "surface-atlas", "surface-plates", "surface-wear", "surface-impacts", "surface-regimes", "surface-cover"]
     },
     {

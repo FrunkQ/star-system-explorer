@@ -24,9 +24,12 @@ pub mod detail;
 pub mod frames;
 pub mod fresh_ice;
 pub mod giant_field;
+pub mod ground;
 pub mod ice_ground;
 pub mod impacts;
+pub mod landforms;
 pub mod named;
+pub mod place_hash;
 pub mod plates;
 pub mod plumes;
 pub mod regimes;
@@ -1332,6 +1335,8 @@ mod cover_tests;
 mod detail_tests;
 #[cfg(test)]
 mod frames_tests;
+#[cfg(test)]
+mod ground_tests;
 #[cfg(test)]
 mod impacts_tests;
 #[cfg(test)]

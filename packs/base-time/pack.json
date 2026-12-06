@@ -364,6 +364,23 @@
        "places_for"
       ],
       "how": "The plan is the state (ship flight design, TV1): each piece of a flight log keeps the numbers that place the ship at any second of its span (a coast's elements, a torch flight's line and burn, a spiral's ends and sweep), so where a ship is at any date is one closed-form read from its piece's own start, never stepped, and the same whether it was watched or not."
+     },
+     {
+      "id": "ground.wear",
+      "says": "How a world's ground wears below the fact floor",
+      "shape": "line",
+      "anchor": "system.birth_s",
+      "tau": {
+       "marks": "the date the kernel says each place's ground was last renewed (its surface age layer: lava, plates, impacts), from which gardening, creep, weathering and rock breakdown run"
+      },
+      "marks": [
+       "ground renewed under fresh lava or crust",
+       "a landform's relief worn away"
+      ],
+      "ops": [
+       "read_ground_character"
+      ],
+      "how": "GU3's ground character and landform table (sse-surface ground.rs, landforms.rs): closed sums from each sample's surface age and the world's air, climate and impact history, read at the date asked, so any date is read without the ones before it. It has no single pace: each number keeps its own e-folding (creep against the floor's size, rock breakdown, soil saturation)."
      }
     ]
    },
