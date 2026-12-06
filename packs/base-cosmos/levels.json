@@ -1,0 +1,28 @@
+{
+  "format": "sse.levels/1",
+  "about": "The one collapse engine's level rows for the cosmos (R0, handover/design/SSE4-one-engine-interface.md). A level is data: what a parent makes, how its children are keyed, counted, shared, placed and aged, and what keeps one. The physics each plug-in names stays in its own crate.",
+  "levels": [
+    {
+      "id": "star",
+      "about": "Star systems in a galaxy's star cells: counted by the luminosity-class tree under each cell's expected number, each with its whole orbit and life in closed form.",
+      "parent": "galaxy-ring",
+      "child_kind": "sys",
+      "key": { "family": "keyed64", "salt": "cosmos.stars", "version": 2 },
+      "stock": {
+        "type": "expected",
+        "ids": ["mass"],
+        "tolerance": 0.08,
+        "why": "The count tree splits an expected number, not the ring's mass; CC1 measured closure 0.92 to 0.97. CC6 (R1 and R5) makes it a share of the ring's mass by birth era."
+      },
+      "count": { "plugin": "cosmos.stars.tree" },
+      "share": { "plugin": "cosmos.stars.tree" },
+      "place": { "plugin": "cosmos.stars.orbit" },
+      "life": { "plugin": "cosmos.stars.life" },
+      "flows": [],
+      "keep_on": ["name", "visit", "scan", "edit"],
+      "look_keeps": true,
+      "facts": "star",
+      "below": null
+    }
+  ]
+}

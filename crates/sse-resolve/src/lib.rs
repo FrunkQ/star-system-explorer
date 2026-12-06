@@ -2,27 +2,36 @@
 //! read-only feasibility questions over clouds.
 //!
 //! Generic: knows envelopes, budgets, distributions and pins, not stars.
+//!
+//! The one collapse engine (R0): every level, from a galaxy to a rock, is a
+//! row of parameters (`level`), and every resolved thing is one record
+//! (`thing`), kept through one op and checked by one harness (`harness`).
 //! Suites supply envelopes (as data or by building them in code).
 #![forbid(unsafe_code)]
 
 pub mod dist;
 pub mod envelope;
+pub mod harness;
+pub mod level;
 pub mod partition;
 pub mod query;
 pub mod resolve;
 pub mod scenario;
+pub mod thing;
 
 pub use dist::{Distribution, Sample};
 pub use envelope::{
     Budget, ChildTemplate, CountSpec, Envelope, EnvelopeError, FieldSpec, LifeSpec, PartitionSpec,
     Pin, Weights,
 };
+pub use level::{Family, Key, Level, Levels, Rule, Stock};
 pub use partition::BudgetSplit;
 pub use query::{Criterion, Outlook, QueryOutcome, Wish};
 pub use resolve::{
     children, phase_at, recorded, resolve, resolve_all, resolve_recorded, ChildRef, Children,
     Phase, Recorded, Resolved,
 };
+pub use thing::{keep_event, kept, kept_of, release_event, How, Keep, Life, Thing};
 
 use sse_flow::CostClass;
 
@@ -40,6 +49,8 @@ pub fn ops() -> Vec<(&'static str, CostClass, &'static str)> {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod thing_tests;
 
 #[cfg(test)]
 pub(crate) mod golden {
