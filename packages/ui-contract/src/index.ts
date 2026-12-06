@@ -66,6 +66,7 @@ export * from "./layouts.ts";
 export * from "./picker.ts";
 export * from "./system-summary.ts";
 export * from "./your-systems.ts";
+export * from "./local-map.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";

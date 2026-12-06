@@ -85,7 +85,7 @@ export type Intent =
 
 export type IntentKind = Intent["kind"];
 /** The record writes the `record` intent carries (each a kernel op). */
-export const RECORD_OPS = ["log_flight", "commit_flight", "change_flight", "set_kept", "create", "retire", "add_actor", "add_note", "set_campaign_now"] as const;
+export const RECORD_OPS = ["log_flight", "commit_flight", "change_flight", "set_kept", "create", "retire", "add_actor", "add_note", "set_campaign_now", "set_link"] as const;
 export type RecordOp = (typeof RECORD_OPS)[number];
 
 export const INTENT_KINDS: readonly IntentKind[] = ["set_value", "adopt_physics", "stack_packs", "scan_toggle", "grant", "set_values", "withdraw", "restore", "rename", "set_naming", "set_known", "undo_known", "adopt", "record"];
