@@ -7,7 +7,7 @@ import { ladderNode } from "../../../packages/renderer/src/ladder-node.ts";
 import { ladderAt, ladderLayer, resolveLayer, rungs, type NoiseKind, type ResolvedLayer } from "../../../packages/renderer/src/ladder.ts";
 
 import { composeFaces, composePatch, faceDirection, reliefNormal, sampleFaces, samplePatch, texelAngle, tilesNear } from "../../../packages/renderer/src/texture-ladder.ts";
-import { createTextureBaker, patchNodes } from "../../../packages/renderer/src/texture-ladder-gpu.ts";
+import { createTextureBaker, stackNodes } from "../../../packages/renderer/src/texture-ladder-gpu.ts";
 import { cubeTexture, floor, normalize, sRGBTransferEOTF, uniform } from "three/tsl";
 import { DirectionalLight, PerspectiveCamera, SphereGeometry, Vector3 } from "three";
 import type { SurfaceTile } from "../../../packages/ui-contract/src/index.ts";
@@ -183,7 +183,8 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
       out.bake = { colourErr, normalErr, tiltMax, lit, dark };
       baker.dispose();
 
-      // VP3 part 4: the deep patch's read on the GPU against samplePatch, at texel centres inside its eased edge.
+      // DN1: the stack's read on the GPU against samplePatch, at texel centres inside its eased edge (one level laid in
+      // the stack's middle slot, the screen fade off: a full-screen square has no ground size to fade by).
       const toward: [number, number, number] = [0.6, 0.48, 0.64];
       const p = composePatch(deepTiles(toward), toward, R, 256)!;
       const G = 64;
@@ -195,8 +196,8 @@ const normalize3 = (v: [number, number, number]): [number, number, number] => {
       const ta = floor(uv().x.mul(G)).mul(stride).add(stride / 2 + 0.5).mul(stepP).sub(p.half);
       const tb = floor(uv().y.mul(G)).mul(stride).add(stride / 2 + 0.5).mul(stepP).sub(p.half);
       const dp = normalize(uC.add(uE.mul(ta)).add(uN.mul(tb)));
-      const nodes = patchNodes(dp);
-      nodes.set(p);
+      const nodes = stackNodes(dp, { screenFade: false });
+      nodes.set({ levels: [null, null, p, null, null, null], signature: "check" });
       const readG = async (node: unknown) => {
         const m = new MeshBasicNodeMaterial();
         m.colorNode = node as never;
