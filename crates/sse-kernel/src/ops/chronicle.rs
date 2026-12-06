@@ -325,8 +325,6 @@ impl Kernel {
             looks: BTreeMap::new(),
             runs: BTreeMap::new(),
             record,
-            orbits: vec![],
-            envelopes: vec![],
             flights: Default::default(),
         };
         let r = Response::ChronicleImported {

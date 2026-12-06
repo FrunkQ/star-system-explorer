@@ -31,14 +31,7 @@ impl Kernel {
             values,
         }: args::Bake,
     ) -> Result<Response, Response> {
-        bake::bake(
-            &mut self.baked,
-            &self.physics,
-            &table,
-            subject,
-            tier,
-            values.unwrap_or(true),
-        )
+        bake::bake(&self.physics, &table, subject, tier, values.unwrap_or(true))
     }
 
     pub(crate) fn read_spectrum(
