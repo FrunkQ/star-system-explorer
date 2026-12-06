@@ -4,11 +4,11 @@
   // from the ship record and the base-ships rules; the style only arranges. The design is kept as a recipe
   // ({ style, seed, overrides }), reported through `onchange` so the owner can save it with the ship.
   import { designShip, fittedChecks, narrateDesign, shipViews, startShip, type FitResult, type DesignOverrides, type DesignRecipe, type DesignRules, type DesignShip, type Propellants, type ShipStyle, type ShipView, type ShipView3D } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, WHY_TRUE_HELD, WHY_WIREFRAME_LATER, verdictWords, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, verdictWords, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
   // Chart is the plans (flat: side and top); any other "Seen from" turns it into the 3D model.
-  const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: WHY_WIREFRAME_LATER }, flat: true };
+  const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: true }, flat: true };
 
   let {
     ship,
@@ -51,7 +51,10 @@
   let seed = $state(untrack(() => recipe.seed));
   let overrides = $state<DesignOverrides>(untrack(() => recipe.overrides ?? {}));
   let framing = $state<"all" | "hull">(untrack(() => (pass ? "hull" : fit)));
-  let view = $state<ViewChoice>(untrack(() => (pass || start === "model" ? { ...DEFAULT_VIEW, style: "3d", seen: "free" } : { ...DEFAULT_VIEW })));
+  let view = $state<ViewChoice>(untrack(() => ({ ...(pass || start === "model" ? { ...DEFAULT_VIEW, style: "3d" as const, seen: "free" as const } : { ...DEFAULT_VIEW }), wire: deviceWireLook() })));
+  // The model is drawn in 3D and in Wireframe (WF1: the same model through the shared Wireframe looks).
+  const modelShown = $derived(view.style === "3d" || view.style === "wireframe");
+  const wireNow = $derived(view.style === "wireframe" ? viewOptions(CONTROLS, view).shown.wire : null);
   const W = 560;
   const H = 220;
   const style = $derived(styles[styleId] ?? Object.values(styles)[0]!);
@@ -78,7 +81,7 @@
     if (untrack(() => view.seen) !== "free") ((yaw = 35), (zoom = 1), (pan = [0, 0]));
   });
   $effect(() => {
-    if (view.style !== "3d" || !canvas || !style.skin) return;
+    if (!modelShown || !canvas || !style.skin) return;
     const c = canvas;
     const l = layout;
     let gone = false;
@@ -96,10 +99,10 @@
     };
   });
   function redraw() {
-    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: pass && framing === "hull" ? "front" : framing, width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black" });
+    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: pass && framing === "hull" ? "front" : framing, width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: getComputedStyle(canvas!).getPropertyValue("--sse-ink").trim() || getComputedStyle(canvas!).color } : null });
   }
   $effect(() => {
-    void [yaw, pitch, zoom, pan, framing];
+    void [yaw, pitch, zoom, pan, framing, wireNow];
     redraw();
   });
   let drag: { x: number; y: number; slide: boolean } | null = null;
@@ -162,9 +165,11 @@
 
 <section class="plans" data-ship-plans>
   <ViewControls spec={CONTROLS} choice={view} onchange={(c) => {
-    const was = view.style;
+    const was = view.style === "wireframe" ? "3d" : view.style;
+    if (c.wire && c.wire !== view.wire) keepWireLook(c.wire);
     view = c;
-    if (onview && c.style !== was) onview(c.style === "3d" ? "model" : "plans");
+    const now = c.style === "wireframe" ? "3d" : c.style;
+    if (onview && now !== was) onview(now === "3d" ? "model" : "plans");
   }} compact />
   <div class="bar">
     <!-- The style switch and Remix are gone (Alex, 28 Nov): ships are built from parts in the ship builder. -->
@@ -172,13 +177,13 @@
       <button type="button" aria-pressed={framing === "hull"} onclick={() => (framing = framing === "hull" ? "all" : "hull")}>Close in on the hull</button>
     {/if}
   </div>
-  {#if view.style === "3d"}
+  {#if modelShown}
     <figure>
       <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
       <canvas bind:this={canvas} width={W * 2} height={H * 2} data-ship-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas>
     </figure>
   {/if}
-  {#if view.style !== "3d" || failed}
+  {#if !modelShown || failed}
     {@render plan(views.side, "Side")}
     {@render plan(views.top, "From above")}
   {/if}
