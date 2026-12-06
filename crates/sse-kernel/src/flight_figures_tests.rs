@@ -100,8 +100,10 @@ fn a_coast_to_mars_reads_its_tanks_its_next_burn_and_its_braking() {
     let next = fig(&f, "next_burn");
     assert_eq!(next["kind"], "capture", "{f}");
     assert_eq!(tanks["why"]["block"], "sse.ship.stage_dv");
-    // The tanks hold the full Δv less what the leaving burn spent, to the m/s (Tsiolkovsky adds).
-    let full = 4400.0 * sse_core::math::ln(500.0 / 100.0);
+    // The tanks hold the full Δv less what the leaving burn spent, to the m/s. The full figure is the stage block's
+    // own (the relativistic law, SS1: Tsiolkovsky's 4400 ln 5 less about a micrometre a second here).
+    let full = sse_nav::sums::stage_dv(4400.0, 500_000.0, 100_000.0);
+    assert!((full - 4400.0 * sse_core::math::ln(500.0 / 100.0)).abs() < 1e-5);
     let left = tanks["value"].as_f64().unwrap();
     let spent = full - left;
     assert!(

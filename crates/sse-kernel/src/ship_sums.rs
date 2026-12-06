@@ -109,6 +109,7 @@ pub(crate) struct Ask<'a> {
     pub legs: Option<&'a [Leg]>,
     pub refuel: bool,
     pub reserve: Option<f64>,
+    pub engine_n: Option<f64>,
 }
 
 pub(crate) fn answer(
@@ -159,9 +160,15 @@ pub(crate) fn answer(
         }
         (None, None) => unreachable!("one of ship or build"),
     };
+    // A build with no shield fitted carries none (its record falls back to
+    // the planner's default areal density, which is not a fitted shield).
+    let unshielded = recipe
+        .as_ref()
+        .is_some_and(|r| !r.shield_g_cm2.is_some_and(|g| g > 0.0));
     let shell = a
         .shell_m2
-        .or(totals.as_ref().map(|t| t.crew_area_m2).filter(|x| *x > 0.0));
+        .or(totals.as_ref().map(|t| t.crew_area_m2).filter(|x| *x > 0.0))
+        .filter(|_| !unshielded);
     let needs = sums::ship_sums(
         &ship,
         &SumsIn {
@@ -191,8 +198,25 @@ pub(crate) fn answer(
             a.refuel,
             reserve,
         );
+        // The tank room for that load, at the build's first fuel as stored
+        // (null when the sheet cannot size it), and the mass at the start.
+        let fuel0 = recipe
+            .as_ref()
+            .and_then(|r| r.fuels.first())
+            .or(ship.fuels.first());
+        let rho = fuel0.and_then(|f| build::fuel_density(&stores, f));
+        let tank_m3 = rho
+            .filter(|_| tank_t.is_finite())
+            .map(|d| sums::stowed_volume(tank_t * 1000.0, d));
+        let start_t = legs_dry + tank_t + legs.first().map(|l| l.cargo_t).unwrap_or(0.0);
+        let twr = a
+            .engine_n
+            .filter(|f| *f > 0.0 && start_t.is_finite())
+            .map(|f| sums::thrust_to_weight(f, start_t * 1000.0));
         out["legs"] = json!({
             "tank_t": tank_t, "per_leg_t": per_leg_t, "reserve": reserve,
+            "dry_t": legs_dry, "start_t": start_t, "tank_m3": tank_m3,
+            "fuel": fuel0, "twr_each": twr,
             "block": sums::MASS_RATIO,
         });
     }

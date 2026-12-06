@@ -6,12 +6,18 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { designShip, fitAbilities, passGlow, type AbilityRules, type DesignRules, type DesignShip, type FitResult, type Propellants, type ShipStyle } from "../../../renderer/src/index.ts";
-  import type { ShipAtWorld, ShipAtWorldAsk, ViewContext } from "../../../ui-contract/src/index.ts";
+  import { designShip, fitAbilities, needsFrom, passGlow, type AbilityRules, type DesignRules, type DesignShip, type FitResult, type ShipStyle } from "../../../renderer/src/index.ts";
+  import type { ShipAtWorld, ShipAtWorldAsk, ShipNeeds, ViewContext } from "../../../ui-contract/src/index.ts";
   import ShipPlans from "./ShipPlans.svelte";
   import ShipBuilder from "./ShipBuilder.svelte";
 
-  let { ctx, ask, ship, world, fuels = {} }: { ctx: ViewContext; ask: ShipAtWorldAsk; ship: DesignShip; world: ShipAtWorld; fuels?: Propellants } = $props();
+  let { ctx, ask, ship, world }: { ctx: ViewContext; ask: ShipAtWorldAsk; ship: DesignShip; world: ShipAtWorld } = $props();
+  // The ship's needs from the kernel's ship blocks (SS1 ship_sums): the designer draws from them.
+  let needs = $state<ShipNeeds | null>(null);
+  $effect(() => {
+    const s = ship;
+    void ctx.session.shipSums({ ship: $state.snapshot(s) }).then((r) => ship === s && (needs = r.ok ? r.sums.needs : null));
+  });
 
   type Pack = { rules: DesignRules & { abilities: AbilityRules }; styles: Record<string, ShipStyle> };
   let pack = $state<Pack | null>(null);
@@ -40,12 +46,12 @@
     untrack(() => ((fitted = null), (watching = false), (failed = null)));
   });
   async function fit() {
-    if (!pack) return;
+    if (!pack || !needs) return;
     busy = true;
     failed = null;
     try {
       const style = Object.keys(pack.styles)[0]!;
-      const layout = designShip(ship, fuels, pack.rules, style, pack.styles[style]!, 1);
+      const layout = designShip(ship, needsFrom(needs), style, pack.styles[style]!, 1);
       const where = { ...(ask.fixture ? { fixture: ask.fixture } : {}), ...(ask.nav ? { nav: ask.nav } : {}), ...(ask.system ? { system: ask.system } : {}), ...(ask.at_s !== undefined ? { at_s: ask.at_s } : {}), ...(ask.v_inf_m_s !== undefined ? { v_inf_m_s: ask.v_inf_m_s } : {}) };
       fitted = await fitAbilities((a) => ctx.session.shipAtWorld(a), where, ship, layout, pack.styles[style]!.hull, asks, pack.rules.abilities);
     } catch (e) {
@@ -67,7 +73,7 @@
     <!-- The ship as it is, from its parts (the ship builder's picture). Fitted for a world, it is drawn by the fitting
          rules until shields, lift and legs are parts a build carries (noted in CM14b). -->
     {#if fitted}
-      {#key fitted}<ShipPlans {ship} {fuels} rules={pack.rules} styles={pack.styles} segments={24} abilities={fitted} locked />{/key}
+      {#key fitted}<ShipPlans {ship} needs={needs!} styles={pack.styles} segments={24} abilities={fitted} locked />{/key}
     {:else}
       <ShipBuilder {ctx} {ship} readonly />
     {/if}
@@ -83,7 +89,7 @@
     </div>
     {#if watching && pass && fitted}
       <figure data-pass-view>
-        <ShipPlans {ship} {fuels} rules={pack.rules} styles={pack.styles} segments={32} abilities={fitted} {pass} locked />
+        <ShipPlans {ship} needs={needs!} styles={pack.styles} segments={32} abilities={fitted} {pass} locked />
         <figcaption class="muted">
           The aerobraking pass at its hottest: the shield's face at about {Math.round(pass.shield_k).toLocaleString("en-GB")} K (radiative balance with the kernel's peak heating), the bow shock standing off its nose, radiators folded behind it. The shock layer's glow is drawn for the eye.
         </figcaption>

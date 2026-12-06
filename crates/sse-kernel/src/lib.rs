@@ -8154,6 +8154,7 @@ impl Kernel {
                 legs,
                 refuel,
                 reserve,
+                engine_n,
             } => Response::ShipSumsAre {
                 sums: ship_sums::answer(
                     &self.ship_parts,
@@ -8167,6 +8168,7 @@ impl Kernel {
                         legs: legs.as_deref(),
                         refuel: refuel.unwrap_or(false),
                         reserve,
+                        engine_n,
                     },
                 )?,
             },

@@ -1,13 +1,15 @@
 <script lang="ts">
-  // A ship's Chart side view and words. `ship` is the NavShip record with its base-nav fuels; `fuels` says how each
-  // fuel is stored (from the master data sheet's substance rows). Inks come from the theme; the shape from physics.
-  import { driveFacts, hullFromShip, narrateShip, shipPaths, type Propellants, type ShipRecord } from "../../../renderer/src/index.ts";
+  // A ship's Chart side view and words. `ship` is the NavShip record with its base-nav fuels; `needs` is the kernel's
+  // `ship_sums` of it (SS1: tank room, shield, the drive's figures), asked with the hull's shell (renderer hullShell)
+  // for the shield. Inks come from the theme; the shape from physics.
+  import { hullFromShip, narrateShip, shipPaths, type ShipRecord } from "../../../renderer/src/index.ts";
+  import type { ShipNeeds } from "../../../ui-contract/src/index.ts";
 
-  let { ship, fuels = {}, height = 96, words = true }: { ship: ShipRecord; fuels?: Propellants; height?: number; words?: boolean } = $props();
+  let { ship, needs, height = 96, words = true }: { ship: ShipRecord; needs: ShipNeeds; height?: number; words?: boolean } = $props();
 
   const width = $derived(height * 3);
-  const hull = $derived(hullFromShip(ship, fuels));
-  const drive = $derived(driveFacts(ship));
+  const hull = $derived(hullFromShip(ship, needs));
+  const drive = $derived(needs.drive);
   const paths = $derived(shipPaths(hull, drive, [width, height]));
   const text = $derived(narrateShip(hull, drive));
 </script>

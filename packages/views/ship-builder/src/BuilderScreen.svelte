@@ -5,7 +5,7 @@
   is kept with a ship on its card's Edit desk pictures.
 -->
 <script lang="ts">
-  import { readPropellants, type DesignShip } from "../../../renderer/src/index.ts";
+  import type { DesignShip } from "../../../renderer/src/index.ts";
   import { STOCK_SHIPS, shipRecordOf, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
 
@@ -18,12 +18,10 @@
     const id = pick;
     const g = ++gen;
     if (!id) return void (ship = null);
-    void shipRecordOf(ctx.session, id).then(async (r) => {
+    void shipRecordOf(ctx.session, id).then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void ((ship = null), (note = r.message));
-      const s = r.ship as unknown as DesignShip;
-      await readPropellants(ctx.session, s.fuels ?? []).catch(() => ({}));
-      if (g === gen) ((note = null), (ship = s));
+      ((note = null), (ship = r.ship as unknown as DesignShip));
     });
   });
 

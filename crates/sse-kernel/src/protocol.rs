@@ -2249,6 +2249,11 @@ pub enum Request {
         #[serde(default)]
         #[ts(optional)]
         reserve: Option<f64>,
+        /// One engine's thrust, N: with `legs`, the answer gives each
+        /// engine's thrust-to-weight at the start of the first leg.
+        #[serde(default)]
+        #[ts(optional)]
+        engine_n: Option<f64>,
     },
     /// V8 flight log: write one entry of a construct's log on the record,
     /// written at `at_s` (the campaign clock). Give one of `piece` (sse-nav

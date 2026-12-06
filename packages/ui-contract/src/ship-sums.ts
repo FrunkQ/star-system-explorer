@@ -1,0 +1,203 @@
+// SS1: a ship's figures, worked out once by the kernel's `ship_sums` (crates/sse-kernel/src/ship_sums.rs) from the
+// editable ship blocks in packs/base-physics/formulas/ship.json. Every screen that shows what a ship needs, carries or
+// can do reads this answer: the designer, the builder and its shopping list, the broker, the plans and the cards. This
+// file holds only the answer's shape and its words; there is no maths here (the old screen copies are gone).
+import type { KindMass, PartFigure } from "./parts.ts";
+import { sayNumber } from "./figures.ts";
+
+/** The drive's figures at full tanks, as the record quotes `accel_g`. */
+export interface ShipDrive {
+  thrust_n: number;
+  mass_flow_kg_s: number;
+  jet_power_w: number;
+  delta_v_m_s: number;
+  burn_s: number;
+  /** Kinetic energy each atomic mass unit of exhaust leaves with, eV. */
+  ev_per_u: number;
+  /** The photon carrying that energy, m: the shortest light the jet can make one atomic mass unit at a time. */
+  photon_m: number;
+}
+
+/** One tank's load: its mass, and its room at the sheet's density (null when the sheet cannot size the fuel). */
+export interface ShipTankNeed {
+  name: string;
+  fuel: string;
+  t: number;
+  volume_m3: number | null;
+  src?: string;
+}
+
+/** What each system must hold and shed, before any style arranges it. */
+export interface ShipNeeds {
+  drive: ShipDrive;
+  tanks: ShipTankNeed[];
+  crew: number;
+  crew_m3: number;
+  cargo_m3: number;
+  waste_w: number;
+  radiator_k: number;
+  /** One face's area of all radiator panels together. */
+  radiator_m2: number;
+  heat_why?: string;
+  /** The crew shield's mass over the shell asked with (0 with no shield or no shell). */
+  shield_t: number;
+  notes: string[];
+}
+
+/** Where a part's mass came from. */
+export type MassFrom =
+  | { how: "own"; kg: number; figure: PartFigure }
+  | { how: "inside"; within: string }
+  | { how: "wall"; kg: number; pressure_pa: number; material: string; stress_pa: number; block: string; counted: boolean }
+  | { how: "kind"; kg: number; row: KindMass; counted: boolean }
+  | { how: "truss"; kg: number; kg_m3: number; share: number; alloy: string; alloy_why: string; fill_why: string; counted: boolean }
+  | { how: "none" };
+
+/** A thing the sum could not count. */
+export type Gap =
+  | { why: "not_on_palette"; key: string; part: string }
+  | { why: "no_carrier"; key: string; on: string }
+  | { why: "unsized_fuel"; part: string; fuel: string }
+  | { why: "stated_drive"; part: string; src: string }
+  | { why: "no_thrust"; part: string }
+  | { why: "carried_structure"; t: number }
+  | { why: "no_mass"; parts: string[] }
+  | { why: "advances"; advances: string[] };
+
+/** A build's sums: a ledger, never a judgement. */
+export interface ShipTotals {
+  /** Tonnes of everything but propellant and cargo. */
+  dry_t: number;
+  propellant_t: number;
+  /** Room in tanks by what they hold, m3. */
+  tank_m3: Record<string, number>;
+  habitat_m3: number;
+  cargo_m3: number;
+  radiator_m2: number;
+  solar_m2: number;
+  electric_w: number;
+  thrust_n: number;
+  /** The engines' exhaust speed together, blended by mass flow (block sse.ship.blended_exhaust), km/s. */
+  exhaust_km_s: number;
+  /** Outer area of the crew rooms, m2: what shielding covers. */
+  crew_area_m2: number;
+  shield_t: number;
+  /** Parts with no mass yet: the build's masses, and so its delta-v and push, are not known. */
+  unmassed: string[];
+  mass_from: Record<string, MassFrom>;
+  gaps: Gap[];
+  truss_kg_m3?: number;
+}
+
+/** Propellant for a job's legs (block sse.ship.mass_ratio, worked backwards from the end). A null load is a leg no
+ * rocket with this exhaust can fly. */
+export interface ShipLegs {
+  tank_t: number | null;
+  per_leg_t: (number | null)[];
+  reserve: number;
+  dry_t: number;
+  start_t: number | null;
+  /** Tank room for that load at the build's first fuel as stored; null when the sheet cannot size it. */
+  tank_m3: number | null;
+  fuel: string | null;
+  /** One engine's thrust over the start weight, when an engine's thrust was asked with. */
+  twr_each: number | null;
+  block: string;
+}
+
+/** A ship record as the kernel reads it (sse-nav `Ship`). */
+export interface ShipSumsRecord {
+  name: string;
+  accel_g: number;
+  sustained: boolean;
+  exhaust_km_s: number;
+  wet_t: number;
+  dry_t: number;
+  fuels?: string[];
+  crew?: number;
+  cargo_t?: number;
+  shield_g_cm2?: number;
+  [k: string]: unknown;
+}
+
+export interface ShipSums {
+  record: ShipSumsRecord;
+  needs: ShipNeeds;
+  /** Each figure's block id, for the "how" beside it. */
+  blocks: Record<string, string>;
+  totals?: ShipTotals;
+  legs?: ShipLegs;
+}
+
+export interface ShipSumsAsk {
+  /** A ship record or a catalogue id; or give `build`. */
+  ship?: unknown;
+  /** A build recipe (`sse.build/1`), summed from the loaded parts palette. */
+  build?: unknown;
+  /** The build's "Parts from" year (trusses weigh by the strongest alloy flown by then). */
+  year?: number;
+  /** The crew rooms' outer shell for the shield, m2 (a build's own habitats when not given). */
+  shell_m2?: number;
+  waste_per_jet?: number;
+  legs?: { dv_m_s: number; cargo_t?: number }[];
+  refuel?: boolean;
+  reserve?: number;
+  engine_n?: number;
+}
+
+const massWords = (kg: number): string => (kg >= 1e3 ? `${Math.round(kg / 100) / 10} t` : `${Math.round(kg)} kg`);
+const CARRIED = "; inside the structure carried over from the catalogue record, so not counted again";
+const unchecked = (check: string | undefined) => (check === "unverified" ? ", not yet checked against the source" : "");
+
+/** A part's mass in words, as the builder says why a part weighs what it does. `nameOf` names a placed part by key;
+ * `year` is the build's "Parts from" year. Empty for a part with no mass. */
+export function massFromWords(m: MassFrom | undefined, nameOf: (key: string) => string, year: number): string {
+  if (!m) return "";
+  const kept = (counted: boolean) => (counted ? "" : CARRIED);
+  switch (m.how) {
+    case "own": {
+      const f = m.figure;
+      return `${massWords(m.kg)}, ${f.unit === "kg" ? "" : "dry "}mass from ${f.src}${f.why ? ` (${f.why})` : ""}${unchecked(f.check)}`;
+    }
+    case "inside":
+      return `inside ${nameOf(m.within)}'s dry mass, which counts it, so not counted again`;
+    case "wall":
+      return `${massWords(m.kg)}, wall from the thin-wall pressure block (m = φ p V ρ / σ): ${Math.round(m.pressure_pa / 1e3)} kPa in ${m.material} at ${Math.round(m.stress_pa / 1e6)} MPa allowed, weighed as a long cylinder${kept(m.counted)}`;
+    case "kind":
+      return `${massWords(m.kg)}, by its kind: ${m.row.why} (${Math.round(m.row.v * 10) / 10} ${m.row.unit} from ${m.row.src}${unchecked(m.row.check)})${kept(m.counted)}`;
+    case "truss":
+      return `${massWords(m.kg)}, a lattice of triangles: ${Math.round(m.share * 1000) / 10}% of its cylinder in ${m.alloy} (the strongest structural alloy flown by ${year}: ${m.alloy_why}), ${Math.round(m.kg_m3 * 10) / 10} kg/m3; the share is estimated (${m.fill_why})${kept(m.counted)}`;
+    case "none":
+      return "";
+  }
+}
+
+/** What the sum could not count, in words. */
+export function gapWords(g: Gap): string {
+  switch (g.why) {
+    case "not_on_palette":
+      return `${g.part} is not on the parts palette (a pack not loaded), so it is left out.`;
+    case "no_carrier":
+      return `${g.key} is clipped to ${g.on}, which is not built before it, so it is left out.`;
+    case "unsized_fuel":
+      return `${g.part} holds ${g.fuel}, which the data sheet cannot size, so its load is not counted.`;
+    case "stated_drive":
+      return `${g.part}: its push and exhaust speed are the ${g.src}'s, until the drive's own figures are read.`;
+    case "no_thrust":
+      return `${g.part} gives no thrust in its record, so it adds none.`;
+    case "carried_structure":
+      return `${g.t >= 10 ? Math.round(g.t) : Math.round(g.t * 10) / 10} t of structure is carried over from the catalogue record it was opened from, until the parts' own masses are read.`;
+    case "no_mass":
+      return `No mass given for ${g.parts.join(", ")}: counted as nothing until their masses are read (a tank's wall comes from the thin-wall block once its material and pressure are known).`;
+    case "advances":
+      return `${g.advances.join(", ")}: the drive's figures are the tech advance's at the setting's level, which this sum does not read yet.`;
+  }
+}
+
+/** The shield's mass in words, from a build's totals. */
+export function shieldWords(t: ShipTotals, g_cm2: number): string {
+  if (!(g_cm2 > 0)) return "";
+  return t.crew_area_m2 > 0
+    ? `${massWords(t.shield_t * 1e3)} of shielding: ${sayNumber(g_cm2, 3, { upTo: 1 })} g/cm2 (aluminium-equivalent) over the crew rooms' ${sayNumber(t.crew_area_m2, 3, { decimals: 0 })} m2 of outer shell`
+    : "No crew rooms to shield yet.";
+}

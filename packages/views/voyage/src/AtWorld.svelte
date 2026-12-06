@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { chanceWords, difficultyLadderOf, gameDifficulty, verdictWords, worstDangers, type ShipAtWorld, type ShipAtWorldAsk, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { readPropellants, type Propellants, type ShipRecord } from "../../../renderer/src/index.ts";
+  import type { ShipRecord } from "../../../renderer/src/index.ts";
   import { ShipAtWorldView } from "../../ship/src/index.ts";
 
   // `arriving`: how the voyage gets there, in words, when the ask carries the leg's own speed.
@@ -24,7 +24,6 @@
   });
   let world = $state<ShipAtWorld | null>(null);
   let ship = $state<ShipRecord | null>(null);
-  let fuels = $state<Propellants>({});
   let failed = $state<string | null>(null);
 
   const cap = (t: string) => `${t[0]!.toUpperCase()}${t.slice(1)}`;
@@ -33,7 +32,7 @@
     const a = ask;
     if (!a || !a.worlds.length) return void (world = null);
     const g = ++gen;
-    ctx.session.shipAtWorld(a).then(async (r) => {
+    ctx.session.shipAtWorld(a).then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void ((failed = r.message), (world = null));
       failed = null;
@@ -41,8 +40,6 @@
       world = w && name && (!w.name || w.name === w.body || w.name.includes("/body:")) ? { ...w, name } : w;
       const s = r.report.ship as unknown as ShipRecord;
       ship = s;
-      const f = await readPropellants(ctx.session, s.fuels ?? []).catch(() => ({}));
-      if (g === gen) fuels = f;
     });
   });
 
@@ -54,7 +51,7 @@
 {#if world}
   <section class="at" data-at-world={world.body}>
     <h4>At {world.name}</h4>
-    {#if ship && ask}<ShipAtWorldView {ctx} {ask} {ship} {world} {fuels} />{/if}
+    {#if ship && ask}<ShipAtWorldView {ctx} {ask} {ship} {world} />{/if}
     <p class="muted">{world.v_inf_m_s < 1 ? "Arrives with its drive braked to the world's own speed" : `${cap(arriving ?? world.arrival)}, ${(world.v_inf_m_s / 1000).toFixed(1)} km/s over escape speed`}. Nothing here is refused or rolled: the dangers are for you to weigh.</p>
     <ul class="acts">
       {#each acts as c (c.id)}

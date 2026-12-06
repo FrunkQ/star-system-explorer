@@ -3,11 +3,11 @@
 // rules from the base-ships pack. A style (also pack data) only arranges the parts and sets the look; it never
 // changes a size. A design is kept as a recipe (ship, style, seed, hand overrides), never as a mesh, and is drawn
 // from that recipe on any machine: a side view and a top view with call-outs here, a 3D model in the next stage.
-import { constant } from "../../ui-contract/src/index.ts";
+import type { ShipNeeds } from "../../ui-contract/src/index.ts";
 import type { Abilities, Fitted } from "./ship-abilities.ts";
 import type { SkinSpec } from "./ship-mesh.ts";
 import { ringPoints, type PortMark } from "./compound-layout.ts";
-import { driveFacts, plumeShape, tanksOf, type DriveFacts, type Propellants, type ShipRecord, type TankNeed } from "./ship.ts";
+import { drawnTanks, plumeShape, type DriveFacts, type ShipRecord, type TankNeed } from "./ship.ts";
 
 export type SystemKind = "sensors" | "crew" | "cargo" | "tanks" | "radiators" | "drive" | "spine" | "plume" | "shield" | "wings" | "legs" | "chute" | "scoop" | "bay" | "tether" | "port";
 
@@ -64,7 +64,8 @@ export interface DesignOverrides {
   radiator_m2?: number;
 }
 
-/** What each system must hold, before any style arranges it. */
+/** What each system must hold, before any style arranges it: the kernel's `ship_sums` needs (SS1), its tanks as
+ * drawn, and the sizes set by hand. */
 export interface Needs {
   drive: DriveFacts;
   tanks: TankNeed[];
@@ -76,28 +77,28 @@ export interface Needs {
   /** One face's area of all radiator panels together. */
   radiator_m2: number;
   heat_why: string;
+  shield_t: number;
   by_hand: (keyof DesignOverrides)[];
   notes: string[];
 }
 
-export function needsOf(s: DesignShip, store: Propellants, rules: DesignRules, over: DesignOverrides = {}): Needs {
-  const drive = driveFacts(s);
-  const { tanks, notes } = tanksOf(s, store);
-  const crew = s.crew ?? 0;
-  const crew_m3 = over.crew_m3 ?? (crew * rules.crew.habitable_m3_per_person) / rules.crew.net_to_gross;
-  const cargo_m3 = over.cargo_m3 ?? ((s.cargo_t ?? 0) * 1e3) / rules.cargo.stowage_kg_m3;
-  // The drive's heat follows its energy source, the first fuel the record lists (antimatter, not the hydrogen it heats).
-  const source = s.fuels?.[0];
-  const heat = source === undefined ? undefined : rules.drive_heat.find((h) => h.fuels.includes(source));
-  const ratio = s.waste_per_jet ?? heat?.waste_per_jet ?? 0;
-  const waste_w = ratio * drive.jet_power_w;
-  const T = heat?.radiator_k ?? 0;
-  const faces = rules.radiator.two_sided ? 2 : 1;
-  const flux = faces * rules.radiator.emissivity * constant("sigma_SB") * T ** 4;
-  const radiator_m2 = over.radiator_m2 ?? (waste_w > 0 && flux > 0 ? waste_w / flux : 0);
-  if (s.crew === undefined) notes.push("The ship record gives no crew, so no quarters are drawn.");
-  const by_hand = (Object.keys(over) as (keyof DesignOverrides)[]).filter((k) => over[k] !== undefined);
-  return { drive, tanks, crew, crew_m3, cargo_m3, waste_w, radiator_k: T, radiator_m2, heat_why: heat?.why ?? "", by_hand, notes };
+/** The kernel's needs for drawing, with any sizes set by hand winning over the rules. No sums here. */
+export function needsFrom(k: ShipNeeds, over: DesignOverrides = {}): Needs {
+  const by_hand = (Object.keys(over) as (keyof DesignOverrides)[]).filter((x) => over[x] !== undefined);
+  return {
+    drive: k.drive,
+    tanks: drawnTanks(k.tanks),
+    crew: k.crew,
+    crew_m3: over.crew_m3 ?? k.crew_m3,
+    cargo_m3: over.cargo_m3 ?? k.cargo_m3,
+    waste_w: k.waste_w,
+    radiator_k: k.radiator_k,
+    radiator_m2: over.radiator_m2 ?? k.radiator_m2,
+    heat_why: k.heat_why ?? "",
+    shield_t: k.shield_t,
+    by_hand,
+    notes: k.notes.map((x) => x.replace("so its tank's size is not known", "so its tank is drawn at a stand-in size").replace("no quarters are sized", "no quarters are drawn")),
+  };
 }
 
 /** One solid of the layout. Axis x runs from the stern (0) to the nose; y is to the side, z is up.
@@ -172,9 +173,9 @@ const pick = <T>(r: () => number, xs: readonly T[]) => xs[Math.min(xs.length - 1
 /** Radius of a cylinder `fineness` diameters long that holds `v`. */
 const radiusFor = (v: number, fineness: number) => Math.cbrt(Math.max(v, 1e-6) / (2 * Math.PI * fineness));
 
-/** Lay a ship out in a style. The same ship, style and seed always give the same layout. */
-export function designShip(s: DesignShip, store: Propellants, rules: DesignRules, styleId: string, style: ShipStyle, seed: number, over: DesignOverrides = {}, fit?: Fitted): ShipLayout {
-  const n = needsOf(s, store, rules, over);
+/** Lay a ship out in a style from its needs (`needsFrom` of the kernel's `ship_sums`). The same ship, needs, style
+ * and seed always give the same layout. */
+export function designShip(s: DesignShip, n: Needs, styleId: string, style: ShipStyle, seed: number, fit?: Fitted): ShipLayout {
   const r = rng(seed);
   const cluster = pick(r, style.tank_cluster);
   const fineness = between(r, style.tank_fineness);
@@ -330,8 +331,8 @@ function fitParts(pieces: Piece[], fit: Fitted, length: number, big: number, bod
 }
 
 /** A handful of remixes: the same ship and style, different choices inside the style's ranges. */
-export function remixes(s: DesignShip, store: Propellants, rules: DesignRules, styleId: string, style: ShipStyle, count: number, first = 1, over: DesignOverrides = {}): ShipLayout[] {
-  return Array.from({ length: count }, (_, i) => designShip(s, store, rules, styleId, style, first + i, over));
+export function remixes(s: DesignShip, n: Needs, styleId: string, style: ShipStyle, count: number, first = 1): ShipLayout[] {
+  return Array.from({ length: count }, (_, i) => designShip(s, n, styleId, style, first + i));
 }
 
 export interface ViewPath {

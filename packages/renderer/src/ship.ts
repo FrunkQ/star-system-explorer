@@ -1,37 +1,8 @@
 // V3 gap item 14, part 1: ships drawn from their own physics. A hull is not a model someone uploads; it is built
-// from what the ship record says it carries: propellant mass over the propellant's density gives tank volume, the
-// shield's areal density over the crew module's skin gives its mass, and the drive's thrust and exhaust speed give
-// the plume. The same record that plans a voyage (base-nav `ships`, sse-nav `Ship`) draws the ship.
-//
-// Drive physics is the relativistic rocket (Ackeret 1946), which is the classical one at chemical speeds:
-//   thrust F = m0 a, mass flow mdot = F / (gamma v_e), jet power P = mdot (gamma - 1) c^2,
-//   delta-v = c tanh((v_e / c) ln(m0 / m1)), full-thrust burn t = (m0 - m1) / mdot.
-// Constants come from the master data sheet; densities come from the sheet's substance rows (phases.density_liquid),
-// passed in by the view, never typed here.
-import { constant, readRow, SHEET_BANDS, type MatterReader } from "../../ui-contract/src/index.ts";
-
-/** How each fuel is stored, read from the master data sheet: base-nav fuel `id` is the mixture `fuel-<id>`, whose
- * recipe gives each substance's mass share; each substance's `phases.density_liquid` gives its stored density. A
- * fuel with no mixture row (antimatter) or a part with no density is left out, and the hull marks it a stand-in. */
-export async function readPropellants(k: MatterReader, fuels: readonly string[]): Promise<Propellants> {
-  const out: Record<string, PropellantPart[]> = {};
-  for (const f of new Set(fuels)) {
-    const mix = await readRow<{ recipe?: Record<string, number>; by?: string }>(k, "mixtures", `fuel-${f}`);
-    if (!mix?.row.recipe || (mix.row.by && mix.row.by !== "mass")) continue;
-    const parts: PropellantPart[] = [];
-    for (const [id, share] of Object.entries(mix.row.recipe)) {
-      const sub = await readRow<{ names?: { plain?: string }; phases?: { density_liquid?: { v: number; src?: string } } }>(k, "substances", id);
-      const d = sub?.row.phases?.density_liquid;
-      if (!d || !(d.v > 0)) {
-        parts.length = 0;
-        break;
-      }
-      parts.push({ name: `liquid ${sub.row.names?.plain ?? id}`, share, kg_m3: d.v, src: d.src ?? "" });
-    }
-    if (parts.length) out[f] = parts;
-  }
-  return out;
-}
+// from what the ship record says it carries. Every figure (tank room from propellant over density, the shield's mass,
+// the drive's thrust, jet power, delta-v and burn) is the kernel's `ship_sums` answer (SS1, ui-contract ship-sums.ts),
+// worked out by the editable ship blocks; this file only draws and words it.
+import { constant, SHEET_BANDS, type ShipDrive, type ShipNeeds, type ShipTankNeed } from "../../ui-contract/src/index.ts";
 
 /** A ship as NAV reads it (ui-contract NavShip), with the fuels the base-nav record lists. */
 export interface ShipRecord {
@@ -48,58 +19,10 @@ export interface ShipRecord {
   jump?: { tank_t?: number };
 }
 
-/** One part of a fuel as stored: its share of the fuel's mass and its density, with the sheet's source. */
-export interface PropellantPart {
-  name: string;
-  share: number;
-  kg_m3: number;
-  src: string;
-}
-
-/** How a fuel is stored, by base-nav fuel id. A fuel with no entry has an unknown tank size, and says so. */
-export type Propellants = Readonly<Record<string, readonly PropellantPart[]>>;
-
-export interface DriveFacts {
-  thrust_n: number;
-  mass_flow_kg_s: number;
-  jet_power_w: number;
-  delta_v_m_s: number;
-  burn_s: number;
-  /** Kinetic energy each atomic mass unit of exhaust leaves with, in eV. */
-  ev_per_u: number;
-  /** Wavelength of one photon carrying that energy (h c / E), in metres: the shortest light the jet's energy can
-   * make, one atomic mass unit at a time, where it stops in gas or on a surface. */
-  photon_m: number;
-}
+/** The drive's figures, as the kernel's ship blocks give them. */
+export type DriveFacts = ShipDrive;
 
 const sq = (x: number) => x * x;
-
-/** The drive's facts from the ship record. Thrust is taken at full tanks, as base-nav quotes accel_g. */
-export function driveFacts(s: ShipRecord): DriveFacts {
-  const c = constant("c");
-  const m0 = s.wet_t * 1e3;
-  const m1 = s.dry_t * 1e3;
-  const ve = s.exhaust_km_s * 1e3;
-  const beta = ve / c;
-  const gamma = 1 / Math.sqrt(1 - sq(beta));
-  // gamma - 1 without cancellation at chemical speeds.
-  const gm1 = (sq(beta) * sq(gamma)) / (gamma + 1);
-  const thrust = m0 * s.accel_g * constant("g0");
-  // A ship with no exhaust (a build with no drive yet, a sail) has no mass flow.
-  const mdot = ve > 0 ? thrust / (gamma * ve) : 0;
-  const power = mdot * gm1 * sq(c);
-  const dv = m1 > 0 && m0 > m1 ? c * Math.tanh(beta * Math.log(m0 / m1)) : 0;
-  const ePerU = gm1 * constant("m_u") * sq(c);
-  return {
-    thrust_n: thrust,
-    mass_flow_kg_s: mdot,
-    jet_power_w: power,
-    delta_v_m_s: dv,
-    burn_s: mdot > 0 ? (m0 - m1) / mdot : 0,
-    ev_per_u: ePerU / constant("e"),
-    photon_m: (constant("h") * c) / ePerU,
-  };
-}
 
 /** The band light of a wavelength falls in, in plain words: a label read off the sheet's Bands table (RK10), never a gate. */
 export function bandOf(m: number): string {
@@ -137,10 +60,8 @@ export interface Hull {
 /** Hull proportions: authored, in the fudge register. */
 export const HULL_SHAPE = { fineness: 4, crew_length: 1, engine_length: 1.2, bell_exit: 0.8, throat: 0.25, stand_in_kg_m3: 100 } as const;
 
-/** Build a hull from the record: one tank per stored part of each fuel, a crew module whose skin is the shield,
- * and an engine at the back. The hull's radius is the one at which the tanks make a cylinder `fineness` diameters long. */
-/** One tank's worth of propellant: its mass, its volume at the stored density (or the stand-in density), and
- * whether the sheet sized it. */
+/** One tank as drawn: its mass, its volume at the stored density (or the stand-in density), and whether the sheet
+ * sized it. */
 export interface TankNeed {
   name: string;
   t: number;
@@ -149,40 +70,27 @@ export interface TankNeed {
   src?: string;
 }
 
-/** The tanks a ship needs: one per stored part of each fuel, plus a jump drive's own tank. */
-export function tanksOf(s: ShipRecord, store: Propellants): { tanks: TankNeed[]; notes: string[] } {
-  const notes: string[] = [];
-  const fuels = s.fuels?.length ? s.fuels : ["propellant"];
-  const prop_t = Math.max(0, s.wet_t - s.dry_t);
-  const tanks: TankNeed[] = [];
-  // A fuel the sheet cannot size is drawn at a stand-in density (fudge register), marked as such.
-  const add = (name: string, t: number, part?: PropellantPart) =>
-    tanks.push({ name, t, volume_m3: (t * 1e3) / (part ? part.kg_m3 : HULL_SHAPE.stand_in_kg_m3), stand_in: !part, ...(part ? { src: part.src } : {}) });
-  // Fuels share the propellant mass as the record's fuel_shares say; without them, equally (fudge register).
-  const given = fuels.map((f) => s.fuel_shares?.[f] ?? 0);
-  const sum = given.reduce((a, x) => a + x, 0);
-  const shareOf = (i: number) => (sum > 0 && given.every((x) => x > 0) ? given[i]! / sum : 1 / fuels.length);
-  for (const [i, f] of fuels.entries()) {
-    const parts = store[f];
-    const t = prop_t * shareOf(i);
-    if (!parts?.length) {
-      add(f, t);
-      notes.push(`How ${f} is stored is not on the master data sheet yet, so its tank is drawn at a stand-in size.`);
-    } else for (const p of parts) add(p.name, t * p.share, p);
-  }
-  if (s.jump?.tank_t) {
-    const parts = store["hydrogen"];
-    if (parts?.length) for (const p of parts) add(`jump fuel (${p.name})`, s.jump.tank_t * p.share, p);
-    else add("jump fuel", s.jump.tank_t);
-  }
-  return { tanks, notes };
+/** The kernel's tanks as drawn: a fuel the sheet cannot size is drawn at a stand-in density (fudge register), marked
+ * as such. Presentation only: the stand-in never reaches a figure. */
+export function drawnTanks(tanks: readonly ShipTankNeed[]): TankNeed[] {
+  return tanks.map((k) => ({ name: k.name, t: k.t, volume_m3: k.volume_m3 ?? (k.t * 1e3) / HULL_SHAPE.stand_in_kg_m3, stand_in: k.volume_m3 === null, ...(k.src ? { src: k.src } : {}) }));
 }
 
-export function hullFromShip(s: ShipRecord, store: Propellants): Hull {
-  const { tanks, notes } = tanksOf(s, store);
-  const vol = (k: TankNeed) => k.volume_m3;
-  const volume = Math.max(1, tanks.reduce((a, k) => a + vol(k), 0));
-  const r = Math.cbrt(volume / (2 * Math.PI * HULL_SHAPE.fineness));
+/** The hull's radius: the one at which the tanks make a cylinder `fineness` diameters long. */
+const hullRadius = (tanks: readonly TankNeed[]) => Math.cbrt(Math.max(1, tanks.reduce((a, k) => a + k.volume_m3, 0)) / (2 * Math.PI * HULL_SHAPE.fineness));
+
+/** The crew module's outer shell, m2: what its shield wraps (ask `ship_sums` with it as `shell_m2`). */
+export function hullShell(n: ShipNeeds): number {
+  const r = hullRadius(drawnTanks(n.tanks));
+  return 2 * Math.PI * r * HULL_SHAPE.crew_length * r + 2 * Math.PI * r * r;
+}
+
+/** Build a hull from the kernel's needs: one tank per stored part of each fuel, a crew module whose skin is the
+ * shield (its mass the kernel's, asked over `hullShell`), and an engine at the back. */
+export function hullFromShip(s: ShipRecord, n: ShipNeeds): Hull {
+  const tanks = drawnTanks(n.tanks);
+  const notes = n.notes.filter((x) => !x.startsWith("The ship record gives no crew"));
+  const r = hullRadius(tanks);
   const parts: HullPart[] = [];
   let at = 0;
   const engine = HULL_SHAPE.engine_length * r;
@@ -195,9 +103,7 @@ export function hullFromShip(s: ShipRecord, store: Propellants): Hull {
     at += len;
   }
   const crewLen = HULL_SHAPE.crew_length * r;
-  const sigma = (s.shield_g_cm2 ?? 0) * 10; // g cm-2 to kg m-2
-  const skin = 2 * Math.PI * r * crewLen + 2 * Math.PI * r * r;
-  const shield_t = (sigma * skin) / 1e3;
+  const shield_t = n.shield_t;
   parts.push({ kind: "crew", name: "crew module", from_m: at, to_m: at + crewLen, radius_m: r, mass_t: shield_t || undefined });
   at += crewLen;
   if (shield_t > s.dry_t) notes.push(`Its shield alone would weigh ${round(shield_t)} t, more than the ship's dry mass of ${round(s.dry_t)} t.`);

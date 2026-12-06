@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { engineRing, rocketRecipe, type Rocket } from "../src/rockets.ts";
-import { buildTotals, frameOf, placeBuild } from "../src/ship-build.ts";
+import { buildLayout, frameOf, placeBuild } from "../src/ship-build.ts";
+import { heldPack, shipKernel } from "./ship-kernel.ts";
 import { type PartsPalette } from "../../ui-contract/src/index.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -91,15 +92,15 @@ test("the Shuttle: the orbiter rides on the tank's side with its wings and fin, 
   assert.equal(build.parts.filter((b) => b.part.endsWith("-strap-on") && b.on === "s1").length, 2);
 });
 
-test("a launcher's engines are weighed inside their stage, and a fairing by its area: the Saturn V's mass is known", () => {
+test("a launcher's engines are weighed inside their stage, and a fairing by its area: the Saturn V's mass is known", async () => {
   const { build } = rocketRecipe(byId("saturn-v"), PALETTE);
-  const { placed } = placeBuild(build, PALETTE);
-  const t = buildTotals(build, placed, {});
+  const k = await shipKernel([heldPack({ "builds/rockets.json": { parts: RK.parts } })]);
+  const t = await k.sums({ build }).then((s) => buildLayout(build, PALETTE, s, 2026).totals).finally(() => k.close());
   assert.deepEqual(t.unmassed, [], t.missing.join(" | "));
   // Dry: the three stages' GCAT dry masses plus the fairing, engines not counted twice.
   const stages = build.parts.filter((b) => /^s\d$/.test(b.key)).map((b) => PALETTE.parts.find((p) => p.id === b.part)!.figures.dry_t!.v);
   assert.ok(Math.abs(t.dry_t - stages.reduce((a, x) => a + x, 0)) < 1e-6, `${t.dry_t}`);
-  assert.match(t.mass_from["s1-e1"]!, /inside .* dry mass/);
+  assert.match(t.mass_said["s1-e1"]!, /inside .* dry mass/);
   // About 2,900 t at launch with its propellant (GCAT's launch mass 2,913 t, without the spacecraft).
   assert.ok(t.dry_t + t.propellant_t > 2700 && t.dry_t + t.propellant_t < 3000, `${t.dry_t + t.propellant_t}`);
 });

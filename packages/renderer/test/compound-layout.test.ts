@@ -6,27 +6,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { designShip, shipViews, type DesignBay, type DesignRules, type DesignShip, type Piece, type ShipLayout, type ShipStyle } from "../src/ship-design.ts";
+import { designShip, needsFrom, shipViews, type DesignBay, type DesignShip, type Piece, type ShipLayout, type ShipStyle } from "../src/ship-design.ts";
 import { baysFromFacts, designCompound, mountFromFacts, portsFromFacts, reachOf, ringPoints, type CompoundMember, type CompoundRules } from "../src/compound-layout.ts";
 import { compoundMesh, shipMesh } from "../src/ship-mesh.ts";
-import { type Propellants, type ShipRecord } from "../src/ship.ts";
+import { type ShipRecord } from "../src/ship.ts";
+import { needsOnce } from "./ship-kernel.ts";
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const SHIPS = json("../../../packs/base-nav/pack.json").provides.other.nav.ships as Record<string, ShipRecord>;
 const PACK = json("../../../packs/base-ships/pack.json").provides.other;
-const RULES = PACK.ship_design as DesignRules;
 const C = PACK.ship_design.compound as CompoundRules;
 const STYLES = PACK.ship_styles as Record<string, ShipStyle>;
-// Test fixtures only: NIST saturated liquids at boiling (as ship-design.test.ts).
-const STORE: Propellants = {
-  "hydrogen-oxygen": [
-    { name: "liquid hydrogen", share: 1 / 7, kg_m3: 70.85, src: "nist-webbook" },
-    { name: "liquid oxygen", share: 6 / 7, kg_m3: 1141, src: "nist-webbook" },
-  ],
-  hydrogen: [{ name: "liquid hydrogen", share: 1, kg_m3: 70.85, src: "nist-webbook" }],
-  deuterium: [{ name: "liquid deuterium", share: 1, kg_m3: 163.5, src: "nist-webbook" }],
-  "helium-3": [{ name: "liquid helium-3", share: 1, kg_m3: 59, src: "kerr1954" }],
-};
 // Stand-in craft from the base-nav ships, resized by mass: a crewed capsule, two stages, a small lander, boosters.
 const craft: Record<string, DesignShip> = {
   csm: { ...SHIPS["chemical-transfer"]!, name: "Capsule", wet_t: 30, dry_t: 12, crew: 3 },
@@ -37,8 +27,11 @@ const craft: Record<string, DesignShip> = {
   probe: { ...SHIPS["chemical-transfer"]!, name: "Probe", wet_t: 2, dry_t: 1, crew: 0 },
   torch: { ...SHIPS["fusion-torch"]!, name: "Torch", crew: 6 },
 };
-const design = (m: CompoundMember, bays: DesignBay[]): ShipLayout => designShip({ ...craft[m.address]!, bays }, STORE, RULES, "spine", STYLES.spine!, 3);
-const alone = (id: string) => designShip(craft[id]!, STORE, RULES, "spine", STYLES.spine!, 3);
+// Each craft's needs, the kernel's ship_sums (SS1); bays only arrange, so they never change them.
+const NEEDS = await needsOnce(craft);
+const needsOf = (id: string) => needsFrom(NEEDS[id]!);
+const design = (m: CompoundMember, bays: DesignBay[]): ShipLayout => designShip({ ...craft[m.address]!, bays }, needsOf(m.address), "spine", STYLES.spine!, 3);
+const alone = (id: string) => designShip(craft[id]!, needsOf(id), "spine", STYLES.spine!, 3);
 const near = (a: number, b: number, tol: number, what: string) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}`);
 const of = (pieces: Piece[], m: string) => pieces.filter((p) => p.member === m);
 const bodyVol = (ps: Piece[]) => ps.filter((p) => p.shape === "body" && p.system !== "plume").reduce((a, p) => a + (Math.PI / 3) * (p.x1 - p.x0) * (p.r0 * p.r0 + p.r0 * p.r1 + p.r1 * p.r1), 0);
@@ -100,7 +93,7 @@ test("several in one bay sit round each layer and along it", () => {
   const members: CompoundMember[] = [{ address: "torch", name: "Torch", bays: [{ id: "hangar" }] }, ...Array.from({ length: n }, (_, i) => ({ address: `probe`, name: `Probe ${i + 1}`, mount: { on: "torch", place: "inside" as const } }))];
   // Six of the same craft, each its own construct.
   const ms = members.map((m, i) => (i ? { ...m, address: `probe${i}` } : m));
-  const c = designCompound(ms, (m, bays) => designShip({ ...craft[m.address.replace(/\d+$/, "")]!, bays }, STORE, RULES, "spine", STYLES.spine!, 3), C);
+  const c = designCompound(ms, (m, bays) => designShip({ ...craft[m.address.replace(/\d+$/, "")]!, bays }, needsOf(m.address.replace(/\d+$/, "")), "spine", STYLES.spine!, 3), C);
   const bay = c.pieces.find((p) => p.system === "bay")!;
   const probe = alone("probe");
   const per = Math.min(n, C.bay_per_layer);
@@ -111,9 +104,9 @@ test("several in one bay sit round each layer and along it", () => {
 test("on the hull a construct touches the carrier's surface along its clock line; strap-ons must balance", () => {
   const carrier = alone("stage2");
   const two: CompoundMember[] = [{ address: "stage2", name: "Core" }, ...[90, 270].map((clock, i) => ({ address: i ? "booster" : "probe", name: `Booster ${i}`, mount: { on: "stage2", place: "hull" as const, bond: "fixed", clock_deg: clock, along_m: carrier.length_m / 2 } }))];
-  const des = (m: CompoundMember, bays: DesignBay[]) => designShip({ ...craft.booster!, bays }, STORE, RULES, "spine", STYLES.spine!, 3);
+  const des = (m: CompoundMember, bays: DesignBay[]) => designShip({ ...craft.booster!, bays }, needsOf("booster"), "spine", STYLES.spine!, 3);
   const c = designCompound(two, (m, b) => (m.address === "stage2" ? design(m, b) : des(m, b)), C);
-  const booster = designShip(craft.booster!, STORE, RULES, "spine", STYLES.spine!, 3);
+  const booster = designShip(craft.booster!, needsOf("booster"), "spine", STYLES.spine!, 3);
   const core = of(c.pieces, "stage2");
   const xc = c.members.find((m) => m.address === "stage2")!.offset[0] + carrier.length_m / 2;
   // The core's surface along +y at the middle: its farthest body there.
@@ -166,10 +159,10 @@ test("ports are rings on the hull, drawn in the plans and the model; turned pane
     { address: "torch", name: "Torch", ports: [{ id: "nose", place: "front", size_m: 2 }, { id: "a", place: "hull", size_m: 2 }, { id: "b", place: "hull", size_m: 2 }] },
     { address: "probe", name: "Probe", mount: { on: "torch", place: "hull", port: "a", along_m: 20 } },
   ];
-  const c = designCompound(members, (m, b) => designShip({ ...craft[m.address]!, bays: b }, STORE, RULES, "spine", STYLES.spine!, 3), C);
+  const c = designCompound(members, (m, b) => designShip({ ...craft[m.address]!, bays: b }, needsOf(m.address), "spine", STYLES.spine!, 3), C);
   assert.equal(c.ports.length, 3);
   const nose = c.ports.find((p) => p.id === "nose")!;
-  near(nose.at[0], c.members[0]!.offset[0] + designShip(craft.torch!, STORE, RULES, "spine", STYLES.spine!, 3).length_m, 1e-9, "nose port at the nose");
+  near(nose.at[0], c.members[0]!.offset[0] + designShip(craft.torch!, needsOf("torch"), "spine", STYLES.spine!, 3).length_m, 1e-9, "nose port at the nose");
   assert.deepEqual(nose.normal, [1, 0, 0]);
   assert.equal(c.ports.find((p) => p.id === "a")!.used_by, "probe");
   for (const p of c.ports)

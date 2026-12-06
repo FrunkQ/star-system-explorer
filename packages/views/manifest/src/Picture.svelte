@@ -6,7 +6,7 @@
   // (Alex, 24 Nov: play changes what is aboard, never the ship). The old style-and-remix designer is gone (Alex,
   // 28 Nov). Sites with neither take own pictures.
   import { DESIGN_FIELD, buildOf, factOf, shipRecordOf, type Json, type NavShip, type PlayerSubject, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { readPropellants, type BuildRecipe, type DesignRules, type DesignShip, type ShipStyle } from "../../../renderer/src/index.ts";
+  import { type BuildRecipe, type DesignRules, type DesignShip, type ShipStyle } from "../../../renderer/src/index.ts";
   import { ShipBuilder } from "../../ship/src/index.ts";
   import StationPicture from "../../ship/src/StationPicture.svelte";
   import { Pictures } from "../../pictures/src/index.ts";
@@ -51,12 +51,10 @@
     const n = nav;
     if (!n) return void (ship = null);
     const g = ++gen;
-    void shipRecordOf(session, n).then(async (r) => {
+    void shipRecordOf(session, n).then((r) => {
       if (g !== gen) return;
       if (!r.ok) return void ((ship = null), (note = r.message));
-      const s = r.ship as unknown as DesignShip;
-      await readPropellants(session, (s as { fuels?: string[] }).fuels ?? []).catch(() => ({}));
-      if (g === gen) ship = s;
+      ship = r.ship as unknown as DesignShip;
     });
   });
   const views = $derived(station ? [{ id: "station", label: "Design" }] : ship && pack ? [{ id: "ship", label: "Ship" }] : []);

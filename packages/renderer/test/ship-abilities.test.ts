@@ -5,30 +5,25 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { designShip, type DesignRules, type DesignShip, type ShipStyle } from "../src/ship-design.ts";
+import { designShip, needsFrom, type DesignRules, type DesignShip, type ShipStyle } from "../src/ship-design.ts";
 import { fitAbilities, fittedChecks, outlineOf, passGlow, type AbilityRules, type AskShipAtWorld } from "../src/ship-abilities.ts";
 import { shipMesh } from "../src/ship-mesh.ts";
 import { constant } from "../../ui-contract/src/index.ts";
 import { shipViews } from "../src/ship-design.ts";
-import type { Propellants } from "../src/ship.ts";
+import { needsOnce } from "./ship-kernel.ts";
 
 const pack = (n: string) => JSON.parse(readFileSync(new URL(`../../../packs/${n}/pack.json`, import.meta.url), "utf8"));
 const SHIPS = pack("base-ships").provides.other;
 const RULES = SHIPS.ship_design as DesignRules & { abilities: AbilityRules };
 const STYLES = SHIPS.ship_styles as Record<string, ShipStyle>;
 const AB = RULES.abilities;
-// Test fixtures only: saturated liquids at their normal boiling points (NIST Chemistry WebBook).
-const STORE: Propellants = {
-  "hydrogen-oxygen": [
-    { name: "liquid hydrogen", share: 1 / 7, kg_m3: 70.85, src: "nist-webbook" },
-    { name: "liquid oxygen", share: 6 / 7, kg_m3: 1141, src: "nist-webbook" },
-  ],
-  deuterium: [{ name: "liquid deuterium", share: 1, kg_m3: 162.4, src: "nist-webbook" }],
-};
 // A small crewed lander and a winged shuttle (chemical, too weak to hover at Earth), and a torch that can hover.
 const LANDER: DesignShip = { name: "Lander", accel_g: 0.6, sustained: false, exhaust_km_s: 3.6, wet_t: 40, dry_t: 15, fuels: ["hydrogen-oxygen"], crew: 4, cargo_t: 2 };
 const SHUTTLE: DesignShip = { name: "Shuttle", accel_g: 0.3, sustained: false, exhaust_km_s: 4.4, wet_t: 120, dry_t: 60, fuels: ["hydrogen-oxygen"], crew: 6, cargo_t: 10 };
 const CUTTER: DesignShip & { refuel: string[] } = { ...pack("base-nav").provides.other.nav.ships["rescue-cutter"], crew: 4, cargo_t: 10 };
+// Each ship's needs, the kernel's ship_sums (SS1).
+const NEEDS = await needsOnce({ Lander: LANDER, Shuttle: SHUTTLE, [CUTTER.name]: CUTTER });
+const needsOf = (s: DesignShip) => needsFrom(NEEDS[s.name]!);
 
 let close: () => Promise<void>;
 let ask: AskShipAtWorld;
@@ -44,7 +39,7 @@ before(async () => {
 });
 after(() => close());
 
-const layoutOf = (s: DesignShip, style: string) => designShip(s, STORE, RULES, style, STYLES[style]!, 1);
+const layoutOf = (s: DesignShip, style: string) => designShip(s, needsOf(s), style, STYLES[style]!, 1);
 const fitted = (s: DesignShip, style: string, abilities: Parameters<typeof fitAbilities>[5]) => fitAbilities(ask, { fixture: "sol" }, s, layoutOf(s, style), STYLES[style]!.hull, abilities, AB);
 
 test("with nothing asked of it, the ship only gets its shape in air and the kernel is not asked", async () => {
@@ -99,7 +94,7 @@ test("a drive strong enough to hover carries no wings, and a scoop holds the pro
 test("fitted parts appear in the plans and the model", async () => {
   const r = await fitted(SHUTTLE, "sleek", { aerobrake: ["Earth"], land: ["Earth"] });
   const plain = layoutOf(SHUTTLE, "sleek");
-  const l = designShip(SHUTTLE, STORE, RULES, "sleek", STYLES.sleek!, 1, {}, r.fit);
+  const l = designShip(SHUTTLE, needsOf(SHUTTLE), "sleek", STYLES.sleek!, 1, r.fit);
   const kinds = new Set(l.pieces.map((p) => p.system));
   for (const k of ["shield", "wings", "legs"] as const) assert.ok(kinds.has(k), k);
   // The shield leads: nothing reaches further forward.
