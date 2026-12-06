@@ -93,6 +93,9 @@ mod life;
 mod life_tests;
 #[cfg(test)]
 mod light_curve_tests;
+mod local_stars;
+#[cfg(test)]
+mod local_stars_tests;
 #[cfg(test)]
 mod matter_tests;
 pub mod motion;

@@ -692,6 +692,40 @@ impl Kernel {
         Ok(Response::StarCelled { cell })
     }
 
+    pub(crate) fn local_stars(
+        &mut self,
+        args::LocalStars {
+            centre,
+            position_pc,
+            radius_pc,
+            t_myr,
+            systems,
+            limit,
+        }: args::LocalStars,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+        let pins = cosmos::star_pins(&state)?;
+        let elapsed = clock::elapsed_myr(&u.chronicle);
+        let systems = systems.unwrap_or_default();
+        let local = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+            local_stars::local_stars(
+                st,
+                &state,
+                &pins,
+                local_stars::Ask {
+                    centre: centre.as_deref(),
+                    position_pc,
+                    radius_pc: radius_pc.unwrap_or(15.0),
+                    t_myr: t_myr.unwrap_or(now + elapsed),
+                    systems: &systems,
+                    limit: limit.unwrap_or(5_000) as usize,
+                },
+            )
+        })?;
+        Ok(Response::LocalStarsRead { local })
+    }
+
     pub(crate) fn sky_from_here(
         &mut self,
         args::SkyFromHere {
