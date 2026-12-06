@@ -80,6 +80,8 @@ mod home_tests;
 mod hooks_tests;
 mod ice_ages;
 mod inventory;
+#[cfg(test)]
+mod kept_tests;
 mod known;
 #[cfg(test)]
 mod known_tests;
@@ -194,6 +196,27 @@ use std::collections::BTreeMap;
 
 pub const KERNEL_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// How a new kernel's store starts (KR2, design 6): tests run in `check`,
+/// so every kept result reused in a test is worked out again and compared;
+/// everything else keeps (`on`). Natively `SSE_KEPT=off|on|check` overrides
+/// it, for the keep-off run that must match the same goldens.
+fn keep_mode() -> sse_kept::Mode {
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(v) = std::env::var("SSE_KEPT") {
+        match v.as_str() {
+            "off" => return sse_kept::Mode::Off,
+            "on" => return sse_kept::Mode::On,
+            "check" => return sse_kept::Mode::Check,
+            _ => {}
+        }
+    }
+    if cfg!(test) {
+        sse_kept::Mode::Check
+    } else {
+        sse_kept::Mode::On
+    }
+}
+
 #[derive(Clone)]
 struct Universe {
     root: Address,
@@ -213,12 +236,6 @@ struct Universe {
     /// machine only and never broadcast (record design 8A); its own chronicle,
     /// so record activity never moves the universe state hash.
     record: Chronicle,
-    /// Recent Orbit-level atlases (S16) by `sse_surface::detail::orbit_key`:
-    /// reuse before computing. A cache only; dropped with the universe.
-    orbits: adopt::OrbitCache,
-    /// Surface envelopes by the world they were built for (PQ0), so a run of
-    /// tile reads does not rebuild every world's envelope each time.
-    envelopes: adopt::EnvelopeCache,
     /// Flight logs held beside the record for drawing (TV3 `hold_flights`: a
     /// pack's recorded flights), and every log solved once per system. A
     /// cache only; dropped with the universe; never hashed.
@@ -759,13 +776,6 @@ struct Observe {
     chemistry: Option<sse_life::chemistry::ThermoTable>,
 }
 
-/// How many Orbit-level climates the kernel keeps (KR1, speed plan). The key
-/// holds the world's whole conditions and date, so keeping more changes no
-/// answer; 8 was fewer than the Solar System's 42 worlds, so a system view
-/// worked most climates out again on every weather read. A climate is
-/// banded by latitude, not a grid of cells, so 64 of them stay small.
-const CLIMATES_KEPT: usize = 64;
-
 pub struct Kernel {
     atoms: sse_flow::AtomRegistry,
     stack: Option<(ResolvedStack, std::sync::Arc<BTreeMap<String, Flow>>)>,
@@ -783,21 +793,19 @@ pub struct Kernel {
     /// `provides.other.water_zone` from the stack, if any pack provides it
     /// (`star_zones`; the base climate pack's otherwise).
     water_zone: Option<serde_json::Value>,
-    /// Recent `survey_surface` results.
-    surveys: survey::Cache,
-    /// W7c part 2a: land and coasts by latitude read for the weather op,
-    /// by body and date, newest last.
-    land: Vec<(String, sse_climate::Extra)>,
-    /// Orbit-level climates by key (W7a): the `weather` op reuses them.
-    climates: sse_climate::Cache,
     /// ND6: each pack's sources, fudges and reproduction report, worked
     /// out when the stack loaded.
     reports: Vec<trust::PackReport>,
     /// `reference_tiles`' private Solar System, kept until the stack loads again.
     reference: Option<Universe>,
-    /// ER11a: tables baked for the renderer, kept by id, subject, size and
-    /// physics hash.
-    baked: bake::Cache,
+    /// KR2: the one kept-results store (`sse_kept`), put in force for every
+    /// call beside the physics. Every piece of middle work the kernel keeps
+    /// lives here, keyed by its record, the physics hash and the kernel
+    /// stamp; dropping any of it changes no answer.
+    kept: sse_kept::Store,
+    /// The kernel stamp in every key: the hash of the kernel's own code where
+    /// the host gives it ([`Kernel::set_stamp`]), else the crate version.
+    stamp: String,
 }
 
 impl Default for Kernel {
@@ -1375,12 +1383,10 @@ impl Kernel {
             observe: Observe::default(),
             codes: sse_codes::Codes::default(),
             universe: None,
-            surveys: vec![],
-            land: vec![],
-            climates: sse_climate::Cache::new(CLIMATES_KEPT),
             reports: vec![],
             reference: None,
-            baked: bake::Cache::default(),
+            kept: sse_kept::Store::new(keep_mode(), sse_kept::DEFAULT_BUDGET),
+            stamp: format!("sse-kernel {KERNEL_VERSION}"),
             jobs: BTreeMap::new(),
             next_job: 1,
             time: None,
@@ -1447,27 +1453,11 @@ impl Kernel {
         let epoch_gyr = sse_surface::detail::orbit_epoch_gyr((b.age_gyr + w.shift_gyr).max(0.0));
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
-        // Orbit-level map, kept by body and date so a re-read reuses them.
-        let lkey = serde_json::to_string(&(&u.seed, &b, epoch_gyr)).expect("plain data");
-        let x = match self.land.iter().position(|(k, _)| *k == lkey) {
-            Some(i) => self.land[i].1.clone(),
-            None => {
-                let x = sse_surface::climate::land_extra(
-                    &s,
-                    &env,
-                    &u.seed,
-                    epoch_gyr,
-                    b.oceans,
-                    &Default::default(),
-                    None,
-                );
-                self.land.push((lkey, x.clone()));
-                if self.land.len() > 8 {
-                    self.land.remove(0);
-                }
-                x
-            }
-        };
+        // Orbit-level map (stage `climate.land`, KR2), so a re-read reuses them.
+        let x = (*sse_kept::get::<sse_surface::kept::Land>(&sse_surface::kept::LandAsk::new(
+            &s, &env, &u.seed, epoch_gyr, b.oceans,
+        )))
+        .clone();
         let mut x = x;
         if x.gases.is_none() {
             x.gases = adopt::catalogued_gases(w.facts.get(&b.address));
@@ -1507,10 +1497,34 @@ impl Kernel {
             Some(t) => physics.sheet().handle_on(t),
             None => physics.constants(),
         };
-        sse_physics::with(&physics, c, || match self.dispatch(req) {
-            Ok(r) => r,
-            Err(r) => r,
+        // KR2: the one kept-results store in force for the call, under the
+        // kernel stamp and the physics hash.
+        let kept = self.kept.clone();
+        let ctx = sse_kept::Context {
+            stamp: self.stamp.clone(),
+            physics: sse_kept::Key(physics.hash().0),
+        };
+        sse_physics::with(&physics, c, || {
+            sse_kept::with(&kept, ctx, || match self.dispatch(req) {
+                Ok(r) => r,
+                Err(r) => r,
+            })
         })
+    }
+
+    /// KR2: the kept-results store (its mode, budget and counts by stage).
+    pub fn kept(&self) -> &sse_kept::Store {
+        &self.kept
+    }
+
+    /// KR2: the kernel stamp every kept result is filed under: the host's
+    /// hash of the kernel's own code. A new stamp is a new key for every
+    /// result, so nothing kept by another build can ever be a hit.
+    pub fn set_stamp(&mut self, stamp: &str) {
+        if self.stamp != stamp {
+            self.stamp = stamp.to_string();
+            self.kept.clear();
+        }
     }
 
     /// DM6: the date a call is asked at, Gyr after the origin, when any
@@ -4077,8 +4091,6 @@ impl Kernel {
             tiles.as_deref().unwrap_or(&[]),
             ask,
             u.runs.get(&system),
-            &mut u.orbits,
-            &mut u.envelopes,
         )?;
         Ok(Response::SystemResolved {
             system,
@@ -4324,8 +4336,6 @@ impl Kernel {
                     looks: BTreeMap::new(),
                     runs: BTreeMap::new(),
                     record: Chronicle::new(),
-                    orbits: vec![],
-                    envelopes: vec![],
                     flights: Default::default(),
                 };
                 let manifest_id = u.manifest().id().hex();
@@ -4859,29 +4869,26 @@ impl Kernel {
                     }
                     (None, None, None) => None,
                 };
-                weather::weather(
-                    weather::Ask {
-                        want,
-                        world,
-                        conditions,
-                        day: day.unwrap_or(0.0),
-                        tile,
-                        n,
-                        lat: lat.unwrap_or(0.0),
-                        lon: lon.unwrap_or(0.0),
-                        half_km,
-                        span_days: span_days.unwrap_or(0.0),
-                        pins: pins.unwrap_or_default(),
-                        sources,
-                        block,
-                        epoch_myr,
-                        raisers,
-                        sheet: self.observe.reference.clone(),
-                        colour: colour.unwrap_or(false),
-                        light_t_k,
-                    },
-                    &mut self.climates,
-                )?
+                weather::weather(weather::Ask {
+                    want,
+                    world,
+                    conditions,
+                    day: day.unwrap_or(0.0),
+                    tile,
+                    n,
+                    lat: lat.unwrap_or(0.0),
+                    lon: lon.unwrap_or(0.0),
+                    half_km,
+                    span_days: span_days.unwrap_or(0.0),
+                    pins: pins.unwrap_or_default(),
+                    sources,
+                    block,
+                    epoch_myr,
+                    raisers,
+                    sheet: self.observe.reference.clone(),
+                    colour: colour.unwrap_or(false),
+                    light_t_k,
+                })?
             }
             Request::ReadLight { fixture, bodies } => {
                 systems::read_light(fixture.as_deref(), bodies)?
@@ -4896,14 +4903,7 @@ impl Kernel {
                 subject,
                 tier,
                 values,
-            } => bake::bake(
-                &mut self.baked,
-                &self.physics,
-                &table,
-                subject,
-                tier,
-                values.unwrap_or(true),
-            )?,
+            } => bake::bake(&self.physics, &table, subject, tier, values.unwrap_or(true))?,
             Request::ReadNebulae {
                 at_s,
                 seed,
@@ -5706,9 +5706,7 @@ impl Kernel {
                     entry: entry.as_ref(),
                 };
                 let descent = match (fixture, system, body) {
-                    (Some(f), None, None) => {
-                        descent::plan_descent(ask(survey::From::Fixture(&f)), &mut self.surveys)?
-                    }
+                    (Some(f), None, None) => descent::plan_descent(ask(survey::From::Fixture(&f)))?,
                     (None, Some(system), Some(body)) => {
                         let a: Address = system
                             .parse()
@@ -5729,17 +5727,14 @@ impl Kernel {
                                 u.runs.insert(system.clone(), run);
                             }
                         }
-                        descent::plan_descent(
-                            ask(survey::From::System {
-                                ch: &u.chronicle,
-                                seed: &u.seed,
-                                system: &a,
-                                body: &body,
-                                at_s,
-                                run: u.runs.get(&system),
-                            }),
-                            &mut self.surveys,
-                        )?
+                        descent::plan_descent(ask(survey::From::System {
+                            ch: &u.chronicle,
+                            seed: &u.seed,
+                            system: &a,
+                            body: &body,
+                            at_s,
+                            run: u.runs.get(&system),
+                        }))?
                     }
                     _ => {
                         return Err(err(
@@ -5771,9 +5766,7 @@ impl Kernel {
                     radius_km,
                 };
                 let caves = match (fixture, system, body) {
-                    (Some(f), None, None) => {
-                        caves::survey_caves(ask(survey::From::Fixture(&f)), &mut self.surveys)?
-                    }
+                    (Some(f), None, None) => caves::survey_caves(ask(survey::From::Fixture(&f)))?,
                     (None, Some(system), Some(body)) => {
                         let a: Address = system
                             .parse()
@@ -5794,17 +5787,14 @@ impl Kernel {
                                 u.runs.insert(system.clone(), run);
                             }
                         }
-                        caves::survey_caves(
-                            ask(survey::From::System {
-                                ch: &u.chronicle,
-                                seed: &u.seed,
-                                system: &a,
-                                body: &body,
-                                at_s,
-                                run: u.runs.get(&system),
-                            }),
-                            &mut self.surveys,
-                        )?
+                        caves::survey_caves(ask(survey::From::System {
+                            ch: &u.chronicle,
+                            seed: &u.seed,
+                            system: &a,
+                            body: &body,
+                            at_s,
+                            run: u.runs.get(&system),
+                        }))?
                     }
                     _ => {
                         return Err(err(
@@ -5839,9 +5829,7 @@ impl Kernel {
                     site: site.as_ref(),
                 };
                 let ground = match (fixture, system, body) {
-                    (Some(f), None, None) => {
-                        ground::read(ask(survey::From::Fixture(&f)), &mut self.surveys)?
-                    }
+                    (Some(f), None, None) => ground::read(ask(survey::From::Fixture(&f)))?,
                     (None, Some(system), Some(body)) => {
                         let a: Address = system
                             .parse()
@@ -5862,17 +5850,14 @@ impl Kernel {
                                 u.runs.insert(system.clone(), run);
                             }
                         }
-                        ground::read(
-                            ask(survey::From::System {
-                                ch: &u.chronicle,
-                                seed: &u.seed,
-                                system: &a,
-                                body: &body,
-                                at_s,
-                                run: u.runs.get(&system),
-                            }),
-                            &mut self.surveys,
-                        )?
+                        ground::read(ask(survey::From::System {
+                            ch: &u.chronicle,
+                            seed: &u.seed,
+                            system: &a,
+                            body: &body,
+                            at_s,
+                            run: u.runs.get(&system),
+                        }))?
                     }
                     _ => {
                         return Err(err(
@@ -5953,17 +5938,14 @@ impl Kernel {
                 let quick = quick.unwrap_or(false);
                 let limit = limit.unwrap_or(200) as usize;
                 let survey = match (fixture, system, body) {
-                    (Some(f), None, None) => survey::survey_surface(
-                        survey::Request {
-                            from: survey::From::Fixture(&f),
-                            options: options.as_ref(),
-                            tiles: &tiles,
-                            quick,
-                            limit,
-                            reference: &self.observe.reference,
-                        },
-                        &mut self.surveys,
-                    )?,
+                    (Some(f), None, None) => survey::survey_surface(survey::Request {
+                        from: survey::From::Fixture(&f),
+                        options: options.as_ref(),
+                        tiles: &tiles,
+                        quick,
+                        limit,
+                        reference: &self.observe.reference,
+                    })?,
                     (None, Some(system), Some(body)) => {
                         let a: Address = system
                             .parse()
@@ -5984,24 +5966,21 @@ impl Kernel {
                                 u.runs.insert(system.clone(), run);
                             }
                         }
-                        survey::survey_surface(
-                            survey::Request {
-                                from: survey::From::System {
-                                    ch: &u.chronicle,
-                                    seed: &u.seed,
-                                    system: &a,
-                                    body: &body,
-                                    at_s,
-                                    run: u.runs.get(&system),
-                                },
-                                options: options.as_ref(),
-                                tiles: &tiles,
-                                quick,
-                                limit,
-                                reference: &self.observe.reference,
+                        survey::survey_surface(survey::Request {
+                            from: survey::From::System {
+                                ch: &u.chronicle,
+                                seed: &u.seed,
+                                system: &a,
+                                body: &body,
+                                at_s,
+                                run: u.runs.get(&system),
                             },
-                            &mut self.surveys,
-                        )?
+                            options: options.as_ref(),
+                            tiles: &tiles,
+                            quick,
+                            limit,
+                            reference: &self.observe.reference,
+                        })?
                     }
                     _ => {
                         return Err(err(
@@ -6115,8 +6094,6 @@ impl Kernel {
                     looks: BTreeMap::new(),
                     runs: BTreeMap::new(),
                     record,
-                    orbits: vec![],
-                    envelopes: vec![],
                     flights: Default::default(),
                 };
                 let r = Response::ChronicleImported {

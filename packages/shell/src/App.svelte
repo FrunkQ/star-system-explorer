@@ -15,7 +15,7 @@
   import { clearStored, download, fullSave, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
+  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, mergeMade, onMade, readMade, writeMade } from "../../ui-contract/src/index.ts";
   import { atAge, clockFromSave, clockSaved, fromYears, PRESENT_S, reopenAt, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
@@ -37,7 +37,7 @@
   import { splitApproach } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
-  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, type Mark } from "../../ui-contract/src/index.ts";
+  import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
   import AgentsPanel from "../../agents/src/AgentsPanel.svelte";
   import type { OracHost } from "../../agents/src/OracTab.svelte";
   import type { MinervaHost } from "../../agents/src/MinervaTab.svelte";
@@ -141,12 +141,14 @@
   // so it is kept on its own and laid over whichever view choice is recalled. A device that kept the Light control's
   // recipe and a band before LN1 starts on the lens they meant.
   const keptLens = () => readDeviceLens(loadPref("lens"), loadPref("view"), loadPref("light.gm"));
-  ws.view = withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens());
+  // Wireframe's look (WF1) is one per device too: every Wireframe everywhere draws the look last chosen.
+  ws.view = withDeviceWire(withDeviceLens(readViewChoice(loadPref("view"), firstView()), keptLens()), loadPref("wire"));
   function setView(c: ViewChoice) {
     ws.view = c;
     // Kept for this desk at this level (TM6), and as the latest choice anywhere, which a desk's first visit starts from.
     for (const k of keepForDesk(desk, "view", deskLevelOf(railScale))) savePref(k, JSON.stringify(c));
     savePref("lens", JSON.stringify(deviceLens(c)));
+    if (c.wire) savePref("wire", c.wire);
   }
   ws.turned = () => {
     if (ws.view?.seen !== "free") setView({ ...ws.view!, seen: "free" });
@@ -514,12 +516,18 @@
     ws.playbook = playbookFrom(save.workspace.playbook);
     ws.layouts = layoutsFrom(save.workspace.layouts);
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
+    mergeMade(save.workspace.made);
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     return save.export;
+  }
+  /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
+  function workspaceNow(): CampaignSave["workspace"] {
+    void madeChanges;
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -532,23 +540,20 @@
       root: ROOT,
       state_hash: await s.stateHash(),
       export: ex.export,
-      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
+      workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
     });
   }
-  // Autosave: after each change of state (or of the ruler's time, or the undo stack), once things settle.
+  // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
+  // workspaceNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
+  // "could quiet" were saved but not watched before 6 Dec 2026), once things settle.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     void status.hash;
     void status.stack;
-    void ws.now_yr;
     void ws.campaign_now_yr;
-    void ws.undo.length;
-    void ws.redo.length;
-    void ws.bookmarks;
-    void ws.playbook;
-    void ws.layouts;
+    if (ws.time) void workspaceNow();
     if (!session || !status.hash) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
@@ -736,13 +741,22 @@
   // Lenses (U9, H8.6): what the GM sees for the job in hand. Switching never changes data, time or selection.
   function loadMine(): Lens[] {
     try {
-      const raw = JSON.parse(loadPref("lenses") ?? "[]") as unknown[];
+      const raw = readMade("lenses") as unknown[];
       return raw.filter((l) => checkLens(l).length === 0).map((l) => ({ ...(l as Lens), origin: "mine" as const }));
     } catch {
       return [];
     }
   }
   let mine = $state<Lens[]>(loadMine());
+  // Everything the user made outside the kernel travels with the campaign (made.ts): a reopened campaign puts its own
+  // lenses back, and any change to a made thing is saved like any other change.
+  let madeChanges = $state(0);
+  $effect(() =>
+    onMade((kind) => {
+      madeChanges++;
+      if (kind === "lenses") mine = loadMine();
+    }),
+  );
   // Desks (top-level design 2.3): what the GM is doing. The desk arms the verbs (Build edits, Explore and Run do not) and
   // picks the lens it opens with; "See as" changes the lens for this desk only, remembered on this device.
   // The desks are data (TM1, three desks design section 10): the switch's words, keys and hints, the lens each opens
@@ -801,7 +815,7 @@
     untrack(() => {
       if (at === viewAt) return;
       viewAt = at;
-      const v = withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens());
+      const v = withDeviceWire(withDeviceLens(readViewChoice(recallForDesk(loadPref, desk, "view", level).value, firstView()), keptLens()), loadPref("wire"));
       // A view that opens on its own scale keeps it; the recalled scale is what comes back when it is left.
       const opens = viewSpec?.opens?.scale;
       if (opens && keptScale !== null) {
@@ -863,12 +877,12 @@
   }
   function saveLens(l: Lens) {
     mine = [...mine.filter((x) => x.id !== l.id), l];
-    savePref("lenses", JSON.stringify($state.snapshot(mine)));
+    writeMade("lenses", $state.snapshot(mine));
     chooseLens(l.id);
   }
   function deleteLens(id: string) {
     mine = mine.filter((x) => x.id !== id);
-    savePref("lenses", JSON.stringify($state.snapshot(mine)));
+    writeMade("lenses", $state.snapshot(mine));
     chooseLens(defaultLens(session?.device()?.tier));
     lensDialog?.close();
   }
@@ -1720,7 +1734,7 @@
   /** An accepted Orac screen goes to the players page on this device, as the composer's Show to players does. */
   function openOracScreen(d: ScreenDoc) {
     try {
-      localStorage.setItem("sse4.composed-screen", JSON.stringify(d));
+      if (keepComposed(d)) throw new Error("not kept");
       const page = "players.html?screen=composed";
       window.open(new URL(page, document.baseURI).href, "_blank", "noopener");
     } catch {

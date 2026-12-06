@@ -641,10 +641,6 @@ pub struct Layers {
     pub cover_share: Vec<f64>,
     #[serde(default)]
     pub cover_top_m: f64,
-    /// PQ15: the phase of the year the ground is drawn at (0 = northern
-    /// spring), set per request from the date; the annual mean when none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub year_phase: Option<f64>,
     /// PQ19: share of each grid cell's bare ground under a dust mantle, 0
     /// to 255 (rows from the south; block `sse.surface.dust_mantle`); empty
     /// on a world with no air or no ground.
@@ -1249,7 +1245,6 @@ pub fn layers(
         frost_m,
         cover_share,
         cover_top_m,
-        year_phase: None,
         dust,
         rock: crate::ice_ground::under_air_optics(&s.ground),
     };
@@ -1747,8 +1742,17 @@ impl Layers {
     /// degree-day melt (W9) carried season by season at the place's own
     /// temperatures, with the band's precipitation thinned inland as the
     /// wetness grid thins it.
-    pub fn snow_depth_at(&self, v: [f64; 3], h: f64, land: Option<f64>, wet: f64) -> f64 {
-        let (Some(r), Some(p)) = (&self.snow, self.year_phase) else {
+    /// `year_phase`: the phase of the year drawn (0 = northern spring); none
+    /// is the annual mean, with no lying snow.
+    pub fn snow_depth_at(
+        &self,
+        v: [f64; 3],
+        h: f64,
+        land: Option<f64>,
+        wet: f64,
+        year_phase: Option<f64>,
+    ) -> f64 {
+        let (Some(r), Some(p)) = (&self.snow, year_phase) else {
             return 0.0;
         };
         let lat = m::asin(v[2].clamp(-1.0, 1.0));
@@ -1794,8 +1798,8 @@ impl Layers {
         self.cover_share[i] + (self.cover_share[i + 1] - self.cover_share[i]) * a
     }
 
-    pub fn frost_depth_at(&self, lat: f64) -> f64 {
-        let (Some(p), false) = (self.year_phase, self.frost_m.is_empty()) else {
+    pub fn frost_depth_at(&self, lat: f64, year_phase: Option<f64>) -> f64 {
+        let (Some(p), false) = (year_phase, self.frost_m.is_empty()) else {
             return 0.0;
         };
         let k = &self.climate.world.climate;
@@ -1917,6 +1921,7 @@ impl Layers {
         cover: u8,
         albedo: f64,
         rk: f64,
+        year_phase: Option<f64>,
     ) -> SampleLayer {
         let mut cov = cover;
         let mut snow = 0.0f64;
@@ -1928,17 +1933,18 @@ impl Layers {
             let land = self.air_land_at(v);
             match COVERS[cov as usize] {
                 // Sea ice at the drawn date (the annual mean without one).
-                "water" if self.climate.t_local(lat, h, land, self.year_phase) < self.sea_ice_k => {
+                "water" if self.climate.t_local(lat, h, land, year_phase) < self.sea_ice_k => {
                     cov = 4
                 }
                 "none" => {
                     let water = self.climate.liquid.as_deref() == Some("water");
-                    let white = if water && self.snow.is_some() && self.year_phase.is_some() {
+                    let white = if water && self.snow.is_some() && year_phase.is_some() {
                         // At a date, land is white where snow lies on it: the
                         // season's snow and melt carried round the year, so a
                         // glacier is snow that outlasts the summer. It hides
                         // the ground by its depth (PQ15c), white past half.
-                        let f = self.cover_share_at(self.snow_depth_at(v, h, land, wet));
+                        let f =
+                            self.cover_share_at(self.snow_depth_at(v, h, land, wet, year_phase));
                         snow = f;
                         f >= 0.5
                     } else {
@@ -1960,7 +1966,7 @@ impl Layers {
         // PQ15: the air's own frost (W8), on any ground it settles on, hiding
         // it by its depth (PQ15c), white past half.
         if self.solid && COVERS[cov as usize] == "none" {
-            let f = self.cover_share_at(self.frost_depth_at(lat));
+            let f = self.cover_share_at(self.frost_depth_at(lat, year_phase));
             snow = snow.max(f);
             if f >= 0.5 {
                 cov = 4;

@@ -142,6 +142,24 @@ try {
     await gm.waitForSelector("[data-surface][data-look='wireframe']");
     await gm.waitForTimeout(500);
     await shot(gm, "sl1-ground-wireframe");
+    // WF1 (megastructures design 13): each press on Wireframe while it is shown moves to the next look (Lines, Vector,
+    // Flat, Flat lit), round to the first; the button and the ground say which.
+    {
+      const wf = gm.getByRole("group", { name: "View style" }).first().locator("button").nth(3);
+      const order = ["lines", "vector", "flat", "flat-lit"];
+      const first = await gm.locator("[data-surface]").getAttribute("data-wire");
+      assert.ok(order.includes(first), `a look is named: ${first}`);
+      let at = first;
+      for (let i = 0; i < 4; i++) {
+        await wf.click();
+        at = order[(order.indexOf(at) + 1) % 4];
+        await gm.waitForSelector(`[data-surface][data-wire='${at}']`, { timeout: 5000 });
+        assert.match(await wf.innerText(), /^Wireframe \u00b7 (Lines|Vector|Flat|Flat lit)$/);
+        await gm.waitForTimeout(400);
+        await shot(gm, `wf-ground-${at}`);
+      }
+      assert.equal(at, first, "four presses come round to the look it started on");
+    }
     await style(gm, "Chart");
     await gm.waitForSelector("[data-surface][data-look='3d']");
     await gm.locator("[data-take-off]").click();
