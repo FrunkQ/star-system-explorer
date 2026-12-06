@@ -179,6 +179,7 @@ The order in which tracks are joined up into the app is the six stages of `desig
 | `status/free-camera.md` | "Design the free camera for Explore" (Fable, design only, 30 Nov 2026); FC1 builder "Build one-press framing and navigation" | FC: one camera record for every view, Orbit, Look around and Fly, a lens separate from distance, the framing ladder, camera actions on the object menu, the picker in a tidied place line. ACCEPTED by Alex 30 Nov 2026. Design `design/SSE4-free-camera-design.md` |
 | `status/world-pictures.md` | "Draw each world once and reuse it" (Fable, design only, 1 Dec 2026) | WP: one shared store of world pictures in memory for every screen, rough first then sharper by size on screen, a byte budget, one relief rule. ACCEPTED by Alex 1 Dec 2026. Design `design/SSE4-world-pictures-design.md` |
 | `status/surface-timelapse.md` | Build surface time-lapse (R6 part 2 from the renderer) | R6 time-lapse, the drawing side of W-sea2 to W-sea4 |
+| `status/wireframe.md` | "Build Wireframe looks for every level" (Opus, 6 Dec 2026) | WF1, WF2 (photoreal ladder V1, V2): one Wireframe module with four looks (Lines, Vector, Flat, Flat lit) cycled by pressing Wireframe, on every level |
 | `status/names-and-life.md` | Build names gallery and life board | rest of NM6 (Classes, names gallery), U7 Life board |
 | `status/naming.md` | no live owner (NM design done) | NM |
 | `status/agents.md` | Build Orac, Minerva and Tars | A, ND4, ND5, ND9, SV7, AT11, AT16 |
