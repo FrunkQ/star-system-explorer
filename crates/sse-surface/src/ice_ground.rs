@@ -159,6 +159,9 @@ pub struct GroundOptics {
     pub regolith: f64,
     pub ice: f64,
     pub dust: f64,
+    /// L5: fresh unweathered rock (the sheet's `basalt-fresh`): new lava,
+    /// never gardened into soil nor matured by space.
+    pub rock: f64,
 }
 
 fn table_at(row: &serde_json::Map<String, serde_json::Value>, nm: f64) -> Option<f64> {
@@ -278,6 +281,7 @@ pub fn ground_optics() -> GroundOptics {
             regolith: mix("lunar-soil-mature-highland").map_or(0.25, |x| x / k),
             ice: mix("water-ice-fine").unwrap_or(0.98),
             dust: mix("lunar-soil-mature-mare").unwrap_or(0.057),
+            rock: mix("basalt-fresh").unwrap_or(0.092),
         }
     })
 }

@@ -1472,6 +1472,59 @@ fn airless_ground_weathers_with_exposure_age() {
     }
 }
 
+/// L5: Io's vents (paterae) floor with new lava: fresh rock as the data
+/// sheet's fresh basalt reflects (0.092), with no mantle yet, so the sulphur
+/// its plumes lay on older ground leaves them dark.
+#[test]
+fn ios_vents_are_fresh_uncoated_lava() {
+    let mut k = open_sol(&[]);
+    let r = send(
+        &mut k,
+        serde_json::json!({"op":"resolved_system","system":SOL}),
+    );
+    let io = r["facts"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .find(|(_, f)| f["name"] == "Io")
+        .map(|(a, _)| a.clone())
+        .unwrap();
+    let tiles: Vec<serde_json::Value> = (0..6)
+        .map(|f| serde_json::json!({"face":f,"level":0,"x":0,"y":0}))
+        .collect();
+    let s = send(
+        &mut k,
+        serde_json::json!({"op":"survey_surface","system":SOL,"body":io,"limit":0,"tiles":tiles}),
+    );
+    let lava = sse_surface::atlas::MATERIALS
+        .iter()
+        .position(|m| *m == "lava")
+        .unwrap() as u64;
+    let (mut vents, mut older) = (0, 0);
+    for t in s["survey"]["tiles"].as_array().unwrap() {
+        let dust = t["dust"].as_array().expect("a mantle channel on Io");
+        for ((m, a), d) in t["material"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(t["albedo"].as_array().unwrap())
+            .zip(dust)
+        {
+            if m.as_u64() == Some(lava) {
+                vents += 1;
+                assert_eq!(d.as_u64(), Some(0), "new lava carries no mantle");
+                assert_eq!(a.as_u64(), Some(92), "new lava is fresh rock");
+            } else if d.as_u64() == Some(255) {
+                older += 1;
+            }
+        }
+    }
+    assert!(
+        vents > 0 && older > vents,
+        "{vents} vent samples, {older} mantled"
+    );
+}
+
 /// PQ6b: under air, rock the wind sweeps bare of its dust mantle (PQ19) is
 /// unweathered rock, so it reflects as the data sheet's fresh basalt does at
 /// 550 nm (USGS BR93-46B, 0.092), not as an airless world's space-weathered

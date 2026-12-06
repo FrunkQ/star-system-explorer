@@ -156,5 +156,5 @@ test("PQ19: the air's rust lies on the dust mantle; rock the wind sweeps bare ke
   const [whole] = stainTiles([plain], [h]);
   assert.deepEqual(sampleColour(whole!, 0, 1), b, "no dust channel reads as fully mantled");
   // The note says where the rust lies.
-  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% on its dust, 0% on rock the wind sweeps bare/);
+  assert.match(stainNote("Mars", [{ kind: "ferric-oxide", material_id: "mms-2", share: 1, bare_share: 0, why: "…" }], [h]), /ferric oxide 100% where a mantle lies, 0% on bare rock/);
 });

@@ -1789,6 +1789,9 @@ impl Atlas {
                         "basalt" => al = go.regolith + self.plains_iron * (go.basalt - go.regolith),
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
+                        // L5: new lava (a patera's floor, a fresh flow) is
+                        // rock, not yet gardened into soil.
+                        "lava" => al = go.rock,
                         _ => {}
                     }
                 }
@@ -1808,7 +1811,12 @@ impl Atlas {
                     };
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
-                    dust.push(sl.dust);
+                    // L5: new lava has had no time to gather a mantle: what
+                    // settles from the air or a plume (and the stains laid on
+                    // it) lies on older ground.
+                    let fresh_lava =
+                        MATERIALS[mat as usize] == "lava" && COVERS[sl.cover as usize] == "none";
+                    dust.push(if fresh_lava { 0 } else { sl.dust });
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
