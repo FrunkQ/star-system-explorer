@@ -4,7 +4,7 @@
      from the table. -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { FUEL_FIELDS, sincePresent, flightNow, fuelDue, tanksWords, type PartyShip, type SceneSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
+  import { FUEL_FIELDS, fromPresent, sincePresent, flightNow, fuelDue, tanksWords, type PartyShip, type SceneSubject, type ViewSession, type Workspace } from "../../../ui-contract/src/index.ts";
 
   let { session, ws, subjects }: { session: ViewSession; ws: Workspace; subjects: readonly SceneSubject[] } = $props();
 
@@ -29,7 +29,7 @@
       const due = fuelDue(f, f.drawn_to_s, now, nameOf, FUEL_FIELDS);
       if (due.length) {
         busy = true;
-        for (const w of due) await session.setKept({ address: f.ship, kind: w.kind, value: w.value, reason: w.reason, at_s: w.at_s });
+        for (const w of due) await session.setKept({ address: f.ship, kind: w.kind, value: w.value, reason: w.reason, at_s: fromPresent(w.at_s) });
         busy = false;
         const base = JSON.parse(JSON.stringify(ws.party?.flight?.id === f.id ? ws.party : next)) as PartyShip;
         next = { ...base, ...(at !== p.at ? { at } : {}), flight: { ...base.flight!, drawn_to_s: now, drawn: tanksWords(due) ?? undefined } };
