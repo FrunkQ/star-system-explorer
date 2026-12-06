@@ -93,6 +93,9 @@ mod life;
 mod life_tests;
 #[cfg(test)]
 mod light_curve_tests;
+mod local_stars;
+#[cfg(test)]
+mod local_stars_tests;
 #[cfg(test)]
 mod matter_tests;
 pub mod motion;
@@ -9248,6 +9251,37 @@ impl Kernel {
                         cosmos::star_cell(st, cell, t_myr.unwrap_or(now + elapsed), &pins)
                     })?;
                 Response::StarCelled { cell }
+            }
+            Request::LocalStars {
+                centre,
+                position_pc,
+                radius_pc,
+                t_myr,
+                systems,
+                limit,
+            } => {
+                let u = self.universe()?;
+                let state = u.chronicle.state_at(UniverseTime::seconds(i64::MAX));
+                let pins = cosmos::star_pins(&state)?;
+                let elapsed = clock::elapsed_myr(&u.chronicle);
+                let systems = systems.unwrap_or_default();
+                let local =
+                    cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+                        local_stars::local_stars(
+                            st,
+                            &state,
+                            &pins,
+                            local_stars::Ask {
+                                centre: centre.as_deref(),
+                                position_pc,
+                                radius_pc: radius_pc.unwrap_or(15.0),
+                                t_myr: t_myr.unwrap_or(now + elapsed),
+                                systems: &systems,
+                                limit: limit.unwrap_or(5_000) as usize,
+                            },
+                        )
+                    })?;
+                Response::LocalStarsRead { local }
             }
             Request::SkyFromHere {
                 observer,
