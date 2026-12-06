@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `texture-ladder-gpu.ts` `stackNodes` (DN1, "Way down: a fact level fades by its size on screen") | A fact level's weight falls from 1 to 0 as its texels shrink from one to two a screen pixel (`smoothstep(1, 2, texels a pixel)`), and over its square's outer seventh | a level finer than the pixels shimmers and a level that appears pops; one halving of height is the design's morph band (way-down design 3.1a) | none needed for facts at a fixed spacing; the widths are to be set from the descent film's per-frame difference check (DN1 film, then DN2) | Picture choice, widths unmeasured |

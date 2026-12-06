@@ -4,6 +4,7 @@
 // sky's thermal colour table), dimmed by the style of display rather than physics: the glow is there to be seen.
 import { AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, LatheGeometry, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, Vector2, Vector3 } from "three";
 import { WebGPURenderer } from "three/webgpu";
+import { wireGround, wireTwin, type WireLook } from "./wire-look.ts";
 import { panelTexture, shipMesh, type ShipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
 import { starRgb } from "./sky.ts";
 import type { ShipLayout } from "./ship-design.ts";
@@ -13,7 +14,7 @@ export interface ShipView3D {
   readonly mesh: ShipMesh;
   /** Turn the camera: yaw and pitch in degrees about the ship's centre; `zoom` 1 frames the whole ship, or with
    * `frame: "hull"` the ship without its radiators (which may be kilometres across). */
-  draw(o: { yaw_deg: number; pitch_deg: number; zoom?: number; frame?: "all" | "hull" | "front"; /** Slide across the view, in framed radii: [right, up]. */ pan?: [number, number]; width: number; height: number; ground: string; glow?: boolean }): void;
+  draw(o: { yaw_deg: number; pitch_deg: number; zoom?: number; frame?: "all" | "hull" | "front"; /** Slide across the view, in framed radii: [right, up]. */ pan?: [number, number]; width: number; height: number; ground: string; glow?: boolean; /** Wireframe (WF1): the ship through the shared Wireframe looks (wire-look.ts), its lines in `line`. */ wire?: { look: WireLook; line: string } | null }): void;
   dispose(): void;
 }
 
@@ -43,6 +44,7 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
   tex.needsUpdate = true;
   const heat = l.needs.radiator_k;
   const materials: MeshStandardMaterial[] = [];
+  const solids: Mesh[] = [];
   const glowMaterials: MeshBasicMaterial[] = [];
   const geometries: BufferGeometry[] = [];
   for (const [name, b] of Object.entries(mesh.surfaces) as [Surface, NonNullable<ShipMesh["surfaces"][Surface]>][]) {
@@ -66,7 +68,9 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
     }
     materials.push(m);
     geometries.push(g);
-    scene.add(new Mesh(g, m));
+    const solid = new Mesh(g, m);
+    solids.push(solid);
+    scene.add(solid);
   }
   // The bow shock: a paraboloid shell standing off the shield's nose, drawn as glowing gas (a display choice).
   const shieldPiece = l.pieces.find((p) => p.system === "shield");
@@ -87,6 +91,8 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
     scene.add(new Mesh(g, m));
     glowMaterials.push(m);
   }
+  // Wireframe (WF1): the hull's own meshes through the shared looks; the bow shock's glow is not drawn there.
+  const twin = wireTwin(solids, scene);
   const sun = new DirectionalLight(0xffffff, 3);
   sun.position.set(0.4, 0.8, 0.45);
   scene.add(sun, new AmbientLight(0xffffff, 0.25));
@@ -118,10 +124,14 @@ export async function mountShip(canvas: HTMLCanvasElement, l: ShipLayout, skin: 
       camera.lookAt(at);
       camera.updateProjectionMatrix();
       for (const m of materials) m.emissiveIntensity = v.glow === false ? 0 : ((m.userData.glow as number | undefined) ?? 0);
-      scene.background = v.ground === "transparent" ? null : new Color(v.ground);
+      const ground = v.ground === "transparent" ? "#000000" : v.ground;
+      twin.show(v.wire?.look ?? null, v.wire?.line ?? "#ffffff", ground);
+      for (const m of glowMaterials) m.visible = !v.wire;
+      scene.background = v.wire ? new Color(wireGround(v.wire.look, ground)) : v.ground === "transparent" ? null : new Color(v.ground);
       renderer.render(scene, camera);
     },
     dispose() {
+      twin.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       for (const m of glowMaterials) m.dispose();

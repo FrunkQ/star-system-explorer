@@ -435,32 +435,5 @@ impl Chronicle {
     }
 }
 
-/// Derived cache: flow outputs keyed by address, quantity kind and the hash of
-/// their inputs. Always discardable.
-#[derive(Clone, Debug, Default)]
-pub struct DerivedCache {
-    entries: BTreeMap<(Address, String), (ContentHash, Value)>,
-}
-impl DerivedCache {
-    pub fn get(&self, a: &Address, kind: &str, inputs: &ContentHash) -> Option<&Value> {
-        self.entries
-            .get(&(a.clone(), kind.to_string()))
-            .filter(|(h, _)| h == inputs)
-            .map(|(_, v)| v)
-    }
-    pub fn put(&mut self, a: Address, kind: &str, inputs: ContentHash, v: Value) {
-        self.entries.insert((a, kind.to_string()), (inputs, v));
-    }
-    pub fn clear(&mut self) {
-        self.entries.clear();
-    }
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-}
-
 #[cfg(test)]
 mod tests;
