@@ -1,7 +1,7 @@
 // Stamps (PC3, postcards design section 2): the small kept picture of a postcard, made from a drawn still. A campaign
 // postcard is a bookmark, which carries no picture, so its stamp is kept on this device (a per-viewer convenience):
 // the wall shows something at once, and the card always draws live. An envelope that travels carries its own.
-const KEY = "sse-postcard-stamps";
+const KEY = "sse4.postcard-stamps";
 const MOST = 48;
 
 function read(): [string, string][] {

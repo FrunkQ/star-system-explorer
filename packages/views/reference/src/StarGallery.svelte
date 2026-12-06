@@ -42,7 +42,7 @@
   }
 
   // Sizes, remembered on this device (aids are per device).
-  const SIZE_KEY = "sse.star-gallery.size";
+  const SIZE_KEY = "sse4.star-gallery.size";
   let size = $state<SizeMode>(
     (() => {
       try {

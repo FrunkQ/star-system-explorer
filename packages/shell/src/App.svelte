@@ -520,6 +520,13 @@
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     return save.export;
   }
+  /**
+   * What the campaign file keeps of the workspace, beside the clock: one list, read by the save and watched by autosave,
+   * so a kept field cannot be left out of either (party, unit choices, overlay anchors and quieted warnings once were).
+   */
+  function workspaceKept() {
+    return { applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) };
+  }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
     if (!s) return null;
@@ -531,23 +538,19 @@
       root: ROOT,
       state_hash: await s.stateHash(),
       export: ex.export,
-      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
+      workspace: JSON.parse(JSON.stringify({ ...workspaceKept(), clock: clockSaved(ws.time!) })) as CampaignSave["workspace"],
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
     });
   }
-  // Autosave: after each change of state (or of the ruler's time, or the undo stack), once things settle.
+  // Autosave: after each change of state, of the stack, or of anything the save keeps of the workspace (read deeply,
+  // through the same list the save uses), once things settle. The running clock is left out: it moves every frame.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     void status.hash;
     void status.stack;
-    void ws.now_yr;
     void ws.campaign_now_yr;
-    void ws.undo.length;
-    void ws.redo.length;
-    void ws.bookmarks;
-    void ws.playbook;
-    void ws.layouts;
+    void JSON.stringify(workspaceKept());
     if (!session || !status.hash) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {

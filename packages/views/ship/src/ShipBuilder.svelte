@@ -399,7 +399,7 @@
   // --- the ship broker (CM16 part 1): "Build it for me" from a plain sentence; "I'll build her myself" sets the same sums as
   // budgets on a blank build. The sums are renderer ship-broker.ts drawUp: the planner's courses, the ledger's masses
   // and the rocket equation. The broker's name is the GM's to change, kept per device.
-  const BROKER_KEY = "sse.builder.broker-name";
+  const BROKER_KEY = "sse4.builder.broker-name";
   const storedBroker = () => { try { return localStorage.getItem(BROKER_KEY); } catch { return null; } };
   let brokerName = $state(storedBroker() || "Halvard Yards");
   const keepBroker = (v: string) => { brokerName = v; try { localStorage.setItem(BROKER_KEY, v); } catch { /* per device only */ } };
