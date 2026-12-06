@@ -40,7 +40,7 @@ pub const DEFAULT_Z: f64 = sse_formation::hurley::Z_SUN;
 /// Most tiles one `resolved_system` builds.
 pub const MAX_TILES: usize = 24;
 
-type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
+pub(crate) type Facts = BTreeMap<Address, BTreeMap<String, Value>>;
 
 fn f(x: f64) -> Value {
     Value::Float(x)
