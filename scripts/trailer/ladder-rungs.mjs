@@ -95,7 +95,7 @@ async function withStarsBehind(page, ctx, rec) {
 
 export const RUNGS = [
   { n: 1, id: "cosmic-web", title: "Cosmic web", hash: () => "#chart/web" },
-  { n: 2, id: "galaxies-nearby", title: "Galaxies nearby", hash: () => "#chart/cluster" },
+  { n: 2, id: "galaxies-nearby", title: "Galaxies nearby", hash: () => "#chart/cluster", settleMs: 20000 },
   { n: 3, id: "galaxy", title: "Whole galaxy", hash: () => "#chart/galaxy" },
   { n: 4, id: "local-stars", title: "Local stars", hash: () => "#chart/galaxy~systems" },
   { n: 5, id: "sky", title: "Sky from Earth", hash: (c) => `#chart/system/${enc(c.sys)}~window`, prepare: fromBesideEarth, settleMs: 6000 },

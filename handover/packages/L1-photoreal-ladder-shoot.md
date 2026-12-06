@@ -31,7 +31,8 @@ ground and cave rungs; the place link is the one saved view every rung has.
   (`goTo` in ladder.mjs; it leaves for about:blank first, because a goto that differs only in its hash is not a
   page load); drop that step once Land follows links, so the sheet shows if it comes back. Not fixed
   here (Land belongs to the landing and renderer threads).
-- Galaxies nearby in Chart drew an empty grey panel here.
+- Galaxies nearby in Chart looked empty only because the first crop hid everything but the canvas; its haloes are
+  drawn in the page over the canvas. Crops now keep what is drawn over the canvas.
 - Earth's region scans found no labelled feature round Iceland, Hawaii or the Grand Canyon.
 The real-GPU run on AC-ProArt is the record that counts; its pictures go to project files
 `sse4/handover-screens/L1-screens/`.

@@ -64,7 +64,7 @@ const VIEW = { width: 1400, height: 1000 };
 const CONTROLS = ".viewbar [data-view-controls], [data-view-controls]";
 // The words a view shows while it is still working something out; the shot waits until none shows (or the rung's
 // time runs out, which the report says).
-const BUSY = /Reading surfaces|Focussing on|is being read|Drawing the|Working out|Loading|Baking/;
+const BUSY = /Reading the galaxies|Reading surfaces|Focussing on|is being read|Drawing the|Working out|Loading|Baking/;
 
 /** The browser's own word on what draws: the WebGL renderer string and the WebGPU adapter, where there is one. */
 async function gpuOf(page) {
@@ -96,6 +96,7 @@ async function goTo(page, hash) {
     // A goto that differs only in its hash is not a page load, so leave the page first.
     await page.goto("about:blank");
     await page.goto(`${base}${hash}`);
+    if (ctx) ctx.reloaded = true;
     return;
   }
   await page.evaluate((h) => (location.hash = h), hash);
@@ -139,14 +140,12 @@ async function mainCanvas(page) {
   return i >= 0 ? page.locator("canvas").nth(i) : null;
 }
 
-/** A canvas alone: everything over it (notes, controls, cards) hidden while it is snapped. */
+/** The view's picture: the window clipped to its canvas, with whatever the view draws over it (labels, dots, a
+ * walk pad). Hiding everything but the canvas made views that draw in the page (galaxies nearby's haloes) look empty. */
 async function canvasAlone(page, canvas, path) {
-  const tag = await page.addStyleTag({ content: "body *:not(canvas){visibility:hidden !important} canvas{visibility:visible !important}" });
-  try {
-    return await canvas.screenshot(path ? { path } : {});
-  } finally {
-    await tag.evaluate((t) => t.remove()).catch(() => {});
-  }
+  const box = await canvas.boundingBox();
+  if (!box) return canvas.screenshot(path ? { path } : {});
+  return page.screenshot({ ...(path ? { path } : {}), clip: box });
 }
 
 /** A 24 by 24 grey thumbnail of a PNG (0 to 1), and how much of it is not near black (an empty view reads ~0). */
@@ -226,8 +225,8 @@ try {
     if (only.length && !only.includes(rung.id)) continue;
     // A landing link is a page load, and a page load leaves the scales above the system on the start campaign's
     // (Kestrel's), not the Solar System's: open the Solar System again by its door before the first of them.
-    if (above(rung) && !ctx.reopened) {
-      ctx.reopened = true;
+    if (above(rung) && ctx.reloaded) {
+      ctx.reloaded = false;
       await openSol(page, base);
     }
     if (rung.missing) {
