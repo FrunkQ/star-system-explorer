@@ -168,27 +168,26 @@ struct Namer<'a> {
     used: BTreeSet<String>,
 }
 
+/// The generated word for an id (`attempt` steps past a clash).
+fn word_of(s: &NamingSettings, d: &Draws, id: &str, attempt: u64) -> String {
+    let base = counter_of(id).wrapping_add(attempt.wrapping_mul(0x9e37_79b9));
+    let (lo, hi) = (s.length[0].max(1), s.length[1].max(s.length[0].max(1)));
+    let n = lo as u64 + d.below(base, (hi - lo + 1) as u64);
+    let mut w = String::new();
+    for k in 0..n {
+        let i = d.below(base.wrapping_add(17 * (k + 1)), s.syllables.len() as u64);
+        w.push_str(&s.syllables[i as usize]);
+    }
+    let mut c = w.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+        None => w,
+    }
+}
+
 impl Namer<'_> {
     fn word(&self, id: &str, attempt: u64) -> String {
-        let base = counter_of(id).wrapping_add(attempt.wrapping_mul(0x9e37_79b9));
-        let (lo, hi) = (
-            self.s.length[0].max(1),
-            self.s.length[1].max(self.s.length[0].max(1)),
-        );
-        let n = lo as u64 + self.d.below(base, (hi - lo + 1) as u64);
-        let mut w = String::new();
-        for k in 0..n {
-            let i = self.d.below(
-                base.wrapping_add(17 * (k + 1)),
-                self.s.syllables.len() as u64,
-            );
-            w.push_str(&self.s.syllables[i as usize]);
-        }
-        let mut c = w.chars();
-        match c.next() {
-            Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
-            None => w,
-        }
+        word_of(self.s, &self.d, id, attempt)
     }
 
     fn name(&mut self, id: &str, kind: &str) -> String {
@@ -208,6 +207,123 @@ impl Namer<'_> {
             }
             attempt += 1;
         }
+    }
+}
+
+/// A generated feature's label: one identity for maps, discovery and
+/// naming, the same from any read for everyone.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Label {
+    /// `<kind>@<key>`: the key is the feature's own place-derived whole
+    /// numbers (a landform's keyed cell `face.level.i.j`, a river's
+    /// `grid.cell`, a cave's seed cell), never a count of what a read found.
+    pub id: String,
+    /// The body's address, child `feature:<id>` (S7's form).
+    pub address: String,
+    pub kind: String,
+    /// The generated name (S7's naming rules, keyed by the id). Renames and
+    /// GM names apply to the id like any register feature's.
+    pub name: String,
+    /// Prominent enough to mark on a map unasked (the labels table).
+    pub notable: bool,
+}
+
+/// Labels generated features of one world. Kinds are data: the landform
+/// table's `labels` (pattern, notability) by kind, then by group (a row's
+/// shape), then `default`; a row with no pattern is named "<word> <row
+/// name>"; S7's naming patterns serve the register's own kinds.
+pub struct Labeller<'a> {
+    naming: &'a NamingSettings,
+    d: Draws,
+    body: sse_core::Address,
+    table: &'a crate::landforms::LandformTable,
+}
+
+impl<'a> Labeller<'a> {
+    pub fn new(
+        fs: &'a FeatureSettings,
+        seed: &Seed,
+        body: &sse_core::Address,
+        table: &'a crate::landforms::LandformTable,
+    ) -> Self {
+        Labeller {
+            naming: &fs.naming,
+            d: Draws::new(
+                *seed,
+                body.clone(),
+                Stream::new("surface.names.v1").expect("valid"),
+            ),
+            body: body.clone(),
+            table,
+        }
+    }
+
+    fn rule(&self, kind: &str, group: Option<&str>) -> Option<&crate::landforms::LabelRule> {
+        self.table
+            .labels
+            .get(kind)
+            .or_else(|| group.and_then(|g| self.table.labels.get(g)))
+    }
+
+    /// The label of a feature of `kind` (in `group`, when it has one) at
+    /// place key `key`; `value` gives its numbers by field name.
+    pub fn label(
+        &self,
+        kind: &str,
+        group: Option<&str>,
+        key: &str,
+        value: impl Fn(&str) -> Option<f64>,
+    ) -> Label {
+        let id = format!("{kind}@{key}");
+        let rule = self.rule(kind, group);
+        let fallback = self.table.labels.get("default");
+        let none = vec![];
+        let conds = match rule {
+            Some(r) if !r.notable.is_empty() => &r.notable,
+            _ => fallback.map(|r| &r.notable).unwrap_or(&none),
+        };
+        let notable = conds
+            .iter()
+            .any(|c| value(&c.field).is_some_and(|v| v.abs() >= c.at_least));
+        let w = word_of(self.naming, &self.d, &id, 0);
+        let pattern = rule
+            .and_then(|r| r.pattern.clone())
+            .or_else(|| self.naming.patterns.get(kind).cloned())
+            .or_else(|| {
+                self.table
+                    .rows
+                    .iter()
+                    .find(|r| r.id == kind)
+                    .map(|r| format!("{{}} {}", r.name))
+            })
+            .or_else(|| fallback.and_then(|r| r.pattern.clone()))
+            .or_else(|| self.naming.patterns.get("default").cloned())
+            .unwrap_or_else(|| "{}".into());
+        Label {
+            address: self
+                .body
+                .child_key("feature", &key_of(&id))
+                .map(|a| a.to_string())
+                .unwrap_or_default(),
+            name: pattern.replacen("{}", &w, 1),
+            id,
+            kind: kind.into(),
+            notable,
+        }
+    }
+}
+
+/// Whether an id is a generated feature's `<kind>@<key>`.
+pub fn is_label_id(id: &str) -> bool {
+    match id.split_once('@') {
+        Some((k, key)) => {
+            !k.is_empty()
+                && !key.is_empty()
+                && id
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || "._-@".contains(c))
+        }
+        None => false,
     }
 }
 
@@ -727,7 +843,9 @@ impl Register {
 
     /// Record a rename (refused for an unknown feature or an empty name).
     pub fn rename(&mut self, r: Rename) -> Result<(), String> {
-        if self.get(&r.feature).is_none() {
+        // A generated feature (`<kind>@<key>`, GU3c labels) is named by its
+        // id without a register row: it is found where it is read.
+        if self.get(&r.feature).is_none() && !is_label_id(&r.feature) {
             return Err(format!("no feature {} to rename", r.feature));
         }
         if !r.restore && r.name.trim().is_empty() {
@@ -741,6 +859,18 @@ impl Register {
     /// rename for that audience, else the latest general one, else the original.
     pub fn name_of(&self, id: &str, audience: Option<&str>, at_myr: f64) -> Option<String> {
         let f = self.get(id)?;
+        Some(self.name_over(id, audience, at_myr, &f.original_name))
+    }
+
+    /// The name a feature with this original carries at a date for an
+    /// audience (also for a generated feature's label, which has no row).
+    pub fn name_over(
+        &self,
+        id: &str,
+        audience: Option<&str>,
+        at_myr: f64,
+        original: &str,
+    ) -> String {
         let pick = |aud: Option<&str>| {
             self.renames
                 .iter()
@@ -752,10 +882,10 @@ impl Register {
                 .map(|x| x.1)
         };
         let r = audience.and_then(|a| pick(Some(a))).or_else(|| pick(None));
-        Some(match r {
+        match r {
             Some(r) if !r.restore => r.name.clone(),
-            _ => f.original_name.clone(),
-        })
+            _ => original.to_string(),
+        }
     }
 
     /// Every name a feature has carried, the original first.
