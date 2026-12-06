@@ -5,6 +5,7 @@ export { YEAR_S, INTENT_KINDS, checkIntent, yearsToSeconds, secondsToYears } fro
 export type { Intent, IntentKind, IntentSchema } from "./intent.ts";
 export { SHARED_WRITE_OPS, LOCAL_WRITE_OPS, OPENING_OPS, WRITE_WHEN_APPLIED, doorFor, type Door, type WriteOp } from "./writes.ts";
 export { MADE_KINDS, MADE_PREFIX, readMade, writeMade, allMade, mergeMade, onMade, keepComposed, handedOver, type Made, type MadeKind } from "./made.ts";
+export { PACKED_EVENTS, KEPT_EVENTS, packExport, unpackExport, packEvents, unpackEvents, exportEvents, isPacked, isKeptEvents, toBase64, fromBase64, type PackedEvents, type KeptEvents } from "./chronicle-pack.ts";
 export { audienceOf, decide, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits } from "./seat.ts";
 export type { Seat, AutoApprove, Decision, HeldGround } from "./seat.ts";
 export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, outputLink, sealedLink, fogViews } from "./seats.ts";

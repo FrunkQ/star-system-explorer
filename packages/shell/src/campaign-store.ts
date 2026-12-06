@@ -3,7 +3,7 @@
 // same save as a file the GM downloads or opens. Storage can be absent or
 // full (private windows, quotas): every call says what happened instead of
 // throwing, and the campaign always opens, fresh if it has to.
-import { checkCampaignSave, type CampaignSave, type Json } from "../../ui-contract/src/index.ts";
+import { checkCampaignSave, fromBase64, isKeptEvents, isPacked, toBase64, KEPT_EVENTS, PACKED_EVENTS, type CampaignSave, type Json, type KeptEvents, type PackedEvents } from "../../ui-contract/src/index.ts";
 
 export const CAMPAIGN_KEY = "sse4.campaign";
 /** A save that could not be reopened is set aside here, never thrown away. */
@@ -131,8 +131,61 @@ async function sha256(text: string): Promise<string> {
 // The same pack object is saved after every change: its stub is worked out once.
 const stubs = new WeakMap<object, KeptPack>();
 
-/** The save as it is kept in this browser: big packs replaced by stubs, each pack kept once in IndexedDB. */
-export async function slimSave(save: CampaignSave): Promise<CampaignSave> {
+// The universe's events kept beside the save the same way (save size, 6 Dec 2026): the save's packed events
+// (chronicle-pack.ts) are kept in IndexedDB as the bytes themselves, by their SHA-256, and the save names them with a
+// `sse.events.kept/1` stub. Local storage holds two bytes a letter, so base64 there cost about 2.7 bytes for every byte
+// of events, and hex before it about four; IndexedDB holds one, and is not held to local storage's five million letters.
+const EVENT_LISTS = ["events", "record"] as const;
+
+async function sha256Bytes(b: Uint8Array): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", b as Uint8Array<ArrayBuffer>);
+  return Array.from(new Uint8Array(d), (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/** The save's packed event lists kept as bytes in IndexedDB, named by stubs; as it was when IndexedDB is not there. */
+async function slimEvents(save: CampaignSave): Promise<CampaignSave> {
+  const ex = save.export as Record<string, Json> | null;
+  if (!ex || typeof ex !== "object" || !EVENT_LISTS.some((k) => isPacked(ex[k]))) return save;
+  const db = await packDb();
+  if (!db) return save;
+  const out: Record<string, Json> = { ...ex };
+  for (const k of EVENT_LISTS) {
+    const p = ex[k];
+    if (!isPacked(p)) continue;
+    const bytes = fromBase64(p.base64);
+    const stub: KeptEvents = { format: KEPT_EVENTS, count: p.count, sha256: await sha256Bytes(bytes), bytes: bytes.length };
+    const have = await step(db, "readonly", (st) => st.count(stub.sha256));
+    if (!have && (await step(db, "readwrite", (st) => st.put(bytes, stub.sha256))) === null) continue;
+    out[k] = stub as unknown as Json;
+  }
+  db.close();
+  return { ...save, export: out };
+}
+
+/** A kept save's event stubs put back as packed events; a problem in words when the bytes are gone or damaged. */
+async function fullEvents(save: CampaignSave): Promise<{ save: CampaignSave | null; problem: string | null }> {
+  const ex = save.export as Record<string, Json> | null;
+  if (!ex || typeof ex !== "object" || !EVENT_LISTS.some((k) => isKeptEvents(ex[k]))) return { save, problem: null };
+  const db = await packDb();
+  const out: Record<string, Json> = { ...ex };
+  for (const k of EVENT_LISTS) {
+    const stub = ex[k];
+    if (!isKeptEvents(stub)) continue;
+    const got = db ? await step<unknown>(db, "readonly", (st) => st.get(stub.sha256)) : null;
+    const bytes = got instanceof Uint8Array ? got : got instanceof ArrayBuffer ? new Uint8Array(got) : null;
+    if (!bytes || (await sha256Bytes(bytes)) !== stub.sha256) {
+      db?.close();
+      return { save: null, problem: `its ${k === "events" ? "universe's events are" : "record is"} no longer kept in this browser` };
+    }
+    out[k] = { format: PACKED_EVENTS, count: stub.count, base64: toBase64(bytes) } satisfies PackedEvents as unknown as Json;
+  }
+  db?.close();
+  return { save: { ...save, export: out }, problem: null };
+}
+
+/** The save as it is kept in this browser: big packs and the universe's events replaced by stubs, each kept once in IndexedDB. */
+export async function slimSave(full: CampaignSave): Promise<CampaignSave> {
+  const save = await slimEvents(full);
   const added = save.stack?.added ?? [];
   if (!added.some((p) => p && typeof p === "object" && !isKept(p))) return save;
   let db: IDBDatabase | null | undefined;
@@ -170,8 +223,11 @@ export async function slimSave(save: CampaignSave): Promise<CampaignSave> {
   return { ...save, stack: { ...save.stack!, added: out as Json[] } };
 }
 
-/** A kept save with its packs put back; a problem in words when a pack it names is no longer in this browser. */
-export async function fullSave(save: CampaignSave): Promise<{ save: CampaignSave | null; problem: string | null }> {
+/** A kept save with its packs and events put back; a problem in words when something it names is no longer in this browser. */
+export async function fullSave(kept: CampaignSave): Promise<{ save: CampaignSave | null; problem: string | null }> {
+  const ev = await fullEvents(kept);
+  if (!ev.save) return ev;
+  const save = ev.save;
   const added = save.stack?.added ?? [];
   if (!added.some(isKept)) return { save, problem: null };
   const db = await packDb();
@@ -206,6 +262,10 @@ export async function pruneKeptPacks(): Promise<void> {
     try {
       const s = JSON.parse(localStorage.getItem(k) ?? "null") as CampaignSave | null;
       for (const p of s?.stack?.added ?? []) if (isKept(p)) named.add(p.sha256);
+      for (const k of EVENT_LISTS) {
+        const e = (s?.export as Record<string, unknown> | undefined)?.[k];
+        if (isKeptEvents(e)) named.add(e.sha256);
+      }
     } catch {
       return; // Cannot tell what is named: keep everything.
     }

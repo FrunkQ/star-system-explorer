@@ -46,3 +46,25 @@ Thread "Fix lost writes in saves and shared play" (6 Dec 2026), from the archite
   then takes its read/write flag and a test checks every write op is named.
 - Galaxy history edits become a kernel write op (thread "Fix the small faults batch"), then join `SHARED_WRITE_OPS`.
 - Save size (binary events, Sol by reference, no stored sample): the second package of this thread.
+
+# WD2: a save's events packed as bytes
+
+Measured in Chromium (built shell, 6 Dec 2026) before: a fresh visit kept 25,472 characters (40 events of the shipped
+sample, 99% of the save); after entering Sol, 127,722 characters (104 events), about 255 KB of the browser's local
+storage, which holds five million characters for the whole site. Each event was the kernel's JSON: id in hex, kind, and
+its CBOR body in hex.
+
+- `packages/ui-contract/src/chronicle-pack.ts` packs an export's event lists into one run of frames (32-byte id, body
+  length, body) written once as base64; the kind is dropped (the body holds it; the kernel does not read it on import).
+  `Session.exportChronicle` hands out the packed form and `importChronicle` takes either, so the save, the downloaded
+  file and the opening handover to players all carry it, with no change to the kernel's own format or the goldens.
+- The browser's kept copy (`campaign-store.ts`) keeps the bytes themselves in IndexedDB by SHA-256, named in the save by
+  a `sse.events.kept/1` stub, as big packs already were; Your data counts them.
+
+After: a fresh visit keeps 3.9 KB in local storage plus 11.2 KB in IndexedDB; after Sol, 4.0 KB plus 61.2 KB (was about
+255 KB, all in local storage). Gate: `packages/ui-contract/test/chronicle-pack.test.ts` (exact round trip, the same
+state hash from a fresh kernel, packed text at most 70% of the hex form, damaged packing refused).
+
+Left for the kernel (proposed to "Build the one collapse engine"): a catalogue sheet entered (Sol, the starters) and
+the shipped sample are the larger part of what is left (64 events, about 50 KB of the 61 KB, for Sol alone) and could be
+kept as one reference to a built-in sheet and its fingerprint.

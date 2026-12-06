@@ -6,6 +6,7 @@
 // hash after reopening is the hash that was saved.
 import type { Json } from "./json.ts";
 import type { AppliedEdit } from "./view.ts";
+import { exportEvents } from "./chronicle-pack.ts";
 
 export const CAMPAIGN_SCHEMA = "sse.campaign-save/1";
 
@@ -19,7 +20,7 @@ export interface CampaignSave {
   root: string;
   /** State hash when kept: reopening must give the same. */
   state_hash: string;
-  /** `sse.chronicle-export/1`, kept exactly as the kernel gave it. */
+  /** `sse.chronicle-export/1` as the kernel gave it, its event lists packed (chronicle-pack.ts). */
   export: Json;
   workspace: {
     applied: Record<string, { value: Json; display: string; event_id: string }>;
@@ -65,8 +66,8 @@ export function checkCampaignSave(doc: unknown, root?: string): string[] {
   if (!d || typeof d !== "object") return ["not a campaign save"];
   if (d.schema !== CAMPAIGN_SCHEMA) return [`not a campaign save (expected ${CAMPAIGN_SCHEMA})`];
   const out: string[] = [];
-  const ex = d.export as { format?: string; root?: string; events?: unknown[] } | undefined;
-  if (!ex || typeof ex !== "object" || !Array.isArray(ex.events)) out.push("it holds no chronicle export");
+  const ex = d.export as { format?: string; root?: string; events?: unknown } | undefined;
+  if (!ex || typeof ex !== "object" || exportEvents(ex) === null) out.push("it holds no chronicle export");
   else if (ex.root !== d.root) out.push("its chronicle belongs to another universe than it says");
   if (root && d.root !== root) out.push(`it belongs to ${d.root}, not this campaign (${root})`);
   if (!d.workspace || typeof d.workspace !== "object" || !Array.isArray(d.workspace.undo) || !Array.isArray(d.workspace.redo)) out.push("its workspace is missing");
@@ -81,8 +82,7 @@ export function makeCampaignSave(x: { title: string; root: string; state_hash: s
 
 /** How many events a save holds, for the words beside it. */
 export function savedEvents(s: CampaignSave): number {
-  const ex = s.export as { events?: unknown[] };
-  return Array.isArray(ex.events) ? ex.events.length : 0;
+  return exportEvents(s.export) ?? 0;
 }
 
 /** A file name for a downloaded save: "sse-campaign-kestrel-reach-2026-11-19.json". */
