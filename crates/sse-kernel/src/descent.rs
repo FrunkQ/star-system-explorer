@@ -5,7 +5,7 @@
 
 use crate::err;
 use crate::protocol::Response;
-use crate::survey::{surveyed, Cache, From};
+use crate::survey::{surveyed, From};
 use sse_core::math as m;
 use sse_nav::descent::{hazards, level, plan_down, EntryState, Hazard, Lander, World};
 use sse_surface::site::{site, SiteLimits};
@@ -31,7 +31,7 @@ fn bad(e: impl std::fmt::Display) -> Response {
     err("bad_request", e.to_string())
 }
 
-pub(crate) fn plan_descent(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Response> {
+pub(crate) fn plan_descent(a: Ask) -> Result<serde_json::Value, Response> {
     let nav = sse_nav::scenario::settings();
     let d = &nav.descent;
     let lander: Lander = match a.lander {
@@ -53,7 +53,7 @@ pub(crate) fn plan_descent(a: Ask, cache: &mut Cache) -> Result<serde_json::Valu
     if !(-90.0..=90.0).contains(&a.lat_deg) || !a.lon_deg.is_finite() {
         return Err(bad("site: lat_deg in -90..90 and a finite lon_deg"));
     }
-    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick, cache)?;
+    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick)?;
     let layers = sv.atlas.layers().ok_or_else(|| {
         err(
             "no_ground",

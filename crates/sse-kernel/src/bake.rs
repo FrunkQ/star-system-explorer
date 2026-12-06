@@ -21,24 +21,33 @@ pub const TABLES: &[(&str, &str)] = &[(
     "a thin disc round a compact mass: shift and the ring's T⁴ against radius and the ray's angular momentum over radius (subject: mass_kg or gravitational_radius_m, and rate_kg_s, inner_m and outer_m, or read_light_paths' feed)",
 )];
 
-/// Tables kept, newest last; the oldest is dropped past this many.
-pub const KEPT: usize = 24;
-
 type Out = Result<Response, Response>;
 
-/// What a table is kept by: id, subject (canonical JSON), size, physics hash.
-type Key = (String, String, Size, String);
-
-#[derive(Default)]
-pub struct Cache {
-    kept: Vec<(Key, Arc<Table>)>,
+/// The record of a baked table: its id, its subject (numbers as doubles),
+/// and its size. The physics hash every table is sealed with is in every
+/// key already (KR2), and the blocks it reads are the physics in force.
+#[derive(serde::Serialize)]
+struct BakeAsk<'a> {
+    id: &'a str,
+    subject: &'a serde_json::Value,
+    size: Size,
+    tier: &'a Option<String>,
 }
 
-#[cfg(test)]
-impl Cache {
-    pub fn len(&self) -> usize {
-        self.kept.len()
-    }
+/// A table baked for the renderer (stage `bake.table`, KR2).
+struct Baked;
+
+impl sse_kept::Stage for Baked {
+    const ID: &'static str = "bake.table";
+    const VERSION: u32 = 1;
+    type Ask<'a> = BakeAsk<'a>;
+    type Out = Result<Table, String>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |a| {
+        let physics = sse_physics::in_force();
+        let hash = physics.hash().hex();
+        let baked = produce(a.id, a.subject, a.size, &physics)?;
+        Table::seal(a.id, a.subject.clone(), a.size, a.tier.clone(), hash, baked)
+    };
 }
 
 fn produce(
@@ -66,7 +75,6 @@ fn produce(
 
 /// Bake (or hand back the kept copy of) one table.
 pub fn bake(
-    cache: &mut Cache,
     physics: &Arc<sse_physics::Physics>,
     id: &str,
     subject: Option<serde_json::Value>,
@@ -86,22 +94,21 @@ pub fn bake(
     // browser's JSON writes 1476600000.0 as 1476600000).
     let subject = as_doubles(subject.unwrap_or(serde_json::Value::Null));
     let size = Size::of_tier(tier.as_deref());
-    let hash = physics.hash().hex();
-    // serde_json keeps object keys sorted (no preserve_order), so this is
-    // canonical.
-    let key: Key = (id.to_string(), subject.to_string(), size, hash.clone());
-    if let Some((_, t)) = cache.kept.iter().find(|(k, _)| *k == key) {
-        return Ok(out(t, true, &tier));
+    debug_assert_eq!(physics.hash(), sse_physics::in_force().hash());
+    let ask = BakeAsk {
+        id,
+        subject: &subject,
+        size,
+        tier: &tier,
+    };
+    // `kept` says whether the store already held it: a fact about the
+    // store, never about the table, which is the same either way.
+    let held = sse_kept::holds::<Baked>(&ask);
+    let table = sse_kept::get::<Baked>(&ask);
+    match table.as_ref() {
+        Ok(t) => Ok(out(t, held, &tier)),
+        Err(e) => Err(err("bad_table", e.clone())),
     }
-    let baked = produce(id, &subject, size, physics).map_err(|e| err("bad_table", e))?;
-    let table = Table::seal(id, subject, size, tier.clone(), hash, baked)
-        .map_err(|e| err("bad_table", e))?;
-    let table = Arc::new(table);
-    cache.kept.push((key, table.clone()));
-    if cache.kept.len() > KEPT {
-        cache.kept.remove(0);
-    }
-    Ok(out(&table, false, &tier))
 }
 
 /// Every number in `v` as a double.

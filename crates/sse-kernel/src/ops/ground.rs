@@ -45,29 +45,26 @@ impl Kernel {
             }
             (None, None, None) => None,
         };
-        weather::weather(
-            weather::Ask {
-                want,
-                world,
-                conditions,
-                day: day.unwrap_or(0.0),
-                tile,
-                n,
-                lat: lat.unwrap_or(0.0),
-                lon: lon.unwrap_or(0.0),
-                half_km,
-                span_days: span_days.unwrap_or(0.0),
-                pins: pins.unwrap_or_default(),
-                sources,
-                block,
-                epoch_myr,
-                raisers,
-                sheet: self.observe.reference.clone(),
-                colour: colour.unwrap_or(false),
-                light_t_k,
-            },
-            &mut self.climates,
-        )
+        weather::weather(weather::Ask {
+            want,
+            world,
+            conditions,
+            day: day.unwrap_or(0.0),
+            tile,
+            n,
+            lat: lat.unwrap_or(0.0),
+            lon: lon.unwrap_or(0.0),
+            half_km,
+            span_days: span_days.unwrap_or(0.0),
+            pins: pins.unwrap_or_default(),
+            sources,
+            block,
+            epoch_myr,
+            raisers,
+            sheet: self.observe.reference.clone(),
+            colour: colour.unwrap_or(false),
+            light_t_k,
+        })
     }
 
     pub(crate) fn survey_surface(
@@ -87,17 +84,14 @@ impl Kernel {
         let quick = quick.unwrap_or(false);
         let limit = limit.unwrap_or(200) as usize;
         let survey = match (fixture, system, body) {
-            (Some(f), None, None) => survey::survey_surface(
-                survey::Request {
-                    from: survey::From::Fixture(&f),
-                    options: options.as_ref(),
-                    tiles: &tiles,
-                    quick,
-                    limit,
-                    reference: &self.observe.reference,
-                },
-                &mut self.surveys,
-            )?,
+            (Some(f), None, None) => survey::survey_surface(survey::Request {
+                from: survey::From::Fixture(&f),
+                options: options.as_ref(),
+                tiles: &tiles,
+                quick,
+                limit,
+                reference: &self.observe.reference,
+            })?,
             (None, Some(system), Some(body)) => {
                 let a: Address = system
                     .parse()
@@ -118,24 +112,21 @@ impl Kernel {
                         u.runs.insert(system.clone(), run);
                     }
                 }
-                survey::survey_surface(
-                    survey::Request {
-                        from: survey::From::System {
-                            ch: &u.chronicle,
-                            seed: &u.seed,
-                            system: &a,
-                            body: &body,
-                            at_s,
-                            run: u.runs.get(&system),
-                        },
-                        options: options.as_ref(),
-                        tiles: &tiles,
-                        quick,
-                        limit,
-                        reference: &self.observe.reference,
+                survey::survey_surface(survey::Request {
+                    from: survey::From::System {
+                        ch: &u.chronicle,
+                        seed: &u.seed,
+                        system: &a,
+                        body: &body,
+                        at_s,
+                        run: u.runs.get(&system),
                     },
-                    &mut self.surveys,
-                )?
+                    options: options.as_ref(),
+                    tiles: &tiles,
+                    quick,
+                    limit,
+                    reference: &self.observe.reference,
+                })?
             }
             _ => {
                 return Err(err(
@@ -171,9 +162,7 @@ impl Kernel {
             radius_km,
         };
         let caves = match (fixture, system, body) {
-            (Some(f), None, None) => {
-                caves::survey_caves(ask(survey::From::Fixture(&f)), &mut self.surveys)?
-            }
+            (Some(f), None, None) => caves::survey_caves(ask(survey::From::Fixture(&f)))?,
             (None, Some(system), Some(body)) => {
                 let a: Address = system
                     .parse()
@@ -194,17 +183,14 @@ impl Kernel {
                         u.runs.insert(system.clone(), run);
                     }
                 }
-                caves::survey_caves(
-                    ask(survey::From::System {
-                        ch: &u.chronicle,
-                        seed: &u.seed,
-                        system: &a,
-                        body: &body,
-                        at_s,
-                        run: u.runs.get(&system),
-                    }),
-                    &mut self.surveys,
-                )?
+                caves::survey_caves(ask(survey::From::System {
+                    ch: &u.chronicle,
+                    seed: &u.seed,
+                    system: &a,
+                    body: &body,
+                    at_s,
+                    run: u.runs.get(&system),
+                }))?
             }
             _ => {
                 return Err(err(
@@ -243,9 +229,7 @@ impl Kernel {
             site: site.as_ref(),
         };
         let ground = match (fixture, system, body) {
-            (Some(f), None, None) => {
-                ground::read(ask(survey::From::Fixture(&f)), &mut self.surveys)?
-            }
+            (Some(f), None, None) => ground::read(ask(survey::From::Fixture(&f)))?,
             (None, Some(system), Some(body)) => {
                 let a: Address = system
                     .parse()
@@ -266,17 +250,14 @@ impl Kernel {
                         u.runs.insert(system.clone(), run);
                     }
                 }
-                ground::read(
-                    ask(survey::From::System {
-                        ch: &u.chronicle,
-                        seed: &u.seed,
-                        system: &a,
-                        body: &body,
-                        at_s,
-                        run: u.runs.get(&system),
-                    }),
-                    &mut self.surveys,
-                )?
+                ground::read(ask(survey::From::System {
+                    ch: &u.chronicle,
+                    seed: &u.seed,
+                    system: &a,
+                    body: &body,
+                    at_s,
+                    run: u.runs.get(&system),
+                }))?
             }
             _ => {
                 return Err(err(
@@ -374,9 +355,7 @@ impl Kernel {
             entry: entry.as_ref(),
         };
         let descent = match (fixture, system, body) {
-            (Some(f), None, None) => {
-                descent::plan_descent(ask(survey::From::Fixture(&f)), &mut self.surveys)?
-            }
+            (Some(f), None, None) => descent::plan_descent(ask(survey::From::Fixture(&f)))?,
             (None, Some(system), Some(body)) => {
                 let a: Address = system
                     .parse()
@@ -397,17 +376,14 @@ impl Kernel {
                         u.runs.insert(system.clone(), run);
                     }
                 }
-                descent::plan_descent(
-                    ask(survey::From::System {
-                        ch: &u.chronicle,
-                        seed: &u.seed,
-                        system: &a,
-                        body: &body,
-                        at_s,
-                        run: u.runs.get(&system),
-                    }),
-                    &mut self.surveys,
-                )?
+                descent::plan_descent(ask(survey::From::System {
+                    ch: &u.chronicle,
+                    seed: &u.seed,
+                    system: &a,
+                    body: &body,
+                    at_s,
+                    run: u.runs.get(&system),
+                }))?
             }
             _ => {
                 return Err(err(

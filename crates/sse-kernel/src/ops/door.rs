@@ -235,8 +235,6 @@ impl Kernel {
             looks: BTreeMap::new(),
             runs: BTreeMap::new(),
             record: Chronicle::new(),
-            orbits: vec![],
-            envelopes: vec![],
             flights: Default::default(),
         };
         let manifest_id = u.manifest().id().hex();
