@@ -7,6 +7,7 @@ import { SHEET_BANDS } from "./sheet.ts";
 import { DEFAULT_MIX, deviceMaxLayers, fitMix, readMix, type CompositeLayer, type CompositeMix } from "./composite.ts";
 import { STEP_WORDS, type LensStep } from "./whole-body.ts";
 import { HONESTY_WORDS } from "./light.ts";
+import { DEFAULT_WIRE_LOOK, nextWireLook, readWireLook, wireframeLabel, WIRE_LOOK_SAYS, WIRE_LOOKS, type WireLook } from "./wire-look.ts";
 import { DEFAULT_LENS, EYE_LENS, MAG_LENS, MINE_LENS, SYMBOLS_LENS, lensBand, lensHonesty, lensFromOld, lensLayers, lensMix, lensViewBands, lensesInBand, nextLens, viewLensById, viewLenses, type ViewLens } from "./view-lens.ts";
 
 export const VIEW_STYLES = ["chart", "3d", "true", "wireframe"] as const;
@@ -110,6 +111,9 @@ export interface ViewControlsSpec {
   /** Whether True here shades worlds by the lens's relief (raised relief, design 3.0). Left out: it draws true slopes
    * only and offers no Relief control, so the control never promises what the picture does not do. */
   relief?: boolean;
+  /** Whether its Wireframe draws the four looks (WF1, wire-look.ts). Left out: it does wherever it draws Wireframe. A
+   * string: it draws Lines only, and why; the button neither cycles nor names a look there. */
+  wireLooks?: Can;
 }
 
 /** One element of a view's HUD: a tick box beside the HUD switch. `can` is true, or why it is not drawn here yet. */
@@ -159,6 +163,9 @@ export interface ViewChoice {
   ev?: number;
   /** True only: raised relief, times slopes are steepened for shading (RELIEF_TIMES); true slopes when left out. */
   relief?: number;
+  /** Wireframe's look (WF1, wire-look.ts): Lines when left out. One device preference, laid over every recalled view
+   * like the lens, so every Wireframe everywhere draws the same look. */
+  wire?: WireLook;
 }
 export const DEFAULT_VIEW: ViewChoice = { style: "chart", seen: "tilted", scale: "readable" };
 
@@ -189,7 +196,7 @@ export const WHY_NOT_SENSED = "Your sensors do not see this band";
 
 /** What a view shows: every choice settled, the band as one band (for Composite, the bottom layer that a view
  * not yet drawing layers shows), plus the layers to draw (one for a single band). */
-export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn">> & { ev: number; relief: number } & { band: ViewBand };
+export type ShownView = Required<Omit<ViewChoice, "band" | "composite" | "lens" | "lenses" | "field" | "ev" | "relief" | "hudOff" | "hudOn" | "wire">> & { ev: number; relief: number } & { band: ViewBand } & { wire: WireLook };
 
 /** The lens a choice names: its own, else the one its old band meant, else the chart's own colours. */
 export function chosenLens(choice: ViewChoice | undefined): ViewLens {
@@ -216,13 +223,17 @@ function lensDrawn(l: ViewLens, style: ViewStyle, drawable: readonly ViewBand[],
   return drawable.includes(v[0]!);
 }
 
-export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: ViewOption<ViewStyle>[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; evs: ViewOption<string>[]; reliefs: ViewOption<string>[]; reliefOn: boolean } {
+export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: BandLimits = {}): { styles: (ViewOption<ViewStyle> & { hint?: string })[]; seen: ViewOption<SeenFrom>[]; scales: ViewOption<ViewScale>[]; huds: ViewOption<"off" | "on">[]; skies: ViewOption<"off" | "on">[]; bands: ViewOption<BandPick>[]; exposures: ViewOption<ViewExposure>[]; shown: ShownView; layers: CompositeLayer[]; composite: boolean; drawable: ViewBand[]; maxLayers: number | undefined; turnable: boolean; lens: ViewLens; chosen: ViewLens; lensOk: (l: ViewLens) => boolean; step: LensStep | undefined; line: string; lensOn: boolean; fields: ViewOption<"off" | "on">[]; fieldOn: boolean; evs: ViewOption<string>[]; reliefs: ViewOption<string>[]; reliefOn: boolean } {
   const style = shownStyle(spec, choice);
   const flat = !!spec.flat && style === "chart";
   const turnTo = flat && can(spec.styles["3d"]);
+  const looksDrawn = spec.wireLooks === undefined || spec.wireLooks === true;
+  const wire = looksDrawn ? readWireLook(choice.wire) : DEFAULT_WIRE_LOOK;
   const styles = VIEW_STYLES.map((s) => {
     const c = spec.styles[s];
-    return { value: s, label: VIEW_STYLE_WORDS[s], ...(can(c) ? {} : { unavailable: c ?? NOT_YET(s) }) };
+    // Wireframe says which look it is in once shown, and each press on it moves to the next (WF1).
+    const label = s === "wireframe" && looksDrawn ? wireframeLabel(style === "wireframe", wire) : VIEW_STYLE_WORDS[s];
+    return { value: s, label, ...(can(c) ? (s === "wireframe" ? { hint: looksDrawn ? WIRE_LOOK_SAYS[wire] : String(spec.wireLooks) } : {}) : { unavailable: c ?? NOT_YET(s) }) };
   });
   const seen = SEEN_FROM.map((s) => {
     const c = spec.seen ? spec.seen[s] : true;
@@ -298,7 +309,7 @@ export function viewOptions(spec: ViewControlsSpec, choice: ViewChoice, limits: 
   const reliefs: ViewOption<string>[] = RELIEF_TIMES.map((x) => ({ value: String(x), label: x === 1 ? "True" : `\u00d7${x}` }));
   const extras = [ev !== 0 ? evWords(ev) : null, relief > 1 ? `${reliefWords(relief)}, shading only` : null].filter(Boolean);
   const lineAll = [line, ...(line ? extras : [])].filter(Boolean).join(" \u00b7 ");
-  return { styles, seen, scales, huds, skies, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, evs, reliefs, reliefOn };
+  return { styles, seen, scales, huds, skies, bands, exposures, shown: { style, seen: shownSeen, scale: shownScale, hud: shownHud, sky: shownSky, band: shownBand, framed: choice.framed ?? 0, exposure: shownExposure, ev, relief, wire }, layers, composite, drawable, maxLayers: limits.maxLayers ?? deviceMaxLayers(), turnable: !flat || turnTo, lens, chosen, lensOk, step, line: lineAll, lensOn, fields, fieldOn, evs, reliefs, reliefOn };
 }
 
 const NOT_TO_SCALE = "Not drawn to scale here yet";
@@ -357,9 +368,18 @@ export function editedMix(choice: ViewChoice, shown: ViewLens): CompositeMix {
   if (lensBand(shown) === COMPOSITE) return lensMix(shown);
   return choice.composite ?? DEFAULT_MIX;
 }
-/** Choosing a style keeps the way it is seen from. */
-export function pickStyle(choice: ViewChoice, style: ViewStyle): ViewChoice {
+/** Choosing a style keeps the way it is seen from. Wireframe pressed while it is shown (`shown`, the style the view
+ * draws now) moves to its next look, round to the first (WF1). */
+export function pickStyle(choice: ViewChoice, style: ViewStyle, shown?: ViewStyle, spec?: ViewControlsSpec): ViewChoice {
+  const looks = !spec || spec.wireLooks === undefined || spec.wireLooks === true;
+  if (style === "wireframe" && shown === "wireframe" && looks) return { ...choice, style, wire: nextWireLook(choice.wire) };
   return { ...choice, style };
+}
+/** A recalled view choice with the device's Wireframe look laid over it (one look everywhere, like the lens). */
+export function withDeviceWire(c: ViewChoice, kept: string | null | undefined): ViewChoice {
+  if (!kept) return c;
+  const l = readWireLook(kept);
+  return l === DEFAULT_WIRE_LOOK && !c.wire ? c : { ...c, wire: l };
 }
 
 /**
@@ -397,6 +417,7 @@ export function readViewChoice(json: string | null, first: ViewChoice = DEFAULT_
       ...(typeof v?.field === "boolean" ? { field: v.field } : {}),
       ...(typeof v?.ev === "number" && EV_STOPS.includes(v.ev) ? { ev: v.ev } : {}),
       ...(typeof v?.relief === "number" && RELIEF_TIMES.includes(v.relief) ? { relief: v.relief } : {}),
+      ...((WIRE_LOOKS as readonly unknown[]).includes(v?.wire) ? { wire: v!.wire as WireLook } : {}),
     };
   } catch {
     return { ...DEFAULT_VIEW };

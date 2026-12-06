@@ -10,6 +10,7 @@ import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
 import { nameCarrier, partShapes, type Finish } from "./builder-shapes.ts";
 import { sayNumber } from "../../ui-contract/src/index.ts";
+import { disposeWireEdges, wireMesh, type WireLook } from "./wire-look.ts";
 
 /** A connection point on offer, coloured by its kind as the mock-up's legend. */
 export interface BuilderMarker {
@@ -32,7 +33,10 @@ export interface BuilderShow {
   paints?: Readonly<Record<string, string>>;
   markers?: readonly BuilderMarker[];
   hover?: number | null;
-  wire?: boolean;
+  /** Wireframe (WF1): the build drawn through the shared Wireframe looks (wire-look.ts); `true` is Lines. */
+  wire?: boolean | WireLook;
+  /** Flat's fill: the stage's own colour behind the build (the blueprint's ground); dark blue when left out. */
+  wireGround?: string;
   /** Reframe the camera on the build (a ship opened, or "Seen from" pressed). */
   frame?: boolean;
   /** The blueprint's inks from the theme (bench-stage-line, bench-stage-ink): white lines on blue in a light theme,
@@ -59,6 +63,9 @@ export interface BuilderScene {
 }
 
 const ACCENT = new Color("#7FB2FF");
+/** Wireframe: Flat's fill when the view names no stage colour (the blueprint's deep blue), and a selected part's ink. */
+const WIRE_STAGE = "#10294d";
+const WIRE_PICKED = "#ffc86b";
 const MARK: Record<BuilderMarker["kind"], number> = { end: 0x7fb2ff, hull: 0x6fd39a, outside: 0xf2b35b, bay: 0xc3a6ff };
 const fmt = (n: number) => sayNumber(n, 0, { decimals: n >= 100 ? 0 : 1 });
 const niceStep = (x: number) => {
@@ -200,13 +207,13 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
 
   // The few looks the skin has no entry for yet: solar cells, windows and dark openings (fixed, named here).
   const cells = cellTexture();
-  const finishMaterial = (f: Finish, paint: string | undefined, wire: boolean): Material => {
-    if (f === "cells") return new MeshStandardMaterial({ map: cells, roughness: 0.35, metalness: 0.3, side: DoubleSide, wireframe: wire });
-    if (f === "window") return new MeshStandardMaterial({ color: 0x0b0f16, emissive: 0xffd890, emissiveIntensity: 0.25, roughness: 0.2, wireframe: wire });
-    if (f === "dark") return new MeshStandardMaterial({ color: 0x14171c, roughness: 0.8, side: DoubleSide, wireframe: wire });
+  const finishMaterial = (f: Finish, paint: string | undefined): Material => {
+    if (f === "cells") return new MeshStandardMaterial({ map: cells, roughness: 0.35, metalness: 0.3, side: DoubleSide });
+    if (f === "window") return new MeshStandardMaterial({ color: 0x0b0f16, emissive: 0xffd890, emissiveIntensity: 0.25, roughness: 0.2 });
+    if (f === "dark") return new MeshStandardMaterial({ color: 0x14171c, roughness: 0.8, side: DoubleSide });
     const look = (f === "shield" ? skin.surfaces.shield : skin.surfaces[f]) ?? skin.surfaces.hull;
     const painted = paint && (f === "hull" || f === "tanks");
-    return new MeshStandardMaterial({ color: painted ? new Color(paint) : new Color(...look.albedo), roughness: look.roughness, metalness: Math.min(look.metalness, 0.7), side: DoubleSide, wireframe: wire });
+    return new MeshStandardMaterial({ color: painted ? new Color(paint) : new Color(...look.albedo), roughness: look.roughness, metalness: Math.min(look.metalness, 0.7), side: DoubleSide });
   };
 
   let ship = new Group();
@@ -440,6 +447,7 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
       parts = [];
       const sel = new Set(s.selected ?? []);
       const isGhost = (key: string) => !!s.ghost && (key === s.ghost || key.startsWith(`${s.ghost}-`));
+      const wireLook: WireLook | null = s.wire === true ? "lines" : s.wire ? s.wire : null;
       const addMesh = (key: string, g: BufferGeometry, mat: Material) => {
         const ghost = isGhost(key);
         owned.push(g);
@@ -451,9 +459,17 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
         mesh.userData.key = ghost ? null : key;
         ship.add(mesh);
         if (!ghost) parts.push({ key, mesh });
+        if (wireLook && !ghost) {
+          // Wireframe (WF1): the part through the shared looks, in the blueprint's ink (the accent when selected); the
+          // solid part stays for picking, unseen.
+          mesh.visible = false;
+          const w = wireMesh(g, wireLook, sel.has(key) ? WIRE_PICKED : `#${ink.line.getHexString()}`, s.wireGround ?? WIRE_STAGE);
+          owned.push({ dispose: () => disposeWireEdges(g) });
+          ship.add(w);
+        }
       };
       if (s.placed?.length) {
-        for (const q of s.placed) for (const p of partShapes(q, o.segments, { cut: s.cut === true })) addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key], s.wire === true));
+        for (const q of s.placed) for (const p of partShapes(q, o.segments, { cut: s.cut === true })) addMesh(q.key, p.geometry, finishMaterial(p.finish, s.paints?.[q.key]));
         const host = s.name ? nameCarrier(s.placed.filter((q) => !isGhost(q.key))) : null;
         if (host && s.name && !s.wire && !(s.cut && host.part.kind !== "tank")) {
           const lt = lettering(host, s.name, s.paints?.[host.key] ?? null, skin);
@@ -469,7 +485,7 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
           for (const [name, b] of Object.entries(m.surfaces) as [Surface, NonNullable<(typeof m.surfaces)[Surface]>][]) {
             const look = (name === "shield" ? skin.surfaces.shield : skin.surfaces[name]) ?? skin.surfaces.hull;
             const paint = s.paints?.[key];
-            addMesh(key, geometryOf(b), new MeshStandardMaterial({ color: paint && (name === "hull" || name === "tanks") ? new Color(paint) : new Color(...look.albedo), roughness: look.roughness, metalness: look.metalness, map: tex, wireframe: s.wire === true }));
+            addMesh(key, geometryOf(b), new MeshStandardMaterial({ color: paint && (name === "hull" || name === "tanks") ? new Color(paint) : new Color(...look.albedo), roughness: look.roughness, metalness: look.metalness, map: tex }));
           }
         }
       }

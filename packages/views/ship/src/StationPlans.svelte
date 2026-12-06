@@ -6,10 +6,10 @@
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
   import { designStation, narrateStation, pickShape, startStation, stationViews, type StationLayout, type StationLimits, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, WHY_TRUE_HELD, WHY_WIREFRAME_LATER, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
-  const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: WHY_WIREFRAME_LATER }, flat: true };
+  const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: true }, flat: true };
 
   let {
     station,
@@ -41,7 +41,14 @@
   const overrides = untrack(() => recipe?.overrides);
   // The station itself first: power arrays for a big port run to kilometres and would make it a dot.
   let framing = $state<"all" | "core">("core");
-  let view = $state<ViewChoice>({ ...DEFAULT_VIEW });
+  let view = $state<ViewChoice>({ ...DEFAULT_VIEW, wire: deviceWireLook() });
+  // The model is drawn in 3D and in Wireframe (WF1: the same model through the shared Wireframe looks).
+  const modelShown = $derived(view.style === "3d" || view.style === "wireframe");
+  const wireNow = $derived(view.style === "wireframe" ? viewOptions(CONTROLS, view).shown.wire : null);
+  function setView(c: ViewChoice) {
+    if (c.wire && c.wire !== view.wire) keepWireLook(c.wire);
+    view = c;
+  }
   const W = 560;
   const H = 240;
   const layout = $derived<StationLayout>(designStation(station, rules, shapes, limits, { shape: shapeId, seed, ...(overrides ? { overrides } : {}) }));
@@ -63,7 +70,7 @@
     if (untrack(() => view.seen) !== "free") ((yaw = 35), (zoom = 1), (pan = [0, 0]));
   });
   $effect(() => {
-    if (view.style !== "3d" || !canvas || !skin) return;
+    if (!modelShown || !canvas || !skin) return;
     const c = canvas;
     const l = layout;
     const k = skin;
@@ -81,10 +88,10 @@
     };
   });
   function redraw() {
-    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black" });
+    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: getComputedStyle(canvas!).getPropertyValue("--sse-ink").trim() || getComputedStyle(canvas!).color } : null });
   }
   $effect(() => {
-    void [yaw, pitch, zoom, pan, framing];
+    void [yaw, pitch, zoom, pan, framing, wireNow];
     redraw();
   });
   let drag: { x: number; y: number; slide: boolean } | null = null;
@@ -144,7 +151,7 @@
 {/snippet}
 
 <section class="plans" data-station-plans data-shape={layout.shape} data-mega={layout.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
-  <ViewControls spec={CONTROLS} choice={view} onchange={(c) => (view = c)} compact />
+  <ViewControls spec={CONTROLS} choice={view} onchange={setView} compact />
   <div class="bar">
     {#if !locked}
       <label>Shape
@@ -158,13 +165,13 @@
       <button type="button" aria-pressed={framing === "all"} onclick={() => (framing = framing === "core" ? "all" : "core")} data-station-arrays>Show the power arrays whole</button>
     {/if}
   </div>
-  {#if view.style === "3d" && skin}
+  {#if modelShown && skin}
     <figure>
       <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
       <canvas bind:this={canvas} width={W * 2} height={H * 2} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas>
     </figure>
   {/if}
-  {#if view.style !== "3d" || failed || !skin}
+  {#if !modelShown || failed || !skin}
     {@render plan(views.top, views.clipped ? "From above (power arrays left out)" : "From above")}
     {@render plan(views.side, views.clipped ? "Side (power arrays left out)" : "Side")}
   {/if}
