@@ -230,6 +230,8 @@ pub struct Atlas {
     stamp_cache: std::sync::Arc<std::sync::Mutex<stamps::StampCache>>,
     /// L7: a real world's measured heights (None: generated ground only).
     measured: Option<std::sync::Arc<crate::measured::Measured>>,
+    /// L7: how the fill finer than the measured map is scaled (the measured-ground table's `fill`).
+    fill: crate::measured::FillRule,
 }
 
 /// S4's craters, plains and shields on an atlas.
@@ -461,6 +463,7 @@ impl Atlas {
             stamp_kit: None,
             stamp_cache: Default::default(),
             measured: None,
+            fill: crate::measured::FillRule::default(),
         }
     }
 
@@ -474,6 +477,9 @@ impl Atlas {
                 .address
                 .child_key("measured", &mw.source)
                 .expect("valid measured key");
+        }
+        if m.is_some() {
+            self.fill = crate::measured::table().fill.clone();
         }
         self.measured = m;
         self
@@ -1190,17 +1196,17 @@ impl Atlas {
             }
             if k0 < octaves {
                 let slope = mw.slope_at(d) / self.measured_spacing_m(mw, mw.top());
-                let base = mw.fill.slope_gain * slope / noise_rms();
-                let corner = mw.fill.corner_m;
+                let base = self.fill.slope_gain * slope / noise_rms();
+                let corner = self.fill.corner_m;
                 for k in k0..octaves {
                     let (lambda, _) = self.octave(k);
                     let lm = lambda * self.radius_m;
-                    let amp = base * corner * m::pow((lm / corner).min(1.0), mw.fill.hurst);
+                    let amp = base * corner * m::pow((lm / corner).min(1.0), self.fill.hurst);
                     let f = 1.0 / lambda;
                     let n = value_noise(self.detail_key, k, [d[0] * f, d[1] * f, d[2] * f]);
                     // Ridged on steep ground: folding the noise makes sharp crests and rounded hollows, as erosion
                     // leaves mountains; plains keep the plain noise. `ridge` 0 turns it off.
-                    let r = mw.fill.ridge * (slope * 20.0).min(1.0);
+                    let r = self.fill.ridge * (slope * 20.0).min(1.0);
                     let folded = (noise_rms() * 1.6 - 2.0 * n.abs()) * 1.0;
                     h += amp * (n * (1.0 - r) + folded * r);
                 }

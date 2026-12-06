@@ -207,8 +207,6 @@ pub struct Measured {
     pub source: String,
     /// The measurement's own spacing, metres (finer levels than this are oversampled).
     pub data_spacing_m: f64,
-    /// How the generated fill finer than the map is scaled (the table's `fill`).
-    pub fill: FillRule,
     levels: Vec<Level>,
 }
 
@@ -258,7 +256,6 @@ impl Measured {
             world: String::new(),
             source: source.to_string(),
             data_spacing_m,
-            fill: FillRule::default(),
             levels,
         })
     }
@@ -441,10 +438,13 @@ pub struct GroundTable {
     pub worlds: BTreeMap<String, GroundEntry>,
 }
 
-/// The shipped table.
-pub fn table() -> GroundTable {
-    serde_json::from_str(sse_builtin::text("packs/base-sol/ground/ground.json"))
-        .expect("packs/base-sol/ground/ground.json parses")
+/// The table in force: the stack's `real_ground` settings block where a pack provides one, else the shipped
+/// table (`scenario::ground_table`).
+pub fn table() -> std::sync::Arc<GroundTable> {
+    sse_physics::settings("real_ground")
+        .and_then(|v| serde_json::from_str(&serde_json::to_string(&v).ok()?).ok())
+        .map(std::sync::Arc::new)
+        .unwrap_or_else(crate::scenario::ground_table)
 }
 
 /// A world's measured heights by its id in the table, decoded once and shared; Err with the on-demand files still
@@ -477,7 +477,6 @@ pub fn load(id: &str) -> Result<std::sync::Arc<Measured>, Need> {
     }
     let mut mw = Measured::decode(&e.source, e.data_spacing_m, &files).map_err(Need::Bad)?;
     mw.world = id.to_string();
-    mw.fill = t.fill.clone();
     let m = std::sync::Arc::new(mw);
     if let Ok(mut d) = done.lock() {
         d.insert(id.to_string(), m.clone());

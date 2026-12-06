@@ -34,6 +34,19 @@ pub fn ground_settings() -> std::sync::Arc<crate::ground::GroundSettings> {
     .clone()
 }
 
+/// L7: the shipped measured-ground table, parsed once.
+pub fn ground_table() -> std::sync::Arc<crate::measured::GroundTable> {
+    static T: std::sync::OnceLock<std::sync::Arc<crate::measured::GroundTable>> =
+        std::sync::OnceLock::new();
+    T.get_or_init(|| {
+        std::sync::Arc::new(
+            serde_json::from_str(sse_builtin::text("packs/base-sol/ground/ground.json"))
+                .expect("packs/base-sol/ground/ground.json parses"),
+        )
+    })
+    .clone()
+}
+
 /// GU3: the shipped landform table, parsed once.
 pub fn landform_table() -> std::sync::Arc<crate::landforms::LandformTable> {
     static T: std::sync::OnceLock<std::sync::Arc<crate::landforms::LandformTable>> =
