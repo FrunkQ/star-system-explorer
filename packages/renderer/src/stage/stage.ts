@@ -11,7 +11,8 @@ import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
 import type { Gpu, GpuDraw } from "../gpu.ts";
 import type { RecipeDoc } from "../recipe.ts";
 import { REST_FRAMES, RestClock, type RestState } from "../still.ts";
-import type { TrueRun, TrueSettings, TrueStatus } from "../true-run.ts";
+import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
+import { LIBRARY } from "../passes.ts";
 import { paintScene } from "./paint2d.ts";
 import { pickItem, projectPoint, type StageCamera } from "./project.ts";
 import { drawStill, type Still, type StillOptions } from "./stills.ts";
@@ -328,8 +329,6 @@ export function createStage(o: StageOptions): Stage {
     const g = gpu;
     if (!quality || !g) return;
     const q = quality;
-    const { TrueRun } = await import("../true-run.ts");
-    const { LIBRARY } = await import("../passes.ts");
     if (disposed || gen !== qualityGen) return;
     const { width, height } = cssSize();
     const dpr = ratio(width, height);
