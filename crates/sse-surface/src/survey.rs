@@ -131,7 +131,21 @@ pub fn survey_world(
     epoch_gyr: f64,
     opts: &SurveyOptions,
 ) -> Result<Survey, String> {
-    chain(s, body, seed, epoch_gyr, opts, true)
+    chain(s, body, seed, epoch_gyr, opts, true, None)
+}
+
+/// L7: [`survey_world`] of a real world with measured heights: the atlas reads them from the first stage that
+/// reads ground (the climate's land by latitude, the cover, the floods), so the coasts, ice and snow sit on the
+/// real map, and the register's mapped features carry their IAU names (the kernel adds those).
+pub fn survey_world_measured(
+    s: &SurfaceSettings,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+) -> Result<Survey, String> {
+    chain(s, body, seed, epoch_gyr, opts, true, measured)
 }
 
 /// The Orbit detail level of `body` (S16): every stage but the feature
@@ -144,8 +158,20 @@ pub fn orbit_world(
     epoch_gyr: f64,
     opts: &SurveyOptions,
 ) -> Result<Survey, String> {
+    orbit_world_measured(s, body, seed, epoch_gyr, opts, None)
+}
+
+/// L7: [`orbit_world`] of a real world with measured heights.
+pub fn orbit_world_measured(
+    s: &SurfaceSettings,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+) -> Result<Survey, String> {
     let o = crate::detail::orbit_settings(s);
-    let mut sv = chain(&o, body, seed, epoch_gyr, opts, false)?;
+    let mut sv = chain(&o, body, seed, epoch_gyr, opts, false, measured)?;
     if sv.atlas.has_plates() {
         sv.atlas.address = sv
             .envelope
@@ -163,6 +189,7 @@ fn chain(
     epoch_gyr: f64,
     opts: &SurveyOptions,
     named: bool,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
 ) -> Result<Survey, String> {
     let e = envelope(s, body);
     let rotation = day_hours(&e, body, opts.rotation_hours);
@@ -206,6 +233,7 @@ fn chain(
         water.oceans,
         &opts.extra(opts.rotation_hours),
         orbit_level.then_some(&h),
+        measured.as_deref(),
     );
     let climate = wet_climate(
         s,
@@ -228,7 +256,7 @@ fn chain(
         ));
     }
     let w = wear_world(s, &e, seed, &h, &water, &climate, body.magma_end_myr);
-    let atlas = Atlas::from_worn(s, &e, seed, &h, &w, vec![]);
+    let atlas = Atlas::from_worn(s, &e, seed, &h, &w, vec![]).with_measured(measured);
     let hist = ImpactHistory::lunar();
     let flood = |d: [f64; 3], km: f64| atlas.flood_ground(d, km);
     let ii = ImpactInputs {

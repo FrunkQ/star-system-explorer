@@ -11,7 +11,7 @@ use sse_chronicle::Chronicle;
 use sse_core::{Address, Seed};
 use sse_formation::pipeline::SystemRun;
 use sse_surface::atlas::TileKey;
-use sse_surface::survey::{survey_world, Survey, SurveyOptions};
+use sse_surface::survey::{survey_world_measured, Survey, SurveyOptions};
 use sse_surface::{Body, SurveyState};
 use std::collections::BTreeMap;
 
@@ -113,7 +113,16 @@ pub(crate) fn surveyed<'c>(
     );
     let year_ma = w.year_mean_anomaly;
     let record = w.record;
-    let key = serde_json::to_string(&(&seed, &body, epoch_gyr, quick, &opts)).expect("plain data");
+    let measured = w.measured;
+    let key = serde_json::to_string(&(
+        &seed,
+        &body,
+        epoch_gyr,
+        quick,
+        &opts,
+        measured.as_ref().map(|m| &m.source),
+    ))
+    .expect("plain data");
     let moons = opts.moons.clone();
     match cache.iter().position(|(k, _)| *k == key) {
         Some(i) => {
@@ -121,8 +130,18 @@ pub(crate) fn surveyed<'c>(
             cache.push(hit);
         }
         None => {
-            let sv = survey_world(&s, &body, &seed, epoch_gyr, &opts)
+            // L7: a real world's measured heights replace the generated ones from the first stage that reads
+            // ground, and its IAU names replace the invented names of the real features the map holds.
+            let mut sv = survey_world_measured(&s, &body, &seed, epoch_gyr, &opts, measured)
                 .map_err(|e| err("survey_refused", e))?;
+            if let (Some(mw), Some(resolved)) = (sv.atlas.measured(), sv.atlas.resolved_km()) {
+                let names = sse_surface::measured::names(&mw.world)
+                    .map_err(|n| err("needs_files", n.to_string()))?;
+                let body = sv.envelope.address.clone();
+                if let Some(reg) = &mut sv.register {
+                    reg.adopt_real_names(&body, &names, |f| f.extent_km < resolved);
+                }
+            }
             if cache.len() >= CACHE_SIZE {
                 cache.remove(0);
             }
@@ -153,6 +172,8 @@ pub(crate) struct Resolved {
     /// the date read, radians (none without a date).
     pub year_mean_anomaly: Option<f64>,
     pub record: Record,
+    /// L7: the world's measured heights, if its record names them.
+    pub measured: Option<std::sync::Arc<sse_surface::measured::Measured>>,
 }
 
 pub(crate) fn resolve(
@@ -174,6 +195,7 @@ pub(crate) fn resolve(
     let mut track_before = None;
     let mut year_mean_anomaly = None;
     let mut record = Record::default();
+    let mut measured = None;
     let (source, body, seed, epoch_gyr, at_s): (String, Body, Seed, f64, Option<i64>) = match from {
         From::Fixture(name) => {
             let all = sse_surface::scenario::fixtures();
@@ -219,6 +241,8 @@ pub(crate) fn resolve(
                 })?;
             let age = (b.age_gyr + w.shift_gyr).max(0.0);
             record = Record::of(&w.facts, &b.address);
+            measured = crate::adopt::measured_of(w.facts.get(&b.address))
+                .map_err(|e| err("needs_files", e))?;
             // SOL5: the record's measured air, unless the caller gave a mix.
             if opts.gases.is_none() {
                 opts.gases = crate::adopt::catalogued_gases(w.facts.get(&b.address));
@@ -291,6 +315,7 @@ pub(crate) fn resolve(
         at_s,
         opts,
         settings: s,
+        measured,
         track_before,
         year_mean_anomaly,
         record,

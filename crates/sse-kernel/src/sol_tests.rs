@@ -1315,7 +1315,9 @@ fn the_moons_younger_maria_keep_roofed_tubes() {
 /// Mercury, closer to the Sun, weathers faster.
 #[test]
 fn airless_ground_weathers_with_exposure_age() {
-    let mut k = open_sol(&[]);
+    // The young craters checked here are the generated ground's: the Moon's measured map (L7) is switched off.
+    // On the real map no crater carries an age yet, so Tycho and Copernicus are as mature as the maria.
+    let mut k = open_sol(&[("moon", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),
@@ -2043,7 +2045,11 @@ fn giants_weather_reads_their_measured_own_heat() {
 /// out (`set_year_mean_anomaly(None)`) both go red.
 #[test]
 fn snow_and_frost_follow_the_date() {
-    let mut k = open_sol(&[]);
+    // The snow belt rule is the generated ground's: Earth's measured map (L7) is switched off here. On the real
+    // map the model freezes the North Sea and the Pacific at 52 N in winter (no ocean currents carry heat north)
+    // while Europe's land beside them stays bare, as it really does, and the polar deserts' thin snow leaves
+    // some Arctic coast bare (handover/packages/L7-real-ground.md, findings).
+    let mut k = open_sol(&[("earth", "surface.heights", serde_json::json!(""))]);
     let r = send(
         &mut k,
         serde_json::json!({"op":"resolved_system","system":SOL}),

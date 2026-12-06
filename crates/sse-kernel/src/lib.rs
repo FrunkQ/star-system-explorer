@@ -119,6 +119,8 @@ pub mod protocol;
 mod radiation;
 #[cfg(test)]
 mod reach_gate_tests;
+#[cfg(test)]
+mod real_ground_tests;
 mod reference;
 mod scenario;
 mod sea;
@@ -1450,7 +1452,12 @@ impl Kernel {
         let epoch_myr = epoch_gyr * 1000.0;
         // W7c part 2a: the land and coasts the survey reads off the
         // Orbit-level map, kept by body and date so a re-read reuses them.
-        let lkey = serde_json::to_string(&(&u.seed, &b, epoch_gyr)).expect("plain data");
+        // L7: a real world's land and sea are its measured map's.
+        let measured =
+            adopt::measured_of(w.facts.get(&b.address)).map_err(|e| err("needs_files", e))?;
+        let lkey =
+            serde_json::to_string(&(&u.seed, &b, epoch_gyr, measured.as_ref().map(|m| &m.source)))
+                .expect("plain data");
         let x = match self.land.iter().position(|(k, _)| *k == lkey) {
             Some(i) => self.land[i].1.clone(),
             None => {
@@ -1462,6 +1469,7 @@ impl Kernel {
                     b.oceans,
                     &Default::default(),
                     None,
+                    measured.as_deref(),
                 );
                 self.land.push((lkey, x.clone()));
                 if self.land.len() > 8 {

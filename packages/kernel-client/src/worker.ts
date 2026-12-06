@@ -3,7 +3,7 @@
 // this file has no static import of the generated wasm glue.
 import type { Request, Response } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
-import { provideBuiltin, readBuiltin, type BuiltinGlue } from "./builtin.ts";
+import { provideBuiltin, provideWanted, readBuiltin, type BuiltinGlue, type OnDemandGlue } from "./builtin.ts";
 
 interface KernelLike {
   handle(request: string): string;
@@ -15,6 +15,8 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : 0);
 
 async function serve(port: Port) {
   let kernel: KernelLike | undefined;
+  let glueRef: OnDemandGlue | undefined;
+  let onDemand = new Map<string, URL>();
   let memory: { buffer: ArrayBuffer } | undefined;
   const mem = () => memory?.buffer.byteLength;
   const cancelled = new Set<number>();
@@ -31,7 +33,12 @@ async function serve(port: Port) {
         const glue = await import(m.jsUrl);
         const exports = await glue.default(m.wasmBytes ? { module_or_path: m.wasmBytes } : undefined);
         memory = exports?.memory;
-        if (JSON.parse((glue as BuiltinGlue).builtin_missing()).length) provideBuiltin(glue as BuiltinGlue, await files);
+        if (JSON.parse((glue as BuiltinGlue).builtin_missing()).length) provideBuiltin(glue as BuiltinGlue, (await files).texts);
+        // L7: older glue (or a test kernel) may lack the on-demand pair; then nothing is fetched later.
+        if (typeof glue.on_demand_wanted === "function") {
+          glueRef = glue as OnDemandGlue;
+          onDemand = (await files).onDemand;
+        }
         kernel = new glue.Kernel() as KernelLike;
         send({ kind: "ready" });
       } catch (e) {
@@ -46,7 +53,19 @@ async function serve(port: Port) {
     }
     if (m.kind === "call") {
       const t0 = now();
-      const response = kernel.handle(m.request);
+      let response = kernel.handle(m.request);
+      // L7: a request that touched a real world whose measured heights are not held yet was refused (or answered
+      // without those tiles); fetch the files it asked for and ask again. Each file is fetched once per kernel.
+      for (let tries = 0; glueRef && tries < 3; tries++) {
+        let got = 0;
+        try {
+          got = await provideWanted(glueRef, onDemand);
+        } catch (e) {
+          console.warn(`measured heights not loaded: ${String(e)}`);
+        }
+        if (!got) break;
+        response = kernel.handle(m.request);
+      }
       send({ kind: "response", id: m.id, response, ms: now() - t0, mem: mem() });
       return;
     }

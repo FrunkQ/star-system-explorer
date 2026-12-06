@@ -1,0 +1,17 @@
+# L7: binary files the kernel reads only when a request needs them (measured heights of real worlds), by
+# repository path, sorted. Native builds compile each in (build.rs); the browser kernel asks for one when a request
+# needs it and the shell fetches it from builtin/files/ (scripts/build-builtin.mjs marks these "on_demand").
+packs/base-sol/ground/earth-L0.srg
+packs/base-sol/ground/earth-L1.srg
+packs/base-sol/ground/mars-L0.srg
+packs/base-sol/ground/mars-L1.srg
+packs/base-sol/ground/mercury-L0.srg
+packs/base-sol/ground/mercury-L1.srg
+packs/base-sol/ground/moon-L0.srg
+packs/base-sol/ground/moon-L1.srg
+packs/base-sol/ground/names-mars.json
+packs/base-sol/ground/names-mercury.json
+packs/base-sol/ground/names-moon.json
+packs/base-sol/ground/names-venus.json
+packs/base-sol/ground/venus-L0.srg
+packs/base-sol/ground/venus-L1.srg

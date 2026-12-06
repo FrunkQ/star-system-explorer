@@ -28,6 +28,7 @@ pub mod ground;
 pub mod ice_ground;
 pub mod impacts;
 pub mod landforms;
+pub mod measured;
 pub mod named;
 pub mod place_hash;
 pub mod plates;
@@ -1341,6 +1342,8 @@ mod ground_tests;
 mod impacts_tests;
 #[cfg(test)]
 mod land_tests;
+#[cfg(test)]
+mod measured_tests;
 #[cfg(test)]
 mod plates_tests;
 #[cfg(test)]

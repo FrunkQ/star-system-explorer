@@ -116,3 +116,16 @@ pub fn orbit_atlas_with(
 ) -> Result<Atlas, String> {
     crate::survey::orbit_world(s, body, seed, orbit_epoch_gyr(epoch_gyr), opts).map(|sv| sv.atlas)
 }
+
+/// L7: [`orbit_atlas_with`] of a real world with measured heights.
+pub fn orbit_atlas_measured(
+    s: &SurfaceSettings,
+    body: &Body,
+    seed: &Seed,
+    epoch_gyr: f64,
+    opts: &SurveyOptions,
+    measured: Option<std::sync::Arc<crate::measured::Measured>>,
+) -> Result<Atlas, String> {
+    crate::survey::orbit_world_measured(s, body, seed, orbit_epoch_gyr(epoch_gyr), opts, measured)
+        .map(|sv| sv.atlas)
+}

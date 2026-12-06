@@ -1721,6 +1721,25 @@ pub(crate) fn catalogued_gases(
     (!gases.is_empty()).then_some(gases)
 }
 
+/// L7: a real world's measured heights, named by its `surface.heights` fact (an id in the pack's measured-heights
+/// table, `packs/base-sol/ground/ground.json`); None for a world without one or with it cleared. Err in words while a file is not
+/// held yet (the browser kernel's shell fetches every file `sse_builtin::wanted` lists and asks again), so no
+/// answer is ever made from part of the data.
+pub(crate) fn measured_of(
+    row: Option<&BTreeMap<String, Value>>,
+) -> Result<Option<std::sync::Arc<sse_surface::measured::Measured>>, String> {
+    let Some(Value::Text(id)) = row.and_then(|r| r.get("surface.heights")) else {
+        return Ok(None);
+    };
+    // A GM clears the fact to draw the world's generated ground instead.
+    if id.is_empty() {
+        return Ok(None);
+    }
+    sse_surface::measured::load(id)
+        .map(Some)
+        .map_err(|n| n.to_string())
+}
+
 /// TC1: a world's own factors on the colourants its air makes, from its
 /// `atmosphere.colourant.<id>` facts (the Air box); None when it holds none.
 pub(crate) fn colourant_factors(
@@ -1880,6 +1899,7 @@ pub(crate) fn fresh_ice_of(
     sse_surface::fresh_ice::fresh_ice(&worlds, i, seed)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn orbit_atlas<'c>(
     cache: &'c mut OrbitCache,
     s: &sse_surface::SurfaceSettings,
@@ -1888,15 +1908,22 @@ fn orbit_atlas<'c>(
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
+    measured: Option<std::sync::Arc<sse_surface::measured::Measured>>,
 ) -> Result<&'c mut sse_surface::atlas::Atlas, String> {
-    let key = orbit_cache_key(env, seed, epoch_gyr, opts);
+    let key = format!(
+        "{}/{}",
+        orbit_cache_key(env, seed, epoch_gyr, opts),
+        measured.as_ref().map_or("", |m| m.source.as_str())
+    );
     match cache.iter().position(|(k, _)| *k == key) {
         Some(i) => {
             let hit = cache.remove(i);
             cache.push(hit);
         }
         None => {
-            let a = sse_surface::detail::orbit_atlas_with(s, body, seed, epoch_gyr, opts)?;
+            let a = sse_surface::detail::orbit_atlas_measured(
+                s, body, seed, epoch_gyr, opts, measured,
+            )?;
             if cache.len() >= ORBIT_CACHE_SIZE {
                 cache.remove(0);
             }
@@ -2085,6 +2112,7 @@ impl TileAt<'_> {
             .ok_or_else(|| "bad tile key".to_string())?;
         let (b, env) = found.ok_or_else(|| "no surface body at that address".to_string())?;
         let opts = orbit_opts(self.facts, self.bodies, self.envelopes, b, self.seed);
+        let measured = measured_of(self.facts.get(&b.address))?;
         let atlas = orbit_atlas(
             orbits,
             self.s,
@@ -2093,6 +2121,7 @@ impl TileAt<'_> {
             self.seed,
             (b.age_gyr + self.shift_gyr).max(0.0),
             &opts,
+            measured,
         )?;
         atlas.set_year_mean_anomaly(self.year_ma.get(&b.address).copied());
         match atlas.tile(key, sse_surface::SurveyState::Surveyed) {

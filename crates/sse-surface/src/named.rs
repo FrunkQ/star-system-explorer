@@ -858,6 +858,40 @@ pub fn register(
 }
 
 impl Register {
+    /// L7: a real world's register: the IAU's adopted names stand for its real features (id `iau@<Gazetteer
+    /// number>`, the descriptor term as kind, the IAU name as the original, so a typed rename wins over it as over
+    /// any name), and a generated feature stays only where `keep` says the measured map cannot hold it (smaller
+    /// than the map resolves). The generator's invented names for real places go.
+    pub fn adopt_real_names(
+        &mut self,
+        body: &sse_core::Address,
+        names: &[crate::measured::RealName],
+        keep: impl Fn(&NamedFeature) -> bool,
+    ) {
+        self.features.retain(|f| f.authored || keep(f));
+        for n in names {
+            let id = format!("iau@{}", n.id);
+            self.features.push(NamedFeature {
+                address: body
+                    .child_key("feature", &key_of(&id))
+                    .map(|a| a.to_string())
+                    .unwrap_or_default(),
+                id,
+                kind: n.kind.clone(),
+                lat_deg: n.lat_deg,
+                lon_deg: n.lon_deg,
+                extent_km: n.diameter_km,
+                area_km2: None,
+                height_m: None,
+                formed_myr: None,
+                cause: "named by the IAU (Gazetteer of Planetary Nomenclature)".into(),
+                original_name: n.name.clone(),
+                remarkable: vec![],
+                authored: false,
+            });
+        }
+    }
+
     pub fn get(&self, id: &str) -> Option<&NamedFeature> {
         self.features.iter().find(|f| f.id == id)
     }

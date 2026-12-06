@@ -166,6 +166,12 @@
         "unit": "m",
         "src": "mdis-166m",
         "note": "three 166 m pixels of the MESSENGER MDIS global mosaic"
+       },
+       "surface.heights": {
+        "v": "mercury",
+        "unit": "heights",
+        "src": "becker2016-messenger-dem",
+        "note": "measured heights (MESSENGER global elevation, 665 m) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
        }
       }
      },
@@ -315,6 +321,12 @@
         "unit": "m",
         "src": "saunders1992",
         "note": "Magellan radar mapped 98% at about 120 m resolution; about three resolution cells"
+       },
+       "surface.heights": {
+        "v": "venus",
+        "unit": "heights",
+        "src": "ford-pettengill1992",
+        "note": "measured heights (Magellan global topography, 4.6 km) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
        }
       }
      },
@@ -490,6 +502,12 @@
         "unit": "m",
         "src": "sentinel2",
         "note": "three 10 m pixels of the Copernicus Sentinel-2 land imagery"
+       },
+       "surface.heights": {
+        "v": "earth",
+        "unit": "heights",
+        "src": "terrain-tiles",
+        "note": "measured heights (AWS Terrain Tiles (ETOPO1 and GMTED2010 at globe scale), about 5 km) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
        }
       }
      },
@@ -574,6 +592,12 @@
         "unit": "m",
         "src": "lroc-wac-100m",
         "note": "three 100 m pixels of the LROC WAC global mosaic"
+       },
+       "surface.heights": {
+        "v": "moon",
+        "unit": "heights",
+        "src": "smith2010-lola",
+        "note": "measured heights (LRO LOLA global elevation, 118 m) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
        }
       },
       "note": "semi-major axis about Earth"
@@ -738,6 +762,12 @@
         "unit": "m",
         "src": "dickson2024",
         "note": "three 5 m pixels of the global CTX mosaic (99.5% of Mars)"
+       },
+       "surface.heights": {
+        "v": "mars",
+        "unit": "heights",
+        "src": "smith2001-mola",
+        "note": "measured heights (MGS MOLA global elevation, 463 m) come from packs/base-sol/ground/ground.json; finer than the map, generated ground fills in"
        }
       }
      },
@@ -2878,6 +2908,12 @@
       "status": "unverified"
      },
      {
+      "id": "becker2016-messenger-dem",
+      "text": "Becker, K. J. et al. 2016, 47th LPSC, abstract 2959: First global digital elevation model of Mercury; map: USGS Astrogeology Mercury MESSENGER Global DEM 665m v2 (public domain)",
+      "status": "unverified",
+      "url": "https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m"
+     },
+     {
       "id": "bretagnon-francou1988",
       "text": "Bretagnon, P. and Francou, G. 1988, A&A 202, 309: Planetary theories in rectangular and spherical variables. VSOP 87 solutions (VizieR VI/81)",
       "status": "verified",
@@ -2936,6 +2972,13 @@
       "text": "Dickson, J. L. et al. 2024, Earth and Space Science 11: The global Context Camera (CTX) mosaic of Mars, about 5 m/pixel over 99.5% of the planet",
       "status": "unverified",
       "url": "https://murray-lab.caltech.edu/CTX/"
+     },
+     {
+      "id": "ford-pettengill1992",
+      "text": "Ford, P. G. and Pettengill, G. H. 1992, J. Geophys. Res. 97(E8), 13103: Venus topography and kilometer-scale slopes; map: USGS Astrogeology Venus Magellan Global Topography 4641m (public domain)",
+      "status": "unverified",
+      "doi": "10.1029/92JE01085",
+      "url": "https://astrogeology.usgs.gov/search/map/venus_magellan_global_topography_4641m"
      },
      {
       "id": "fulchignoni2005",
@@ -3250,6 +3293,20 @@
       "url": "https://sentinels.copernicus.eu/web/sentinel/missions/sentinel-2"
      },
      {
+      "id": "smith2001-mola",
+      "text": "Smith, D. E. et al. 2001, J. Geophys. Res. 106(E10), 23689: Mars Orbiter Laser Altimeter, experiment summary after the first year of global mapping of Mars; map: USGS Astrogeology Mars MGS MOLA DEM 463m (public domain)",
+      "status": "unverified",
+      "doi": "10.1029/2000JE001364",
+      "url": "https://astrogeology.usgs.gov/search/map/mars_mgs_mola_dem_463m"
+     },
+     {
+      "id": "smith2010-lola",
+      "text": "Smith, D. E. et al. 2010, Space Sci. Rev. 150, 209: The Lunar Orbiter Laser Altimeter investigation on the Lunar Reconnaissance Orbiter mission; map: USGS Astrogeology Moon LRO LOLA DEM 118m (public domain)",
+      "status": "unverified",
+      "doi": "10.1007/s11214-009-9512-y",
+      "url": "https://astrogeology.usgs.gov/search/map/moon_lro_lola_dem_118m"
+     },
+     {
       "id": "sromovsky2021-sol",
       "text": "Sromovsky, L. A., Baines, K. H. and Fry, P. M. 2021, Icarus 362, 114409: evolution of Saturn's north polar color and cloud structure between 2012 and 2017 from Cassini VIMS and ISS (deep PH3 about 5e-6, abstract)",
       "status": "verified",
@@ -3266,6 +3323,12 @@
       "text": "Staehler, S. C. et al. 2021, Science 373, 443: seismic detection of the martian core (radius 1830 +/- 40 km)",
       "status": "unverified",
       "doi": "10.1126/science.abi7730"
+     },
+     {
+      "id": "terrain-tiles",
+      "text": "Terrain Tiles on the AWS Registry of Open Data (Tilezen joerd): ETOPO1 (NOAA) and GMTED2010 and SRTM (courtesy of the U.S. Geological Survey), public domain sources at the zooms used",
+      "status": "verified",
+      "url": "https://registry.opendata.aws/terrain-tiles/"
      },
      {
       "id": "trujillo2001",

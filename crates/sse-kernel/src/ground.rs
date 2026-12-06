@@ -199,8 +199,14 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
             }
             o["features"] = feats.into();
         } else {
-            let placed = landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
-                .map_err(|e| err("bad_request", e))?;
+            let mut placed =
+                landforms::place(&world, &table, site.lat_deg, site.lon_deg, radius, min)
+                    .map_err(|e| err("bad_request", e))?;
+            // L7: on a real world only what the measured map cannot hold.
+            placed
+                .landforms
+                .retain(|p| sv.atlas.fills(p.size_m / 1000.0));
+            placed.stamped.retain(|p| sv.atlas.fills(p.size_m / 1000.0));
             o["landforms"] = serde_json::to_value(&placed).expect("plain data");
             for (k, p) in placed.landforms.iter().enumerate() {
                 let l = lab.label(&p.row, Some(&p.shape), &cell_key(&p.cell), |f| match f {
