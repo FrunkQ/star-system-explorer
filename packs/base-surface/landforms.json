@@ -83,6 +83,81 @@
    "softens_myr": 300.0
   },
   {
+   "id": "cinder-cone",
+   "name": "Cinder cone",
+   "why": "A cone of loose cinders piled round a vent where gas-rich lava fountained on a young volcanic plain, under air thin enough to let the gas burst the lava into clots",
+   "shaper": "volcanism",
+   "where": {
+    "material": [
+     "lava",
+     "basalt"
+    ],
+    "ranges": {
+     "age_myr": [
+      0,
+      1000
+     ],
+     "slope_deg": [
+      0,
+      12
+     ],
+     "pressure_bar": [
+      0,
+      10
+     ]
+    }
+   },
+   "per_km2": 0.01,
+   "size_m": [
+    200,
+    2500
+   ],
+   "size_slope": 2.0,
+   "aspect": 0.18,
+   "shape": "cone",
+   "lays": "basalt",
+   "softens_myr": 300.0,
+   "references": [
+    "Wood, C. A. 1980, Journal of Volcanology and Geothermal Research 7, 387: morphometric evolution of cinder cones (height about 0.18 of the base width when fresh; base widths 0.25 to 2.5 km). doi:10.1016/0377-0273(80)90040-2",
+    "Head, J. W. and Wilson, L. 1986, Journal of Geophysical Research 91, 9407: Venus's surface pressure inhibits the gas exsolution and fragmentation that drive explosive (cinder-building) eruptions. doi:10.1029/JB091iB09p09407"
+   ]
+  },
+  {
+   "id": "small-shield",
+   "name": "Small shield volcano",
+   "why": "A low, broad shield built by gentle eruptions of runny lava, in fields across a volcanic plain",
+   "shaper": "volcanism",
+   "where": {
+    "material": [
+     "lava",
+     "basalt"
+    ],
+    "ranges": {
+     "age_myr": [
+      0,
+      1500
+     ],
+     "slope_deg": [
+      0,
+      6
+     ]
+    }
+   },
+   "per_km2": 0.0005,
+   "size_m": [
+    1000,
+    20000
+   ],
+   "size_slope": 2.0,
+   "aspect": 0.02,
+   "shape": "shield",
+   "lays": "basalt",
+   "softens_myr": 1000.0,
+   "references": [
+    "Guest, J. E. et al. 1992, Journal of Geophysical Research 97, 15949: small volcanic edifices on Venus (shields mostly under 20 km across and a few hundred metres high). doi:10.1029/92JE01438"
+   ]
+  },
+  {
    "id": "lava-channel",
    "name": "Lava channel",
    "why": "A channel a lava river cut and drained, running downhill",
@@ -134,7 +209,7 @@
    "per_km2": 0.02,
    "size_m": [
     5,
-    80
+    1500
    ],
    "size_slope": 2.0,
    "aspect": -0.4,
@@ -159,7 +234,7 @@
    "per_km2": 0.05,
    "size_m": [
     20,
-    90
+    2000
    ],
    "size_slope": 2.0,
    "aspect": -0.05,
@@ -196,7 +271,7 @@
    "per_km2": 2.0,
    "size_m": [
     10,
-    90
+    2000
    ],
    "size_slope": 2.0,
    "aspect": 0.15,
@@ -226,7 +301,7 @@
    "per_km2": 3.0,
    "size_m": [
     20,
-    90
+    500
    ],
    "size_slope": 2.0,
    "aspect": 0.1,
@@ -259,7 +334,7 @@
    "per_km2": 0.5,
    "size_m": [
     40,
-    95
+    1000
    ],
    "size_slope": 2.0,
    "aspect": 0.2,
@@ -290,7 +365,7 @@
    "per_km2": 1.0,
    "size_m": [
     5,
-    60
+    500
    ],
    "size_slope": 2.0,
    "aspect": -0.05,
@@ -356,7 +431,7 @@
    "per_km2": 0.2,
    "size_m": [
     20,
-    95
+    10000
    ],
    "size_slope": 2.0,
    "aspect": 0.03,
@@ -389,7 +464,7 @@
    "per_km2": 0.05,
    "size_m": [
     50,
-    95
+    20000
    ],
    "size_slope": 2.0,
    "aspect": -0.005,
@@ -457,7 +532,7 @@
    "per_km2": 1.0,
    "size_m": [
     10,
-    90
+    1000
    ],
    "size_slope": 2.0,
    "aspect": -0.1,
@@ -488,7 +563,7 @@
    "per_km2": 5.0,
    "size_m": [
     10,
-    90
+    500
    ],
    "size_slope": 2.0,
    "aspect": -0.03,
@@ -542,7 +617,7 @@
    "per_km2": 0.01,
    "size_m": [
     30,
-    95
+    600
    ],
    "size_slope": 2.0,
    "aspect": 0.15,
@@ -572,7 +647,7 @@
    "per_km2": 0.1,
    "size_m": [
     30,
-    95
+    10000
    ],
    "size_slope": 2.0,
    "aspect": 0.1,
@@ -604,7 +679,7 @@
    ],
    "size_m": [
     3,
-    90
+    1000
    ],
    "size_slope": 2.0,
    "aspect": -0.3,
@@ -642,7 +717,7 @@
    "per_km2": 0.3,
    "size_m": [
     20,
-    95
+    400
    ],
    "size_slope": 2.0,
    "aspect": 1.0,
@@ -670,12 +745,13 @@
    "per_km2": 0.05,
    "size_m": [
     30,
-    95
+    20000
    ],
    "size_slope": 2.0,
    "aspect": 0.05,
    "shape": "step",
-   "softens_myr": 500.0
+   "softens_myr": 500.0,
+   "relief_cap": 0.02
   },
   {
    "id": "wrinkle-ridge",
@@ -696,7 +772,7 @@
    "per_km2": 0.02,
    "size_m": [
     50,
-    95
+    20000
    ],
    "size_slope": 2.0,
    "aspect": 0.02,
@@ -727,7 +803,7 @@
    "per_km2": 0.05,
    "size_m": [
     30,
-    95
+    10000
    ],
    "size_slope": 2.0,
    "aspect": 0.3,
@@ -757,7 +833,7 @@
    "per_km2": 5.0,
    "size_m": [
     5,
-    60
+    2000
    ],
    "size_slope": 2.0,
    "aspect": 0.1,
@@ -781,7 +857,7 @@
    "per_km2": 0.2,
    "size_m": [
     20,
-    95
+    5000
    ],
    "size_slope": 2.0,
    "aspect": -0.1,

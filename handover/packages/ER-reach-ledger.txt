@@ -135,7 +135,6 @@ untested state_hash
 untested surface_frames
 untested survey_caves
 untested survey_planets
-untested survey_surface
 untested systems
 untested tech_reading
 untested templates

@@ -368,13 +368,22 @@ pub struct GroundWorld<'a> {
 impl<'a> GroundWorld<'a> {
     /// The ground of a surveyed world; None where it has no ground.
     pub fn of(sv: &'a Survey, gs: &'a GroundSettings) -> Option<Self> {
-        let layers = sv.atlas.layers()?;
+        Self::new(&sv.atlas, &sv.settings, sv.envelope.gravity_m_s2, gs)
+    }
+
+    /// The ground of an atlas surveyed under `surf`; None where it has no ground.
+    pub fn new(
+        atlas: &'a Atlas,
+        surf: &'a SurfaceSettings,
+        gravity: f64,
+        gs: &'a GroundSettings,
+    ) -> Option<Self> {
+        let layers = atlas.layers()?;
         if !layers.solid {
             return None;
         }
-        let surf = &sv.settings;
-        let floor_level = sv.atlas.level_for(surf.atlas.fact_floor_m);
-        let floor_m = sv.atlas.spacing_m(floor_level);
+        let floor_level = atlas.level_for(surf.atlas.fact_floor_m);
+        let floor_m = atlas.spacing_m(floor_level);
         let pressure_bar = layers.climate.pressure_bar.max(0.0);
         let climate = Some(&layers.climate.world.climate);
         let daytime = climate
@@ -386,9 +395,9 @@ impl<'a> GroundWorld<'a> {
             })
             .unwrap_or_default();
         Some(GroundWorld {
-            atlas: &sv.atlas,
+            atlas,
             gs,
-            gravity: sv.envelope.gravity_m_s2,
+            gravity,
             pressure_bar,
             airless: pressure_bar < gs.air_min_bar,
             liquid: layers.climate.liquid.clone(),

@@ -343,10 +343,16 @@ pub struct Placement {
     pub lon_deg: f64,
     pub radius_m: f64,
     pub min_size_m: f64,
-    /// Features at or above this size are the kernel's height (GU3b): none placed here.
+    /// The fact floor's sample spacing, m.
     pub floor_m: f64,
+    /// Features at or above this size are the kernel's height (GU3b): none
+    /// placed here; the stamped ones near the site are listed in `stamped`.
+    pub stamped_from_m: f64,
     pub classes: Vec<ClassInfo>,
     pub landforms: Vec<Placed>,
+    /// GU3b: the kernel's stamped landforms within the window (facts, in the
+    /// tiles' heights). Their `then` rows switch on round them here too.
+    pub stamped: Vec<crate::atlas::stamps::Stamp>,
     /// Count by row id.
     pub counts: BTreeMap<String, u32>,
 }
@@ -425,12 +431,12 @@ impl<'w, 'a> Reader<'w, 'a> {
 }
 
 /// What a row's `where` reads at a candidate.
-struct Here<'h> {
-    s: &'h Sample,
-    b: &'h Band,
-    c: &'h Character,
-    w: &'h GroundWorld<'h>,
-    slope_deg: f64,
+pub(crate) struct Here<'h> {
+    pub s: &'h Sample,
+    pub b: &'h Band,
+    pub c: &'h Character,
+    pub w: &'h GroundWorld<'h>,
+    pub slope_deg: f64,
 }
 
 impl Here<'_> {
@@ -529,6 +535,94 @@ fn size_in(b: f64, lo: f64, hi: f64, u: f64) -> f64 {
     lo * m::pow(1.0 - u * (1.0 - r), -1.0 / b)
 }
 
+/// What a cell's one candidate became.
+pub(crate) struct Decided {
+    pub row: usize,
+    pub size_m: f64,
+    pub facing_rad: f64,
+    pub softness: f64,
+}
+
+/// One cell's candidate: which live row it is, if any (at most one a cell,
+/// crowded rows sharing it, kept against the rows' expected counts by the
+/// keyed unit `key(0)`), its size within `[lo, hi)`, facing and softening.
+/// `down` gives the downhill heading from a keyed unit where the row faces
+/// downslope. The same choice below the fact floor (GU3) and above it (GU3b).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn decide(
+    world: &GroundWorld,
+    t: &LandformTable,
+    here: &Here,
+    boost: &[f64],
+    [lo, hi]: [f64; 2],
+    area_km2: f64,
+    key: impl Fn(u32) -> u32,
+    down: impl FnOnce(f64) -> f64,
+) -> Option<Decided> {
+    let mut expect = vec![0.0; t.rows.len()];
+    let mut sum = 0.0;
+    for (ri, r) in t.rows.iter().enumerate() {
+        if r.per_km2 <= 0.0 || !here.live(&r.where_) {
+            continue;
+        }
+        let mut rate = r.per_km2 * boost[ri];
+        for sc in &r.scale {
+            let v = here.field(&sc.field).max(sc.reference * 1e-3);
+            rate *= m::pow(v / sc.reference, sc.power);
+        }
+        let share = class_share(r, top_size(r, world), lo, hi);
+        let e = rate * share * area_km2;
+        if e.is_finite() && e > 0.0 {
+            expect[ri] = e;
+            sum += e;
+        }
+    }
+    if sum <= 0.0 {
+        return None;
+    }
+    let scale = if sum > 1.0 { 1.0 / sum } else { 1.0 };
+    let u0 = unit(key(0));
+    let mut acc = 0.0;
+    let mut pick = None;
+    for (ri, e) in expect.iter().enumerate() {
+        acc += e * scale;
+        if u0 < acc {
+            pick = Some(ri);
+            break;
+        }
+    }
+    let ri = pick?;
+    let r = &t.rows[ri];
+    let top = top_size(r, world);
+    let (slo, shi) = (lo.max(r.size_m[0]), hi.min(top));
+    if shi <= slo {
+        return None;
+    }
+    let size = size_in(r.size_slope, slo, shi, unit(key(3)));
+    let facing = match r.facing.as_str() {
+        "wind" => {
+            if here.b.wind_u_m_s >= 0.0 {
+                0.0
+            } else {
+                m::PI
+            }
+        }
+        "downslope" => down(unit(key(4))),
+        _ => m::TAU * unit(key(4)),
+    };
+    let feature_age = unit(key(5)) * here.s.age_myr.max(0.0);
+    let softness = r
+        .softens_myr
+        .map(|t| m::exp(-feature_age / t.max(1e-9)))
+        .unwrap_or(1.0);
+    Some(Decided {
+        row: ri,
+        size_m: size,
+        facing_rad: facing,
+        softness,
+    })
+}
+
 /// Place the table's features between `min_size_m` and the fact floor
 /// within `radius_m` of a site.
 pub fn place(
@@ -545,15 +639,21 @@ pub fn place(
     let site = to_dir(lat_deg, lon_deg);
     let (east, north) = frame(lat_deg, lon_deg);
     let floor = world.floor_m;
+    // The ladder is the table's, never the ask's (so every window draws the
+    // same world): classes double from the table's smallest size up to the
+    // smallest feature the floor tiles carry, where GU3b's stamps take over.
+    let top = carried_min_m(atlas, world.floor_level);
     let mut classes = vec![];
     let mut k = 0u32;
-    while min_size_m * (1u64 << k) as f64 <= floor * 0.5 && k < 24 {
-        let lo = min_size_m * (1u64 << k) as f64;
-        let hi = (2.0 * lo).min(floor);
-        let cell_m = t.classes.cell_sizes * hi;
-        let edge0 = m::PI / 2.0 * r_world;
-        let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
-        classes.push((k, lo, hi, level));
+    while t.classes.min_size_m * ((1u64 << k) as f64) < top && k < 24 {
+        let lo = t.classes.min_size_m * (1u64 << k) as f64;
+        let hi = (2.0 * lo).min(top);
+        if hi > min_size_m {
+            let cell_m = t.classes.cell_sizes * hi;
+            let edge0 = m::PI / 2.0 * r_world;
+            let level = m::ceil(m::log2((edge0 / cell_m).max(1.0))).clamp(0.0, 30.0) as u32;
+            classes.push((k, lo, hi, level));
+        }
         k += 1;
     }
     // Cells per class, gathered by walking the window on a grid finer than a cell.
@@ -588,6 +688,10 @@ pub fn place(
         }
         cells_by_class.push(set);
     }
+    // The kernel's stamps round the window: what they switch on reaches
+    // the drawn rows (their slope is already in the floor tiles).
+    let stamped = atlas.stamps_near(site, radius_m, world.floor_level);
+    let near_facts = atlas.stamps_near(site, radius_m + 3.0 * top, world.floor_level);
     let mut reader = Reader::new(world);
     let mut placed: Vec<Placed> = vec![];
     let mut info = vec![];
@@ -646,6 +750,18 @@ pub fn place(
                     }
                 }
             }
+            for p in &near_facts {
+                let dist = m::acos(dot(d, p.dir).clamp(-1.0, 1.0)) * r_world;
+                if let Some(&pr) = row_index.get(p.row.as_str()) {
+                    for th in &t.rows[pr].then {
+                        if dist <= th.within * p.size_m {
+                            if let Some(&ti) = row_index.get(th.row.as_str()) {
+                                boost[ti] *= th.boost;
+                            }
+                        }
+                    }
+                }
+            }
             let tan_tile = m::tan(s.slope_deg.min(89.0).to_radians());
             let slope_eff = m::atan(tan_tile + m::sqrt(gx * gx + gy * gy)).to_degrees();
             let here = Here {
@@ -657,63 +773,15 @@ pub fn place(
             };
             let edge = m::PI / 2.0 * r_world / n;
             let area_km2 = edge * edge / 1.0e6;
-            let mut expect = vec![0.0; t.rows.len()];
-            let mut sum = 0.0;
-            for (ri, r) in t.rows.iter().enumerate() {
-                if r.per_km2 <= 0.0 || !here.live(&r.where_) {
-                    continue;
-                }
-                let mut rate = r.per_km2 * boost[ri];
-                for sc in &r.scale {
-                    let v = here.field(&sc.field).max(sc.reference * 1e-3);
-                    rate *= m::pow(v / sc.reference, sc.power);
-                }
-                let share = class_share(r, top_size(r, world), lo, hi);
-                let e = rate * share * area_km2;
-                if e.is_finite() && e > 0.0 {
-                    expect[ri] = e;
-                    sum += e;
-                }
-            }
-            if sum <= 0.0 {
+            let Some(dc) = decide(world, t, &here, &boost, [lo, hi], area_km2, key, |u| {
+                downslope(world, d, east, north, gx, gy, u)
+            }) else {
                 continue;
-            }
-            // At most one candidate a cell: crowded rows share it.
-            let scale = if sum > 1.0 { 1.0 / sum } else { 1.0 };
-            let u0 = unit(key(0));
-            let mut acc = 0.0;
-            let mut pick = None;
-            for (ri, e) in expect.iter().enumerate() {
-                acc += e * scale;
-                if u0 < acc {
-                    pick = Some(ri);
-                    break;
-                }
-            }
-            let Some(ri) = pick else { continue };
-            let r = &t.rows[ri];
-            let top = top_size(r, world);
-            let (slo, shi) = (lo.max(r.size_m[0]), hi.min(top));
-            if shi <= slo {
-                continue;
-            }
-            let size = size_in(r.size_slope, slo, shi, unit(key(3)));
-            let facing = match r.facing.as_str() {
-                "wind" => {
-                    if b.wind_u_m_s >= 0.0 {
-                        0.0
-                    } else {
-                        m::PI
-                    }
-                }
-                "downslope" => downslope(world, d, east, north, gx, gy, unit(key(4))),
-                _ => m::TAU * unit(key(4)),
             };
-            let feature_age = unit(key(5)) * s.age_myr.max(0.0);
-            let softness = r
-                .softens_myr
-                .map(|t| m::exp(-feature_age / t.max(1e-9)))
-                .unwrap_or(1.0);
+            if dc.size_m < min_size_m {
+                continue;
+            }
+            let r = &t.rows[dc.row];
             let (lat, lon) = (
                 m::asin(d[2].clamp(-1.0, 1.0)).to_degrees(),
                 m::atan2(d[1], d[0]).to_degrees(),
@@ -725,10 +793,10 @@ pub fn place(
                 y_m: y,
                 lat_deg: lat,
                 lon_deg: lon,
-                size_m: size,
-                height_m: r.aspect * size * softness,
-                facing_rad: facing,
-                softness,
+                size_m: dc.size_m,
+                height_m: r.aspect * dc.size_m * dc.softness,
+                facing_rad: dc.facing_rad,
+                softness: dc.softness,
                 cell: [f as u32, level, i, j],
                 class: k,
             });
@@ -747,10 +815,19 @@ pub fn place(
         radius_m,
         min_size_m,
         floor_m: floor,
+        stamped_from_m: top,
         classes: info,
         landforms: placed,
+        stamped,
         counts,
     })
+}
+
+/// The smallest feature the tiles at `floor_level` carry, m: below it the
+/// GPU draws a row's features (GU3), from it up the kernel stamps them into
+/// its heights (GU3b).
+pub fn carried_min_m(atlas: &Atlas, floor_level: u8) -> f64 {
+    atlas.min_feature_km(floor_level) * 1000.0
 }
 
 /// The address the place hash is seeded from: the atlas's body.
