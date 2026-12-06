@@ -18,7 +18,7 @@
 
 <script lang="ts">
   import { addBookmark, isStamp, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
-  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
@@ -272,17 +272,10 @@
   let ovRecipe = $state<string | null>(null);
   let ovTier = $state<string | null>(null);
   let ovSpin = $state<boolean | null>(null);
-  // R4: recipes edited on this device. Kept in this browser (a per-viewer look), never in the campaign or the kernel.
-  const MINE = "sse4.recipes.mine";
-  const loadMine = (): RecipeDoc[] => {
-    try {
-      const x = JSON.parse(localStorage.getItem(MINE) ?? "[]");
-      return Array.isArray(x) ? x : [];
-    } catch {
-      return [];
-    }
-  };
+  // R4: recipes the user edited. A look, never in the kernel; kept on this device and with the campaign (made.ts).
+  const loadMine = (): RecipeDoc[] => readMade("recipes") as unknown as RecipeDoc[];
   let mine = $state<RecipeDoc[]>(loadMine());
+  $effect(() => onMade((k) => k === "recipes" && (mine = loadMine())));
   let editing = $state(false);
   let edits = $state<RecipeEdit[]>([]);
   let editName = $state("");
@@ -296,22 +289,14 @@
     const d = draft;
     if (!d?.ok) return;
     mine = [...mine.filter((r) => r.id !== d.doc.id), d.doc];
-    try {
-      localStorage.setItem(MINE, JSON.stringify(mine));
-    } catch {
-      /* kept for this page only */
-    }
+    writeMade("recipes", $state.snapshot(mine)); // when storage refuses, kept for this page only
     ovRecipe = d.doc.id;
     editing = false;
     edits = [];
   }
   function forget(id: string) {
     mine = mine.filter((r) => r.id !== id);
-    try {
-      localStorage.setItem(MINE, JSON.stringify(mine));
-    } catch {
-      /* ignore */
-    }
+    writeMade("recipes", $state.snapshot(mine));
     if (ovRecipe === id) ovRecipe = null;
   }
 

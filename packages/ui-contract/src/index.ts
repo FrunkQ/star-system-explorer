@@ -3,6 +3,8 @@
 export type { Json } from "./json.ts";
 export { YEAR_S, INTENT_KINDS, checkIntent, yearsToSeconds, secondsToYears } from "./intent.ts";
 export type { Intent, IntentKind, IntentSchema } from "./intent.ts";
+export { SHARED_WRITE_OPS, LOCAL_WRITE_OPS, OPENING_OPS, WRITE_WHEN_APPLIED, doorFor, type Door, type WriteOp } from "./writes.ts";
+export { MADE_KINDS, MADE_PREFIX, readMade, writeMade, allMade, mergeMade, onMade, keepComposed, handedOver, type Made, type MadeKind } from "./made.ts";
 export { audienceOf, decide, gmSeat, tableSeat, sharedTableSeat, within, waitingLineFits } from "./seat.ts";
 export type { Seat, AutoApprove, Decision, HeldGround } from "./seat.ts";
 export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, updateSeat, oneLayoutPerRole, removeSeat, checkSeats, startIntents, discoverIntent, joinLink, outputLink, sealedLink, fogViews } from "./seats.ts";
@@ -46,6 +48,7 @@ export { showReference } from "./reference.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
 export * from "./view-controls.ts";
+export * from "./wire-look.ts";
 export * from "./flight-hud.ts";
 export * from "./composite.ts";
 export * from "./view-lens.ts";

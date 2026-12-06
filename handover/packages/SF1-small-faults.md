@@ -18,9 +18,10 @@ fix the core rather than work round it; "Save space... Pack things up for the ke
    outside the prefix, or one it cannot work out and is not listed with a reason, fails. Seen red on all of them.
    User-made things (lenses, styles, symbologies, recipes, composed screens) move to one store under
    `sse4.made.` in the thread "Fix lost writes in saves and shared play", and Reset settings keeps that prefix.
-3. **Autosave.** The save and the autosave watch now read one list (`workspaceKept` in `App.svelte`), so party, unit
-   choices, overlay anchors and quieted warnings start an autosave like everything else the save keeps. The running
-   clock stays out of the watch (it moves every frame). TP1's float-dates ledger drops one for App.svelte.
+3. **Autosave.** Fixed by the same cause in PR 1015 ("Fix lost writes in saves and shared play"), which merged
+   first: the save and the autosave watch read one list (`workspaceNow` in `App.svelte`), so party, unit choices,
+   overlay anchors and quieted warnings start an autosave. This package's own copy (`workspaceKept`) was dropped in
+   the merge in favour of that one.
 4. **One `deep_envelope`.** `sse_surface::deep_envelope(share, mass, density)`: the envelope's mass share decides when
    known (formation's `atmosphere.h2_envelope_fraction`, over 0.001), else the bulk-density test for recorded worlds.
    Grown worlds and recorded worlds use the same function; no golden moved.

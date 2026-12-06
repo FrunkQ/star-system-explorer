@@ -1759,70 +1759,13 @@ pub(crate) fn star_distance_au(bodies: &[sse_surface::Body], b: &sse_surface::Bo
     None
 }
 
-/// Orbit atlases kept so that reopening a world reuses its plate run.
-pub const ORBIT_CACHE_SIZE: usize = 8;
-
-/// Recent Orbit-level atlases by key, newest last.
-pub(crate) type OrbitCache = Vec<(String, sse_surface::atlas::Atlas)>;
-
-/// Surface envelopes kept by the world they were built from (PQ0). An
-/// envelope is a pure function of the world and the fixed scenario settings,
-/// so an equal world gives the same envelope: kept, the tile reads that follow
-/// one another do not rebuild every world's (0.3 s on the sample Sol).
-pub(crate) type EnvelopeCache = Vec<(sse_surface::Body, sse_surface::SurfaceEnvelope)>;
-/// Worlds whose envelopes are kept (a few systems' worth).
-pub const ENVELOPE_CACHE_SIZE: usize = 128;
-
-/// Every world's envelope, from the cache where the same world was seen.
+/// Every world's envelope, each from the kernel's store where the same
+/// world was seen (stage `surface.envelope`, KR2).
 fn envelopes_of(
-    cache: &mut EnvelopeCache,
     s: &sse_surface::SurfaceSettings,
     bodies: &[sse_surface::Body],
 ) -> Vec<sse_surface::SurfaceEnvelope> {
-    bodies
-        .iter()
-        .map(|b| match cache.iter().position(|(k, _)| k == b) {
-            Some(i) => cache[i].1.clone(),
-            None => {
-                let e = sse_surface::envelope(s, b);
-                if cache.len() >= ENVELOPE_CACHE_SIZE {
-                    cache.remove(0);
-                }
-                cache.push((b.clone(), e.clone()));
-                e
-            }
-        })
-        .collect()
-}
-
-/// The Orbit atlas of one world from the cache, or worked out and kept.
-/// The Orbit atlas cache's key: the world, seed and epoch, and the survey
-/// options that change it (SOL5's measured air, SW1's star distance).
-fn orbit_cache_key(
-    env: &sse_surface::SurfaceEnvelope,
-    seed: &Seed,
-    epoch_gyr: f64,
-    opts: &sse_surface::survey::SurveyOptions,
-) -> String {
-    format!(
-        "{}/{}",
-        sse_surface::detail::orbit_key(env, seed, epoch_gyr),
-        serde_json::to_string(&(
-            &opts.gases,
-            opts.star_distance_au,
-            opts.fresh_ice_kg_m2_s,
-            opts.belt_w_m2,
-            opts.plasma.map(|p| {
-                (
-                    p.trailing_w_m2,
-                    p.leading_w_m2,
-                    p.cold_ions_kg_m2_s,
-                    p.cold_ion_mass_u,
-                )
-            }),
-        ))
-        .expect("plain data")
-    )
+    bodies.iter().map(|b| sse_surface::envelope(s, b)).collect()
 }
 
 /// The survey options a world's Orbit atlas is built with, from its record.
@@ -1884,31 +1827,18 @@ pub(crate) fn fresh_ice_of(
     sse_surface::fresh_ice::fresh_ice(&worlds, i, seed)
 }
 
-fn orbit_atlas<'c>(
-    cache: &'c mut OrbitCache,
+/// A world's Orbit atlas (S16), from the kernel's store or worked out and
+/// kept (stage `surface.orbit_atlas`, KR2): built at the date it is filed
+/// under, its thousand-year grain.
+fn orbit_atlas(
     s: &sse_surface::SurfaceSettings,
     body: &sse_surface::Body,
-    env: &sse_surface::SurfaceEnvelope,
     seed: &Seed,
     epoch_gyr: f64,
     opts: &sse_surface::survey::SurveyOptions,
-) -> Result<&'c mut sse_surface::atlas::Atlas, String> {
-    let key = orbit_cache_key(env, seed, epoch_gyr, opts);
-    match cache.iter().position(|(k, _)| *k == key) {
-        Some(i) => {
-            let hit = cache.remove(i);
-            cache.push(hit);
-        }
-        None => {
-            let a = sse_surface::detail::orbit_atlas_with(s, body, seed, epoch_gyr, opts)?;
-            if cache.len() >= ORBIT_CACHE_SIZE {
-                cache.remove(0);
-            }
-            cache.push((key, a));
-        }
-    }
-    let last = cache.len() - 1;
-    Ok(&mut cache[last].1)
+) -> std::sync::Arc<Result<sse_surface::atlas::Atlas, String>> {
+    let ask = sse_surface::kept::OrbitAsk::new(s, body, seed, epoch_gyr, opts);
+    sse_kept::get::<sse_surface::kept::OrbitAtlas>(&ask)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2082,24 +2012,23 @@ impl TileAt<'_> {
     fn tile(
         &self,
         tr: &TileRequest,
-        found: Option<(&sse_surface::Body, &sse_surface::SurfaceEnvelope)>,
-        orbits: &mut OrbitCache,
+        found: Option<&sse_surface::Body>,
     ) -> Result<serde_json::Value, String> {
         let key = sse_surface::atlas::TileKey::new(tr.face, tr.level, tr.x, tr.y)
             .ok_or_else(|| "bad tile key".to_string())?;
-        let (b, env) = found.ok_or_else(|| "no surface body at that address".to_string())?;
+        let b = found.ok_or_else(|| "no surface body at that address".to_string())?;
         let opts = orbit_opts(self.facts, self.bodies, self.envelopes, b, self.seed);
         let atlas = orbit_atlas(
-            orbits,
             self.s,
             b,
-            env,
             self.seed,
             (b.age_gyr + self.shift_gyr).max(0.0),
             &opts,
-        )?;
-        atlas.set_year_mean_anomaly(self.year_ma.get(&b.address).copied());
-        match atlas.tile(key, sse_surface::SurveyState::Surveyed) {
+        );
+        let atlas = atlas.as_ref().as_ref().map_err(Clone::clone)?;
+        // PQ15: the season is the date's, asked of the kept atlas.
+        let season = self.year_ma.get(&b.address).copied();
+        match atlas.tile_in(key, sse_surface::SurveyState::Surveyed, season) {
             Ok(tile) if self.packed => Ok(packed_tile(tile)),
             Ok(tile) => Ok(serde_json::to_value(&tile).expect("plain data")),
             Err(r) => Err(format!("{r:?}")),
@@ -2142,8 +2071,6 @@ pub(crate) fn resolved_system(
     tiles: &[TileRequest],
     ask: TileAsk,
     run: Option<&SystemRun>,
-    orbits: &mut OrbitCache,
-    env_cache: &mut EnvelopeCache,
 ) -> Result<Resolved, Response> {
     if tiles.len() > MAX_TILES {
         return Err(err(
@@ -2168,7 +2095,7 @@ pub(crate) fn resolved_system(
     // The tiles are the same either way: a tile reads the world's envelope,
     // its siblings' (fresh ice from plumes), its catalogued gases and its
     // distance from the star, all built here exactly as below.
-    let envelopes = envelopes_of(env_cache, &s, &bodies);
+    let envelopes = envelopes_of(&s, &bodies);
     if ask.only {
         if shift_gyr != 0.0 && source != "formation" {
             if let (Some(sp), Some(then)) = (&spec, measured_myr) {
@@ -2179,10 +2106,7 @@ pub(crate) fn resolved_system(
         let mut out_tiles = vec![];
         let mut refused = vec![];
         for tr in tiles {
-            let found = bodies
-                .iter()
-                .zip(&envelopes)
-                .find(|(b, _)| b.address.to_string() == tr.body);
+            let found = bodies.iter().find(|b| b.address.to_string() == tr.body);
             let at = TileAt {
                 s: &s,
                 seed,
@@ -2193,7 +2117,7 @@ pub(crate) fn resolved_system(
                 year_ma: &year_ma,
                 packed: ask.packed,
             };
-            match at.tile(tr, found, orbits) {
+            match at.tile(tr, found) {
                 Ok(tile) => out_tiles.push(tile),
                 Err(why) => refused.push(refusal(tr, why)),
             }
@@ -2286,10 +2210,7 @@ pub(crate) fn resolved_system(
     // and sea ice are drawn for that season.
     let year_ma = year_phases(&facts, system, at_s, season_spec.as_ref(), tiles, seed);
     for tr in tiles {
-        let found = bodies
-            .iter()
-            .zip(&envelopes)
-            .find(|(b, _)| b.address.to_string() == tr.body);
+        let found = bodies.iter().find(|b| b.address.to_string() == tr.body);
         let at = TileAt {
             s: &s,
             seed,
@@ -2300,7 +2221,7 @@ pub(crate) fn resolved_system(
             year_ma: &year_ma,
             packed: ask.packed,
         };
-        match at.tile(tr, found, orbits) {
+        match at.tile(tr, found) {
             Ok(tile) => out_tiles.push(tile),
             Err(why) => refused.push(refusal(tr, why)),
         }
@@ -2416,18 +2337,24 @@ pub(crate) fn resolved_system(
                         }
                     }
                 }
-                // What stains its ground (TRUE4), when its tiles were read: from
-                // the surveyed atlas's one climate, already in the cache.
-                let key = orbit_cache_key(
-                    e,
-                    seed,
-                    (b.age_gyr + shift_gyr).max(0.0),
-                    &orbit_opts(&facts, &bodies, &envelopes, b, seed),
-                );
-                if let Some((_, a)) = orbits.iter().find(|(k, _)| *k == key) {
-                    let st = sse_surface::stains::stains_of(b, e, a);
-                    if !st.is_empty() {
-                        v["stains"] = serde_json::to_value(st).expect("plain data");
+                // What stains its ground (TRUE4), when this read asks for its
+                // tiles: from the atlas's one climate, which those tiles read.
+                // It used to come whenever the atlas happened to be in the
+                // kernel's cache, so the answer hung on what was asked before
+                // (KR2: keeping must never change an answer).
+                if tiles.iter().any(|tr| tr.body == b.address.to_string()) {
+                    let atlas = orbit_atlas(
+                        &s,
+                        b,
+                        seed,
+                        (b.age_gyr + shift_gyr).max(0.0),
+                        &orbit_opts(&facts, &bodies, &envelopes, b, seed),
+                    );
+                    if let Ok(a) = atlas.as_ref() {
+                        let st = sse_surface::stains::stains_of(b, e, a);
+                        if !st.is_empty() {
+                            v["stains"] = serde_json::to_value(st).expect("plain data");
+                        }
                     }
                 }
                 v
