@@ -1,0 +1,201 @@
+//! GU3b: landforms stamped into the kernel's heights.
+
+use super::super::TileKey;
+use super::*;
+use crate::scenario::{fixtures, settings};
+use crate::survey::{survey_world, Survey, SurveyOptions};
+use sse_core::draw::Seed;
+
+fn surveyed(name: &str) -> Survey {
+    let b = fixtures()
+        .into_iter()
+        .find(|f| f.body.label == name)
+        .expect("fixture")
+        .body;
+    let mut s = crate::detail::orbit_settings(&settings());
+    s.atlas.tile_samples = 32;
+    survey_world(
+        &s,
+        &b,
+        &Seed::from_text("sse4-ground-tests"),
+        b.age_gyr,
+        &SurveyOptions::default(),
+    )
+    .expect("survey")
+}
+
+fn key_at(_a: &Atlas, lat: f64, lon: f64, level: u8) -> TileKey {
+    let (la, lo) = (lat.to_radians(), lon.to_radians());
+    let d = [m::cos(la) * m::cos(lo), m::cos(la) * m::sin(lo), m::sin(la)];
+    let (f, u, v) = face_of(d);
+    let n = (1u64 << level) as f64;
+    let x = (((u + 1.0) * 0.5 * n) as u64).min((1u64 << level) - 1) as u32;
+    let y = (((v + 1.0) * 0.5 * n) as u64).min((1u64 << level) - 1) as u32;
+    TileKey::new(f, level, x, y).unwrap()
+}
+
+#[test]
+#[ignore]
+#[allow(clippy::disallowed_methods, clippy::disallowed_types)]
+fn census_of_stamps() {
+    for name in [
+        "Moon",
+        "Mercury",
+        "Mars",
+        "Earth",
+        "Venus",
+        "Io",
+        "Titan",
+        "Europa",
+        "Triton",
+        "Enceladus",
+        "Wet super-Earth",
+    ] {
+        let sv = surveyed(name);
+        let a = &sv.atlas;
+        let Some(run) = Run::new(a) else {
+            println!("{name}: no stamps");
+            continue;
+        };
+        let floor = run.floor;
+        drop(run);
+        let mut counts: BTreeMap<String, (usize, f64, f64)> = BTreeMap::new();
+        let t0 = std::time::Instant::now();
+        let mut area = 0.0;
+        let mut seen = std::collections::BTreeSet::new();
+        for la in (-60..=60).step_by(15) {
+            for lo in (-180..180).step_by(30) {
+                let k = key_at(a, la as f64, lo as f64, floor);
+                let side = a.spacing_m(floor) * a.settings.tile_samples as f64 / 1000.0;
+                area += side * side;
+                for s in for_tile(a, k) {
+                    if seen.insert(s.cell) {
+                        let e = counts.entry(s.row.clone()).or_default();
+                        e.0 += 1;
+                        e.1 = e.1.max(s.size_m);
+                        e.2 = e.2.max(s.height_m.abs());
+                    }
+                }
+            }
+        }
+        println!(
+            "{name}: {:.0} km² of floor tiles in {:.0} ms",
+            area,
+            t0.elapsed().as_secs_f64() * 1e3
+        );
+        for (r, (n, s, h)) in counts {
+            println!("    {r}: {n}, largest {s:.0} m across, tallest {h:.0} m");
+        }
+    }
+}
+
+/// The first floor tile on a grid of places that holds a stamp, with it.
+fn stamped_tile(a: &Atlas, floor: u8) -> (TileKey, Stamp) {
+    for la in (-60..=60).step_by(15) {
+        for lo in (-180..180).step_by(30) {
+            let k = key_at(a, la as f64, lo as f64, floor);
+            if let Some(s) = for_tile(a, k).into_iter().next() {
+                return (k, s);
+            }
+        }
+    }
+    panic!("no stamp on the grid");
+}
+
+#[test]
+fn a_stamp_is_one_world_from_any_tile_and_any_cache() {
+    let sv = surveyed("Io");
+    let a = &sv.atlas;
+    let floor = Run::new(a).unwrap().floor;
+    let (k, s) = stamped_tile(a, floor);
+    assert!(s.size_m >= Run::new(a).unwrap().base_m, "{s:?}");
+    // Every tile its footprint touches, at every level that carries its
+    // class, holds the same stamp.
+    for level in floor - s.class as u8..=floor + 1 {
+        let d = s.dir;
+        let (f, u, v) = face_of(d);
+        let n = (1u64 << level) as f64;
+        let x = (((u + 1.0) * 0.5 * n) as u64).min((1u64 << level) - 1) as u32;
+        let y = (((v + 1.0) * 0.5 * n) as u64).min((1u64 << level) - 1) as u32;
+        let kk = TileKey::new(f, level, x, y).unwrap();
+        assert!(
+            for_tile(a, kk).contains(&s),
+            "level {level} lacks the stamp"
+        );
+    }
+    // A cold cache builds the same tile (the one under its centre).
+    let k = {
+        let (f, u, v) = face_of(s.dir);
+        let n = (1u64 << floor) as f64;
+        let x = (((u + 1.0) * 0.5 * n) as u64).min((1u64 << floor) - 1) as u32;
+        let y = (((v + 1.0) * 0.5 * n) as u64).min((1u64 << floor) - 1) as u32;
+        let _ = k;
+        TileKey::new(f, floor, x, y).unwrap()
+    };
+    let built = a.build(k);
+    let mut cold = a.clone();
+    cold.stamp_cache = Default::default();
+    assert_eq!(cold.build(k).hash, built.hash);
+    // And the stamp moved the ground.
+    let mut bare = a.clone();
+    bare.stamp_kit = None;
+    assert_ne!(bare.build(k).hash, built.hash);
+}
+
+#[test]
+fn stamped_tiles_keep_within_their_parents_tolerance() {
+    let sv = surveyed("Io");
+    let a = &sv.atlas;
+    let floor = Run::new(a).unwrap().floor;
+    let (k, _) = stamped_tile(a, floor);
+    // The class entering at the floor, and the classes both levels carry.
+    for key in [k, k.parent().unwrap()] {
+        let parent = a.build(key.parent().unwrap());
+        let child = a.build(key);
+        let err = crate::atlas::downsample_error_m(&parent, &child);
+        let tol = a.tolerance_m(key.level);
+        assert!(err <= tol, "level {}: {err} m over {tol} m", key.level);
+    }
+}
+
+#[test]
+#[ignore]
+fn list_stamped_places() {
+    for name in [
+        "Moon",
+        "Mars",
+        "Earth",
+        "Venus",
+        "Io",
+        "Europa",
+        "Triton",
+        "Enceladus",
+    ] {
+        let sv = surveyed(name);
+        let a = &sv.atlas;
+        let floor = Run::new(a).unwrap().floor;
+        let mut seen = std::collections::BTreeSet::new();
+        for la in (-60..=60).step_by(15) {
+            for lo in (-180..180).step_by(30) {
+                let k = key_at(a, la as f64, lo as f64, floor);
+                for s in for_tile(a, k) {
+                    if seen.insert(s.cell) {
+                        let (f, u, v) = face_of(s.dir);
+                        let n = (1u64 << floor) as f64;
+                        println!(
+                            "{name} {} {:.0} m: lat {:.4} lon {:.4} tile {} {} {} {}",
+                            s.row,
+                            s.size_m,
+                            s.lat_deg,
+                            s.lon_deg,
+                            f,
+                            floor,
+                            (((u + 1.0) * 0.5 * n) as u64),
+                            (((v + 1.0) * 0.5 * n) as u64)
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

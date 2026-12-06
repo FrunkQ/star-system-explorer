@@ -1,0 +1,308 @@
+[
+ {
+  "op": "load_stack",
+  "packs": [
+   "$pack:base-physics"
+  ]
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Io",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 1,
+    "level": 10,
+    "x": 512,
+    "y": 170
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Io",
+  "quick": true,
+  "points": [
+   [
+    -29.9774,
+    -179.9461
+   ]
+  ],
+  "site": {
+   "lat_deg": -29.9774,
+   "lon_deg": -179.9461,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Io",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 2,
+    "level": 10,
+    "x": 853,
+    "y": 709
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Io",
+  "quick": true,
+  "points": [
+   [
+    15.1191,
+    120.0049
+   ]
+  ],
+  "site": {
+   "lat_deg": 15.1191,
+   "lon_deg": 120.0049,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Venus",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 4,
+    "level": 12,
+    "x": 2780,
+    "y": 839
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Venus",
+  "quick": true,
+  "points": [
+   [
+    60.0213,
+    30.0033
+   ]
+  ],
+  "site": {
+   "lat_deg": 60.0213,
+   "lon_deg": 30.0033,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Venus",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 5,
+    "level": 12,
+    "x": 3909,
+    "y": 3256
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Venus",
+  "quick": true,
+  "points": [
+   [
+    -45.0017,
+    60.0003
+   ]
+  ],
+  "site": {
+   "lat_deg": -45.0017,
+   "lon_deg": 60.0003,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Mars",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 5,
+    "level": 11,
+    "x": 658,
+    "y": 419
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Mars",
+  "quick": true,
+  "points": [
+   [
+    -60.0128,
+    -150.0773
+   ]
+  ],
+  "site": {
+   "lat_deg": -60.0128,
+   "lon_deg": -150.0773,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Mars",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 3,
+    "level": 11,
+    "x": 340,
+    "y": 1415
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Mars",
+  "quick": true,
+  "points": [
+   [
+    14.9962,
+    -120.0234
+   ]
+  ],
+  "site": {
+   "lat_deg": 14.9962,
+   "lon_deg": -120.0234,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Earth",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 0,
+    "level": 12,
+    "x": 2048,
+    "y": 3412
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Earth",
+  "quick": true,
+  "points": [
+   [
+    29.9775,
+    0.005
+   ]
+  ],
+  "site": {
+   "lat_deg": 29.9775,
+   "lon_deg": 0.005,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Triton",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 5,
+    "level": 10,
+    "x": 695,
+    "y": 811
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Triton",
+  "quick": true,
+  "points": [
+   [
+    -60.1578,
+    30.335
+   ]
+  ],
+  "site": {
+   "lat_deg": -60.1578,
+   "lon_deg": 30.335,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Moon",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 5,
+    "level": 10,
+    "x": 853,
+    "y": 512
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Moon",
+  "quick": true,
+  "points": [
+   [
+    -59.9741,
+    89.9604
+   ]
+  ],
+  "site": {
+   "lat_deg": -59.9741,
+   "lon_deg": 89.9604,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ },
+ {
+  "op": "survey_surface",
+  "fixture": "Europa",
+  "quick": true,
+  "tiles": [
+   {
+    "face": 3,
+    "level": 10,
+    "x": 853,
+    "y": 129
+   }
+  ]
+ },
+ {
+  "op": "read_ground_character",
+  "fixture": "Europa",
+  "quick": true,
+  "points": [
+   [
+    -29.9343,
+    -60.0069
+   ]
+  ],
+  "site": {
+   "lat_deg": -29.9343,
+   "lon_deg": -60.0069,
+   "radius_m": 3000.0,
+   "min_size_m": 40.0
+  }
+ }
+]

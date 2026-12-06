@@ -24,6 +24,9 @@ use sse_core::math as m;
 use sse_core::{Address, ContentHash};
 use std::collections::BTreeMap;
 
+#[path = "stamps.rs"]
+pub mod stamps;
+
 pub const ATLAS_VERSION: &str = "surface-atlas-v1";
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -219,6 +222,10 @@ pub struct Atlas {
     fresh_ice_kg_m2_s: f64,
     /// PQ10a: the top layer of open airless ice (None: PQ12's two-material lag).
     top_layer: Option<Box<crate::top_layer::LayerTable>>,
+    /// GU3b: what the landform table's stamps read (None: no stamps).
+    stamp_kit: Option<std::sync::Arc<stamps::StampKit>>,
+    /// GU3b: coarse land and decided cells kept across tile builds.
+    stamp_cache: std::sync::Arc<std::sync::Mutex<stamps::StampCache>>,
 }
 
 /// S4's craters, plains and shields on an atlas.
@@ -428,6 +435,8 @@ impl Atlas {
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
+            stamp_kit: None,
+            stamp_cache: Default::default(),
         }
     }
 
@@ -550,6 +559,8 @@ impl Atlas {
         features: crate::impacts::Features,
         field: crate::impacts::CraterField,
     ) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         self.renewal_age_myr = renewal_mean_age_myr(&field);
         self.impacts = Some(Box::new(ImpactLayer { features, field }));
         self
@@ -562,6 +573,8 @@ impl Atlas {
         ice: Option<&crate::ice_ground::IceGround>,
         airless: bool,
     ) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         self.ice_ground = ice.is_some_and(|x| x.ice);
         self.airless = airless;
         // Ice ground is the crust: a regime's own deposits laid over it (a
@@ -587,6 +600,8 @@ impl Atlas {
 
     /// PQ12: fresh ice settling on the ground, kg m⁻² s⁻¹ (`fresh_ice::fresh_ice`).
     pub fn with_fresh_ice(mut self, kg_m2_s: Option<f64>) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         self.fresh_ice_kg_m2_s = kg_m2_s.unwrap_or(0.0).max(0.0);
         self
     }
@@ -603,6 +618,8 @@ impl Atlas {
         belt_w_m2: Option<f64>,
         plasma: Option<crate::top_layer::Plasma>,
     ) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         self.top_layer =
             crate::top_layer::TopLayer::new(s, self.fresh_ice_kg_m2_s, belt_w_m2.unwrap_or(0.0))
                 .map(|t| Box::new(t.with_plasma(plasma).table()));
@@ -610,7 +627,46 @@ impl Atlas {
     }
 
     /// SW1: weather bare ground by its exposure age.
+    /// GU3b: stamp the landform table's features the fact floor's tiles can
+    /// carry into the heights, read through the settings in force.
+    pub fn with_landforms(mut self, s: &SurfaceSettings, gravity_m_s2: f64) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
+        self.stamp_kit = Some(std::sync::Arc::new(stamps::StampKit {
+            surf: s.clone(),
+            gs: crate::ground::settings(),
+            table: crate::landforms::table(),
+            gravity: gravity_m_s2,
+        }));
+        self
+    }
+
+    /// GU3b: the stamped landforms within `radius_m` of a direction, from the
+    /// tiles at `level` (most features at the fact floor's level).
+    pub fn stamps_near(&self, d: [f64; 3], radius_m: f64, level: u8) -> Vec<stamps::Stamp> {
+        let Some(mut run) = stamps::Run::new(self) else {
+            return vec![];
+        };
+        let (f, u, v) = face_of(d);
+        let n = (1u64 << level) as f64;
+        let x = (m::floor((u + 1.0) * 0.5 * n).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+        let y = (m::floor((v + 1.0) * 0.5 * n).max(0.0) as u64).min((1u64 << level) - 1) as u32;
+        let Some(key) = TileKey::new(f, level, x, y) else {
+            return vec![];
+        };
+        let r = self.radius_m;
+        run.stamps_for(key)
+            .into_iter()
+            .filter(|s| {
+                m::acos((s.dir[0] * d[0] + s.dir[1] * d[1] + s.dir[2] * d[2]).clamp(-1.0, 1.0)) * r
+                    <= radius_m
+            })
+            .collect()
+    }
+
     pub fn with_weathering(mut self, w: Option<crate::weathering::Weathering>) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         self.weathering = w.filter(|x| x.active);
         self
     }
@@ -619,6 +675,8 @@ impl Atlas {
     /// by each landform's width, cover and material inside regions, cloud
     /// albedo and cloud-top heights, tags.
     pub fn with_regime(mut self, rs: crate::regimes::RegimeSurface) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         self.regime_layer = Some(Box::new(rs));
         self
     }
@@ -628,6 +686,8 @@ impl Atlas {
     /// fact-floor height at the pin equals the pinned height, measured on the
     /// terrain as it stands with every earlier pin in place.
     pub fn with_layers(mut self, mut l: crate::cover::Layers) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
         let pins = std::mem::take(&mut l.pins);
         let max = l.max_relief_m;
         self.layers = Some(Box::new(l));
@@ -955,6 +1015,7 @@ impl Atlas {
             + 0.1
             + self.impact_tolerance_m(child_level)
             + self.regime_tolerance_m(child_level)
+            + stamps::tolerance_m(self, child_level)
     }
 
     /// PQ7: the ground lava floods over, metres: this atlas's own heights
@@ -1073,6 +1134,12 @@ impl Atlas {
     /// Regime landforms near a tile: those with relief at this level, and
     /// those that set cover or material (at every level).
     fn tile_landforms(&self, key: TileKey, tags: &mut Vec<String>) -> TileLandforms {
+        self.tile_landforms_in(key, key.level, tags)
+    }
+
+    /// [`Self::tile_landforms`] over the area of `key` for the features a
+    /// finer `level` carries (GU3b reads a level's land in larger pieces).
+    fn tile_landforms_in(&self, key: TileKey, level: u8, tags: &mut Vec<String>) -> TileLandforms {
         let mut out = TileLandforms::default();
         if self.regime_layer.is_none() && self.layers.is_none() {
             return out;
@@ -1086,7 +1153,7 @@ impl Atlas {
         );
         let half =
             1.5 * self.spacing_m(key.level) * self.settings.tile_samples as f64 / self.radius_m;
-        let min = self.min_feature_km(key.level);
+        let min = self.min_feature_km(level);
         for l in self.all_landforms() {
             let reach = (0.5 * l.size_km + 2.0 * l.width_km) / rk;
             if m::acos(crate::sketch::dot(l.dir, centre).clamp(-1.0, 1.0)) > half + reach {
@@ -1119,11 +1186,18 @@ impl Atlas {
 
     /// The craters, shields and plains that can touch a tile at its level.
     fn tile_features(&self, key: TileKey) -> TileFeatures {
-        let mut tf = self.tile_impact_features(key);
+        self.tile_features_in(key, key.level, true)
+    }
+
+    /// [`Self::tile_features`] over the area of `key` for the features a
+    /// finer `level` carries; without the keyed small craters unless `small`
+    /// (GU3b's rows read the broad land: listed craters, shields, plains).
+    fn tile_features_in(&self, key: TileKey, level: u8, small: bool) -> TileFeatures {
+        let mut tf = self.tile_impact_features(key, level, small);
         if let Some(ly) = &self.layers {
             let rk = self.radius_m / 1000.0;
             let (centre, half) = self.centre_half(key);
-            let min = self.min_feature_km(key.level);
+            let min = self.min_feature_km(level);
             for c in &ly.craters {
                 if c.d_km >= min
                     && m::acos(crate::sketch::dot(c.dir, centre).clamp(-1.0, 1.0))
@@ -1141,7 +1215,7 @@ impl Atlas {
     }
 
     /// S4's craters, shields and plains that can touch a tile at its level.
-    fn tile_impact_features(&self, key: TileKey) -> TileFeatures {
+    fn tile_impact_features(&self, key: TileKey, level: u8, small: bool) -> TileFeatures {
         let mut tf = TileFeatures::default();
         let Some(ip) = &self.impacts else { return tf };
         let f = &ip.features;
@@ -1158,7 +1232,7 @@ impl Atlas {
         // Half the tile's diagonal, angle, with margin for the tangent warp.
         let half =
             1.5 * self.spacing_m(key.level) * self.settings.tile_samples as f64 / self.radius_m;
-        let min = self.min_feature_km(key.level);
+        let min = self.min_feature_km(level);
         let near = |d: [f64; 3], reach_km: f64| {
             m::acos(crate::sketch::dot(d, centre).clamp(-1.0, 1.0)) <= half + reach_km / rk
         };
@@ -1185,7 +1259,7 @@ impl Atlas {
         }
         // Small craters: every band this level carries, from the cells that
         // hold the tile's samples and their neighbours.
-        let bands = self.bands_at(key.level);
+        let bands = if small { self.bands_at(level) } else { 0 };
         let s = self.settings.tile_samples as i64;
         for k in 0..bands {
             let (_, hi) = ip.field.band(f.listed_d_km, k);
@@ -1328,6 +1402,104 @@ impl Atlas {
     }
 
     /// Build a tile regardless of disclosure (the GM's own machine, tests).
+    /// The ground at one direction before the cover layers: material, cover,
+    /// surface age and the river code, from the plate history or the regime,
+    /// the lava plains and the regions (S6, S7) that hold the place. One
+    /// sample of [`Self::build`]; GU3b's landform rows read it at any place.
+    pub(crate) fn ground_base<'l>(
+        &self,
+        d: [f64; 3],
+        liquid: bool,
+        feats: &TileFeatures,
+        regions: impl Iterator<Item = &'l crate::regimes::Landform>,
+    ) -> GroundBase {
+        let style = self.model.style.as_str();
+        let rk = self.radius_m / 1000.0;
+        let plate_cell = self.plates.as_ref().map(|ps| (ps, ps.grid.cell_at(d)));
+        let (mut mat, mut cov) = match (style, plate_cell) {
+            (_, Some((ps, pc))) => (
+                match (ps.land_material, &ps.flow) {
+                    // Debris laid down: ice on an ice world,
+                    // regolith where no air or water sorted it.
+                    (_, Some(f)) if f[pc].2 && self.ice_ground => 3u8,
+                    (_, Some(f)) if f[pc].2 && self.airless => 2u8,
+                    (_, Some(f)) if f[pc].2 => 4u8,
+                    (Some(mat), _) if !liquid => mat,
+                    _ if ps.continental[pc] => 1u8,
+                    _ => 0,
+                },
+                if liquid || ps.flow.as_ref().is_some_and(|f| f[pc].1) {
+                    1u8
+                } else {
+                    0
+                },
+            ),
+            _ => match style {
+                "plates" if liquid => (0u8, 1u8),
+                "ocean" => (0, 1),
+                "smooth" if liquid => (5, 2),
+                "dunes" if liquid => (3, 3),
+                _ => (self.material_land, 0),
+            },
+        };
+        let mut mat_override: Option<u8> = None;
+        // Ocean floor is young everywhere on a plate world; the plate
+        // history (S2) writes real crust ages.
+        let a = if let Some((ps, pc)) = plate_cell {
+            ps.age_myr[pc]
+        } else if style == "plates" && liquid {
+            self.regime_age_myr.min(200.0)
+        } else {
+            self.regime_age_myr
+        };
+        let a = self.renewal_age_myr.map_or(a, |x| a.min(x));
+        let a = match feats.plains_at(d, rk) {
+            Some(t) if !liquid => {
+                // Lava plains; an ice world's floods are refrozen ice.
+                mat_override = Some(if self.ice_ground { 3 } else { 0 });
+                a.min((self.epoch_myr as f64 - t).max(0.0))
+            }
+            _ => a,
+        };
+        for l in regions {
+            if crate::regimes::landform_height(l, d, rk).1 {
+                if let Some(mi) = l
+                    .material
+                    .as_deref()
+                    .and_then(|x| MATERIALS.iter().position(|y| *y == x))
+                {
+                    mat_override = Some(mi as u8);
+                }
+                if let Some(ci) = l
+                    .cover
+                    .as_deref()
+                    .and_then(|x| COVERS.iter().position(|y| *y == x))
+                {
+                    cov = ci as u8;
+                }
+            }
+        }
+        if let Some(mm) = mat_override {
+            mat = mm;
+        }
+        let flow = plate_cell.and_then(|(ps, pc)| {
+            ps.flow.as_ref().map(|f| {
+                let (river, _, _, cells) = f[pc];
+                if river {
+                    (1.0 + 8.0 * m::log2(cells.max(1.0))).min(255.0) as u8
+                } else {
+                    0
+                }
+            })
+        });
+        GroundBase {
+            material: mat,
+            cover: cov,
+            age_myr: a,
+            flow,
+        }
+    }
+
     pub fn build(&self, key: TileKey) -> Tile {
         let s = self.settings.tile_samples as i64;
         let n = (1u64 << key.level) as f64;
@@ -1345,6 +1517,15 @@ impl Atlas {
             near_blocks(key, s, ls.len(), |k| (ls[k].dir, cuts[k]))
         };
         let relief_blocks = land_reach(&lands.relief);
+        // GU3b: the landform table's features this level carries.
+        let stamps = stamps::for_tile(self, key);
+        let stamp_blocks = stamps::blocks(key, s, &stamps);
+        let mut rows: Vec<&str> = stamps.iter().map(|x| x.row.as_str()).collect();
+        rows.sort_unstable();
+        rows.dedup();
+        feats
+            .tags
+            .extend(rows.iter().map(|r| format!("landform:{r}")));
         let region_blocks = land_reach(&lands.regions);
         let deck = self.regime_layer.as_ref().and_then(|r| r.clouds.as_ref());
         let storms = deck.map_or(vec![], |c| c.storm_reach(rk));
@@ -1373,6 +1554,9 @@ impl Atlas {
                 }
                 if near.len() < lands.relief.len() {
                     h += 0.0;
+                }
+                for &k in stamp_blocks.at((i + 1) as usize, (j + 1) as usize) {
+                    h += stamps[k as usize].height_at(d, self.radius_m);
                 }
                 if let Some(c) = deck {
                     let (al, ch) = c.at_with(d, rk, &storms);
@@ -1403,7 +1587,6 @@ impl Atlas {
         let mut colour: Vec<u32> = vec![];
         let mut maturity: Vec<u8> = vec![];
         let mut top_rgb: Vec<u16> = vec![];
-        let style = self.model.style.as_str();
         let dist = |a: [f64; 3], b: [f64; 3]| {
             let d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
             m::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) * self.radius_m
@@ -1425,91 +1608,20 @@ impl Atlas {
                 let sl = m::atan(m::sqrt(gx * gx + gy * gy)).to_degrees();
                 slope.push(m::round(sl * 10.0) as u16);
                 elevation_dm.push(m::round(h * 10.0) as i32);
-                let liquid = p.liquid;
-                let plate_cell = self
-                    .plates
-                    .as_ref()
-                    .map(|ps| (ps, ps.grid.cell_at(dirs[c])));
-                let (mat, cov) = match (style, plate_cell) {
-                    (_, Some((ps, pc))) => (
-                        match (ps.land_material, &ps.flow) {
-                            // Debris laid down: ice on an ice world,
-                            // regolith where no air or water sorted it.
-                            (_, Some(f)) if f[pc].2 && self.ice_ground => 3u8,
-                            (_, Some(f)) if f[pc].2 && self.airless => 2u8,
-                            (_, Some(f)) if f[pc].2 => 4u8,
-                            (Some(mat), _) if !liquid => mat,
-                            _ if ps.continental[pc] => 1u8,
-                            _ => 0,
-                        },
-                        if liquid || ps.flow.as_ref().is_some_and(|f| f[pc].1) {
-                            1u8
-                        } else {
-                            0
-                        },
-                    ),
-                    _ => match style {
-                        "plates" if liquid => (0u8, 1u8),
-                        "ocean" => (0, 1),
-                        "smooth" if liquid => (5, 2),
-                        "dunes" if liquid => (3, 3),
-                        _ => (self.material_land, 0),
-                    },
-                };
-                let mut mat_override: Option<u8> = None;
-                material.push(mat);
-                cover.push(cov);
-                // Ocean floor is young everywhere on a plate world; the plate
-                // history (S2) writes real crust ages.
-                let a = if let Some((ps, pc)) = plate_cell {
-                    ps.age_myr[pc]
-                } else if style == "plates" && liquid {
-                    self.regime_age_myr.min(200.0)
-                } else {
-                    self.regime_age_myr
-                };
-                let a = self.renewal_age_myr.map_or(a, |x| a.min(x));
-                let a = match feats.plains_at(dirs[c], self.radius_m / 1000.0) {
-                    Some(t) if !liquid => {
-                        // Lava plains; an ice world's floods are refrozen ice.
-                        mat_override = Some(if self.ice_ground { 3 } else { 0 });
-                        a.min((self.epoch_myr as f64 - t).max(0.0))
-                    }
-                    _ => a,
-                };
-                age.push(m::round(a) as u32);
-                for &k in region_blocks.at(i + 1, j + 1) {
-                    let l = &lands.regions[k as usize];
-                    if crate::regimes::landform_height(l, dirs[c], rk).1 {
-                        if let Some(mi) = l
-                            .material
-                            .as_deref()
-                            .and_then(|x| MATERIALS.iter().position(|y| *y == x))
-                        {
-                            mat_override = Some(mi as u8);
-                        }
-                        if let (Some(ci), Some(last)) = (
-                            l.cover
-                                .as_deref()
-                                .and_then(|x| COVERS.iter().position(|y| *y == x)),
-                            cover.last_mut(),
-                        ) {
-                            *last = ci as u8;
-                        }
-                    }
-                }
-                if let (Some(mm), Some(last)) = (mat_override, material.last_mut()) {
-                    *last = mm;
-                }
-                if let Some((ps, pc)) = plate_cell {
-                    if let Some(f) = &ps.flow {
-                        let (river, _, _, cells) = f[pc];
-                        flow.push(if river {
-                            (1.0 + 8.0 * m::log2(cells.max(1.0))).min(255.0) as u8
-                        } else {
-                            0
-                        });
-                    }
+                let g = self.ground_base(
+                    dirs[c],
+                    p.liquid,
+                    &feats,
+                    region_blocks
+                        .at(i + 1, j + 1)
+                        .iter()
+                        .map(|&k| &lands.regions[k as usize]),
+                );
+                material.push(g.material);
+                cover.push(g.cover);
+                age.push(m::round(g.age_myr) as u32);
+                if let Some(f) = g.flow {
+                    flow.push(f);
                 }
                 let mut al = p.albedo;
                 // IG1: bare airless ground reflects as its material does (the
@@ -1737,8 +1849,18 @@ impl Atlas {
     }
 }
 
+/// The ground at one direction before the cover layers ([`Atlas::ground_base`]).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct GroundBase {
+    pub material: u8,
+    pub cover: u8,
+    /// Before rounding, Myr.
+    pub age_myr: f64,
+    pub flow: Option<u8>,
+}
+
 #[derive(Default)]
-struct TileLandforms {
+pub(crate) struct TileLandforms {
     relief: Vec<crate::regimes::Landform>,
     regions: Vec<crate::regimes::Landform>,
 }
@@ -1747,7 +1869,7 @@ struct TileLandforms {
 const NEAR_BLOCK: usize = 16;
 
 /// Per block of a tile's samples, the features that can touch it.
-struct NearBlocks {
+pub(crate) struct NearBlocks {
     nb: usize,
     lists: Vec<Vec<u32>>,
 }
@@ -1817,7 +1939,7 @@ fn near_blocks(
 
 /// Features that can touch one tile (gathered once per tile build).
 #[derive(Default)]
-struct TileFeatures {
+pub(crate) struct TileFeatures {
     craters: Vec<crate::impacts::Crater>,
     /// Per crater, the cosine beyond which it adds nothing.
     reach: Vec<f64>,
