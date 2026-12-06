@@ -1429,6 +1429,32 @@ fn airless_ground_weathers_with_exposure_age() {
         assert!(t.get("maturity").is_none(), "air stops weathering");
     }
     let mercury = survey(&mut k, "Mercury");
+    // L5: lava plains are dark seas only as far as their rock holds the mare
+    // soils' iron. The Moon's (rich in FeO here) are; Mercury's iron went to
+    // its core, so its plains reflect as its highland soil does.
+    let by_material = |s: &serde_json::Value| {
+        let (mut sum, mut n) = ([0.0f64; 9], [0usize; 9]);
+        for t in s["survey"]["tiles"].as_array().unwrap() {
+            let mats = t["material"].as_array().unwrap();
+            for (a, m) in t["albedo"].as_array().unwrap().iter().zip(mats) {
+                let m = m.as_u64().unwrap() as usize;
+                sum[m] += a.as_f64().unwrap();
+                n[m] += 1;
+            }
+        }
+        let mean = |m: usize| sum[m] / n[m].max(1) as f64;
+        (mean(0), mean(2)) // basalt, regolith
+    };
+    let (moon_plains, moon_high) = by_material(&moon);
+    let (merc_plains, merc_high) = by_material(&mercury);
+    assert!(
+        moon_plains < 0.7 * moon_high,
+        "the Moon's maria are dark: {moon_plains} {moon_high}"
+    );
+    assert!(
+        merc_plains > 0.9 * merc_high,
+        "Mercury's plains are not dark seas: {merc_plains} {merc_high}"
+    );
     let w = &mercury["survey"]["weathering"];
     assert_eq!(w["active"], true, "{w}");
     // Closer in, the wind is stronger, so Mercury's soil matures faster where

@@ -218,6 +218,8 @@ pub struct Atlas {
     renewal_age_myr: Option<f64>,
     /// IG1: no air to speak of, so worn-down debris is regolith, not sediment.
     airless: bool,
+    /// L5: 0 (plains reflect as highland soil) to 1 (as mare soil).
+    plains_iron: f64,
     /// PQ12: fresh ice settling on the ground (plume fallout, ring grains),
     /// kg m⁻² s⁻¹, which buries the dark lag on old ice.
     fresh_ice_kg_m2_s: f64,
@@ -440,6 +442,7 @@ impl Atlas {
             weathering: None,
             ice_ground: false,
             airless: false,
+            plains_iron: 1.0,
             renewal_age_myr: None,
             fresh_ice_kg_m2_s: 0.0,
             top_layer: None,
@@ -607,6 +610,15 @@ impl Atlas {
         if let Some(ps) = self.plates.as_mut() {
             ps.land_material = ps.land_material.map(|x| land(ice, airless, x));
         }
+        self
+    }
+
+    /// L5: how far an airless world's lava plains reflect as iron-rich mare
+    /// soil rather than iron-poor highland soil (`ice_ground::plains_iron_share`).
+    pub fn with_plains_iron(mut self, share: f64) -> Self {
+        // What stamps read changed: start their cache again.
+        self.stamp_cache = Default::default();
+        self.plains_iron = share.clamp(0.0, 1.0);
         self
     }
 
@@ -1772,7 +1784,9 @@ impl Atlas {
                 if COVERS[*cover.last().expect("pushed") as usize] == "none" && self.airless {
                     let go = crate::ice_ground::ground_optics();
                     match mat_now {
-                        "basalt" => al = go.basalt,
+                        // L5: plains as dark as mare soil only as far as
+                        // their rock holds the mare samples' iron.
+                        "basalt" => al = go.regolith + self.plains_iron * (go.basalt - go.regolith),
                         "regolith" => al = go.regolith,
                         "ice" => al = go.ice,
                         _ => {}

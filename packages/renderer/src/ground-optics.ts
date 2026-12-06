@@ -38,7 +38,7 @@ export function reflectanceAt(t: ReflectanceTable, nm: number): number {
 export const bandsOf = (t: ReflectanceTable): V3 => [reflectanceAt(t, GROUND_BANDS_NM[0]), reflectanceAt(t, GROUND_BANDS_NM[1]), reflectanceAt(t, GROUND_BANDS_NM[2])];
 
 /** Which sheet rows each ground material reads, fresh and fully weathered. */
-export type GroundRowNames = Record<string, { fresh?: string; mature?: string }>;
+export type GroundRowNames = Record<string, { fresh?: string; mature?: string; feo?: number }>;
 
 /**
  * The material-to-row naming of an airless world's ground (ground-rows.json), for a world whose surface record does

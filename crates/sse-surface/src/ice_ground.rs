@@ -197,6 +197,10 @@ pub struct GroundRow {
     pub fresh: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mature: Option<String>,
+    /// FeO's share by mass of the samples behind the rows: how much iron
+    /// the measured soil carries, so a world's own iron can be set against it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feo: Option<f64>,
 }
 
 /// PQ6b: which data sheet rows each bare ground material reads (base-surface
@@ -221,6 +225,22 @@ impl GroundRows {
         } else {
             &self.under_air
         }
+    }
+}
+
+/// Mercury's colour (L5): how far an airless world's lava plains are from
+/// the low-iron highland soil towards the iron-rich mare soil, 0 to 1, by
+/// its rock's FeO against the FeO of the samples behind the two rows
+/// (base-surface `ground.airless`: regolith and basalt). Mare soil is dark
+/// for its iron (and the titanium that goes with it, not counted): plains
+/// melted from iron-poor rock (Mercury's) are not, so they reflect as the
+/// highland soil does. 1 (the mare rows, as before) when either row has no
+/// FeO.
+pub fn plains_iron_share(rows: &GroundRows, rock_feo: f64) -> f64 {
+    let feo = |m: &str| rows.airless.get(m).and_then(|r| r.feo);
+    match (feo("regolith"), feo("basalt")) {
+        (Some(lo), Some(hi)) if hi > lo => ((rock_feo - lo) / (hi - lo)).clamp(0.0, 1.0),
+        _ => 1.0,
     }
 }
 

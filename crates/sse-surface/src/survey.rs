@@ -336,7 +336,11 @@ fn chain(
         .with_ice_ground(
             ice.as_ref(),
             body.pressure_bar < crate::weathering::AIR_STOPS_BAR,
-        );
+        )
+        .with_plains_iron(crate::ice_ground::plains_iron_share(
+            &s.ground,
+            crate::stains::rust_iron(body.core_mass_fraction).0,
+        ));
     let inp = CoverInputs {
         air,
         water: oceans || body.water_fraction > 0.0,
