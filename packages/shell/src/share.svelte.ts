@@ -84,7 +84,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
   const knownAt = new Map<string, Set<string> | "asking">();
   const audienceFor = (role: string) => (role === "" ? "everyone" : (st.plan.seats.find((x) => x.id === role)?.audience ?? "everyone"));
   function knows(audience: string, scope: string, about: string): boolean | null {
-    if (audience === "all") return true;
+    if (audience === "gm") return true;
     const k = `${audience}|${scope}`;
     const had = knownAt.get(k);
     if (had === "asking") return null;
@@ -246,7 +246,7 @@ export async function createShare(session: Session, opening: { universe: { id: s
       if (!st.room || !seat) return [];
       const screens = seat.screens?.length ? seat.screens : [null];
       const own = sealed.get(seat.id);
-      return screens.map((screen) => ({ screen, href: own ? sealedLink(document.baseURI, own.room, seat.id, screen ?? undefined) : joinLink(document.baseURI, st.room!, seat.id, screen ?? undefined) }));
+      return screens.map((screen) => ({ screen, href: own ? sealedLink(document.baseURI, own.room, seat.id, screen ?? undefined) : joinLink(document.baseURI, st.room!, seat.id, screen ?? undefined, host.seatKey(seat.id)) }));
     },
   };
 }

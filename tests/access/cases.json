@@ -1,0 +1,667 @@
+[
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   "gm"
+  ],
+  "expect": true,
+  "why": "the GM meets the gm need"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   "fly"
+  ],
+  "expect": true,
+  "why": "the GM holds every role"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   "seat"
+  ],
+  "expect": true,
+  "why": "the GM is a seat"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "table",
+    "authority": "player",
+    "audience": "everyone"
+   },
+   "seat"
+  ],
+  "expect": true,
+  "why": "any seat meets the seat need"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "table",
+    "authority": "player",
+    "audience": "everyone"
+   },
+   "gm"
+  ],
+  "expect": false,
+  "why": "a player never meets the gm need"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   "fly"
+  ],
+  "expect": false,
+  "why": "a player without the role"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "ana",
+    "authority": "player",
+    "audience": "crew",
+    "roles": [
+     "fly",
+     "plot"
+    ]
+   },
+   "fly"
+  ],
+  "expect": true,
+  "why": "a player holding the role"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "ana",
+    "authority": "player",
+    "audience": "crew",
+    "roles": [
+     "fly",
+     "plot"
+    ]
+   },
+   "scan"
+  ],
+  "expect": false,
+  "why": "roles are exact"
+ },
+ {
+  "fn": "holds",
+  "args": [
+   {
+    "seat": "ana",
+    "authority": "player",
+    "audience": "crew",
+    "roles": [
+     "gm"
+    ]
+   },
+   "gm"
+  ],
+  "expect": false,
+  "why": "a role called gm does not make a player the GM"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   null
+  ],
+  "expect": {
+   "ok": "gm"
+  },
+  "why": "the GM asking for no audience sees as the GM"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   ""
+  ],
+  "expect": {
+   "ok": "gm"
+  },
+  "why": "an empty audience is no audience"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   "crew"
+  ],
+  "expect": {
+   "ok": "crew"
+  },
+  "why": "the GM may look as any audience"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   "everyone"
+  ],
+  "expect": {
+   "ok": "everyone"
+  },
+  "why": "the GM may look as the table"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   null
+  ],
+  "expect": {
+   "ok": "crew"
+  },
+  "why": "a player asking for none sees as themselves, never the GM"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   "crew"
+  ],
+  "expect": {
+   "ok": "crew"
+  },
+  "why": "a player naming their own audience"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   "gm"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a player naming the GM is refused"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   "pirates"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a player naming another audience is refused"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "table",
+    "authority": "player",
+    "audience": "everyone"
+   },
+   null
+  ],
+  "expect": {
+   "ok": "everyone"
+  },
+  "why": "the table sees as everyone"
+ },
+ {
+  "fn": "audience_for",
+  "args": [
+   {
+    "seat": "table",
+    "authority": "player",
+    "audience": "everyone"
+   },
+   "crew"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "the table may not look as a named audience"
+ },
+ {
+  "fn": "writer_for",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   null
+  ],
+  "expect": "gm",
+  "why": "the GM writes as gm"
+ },
+ {
+  "fn": "writer_for",
+  "args": [
+   {
+    "seat": "gm",
+    "authority": "gm",
+    "audience": "gm"
+   },
+   "transfer"
+  ],
+  "expect": "transfer",
+  "why": "the GM may name a writer"
+ },
+ {
+  "fn": "writer_for",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   "gm"
+  ],
+  "expect": "crew",
+  "why": "a player's writes are their own seat's"
+ },
+ {
+  "fn": "writer_for",
+  "args": [
+   {
+    "seat": "crew",
+    "authority": "player",
+    "audience": "crew"
+   },
+   null
+  ],
+  "expect": "crew",
+  "why": "a player's writes are their own seat's"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "crew"
+  ],
+  "expect": {
+   "ok": true
+  },
+  "why": "a plain audience"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "empire:2"
+  ],
+  "expect": {
+   "ok": true
+  },
+  "why": "colons are allowed"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "gm"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "the GM needs no grant"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "all"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "the old GM seat audience is retired"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "players"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "the rule wildcard is not an audience"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "*"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "the old wildcard is not an audience"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   ""
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "an empty audience"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "crew.default"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a dot collides with the default-view field"
+ },
+ {
+  "fn": "audience_name",
+  "args": [
+   "Crew"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "lower case only"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "gm",
+   "gm"
+  ],
+  "expect": {
+   "ok": true
+  },
+  "why": "the GM seat sees as gm"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "gm",
+   "all"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "the GM seat no longer sees as all"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "everyone"
+  ],
+  "expect": {
+   "ok": true
+  },
+  "why": "a player seat may be the table"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "crew"
+  ],
+  "expect": {
+   "ok": true
+  },
+  "why": "a player seat may be a named audience"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "gm"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a player seat never sees as the GM"
+ },
+ {
+  "fn": "seat_audience",
+  "args": [
+   "player",
+   "players"
+  ],
+  "expect": {
+   "refused": true
+  },
+  "why": "a player seat is never the wildcard"
+ },
+ {
+  "fn": "rule_applies",
+  "args": [
+   "players",
+   "crew"
+  ],
+  "expect": true,
+  "why": "the wildcard covers a player audience"
+ },
+ {
+  "fn": "rule_applies",
+  "args": [
+   "players",
+   "everyone"
+  ],
+  "expect": true,
+  "why": "the wildcard covers the table"
+ },
+ {
+  "fn": "rule_applies",
+  "args": [
+   "players",
+   "gm"
+  ],
+  "expect": false,
+  "why": "the wildcard never covers the GM"
+ },
+ {
+  "fn": "rule_applies",
+  "args": [
+   "crew",
+   "crew"
+  ],
+  "expect": true,
+  "why": "a rule for one audience"
+ },
+ {
+  "fn": "rule_applies",
+  "args": [
+   "crew",
+   "pirates"
+  ],
+  "expect": false,
+  "why": "a rule for another audience"
+ },
+ {
+  "fn": "rule_applies",
+  "args": [
+   "*",
+   "crew"
+  ],
+  "expect": false,
+  "why": "the old wildcard means nothing now"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "gm",
+   [
+    "gm"
+   ],
+   "secret",
+   null
+  ],
+  "expect": true,
+  "why": "the GM sees everything"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "crew",
+   [
+    "gm"
+   ],
+   null,
+   null
+  ],
+  "expect": false,
+  "why": "a GM note is not shown to a player"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "crew",
+   [
+    "everyone"
+   ],
+   null,
+   null
+  ],
+  "expect": true,
+  "why": "an untiered table note goes to every audience"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "everyone",
+   [
+    "everyone"
+   ],
+   null,
+   null
+  ],
+  "expect": true,
+  "why": "the table sees a table note"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "crew",
+   [
+    "crew",
+    "pirates"
+   ],
+   null,
+   null
+  ],
+  "expect": true,
+  "why": "a note listing the audience"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "navy",
+   [
+    "crew",
+    "pirates"
+   ],
+   null,
+   null
+  ],
+  "expect": false,
+  "why": "a note not listing the audience"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "crew",
+   [
+    "everyone"
+   ],
+   "surveyed",
+   [
+    "obvious",
+    "scanned"
+   ]
+  ],
+  "expect": false,
+  "why": "a tier the view does not show"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "crew",
+   [
+    "everyone"
+   ],
+   "scanned",
+   [
+    "obvious",
+    "scanned"
+   ]
+  ],
+  "expect": true,
+  "why": "a tier the view shows"
+ },
+ {
+  "fn": "sees",
+  "args": [
+   "crew",
+   [
+    "everyone"
+   ],
+   "obvious",
+   null
+  ],
+  "expect": false,
+  "why": "a tiered item where no view applies"
+ }
+]

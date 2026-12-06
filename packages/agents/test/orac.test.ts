@@ -131,7 +131,7 @@ test("Orac: lenses and atom issues use SSE's own checks; unknown nodes, kinds an
 });
 
 test("Orac is for the GM only, and the loop stops at its own limit", async () => {
-  assert.equal(oracMay({ authority: "gm", audience: "all" }), true);
+  assert.equal(oracMay({ authority: "gm", audience: "gm" }), true);
   assert.equal(oracMay({ authority: "player", audience: "everyone" }), false);
   assert.deepEqual(checkAtomIssue({ title: "x", issue: "x", spec: "x", test: "x", references: [{ text: "r", url: "https://example.org/a" }] }), []);
   assert.ok(atomIssueUrl({ title: "t", issue: "i", spec: "s", test: "t", references: [{ text: "r", url: "https://x.org" }] }).includes("labels=atom"));

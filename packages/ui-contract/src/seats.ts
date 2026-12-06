@@ -4,6 +4,7 @@
 // empires at one table can know different things about the same system.
 // A seat is a place at the table: whose knowledge it shows, which screens it
 // opens, what it may ask for and what applies without asking.
+import { EVERYONE, GM, PLAYERS } from "./access.ts";
 import { embedOrigin } from "./embed.ts";
 import { checkBrand, type SeatBrand } from "./brand.ts";
 import type { Intent, IntentKind } from "./intent.ts";
@@ -11,7 +12,7 @@ import { INTENT_KINDS } from "./intent.ts";
 import { sharedTableSeat, type Seat } from "./seat.ts";
 import type { ObserveSetup } from "./data-views.ts";
 
-export const EVERYONE = "everyone";
+export { EVERYONE };
 
 export interface Audience {
   id: string;
@@ -52,7 +53,7 @@ export function slug(label: string): string {
   );
 }
 
-const RESERVED = new Set([EVERYONE, "gm", "all"]);
+const RESERVED = new Set([EVERYONE, GM, PLAYERS, "all"]);
 
 /** Kernel grant field for an audience at an address (K9: `observe.view`, or `observe.view.<audience>`). */
 export function grantField(audience: string): string {
@@ -239,10 +240,14 @@ export function discoverIntent(a: Audience, address: string, known: boolean, fal
   return { kind: "grant", address, audience: a.id, view: known ? (a.discovered_view ?? fallbackView) : null, at_yr };
 }
 
-/** The join link for a seat ("table" is the plain room link) and, optionally, one of its screens. */
-export function joinLink(base: string, room: string, seat = "table", screen?: string): string {
+/**
+ * The join link for a seat ("table" is the plain room link) and, optionally, one of its screens. `key` is the seat's
+ * join key (GmHost `seatKey`): the GM's machine joins a screen as its link's seat only with it, else as the table.
+ */
+export function joinLink(base: string, room: string, seat = "table", screen?: string, key?: string): string {
   const q = new URLSearchParams({ join: room });
   if (seat !== "table") q.set("seat", seat);
+  if (seat !== "table" && key) q.set("key", key);
   if (screen) q.set("screen", screen);
   return new URL(`players.html?${q}`, base).href;
 }

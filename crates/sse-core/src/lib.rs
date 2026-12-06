@@ -1,6 +1,7 @@
 //! SSE4 substrate. Knows nothing about stars or life (H4).
 #![forbid(unsafe_code)]
 
+pub mod access;
 pub mod address;
 pub mod cbor;
 pub mod constants;

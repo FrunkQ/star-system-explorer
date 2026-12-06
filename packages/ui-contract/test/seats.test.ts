@@ -100,15 +100,16 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     // A Vesh player's own kernel, replaying the GM's events, builds the same Vesh scene and nothing more.
     const open = async (m: Manifest) => {
       const k = kernel();
-      return Session.open(k.client, m.seats.find((x) => x.id === "empire-vesh")!, m.universe, m.packs, k.scratch);
+      return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
     };
     const p = new PlayerReplica(room.hub("vesh-1"), open, { kernel: version, app: "a", now: () => 0 });
-    p.join();
+    // A seat's link carries its key: the GM's machine joins the screen as that seat only with it.
+    p.join({ id: "scr-vesh-1", name: "Vesh 1", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => p.status.state === "live", "Vesh live");
     assert.equal(p.session!.seat.audience, "empire-vesh");
     assert.deepEqual(await sees(p.session!, "empire-vesh"), [TARN, TARN_A]);
     const two = new PlayerReplica(room.hub("vesh-2"), open, { kernel: version, app: "a", now: () => 0 });
-    two.join();
+    two.join({ id: "scr-vesh-2", name: "Vesh 2", role: "empire-vesh" }, host.seatKey("empire-vesh"));
     await until(() => two.status.state === "live", "second Vesh window live");
 
     // Taking a discovery back is another event; both Vesh windows follow it in step.
@@ -127,7 +128,7 @@ test("three empires: each seat sees only its own discoveries (state inspection, 
     forger.send({ t: "request", run: "r10", from: "forger", seat: "empire-vesh", id: "x", intent: { kind: "set_value", address: SYS, field: "observe.view.empire-vesh", value: "survey", at_yr: 0 } });
     await until(() => forged !== null, "forged answered");
     assert.equal(forged!.status, "declined");
-    assert.match(forged!.reason!, /game master/);
+    assert.match(forged!.reason!, /not joined/, "a screen that never joined is no seat at all");
   } finally {
     await Promise.all(kernels.map((k) => k.close()));
   }
@@ -155,10 +156,10 @@ test("auto-approve applies only inside its scope and fields; the rest waits for 
     const host = new GmHost(gm, room.hub("gm"), { run: "ra", kernel: version, app: "a", universe, packs: [base, playerData], opening_hash: await gm.stateHash(), clock_yr: 0, seats: plan.seats });
     const open = async (m: Manifest) => {
       const k = kernel();
-      return Session.open(k.client, m.seats.find((x) => x.id === seat.id)!, m.universe, m.packs, k.scratch);
+      return Session.open(k.client, m.seats.find((x) => x.id === m.you)!, m.universe, m.packs, k.scratch);
     };
     const p = new PlayerReplica(room.hub("ship"), open, { kernel: version, app: "a", now: () => 0 });
-    p.join();
+    p.join({ id: "scr-ship", name: "Ship", role: seat.id }, host.seatKey(seat.id));
     await until(() => p.status.state === "live", "live");
     assert.ok((await p.request({ kind: "set_value", address: TARN, field: "name", value: "Haven", at_yr: 0 })).ok);
     await until(() => p.requests()[0]!.status === "approved" && host.state().seq === 1, "applied without the GM");

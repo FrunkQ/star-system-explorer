@@ -66,7 +66,7 @@ fn tags_grant_views_per_audience() {
     }
     // One rule for every empire: whatever carries discovered:<empire> shows scanned to it.
     fx.w.campaign.tag_grants = vec![TagGrant {
-        audience: "*".into(),
+        audience: "players".into(),
         tag: "discovered:{audience}".into(),
         view: "scanned".into(),
     }];
@@ -85,6 +85,13 @@ fn tags_grant_views_per_audience() {
         Some("rumour"),
         "Orun has not found it"
     );
+    // The wildcard never reaches the GM, and the old `*` means nothing now.
+    assert!(fx.w.campaign.tag_grants[0].tag_for("gm").is_none());
+    let old = TagGrant {
+        audience: "*".into(),
+        ..fx.w.campaign.tag_grants[0].clone()
+    };
+    assert!(old.tag_for("vesh").is_none());
     // An explicit grant on the body beats its tag; a tag on the moon beats a grant on its planet.
     grant(
         &mut fx.c,
