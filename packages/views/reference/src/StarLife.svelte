@@ -7,9 +7,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { roundTo, sayNumber, type Depth } from "../../../ui-contract/src/index.ts";
-  import { circleSteps, startGpu, type Gpu } from "../../../renderer/src/index.ts";
+  import { circleSteps, createStage } from "../../../renderer/src/index.ts";
   import { AU, frameAt, radiusAt, readLife, sceneScale, type LifeStage, type StarLife } from "./star-life.ts";
-  import { drawStage } from "./star-stage.ts";
+  import { starScene } from "./star-stage.ts";
   import { span } from "./star-gallery.ts";
 
   let {
@@ -88,28 +88,10 @@
   const SMALLEST_STAR_PX = 1.5;
   const inside = $derived(radiusM > AU);
 
-  // ---- The scene: one GPU canvas ----
+  // ---- The scene: one stage ----
   let canvas: HTMLCanvasElement | null = $state(null);
   let host: HTMLElement | null = $state(null);
-  let gpu: Gpu | null = null;
   let gpuState = $state<"starting" | "ready" | "none">("starting");
-  $effect(() => {
-    const c = canvas;
-    if (!c) return;
-    let gone = false;
-    void startGpu(c).then((g) => {
-      if (gone) return g?.dispose();
-      if (!g) return void (gpuState = "none");
-      gpu = g;
-      gpuState = "ready";
-    });
-    return () => {
-      gone = true;
-      gpu?.dispose();
-      gpu = null;
-      gpuState = "starting";
-    };
-  });
   $effect(() => {
     if (!host) return;
     const h = host;
@@ -117,57 +99,68 @@
     ro.observe(h);
     return () => ro.disconnect();
   });
+  // The stage runs a frame every refresh (the playhead moves, the face ticks ten times a second) and draws only when
+  // something shows a change.
   $effect(() => {
-    if (gpuState !== "ready" || !canvas) return;
-    const cv = canvas;
-    let raf = 0;
+    const c = canvas;
+    if (!c || !host) return;
     const t0 = performance.now();
     let last = t0;
     let drawn = "";
-    const draw = (now: number) => {
-      raf = requestAnimationFrame(draw);
-      const dt = (now - last) / 1000;
-      last = now;
-      const n = stages.length;
-      if (playing && n) {
-        // The last stage lasts: the playhead stops at its end.
-        const next = play + dt / STAGE_ON_SCREEN_S;
-        if (next >= n) ((play = n - 1e-6), (playing = false));
-        else play = next;
-      }
-      if (!gpu || document.hidden) return;
-      const dpr = Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
-      const w = sceneW;
-      const h = SCENE_H;
-      // Drawn again only when something shows a change: playing, the face's tenth-of-a-second tick, the scale or size.
-      const t_s = (now - t0) / 1000;
-      const sig = `${playing ? play : ""}|${calm ? 0 : Math.floor(t_s * 10)}|${play}|${scale}|${w}x${h}@${dpr}|${frame?.age_yr ?? ""}`;
-      if (sig === drawn) return;
-      drawn = sig;
-      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) ((cv.width = Math.round(w * dpr)), (cv.height = Math.round(h * dpr)));
-      const cx = w / 2;
-      const cy = h / 2;
-      const orbit = AU * scale;
-      const steps = circleSteps(orbit);
-      // Closed: the last point is the first again.
-      const points = Array.from({ length: steps + 1 }, (_, i) => ({ x: cx + orbit * Math.cos((2 * Math.PI * i) / steps), y: cy + orbit * Math.sin((2 * Math.PI * i) / steps) }));
-      const f = frame;
-      const r = Math.max(SMALLEST_STAR_PX, radiusPx);
-      drawStage(gpu, {
-        width: w,
-        height: h,
-        dpr,
-        ground: "black",
-        t_s,
-        calm,
-        stars: f?.live ? [{ key: "star-life", live: f.live, x: cx, y: cy, r, clock: f.clock }] : [],
-        // Earth: a dot on its orbit, hidden by the star once the star is larger than its orbit.
-        bodies: inside ? [] : [{ key: "star-life|earth", x: cx + orbit, y: cy, r: 3, colour: "lightsteelblue" }],
-        lines: orbit > 2 && orbit < 4 * Math.max(w, h) ? [{ points, colour: "gray", over: inside }] : [],
-      });
+    const st = createStage({
+      host,
+      canvas: c,
+      size: () => ({ width: sceneW, height: SCENE_H }),
+      animate: () => true,
+      rest: 0,
+      fallback: "none",
+      onnogpu: () => (gpuState = "none"),
+      onstatus: (s) => s.backend !== "starting" && s.backend !== "none" && (gpuState = "ready"),
+      frame: (fr) => {
+        const now = fr.now;
+        const dt = (now - last) / 1000;
+        last = now;
+        const n = stages.length;
+        if (playing && n) {
+          // The last stage lasts: the playhead stops at its end.
+          const next = play + dt / STAGE_ON_SCREEN_S;
+          if (next >= n) ((play = n - 1e-6), (playing = false));
+          else play = next;
+        }
+        if (document.hidden) return null;
+        const w = fr.css_w;
+        const h = fr.css_h;
+        // Drawn again only when something shows a change: playing, the face's tenth-of-a-second tick, the scale or size.
+        const t_s = (now - t0) / 1000;
+        const sig = `${playing ? play : ""}|${calm ? 0 : Math.floor(t_s * 10)}|${play}|${scale}|${w}x${h}@${fr.dpr}|${frame?.age_yr ?? ""}`;
+        if (sig === drawn) return null;
+        drawn = sig;
+        const cx = w / 2;
+        const cy = h / 2;
+        const orbit = AU * scale;
+        const steps = circleSteps(orbit);
+        // Closed: the last point is the first again.
+        const points = Array.from({ length: steps + 1 }, (_, i) => ({ x: cx + orbit * Math.cos((2 * Math.PI * i) / steps), y: cy + orbit * Math.sin((2 * Math.PI * i) / steps) }));
+        const f = frame;
+        const r = Math.max(SMALLEST_STAR_PX, radiusPx);
+        return starScene({
+          width: w,
+          height: h,
+          dpr: fr.dpr,
+          ground: "black",
+          t_s,
+          calm,
+          stars: f?.live ? [{ key: "star-life", live: f.live, x: cx, y: cy, r, clock: f.clock }] : [],
+          // Earth: a dot on its orbit, hidden by the star once the star is larger than its orbit.
+          bodies: inside ? [] : [{ key: "star-life|earth", x: cx + orbit, y: cy, r: 3, colour: "lightsteelblue" }],
+          lines: orbit > 2 && orbit < 4 * Math.max(w, h) ? [{ points, colour: "gray", over: inside }] : [],
+        });
+      },
+    });
+    return () => {
+      st.dispose();
+      gpuState = "starting";
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
   });
 
   const years = (yr: number) => (yr >= 1e9 ? `${sayNumber(yr / 1e9, 3)} billion years` : yr >= 1e6 ? `${sayNumber(yr / 1e6, 3)} million years` : `${sayNumber(yr, 3)} years`);
