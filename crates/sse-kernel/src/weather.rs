@@ -43,13 +43,14 @@ pub(crate) struct Ask {
 /// Adds each cell's colour from above to a field or patch read, and what
 /// was stood in for.
 fn with_colour(
+    gs: &sse_weather::giants::GiantSettings,
     mut out: serde_json::Value,
     cells: &[sse_weather::contract::Cell],
     c: &Conditions,
     a_sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
-    let k = crate::giant_colour::colour_cells(c, a_sheet, light_t_k, cells)
+    let k = crate::giant_colour::colour_cells(gs, c, a_sheet, light_t_k, cells)
         .map_err(|e| err("no_colour", e))?;
     if let Some(list) = out.get_mut("cells").and_then(|v| v.as_array_mut()) {
         for (cell, rgb) in list.iter_mut().zip(&k.seen) {
@@ -171,7 +172,14 @@ pub(crate) fn weather(a: Ask) -> Out {
             let n = a.n.unwrap_or(16).clamp(1, 64);
             let t = chosen.field(&c, date, key, n, &pins);
             if a.colour {
-                with_colour(to_json(&t), &t.cells, &c, &a.sheet, a.light_t_k)?
+                with_colour(
+                    &block.giants,
+                    to_json(&t),
+                    &t.cells,
+                    &c,
+                    &a.sheet,
+                    a.light_t_k,
+                )?
             } else {
                 to_json(&t)
             }
@@ -238,7 +246,14 @@ pub(crate) fn weather(a: Ask) -> Out {
             let n = a.n.unwrap_or(16).clamp(1, 64);
             let t = block.patch(&c, date, a.lat, a.lon, half, n, &pins);
             if a.colour {
-                with_colour(to_json(&t), &t.cells, &c, &a.sheet, a.light_t_k)?
+                with_colour(
+                    &block.giants,
+                    to_json(&t),
+                    &t.cells,
+                    &c,
+                    &a.sheet,
+                    a.light_t_k,
+                )?
             } else {
                 to_json(&t)
             }
