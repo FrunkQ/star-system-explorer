@@ -246,7 +246,8 @@ export class LandformStamps {
           const my = c * dx + d * dy;
           const v = landformProfile(f.shape, (mx * f.cos + my * f.sin) / f.half, (-mx * f.sin + my * f.cos) / f.half);
           if (v !== 0) {
-            out[row + mod(i, n)] += hw * v;
+            const q = row + mod(i, n);
+            out[q] = out[q]! + hw * v;
             touched++;
           }
         }

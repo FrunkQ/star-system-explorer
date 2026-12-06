@@ -322,8 +322,9 @@
   let groundSays = $state("");
   // The kernel's ground character on the clip tiles and the landforms round the site (GU3's read), once read: the
   // baked ground is made again from them (until then it draws from the site's roughness alone).
-  let groundChar: { tiles: GroundCharacterTile[]; landforms: Landform[] } | null = null;
-  let builtChar: typeof groundChar = null;
+  type GroundChar = { tiles: GroundCharacterTile[]; landforms: Landform[] };
+  let groundChar: GroundChar | null = null;
+  let builtChar: GroundChar | null = null;
   let groundCharAsk = 0;
   /** The landforms asked for round the site: out past the walk, and none smaller than this (the kernel's cell budget). */
   const LANDFORM_RADIUS = 2500;
