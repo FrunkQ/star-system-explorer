@@ -24,6 +24,17 @@ pub(crate) fn code_of(r: &Response) -> String {
         .unwrap_or_default()
 }
 
+/// The life pack in force for a world's life and its world stack: one read
+/// for both, until the settings door hands over the loaded stack's.
+pub(crate) fn life_packs() -> [sse_pack::PackManifest; 1] {
+    [sse_life::scenario::base_life_pack()]
+}
+
+/// The surface settings in force for the same two reads.
+pub(crate) fn surface_settings() -> sse_surface::SurfaceSettings {
+    sse_surface::scenario::settings()
+}
+
 impl crate::Kernel {
     /// A world's life: (source, view, what was held or left out).
     pub(crate) fn body_life(
@@ -31,14 +42,9 @@ impl crate::Kernel {
         body: &str,
     ) -> Result<(String, serde_json::Value, Vec<String>), Response> {
         let (reading, seed) = self.body_reading(body)?;
-        let s = sse_surface::scenario::settings();
-        let life = sse_life::world_life::life(
-            &reading,
-            &[sse_life::scenario::base_life_pack()],
-            &s.climate,
-            &seed,
-        )
-        .map_err(|e| err("life_failed", format!("{body}: {e}")))?;
+        let s = surface_settings();
+        let life = sse_life::world_life::life(&reading, &life_packs(), &s.climate, &seed)
+            .map_err(|e| err("life_failed", format!("{body}: {e}")))?;
         Ok((
             body.to_string(),
             serde_json::to_value(&life.view).expect("plain data"),
@@ -89,7 +95,7 @@ impl crate::Kernel {
         };
         let conditions: sse_climate::Conditions = serde_json::from_value(cj)
             .map_err(|e| err("life_failed", format!("{body}: conditions: {e}")))?;
-        let s = sse_surface::scenario::settings();
+        let s = surface_settings();
         let env = sse_surface::envelope(&s, &b);
         let ice = sse_surface::ice_ground::ice_ground(&s, &b, &env, None);
         let climate = sse_climate::orbit(&s.climate, &conditions, epoch_myr);

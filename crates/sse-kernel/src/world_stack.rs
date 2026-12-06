@@ -35,10 +35,10 @@ impl Kernel {
                 r
             }
         })?;
-        let packs = [sse_life::scenario::base_life_pack()];
+        let packs = crate::life::life_packs();
         let p = sse_life::world_life::FromWorldParams::from_packs(&packs)
             .map_err(|e| err("world_stack_failed", format!("{body}: {e}")))?;
-        let s = sse_surface::scenario::settings();
+        let s = crate::life::surface_settings();
         let (mut ws, mut held) = sse_life::world_life::stack(&reading, &p, &s.climate);
         let c = &reading.conditions;
         ws.age_myr = Some(reading.age_myr);
