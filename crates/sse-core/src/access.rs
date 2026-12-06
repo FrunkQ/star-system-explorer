@@ -200,7 +200,7 @@ mod tests {
             .map(|s| s.as_str().unwrap().to_string())
             .collect()
     }
-    fn opt<'a>(j: &'a J) -> Option<&'a str> {
+    fn opt(j: &J) -> Option<&str> {
         j.as_str()
     }
     fn res(r: Result<impl Serialize, String>) -> J {

@@ -22,6 +22,7 @@ impl Kernel {
         let c = &self.caller;
         access::may(c, d.op, d.needs).map_err(|e| err("not_permitted", e))?;
         let refused = |e: String| err("not_permitted", e);
+        let bad_audience = |e: String| err("bad_audience", e);
         let CallerFields {
             audience,
             writer,
@@ -35,8 +36,8 @@ impl Kernel {
             Some(Who::MaybeText(a)) if d.reads => {
                 *a = Some(access::audience_for(c, a.as_deref()).map_err(refused)?)
             }
-            Some(Who::Text(a)) => access::audience_name(a).map_err(refused)?,
-            Some(Who::MaybeText(Some(a))) => access::audience_name(a).map_err(refused)?,
+            Some(Who::Text(a)) => access::audience_name(a).map_err(bad_audience)?,
+            Some(Who::MaybeText(Some(a))) => access::audience_name(a).map_err(bad_audience)?,
             _ => {}
         }
         if !c.is_gm() {
