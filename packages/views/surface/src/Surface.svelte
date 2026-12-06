@@ -1006,9 +1006,10 @@
         ...(flowing ? { flow_time_s: seaTime } : {}),
         ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: seaTime, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
       });
-      // The baked ground's line (GU2), and while it is still sharpening the view is not at rest.
+      // The baked ground's line (GU2), and while it is still sharpening (or its rocks are being placed or lit again,
+      // one size class a frame) the view is not at rest.
       const gs = gpu.groundStats();
-      groundBaking = gs && gs.baked > 0 ? groundBaking + 1 : groundBaking;
+      groundBaking = gs && (gs.baked > 0 || gs.busy) ? groundBaking + 1 : groundBaking;
       const says = groundLine(gs, roughness, clip?.s.character ? (clip.stamps?.count ?? 0) : null, clip?.s.rivers ?? []);
       if (says !== groundSays) groundSays = says;
       const lv = look === "3d" ? 0 : (gs?.levels ?? 0);

@@ -54,6 +54,14 @@ pack or golden change.
   What is left of the difference is real: faces turned from the sun, and one kernel colour for rock and dust alike
   (rock mineral colour waits on rock columns, S9).
 
+- **Rocks lit after sunset (seen on the PC).** Two causes. The rocks' colour and sunlight share were given to the
+  shader as BufferAttributes; `instancedDynamicBufferAttribute` copies such an attribute's array into a buffer of its
+  own, so `needsUpdate` never reached the GPU and the first values stayed for good. They are now passed as
+  `InstancedInterleavedBuffer`s. And the rocks are lit again one size class a frame, but Land stopped drawing once the
+  ground was sharp, so classes waited; `groundStats().busy` now keeps the view drawing until every class is done.
+  The rocks' sunlight also follows the ground's own rule now: a march out past a kilometre with the world's curve
+  taken off and the sun's disc as the soft edge, so a sun under the horizon lights no rock.
+
 ## Costs (node, this cloud machine)
 - Rock placement near the eye, all classes: 7 to 8 ms, spread one class a frame (about 1 ms a frame).
 - Walking (stamp refresh): 0.27 ms a frame. First fill of the whole clipmap with rocks: 105 to 163 ms.
@@ -64,7 +72,13 @@ pack or golden change.
 - Rock and dust share one kernel colour per node; mineral colour waits on S9.
 - Phone tier draws no rock shapes (stamps only). GU5b landing marks and the GU4.1 bushes slot are not done.
 - Sky black in some shots: GU1 (PR 999) not yet on main.
-- GPU frame time: measured on AC-ProArt separately (see the thread); not in this log yet.
+- Real GPU (AC-ProArt, RTX 4070, Chrome on WebGPU, 6 Dec, head 37978b2 against main e1517770, Mars 22.18 N
+  50.38 W and Sahara 23.14 N 12.74 E): materials and rocks cost nothing measurable. With High held while walking the
+  ground took 3 to 4 ms of GPU a frame on both builds (144 and 102 rocks drawn); frames stayed at the panel's 18 ms.
+  As the app runs, walking drops the governor to Basic (no rock shapes) on main too: it is fed the time between
+  frames, and a 55 Hz panel's 18 ms always looks over High's 16.7 ms budget. Outside this package: a budget that
+  follows the display's refresh would fix it. Mars at dusk reads brighter than at midday (the eye's exposure; GU1).
+  Screens on the PC's project files `sse4/handover-screens/L2-screens/` (`main/`, `high/`, `high-main/`).
 
 ## Screens
 Project files `sse4/handover-screens/L2-screens/` (headless Chromium, WebGL2, high tier forced for the shot):

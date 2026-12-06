@@ -51,7 +51,7 @@ export interface GroundFrame {
 export interface GroundGpu {
   readonly group: Group;
   /** Re-centre on the eye, bake what is new (a whole new level only while under `budget` nodes this frame; at least one), upload what changed. */
-  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number };
+  place(c: GroundClipmap, f: GroundFrame, budget?: number): { finest: number; drawn: number; triangles: number; baked: number; rocks: number; busy: boolean };
   dispose(): void;
 }
 
@@ -475,8 +475,8 @@ export function createGroundGpu(n: number, levels: number, light: GroundLight, m
       }
       params.needsUpdate = true;
       const drawn = finest + 1;
-      const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true") : 0;
-      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn };
+      const rocksDrawn = finest >= 0 ? rocks.place(c, f.eye, f.sun, f.look === "true", f.sun_radius) : 0;
+      return { finest, drawn, triangles: drawn * (n - 1) * (n - 1) * 2, baked, rocks: rocksDrawn, busy: rocks.busy };
     },
     dispose() {
       rocks.dispose();
