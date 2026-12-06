@@ -37,6 +37,8 @@ pub mod kinds {
     pub const LINK: &str = "record.link";
     /// An entry of a construct's flight log: see [`crate::flights`].
     pub const FLIGHT: &str = "record.flight";
+    /// A light someone placed (track LT): see [`crate::lights`].
+    pub const LIGHT: &str = "record.light";
 }
 
 /// Fields an actor carries from `add_actor`.
@@ -825,11 +827,14 @@ pub fn actors(ch: &Chronicle, scope: &Address, at: UniverseTime) -> Vec<(Address
 
 pub mod flights;
 pub mod holdings;
+pub mod lights;
 pub mod links;
 pub mod tech;
 
 #[cfg(test)]
 mod holdings_tests;
+#[cfg(test)]
+mod lights_tests;
 #[cfg(test)]
 mod links_tests;
 #[cfg(test)]

@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| `renderer/src/lights.ts` `BEAM_EDGE`, `beamShare` (LT1, one light system) | A lamp's beam is even inside its half-angle and its edge falls off smoothly over a tenth of the half-angle each side; a lamp's whole flux is spread evenly over the beam's solid angle | A lamp's measured intensity profile (its photometric file) is a table no light part carries yet; an even beam keeps the lumens and the candela honest on average | Each light part carries its own intensity against angle (an IES-style profile) and the beam reads it | stand-in |

@@ -300,6 +300,8 @@
        "holdings_in",
        "set_link",
        "links_in",
+       "set_light",
+       "lights_in",
        "set_tech",
        "tech_of",
        "tech_reading",

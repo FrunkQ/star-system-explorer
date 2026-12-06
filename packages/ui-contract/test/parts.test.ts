@@ -117,10 +117,16 @@ test("the era reading keeps what had flown by then, and every generic part", () 
 
 test("the parts list groups the palette by what parts are for, every part once, shapes first then by first flight", () => {
   const groups = paletteByUse(PAL);
-  assert.deepEqual(groups.map((g) => g.label), ["Crew and rooms", "Tanks and stages", "Drives", "Power and heat", "Structure", "Sensors and dishes", "Weapons"]);
+  assert.deepEqual(groups.map((g) => g.label), ["Crew and rooms", "Tanks and stages", "Drives", "Power and heat", "Structure", "Sensors and dishes", "Weapons", "Lights"]);
+  // Every part once, except a walker's own (a hand lamp), which the ship builder does not offer.
   const all = groups.flatMap((g) => g.parts.map((p) => p.id));
-  assert.equal(all.length, PAL.parts.length);
-  assert.equal(new Set(all).size, PAL.parts.length);
+  const offered = PAL.parts.filter((p) => !p.carried);
+  assert.ok(offered.length < PAL.parts.length, "the palette carries a walker's own lamp");
+  assert.equal(all.length, offered.length);
+  assert.equal(new Set(all).size, offered.length);
+  assert.ok(!all.includes("hand-lamp"));
+  // Light parts carry the one light system's numbers.
+  for (const p of groups.find((g) => g.label === "Lights")!.parts) assert.ok(p.light && p.light.flux_lm > 0 && p.light.beam_deg > 0 && p.light.beam_deg <= 180, p.id);
   const drives = groups.find((g) => g.label === "Drives")!.parts;
   assert.ok(drives.every((p) => p.kind === "engine"));
   const years = drives.filter((p) => p.year !== undefined).map((p) => p.year!);

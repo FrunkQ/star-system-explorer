@@ -68,6 +68,7 @@ export * from "./system-summary.ts";
 export * from "./your-systems.ts";
 export * from "./chart-labels.ts";
 export * from "./overlay.ts";
+export * from "./placed-lights.ts";
 export { areaShares, areasFromHoldings, insideRings, itemArea, letterArea, nearestWithin, parsecs, ringArea, traceRings, type AreasAsk } from "./areas.ts";
 export * from "./landing.ts";
 export * from "./map-controls.ts";

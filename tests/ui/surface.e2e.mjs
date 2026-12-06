@@ -134,6 +134,15 @@ try {
     const stars = Number(await gm.locator("[data-surface]").getAttribute("data-stars"));
     assert.ok(stars > 500, `stars over the site: ${stars}`);
     await shot(gm, "sl1-ground-true-night");
+    // One light system (LT1): the walker's own lamp lights the ground at night; the eye settles on what it lights, so
+    // the exposure falls from the starlit night's, and the lamp is drawn.
+    await gm.locator("[data-carry-lamp]").check();
+    await gm.waitForSelector("[data-surface][data-lamps-drawn='1']", { timeout: 10000 });
+    await gm.waitForTimeout(600);
+    const lit = Number(await gm.locator("[data-surface]").getAttribute("data-exposure"));
+    assert.ok(lit < darkest.exposure, `the eye settles on the lamp-lit ground: exposure ${lit} after ${darkest.exposure}`);
+    await shot(gm, "lt1-ground-true-night-lamp");
+    await gm.locator("[data-carry-lamp]").uncheck();
     await gm.locator("[data-hour]").fill("-5.25");
     await gm.locator("[data-drone]").check();
     await gm.waitForTimeout(500);
