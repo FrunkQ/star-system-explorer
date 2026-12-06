@@ -300,7 +300,9 @@ impl ClimateModel {
             return false;
         }
         let j = ((lat.to_degrees() + 90.0) / 180.0 * n as f64).clamp(0.0, (n - 1) as f64) as usize;
-        k.lasting_ice.iter().any(|li| li.lasts.get(j).copied().unwrap_or(false))
+        k.lasting_ice
+            .iter()
+            .any(|li| li.lasts.get(j).copied().unwrap_or(false))
     }
 
     /// Mean temperature at latitude (radians) and height above the datum (m).

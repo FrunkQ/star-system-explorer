@@ -341,10 +341,15 @@ fn ice_where_it_is_cold_enough() {
     let x = sse_climate::Extra {
         rotation_hours: Some(24.62),
         gases: Some(
-            [("co2", 0.951), ("n2", 0.0259), ("ar", 0.0194), ("h2o", 0.00021)]
-                .into_iter()
-                .map(|(k, v)| (k.to_string(), v))
-                .collect(),
+            [
+                ("co2", 0.951),
+                ("n2", 0.0259),
+                ("ar", 0.0194),
+                ("h2o", 0.00021),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
         ),
         mean_molar_kg: Some(0.04349),
         ..Default::default()

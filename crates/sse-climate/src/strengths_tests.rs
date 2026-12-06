@@ -194,7 +194,8 @@ fn an_eccentric_orbit_makes_unequal_summers() {
     let m = world("Mars");
     let k = orbit(&cs, &m, 0.0);
     let n = k.lat_deg.len();
-    let hottest = |r: std::ops::Range<usize>| r.map(|j| k.t_max_k[j]).fold(f64::NEG_INFINITY, f64::max);
+    let hottest =
+        |r: std::ops::Range<usize>| r.map(|j| k.t_max_k[j]).fold(f64::NEG_INFINITY, f64::max);
     let (south, north) = (hottest(0..n / 2), hottest(n / 2..n));
     assert!(south > north + 10.0, "south {south} north {north}");
     // A circular orbit gives the old seasons exactly.

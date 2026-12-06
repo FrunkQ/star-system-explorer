@@ -34,7 +34,7 @@ use crate::settings::ClimateSettings;
 use serde::{Deserialize, Serialize};
 use sse_core::math as m;
 
-const SIGMA_SB: f64 = sse_core::sheet::SIGMA_SB;
+use crate::exchange::SIGMA_SB;
 
 /// Points round the day at which the vapour curve is read.
 const DAY_STEPS: usize = 24;
@@ -66,7 +66,15 @@ pub struct LastingIce {
 /// ch. 7). A summer pole, under a sun that circles at one height, barely
 /// swings; a mid-latitude noon peaks far above the day's mean, and a
 /// vapour pressure's steep curve reads the peak.
-fn day_swing(c: &crate::Conditions, s_w_m2: f64, absorb: f64, lat_deg: f64, decl_deg: f64, g: f64, inertia: f64) -> f64 {
+fn day_swing(
+    c: &crate::Conditions,
+    s_w_m2: f64,
+    absorb: f64,
+    lat_deg: f64,
+    decl_deg: f64,
+    g: f64,
+    inertia: f64,
+) -> f64 {
     let day_h = c.solar_day_hours();
     if !day_h.is_finite() || day_h <= 0.0 || s_w_m2 <= 0.0 {
         return 0.0;
@@ -115,8 +123,7 @@ pub(crate) fn ice_temps(cs: &ClimateSettings, k: &Climate, albedo: f64) -> Vec<V
                     if let Some(ex) = &k.exchange {
                         // Under the main gas's frost: its frost point.
                         let e = &ex.seasons[s];
-                        if e.ice_kg_m2.get(j).copied().unwrap_or(0.0) > 0.0
-                            || t <= e.frost_k + 0.01
+                        if e.ice_kg_m2.get(j).copied().unwrap_or(0.0) > 0.0 || t <= e.frost_k + 0.01
                         {
                             return (e.frost_k, 0.0);
                         }
@@ -135,7 +142,15 @@ pub(crate) fn ice_temps(cs: &ClimateSettings, k: &Climate, albedo: f64) -> Vec<V
                     let rad_g = 4.0 * eps * SIGMA_SB * ti * ti * ti;
                     let s_now = q / ebm::insolation(1.0, season.lat_deg[j], decl).max(1e-12);
                     let swing = if q > 0.0 {
-                        day_swing(c, s_now, 1.0 - albedo, season.lat_deg[j], decl, rad_g + h_air, inertia)
+                        day_swing(
+                            c,
+                            s_now,
+                            1.0 - albedo,
+                            season.lat_deg[j],
+                            decl,
+                            rad_g + h_air,
+                            inertia,
+                        )
                     } else {
                         0.0
                     };

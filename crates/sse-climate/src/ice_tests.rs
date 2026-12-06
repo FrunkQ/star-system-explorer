@@ -44,7 +44,10 @@ fn mars_keeps_water_ice_at_its_north_pole_only() {
         .filter(|(_, x)| **x)
         .map(|(l, _)| *l)
         .collect();
-    assert!(!kept.is_empty() && kept.iter().all(|l| *l > 70.0), "{kept:?}");
+    assert!(
+        !kept.is_empty() && kept.iter().all(|l| *l > 70.0),
+        "{kept:?}"
+    );
     // Where the ice lasts, its warmest season stays below water's triple
     // point, and the why says where and why.
     assert!(li
@@ -52,7 +55,11 @@ fn mars_keeps_water_ice_at_its_north_pole_only() {
         .iter()
         .zip(&li.lasts)
         .all(|(t, x)| !*x || *t < 273.16));
-    assert!(k.why.iter().any(|w| w.contains("water ice lasts the year")), "{:?}", k.why);
+    assert!(
+        k.why.iter().any(|w| w.contains("water ice lasts the year")),
+        "{:?}",
+        k.why
+    );
 }
 
 /// Seasonal CO2 frost reflects with its own albedo (0.45): the polar

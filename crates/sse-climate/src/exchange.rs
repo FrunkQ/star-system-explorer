@@ -420,13 +420,21 @@ pub fn cycle(
         // of the year's sunlight: where frost covers nearly everything the
         // bare ground cannot carry the difference, and does not try to.
         if frost_albedo.is_some() && sum_q > 0.0 && sum_bare > 0.0 {
-            *shift = (*shift + (c.albedo * sum_q - sum_r) / sum_q).clamp(-es.ground_shift_max, es.ground_shift_max);
+            *shift = (*shift + (c.albedo * sum_q - sum_r) / sum_q)
+                .clamp(-es.ground_shift_max, es.ground_shift_max);
         }
         (p_sum / steps as f64, acc)
     };
 
     for _ in 0..hc.spin_up_years.max(1) {
-        let (p_mean, _) = run_year(&mut t, &mut ice, &mut air, &mut a_olr, &mut ground_shift, false);
+        let (p_mean, _) = run_year(
+            &mut t,
+            &mut ice,
+            &mut air,
+            &mut a_olr,
+            &mut ground_shift,
+            false,
+        );
         if !buffered {
             // The air is the inventory: hold the world's given mean pressure.
             air = (air + (p_given - p_mean) / grav).max(0.0);
@@ -439,7 +447,14 @@ pub fn cycle(
                 break;
             }
             let start = ice.clone();
-            run_year(&mut t, &mut ice, &mut air, &mut a_olr, &mut ground_shift, false);
+            run_year(
+                &mut t,
+                &mut ice,
+                &mut air,
+                &mut a_olr,
+                &mut ground_shift,
+                false,
+            );
             let years_per = c.year_days / 365.25;
             // Carry the year's change forward until the first band that is
             // losing ice would run out.
@@ -472,7 +487,14 @@ pub fn cycle(
             migrated += (1.0 + f) * years_per;
         }
     }
-    let (_, acc) = run_year(&mut t, &mut ice, &mut air, &mut a_olr, &mut ground_shift, true);
+    let (_, acc) = run_year(
+        &mut t,
+        &mut ice,
+        &mut air,
+        &mut a_olr,
+        &mut ground_shift,
+        true,
+    );
     let seasons: Vec<Season> = acc
         .iter()
         .map(|(t, alb, q, ..)| ebm::diagnose(cs, c, q, t, alb))
