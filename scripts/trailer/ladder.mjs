@@ -93,6 +93,8 @@ async function goTo(page, hash) {
   // on the same world it stays at its first landing (found by this shoot, 6 Dec). So a landing link is opened as a
   // fresh page load, as a GM pasting it would. Drop this once Land follows links, so the sheet shows if it comes back.
   if (/~surface/.test(hash)) {
+    // A goto that differs only in its hash is not a page load, so leave the page first.
+    await page.goto("about:blank");
     await page.goto(`${base}${hash}`);
     return;
   }

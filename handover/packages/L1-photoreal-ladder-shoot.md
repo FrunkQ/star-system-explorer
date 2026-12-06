@@ -28,7 +28,8 @@ ground and cave rungs; the place link is the one saved view every rung has.
 - **Land does not follow a new site link once it is open** (a real fault, found by the shoot): linked from another
   world's Land it draws a blank ground with its controls showing; on the same world it stays at its first landing
   and ignores the new site. Opening the same link as a fresh page load lands correctly, so the shoot does that
-  (`goTo` in ladder.mjs); drop that step once Land follows links, so the sheet shows if it comes back. Not fixed
+  (`goTo` in ladder.mjs; it leaves for about:blank first, because a goto that differs only in its hash is not a
+  page load); drop that step once Land follows links, so the sheet shows if it comes back. Not fixed
   here (Land belongs to the landing and renderer threads).
 - Galaxies nearby in Chart drew an empty grey panel here.
 - Earth's region scans found no labelled feature round Iceland, Hawaii or the Grand Canyon.
