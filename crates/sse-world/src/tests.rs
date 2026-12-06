@@ -107,6 +107,7 @@ fn validation_reports_every_problem() {
         within: Some("atlantis".into()),
         properties: BTreeMap::new(),
         provides: vec![],
+        ..Default::default()
     });
     t.shells
         .iter_mut()
@@ -133,6 +134,7 @@ fn validation_reports_every_problem() {
         lon_deg: None,
         properties: BTreeMap::new(),
         provides: vec![],
+        ..Default::default()
     });
     let issues: Vec<String> = t.validate().iter().map(|i| i.to_string()).collect();
     let joined = issues.join("\n");

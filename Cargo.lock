@@ -1121,7 +1121,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sse-atoms",
- "sse-builtin",
  "sse-core",
  "sse-flow",
  "sse-physics",

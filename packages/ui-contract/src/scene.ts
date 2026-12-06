@@ -82,12 +82,6 @@ export interface SceneSubject {
   stamps: string[];
   tags: string[];
   prose?: string;
-  /**
-   * A P4 world-stack fixture that stands in for this body until the kernel
-   * builds its stack from history. The Cutaway asks the kernel by address
-   * first (read_world_stack) and by this name only when that finds none.
-   */
-  world_fixture?: string;
 }
 
 /** True for a belt that is a sphere round the system (the Oort cloud), not a flat band. Data, not a mark's look. */

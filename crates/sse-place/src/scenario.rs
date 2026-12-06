@@ -78,7 +78,7 @@ pub fn run(
 pub fn golden() -> serde_json::Value {
     let atlas = sse_sift::scenario::base_atlas();
     let model = model();
-    let life = sse_life::NoLifeModel::default();
+    let life = sse_life::NoLifeModel;
     let rules = sse_life::scenario::base_rules();
     let p = Placer {
         atlas: &atlas,

@@ -17,7 +17,7 @@ fn system_of(a: &Address) -> Option<Address> {
     chain.into_iter().rev().find(|x| x.last().kind() == "sys")
 }
 
-fn code_of(r: &Response) -> String {
+pub(crate) fn code_of(r: &Response) -> String {
     serde_json::to_value(r)
         .ok()
         .and_then(|v| v["code"].as_str().map(str::to_string))
@@ -51,6 +51,22 @@ impl crate::Kernel {
         &mut self,
         body: &str,
     ) -> Result<(sse_life::world_life::WorldReading, String), Response> {
+        self.body_reading_core(body).map(|(r, s, _)| (r, s))
+    }
+
+    /// As `body_reading`, with the interior's own thermal history (its core's
+    /// radius and inner core by age), which the world stack reads too.
+    pub(crate) fn body_reading_core(
+        &mut self,
+        body: &str,
+    ) -> Result<
+        (
+            sse_life::world_life::WorldReading,
+            String,
+            Option<sse_surface::core::CoreHistory>,
+        ),
+        Response,
+    > {
         let no = |why: String| err("no_habitats", why);
         let a: Address = body
             .parse()
@@ -156,7 +172,7 @@ impl crate::Kernel {
             heat_history,
         };
         let seed = format!("{}/life/{body}", u.seed.0.hex());
-        Ok((reading, seed))
+        Ok((reading, seed, env.core))
     }
 }
 

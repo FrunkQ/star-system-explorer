@@ -179,6 +179,9 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+mod world_stack;
+#[cfg(test)]
+mod world_stack_tests;
 mod zones;
 #[cfg(test)]
 mod zones_tests;
@@ -4831,11 +4834,9 @@ impl Kernel {
                     pins,
                 })?
             }
-            Request::ReadWorldStack {
-                body,
-                fixture,
-                stack,
-            } => systems::read_world_stack(body.as_deref(), fixture.as_deref(), stack)?,
+            Request::ReadWorldStack { body, stack } => {
+                systems::read_world_stack(self, body.as_deref(), stack)?
+            }
             Request::Weather {
                 want,
                 world,

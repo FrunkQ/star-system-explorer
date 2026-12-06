@@ -17,7 +17,7 @@ fn parts() -> Parts {
     Parts {
         atlas: sse_sift::scenario::base_atlas(),
         model: model(),
-        life: sse_life::NoLifeModel::default(),
+        life: sse_life::NoLifeModel,
         rules: sse_life::scenario::base_rules(),
     }
 }
