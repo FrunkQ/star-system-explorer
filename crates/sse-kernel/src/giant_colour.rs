@@ -298,15 +298,20 @@ impl Book {
         let wl = &self.wl.clone();
         let (mat, stretched) = match &key {
             Key::Deck(name, radius_um) => {
-                let optics = match substance_named(sheet, name) {
-                    Some(id) => condensate_optics(sheet, &id, radius_um * 1e-6)?,
-                    None => None,
+                // A substance's condensate; else a mixture with a retrieved index (L4: a haze held at a
+                // condensation level), drawn as haze particles.
+                let (optics, g) = match substance_named(sheet, name) {
+                    Some(id) => (condensate_optics(sheet, &id, radius_um * 1e-6)?, CLOUD_G),
+                    None => match haze_optics(sheet, name, radius_um * 1e-6)? {
+                        Some(o) => (Some(o), HAZE_G),
+                        None => (None, CLOUD_G),
+                    },
                 };
                 let optics = optics.unwrap_or_else(|| {
                     note(said, format!("{name}: the data sheet gives no colour or index for it, so it is drawn white"));
                     Optics::Colour([1.0, 1.0, 1.0])
                 });
-                let m = Material::new(&optics, CLOUD_G, 550.0, 0.0, wl)?;
+                let m = Material::new(&optics, g, 550.0, 0.0, wl)?;
                 if let Optics::Colour(_) = optics {
                     note(said, format!("{name}: drawn from its condensed colour (no measured index on the sheet yet)"));
                 }
@@ -460,6 +465,42 @@ mod gallery {
         .map(|k| (k.to_string(), 0.0))
         .collect();
         c
+    }
+
+    /// L4: the condensation haze's depth at 550 nm, kept in the weather pack beside the retrieved one, is the
+    /// retrieved depth carried through the sheet's index by the Mie series (a radius or index edit that leaves them
+    /// apart fails here).
+    #[test]
+    fn the_condensation_haze_depths_agree_with_the_sheet() {
+        let sheet = sse_reference::Reference::base();
+        let gs = sse_weather::giants::base_settings();
+        let h = gs
+            .clouds
+            .condensation_haze
+            .expect("the base pack holds the ice giants' haze");
+        let optics = sse_light::column::haze_optics(&sheet, &h.material, h.particle_um * 1e-6)
+            .unwrap()
+            .expect("the sheet holds the haze's index");
+        let sse_light::column::Optics::Index { table, radius_m } = optics else {
+            panic!("an index")
+        };
+        let q = |nm: f64| {
+            let (n, k, _) = table.at(nm);
+            sse_physics::run("sse.light.mie_scattering", &[radius_m, nm * 1e-9, n, k]).unwrap()[0]
+        };
+        for a in &h.anchors {
+            let want = a.tau * q(550.0) / q(a.at_nm);
+            eprintln!(
+                "{} tau {} at {} nm is {want:.4} at 550 nm",
+                a.world, a.tau, a.at_nm
+            );
+            assert!(
+                (a.tau_550 - want).abs() <= 0.01 * want,
+                "{}: pack {} against {want}",
+                a.world,
+                a.tau_550
+            );
+        }
     }
 
     #[test]
