@@ -62,6 +62,30 @@ ground is close to the level and the shore's shape comes from the fine relief, a
 
 Goldens: core and area tiles of airless worlds and of worlds with lakes move, on purpose (re-blessed).
 
+## Part two (second PR): Mercury's plains and Io's vents
+
+**Mercury.** An airless world's lava plains now reflect between the highland soil row and the mare soil row by
+its rock's FeO (`sse.surface.rust_iron_share`) against the FeO of the samples behind the rows (new `feo` in
+base-surface `ground.airless`: highland about 5%, mare 16%; Morris et al. 1998 for Apollo 11's 16 to 18%).
+`ice_ground::plains_iron_share`, `Atlas::with_plains_iron`; the world record's `ground` says `rock_feo`,
+`plains_iron` and why. The Moon (rich in FeO in the block) keeps dark maria; Mercury (its iron in its core) gets
+plains as bright as its highland soil. Gate in `airless_ground_weathers_with_exposure_age`: Moon plains under 0.7
+of its highland soil, Mercury's over 0.9. Red with the share held at 1: Mercury plains 0.079 against 0.140.
+Fudge `l5-plains-iron` (bulk FeO, no melt enrichment, no titanium, no carbon darkening).
+
+**Io.** Io already had 103 paterae (heat-pipe landforms, material `lava`) and its heat leaves by eruption
+(1.77 W/m²). New lava on an airless world now reflects as fresh rock (the sheet's `basalt-fresh`, 0.092; new
+`GroundOptics::rock`) and carries no mantle (tiles' `dust` 0), and the sulphur stain keeps nothing on bare rock
+(`bare_share` 0), so the vents draw as dark floors under the coat. The renderer's stain note now reads "where a
+mantle lies, N% on bare rock" (it said "rock the wind sweeps bare", which is Mars's case only). Gate
+`sol_tests::ios_vents_are_fresh_uncoated_lava` (lava samples: mantle 0, albedo 92): red without the change (no
+mantle channel on Io at all).
+
+Io's plume rings are not drawn: the ring sizes follow from the vents' gas speed (the `plumes.rs` sums for S2 at
+magma temperature give about 1.2 km/s, a range near 760 km on flat ground against Pele's ring of about 600 km),
+but what makes a ring visible is red short-chain sulphur and white SO2 frost, and the sheet has no measured
+reflectance row for either (TRUE4 part 2's search list). A ring drawn in the coat's own yellow would not show.
+
 ## Diagnosed, not built here
 
 **Mars's cap.** Ice on a dry world's ground is set by one rule, annual-mean temperature under `cold_trap_k` 165 K
@@ -70,16 +94,12 @@ At a date the air's seasonal frost (W8) adds to it. The cause is that the climat
 ground's albedo with no frost buffering: at the pole 265 K at midsummer and 99 K at midwinter, below CO2's frost
 point. An honest cap needs the ice's own balance (its albedo and latent heat in summer, the CO2 frost floor in
 winter) and a vapour stability test (Mellon and Jakosky 1993: ice lasts where the year's mean saturation vapour
-density at its surface is under the air's). That is climate work, not a constant to move.
+density at its surface is under the air's). That is climate work, not a constant to move. Tried on paper in part
+two and not built: put on today's seasons, the ice's own radiative temperature at the pole in summer is about
+245 K (265 K scaled by the ice's albedo), where water ice sublimes metres a year, so the test would remove the cap
+altogether. The real residual cap holds near 205 K because sublimation cools it and the summer air above it is
+moist, and Mars's winter pole sits at CO2's frost point (148 K), not 99 K. Both are the climate's seasonal energy
+balance (frost latent heat and thermal inertia), which belongs to the climate track; the cap follows once that
+is right.
 
-**Io's marks.** Io's sulphur is one share over the whole world (stains.rs), so it can only tint. The marks need
-(1) vents as facts with their fresh silicate lava uncoated (dark paterae), (2) plume deposit rings around them
-(the same ballistic sums as `plumes.rs` links 3 and 4, for S2 and SO2 at magma temperature, laid like these rays),
-and (3) measured reflectance rows for SO2 frost and red short-chain sulphur, which the sheet still lacks (TRUE4
-part 2). (3) is a data search; (1) and (2) are a package of their own.
-
-**Mercury's colour.** Mercury's bare ground reads the Apollo soil rows: 95% "regolith" as mature highland soil and
-5% plains as mature mare soil, so its plains draw as dark lunar seas. Mercury's lavas are low in iron, and its real
-plains are as bright as or brighter than their surroundings; its darkening agent (graphite in the low-reflectance
-material) is not modelled. The fix is ground rows chosen by the rock's iron and carbon, which needs an FeO table
-(PQ6b's open item), not a Mercury special.
+Io's vents and Mercury's plains are built in part two above.
