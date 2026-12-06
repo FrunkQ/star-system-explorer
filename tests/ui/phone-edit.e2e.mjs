@@ -15,7 +15,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { desk, view } from "./nav.mjs";
+import { desk, pinClock, view } from "./nav.mjs";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const args = process.argv.slice(2);
@@ -31,7 +31,9 @@ const shot = async (page, n) => {
 const MARS = '[data-address$="sys:sol/body:3"]';
 
 try {
-  const browser = await chromium.launch();
+  // The Solar System opens on the device's date; pin it, so the worlds sit where this script expects (on some real
+  // days Ceres's pin lies over Mars's on a phone-sized chart).
+  const browser = pinClock(await chromium.launch());
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const gm = await ctx.newPage();
   const errors = [];
