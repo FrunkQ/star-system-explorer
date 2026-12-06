@@ -107,6 +107,12 @@ export interface SeatChange {
   kit?: string | null;
   /** One of the kit's palettes; null: the kit's default. */
   palette?: string | null;
+  /**
+   * Full control: the role's screens can see and do everything, as the GM can (another GM screen). Its audience is
+   * the GM's while it holds it; taken away, it sees as its own audience again (or everyone). Never the table or a
+   * sealed role.
+   */
+  fullControl?: boolean;
 }
 
 /** Change a seat from its role card. Its own audience takes the new name too; the table keeps its id. */
@@ -115,6 +121,17 @@ export function updateSeat(p: SeatPlan, id: string, c: SeatChange): SeatPlan {
   if (!seat) return p;
   const n: Seat = { ...seat };
   if (c.label !== undefined && c.label.trim()) n.label = c.label.trim();
+  if (c.fullControl === true && id !== "table" && id !== "gm" && !seat.sealed) {
+    n.authority = "gm";
+    n.audience = GM;
+    n.may_send = [...INTENT_KINDS];
+    delete n.auto_approve;
+  } else if (c.fullControl === false && seat.authority === "gm" && id !== "gm") {
+    // Back to a player's role: its own audience, sending nothing until the card says so again.
+    n.authority = "player";
+    n.audience = p.audiences.some((a) => a.id === id) ? id : EVERYONE;
+    n.may_send = [];
+  }
   if (c.names !== undefined) n.may_send = c.names ? [...new Set([...n.may_send, "set_value" as const])] : n.may_send.filter((k) => k !== "set_value");
   if (c.autoNames !== undefined || c.names === false) {
     const auto = n.may_send.includes("set_value") ? (c.autoNames ?? n.auto_approve?.[0]?.scope ?? []) : [];
@@ -198,8 +215,13 @@ export function checkSeats(p: SeatPlan, ctx: { views?: string[]; screens?: strin
   for (const s of p.seats) {
     if (ids.has(s.id)) out.push(`two seats are called ${s.id}`);
     ids.add(s.id);
-    if (s.authority !== "player") out.push(`seat ${s.label}: only the GM's own seat has GM authority`);
-    if (!aud.has(s.audience)) out.push(`seat ${s.label}: no audience ${s.audience}`);
+    if (s.authority === "gm") {
+      // Full control (another GM screen): it sees as the GM, and is neither the open table nor a sealed role.
+      if (s.audience !== GM) out.push(`seat ${s.label}: a role with full control sees as ${GM}, not ${s.audience}`);
+      if (s.id === "table") out.push("the table cannot have full control: it is the open link");
+      if (s.sealed) out.push(`seat ${s.label}: a sealed role cannot have full control`);
+    } else if (s.authority !== "player") out.push(`seat ${s.label}: no authority ${String(s.authority)}`);
+    else if (!aud.has(s.audience)) out.push(`seat ${s.label}: no audience ${s.audience}`);
     if (s.lens && ctx.views && !ctx.views.includes(s.lens)) out.push(`seat ${s.label}: no data view ${s.lens}`);
     for (const k of s.may_send) if (!INTENT_KINDS.includes(k as IntentKind)) out.push(`seat ${s.label}: unknown intent ${k}`);
     for (const a of s.auto_approve ?? []) if (!s.may_send.includes(a.intent)) out.push(`seat ${s.label}: applies ${a.intent} without asking but may not send it`);

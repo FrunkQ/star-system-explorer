@@ -55,6 +55,13 @@ coordinator's item 7. Map of what was there: project file `sse4/audits/permissio
   through the same check as a remote link. Pure parts in `ui-contract/src/displays.ts` (`keptScreensFrom`,
   `keepScreen`, `placeKept`), tested; the run through the browser is in `switchboard.e2e.mjs`.
 
+- **Full control roles (Alex 6 Dec: "the GM screen is just the screen that has everything available... potentially
+  other screens where everything is available, effectively a GM").** A role card's "Full control" makes a role GM
+  authority (audience `gm`, every intent); its screens join with their key like any role and are judged by that
+  authority, so they get GM notes and every audience's. The relay's `gm` peer and its key name the machine holding
+  the master record (the host), not who may see everything. Never the table or a sealed role; unticked, the role
+  goes back to its own audience, sending nothing until the card says so.
+
 ## Honest limits
 - A normal player's machine still holds the universe's physics (it replays the log): hidden by the check, not secret.
   The sealed seat stays the choice for a strict table. GM notes and other audiences' notes are now truly kept back.
@@ -77,4 +84,5 @@ coordinator's item 7. Map of what was there: project file `sse4/audits/permissio
 - `tests/ui/permission-room.test.ts`: with `entryShown` always true, both tests fail; with the joined-seat binding and
   the GM-only receive removed, the room test fails.
 - `tests/golden/areas/access.jsonl` holds the door's refusals as absolute lines.
+- `tests/ui/permission-room.test.ts`: with full-control roles barred from joining, the second GM screen joins as the table and the test fails.
 - `tests/ui/worker.test.ts` "the relay room has one GM": with the claim check removed, a second key joins and it fails.

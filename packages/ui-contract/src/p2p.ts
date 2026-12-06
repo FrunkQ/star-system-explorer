@@ -583,11 +583,15 @@ export class GmHost {
     return structuredClone(this.#seats.filter((x) => x.id === you));
   }
 
-  /** The seat a hello joins as: the seat it names when that seat exists, is not sealed and the key is its own; else the table. */
+  /**
+   * The seat a hello joins as: the seat it names when that seat exists, is not sealed and the key is its own; else the
+   * table. A role with full control (GM authority) joins the same way: what it may see and do comes from its seat's
+   * authority, never from being this machine. Only the GM's own seat (`gm`, this machine) is never joined.
+   */
   #joinAs(seat: string | undefined, key: string | undefined): string {
-    if (!seat || seat === "table") return "table";
+    if (!seat || seat === "table" || seat === "gm") return "table";
     const s = this.#seats.find((x) => x.id === seat);
-    return s && !s.sealed && s.authority !== "gm" && key !== undefined && key === this.#keys.get(seat) ? seat : "table";
+    return s && !s.sealed && key !== undefined && key === this.#keys.get(seat) ? seat : "table";
   }
 
   /** A seat's join key, made on first ask: its join link carries it (seats.ts `joinLink`). The table needs none. */

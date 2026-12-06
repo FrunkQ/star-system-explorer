@@ -9,7 +9,7 @@ import { Session } from "../src/session.ts";
 import { gmSeat, decide } from "../src/seat.ts";
 import { enterFacts, type AuthoredFacts } from "../src/data-views.ts";
 import { GmHost, PlayerReplica, SealedHost, SealedReplica, memoryRoom, type Manifest, type Wire } from "../src/p2p.ts";
-import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, startIntents, type SeatPlan } from "../src/seats.ts";
+import { addSeat, checkSeats, defaultPlan, discoverIntent, fogViews, isDefaultPlan, joinLink, removeSeat, startIntents, updateSeat, type SeatPlan } from "../src/seats.ts";
 import { observeOf } from "../src/data-views.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -52,6 +52,24 @@ test("the default plan is one table and needs no seat UI; plans are checked", ()
   assert.equal(fogViews({ views: [], campaign: { default_view: "a", before: "a", after: "b" } }), null);
   assert.equal(joinLink("https://v4.example/", "abcd1234"), "https://v4.example/players.html?join=abcd1234");
   assert.equal(joinLink("https://v4.example/", "abcd1234", "empire-vesh", "players.survey.screen.json"), "https://v4.example/players.html?join=abcd1234&seat=empire-vesh&screen=players.survey.screen.json");
+});
+
+test("full control: a role can become another GM screen and back, never the table or a sealed role", () => {
+  let p = addSeat(defaultPlan(), { label: "Second GM" });
+  p = updateSeat(p, "second-gm", { fullControl: true });
+  const s = p.seats.find((x) => x.id === "second-gm")!;
+  assert.equal(s.authority, "gm");
+  assert.equal(s.audience, "gm");
+  assert.deepEqual(checkSeats(p), [], "a full-control role is a well-formed plan");
+  assert.equal(decide(s, { kind: "set_known", address: "u:x", view: "v", known: true } as never).action, "apply", "it decides as the GM");
+  p = updateSeat(p, "second-gm", { fullControl: false });
+  assert.equal(p.seats.find((x) => x.id === "second-gm")!.authority, "player");
+  assert.equal(p.seats.find((x) => x.id === "second-gm")!.audience, "second-gm", "back to its own audience");
+  assert.equal(updateSeat(p, "table", { fullControl: true }).seats.find((x) => x.id === "table")!.authority, "player", "never the table");
+  const sealed = addSeat(defaultPlan(), { label: "Spy", sealed: true });
+  assert.equal(updateSeat(sealed, "spy", { fullControl: true }).seats.find((x) => x.id === "spy")!.authority, "player", "never a sealed role");
+  const bad = { ...p, seats: p.seats.map((x) => (x.id === "second-gm" ? { ...x, authority: "gm" as const } : x)) };
+  assert.ok(checkSeats(bad).some((e) => /full control sees as gm/.test(e)), "full control with a player's audience is refused");
 });
 
 test("three empires: each seat sees only its own discoveries (state inspection, GM and player side)", async () => {

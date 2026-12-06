@@ -17,6 +17,8 @@ const SECRET = "The duke is the smuggler";
 const CREW_ONLY = "Our hidden cache is on the third moon";
 const crew: Seat = { id: "crew", label: "Crew", audience: "crew", authority: "player", may_send: ["set_value"], sealed: false };
 const vesh: Seat = { id: "vesh", label: "Vesh", audience: "vesh", authority: "player", may_send: ["set_value"], sealed: false };
+// A role with full control: another GM screen. What it sees comes from its seat's authority, not from being the host.
+const coGm: Seat = { id: "second", label: "Second GM", audience: "gm", authority: "gm", may_send: ["set_value"], sealed: false };
 
 async function until(f: () => boolean, what: string, ms = 30000) {
   for (let i = 0; i < ms / 20; i++) {
@@ -49,7 +51,7 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
     const gk = kernel();
     const gm = await Session.open(gk.client, gmSeat(), universe, packs, gk.scratch);
     const version = await gm.kernelVersion();
-    const host = new GmHost(gm, room.hub(GM_PEER), { run: "r", kernel: version, app: "a", universe, packs, opening_hash: await gm.stateHash(), clock_yr: 0, seats: [sharedTableSeat(), crew, vesh] });
+    const host = new GmHost(gm, room.hub(GM_PEER), { run: "r", kernel: version, app: "a", universe, packs, opening_hash: await gm.stateHash(), clock_yr: 0, seats: [sharedTableSeat(), crew, vesh, coGm] });
     // Everything any screen in the room hears, as text.
     const heard = new Map<string, string[]>();
     const join = (id: string, seat?: string, key?: string) => {
@@ -83,6 +85,17 @@ test("a GM note never reaches a player: not live, not on a late join, not on a r
     assert.ok(!all("ship").includes(SECRET) && !all("rival").includes(SECRET), "a GM note in a live event");
     assert.ok(all("ship").includes(CREW_ONLY), "the crew's note reaches the crew");
     assert.ok(!all("rival").includes(CREW_ONLY), "the crew's note never reaches another audience");
+
+    // A role with full control, joined with its key, is sent everything: GM notes and every audience's.
+    const second = join("second", "second", host.seatKey("second"));
+    await until(() => second.status.state === "live", "the second GM screen live");
+    assert.equal(second.session!.seat.authority, "gm");
+    assert.ok(all("second").includes(SECRET) && all("second").includes(CREW_ONLY), "another GM screen sees what the GM sees");
+    // ...and without its key, the same link is only the table.
+    const notSecond = join("not-second", "second", "guess");
+    await until(() => notSecond.status.state === "live", "the guesser live");
+    assert.equal(notSecond.session!.seat.id, "table");
+    assert.ok(!all("not-second").includes(SECRET));
 
     // Without the key, a link naming a seat joins as the table; a late join's manifest holds no note.
     const sneak = join("sneak", "crew", "not-the-key");
