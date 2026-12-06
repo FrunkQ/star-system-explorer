@@ -134,6 +134,8 @@ export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-pa
 export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount } from "./ground-clipmap.ts";
 export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";
 export { seedOf } from "./place-noise.ts";
+export { LANDFORM_SHAPES, LandformStamps, landformProfile, unpackGroundTiles } from "./ground-landforms.ts";
+export type { GroundCharacterTile, Landform, PackedGroundTile } from "./ground-landforms.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";
