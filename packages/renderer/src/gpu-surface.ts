@@ -14,6 +14,8 @@ import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
 import { fresnelNode } from "./sea-node.ts";
 import { createLander, type LanderPose } from "./surface-lander.ts";
+import { createGroundGpu, type GroundGpu } from "./gpu-ground.ts";
+import type { GroundClipmap } from "./ground-clipmap.ts";
 import { frothToDraw, MAX_TRAINS, trainsToDraw, type SeaOptics, type TrainDraw } from "./sea.ts";
 import { Fn, Loop, abs, attribute, clamp, cos, dot, exp, float, fract, fwidth, length, max, min, mix, normalWorld, normalize, positionLocal, positionWorld, pow, select, sin, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { MS_N, TRANS_H, TRANS_W } from "./air-luts.ts";
@@ -27,7 +29,7 @@ export interface SurfaceMesh {
   albedo: Float32Array;
   /** Display colour, r, g, b per vertex, 0..1 (diagram looks). */
   chart: Float32Array;
-  /** The kernel's height per vertex before decoration, metres (contour lines follow it). */
+  /** The kernel's height per vertex before anything finer is drawn, metres (contour lines follow it). */
   kernel_z: Float32Array;
   /** 1 where a liquid covers the ground (its sea surface), else 0. Absent: all dry. */
   wet?: Float32Array;
@@ -38,6 +40,8 @@ export interface SurfaceMesh {
   indices: Uint32Array;
   /** Drawn over lower layers where they overlap (a finer ring inside a coarser one). */
   layer: number;
+  /** The looks this mesh is drawn in (absent: all). The baked ground replaces the near ground in True (GU2). */
+  looks?: SurfaceFrame["look"][];
 }
 
 export interface SurfaceFrame {
@@ -130,6 +134,13 @@ export interface SurfaceGpu {
   setMeshes(meshes: SurfaceMesh[]): void;
   /** The lander standing on the ground (LR6, surface-lander.ts); null: none. */
   setLander(l: LanderPose | null): void;
+  /**
+   * The baked ground below the fact floor (GU2, ground-clipmap.ts), drawn in True and Wireframe round the eye;
+   * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
+   */
+  setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
+  /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked (for the HUD and measuring). */
+  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number } | null;
   draw(f: SurfaceFrame): void;
   dispose(): void;
 }
@@ -467,6 +478,16 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
   });
   scene.add(lander.group);
 
+  // The baked ground (GU2): lit by the same sun and sky, and seen through the same air (GU1's shared tables).
+  let ground: GroundGpu | null = null;
+  let groundMap: GroundClipmap | null = null;
+  let groundLast: ReturnType<GroundGpu["place"]> | null = null;
+  const groundLight = {
+    lit: (alb: Node<"vec3">, n: Node<"vec3">, p: Node<"vec3">, shadow: Node<"float">, sky: Node<"float">) => alb.mul(sunLightOn(n, p).mul(shadow).add(skyLightOn(n, p).mul(sky))).div(Math.PI),
+    seen: (c: Node<"vec3">, p: Node<"vec3">) => throughAir(c, p).mul(uExp),
+    ink: vec3(uInk),
+  };
+
   const meshes = new Map<string, Mesh>();
   let order: SurfaceMesh[] = [];
   const dropAll = () => {
@@ -505,6 +526,18 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     },
     setLander(l) {
       lander.set(l);
+    },
+    setGround(c, march) {
+      if (ground) (scene.remove(ground.group), ground.dispose(), (ground = null));
+      groundMap = c;
+      groundLast = null;
+      if (!c) return;
+      ground = createGroundGpu(c.s.n, c.levels.length, groundLight, march);
+      scene.add(ground.group);
+    },
+    groundStats() {
+      if (!groundMap || !groundLast || groundLast.finest < 0) return null;
+      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked };
     },
     draw(f) {
       renderer.setSize(f.width, f.height, false);
@@ -603,9 +636,14 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
         m.position.set(-f.eye[0], -f.eye[1], -f.eye[2]);
         const ms = matsFor(s.layer);
         m.material = isTrue ? ms.true : f.look === "wireframe" ? ms.wire : ms.chart;
+        m.visible = !s.looks || s.looks.includes(f.look);
 
       }
       lander.place(f.eye, f.look);
+      if (ground && groundMap) {
+        groundLast = ground.place(groundMap, { look: f.look, eye: f.eye, sun: f.sun, sun_radius: f.sun_radius, radius_m: f.radius_m });
+        ground.group.visible = f.look !== "3d";
+      }
       // True through the shared finish (VP1): half-float light, the eye's glare (the sun's disc and glint bloom by
       // the CIE curve), PBR Neutral and dither; the exposure is already in the materials (`uExp`).
       if (isTrue) (finish ??= startFinish(renderer)).render(scene, camera, { exposure: 1, pixel_deg: (pxAngle * 180) / Math.PI, ...(f.quality ?? {}) });
@@ -613,6 +651,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     },
     dispose() {
       finish?.dispose();
+      ground?.dispose();
       dropAll();
       lander.dispose();
       dome.geometry.dispose();
