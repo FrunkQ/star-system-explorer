@@ -11,7 +11,7 @@
 //
 // The first two worlds' reads are timed (BuildTimes): on a device where level 1 of the side in view takes too long,
 // live views stop at level 1, or keep level 0, and the performance readout says which and why (Quality, Auto).
-import { BuildTimes, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
+import { backgroundHeld, BuildTimes, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
 import { composePatch, patchFor, type GroundAsk, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
@@ -217,8 +217,8 @@ export function nextTiles(key: string, level: number, toward: readonly number[],
 }
 
 const idle = (now: number) => now - lastInput >= IDLE_MS;
-/** Warming allowed now: idle, the depth allows it, and the device is not held back (warmPlan's rules). */
-const mayWarm = (now: number) => idle(now) && depth.warm && !(host.hot || host.data_saver || host.memory_over);
+/** Warming allowed now: idle, the depth allows it, the device is not held back (warmPlan's rules), and no live view (Land) holds it (settle.ts `holdBackground`). */
+const mayWarm = (now: number) => idle(now) && depth.warm && !(host.hot || host.data_saver || host.memory_over) && !backgroundHeld();
 
 /**
  * May a world off screen (or a speck) have its first face read now? Only on the same terms as warming (quiet for
