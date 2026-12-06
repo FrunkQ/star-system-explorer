@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-clipmap.ts` `FIRST_BUMP_CAP` and `amplitude` (GU2, "Baked ground: bump size from the site's roughness") | The bumps below the fact floor are sized from the landing site's roughness (the kernel's spread of heights about a plane over the site), capped at 5% of the kernel's spacing, for the whole neighbourhood | the site judge is the only roughness the kernel gives today; the cap is the old decoration's, so a mountainous site does not grow metre-high bumps at 40 m | GU3's `roughness_m` per sample at the fact floor | Stand-in |

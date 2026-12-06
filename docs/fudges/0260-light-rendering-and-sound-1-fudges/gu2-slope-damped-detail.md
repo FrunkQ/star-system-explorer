@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-clipmap.ts` `SLOPE_DAMP_DEG` (GU2, "Baked ground: slope-damped detail") | Finer bumps are added less where the ground is already steep, by 1 / (1 + (slope / tan 30°)²); on loose ground they fade out toward the angle of repose | plain fractal bumps look like crumpled paper; this one rule gives worn ridges and smooth valley floors with no erosion run, and keeps scree slopes smooth | erosion and mass wasting worked per place (the landform table, GU3; rills and channels, GU3c) | Picture choice |

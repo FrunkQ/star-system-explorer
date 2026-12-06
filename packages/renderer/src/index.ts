@@ -128,8 +128,12 @@ export async function startStation(...a: Parameters<typeof import("./gpu-station
   return mountStation(...a);
 }
 
-export { curveDrop, decoration, descentTrack, floorFromRefusal, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchKeys, patchPoint, playbackKeys, readPatch, siteFrame, tileSpot } from "./surface-patch.ts";
+export { curveDrop, descentTrack, floorFromRefusal, groundColours, groundMesh, heightAt as groundHeightAt, horizonDistance, levelFor, localToDir, patchKeys, patchPoint, playbackKeys, readPatch, siteFrame, tileSpot, wetOnly } from "./surface-patch.ts";
 export type { GroundPoint, Patch, TileKey as SurfaceTileKey } from "./surface-patch.ts";
+// The baked ground below the fact floor (GU2).
+export { CLIPMAP_TIERS, clipmapBudget, clipmapTier, GROUND_MARCH, GroundClipmap, levelCount } from "./ground-clipmap.ts";
+export type { ClipmapTier, GroundDetail } from "./ground-clipmap.ts";
+export { seedOf } from "./place-noise.ts";
 export { fresnel, MAX_TRAINS, readSeaOptics, SEA_STEPS, seaBody, seaWords } from "./sea.ts";
 export type { SeaOptics, WaveTrain } from "./sea.ts";
 export { airMass, rayleighPhase, skyIrradiance, skyRadiance, sunAt, sunFromAxes, sunDirection, sunTransmittance } from "./surface-sky.ts";

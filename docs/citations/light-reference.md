@@ -160,6 +160,20 @@ Checked 24 Nov 2026 through Crossref and the URLs named.
 | `ladder.ts` `FLOW_REACH`, `ladder-node.ts` flow | Vlachos 2010, "Water flow in Portal 2", SIGGRAPH Advances in Real-Time Rendering | two-phase flow maps | verified (existence) | advances.realtimerendering.com/s2010: the syllabus lists the talk by Alex Vlachos (Valve). |
 | `ladder.ts` `EDDY_EXPONENT` | Kolmogorov 1941 (inertial range, velocity ∝ size^(1/3)) | eddy speed by size | textbook | Standard result; used as a stand-in (fudge register). |
 
+## Baked ground (GU2, `packages/renderer/src/ground-clipmap.ts`, `gpu-ground.ts`, `place-noise.ts`)
+
+Added 5 Dec 2026. Crossref could not be reached from the build container (proxy refused), so the metadata below is
+as remembered and marked unverified until checked. None is a physics constant: they are methods, except the Hurst
+range, which only bounds a stand-in (fudge register "Baked ground: shape numbers by material").
+
+| Where | Reference as written (short) | Relied on | Status | What was checked |
+|---|---|---|---|---|
+| `place-noise.ts` `mix32` | Wellons 2018, "Prospecting for hash functions" (nullprogram.com/blog/2018/07/31/), public domain | the lowbias32 constants 0x7feb352d, 0x846ca68b and shifts 16, 15, 16 | unverified | Not fetched. The test vectors in `ground-clipmap.test.ts` pin the exact numbers SSE4 uses whatever the source says. |
+| `ground-clipmap.ts` `bakeRect` (update step) | Sweldens 1996, "The lifting scheme: a custom-design construction of biorthogonal wavelets", Applied and Computational Harmonic Analysis 3(2) 186-200; doi 10.1006/acha.1996.0015 | predict the odd samples, then update the even ones so the coarse average is kept | unverified | Not fetched. The property relied on (each level's detail weighs nothing over its parent's footprint) is tested directly. |
+| `gpu-ground.ts` level edges | Losasso and Hoppe 2004, "Geometry clipmaps: terrain rendering using nested regular grids", ACM TOG 23(3) 769-776; doi 10.1145/1015706.1015799 | nested grids round the eye, eased toward the coarser level near each edge | unverified | Not fetched. |
+| `ground-clipmap.ts` `catmullRom` | Catmull and Rom 1974, "A class of local interpolating splines", in Computer Aided Geometric Design (Academic Press) 317-326 | the interpolating cubic; weights -1/16, 9/16 at the half point | textbook | The weights follow from the spline; checked by the level-0 and smoothing tests. |
+| `ground-clipmap.ts` `MATERIAL_SHAPE` | Shepard, Campbell, Bulmer, Farr, Gaddis and Plaut 2001, "The roughness of natural terrain: a planetary and remote sensing perspective", JGR Planets 106(E12) 32777-32795; doi 10.1029/2000JE001429 | Hurst exponents of about 0.5 to 0.9 over natural terrain, lowest on fresh lava | unverified | Not fetched; used only to bound a stand-in. |
+
 ## Counts
 
 | Section | Rows | verified | corrected-metadata | corrected-physics | unverified | textbook |

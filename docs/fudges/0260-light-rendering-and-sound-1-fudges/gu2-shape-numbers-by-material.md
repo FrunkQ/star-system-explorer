@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|
+| renderer `ground-clipmap.ts` `MATERIAL_SHAPE` (GU2, "Baked ground: shape numbers by material") | How fast the ground's bumps shrink with size (Hurst exponent 0.55 fresh lava to 0.85 loose regolith and sediment) and the angle a loose top layer rests at (30 to 35 degrees) are one number per kernel material, not worked out per place | the kernel gives no ground character below the fact floor yet; Shepard et al. 2001 find 0.5 to 0.9 over natural terrain, lowest on fresh lava, and loose grains rest at about 30 to 40 degrees | GU3's `read_ground_character` (hurst and loose layer per sample, from age, weathering and what laid the ground down) | Stand-in |

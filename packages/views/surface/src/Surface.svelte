@@ -24,8 +24,8 @@
 
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, decoration, descentTrack, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
+  import { sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -311,11 +311,29 @@
   const NEAR_HALF = 6000;
   // The sea's clock wraps once a day of clock time (CLK1; see the sea in `frame`).
   const SEA_WRAP_S = constant("day");
-  const DETAIL_HALF = 2000;
   const FAR_HALF = 120000;
-  const WALK_HALF = DETAIL_HALF - 100;
+  /** How far from the landing the walk and the drone may go (the baked ground follows the eye wherever it is). */
+  const WALK_HALF = 1900;
+  // The baked ground below the fact floor (GU2): the kernel's tiles round the site at the near level, and the clipmap
+  // made from them once the drawing tier is known (its size is the tier's).
+  let clipTiles: SurfaceTile[] = [];
+  let clip: GroundClipmap | null = null;
+  let clipTier: ClipmapTier | null = null;
+  let groundSays = $state("");
+  /** Levels of baked ground drawn last frame (0 in the 3D diagram or before any is baked). */
+  let groundLevels = $state(0);
+  /** Counts frames in which the baked ground baked something (the view is not at rest while it does). */
+  let groundBaking = 0;
+  /** One sentence for the ground note: how far below the fact floor is drawn, and from what. */
+  function groundLine(gs: { levels: number; finest_m: number; triangles: number } | null, rough: number): string {
+    if (look === "3d") return "The 3D diagram shows the kernel's ground alone.";
+    if (!gs) return clip ? "Finer ground is still being made." : "";
+    if (!(rough > 0)) return "No roughness is worked out for this ground, so nothing finer is drawn; the ground between the kernel's samples is smoothed.";
+    const finest = gs.finest_m < 1 ? `${Math.round(gs.finest_m * 100)} cm` : fmtM(gs.finest_m);
+    return `Finer, down to ${finest} round the eye, is drawn from the site's roughness and its rock, the same in the same place on every screen (${gs.levels} levels, ${sayNumber(gs.triangles / 1e6, 2)} million triangles).`;
+  }
   /** The ground over ±half about the site at a level (or the kernel's floor, when it names a coarser one), on a grid of `nFor(spacing)` points a side. */
-  async function readGround(level: number, half: number, nFor: (spacing_m: number) => number): Promise<Patch | string> {
+  async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[]) => void): Promise<Patch | string> {
     const sub = subject!;
     const w = world!;
     let L = level;
@@ -331,6 +349,7 @@
       if (!r.tiles.length) return r.refused[0]?.why ?? "no tiles";
       // The finer ground stained as the globe it sits in (TRUE4), and stood on the lump (RW16a).
       const laid = stainTiles(r.tiles, stainsOf.get(`${system}|${sub.address}`) ?? []);
+      keep?.(laid);
       return readPatch(laid, site!.lat, site!.lon, w.radius_m, half, nFor(laid[0]!.spacing_m), 0, w.figure ? smallBodyShape(w.figure, sub.address).mean : undefined);
     }
     return "the kernel would not give tiles at any level asked";
@@ -346,6 +365,10 @@
     if (typeof n2 === "string") return void ((groundFailed = n2), (phase = "choose"));
     const b = await readGround(Math.max(0, n2.level - 4), FAR_HALF, () => 161);
     if (typeof b === "string") return void ((groundFailed = b), (phase = "choose"));
+    // The baked ground's own tiles: the near level over the largest tier's level 0 and the walk beyond it.
+    const clipHalf = ((CLIPMAP_TIERS.ultra.n - 1) / 2) * n2.spacing_m + WALK_HALF + 2 * n2.spacing_m;
+    clipTiles = [];
+    await readGround(n2.level, clipHalf, () => 3, (laid) => (clipTiles = laid));
     const cv = reads?.surveyCaves ? await reads.surveyCaves({ system, body: subject!.address, lat_deg: site.lat, lon_deg: site.lon, radius_km: 25 }) : null;
     openings = cv && cv.ok ? caveOpenings(cv.caves) : [];
     near = n2;
@@ -429,12 +452,19 @@
     walk = pose ? { x: pose.x_m, y: pose.y_m, yaw: pose.yaw, pitch: pose.pitch } : { x: -back, y: 0, yaw: 0, pitch: Math.atan2(landerH * 0.4 - eyeM, back) };
     phase = "down";
   }
+  function dropGround() {
+    clip = null;
+    clipTier = null;
+    clipTiles = [];
+    gpu?.setGround(null);
+  }
   function takeOff() {
     phase = "choose";
     openings = [];
     near = null;
     far = null;
     built = false;
+    dropGround();
   }
   function reset() {
     phase = "choose";
@@ -444,15 +474,21 @@
     near = null;
     far = null;
     built = false;
+    dropGround();
   }
   const siteZ = $derived(near ? groundHeightAt(near, 0, 0) : 0);
   const roughness = $derived(plan?.site.roughness_m ?? 1);
-  /** The ground at a point: the fine grid, with decoration below the kernel's spacing inside the walk patch. */
+  /**
+   * The ground at a point: the kernel's (the near grid), and on dry ground the baked ground below the fact floor
+   * where it is baked (the walk stands on what is drawn); else the kernel's with the lava tube openings cut in.
+   */
   const groundAt = (x: number, y: number) => {
     const p = near!;
     const g = patchPoint(p, x, y);
     g.kernel_z = g.z;
-    if (g.cover === 0 && Math.abs(x) < DETAIL_HALF && Math.abs(y) < DETAIL_HALF) g.z += decoration(x, y, roughness, p.spacing_m) - caveCut(openings, x, y);
+    if (g.cover !== 0) return g;
+    const baked = clip ? clip.heightAt(x, y) : Number.NaN;
+    g.z = Number.isFinite(baked) ? baked : g.z - caveCut(openings, x, y);
     return g;
   };
 
@@ -511,17 +547,57 @@
     const px = landPixels();
     untrack(() => run?.update({ pixels: px }));
   });
+  /**
+   * The meshes and the baked ground (GU2). True and Wireframe draw the baked ground round the eye over the far
+   * ground, with the sea as its own surface over it; the 3D diagram draws the kernel's ground alone (near and far),
+   * contoured. The clipmap's size is the drawing tier's, so a new tier builds it again.
+   */
   function buildMeshes() {
-    if (!gpu || !near || !far || built) return;
+    if (!gpu || !near || !far) return;
+    const tier = clipmapTier(run?.plan.tier ?? "gpu-basic");
+    if (built && tier === clipTier) return;
     built = true;
     const R = world!.radius_m;
-    const fine = near.spacing_m / 4;
-    const nDetail = Math.min(401, Math.round((2 * DETAIL_HALF) / fine) + 1);
     const nf = far;
+    const nr = near;
+    const { n, finest_m } = CLIPMAP_TIERS[tier];
+    const f = siteFrame(site!.lat, site!.lon);
+    // A direction to the site's local frame (the tangent plane's projection), for ground beyond the tiles read.
+    const local = (d: [number, number, number]): [number, number] => {
+      const up = d[0] * f.up[0] + d[1] * f.up[1] + d[2] * f.up[2];
+      return [(R * (d[0] * f.east[0] + d[1] * f.east[1] + d[2] * f.east[2])) / up, (R * (d[0] * f.north[0] + d[1] * f.north[1] + d[2] * f.north[2])) / up];
+    };
+    clip = clipTiles.length
+      ? new GroundClipmap({
+          seed: seedOf(subject!.address),
+          tiles: clipTiles,
+          level: nr.level,
+          samples: clipTiles[0]!.samples,
+          spacing_m: nr.spacing_m,
+          radius_m: R,
+          site: site!,
+          n,
+          levels: levelCount(nr.spacing_m, finest_m),
+          ...(world!.figure ? { lump: smallBodyShape(world!.figure, subject!.address).mean } : {}),
+          beyond: (d) => {
+            const [x, y] = local(d);
+            const g = patchPoint(Math.abs(x) < nr.half_m && Math.abs(y) < nr.half_m ? nr : nf, x, y);
+            return { z: g.cover !== 0 ? g.z - g.depth : g.z, cover: g.cover, material: g.material, albedo: g.albedo };
+          },
+          detail: { roughness_m: roughness },
+          reach_m: WALK_HALF,
+          cut: { boxes: openings.map((o) => [Math.min(o.ax, o.bx) - o.width_m, Math.min(o.ay, o.by) - o.width_m, Math.max(o.ax, o.bx) + o.width_m, Math.max(o.ay, o.by) + o.width_m] as const), at: (x, y) => caveCut(openings, x, y) },
+        })
+      : null;
+    clipTier = clip ? tier : null;
+    gpu.setGround(clip, GROUND_MARCH[tier]);
+    // The far ground leaves a hole where the baked ground's coarsest level always covers it, wherever the eye walks.
+    const covered = clip ? ((n - 1) / 2) * nr.spacing_m - WALK_HALF : 0;
+    const nearMesh = groundMesh("near", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1);
     gpu.setMeshes([
-      groundMesh("far", nf.n, nf.half_m, NEAR_HALF - 2 * nf.step_m, R, (x, y) => patchPoint(nf, x, y)),
-      groundMesh("near", near.n, near.half_m, DETAIL_HALF - 2 * near.step_m, R, (x, y) => patchPoint(near!, x, y), 1),
-      groundMesh("detail", nDetail, DETAIL_HALF, 0, R, groundAt, 2),
+      groundMesh("far", nf.n, nf.half_m, clip ? Math.max(0, covered - 2 * nf.step_m) : NEAR_HALF - 2 * nf.step_m, R, (x, y) => patchPoint(nf, x, y)),
+      clip ? { ...nearMesh, looks: ["3d"] } : nearMesh,
+      ...(clip ? [{ ...wetOnly(groundMesh("sea", nr.n, nr.half_m, 0, R, (x, y) => patchPoint(nr, x, y), 1)), looks: ["true", "wireframe"] as ("true" | "wireframe")[] }] : []),
     ]);
   }
 
@@ -815,7 +891,7 @@
       const clk = watching ? null : (ctx?.workspace.clock ?? null);
       const seaT = clk ? clockAt(clk, now) : now / 1000;
       const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;
-      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow ? seaTime : 0, landerSet, siteStars?.key ?? "", lamps].join("|") : "";
+      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow ? seaTime : 0, landerSet, siteStars?.key ?? "", lamps, groundBaking].join("|") : "";
       const still = r !== null && key === heldKey;
       heldKey = key;
       const step = still ? r!.rest.next(now) : null;
@@ -849,6 +925,13 @@
         contour_m: contourFor(eye[2] - siteZ),
         ...(seaNow ? { sea: { wave_m: seaNow.wave_m, period_s: seaNow.period_s, dir_rad: seaNow.wind_m_s < 0 ? Math.PI : 0, gravity_m_s2: world.gravity_m_s2 ?? plan?.gravity_m_s2 ?? 9.8, tide_m: seaNow.tide_m, time_s: seaTime, ...(seaOptics ? { optics: seaOptics.optics } : {}) } } : {}),
       });
+      // The baked ground's line (GU2), and while it is still sharpening the view is not at rest.
+      const gs = gpu.groundStats();
+      groundBaking = gs && gs.baked > 0 ? groundBaking + 1 : groundBaking;
+      const says = groundLine(gs, roughness);
+      if (says !== groundSays) groundSays = says;
+      const lv = look === "3d" ? 0 : (gs?.levels ?? 0);
+      if (lv !== groundLevels) groundLevels = lv;
       if (r) {
         const work = performance.now() - t0;
         if (step) r.rest.done(performance.now(), work);
@@ -991,7 +1074,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
@@ -1095,8 +1178,8 @@
     </div>
     {#if phase === "flying" || phase === "down"}
     <p class="note quiet" data-ground-note>
-      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here); finer than that within {fmtM(DETAIL_HALF)} of the site it is decoration sized to the site's roughness. You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.
-      {#if openings.length}{openings.length} stretch{openings.length === 1 ? "" : "es"} of fallen lava tube roof lie within 25 km (the kernel's cave survey): within {fmtM(DETAIL_HALF)} each is cut down to the tube's floor; going inside waits for interior sites.{/if}
+      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.
+      {#if openings.length}{openings.length} stretch{openings.length === 1 ? "" : "es"} of fallen lava tube roof lie within 25 km (the kernel's cave survey): each is cut down to the tube's floor; going inside waits for interior sites.{/if}
       {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from single scattering in the kernel's air optics.{/if}
       {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
       {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
