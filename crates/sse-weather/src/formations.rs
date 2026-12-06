@@ -46,6 +46,9 @@ pub struct Tropical {
     pub source: String,
 }
 
+/// The colour of lofted dust, linear sRGB (the dust storms' own, now shared with the everyday dust).
+const DUST_COLOUR: [f64; 3] = [0.75, 0.5, 0.3];
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Dust {
     /// Chance per year of a planet-encircling storm on a dry thin-air world.
@@ -57,6 +60,10 @@ pub struct Dust {
     /// Typical radius of lofted dust, µm (K-c).
     #[serde(default)]
     pub particle_radius_um: f64,
+    /// GU1: the dust always in the air of a dry thin-air world between storms (vertical optical depth at 550 nm;
+    /// the 1 to 2 um grains scatter alike from 550 to 880 nm). 0 or absent: none.
+    #[serde(default)]
+    pub background_optical_depth: f64,
     pub source: String,
 }
 
@@ -594,6 +601,22 @@ pub fn imprint(
 ) {
     let (lat, lon) = (cell.lat_deg, cell.lon_deg);
     let regime = p.circ.regime.as_str();
+    // GU1: the everyday dust of a dry thin-air world, lifted by dust devils and gusts and held up between storms,
+    // the same where the dust storms can rise. A cited typical depth (the pack's row, docs/fudges.md) until lifting
+    // against settling is worked out from the near-ground wind.
+    if regime == "thin-air"
+        && c.liquid.is_none()
+        && c.solid_surface
+        && fs.dust.background_optical_depth > 0.0
+    {
+        cell.aerosols.push(Aerosol {
+            kind: "dust".into(),
+            optical_depth: fs.dust.background_optical_depth,
+            colour: DUST_COLOUR,
+            particle_radius_um: fs.dust.particle_radius_um,
+            at_nm: 0.0,
+        });
+    }
     let Some(cond) = p.cond.as_ref() else {
         return;
     };
@@ -759,7 +782,7 @@ pub fn imprint(
                 cell.aerosols.push(Aerosol {
                     kind: "dust".into(),
                     optical_depth: sys.strength * bump(x, 0.6),
-                    colour: [0.75, 0.5, 0.3],
+                    colour: DUST_COLOUR,
                     particle_radius_um: fs.dust.particle_radius_um,
                     at_nm: 0.0,
                 });
