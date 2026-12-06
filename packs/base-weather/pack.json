@@ -173,7 +173,8 @@
      "regional_per_year": 6.0,
      "optical_depth": 3.0,
      "particle_radius_um": 1.5,
-     "source": "Planet-encircling dust storms come in some years, in the southern spring and summer near perihelion (Zurek and Martin 1993); chance and depth are stand-ins (docs/fudges.md). Dust radius 1.5 um inside Lemmon et al. 2015 (Icarus 251, 96)'s 1 to 2 um for Mars"
+     "background_optical_depth": 0.5,
+     "source": "Planet-encircling dust storms come in some years, in the southern spring and summer near perihelion (Zurek and Martin 1993); chance and depth are stand-ins (docs/fudges.md). Dust radius 1.5 um inside Lemmon et al. 2015 (Icarus 251, 96)'s 1 to 2 um for Mars. Everyday dust between storms 0.5, a typical depth inside Lemmon et al. 2015's MER record (880 nm: below 0.3 to 0.5 in the aphelion season, higher near perihelion); held all year, a stand-in (docs/fudges.md)"
     },
     "orography": {
      "rain_per_m_s": 20.0,
