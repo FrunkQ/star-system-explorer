@@ -11,8 +11,10 @@
 //
 // The first two worlds' reads are timed (BuildTimes): on a device where level 1 of the side in view takes too long,
 // live views stop at level 1, or keep level 0, and the performance readout says which and why (Quality, Auto).
-import { backgroundHeld, BuildTimes, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
-import { composePatch, patchFor, type GroundAsk, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
+import { backgroundHeld, BuildTimes, countPictures, sayNumber, WarmCache, type SurfaceTile, type WarmHost } from "../../../ui-contract/src/index.ts";
+import { composePatchSteps, type PatchPicture, tilesFacing, type TileKey } from "../../../renderer/src/texture-ladder.ts";
+import { stackPlan, stackSignature, STACK_HALF_TILES, STACK_LEVELS, STACK_N, type GroundStack, type StackLevel, type StackView } from "../../../renderer/src/ground-stack.ts";
+import { stainTiles, type StainHue } from "../../../renderer/src/stain-look.ts";
 import { floorFromRefusal } from "../../../renderer/src/surface-patch.ts";
 import { groundRowsOf, readGroundOptics, withGround, type MatterReader } from "../../../renderer/src/ground-optics.ts";
 
@@ -305,47 +307,209 @@ export function resetFiner(): void {
   depth = groundDepth("auto", null);
   host = { hot: false, data_saver: false, memory_over: false, asked: false };
   cache.shed(Infinity, 0);
+  resetNear();
 }
 
-// ------------------------------------------------------------------ the deep patch under a close camera (VP3 part 4)
+/** Forget the stack's near tiles (tests and the speed tests: each pass starts cold). Floors named stay known. */
+export function resetNear(): void {
+  deep.clear();
+  nearUsed.clear();
+}
 
-/** Keyed `${system}|${body}`: deep tiles read so far, by tile key (all levels). */
+// ------------------------------------------------------------------ the stack of fact levels under a close camera (DN1)
+
+/** Keyed `${system}|${body}`: fact-level tiles read so far round close cameras, by tile key (all levels). */
 const deep = new Map<string, Map<string, SurfaceTile>>();
 /** The kernel's fact floor per world, once a refusal has named it: no tile deeper than this is asked for. */
 const floors = new Map<string, number>();
+/**
+ * What the near tiles may hold, bytes (design 3.1: the store's "near" rung, under the one picture budget). About 40
+ * tiles: six levels of four round the eye, and the levels just left behind, so turning back is instant.
+ */
+export const NEAR_BUDGET_BYTES = 40 * tileBytes(256);
+/** A level is laid again once the eye is past this share of its half-width from its centre (a quarter tile in). */
+export const STACK_KEEP_INNER = 0.5;
+/** A level is drawn under the eye while the eye is inside this share of its half-width (its eased edge starts at 0.86). */
+export const STACK_SHOW_INNER = 0.85;
+/** Most of a frame a level's laying may take before it lets the page draw (ms). */
+export const STACK_SLICE_MS = 6;
+/** Order tiles were last wanted, for dropping the oldest past the budget. */
+const nearUsed = new Map<string, number>();
+let nearTick = 0;
+countPictures("ground-near", () => {
+  let b = 0;
+  for (const m of deep.values()) for (const t of m.values()) b += tileBytes(t.samples);
+  return b;
+});
+
+/** The fact-level tiles held for a world (all levels), so Land's ground reads none twice. */
+export function nearTiles(key: string): ReadonlyMap<string, SurfaceTile> {
+  return deep.get(key) ?? new Map();
+}
+
+/** The fact floor a refusal has named for a world, if any. */
+export function nearFloor(key: string): number | null {
+  return floors.get(key) ?? null;
+}
+
+function trimNear(): void {
+  let bytes = 0;
+  const all: { key: string; tk: string; used: number; b: number }[] = [];
+  for (const [key, m] of deep) for (const [tk, t] of m) {
+    const b = tileBytes(t.samples);
+    bytes += b;
+    all.push({ key, tk, used: nearUsed.get(`${key}|${tk}`) ?? 0, b });
+  }
+  if (bytes <= NEAR_BUDGET_BYTES) return;
+  all.sort((a, b) => a.used - b.used);
+  for (const x of all) {
+    if (bytes <= NEAR_BUDGET_BYTES) break;
+    deep.get(x.key)?.delete(x.tk);
+    nearUsed.delete(`${x.key}|${x.tk}`);
+    bytes -= x.b;
+  }
+}
+
+/** What the stack reader measured, for the page's checks and the speed tests (DN1 measures before DN2 tunes). */
+export const stackTimes = new BuildTimes();
+
+/** A stack reader's report after each level laid: which levels are live and laid, and the last read's cost. */
+export interface StackReport {
+  stack: GroundStack;
+  /** Live levels, coarse to fine. */
+  live: number[];
+  /** Levels laid for the current view. */
+  laid: number[];
+  floor: number | null;
+}
 
 /**
- * Read the deep patch for what the camera looks down on (`ask`: the body-frame direction under it and the ground's
- * metres a screen pixel there), FINER_BATCH tiles a request, nearest first, and hand back its picture. The level
- * is the coarsest fine enough for the pixels (texture-ladder.ts `patchFor`), never past the kernel's fact floor (a
- * refusal names it, and it is kept for the world). `wanted()` is asked before each request; null when there is
- * nothing deeper than the globe's own faces to read, or nothing was read.
+ * The stack of fact levels for one world under a close camera (DN1, design SSE4-way-down-design.md 3.1): told where
+ * the eye looks down (`aim`), it reads the live levels' tiles coarse first, FINER_BATCH a request, and lays each
+ * level once its tiles are in, a few rows a frame, calling `got` with the stack after each. It keeps going while the
+ * eye moves (no settling pause): after every request it looks at the newest aim again, so a level the eye has left is
+ * never finished. Tiles are kept in the near rung (NEAR_BUDGET_BYTES), so coming back reads nothing; a level whose
+ * centre has not moved is not laid again. Reads go through the same session as every other tile read, one request at
+ * a time, so a click waits at most one request behind it.
  */
-export async function readDeep(session: FinerReader, system: string, body: string, ask: GroundAsk, radius_m: number, samples: number, wanted: () => boolean): Promise<PatchPicture | null> {
+export function nearStack(session: FinerReader, system: string, body: string, radius_m: number, samples: number, opts: { n?: number; stains?: readonly StainHue[]; got: (r: StackReport) => void; finestCap?: () => number; measured?: (m: { kind: "read" | "lay"; level: number; ms: number; tiles: number; wall_ms?: number }) => void }) {
   const key = `${system}|${body}`;
   let m = deep.get(key);
   if (!m) deep.set(key, (m = new Map()));
-  let plan = patchFor(ask, radius_m, samples, floors.get(key) ?? 30);
-  if (!plan.keys.length) return null;
-  for (let pass = 0; pass < 2; pass++) {
-    const todo = plan.keys.filter((k) => !m!.has(tileKey(k)) && !refused.has(`${key}|${tileKey(k)}`));
-    let floor: number | null = null;
-    for (let i = 0; i < todo.length; i += FINER_BATCH) {
-      if (!wanted()) return null;
-      const r = await session.surfaceTilesAt(system, body, todo.slice(i, i + FINER_BATCH));
-      if (!r.ok) return null;
-      for (const t of await grounded(session, r.tiles)) m.set(tileKey(t.key), t);
-      for (const x of r.refused ?? []) floor ??= floorFromRefusal(x.why);
-      if (floor !== null) break;
-      for (const k of todo.slice(i, i + FINER_BATCH)) if (!m.has(tileKey(k))) refused.add(`${key}|${tileKey(k)}`);
+  const n = opts.n ?? STACK_N.high;
+  let view: StackView | null = null;
+  let stopped = false;
+  let running: Promise<void> | null = null;
+  /** Laid pictures by level id (the snapped centre), the last few kept. */
+  const laid = new Map<string, PatchPicture>();
+  let shown = "";
+  const frame = () => new Promise<void>((r) => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(() => r()) : setTimeout(r, 0)));
+  /**
+   * The laid picture at a level that covers the eye's point within `inner` of its half-width (the newest first):
+   * a level is kept while the eye is inside it and laid again only once the eye nears its edge, and it stays drawn
+   * meanwhile, so a moving eye never sees a level blink out while the next is laid.
+   */
+  const covering = (level: number, toward: readonly number[], inner: number): PatchPicture | null => {
+    const pics = [...laid.values()].reverse();
+    for (const p of pics) {
+      if (p.level !== level) continue;
+      const k = p.centre[0] * toward[0]! + p.centre[1] * toward[1]! + p.centre[2] * toward[2]!;
+      if (k <= 0) continue;
+      const a = (p.east[0] * toward[0]! + p.east[1] * toward[1]! + p.east[2] * toward[2]!) / k;
+      const b = (p.north[0] * toward[0]! + p.north[1] * toward[1]! + p.north[2] * toward[2]!) / k;
+      if (Math.max(Math.abs(a), Math.abs(b)) <= inner * p.half) return p;
     }
-    if (floor === null) break;
-    // Below the fact floor: read at the floor instead (the detail ladder draws below it).
-    floors.set(key, floor);
-    plan = patchFor(ask, radius_m, samples, floor);
-    if (!plan.keys.length) return null;
+    return null;
+  };
+  const report = (plan: StackLevel[]) => {
+    const levels = plan.map((l) => laid.get(l.id) ?? (view ? covering(l.level, view.toward, STACK_SHOW_INNER) : null));
+    const stack: GroundStack = { levels, signature: stackSignature(levels) };
+    if (stack.signature === shown) return;
+    shown = stack.signature;
+    opts.got({ stack, live: plan.map((l) => l.level), laid: plan.filter((_, i) => levels[i]).map((l) => l.level), floor: floors.get(key) ?? null });
+  };
+  async function pump() {
+    for (;;) {
+      if (stopped || !view) return;
+      // A world whose ground moved on (dropFiner) starts again: its old tiles and pictures are gone.
+      const cur = deep.get(key);
+      if (cur !== m) {
+        if (cur) m = cur;
+        else deep.set(key, (m = new Map()));
+        laid.clear();
+      }
+      const cap = Math.min(floors.get(key) ?? 30, opts.finestCap?.() ?? 30);
+      const plan = stackPlan(view, radius_m, samples, cap);
+      report(plan);
+      for (const l of plan) for (const k of l.keys) nearUsed.set(`${key}|${tileKey(k)}`, ++nearTick);
+      // The first level, coarse first, with tiles still to read; else the first not yet laid.
+      const need = plan.find((l) => l.keys.some((k) => !m!.has(tileKey(k)) && !refused.has(`${key}|${tileKey(k)}`)));
+      if (need) {
+        const todo = need.keys.filter((k) => !m!.has(tileKey(k)) && !refused.has(`${key}|${tileKey(k)}`)).slice(0, FINER_BATCH);
+        const t0 = performance.now();
+        const r = await session.surfaceTilesAt(system, body, todo);
+        if (!r.ok) return;
+        const got = await grounded(session, r.tiles);
+        const stained = opts.stains?.length ? stainTiles(got, opts.stains) : got;
+        for (const t of stained) m!.set(tileKey(t.key), t);
+        let floor: number | null = null;
+        for (const x of r.refused ?? []) floor ??= floorFromRefusal(x.why);
+        if (floor !== null) floors.set(key, Math.min(floors.get(key) ?? 30, floor));
+        else for (const k of todo) if (!m!.has(tileKey(k))) refused.add(`${key}|${tileKey(k)}`);
+        if (r.tiles.length) stackTimes.record(`stack.read.L${need.level}`, (performance.now() - t0) / r.tiles.length);
+        opts.measured?.({ kind: "read", level: need.level, ms: performance.now() - t0, tiles: r.tiles.length });
+        trimNear();
+        continue;
+      }
+      // Laid again only once the eye has left the middle of what is laid at that level (hysteresis).
+      const lay = plan.find((l) => !laid.has(l.id) && !covering(l.level, view!.toward, STACK_KEEP_INNER));
+      if (!lay) return;
+      const tiles = lay.keys.map((k) => m!.get(tileKey(k))).filter((t): t is SurfaceTile => !!t);
+      const t0 = performance.now();
+      let busy = 0;
+      const steps = composePatchSteps(tiles, lay.centre, radius_m, n, STACK_HALF_TILES, { east: lay.east, north: lay.north });
+      let s = steps.next();
+      let slice = performance.now();
+      while (!s.done) {
+        if (performance.now() - slice > STACK_SLICE_MS) {
+          busy += performance.now() - slice;
+          await frame();
+          if (stopped) return;
+          slice = performance.now();
+        }
+        s = steps.next();
+      }
+      busy += performance.now() - slice;
+      stackTimes.record("stack.lay", busy);
+      stackTimes.record("stack.lay.wall", performance.now() - t0);
+      opts.measured?.({ kind: "lay", level: lay.level, ms: busy, tiles: tiles.length, wall_ms: performance.now() - t0 });
+      // A level with no tile at all (refused everywhere) is laid as nothing, never asked again for this centre.
+      laid.set(lay.id, s.value ?? { n, rgba: new Uint8Array(n * n * 4), normal: new Float32Array(n * n * 3), centre: lay.centre, east: [0, 1, 0], north: [0, 0, 1], half: 1, level: lay.level, signature: `none:${lay.id}` });
+      // Keep the pictures of the live levels and a few just left (turning back is instant), no more.
+      if (laid.size > 3 * STACK_LEVELS) for (const id of [...laid.keys()].slice(0, laid.size - 3 * STACK_LEVELS)) laid.delete(id);
+    }
   }
-  if (!wanted()) return null;
-  const tiles = plan.keys.map((k) => m!.get(tileKey(k))).filter((t): t is SurfaceTile => !!t);
-  return composePatch(tiles, ask.toward, radius_m);
+  return {
+    /** Where the eye looks down now (null: not close; the stack stays as last laid). */
+    aim(v: StackView | null) {
+      view = v;
+      if (!v || stopped || running) return;
+      running = pump().finally(() => (running = null));
+    },
+    /** Whether a level (by its id, ground-stack.ts `levelCentre`) is laid and held (the speed tests). */
+    isLaid(id: string) {
+      return laid.has(id);
+    },
+    /** Whether a level is drawn under the eye's point, clear of its eased edge (the speed tests' "ready"). */
+    covers(level: number, toward: readonly number[]) {
+      return !!covering(level, toward, STACK_SHOW_INNER);
+    },
+    /** Resolves when the reader has nothing left to do for the current aim (tests, speed tests). */
+    async settled() {
+      while (running) await running;
+    },
+    stop() {
+      stopped = true;
+    },
+  };
 }

@@ -201,8 +201,8 @@ fn zones_and_belts_alternate_symmetrically() {
     let nj = l.jets as f64;
     for k in 0..l.jets {
         let lat = m::asin((k as f64 + 0.5) / nj) * 180.0 / m::PI;
-        let wn = zone_weight(&l, lat);
-        let ws = zone_weight(&l, -lat);
+        let wn = zone_weight(&gs, &l, lat);
+        let ws = zone_weight(&gs, &l, -lat);
         assert_eq!(wn, ws);
         assert!(
             if k % 2 == 0 { wn > 0.99 } else { wn < 0.01 },
@@ -495,7 +495,8 @@ fn cells_show_belts_zones_and_storms() {
     assert!(
         at.layers.last().unwrap().optical_depth < 0.5 * away.layers.last().unwrap().optical_depth
     );
-    assert_eq!(at.layers.last().unwrap().condensate, "methane ice");
+    // At the methane level what shows is the haze held there (L4); the dark spot thins it.
+    assert_eq!(at.layers.last().unwrap().condensate, "ice giant haze");
     // Saturn: the jet follows the hexagon, so the wind at a vertex and at a
     // side's midpoint on the jet circle differ.
     let s = fixture("Saturn");

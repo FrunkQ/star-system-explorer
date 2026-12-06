@@ -151,33 +151,51 @@ test("the depth follows Quality, and on Auto this device's measured reads", () =
   assert.match(groundDepth("auto", TOO_SLOW_MS + 1).why, /took 12\.0 s/);
 });
 
-test("the deep patch: read round the point at the level the pixels need, dropping to the fact floor a refusal names", async () => {
-  const { readDeep } = await import("../../packages/views/body/src/finer-tiles.ts");
+test("the stack of fact levels (DN1): read coarse first while moving, never past the floor a refusal names, nothing twice", async () => {
+  const { nearStack, nearTiles, NEAR_BUDGET_BYTES, tileBytes } = await import("../../packages/views/body/src/finer-tiles.ts");
+  const { STACK_LEVELS, STACK_TOP } = await import("../../packages/renderer/src/ground-stack.ts");
   const asked: { level: number }[][] = [];
-  const S = 8;
+  const S = 16;
   const session = {
     async surfaceTilesAt(_s: string, _b: string, keys: readonly { face: number; level: number; x: number; y: number }[]) {
       asked.push(keys.map((k) => ({ level: k.level })));
-      const ok = keys.filter((k) => k.level <= 5);
-      const tiles = ok.map((k) => ({ key: { ...k }, samples: S, spacing_m: 1, hash: "h", elevation_dm: new Array(S * S).fill(0), cover: new Array(S * S).fill(0), material: new Array(S * S).fill(0), albedo: new Array(S * S).fill(300) }) as unknown as SurfaceTile);
-      const refused = keys.filter((k) => k.level > 5).map(() => ({ why: "BelowFactFloor { level: 9, floor_level: 5 }" }));
+      const ok = keys.filter((k) => k.level <= 7);
+      const tiles = ok.map((k) => ({ key: { ...k }, samples: S, spacing_m: 1, hash: `h${k.face}${k.level}${k.x}${k.y}`, elevation_dm: new Array(S * S).fill(0), cover: new Array(S * S).fill(0), material: new Array(S * S).fill(0), albedo: new Array(S * S).fill(300) }) as unknown as SurfaceTile);
+      const refused = keys.filter((k) => k.level > 7).map(() => ({ why: "BelowFactFloor { level: 9, floor_level: 7 }" }));
       return { ok: true as const, tiles, refused };
     },
   };
   const R = 1e6;
-  // 10 m a pixel wants a level far below the floor; the patch comes back at the floor.
-  const p = await readDeep(session, "s", "deep", { toward: [0.3, 0.4, 0.86], m_per_px: 10 }, R, S, () => true);
-  assert.ok(p, "a patch");
-  assert.equal(p!.level, 5);
-  assert.ok(asked.flat().every((k) => k.level <= 30));
-  assert.ok(asked.every((b) => b.length <= FINER_BATCH));
-  // Asked again: the floor is kept and the tiles too, so nothing is read.
+  const reports: { live: number[]; laid: number[]; floor: number | null }[] = [];
+  const r = nearStack(session, "s", "stack", R, S, { n: 32, got: (x) => reports.push(x) });
+  // Low over the ground: the pixels want a level far below the floor; the stack stops at the floor once it is named.
+  const toward: [number, number, number] = [0.3, 0.4, 0.86];
+  r.aim({ toward, m_per_px: 0.5 });
+  await r.settled();
+  const last = reports.at(-1)!;
+  assert.equal(last.floor, 7);
+  assert.deepEqual(last.live, [2, 3, 4, 5, 6, 7].filter((l) => l >= STACK_TOP).slice(-STACK_LEVELS));
+  assert.deepEqual(last.laid, last.live, "every live level laid");
+  assert.ok(asked.every((b) => b.length <= FINER_BATCH), "a request at most a batch");
+  // Before the floor is known one request finds it (a refusal is answered at once); then coarse first.
+  assert.equal(asked.filter((b) => b[0]!.level > 7).length, 1, "the floor costs one refused request");
+  assert.equal(asked.find((b) => b[0]!.level <= 7)![0]!.level, STACK_TOP);
+  assert.ok(last.stack.levels.every((p) => p && p.rgba.some((v, i) => i % 4 === 3 && v === 255)));
+  // The same view again reads nothing and lays nothing.
   const before = asked.length;
-  const q = await readDeep(session, "s", "deep", { toward: [0.3, 0.4, 0.86], m_per_px: 10 }, R, S, () => true);
-  assert.equal(q!.level, 5);
+  const reportsBefore = reports.length;
+  r.aim({ toward, m_per_px: 0.5 });
+  await r.settled();
   assert.equal(asked.length, before);
-  // From far off, the globe's faces do: no patch.
-  assert.equal(await readDeep(session, "s", "deep", { toward: [1, 0, 0], m_per_px: 1e5 }, R, S, () => true), null);
+  assert.equal(reports.length, reportsBefore);
+  // The near rung holds the tiles, within its budget, for Land to use.
+  const held = nearTiles("s|stack");
+  assert.ok(held.size > 0 && held.size * tileBytes(S) <= NEAR_BUDGET_BYTES);
+  // From far off the globe's faces do: no live level.
+  r.aim({ toward, m_per_px: 1e5 });
+  await r.settled();
+  assert.deepEqual(reports.at(-1)!.live, []);
+  r.stop();
 });
 
 test("laying finer tiles recomposes only the faces they touch, and the picture is the same as composing afresh", async () => {
