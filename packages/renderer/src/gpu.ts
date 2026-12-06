@@ -382,7 +382,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     bakedSize.set(it.surface.key, size);
     const b = baker.get(it.surface.key, c, size, c.radius_m);
     baker.trim(BAKE_BUDGET[ladderTier]);
-    b.setPatch(it.surface.texture.patch ?? null);
+    b.setStack(it.surface.texture.stack ?? null);
     // Shadows and the glint (gpu-shade.ts): the bake's colour cube carries where the ground is liquid in its alpha.
     if (!worn.has(b.material)) {
       worn.add(b.material);
