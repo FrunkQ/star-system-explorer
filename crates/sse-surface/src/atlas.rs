@@ -1666,6 +1666,9 @@ impl Atlas {
                         _ => {}
                     }
                 }
+                // The sample's snow or frost, kept so the passes below that
+                // work out bare ground again mix it back in after (PQ15d).
+                let mut lying: Option<crate::cover::SampleLayer> = None;
                 if let (Some(ly), Some(t)) = (&self.layers, &tl) {
                     let mat = *material.last().expect("pushed");
                     let cov = cover.last_mut().expect("pushed");
@@ -1678,6 +1681,7 @@ impl Atlas {
                     deposit.push(sl.deposit);
                     structure.push(sl.structure);
                     colour.push(sl.colour);
+                    lying = Some(sl);
                 }
                 // The time bare ground has lain open: the younger of its
                 // surface age and the youngest crater whose ejecta cover it.
@@ -1691,6 +1695,12 @@ impl Atlas {
                 };
                 let bare_now = COVERS[*cover.last().expect("pushed") as usize] == "none";
                 let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
+                // Bare ground under thin snow or frost: the passes below read
+                // and set the ground's own albedo; the snow is mixed in after.
+                let thin_snow = bare_now && lying.as_ref().is_some_and(|l| l.snow > 0);
+                if thin_snow {
+                    al = lying.as_ref().map_or(al, |l| l.ground_albedo);
+                }
                 let mut top = [0u16; 3];
                 if let (true, Some(tl)) = (
                     bare_now && ice_now && self.airless,
@@ -1763,6 +1773,9 @@ impl Atlas {
                             | ch(*cl & 255, f[2]);
                     }
                     maturity.push(m::round(mt * 255.0) as u8);
+                }
+                if thin_snow {
+                    al = lying.as_ref().map_or(al, |l| l.with_snow(al));
                 }
                 albedo.push(m::round(al.clamp(0.0, 1.0) * 1000.0) as u16);
                 top_rgb.extend(top);

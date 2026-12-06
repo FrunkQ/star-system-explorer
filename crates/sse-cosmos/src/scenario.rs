@@ -8,6 +8,14 @@ use sse_core::{Address, ContentHash, Seed};
 pub fn seed() -> Seed {
     Seed::from_text("g0")
 }
+/// The shipped cosmology's present, Gyr after the origin, for the fixtures
+/// built on the shipped universe.
+pub fn shipped_now_gyr() -> f64 {
+    CosmologyPack::from_packs(&[base_cosmology_pack()])
+        .map(|c| c.params.now_gyr)
+        .expect("base cosmology states its present")
+}
+
 pub fn address() -> Address {
     "u:g0/patch:9:solar".parse().expect("valid address")
 }
@@ -15,7 +23,7 @@ pub fn address() -> Address {
 /// The envelope fixture formation stages read: the solar patch envelope and
 /// its cohort envelopes, as JSON.
 pub fn fixture() -> serde_json::Value {
-    let model = PatchModel::milky_way_like();
+    let model = PatchModel::milky_way_like(shipped_now_gyr());
     let mut c = Chronicle::new();
     let f = form_patch(&mut c, &seed(), &model, address(), &Site::solar(&model)).expect("forms");
     serde_json::json!({
@@ -28,7 +36,7 @@ pub fn fixture() -> serde_json::Value {
 }
 
 pub fn golden() -> serde_json::Value {
-    let model = PatchModel::milky_way_like();
+    let model = PatchModel::milky_way_like(shipped_now_gyr());
     let mut c = Chronicle::new();
     let f = form_patch(&mut c, &seed(), &model, address(), &Site::solar(&model)).expect("forms");
     let births: Vec<SystemBirth> = f
@@ -386,7 +394,7 @@ pub fn envelope_golden() -> serde_json::Value {
         .iter()
         .map(|(l, _)| serde_json::json!(l.place))
         .collect();
-    let pm = e.patch_model(&crate::PatchModel::milky_way_like());
+    let pm = e.patch_model(&crate::PatchModel::milky_way_like(shipped_now_gyr()));
     serde_json::json!({
         "places": places,
         "bands": bands,

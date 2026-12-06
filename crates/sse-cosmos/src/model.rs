@@ -124,9 +124,10 @@ pub struct PatchModel {
     #[serde(default)]
     pub about: String,
     /// The patch's present, Gyr after the origin. Not typed in a pack: it is
-    /// the cosmology's `present_s` divided (time design 12A.1), unless a
-    /// galaxy's own envelope sets the patch (`envelope.rs`).
-    #[serde(default = "present_gyr")]
+    /// the stack's cosmology `present_s` divided (time design 12A.1), handed
+    /// to `from_pack` by whoever holds the stack, unless a galaxy's own
+    /// envelope sets the patch (`envelope.rs`).
+    #[serde(skip_deserializing, default)]
     pub now_gyr: f64,
     pub galaxy_start_gyr: f64,
     pub sun_radius_kpc: f64,
@@ -185,33 +186,29 @@ impl Default for Glows {
     }
 }
 
-/// The shipped cosmology's present in Gyr, from its one stated second.
-fn present_gyr() -> f64 {
-    crate::scenario::CosmologyPack::from_packs(&[crate::scenario::base_cosmology_pack()])
-        .map(|c| c.params.now_gyr)
-        .expect("base cosmology states its present")
-}
-
 impl PatchModel {
-    /// The model a pack provides under `provides.other.patch_model`.
-    pub fn from_pack(p: &PackManifest) -> Result<Self, String> {
+    /// The model a pack provides under `provides.other.patch_model`, at the
+    /// present of the cosmology in force (`now_gyr`, Gyr after the origin).
+    pub fn from_pack(p: &PackManifest, now_gyr: f64) -> Result<Self, String> {
         let v = p
             .provides
             .other
             .get("patch_model")
             .ok_or_else(|| format!("{}: no patch_model", p.id))?;
         let json = serde_json::to_value(v).map_err(|e| e.to_string())?;
-        let m: PatchModel =
+        let mut m: PatchModel =
             serde_json::from_value(json).map_err(|e| format!("{}: patch_model: {e}", p.id))?;
+        m.now_gyr = now_gyr;
         m.validate()
             .map_err(|e| format!("{}: patch_model: {e}", p.id))?;
         Ok(m)
     }
 
-    /// The shipped Milky-Way-like default.
-    pub fn milky_way_like() -> Self {
+    /// The shipped Milky-Way-like default, at the cosmology's present
+    /// `now_gyr`.
+    pub fn milky_way_like(now_gyr: f64) -> Self {
         let p = PackManifest::from_json(base_cosmos_json()).expect("base-cosmos pack parses");
-        Self::from_pack(&p).expect("base-cosmos patch model is valid")
+        Self::from_pack(&p, now_gyr).expect("base-cosmos patch model is valid")
     }
 
     pub fn validate(&self) -> Result<(), String> {

@@ -1,0 +1,48 @@
+# TP2: one time axis, one zero (track TP), with TP3c and TP11 part 2
+
+Owner: thread "Finish the time pipeline" (Opus, 6 Dec 2026). Design: `handover/design/SSE4-time-scales-design.md` sections 4, 5 and 9, and Alex's ruling 12A.1 ("now is now"); status `handover/status/time-scales.md`. Built as one change because the axis, the screens' clock and the date a system is read at cannot move separately without mixing axes for a while (TP3b's "move by the span" was that bridge, and it is gone).
+
+## What it makes work on screen
+
+- Play's clock on the Solar System no longer reads "Year 1, day 1". The clock, the ruler and every calendar count on one axis, so the calendar starts where the real sky says (1 Jan 2000 12:00 TT is J2000.0, the universe's present).
+- "Campaign now" survives a reload. A saved clock is read back as universe seconds and the kernel is told that date; it no longer falls back to 1 Jan 2000.
+- Moving the time in view on an adopted system (the Solar System, an adopted world) now changes the physics, not just the orbits: the system is read back at the date in view (TP11 part 2). The ruler's "Look ahead to" detour and its "ages not" note are gone.
+- Pluto at the right date shows its thin nitrogen frost, drawn as bright as the kernel says.
+
+## The axis
+
+- One zero: `present_s` = 435,494,880,000,000,000 s from the origin (base-cosmology), exact in a double (a multiple of 64) and equal to J2000.0 TT for the real Sun. Every date in the kernel is whole seconds from the origin.
+- Kernel (`crates/sse-kernel/src/clock.rs`): the campaign's now is a date, `present_s` until a GM sets one. A system ages by its base age plus `campaign_now - present_s`, subtracted in integers. `campaign_span_s` ("the first setting is the present") and T2's `system.now_year` are deleted. Galaxy lines read at a date through `galaxy_myr` (a span from the present).
+- `SystemSpec.birth_s` (whole seconds, accepted as digits, fractions refused by `sse_core::time::whole_seconds`) replaces `birth_year` and `now_year`. `Instant::from_digits` and `Instant::at_age_myr` in `sse-core`.
+- Sol moved onto `present_s`: `scripts/build-base-sol.py` reads it from base-cosmology; the Sol today pack's logs, crews and memorials are rebuilt relative to the anchor (`provides.other.dates.count_from: "present"`), so the pack must be uploaded again (0.3.0).
+
+## The screens
+
+- `ui-contract/src/present.ts`: `PRESENT_S` (read from the pack, not typed), `sincePresent` and `fromPresent`. Convention: a `bigint` is a universe second; a plain number of seconds counts from the present (a double holds that to the microsecond near today); years are a star's age (date minus `birth_s`).
+- The session clock `sse.clock/1` holds universe seconds. Switching systems changes only `ws.birth_s`; nothing is re-anchored (`reanchor`, `shiftCampaign`, `campaignWrites` deleted). `tellKernel` writes `set_campaign_now` only when the kernel's date differs.
+- The flight door: flight ops (`FLIGHT_OPS`) take dates counted from the present at the screen and absolute at the kernel. `flightRequestOut` adds the present to date keys, `flightReplyIn` takes it away, and replies are decoded exactly (`decodeExact` in `json.ts`, long integers to `BigInt`) so no date is rounded to 64 s on the way. The kernel stays absolute everywhere.
+- `campaignNow()` answers `{at_s: bigint, set}`; `resolvedSystem(system, at_s?)` takes a bigint date (sent as digits).
+- `sky-clock.ts`: `seenSecond`, `epochSecond`, `nowFromPresent`, `seenFromPresent`, `lookAtSecond`; `drawnSecond` and `screenYears` deleted. Calendars (`defaultCalendarAt`, `fromPackCalendar`) take the epoch as a universe second and the star's birth.
+- Views moved: App, Route, Window, Stars, InSystem, ShipBuilder, FlightFollower, RollCall and its feed, Box, Constructs, AddConstruct, Body, True air, RulerView, LookAhead, the ships feed (refuses a pack whose dates do not count from the present, with a note).
+- `scripts/build-shell.sh` no longer copies base-cosmology beside the shell: the present comes from the bundled pack.
+
+## Pluto's frost (found by PQ3 at the right date)
+
+At J2000 Pluto has thin nitrogen frost, which the old date (13.8 Gyr off) hid. Two faults showed:
+- Kernel (`sse-surface` `cover.rs`, `atlas.rs`): the top-layer and weathering passes overwrote the snow-mixed albedo, and partial frost mixed toward a value that did not match fully hidden ground. Now the passes work on the bare ground's albedo and the lying frost is mixed in last, toward the clean frost's albedo (`SampleLayer::with_snow`).
+- Screens (`ui-contract` `globe.ts`): partial frost mixed sRGB numbers, which draws thin frost darker than its albedo. A share of cover adds light, so it now mixes in linear light. `ground-date.test.ts` asserts halfway in light (same tolerance in light units).
+Result: Pluto drawn 0.363 against the kernel's 0.389 (within PQ3's 10%).
+
+## Ledger
+
+`crates/sse-core/tests/float_dates.rs` now also counts dates kept as doubles in fields and arguments (`depart_s: f64` and kin), years worked out from the origin, and the old anchors `birth_year` and `now_year` (also in `tests/ui/float-dates.test.ts`). The new Rust lines in `TP1-float-dates.txt` are existing debt the old counter could not see: checked by running the widened counter on main, where every line is equal or higher. This change only lowers counts (App.svelte 38 to 29; RollCall, feed, route, Box, Route and Window to none; adopt.rs, life, branch, epoch, generated and the kernel's tests to none).
+
+## Goldens
+
+Core golden (`tests/golden/contract.jsonl`) and the `time`, `time-generated`, `flying` and `small-bodies` goldens move on purpose: every date and every system age now counts from `present_s` instead of a system's own first clock setting, and Sol's anchor moved from 63,115,200,000 s to `present_s`. Re-blessed after the collapse engine (R0) merged, one core golden change at a time.
+
+## Left (next PRs)
+
+- Intents still date record writes by `at_yr` (star age in years times a year). Move them to `at_s` (about 115 places).
+- A look-ahead snapshot carries each world's temperature and surface, not only its orbit (rest of TP11 part 2).
+- TP5 path-free ageing; nav times as `Instant`; TP9 checked conversions and deep time; then TP6 and TP8.

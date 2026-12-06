@@ -2,7 +2,7 @@
 // drawn in turn through the one True door every giant uses (`readTrueFace`), its weather asked with the giant's own
 // conditions in place of a system and a body, and stood still as a portrait (`trueTurn`, one frame). Pictures are kept
 // for the page's life by the cell's key, so going back to the lab never draws one twice.
-import { labCells, labClip, labKey, LAB_BASE_AGE_MYR, LAB_ROWS, type AirClip, type Json, type LabGiant, type ViewSession } from "../../../ui-contract/src/index.ts";
+import { labCells, labClip, labKey, LAB_BASE_AGE_MYR, LAB_ROWS, PRESENT_S, type AirClip, type Json, type LabGiant, type ViewSession } from "../../../ui-contract/src/index.ts";
 import { readTrueFace, trueTurn, type FaceReader } from "../../../renderer/src/index.ts";
 
 /** One lab giant's picture: drawing, drawn (a still and what it is), or why there is none. */
@@ -43,7 +43,7 @@ export function labReader(session: ViewSession, g: LabGiant): FaceReader {
     },
     readMatter: (a) => s.readMatter(a),
     surfaceTiles: async () => ({ ok: true as const, tiles: [], refused: [], kind: "cloud-deck" }),
-    campaignNow: async () => ({ ok: true as const }),
+    campaignNow: async () => ({ ok: true as const, at_s: PRESENT_S, set: false }),
     resolvedSystem: async () => ({
       ok: true as const,
       result: {

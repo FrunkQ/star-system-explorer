@@ -1683,7 +1683,29 @@ pub(crate) struct SampleLayer {
     pub deposit: u8,
     pub structure: u8,
     pub albedo: f64,
+    /// The ground's own albedo under the snow or frost (`albedo` before the
+    /// PQ15d mix), and the clean snow's floor the mix runs to: a later pass
+    /// that works out bare ground again (IG1's lag, PQ10a's top layer, SW1's
+    /// weathering) starts from the ground and mixes the snow back in after.
+    pub ground_albedo: f64,
+    pub snow_albedo: f64,
     pub colour: u32,
+}
+
+impl SampleLayer {
+    /// PQ15d's areal mix: `snow` of the place reflects as clean snow, the
+    /// rest as the ground. The clean snow is what a place it hid entirely
+    /// would reflect (never darker than the ground it settled on), so a
+    /// frost's edge and its middle read the same snow.
+    pub fn with_snow(&self, ground: f64) -> f64 {
+        let shown = f64::from(self.snow) / 255.0;
+        let clean = self.ground_albedo.max(self.snow_albedo).max(ground);
+        if shown > 0.0 {
+            ground + (clean - ground) * shown
+        } else {
+            ground
+        }
+    }
 }
 
 impl Layers {
@@ -2037,6 +2059,8 @@ impl Layers {
             deposit,
             structure,
             albedo: al,
+            ground_albedo: albedo,
+            snow_albedo: self.ice_albedo,
             colour,
         }
     }

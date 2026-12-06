@@ -195,6 +195,20 @@ pub fn seconds<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Instant, D::Err
     d.deserialize_any(SecondsVisitor)
 }
 
+/// A whole universe second held as `i64` (a birth second, an anchor), read
+/// like [`seconds`]: digits or a whole number exactly; a fraction is refused.
+/// Use with `#[serde(deserialize_with = "sse_core::time::whole_seconds")]`.
+pub fn whole_seconds<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+    let t = seconds(d)?;
+    if t.ns != 0 {
+        return Err(serde::de::Error::custom(refuse(format_args!(
+            "{}.{:09} seconds: a whole second is wanted",
+            t.s, t.ns
+        ))));
+    }
+    Ok(t.s)
+}
+
 /// A date as it arrives in a request or leaves in a reply: a plain number
 /// of seconds. A whole number is read exactly; written back, a date with no
 /// nanoseconds is a whole number again.

@@ -530,9 +530,9 @@ fn from_rates(
         m::sqrt(l * sse_light_door::dilution(1.0) / (sse_light::SIGMA * t4))
     };
     let mut rates = Rates {
-        model: st
-            .env
-            .patch_model(&sse_cosmos::PatchModel::milky_way_like()),
+        model: st.env.patch_model(&sse_cosmos::PatchModel::milky_way_like(
+            crate::cosmos::now_gyr()?,
+        )),
         t_gyr: t / 1000.0,
         cache: BTreeMap::new(),
         core: &core,

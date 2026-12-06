@@ -16,7 +16,7 @@
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
   import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
-  import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
+  import { atAge, clockFromSave, clockSaved, fromYears, PRESENT_S, reopenAt, sincePresent } from "../../ui-contract/src/index.ts";
   import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
@@ -59,7 +59,7 @@
   import { partsOf } from "../../ui-contract/src/index.ts";
   import { dataViewEntries, dataViewTarget, lookEntries, screenTarget, styleTarget, symbologyTarget } from "../../agents/src/orac-looks.ts";
   import { orbitScene, voicesFromSystem, bookmarksFrom, layoutsFrom, makeBookmark, playbookFrom, type Bookmark, type Whereabouts } from "../../ui-contract/src/index.ts";
-  import { MOTION_STEP_S, anchorOf, axesFrom, drawnSecond, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, screenYears, skyCalendar, universeSecondOf, withPhases, yearsToSeconds } from "../../ui-contract/src/index.ts";
+  import { MOTION_STEP_S, anchorOf, axesFrom, epochSecond, motionWord, motionsFrom, orbitBodies, periodsFrom, phasesFrom, placesFrom, seenSecond, skyCalendar, universeSecondOf, withPhases, yearsToSeconds } from "../../ui-contract/src/index.ts";
   import { compareScenes, dropWhatIf, keepWhatIf, openWhatIf } from "../../ui-contract/src/index.ts";
   import { readStarFacts, withStarFacts, type StarFacts } from "../../ui-contract/src/index.ts";
   import { AU_M, placeBodies as placePasted, withdrawBodies, copyClip, missingPacks, placeClip, primaryOf, readClip, clipWords, type Clip } from "../../ui-contract/src/index.ts";
@@ -502,9 +502,10 @@
     ws.applied = save.workspace.applied;
     ws.undo = save.workspace.undo;
     ws.redo = save.workspace.redo;
-    // The clock as kept (sse.clock/1), or a save from before it read from its years once (TP3).
-    const w = save.workspace;
-    reanchor(clockFromSave(w.clock, { view: w.now_yr, now: w.campaign_now_yr ?? w.now_yr, epoch: w.campaign_epoch_yr ?? base.now_yr }));
+    // The clock as kept (sse.clock/1): universe seconds, the same dates the kernel's record replays to (TP2). A save
+    // with none keeps the fresh clock.
+    const kept = clockFromSave(save.workspace.clock);
+    if (kept) ws.setClock?.(kept);
     ws.overlay_anchors = save.workspace.overlay_anchors ?? {};
     ws.unit_choices = save.workspace.unit_choices ?? {};
     ws.could_quiet = save.workspace.could_quiet ?? [];
@@ -970,9 +971,9 @@
   $effect(() => {
     const s = session;
     const sc = scene;
-    // One epoch (RW17 part 2): the screen's years count from the viewed system's birth second.
-    const at = drawnSecond(ws.birth_s, ws.now_yr);
-    const epoch = drawnSecond(ws.birth_s, ws.campaign_epoch_yr ?? base.now_yr);
+    // One axis (TP2): the clock's own universe seconds, the date in view and the calendar's start.
+    const at = seenSecond(ws);
+    const epoch = epochSecond(ws);
     if (!s) return;
     const key = `${sc.system}|${sc.fixture ? "f" : "k"}`;
     if (key !== orbitsFor) ((orbitsFor = key), (phases = null), (places = null), (motions = null), (motion = null), (spins = null), (motionSay = null));
@@ -998,7 +999,7 @@
     // The Flight HUD (TV6) reads the party's ship as the table holds it when it is the one followed.
     const p = ws.party;
     const ship = p && p.ship === followed ? $state.snapshot(p.nav) : undefined;
-    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, Number(at), followed, held, ship));
+    untrack(() => shipsFeed.want(s, sc.fixture ? null : sc.system, sincePresent(at), followed, held, ship));
   });
   // World pictures in the background (Alex, 2 Dec 2026: "start at the 'most used' planets and render each in the
   // background... it should be there... automagically"): once the page is quiet, the open system's worlds are drawn
@@ -1095,11 +1096,6 @@
   // The campaign's now, read in one place: the clock, the share and the players' screens all take it from here, so the
   // move to whole seconds (time scales design, TP3) is one edit in this file.
   const campaignYr = $derived(ws.campaign_now_yr ?? ws.now_yr);
-  // A system the universe holds (the Solar System, an adopted world) is read at the kernel's present: moving the ruler
-  // moves its worlds round their orbits but does not age them yet (the time track's "a catalogued system read at any
-  // date", after TP3b). Until then the ruler says so plainly once it is a million years or more from now, and offers
-  // Look ahead, which does age the star. Remove this note when that package lands.
-  const RULER_AGES_NOT = "The ruler moves the worlds round their orbits; it does not age them yet.";
   // The campaign's clock travels to players (U11): its now, not whatever time the GM is viewing.
   $effect(() => {
     if (share?.state.link) share.setClock(campaignYr);
@@ -1112,67 +1108,42 @@
   const deriveNow = $derived(Math.abs(ws.now_yr - base.now_yr) < 1 ? base.now_yr : Math.round(ws.now_yr / 1000) * 1000);
   // The Play desk's clock (TM3a): the pack's calendar, as the ruler reads it; a step moves the campaign's now and the time
   // in view together, as stepping on the ruler does while it sits at now.
-  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s));
+  const clockCalendar = $derived(ws.pack_calendar ? fromPackCalendar(ws.pack_calendar, ws.birth_s ?? null) : defaultCalendarAt(ws.time!.epoch_s, ws.birth_s ?? null));
   /** The Play desk's clock moved the campaign to this second (whole seconds, TP3b). */
   function stepCampaign(s: bigint) {
     ws.stepCampaign?.(s - ws.time!.now_s);
   }
 
   // The kernel is told the campaign's now (TP3b; time scales audit finding 2), so weather, clouds, records, sectors and
-  // world codes read the same date as the chart, and every system the campaign holds ages with it. The kernel keeps its
-  // own now on the universe axis; it is moved by the campaign's span since it was last told (`campaignWrites`), never
-  // sent the screens' axis. A clock re-anchored without moving the story (a save reopened, a kept look-ahead) is the new
-  // baseline. Written once the clock has been still for a moment: Run ▸ would otherwise record four times a second.
-  let kernelTold = 0n;
+  // world codes read the same date as the chart, and every system the campaign holds ages with it. The clock and the
+  // kernel count the same universe seconds (TP2): the clock's now is written as it is whenever the two differ (a kernel
+  // nobody has set sits at the universe's present). Written once the clock has been still for a moment: Run ▸ would
+  // otherwise record four times a second.
   let kernelBusy = false;
   let kernelTimer: ReturnType<typeof setTimeout> | undefined;
-  function reanchor(c: SessionClock) {
-    ws.setClock?.(c);
-    kernelTold = clockElapsed(c);
-  }
-  // The universe's present (base-cosmology's present_s, served beside the shell by scripts/build-shell.sh; the kernel
-  // compiles the same pack in): where a kernel clock nobody has set starts. Read, never typed.
-  let present: Promise<bigint | null> | null = null;
-  const presentS = () =>
-    (present ??= fetch(document.baseURI.replace(/[^/]*$/, "") + "packs/base-cosmology.json")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => (d ? presentSecond([d]) : null))
-      .catch(() => null));
   async function tellKernel() {
     const s = session;
     if (!s || kernelBusy || s.seat.authority !== "gm") return;
-    const want = clockElapsed(ws.time!);
-    if (want === kernelTold) return;
-    kernelBusy = true;
-    const present = await presentS();
-    kernelBusy = false;
-    if (present === null) return void (whatNote = "The campaign's date could not be given to the universe: the cosmology pack did not load.");
+    const want = ws.time!.now_s;
     kernelBusy = true;
     try {
       const now = await s.campaignNow();
       if (!now.ok) return;
-      for (const at of campaignWrites(now.at_s, present, want - kernelTold)) {
-        const r = await s.setCampaignNow(at);
-        if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
-      }
-      kernelTold = want;
+      if (now.at_s === want || (!now.set && want === PRESENT_S)) return;
+      const r = await s.setCampaignNow(want);
+      if (!r.ok) return void (whatNote = `The campaign's date was not kept: ${r.message}`);
       ws.revision++;
     } finally {
       kernelBusy = false;
     }
-    if (clockElapsed(ws.time!) !== kernelTold) void tellKernel();
+    if (ws.time!.now_s !== want) void tellKernel();
   }
   $effect(() => {
     void ws.time!.now_s;
-    void ws.time!.epoch_s;
     clearTimeout(kernelTimer);
     kernelTimer = setTimeout(() => void tellKernel(), 750);
     return () => clearTimeout(kernelTimer);
   });
-  /** Move the campaign's clock to another system's present, keeping the time elapsed in the campaign. */
-  function shiftCampaign(present: number) {
-    ws.setClock?.(shiftTo(ws.time!, fromYears(present)));
-  }
 
   // Scenes come from the kernel's derivations over the authored values; any
   // edit or a move of the ruler re-derives (K9 moves this into the kernel).
@@ -1192,7 +1163,10 @@
     // V13 part 2: a system adopted into the campaign is read back from the universe, not derived from the fixture.
     const v = viewing;
     if (v) {
-      s.resolvedSystem(v.system).then((r) => {
+      // TP11 part 2: the system is read at the date in view (to the thousand years the scene re-derives at), so the
+      // ruler ages its worlds; within that of the campaign's now it is read at the kernel's own now.
+      const at_s = Math.abs(now - untrack(() => campaignYr)) < 1000 ? undefined : atAge(untrack(() => ws.birth_s) ?? PRESENT_S, now);
+      s.resolvedSystem(v.system, at_s).then((r) => {
         if (g !== generation) return;
         if (!r.ok) return void (whatNote = `Could not read ${v.title} back: ${r.message}`);
         const read0 = sceneFromResolved(r.result, v.title);
@@ -1200,15 +1174,13 @@
         const marks = v.system === SOL ? solUnverified : null;
         const ids = v.system === SOL ? solIds : null;
         const read = marks?.size || ids?.size ? { ...read0, subjects: read0.subjects.map((x) => ({ ...x, ...(marks?.has(x.address) ? { stamps: [...x.stamps, "unverified"] } : {}), ...(ids?.has(x.address) ? { world_fixture: ids.get(x.address) } : {}) })) } : read0;
-        // One epoch (RW17 part 2): the screen counts this system's time from its birth second, and a real-sky system's
-        // days from its anchor. The Solar System's door, opened fresh on a clock nobody has set, opens on the second it
-        // set the kernel's campaign now to: the device's present.
-        ws.birth_s = r.result.birth_s !== undefined ? BigInt(r.result.birth_s) : null;
+        // One axis (TP2): the clock's date stays as it is across systems; the screen's years are this star's age at it,
+        // read from its birth second, and a real-sky system's days count from its anchor.
+        const birth = r.result.birth_s !== undefined ? BigInt(r.result.birth_s) : PRESENT_S - fromYears(read.now_yr);
+        if (ws.birth_s !== birth) ws.birth_s = birth;
         viewAnchor = anchorOf(r.result.facts);
-        let present = read.now_yr;
-        if (v.fresh && skyPresent !== null) ((present = skyPresent), (skyPresent = null));
-        const shown = v.fresh ? present : now;
-        if (v.fresh) ((v.fresh = false), shiftCampaign(present));
+        v.fresh = false;
+        const shown = ws.now_yr;
         viewingSpec = r.result.spec ?? null;
         mainScene = scene = { ...read, now_yr: shown, span_yr: [read.span_yr[0], Math.max(read.span_yr[1], shown * 1.25)] };
       });
@@ -1247,16 +1219,14 @@
   // V13 part 2: systems adopted into the campaign this session, and the one on the chart (null: the campaign's own).
   let adoptedSystems = $state<{ system: string; title: string }[]>([]);
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
-  const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
-  // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
+  // The viewed system's real-sky anchor (its J2000.0 as a universe second).
   let viewAnchor = $state<bigint | null>(null);
-  let skyPresent: number | null = null;
   let viewingSpec = $state<SystemSpec | null>(null);
   function showSystem(system: string) {
     const a = adoptedSystems.find((x) => x.system === system);
     ws.select(null);
     if (a) viewing = { ...a, fresh: true };
-    else ((viewing = null), (viewingSpec = null), (ws.birth_s = null), (viewAnchor = null), shiftCampaign(base.now_yr));
+    else ((viewing = null), (viewingSpec = null), (ws.birth_s = PRESENT_S - fromYears(base.now_yr)), (viewAnchor = null));
     ws.revision++;
   }
   // The place line at every scale (U24, top-level design 2.1): a breadcrumb up, the list of what is nested below for
@@ -1545,7 +1515,7 @@
       // Its own real-sky scene, opened fresh: it opens on today unless the campaign's clock has been set (a saved
       // campaign, or a date the GM chose), which is left as it is.
       const set = await s.campaignNow();
-      const clockFree = set.ok && set.at_s === undefined && ws.campaign_now_yr === ws.campaign_epoch_yr;
+      const clockFree = set.ok && !set.set && ws.time!.now_s === ws.time!.epoch_s;
       whatNote = "Entering the Solar System from its catalogue…";
       entering = true;
       try {
@@ -1554,14 +1524,14 @@
           const r = await s.send({ kind: "set_values", edits: b.edits, at_yr: 0, evidence: "catalogued", source: solSourceText(sheet, b.source) });
           if (r.status !== "applied") throw new Error(r.status === "refused" ? r.reason : r.status === "error" ? r.message : "sent to the game master");
         }
-        // The date is part of entering it: the device's present on the universe clock, through the kernel's campaign
-        // now, written before the chart opens; the screen then opens at that second (read in the scene's effect).
+        // The date is part of entering it: the device's present on the universe clock. The campaign opens there (its
+        // calendar starts there too), and the kernel is told before the chart opens.
         const rs = clockFree ? await s.resolvedSystem(SOL) : null;
         const anchor = rs?.ok ? anchorOf(rs.result.facts) : null;
-        if (rs?.ok && anchor !== null && rs.result.birth_s !== undefined) {
+        if (anchor !== null) {
           const at_s = universeSecondOf(Date.now(), anchor);
           const r = await s.setCampaignNow(at_s);
-          if (r.ok) skyPresent = screenYears(BigInt(rs.result.birth_s), at_s);
+          if (r.ok) ws.setClock?.(reopenAt(ws.time!, at_s));
         }
       } catch (e) {
         return void (whatNote = `Could not open the Solar System: ${e instanceof Error ? e.message : String(e)}`);
@@ -2450,10 +2420,9 @@
             <button type="button" class="linkbtn" onclick={() => whatIf("drop")}>Throw away</button>
           {:else}
             {#if !ahead && !viewing}<button type="button" class="linkbtn quiet" onclick={() => whatIf("open")} title="Try changes on a branch; the chart's history does not move until you keep them">What if…</button>{/if}
-            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && reanchor(reopenAt(ws.time!, fromYears(now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
+            <LookAhead bind:this={lookAhead} bind:open={aheadOpen} bind:target={aheadTarget} {session} {scene} seen_s={seenSecond(ws)} given={viewing ? viewingSpec : null} writeBack={!!viewing} bind:ahead bind:at={aheadAt} canKeep={deskDoc(desk).writes !== "try"} onbuild={() => chooseDesk("build")} onkept={(note, now_myr, h) => ((whatNote = note), now_myr !== null && ws.setClock?.(reopenAt(ws.time!, atAge(ws.birth_s ?? PRESENT_S, now_myr * 1e6))), (status = { ...status, hash: h }), ws.revision++)} />
           {/if}
           {#if whatNote}<span class="note" role="status" title={whatNote}>{whatNote}</span>{/if}
-          {#if rulerAgesNot}<span class="note ages-not" role="status" data-ruler-ages-not>{RULER_AGES_NOT}{#if deriveNow > campaignYr + 1e6} <button type="button" class="linkbtn" data-ruler-look-ahead onclick={() => ((aheadTarget = Math.round((deriveNow / 1e9) * 100) / 100), (aheadOpen = true), void lookAhead?.run(true))}>Look ahead to {fmtAge(deriveNow / 1e6)}</button>{/if}</span>{/if}
         </span>{/if}
         {#if motionSay}<span class="motion-say" data-motion={motionSay.word} title={motionSay.text}>{motionSay.word === "measured" ? "As measured" : motionSay.word === "plausible" ? "Plausible" : "Partly measured"}</span>{/if}
         <span class="strip">
@@ -3019,9 +2988,6 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     color: var(--sse-ink);
-  }
-  .ruler-side .note.ages-not {
-    white-space: normal;
   }
   .ruler-side .motion-say {
     font-size: 11px;

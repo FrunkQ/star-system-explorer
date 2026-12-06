@@ -764,8 +764,6 @@ fn adopted_v3(ch: &Chronicle, system: &Address) -> bool {
         .any(|e| e.body.kind == ADOPT_V3 && e.body.subject.contains(system))
 }
 
-/// A Julian year in whole seconds (the sheet's, exact).
-
 /// The real-sky anchor on a star's row (RW17): its J2000.0 as a universe
 /// second, whole.
 pub(crate) fn anchor_s(row: &BTreeMap<String, Value>) -> Option<i64> {

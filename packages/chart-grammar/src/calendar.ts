@@ -1,12 +1,12 @@
 // Human time on the ruler (U11): a campaign calendar, dates in words, ticks
 // that switch from billions of years to hours as the ruler zooms, and the
-// zoom window itself. Pure functions, no DOM. Times are years since the
-// universe's origin (the workspace's unit); a calendar counts days and years
+// zoom window itself. Pure functions, no DOM. Times are the ruler's years (the
+// viewed star's age), or universe seconds as bigints (exact); a calendar counts days and years
 // from its own epoch, so "Year 1, day 1" is where the campaign's calendar
 // starts, not the Big Bang. Presentation only: the kernel's time is seconds,
 // and positions at a time come from the kernel.
 import { formatYears, niceStep, type Tick } from "./ruler.ts";
-import { constant, sayNumber } from "../../ui-contract/src/index.ts";
+import { PRESENT_S, clockYears, constant, sayNumber } from "../../ui-contract/src/index.ts";
 
 /** Seconds in the workspace's year (the Julian year, as the kernel's YEAR_S). */
 export const YEAR_S = constant("yr_julian");
@@ -15,10 +15,10 @@ export const DAY_S = constant("day");
 export interface Calendar {
   id: string;
   label: string;
-  /** Where day 1 of the first year falls, in years since the universe's origin. */
+  /** Where day 1 of the first year falls, on the ruler's years (the viewed star's age). */
   epoch_yr: number;
   /**
-   * The same, in whole seconds on the session clock's axis (TP3), when known: a date given in seconds is then counted
+   * The same as a universe second (the session clock's axis, TP2), when known: a date given in seconds is then counted
    * from it exactly, so a jump of 14 days lands on the same minute at any age.
    */
   epoch_s?: bigint;
@@ -45,20 +45,22 @@ export function defaultCalendar(epoch_yr: number): Calendar {
   return { id: "sse.calendar.standard", label: "Standard (days and years from the campaign's start)", epoch_yr, day_s: DAY_S, year_days: 365.25 };
 }
 
-/** The default calendar from the campaign's start in whole seconds on the session clock's axis (TP3). */
-export function defaultCalendarAt(epoch_s: bigint): Calendar {
-  const whole = epoch_s / BigInt(YEAR_S);
-  return { ...defaultCalendar(Number(whole) + Number(epoch_s - whole * BigInt(YEAR_S)) / YEAR_S), epoch_s };
+/**
+ * The default calendar from the campaign's start, a universe second (TP2). The ruler's years are the viewed star's age,
+ * so its epoch in years is read against the star's birth second.
+ */
+export function defaultCalendarAt(epoch_s: bigint, birth_s: bigint | null = null): Calendar {
+  return { ...defaultCalendar(clockYears(epoch_s - (birth_s ?? PRESENT_S))), epoch_s };
 }
 
 /**
- * A pack's calendar as the kernel serves it (`provides.other.calendar`), for the ruler. Its epoch is a universe second;
- * the ruler's years count from the viewed system's birth second (`birth_s`), so the epoch is taken from there.
+ * A pack's calendar as the kernel serves it (`provides.other.calendar`), for the ruler. Its epoch counts seconds from
+ * the universe's present (as every pack date does, TP2); the ruler's years are the viewed star's age, read against its
+ * birth second (`birth_s`; the present when not known).
  */
 export function fromPackCalendar(pc: { name: string; epoch_s: number; epoch_year?: number; day_s: number; year_days: number; months?: { name: string; days: number }[]; leap?: Calendar["leap"]; leap_month?: number; format: string }, birth_s: bigint | null = null): Calendar {
-  const exact = BigInt(Math.round(pc.epoch_s)) - (birth_s ?? 0n);
-  const epoch_s = birth_s === null ? pc.epoch_s : Number(exact);
-  return { id: `pack.calendar.${pc.name}`, label: pc.name, epoch_yr: epoch_s / YEAR_S, epoch_s: exact, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), ...(pc.leap ? { leap: pc.leap, leap_month: pc.leap_month ?? 1 } : {}), format: pc.format };
+  const exact = PRESENT_S + BigInt(Math.round(pc.epoch_s));
+  return { id: `pack.calendar.${pc.name}`, label: pc.name, epoch_yr: clockYears(exact - (birth_s ?? PRESENT_S)), epoch_s: exact, ...(pc.epoch_year !== undefined ? { epoch_year: pc.epoch_year } : {}), day_s: pc.day_s, year_days: pc.year_days, ...(pc.months?.length ? { months: pc.months } : {}), ...(pc.leap ? { leap: pc.leap, leap_month: pc.leap_month ?? 1 } : {}), format: pc.format };
 }
 
 /** Problems with a calendar document, as sentences; empty when usable. */

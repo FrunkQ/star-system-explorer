@@ -1281,7 +1281,7 @@ pub enum Request {
     ResolvedSystem {
         system: String,
         #[serde(default)]
-        #[ts(optional, type = "number")]
+        #[ts(optional)]
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional)]

@@ -59,7 +59,8 @@ export interface PackCalendar {
   format: string;
 }
 import type { KernelClient } from "../../kernel-client/src/index.ts";
-import { encodeRequest, type Json } from "./json.ts";
+import { decodeExact, encodeRequest, type Json } from "./json.ts";
+import { crossesFlightDoor, flightReplyIn, flightRequestOut } from "./present.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { audienceOf, decide, type Seat } from "./seat.ts";
 import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
@@ -260,7 +261,7 @@ export interface ViewSession {
    */
   orbitStability(system: string, opts?: { bodies?: { address: string; facts: Record<string, number | string> }[]; at_s?: bigint }): Promise<{ ok: true; verdict: string; checks: StabilityCheck[] } | { ok: false; code: string; message: string }>;
   /** The campaign's now kept in the universe (kernel `campaign_now`); absent if never set. */
-  campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; code: string; message: string }>;
+  campaignNow(): Promise<{ ok: true; at_s: bigint; set: boolean } | { ok: false; code: string; message: string }>;
   /** Move the campaign's now (kernel `set_campaign_now`); GM only. */
   setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }>;
   /** The top pack's calendar (kernel `calendar`), if any pack gives one. */
@@ -300,7 +301,7 @@ export interface ViewSession {
   /** TV3: a ship's track for drawing (ink behind the date, pencil ahead). Writes nothing. */
   flightTrack?(ask: { construct: string; at_s: number; from_s?: number; to_s?: number; all?: boolean; points?: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; track: import("./ships.ts").Track } | { ok: false; code: string; message: string }>;
   /** TV3: hold a pack's flight logs beside the record for drawing (never in the record); an empty list lets the source go. */
-  holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
+  holdFlights?(ask: { source: string; system?: string; logs: Json[]; public?: boolean; count_from?: "present" | "origin" }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }>;
   /** One galaxy grown from the universe's seed (U6, kernel `galaxy_chart`, G1 to G4). Read only; GM only. */
   galaxyChart(ask: import("./galaxy.ts").GalaxyAsk): Promise<{ ok: true; chart: import("./galaxy.ts").GalaxyChart } | { ok: false; code: string; message: string }>;
   /**
@@ -392,7 +393,7 @@ export interface ViewSession {
   webGalaxies?(ask: import("./galaxy.ts").SliceAsk): Promise<{ ok: true; web: import("./galaxy.ts").WebGalaxies } | { ok: false; code: string; message: string }>;
   /** A system as the universe now holds it: facts, a SystemSpec for look-ahead, and S0 surfaces. */
   /** With `branch`, the what-if's own line resolved (kernel BC1): nothing is committed (editing design ED1). */
-  resolvedSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }>;
+  resolvedSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }>;
   /** Air optics for the renderer's sky (kernel `read_air_optics`, light track): Rayleigh scattering and optical depth per wavelength. Read only; any seat. */
   readAirOptics(airs: Json[], wavelengths_m?: number[]): Promise<{ ok: true; airs: Json[] } | { ok: false; code: string; message: string }>;
   /** Light through layers of gas and particles (kernel `light_through_gas`, light track ND2): colour in and out per passage. Read only; any seat. */
@@ -1246,7 +1247,7 @@ export class Session implements ViewSession {
     return r.type === "flight_track_is" ? { ok: true, track: r.track as unknown as import("./ships.ts").Track } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async holdFlights(ask: { source: string; system?: string; logs: Json[]; public?: boolean }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }> {
+  async holdFlights(ask: { source: string; system?: string; logs: Json[]; public?: boolean; count_from?: "present" | "origin" }): Promise<{ ok: true; held: number; skipped: string[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "hold_flights", ...ask } as Json);
     return r.type === "flights_held" ? { ok: true, held: Number(r.held ?? 0), skipped: (r.skipped as string[]) ?? [] } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
@@ -1651,11 +1652,12 @@ export class Session implements ViewSession {
       : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false; code: string; message: string }> {
+  async campaignNow(): Promise<{ ok: true; at_s: bigint; set: boolean } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "campaign_now" });
     if (r.type !== "campaign_now_is") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
-    const at = (r as unknown as { at_s?: number | bigint | string }).at_s;
-    return at === undefined || at === null ? { ok: true } : { ok: true, at_s: BigInt(at) };
+    // A universe second, read exact (the reply is decoded with its long integers whole).
+    const x = r as unknown as { at_s: number | bigint | string; set?: boolean };
+    return { ok: true, at_s: BigInt(x.at_s), set: x.set === true };
   }
 
   async setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }> {
@@ -1693,7 +1695,7 @@ export class Session implements ViewSession {
     return r.type === "formation_record" ? { ok: true, result: r as unknown as import("./formation-record.ts").FormationRecordRead } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  async resolvedSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
+  async resolvedSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master reads resolved systems" };
     const era = `${this.#era}|${this.#stackHash}`;
     const key = `${branch ?? ""}|${system}|${at_s ?? ""}`;
@@ -1726,13 +1728,16 @@ export class Session implements ViewSession {
     return this.#systems.size;
   }
 
-  async #readSystem(system: string, at_s?: number, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
+  async #readSystem(system: string, at_s?: bigint, branch?: string): Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> {
     const text = await this.#serial(() => this.#client.callRaw(encodeRequest({ op: "resolved_system", system, ...(at_s !== undefined ? { at_s } : {}), ...(branch ? { branch } : {}) })));
     const r = JSON.parse(text) as Raw;
     if (r.type !== "system_resolved") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     // A birth second is past 2^53: read from the reply's own digits, not through a double (it would be 32 s coarse).
     const birth = birthDigits(text);
-    return { ok: true, result: { ...(r as unknown as SystemResolved), ...(birth !== undefined ? { birth_s: String(birth) } : {}) } };
+    const got = r as unknown as SystemResolved;
+    // The spec carries the same birth second; it goes back to the kernel (a look-ahead) as digits, exact.
+    const spec = got.spec && birth !== undefined ? { ...got.spec, birth_s: String(birth) } : got.spec;
+    return { ok: true, result: { ...got, ...(birth !== undefined ? { birth_s: String(birth) } : {}), ...(spec ? { spec } : {}) } };
   }
 
   async kernelVersion(): Promise<string> {
@@ -1755,7 +1760,13 @@ export function birthDigits(text: string): bigint | undefined {
   return m ? BigInt(m[1]!) : undefined;
 }
 
+/** Ops whose reply carries a universe second the caller reads whole (decoded exact, as bigints). */
+const EXACT_REPLY_OPS: ReadonlySet<string> = new Set(["campaign_now"]);
+
 async function call(client: KernelClient, request: unknown): Promise<Raw> {
-  // Times are bigints in the protocol types and are written as exact digits.
+  // Times are bigints in the protocol types and are written as exact digits. Flight ops cross the flight door
+  // (present.ts): their dates leave as universe seconds and come back, exact, as seconds from the present.
+  if (EXACT_REPLY_OPS.has((request as { op?: string }).op ?? "")) return decodeExact(await client.callRaw(encodeRequest(request))) as Raw;
+  if (crossesFlightDoor(request)) return flightReplyIn(decodeExact(await client.callRaw(encodeRequest(flightRequestOut(request))))) as Raw;
   return JSON.parse(await client.callRaw(encodeRequest(request))) as Raw;
 }

@@ -374,6 +374,10 @@ const MATERIAL_RGB: Record<string, V3> = {
 };
 
 const ICE_RGB: V3 = [232, 240, 246];
+const toLight = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
+const fromLight = (l: number) => 255 * (l <= 0.0031308 ? l * 12.92 : 1.055 * Math.pow(l, 1 / 2.4) - 0.055);
+/** `a` toward `b` by share `f`, both sRGB 0 to 255, mixed as light. */
+const mixLight = (a: number, b: number, f: number) => fromLight(toLight(a) + (toLight(b) - toLight(a)) * f);
 
 /** A sample's bare ground colour: its measured one where the renderer laid one on (`ground_rgb`), else its material's. */
 export function bareColour(t: SurfaceTile, i: number): V3 {
@@ -404,8 +408,10 @@ export function sampleColour(t: SurfaceTile, i: number, light = 1): V3 {
   } else if (cover === "magma") c = [235, 110, 40];
   else if (cover === "hydrocarbon") c = [60, 46, 30];
   else if (snow > 0 && (cover === "ice" || cover === "none")) {
+    // A partial cover is an area share, so light from frost and ground adds in linear light, not in sRGB numbers
+    // (mixing the stored numbers draws thin frost darker than the kernel's albedo for the same share).
     const g = bareColour(t, i);
-    c = [g[0] + (ICE_RGB[0] - g[0]) * snow, g[1] + (ICE_RGB[1] - g[1]) * snow, g[2] + (ICE_RGB[2] - g[2]) * snow];
+    c = [mixLight(g[0], ICE_RGB[0], snow), mixLight(g[1], ICE_RGB[1], snow), mixLight(g[2], ICE_RGB[2], snow)];
   } else if (cover === "ice") c = [ICE_RGB[0], ICE_RGB[1], ICE_RGB[2]];
   else c = bareColour(t, i);
   const g = cover === "magma" ? 1 : light;

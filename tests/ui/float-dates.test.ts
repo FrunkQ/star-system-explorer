@@ -12,7 +12,8 @@ import { join } from "node:path";
 
 const root = new URL("../../", import.meta.url).pathname;
 const LEDGER = "handover/packages/TP1-float-dates.txt";
-const YEAR_CLOCKS = ["now_yr", "campaign_now_yr", "campaign_epoch_yr", "clock_yr"];
+// The year clock fields, and the year anchors TP2 retired (a birth and a present are universe seconds now).
+const YEAR_CLOCKS = ["now_yr", "campaign_now_yr", "campaign_epoch_yr", "clock_yr", "birth_year", "now_year"];
 const SKIP = new Set(["target", "node_modules", "dist", "generated"]);
 
 function walk(dir: string): string[] {

@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { STOCK_SHIPS, difficultyLadderOf, gameDifficulty, shipChoices, shipToSend, aerobrakeOption, chanceWords, constant, verdictWords, worstDangers, type WorldCheck, daysWords, delayWords, difficultyPips, doseWords, dvWords, fromNowWords, fuelLeft, navFromScene, orbitEllipse, routeFrame, safestFirst, shortlist, trackIndexAt, trackPath, trackPoint, type Course, type Json, type Prefer, type RoutePlan, type SystemScene, type ViewContext, YEAR_S } from "../../../ui-contract/src/index.ts";
+  import { STOCK_SHIPS, difficultyLadderOf, gameDifficulty, shipChoices, shipToSend, aerobrakeOption, chanceWords, constant, verdictWords, worstDangers, type WorldCheck, daysWords, delayWords, difficultyPips, doseWords, dvWords, fromNowWords, fuelLeft, navFromScene, nowFromPresent, seenFromPresent, orbitEllipse, routeFrame, safestFirst, shortlist, trackIndexAt, trackPath, trackPoint, type Course, type Json, type Prefer, type RoutePlan, type SystemScene, type ViewContext, YEAR_S } from "../../../ui-contract/src/index.ts";
 
   const YEAR_S_NUM = Number(YEAR_S);
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
@@ -31,7 +31,7 @@
   const WINDOWS = [7, 30, 120, 365, 1000];
   const first = untrack(() => ({ ship: String(params.ship ?? "fusion-torch"), prefer: String(params.prefer ?? "balanced"), window: Number(params.window_days ?? 120), shown: Number(params.shown ?? 3) }));
 
-  const from_scene = $derived(navFromScene(scene));
+  const from_scene = $derived(navFromScene(scene, [], seenFromPresent(ctx.workspace)));
   const bodies = $derived(from_scene.bodies);
   let ship = $state(first.ship);
   // Ships the stacked packs list (the Traveller pack's standard ships) beside the stock ones; a pack ship goes whole.
@@ -82,9 +82,8 @@
   let gen = 0;
   $effect(() => {
     const nav = from_scene.nav;
-    // Leave from the campaign's "now" when the shell keeps one (players follow it), else the chart's.
-    const campaignNow = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    const depart = typeof campaignNow === "number" && Number.isFinite(campaignNow) ? { depart_s: campaignNow * YEAR_S_NUM } : {};
+    // Leave from the campaign's now (players follow it), on the flight door's axis (TP2).
+    const depart = { depart_s: now_s };
     const ask = { ship: sending, from: fromAddr, to: toAddr, prefer: (want === "safest" ? "balanced" : want) as Prefer, window_days: windowDays, ...depart };
     if (!nav || !ask.from || !ask.to || ask.from === ask.to) return;
     const g = ++gen;
@@ -104,10 +103,8 @@
   const best = $derived(shown[0] ?? null);
   const chosen = $derived(shown.find((c) => c.id === picked) ?? best);
   const nameOf = (addr: string) => bodies.find((b) => b.address === addr)?.label ?? addr;
-  const now_s = $derived.by(() => {
-    const c = (ctx.workspace as { campaign_now_yr?: number }).campaign_now_yr;
-    return typeof c === "number" && Number.isFinite(c) ? c * YEAR_S_NUM : (from_scene.nav?.t0_s ?? 0);
-  });
+  // The campaign's now on the flight door's axis: seconds from the universe's present (TP2).
+  const now_s = $derived(nowFromPresent(ctx.workspace));
 
   // The risky option beside the safe one (Alex, 23 Nov: danger is drama, never forbidden): where the destination has
   // air, braking in it instead of the arrival burn, judged by the kernel's ship_at_world at this course's own speed.

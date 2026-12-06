@@ -52,6 +52,7 @@ export * from "./view-lens.ts";
 export * from "./whole-body.ts";
 export * from "./picture-clock.ts";
 export * from "./clock.ts";
+export * from "./present.ts";
 export * from "./settle.ts";
 export * from "./sky-store.ts";
 export * from "./picture-memory.ts";

@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { constant, universeSecond, tonnesWords, cancelWords, cancelWrites, flightNow, nextStopLeg, flightOf, legsOf, pieceAt, spanFromNow, stageWords, writtenOf, type Flight, type FlightWritten, type PartyShip } from "../../../ui-contract/src/index.ts";
+  import { constant, fromPresent, seenFromPresent, sincePresent, tonnesWords, cancelWords, cancelWrites, flightNow, nextStopLeg, flightOf, legsOf, pieceAt, spanFromNow, stageWords, writtenOf, type Flight, type FlightWritten, type PartyShip } from "../../../ui-contract/src/index.ts";
   import { IN_SYSTEM_SHIPS, labelLanes, placeHash, voyageStart, voyageLogEntries, withPartyChoice, partyShipNow, FUEL_FIELDS, fuelGauges, type FuelShip, type NavShip, shipChoices, shipToSend, MINIMISE_WORDS, navFromScene, orbitAxis, viewOptions, DEFAULT_VIEW, VOYAGE_CONTROLS, voyageSpan, powerWords, nowhereWords, type Json, type Minimise, type ShipAtWorldAsk, type SystemScene, type SystemVoyagePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
   import { legOfCourse, mayFly, moveState, riskWord, type Course, type CourseRow, type FlightAim, type FlightDials, type FlightNowRead, type PlaceRow, type RouteAsk, type RoutePlan } from "../../../ui-contract/src/index.ts";
   import AtWorld from "./AtWorld.svelte";
@@ -59,7 +59,7 @@
   const flyingParty = $derived(shipInfo?.id === PARTY && !!party);
   let minimise = $state<Minimise>((MINIMISE_WORDS.some((m) => m.id === first.minimise) ? first.minimise : "home_time") as Minimise);
   let mode = $state<"explore" | "to">("to");
-  const fromScene = $derived(navFromScene(scene));
+  const fromScene = $derived(navFromScene(scene, [], seenFromPresent(ctx.workspace)));
   let home = $state("");
   let from = $state("");
   let to = $state("");
@@ -112,11 +112,11 @@
     to = bs[i + 1 < bs.length ? i + 1 : Math.max(0, i - 1)]!.address;
   });
 
-  // The campaign's now on the flight log's axis, the universe second (the system's birth second plus the clock's
-  // date, as the chart, ships_at and the history pack read it), and the second a delayed departure is charted from.
+  // The campaign's now on the flight door's axis, seconds from the universe's present (as the chart, ships_at and the
+  // history pack read it, TP2), and the second a delayed departure is charted from.
   const nowS = $derived.by(() => {
     const t = ctx.workspace.time?.now_s;
-    return typeof t === "bigint" ? Number(universeSecond(ctx.workspace.birth_s, t)) : 0;
+    return typeof t === "bigint" ? sincePresent(t) : 0;
   });
   const clocked = $derived(typeof ctx.workspace.time?.now_s === "bigint");
   let leaveFrom_s = $state<number | null>(null);
@@ -376,7 +376,7 @@
       if (failed) return void (changeNote = `Not put back: ${failed}`);
       await ctx.session.logFlight({ construct: f.ship, at_s: nowS, event: { at_s: nowS, kind: "stop", type: "loiter", place_id: f.from, text: "The GM put this flight back: it was never flown.", mark: "authored" } });
     }
-    if (ctx.session.setKept) for (const k of f.fuel_before) await ctx.session.setKept({ address: f.ship, kind: k.kind, value: k.value, reason: "flight put back by the GM", at_s: nowS });
+    if (ctx.session.setKept) for (const k of f.fuel_before) await ctx.session.setKept({ address: f.ship, kind: k.kind, value: k.value, reason: "flight put back by the GM", at_s: fromPresent(nowS) });
     ctx.workspace.setParty({ ...plain<PartyShip>(party), at: f.from, flight: { ...f, ended: { at_s: nowS, how: "put_back", words: `Put back: ${party.name} is at ${nameOf(f.from)}, as if it had not left.`, at: f.from } } } as typeof party);
     changeNote = `Put back: ${party.name} is at ${nameOf(f.from)} with the fuel it had.`;
     await readTanks();

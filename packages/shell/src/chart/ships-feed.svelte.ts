@@ -13,6 +13,7 @@ const ALIVE_MARGIN_S = 60 * constant("day");
 /** Logs fetched per round, so a jump across decades does not ask for a thousand files at once. */
 const FETCH_ROUND = 48;
 
+// Dates here (the index's, the date shown) are seconds from the universe's present, as the flight door gives them.
 type IndexRow = { construct: string; path: string; from_s: number | null; to_s: number | null };
 type Want = { s: ViewSession; system: string; at_s: number; followed: string | null; ship?: unknown };
 
@@ -169,8 +170,13 @@ export class ShipsFeed {
       if (this.#held > 0 || !held) void s.holdFlights({ source: "history", logs: [] });
       this.#held = 0;
       if (!held) return;
-      void held.read("logs/index.json").then((ix) => {
+      void Promise.all([held.read("pack.json"), held.read("logs/index.json")]).then(([doc, ix]) => {
         if (this.#heldKey !== key) return;
+        // The pack's dates count from the universe's present (TP2); a copy counting another way is not drawn.
+        if ((doc as { provides?: { other?: { dates?: { count_from?: unknown } } } } | null)?.provides?.other?.dates?.count_from !== "present") {
+          this.heldNote = "This copy of the history pack counts its dates the old way, so its flights are not drawn on the chart. Version 0.3.0 or later counts them from the present.";
+          return;
+        }
         const rows = (ix as { logs?: unknown } | null)?.logs;
         if (!Array.isArray(rows)) {
           this.heldNote = "This copy of the history pack has no index of its flight logs, so its flights are not drawn on the chart.";
@@ -194,7 +200,7 @@ export class ShipsFeed {
         if (doc && typeof doc === "object" && !Array.isArray(doc) && "pieces" in doc) this.#fetched.set(c, doc);
         else this.#missing.add(c);
       }
-      const r = await s.holdFlights!({ source: "history", system, logs: [...this.#fetched.values()] });
+      const r = await s.holdFlights!({ source: "history", system, logs: [...this.#fetched.values()], count_from: "present" });
       this.#holding = false;
       if (this.#heldKey !== key) return;
       if (r.ok) this.#held = r.held;

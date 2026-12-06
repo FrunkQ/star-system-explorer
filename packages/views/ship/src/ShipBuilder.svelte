@@ -11,7 +11,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
-  import { constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
+  import { constant, eraOf, navFromScene, seenFromPresent, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -403,7 +403,7 @@
   const storedBroker = () => { try { return localStorage.getItem(BROKER_KEY); } catch { return null; } };
   let brokerName = $state(storedBroker() || "Halvard Yards");
   const keepBroker = (v: string) => { brokerName = v; try { localStorage.setItem(BROKER_KEY, v); } catch { /* per device only */ } };
-  const where = $derived(chart ? navFromScene(chart) : null);
+  const where = $derived(chart ? navFromScene(chart, [], seenFromPresent(ctx.workspace)) : null);
   const places = $derived(where?.bodies ?? []);
   const placeName = (a: string) => places.find((b) => b.address === a)?.label ?? a;
   let job = $state<BrokerJob>({ name: "", what: "cargo", cargo_t: 50, crew: 3, from: "", to: "", back: true, loaded: "out", reuse: true, refuel: false, pace: "cheap", year: untrack(() => year) });

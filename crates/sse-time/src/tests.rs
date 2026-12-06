@@ -371,7 +371,7 @@ fn age_the_solar_system() {
 // ---- T2: look-ahead, commit, replay ----
 
 use crate::branch::{self, Request};
-use sse_chronicle::{Chronicle, UniverseTime};
+use sse_chronicle::Chronicle;
 use sse_core::cbor::Value;
 use std::sync::OnceLock;
 

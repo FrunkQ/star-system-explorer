@@ -179,7 +179,8 @@
     "credits",
     "notice",
     "sources",
-    "contents"
+    "contents",
+    "dates"
   ],
   "one_at_a_time": [
     "calendar",

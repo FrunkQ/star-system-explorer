@@ -8,7 +8,7 @@ import { SURFACE_COVERS, YEAR_S, type SceneSubject, type SurfaceTile } from "../
 const ICE = SURFACE_COVERS.indexOf("ice");
 
 export interface SeasonReader {
-  campaignNow(): Promise<{ ok: true; at_s?: bigint } | { ok: false }>;
+  campaignNow(): Promise<{ ok: true; at_s: bigint } | { ok: false }>;
 }
 
 /** The campaign's now on the universe clock, s, or undefined when the campaign has none (the kernel then draws the system's present). */
