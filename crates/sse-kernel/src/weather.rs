@@ -65,7 +65,7 @@ pub(crate) fn rule_block() -> sse_weather::RuleBlock {
     sse_weather::scenario::block()
 }
 
-pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
+pub(crate) fn weather(a: Ask) -> Out {
     let sources: sse_weather::aerosols::Sources = match a.sources {
         Some(v) => serde_json::from_value(v)
             .map_err(|e| err("bad_sources", format!("not weather sources: {e}")))?,
@@ -136,7 +136,8 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
     let data = match a.want.as_str() {
         "climate" => {
             // The one climate (W7a), kept by key so a re-read reuses it.
-            let core = climates.orbit(&block.settings.climate, &c, a.epoch_myr);
+            let kept = sse_climate::climate::orbit_kept(&block.settings.climate, &c, a.epoch_myr);
+            let core = &*kept;
             let averages = match &other {
                 Some(b) => b.climate(&c),
                 None => sse_weather::circulation::averages(&block.settings, &c, core),
@@ -248,7 +249,8 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
             let mut out = to_json(&r);
             // The sea at the site: waves under this wind, and the tides.
             let cs = &block.settings.climate;
-            let core = climates.orbit(cs, &c, a.epoch_myr);
+            let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
+            let core = &*kept;
             let body = a.raisers.as_ref().map(|(b, m)| (b, m.as_slice()));
             if let Some(sea) = crate::sea::site(
                 &a.sheet,
@@ -266,7 +268,8 @@ pub(crate) fn weather(a: Ask, climates: &mut sse_climate::Cache) -> Out {
         "glint" => {
             // The sun's glint off the seas, for the view's drawing (EC2).
             let cs = &block.settings.climate;
-            let core = climates.orbit(cs, &c, a.epoch_myr);
+            let kept = sse_climate::climate::orbit_kept(cs, &c, a.epoch_myr);
+            let core = &*kept;
             let g = crate::sea::glint(&a.sheet, cs, core);
             g.unwrap_or(serde_json::Value::Null)
         }
