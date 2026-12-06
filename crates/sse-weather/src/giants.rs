@@ -209,7 +209,65 @@ pub struct GiantClouds {
     /// none.
     #[serde(default)]
     pub main_layer: Option<MainLayer>,
+    /// The haze held where a gas condenses (L4: Uranus's and Neptune's Aerosol-2); without it there is none.
+    #[serde(default)]
+    pub condensation_haze: Option<CondensationHaze>,
     pub source: String,
+}
+
+/// The haze an ice giant holds where its methane condenses (L4), as Irwin et al. 2022 retrieve it: photochemical
+/// haze settling from the stratosphere, coated by the condensing gas and held in the stable layer there, the
+/// layer whose depth sets how pale the world is. Where it reaches, it is what that level shows, so it takes the
+/// place of the condensing gas's own deck: the same height, the haze's optics, the retrieved depth. An observed,
+/// cited stand-in (fudge row L4-condensation-haze) until a haze model (made by sunlight, swept out by the gas's
+/// snow) replaces it.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CondensationHaze {
+    /// The gas whose deck it sits at.
+    pub condenses: String,
+    /// Its name on the layout, and the data sheet's row for its optics.
+    pub material: String,
+    /// The particles' effective radius, µm.
+    pub particle_um: f64,
+    /// The retrieved worlds, by their own heat from inside: between them the depth follows the heat on a log scale,
+    /// beyond them it holds the nearer world's.
+    pub anchors: Vec<HazeAnchor>,
+    pub source: String,
+}
+
+/// One retrieved world's haze.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HazeAnchor {
+    pub world: String,
+    /// Its own heat from inside, W/m².
+    pub heat_w_m2: f64,
+    /// Optical depth as retrieved, and the wavelength, nm.
+    pub tau: f64,
+    pub at_nm: f64,
+    /// The same depth at 550 nm, where a deck's depth is given (the sheet's index through the Mie series; a test
+    /// holds the two together).
+    pub tau_550: f64,
+}
+
+impl CondensationHaze {
+    /// The haze's depth at 550 nm for a giant with this heat from inside.
+    pub fn tau_550(&self, heat_w_m2: f64) -> Option<f64> {
+        let mut a: Vec<&HazeAnchor> = self.anchors.iter().collect();
+        a.sort_by(|x, y| x.heat_w_m2.total_cmp(&y.heat_w_m2));
+        let (lo, hi) = (*a.first()?, *a.last()?);
+        if heat_w_m2 <= lo.heat_w_m2 || a.len() == 1 {
+            return Some(lo.tau_550);
+        }
+        if heat_w_m2 >= hi.heat_w_m2 {
+            return Some(hi.tau_550);
+        }
+        let w = a.windows(2).find(|w| heat_w_m2 <= w[1].heat_w_m2)?;
+        let f = (m::ln(heat_w_m2) - m::ln(w[0].heat_w_m2))
+            / (m::ln(w[1].heat_w_m2) - m::ln(w[0].heat_w_m2));
+        Some(w[0].tau_550 + (w[1].tau_550 - w[0].tau_550) * f)
+    }
 }
 
 /// The main cloud as telescopes retrieve it (P3): an observed, cited stand-in for a layer that equilibrium
@@ -503,6 +561,15 @@ impl GiantSettings {
                 return Err("clouds.main_layer: temperatures, depth, fade, shares and particles must be more than zero, the range low to high".into());
             }
         }
+        if let Some(h) = &s.clouds.condensation_haze {
+            let bad = h.anchors.iter().any(|a| {
+                !(a.heat_w_m2 > 0.0 && a.tau >= 0.0 && a.tau_550 >= 0.0 && a.at_nm > 0.0)
+                    || !(a.heat_w_m2.is_finite() && a.tau_550.is_finite())
+            });
+            if h.anchors.is_empty() || bad || h.particle_um <= 0.0 || h.particle_um.is_nan() {
+                return Err("clouds.condensation_haze: at least one anchor, each with heat above zero and depths zero or more, and particles above zero".into());
+            }
+        }
         s.condensables = condensables(stack)?;
         Ok(s)
     }
@@ -653,6 +720,22 @@ pub struct Deck {
     /// The observed main cloud (P3), not a condensation result.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub observed: bool,
+    /// What shows at this deck's level when it is not the deck itself (L4: the haze an ice giant holds where its
+    /// methane condenses). The deck stays as it is for everything its condensation drives (renewal, stirring,
+    /// the heat limit); only the drawn layer is this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seen: Option<SeenAs>,
+    pub why: String,
+}
+
+/// The layer drawn at a deck's level in its place (L4).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SeenAs {
+    /// Its name, and the data sheet's row for its optics.
+    pub condensate: String,
+    /// Optical depth at 550 nm, the same over zones and belts (retrieved as one layer over the world).
+    pub optical_depth: f64,
+    pub particle_um: f64,
     pub why: String,
 }
 
@@ -897,6 +980,7 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
                 optical_depth: kv[1],
                 from_mix: true,
                 observed: false,
+                seen: None,
                 why,
             });
         }
@@ -913,6 +997,45 @@ pub fn mix_decks(gs: &GiantSettings, c: &Conditions) -> Vec<Deck> {
     }
     out.sort_by(|a, b| b.base_bar.total_cmp(&a.base_bar));
     out
+}
+
+/// The haze held where its gas condenses (L4) is what shows at that gas's deck: same height, the haze's optics and
+/// depth. The deck itself is kept for what its condensation drives.
+fn haze_at_condensation(h: &CondensationHaze, c: &Conditions, decks: &mut [Deck]) {
+    let heat = c.internal_flux_w_m2.max(0.0);
+    let Some(tau) = h.tau_550(heat.max(1e-6)) else {
+        return;
+    };
+    let Some(d) = decks
+        .iter_mut()
+        .find(|d| d.from_mix && d.gases.len() == 1 && d.gases[0] == h.condenses)
+    else {
+        return;
+    };
+    let names: Vec<String> = h
+        .anchors
+        .iter()
+        .map(|a| {
+            format!(
+                "{} {:.1} at {:.0} nm with {:.3} W/m² from inside",
+                a.world, a.tau, a.at_nm, a.heat_w_m2
+            )
+        })
+        .collect();
+    let why = format!(
+        "At the {} deck's level the {} is what shows (fudge row L4-condensation-haze): haze from the stratosphere held where the {} condenses on it (Irwin et al. 2022), drawn with the sheet's retrieved index at {:.1} µm and optical depth {tau:.2} at 550 nm, following this giant's {heat:.3} W/m² from inside between the retrieved worlds ({}).",
+        d.condensate,
+        h.material,
+        h.condenses,
+        h.particle_um,
+        names.join("; ")
+    );
+    d.seen = Some(SeenAs {
+        condensate: h.material.clone(),
+        optical_depth: tau,
+        particle_um: h.particle_um,
+        why,
+    });
 }
 
 /// The temperature table's three decks (the cited fallback where nothing in the air condenses): base where the
@@ -970,6 +1093,7 @@ pub fn main_layer_deck(gs: &GiantSettings, c: &Conditions) -> Option<Deck> {
         optical_depth: v[1],
         from_mix: false,
         observed: true,
+        seen: None,
         why: format!(
             "{}: an observed layer that no condensation model here explains (fudge row P3-main-cloud): the air is {:.0}% inside the state Jupiter's and Saturn's retrievals cover, so base at {:.2} bar where it reaches {:.0} K, {:.1} scale heights deep, {:.1e} kg/m³ of cloud, {:.3} kg/m², optical depth {:.1} with {:.0} µm particles (`sse.weather.cloud_layer_seen`).",
             ml.condensate, 100.0 * w, base, ml.base_k, ml.depth_h, w * ml.cloud_kg_m3, v[0], v[1], ml.particle_um
@@ -1044,6 +1168,7 @@ fn table_deck(name: &str, base: f64, top: f64, t: f64) -> Deck {
         optical_depth: 0.0,
         from_mix: false,
         observed: false,
+        seen: None,
         why: String::new(),
     }
 }
@@ -1111,6 +1236,9 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
             .unwrap_or(decks.len());
         decks.insert(at, seen);
     }
+    if let Some(h) = &gs.clouds.condensation_haze {
+        haze_at_condensation(h, c, &mut decks);
+    }
     let chem: Vec<String> = decks.iter().map(|d| d.condensate.clone()).collect();
     let (colourants, colour_why_not) = crate::colourants::made(gs, c, &decks);
     let d = draws(c, POLES_STREAM);
@@ -1149,6 +1277,11 @@ pub fn layout(gs: &GiantSettings, c: &Conditions) -> GiantLayout {
                 .join(", ")
         ));
         why.extend(decks.iter().map(|d| d.why.clone()));
+        why.extend(
+            decks
+                .iter()
+                .filter_map(|d| d.seen.as_ref().map(|v| v.why.clone())),
+        );
     } else {
         why.push(format!(
             "Nothing on the data sheet in this air condenses, so the decks ({}) are the temperature table's (Sudarsky et al. 2000), a cited fallback.",
@@ -1280,8 +1413,24 @@ fn band_x(l: &GiantLayout, lat: f64) -> f64 {
 }
 
 /// Zone (1) or belt (0) weight: zones at even bands from the equator.
-pub fn zone_weight(l: &GiantLayout, lat: f64) -> f64 {
-    0.5 + 0.5 * m::sin(m::PI * band_x(l, lat))
+///
+/// Where the equator superrotates, the band either side of it is one equatorial zone: the wind rises poleward
+/// across the whole of it (anticyclonic shear in each hemisphere, `band_wind`), and the air rises at its middle
+/// (Jupiter's equatorial ammonia plume, Li et al. 2017, Science 356, 821, doi 10.1126/science.aal2108), so its
+/// middle is the brightest cloud, not the edge between two zones the plain alternation would put there. Beyond the
+/// zone's crest the bands alternate as before, so nothing changes poleward of it.
+pub fn zone_weight(gs: &GiantSettings, l: &GiantLayout, lat: f64) -> f64 {
+    let x = band_x(l, lat);
+    let eq = if l.ice {
+        gs.bands.equator_ice
+    } else {
+        gs.bands.equator_gas
+    };
+    if eq > 0.0 && x < 0.5 {
+        1.0
+    } else {
+        0.5 + 0.5 * m::sin(m::PI * x)
+    }
 }
 
 /// The banded wind without the polar jet, m/s eastward.
@@ -2158,7 +2307,7 @@ pub fn giant_cell(
         let sgn = r_pole - edge;
         let side = 0.5 + 0.5 * m::tanh(sgn / (0.25 * ld));
         let pull = m::exp(-(sgn / (2.0 * ld)) * (sgn / (2.0 * ld)));
-        let band = zone_weight(l, lat);
+        let band = zone_weight(gs, l, lat);
         band + (side - band) * pull
     };
     let deck = |cover: f64, cond: &str, tau: f64, r_um: f64| Layer {
@@ -2191,13 +2340,22 @@ pub fn giant_cell(
                 // The main cloud is global (Braude et al. 2020: "thick, global", its base the same in zones and
                 // belts); zones hold more of it than belts by the observed layer's own belt share (the retrievals'
                 // zone and belt depths, not the table decks' ratio), and its cover is whole.
-                let share = cl.main_layer.as_ref().map_or(1.0, |ml| ml.belt_share);
+                // Only the main cloud is thinner over belts; a haze held at a condensation level is retrieved as one
+                // layer over the whole world (L4), so it keeps its depth everywhere.
+                let share = cl
+                    .main_layer
+                    .as_ref()
+                    .filter(|ml| ml.condensate == d.condensate)
+                    .map_or(1.0, |ml| ml.belt_share);
                 deck(
                     1.0,
                     &d.condensate,
                     d.optical_depth * (share + (1.0 - share) * w),
                     d.particle_um,
                 )
+            } else if let Some(v) = d.seen.as_ref() {
+                // What shows at the deck's level (L4): one layer over the whole world, its depth everywhere.
+                deck(1.0, &v.condensate, v.optical_depth, v.particle_um)
             } else if d.from_mix {
                 deck(
                     band_cover,
