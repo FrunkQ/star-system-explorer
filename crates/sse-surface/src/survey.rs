@@ -313,7 +313,8 @@ fn chain(
                 locked: e.locked,
                 ..p
             }),
-        );
+        )
+        .with_landforms(s, e.gravity_m_s2);
     if !named {
         let stages = ["envelope", "plates", "wear", "impacts", "regime", "cover"];
         return Ok(Survey {

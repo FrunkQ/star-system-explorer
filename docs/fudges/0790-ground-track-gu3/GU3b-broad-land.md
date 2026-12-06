@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU3b-broad-land | `crates/sse-surface/src/stamps.rs` `Run::point` | A landform row above the fact floor reads the broad land (listed craters, shields, plains, the regime's landforms, the larger stamps), not the keyed small craters, and no season (no snow, no sea ice) | Reading the small craters made a cold tile 50 times slower; a season in the read would make features come and go with the date | Small craters read from a cheap per-place count where a row needs them; seasonal rows (snow, frost) drawn by shader, never stamped | Open |

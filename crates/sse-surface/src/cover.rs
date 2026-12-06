@@ -1858,6 +1858,32 @@ impl Layers {
         t
     }
 
+    /// GU3b: the land at one place with no season in it: the cover after
+    /// the floods (lava, a sea by its level), the wetness, and the dust
+    /// mantle's share where the ground is open. A landform row reads this,
+    /// so no feature comes and goes with the date's snow.
+    pub(crate) fn land_at(
+        &self,
+        t: &TileLayer,
+        v: [f64; 3],
+        h: f64,
+        cover: u8,
+    ) -> (u8, f64, Option<f64>) {
+        let wet = self.wetness(v);
+        let mut cov = cover;
+        for (f, cap) in t.floods.iter().zip(&t.flood_caps) {
+            if h < f.level_m && cap.holds(v) {
+                cov = f.cover;
+            }
+        }
+        let dust = if COVERS[cover as usize] == "none" && COVERS[cov as usize] == "none" {
+            self.dust_at(v)
+        } else {
+            None
+        };
+        (cov, wet, dust)
+    }
+
     /// Cover, wetness, deposit, structure, albedo and colour of one sample.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn sample(
