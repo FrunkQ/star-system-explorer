@@ -636,6 +636,28 @@
       "f_sed": 3.0,
       "source": "P1, decks from the air's own mix: every substance on the data sheet that can condense (a vapour curve, or two gases reacting into a solid such as NH4SH, Lewis 1969) is tested on the giant's temperature profile, the deepest base forming first. The cloud held, its particles and its thickness follow Ackerman and Marley 2001 (ApJ 556, 872): mixing from free convection carrying the internal heat, a log-normal of particles 2 wide, and f_sed 3, their baseline (Table 1) and inside the 1 to 3 that matched Carlson et al. 1994's Jovian ammonia cloud. Belts hold the share of the column the belt_tau / zone_tau ratio gives (stand-in, docs/fudges.md). The chemistry table below is the cited fallback for an air in which nothing on the sheet condenses."
      },
+     "condensation_haze": {
+      "condenses": "ch4",
+      "material": "ice giant haze",
+      "particle_um": 0.6,
+      "anchors": [
+       {
+        "world": "Uranus",
+        "heat_w_m2": 0.0412,
+        "tau": 3.1,
+        "at_nm": 800.0,
+        "tau_550": 2.491
+       },
+       {
+        "world": "Neptune",
+        "heat_w_m2": 0.4338,
+        "tau": 1.8,
+        "at_nm": 800.0,
+        "tau_550": 1.447
+       }
+      ],
+      "source": "L4, the haze held where methane condenses, an observed stand-in (fudge row L4-condensation-haze). Irwin et al. 2022 (J. Geophys. Res. Planets 127, e2022JE007189, doi 10.1029/2022JE007189) fit Uranus's and Neptune's spectra from 0.3 to 2.5 um with one aerosol model: a deep layer below 5 to 7 bar, a layer of haze or ice at the methane condensation level (Aerosol-2: 1.5 bar on Uranus, 2.1 bar on Neptune, particles 0.3 to 0.8 um) and a thin extended haze above. Aerosol-2 is the layer that makes the worlds' colours differ: its opacity on Neptune is about half Uranus's, so Uranus is paler; they explain it by Neptune's more active atmosphere sweeping the haze out with methane snow more efficiently. Depths are their representative fits at 0.8 um (table 2: Uranus 3.1 inside 2.0 to 3.5, Neptune 1.8 inside 1 to 2); heats are the Sol pack's Voyager values. tau_550 is the same layer at 550 nm through the sheet's index (row ice-giant-haze, Mie series), held equal by the kernel test the_condensation_haze_depths_agree_with_the_sheet. Between the two worlds the depth follows the heat from inside on a log scale, beyond them it holds the nearer one: two retrieved worlds and the direction their own explanation gives, not a model. It is what is drawn at the methane deck's level, since the retrieval fits the whole level as this one layer; the deck itself stays for what its condensation drives (renewal, stirring, the heat limit). Closing the loop: a haze model, made by sunlight in the stratosphere and swept out by methane snow at a rate the convection sets."
+     },
      "main_layer": {
       "reach": "state",
       "condensate": "main cloud",
