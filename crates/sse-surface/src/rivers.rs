@@ -159,6 +159,9 @@ pub struct Vertex {
 pub struct River {
     /// The plate cell where this stem ends (stable from any window).
     pub id: u32,
+    /// Its place key for labels, `<grid cells per face>.<id>` (a coarser or
+    /// finer survey's grid is another net).
+    pub key: String,
     /// The river this one flows into, when it does.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub joins: Option<u32>,
@@ -502,6 +505,7 @@ pub fn at_site(world: &GroundWorld, lat_deg: f64, lon_deg: f64, radius_m: f64) -
         }
         out.push(River {
             id,
+            key: format!("{}.{id}", ps.grid.n),
             joins,
             state: state.into(),
             style: style(rs, q_main, slope_sum / nseg).into(),

@@ -1,0 +1,3 @@
+| # | Where | Instead of the physics | Why | Real physics to replace it | Status |
+|---|---|---|---|---|---|
+| GU3d-notable | `landforms.json` `labels` | A feature counts as notable (marked on a map unasked) at a fixed size or height per kind: 1 km or 100 m by default, rivers from a 20 m channel, stacks from 20 m tall, sinkholes and pits from 100 m | Prominence is a judgement about what a map reader would notice, not a physical law; no measure was found | Prominence relative to the land round it (topographic prominence, or size against the local spread of that kind), so a 1 km cone stands out on a plain and not in a field of them | Open |
