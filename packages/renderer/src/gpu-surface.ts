@@ -149,8 +149,8 @@ export interface SurfaceGpu {
    * null: none. `march` is the tier's shadow work (gpu-ground.ts GROUND_MARCH).
    */
   setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
-  /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked (for the HUD and measuring). */
-  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number } | null;
+  /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked, rocks drawn as shapes (for the HUD and measuring). */
+  groundStats(): { levels: number; finest_m: number; triangles: number; baked: number; rocks: number } | null;
   draw(f: SurfaceFrame): void;
   dispose(): void;
 }
@@ -507,7 +507,7 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
     },
     groundStats() {
       if (!groundMap || !groundLast || groundLast.finest < 0) return null;
-      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked };
+      return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked, rocks: groundLast.rocks };
     },
     draw(f) {
       renderer.setSize(f.width, f.height, false);
