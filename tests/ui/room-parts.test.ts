@@ -12,7 +12,7 @@ import { SignalRoom } from "../../worker/index.js";
 import { bundlePack } from "../../packages/ui-contract/src/pack-bundle.ts";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
-import { GmHost, PART_CHARS, PART_WIRE_MAX, PlayerReplica, partJoiner, relayHub, splitWire, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
+import { GmHost, PART_CHARS, PART_WIRE_MAX, PlayerReplica, ZIP_ABOVE, partJoiner, relayHub, splitWire, wireOut, type Manifest, type Wire } from "../../packages/ui-contract/src/p2p.ts";
 import type { Json } from "../../packages/ui-contract/src/json.ts";
 import { nodeKernel } from "../../packages/ui-contract/test/node-kernel.ts";
 
@@ -41,7 +41,7 @@ function roomWithSockets() {
     getTags: (ws: Sock) => [ws.tag],
   };
   const room = new SignalRoom(state);
-  const longest = { chars: 0 };
+  const longest = { chars: 0, total: 0 };
   class FakeSocket {
     readyState = 0;
     onopen: (() => void) | null = null;
@@ -59,6 +59,7 @@ function roomWithSockets() {
     }
     send(text: string) {
       longest.chars = Math.max(longest.chars, text.length);
+      longest.total += text.length;
       queueMicrotask(() => room.webSocketMessage(this.#sock, text));
     }
     close() {}
@@ -117,11 +118,15 @@ test("Sol today stacked: the live event and the opening handover reach players t
     assert.equal(await a.session!.stateHash(), gmHash);
     // The opening handover: a player joining now gets a manifest carrying the pack.
     assert.ok(JSON.stringify(host.manifest()).length > MAX);
+    const before = longest.total;
     const late = player("p2");
     await until(() => late.status.state !== "joining", "the late joiner");
     assert.equal(late.status.state, "live", JSON.stringify(late.status));
     assert.equal(await late.session!.stateHash(), gmHash);
     assert.ok(longest.chars <= PART_WIRE_MAX, `no message to the room past one part (${longest.chars})`);
+    // Zipped (save size, 6 Dec 2026): the 5.5 million character handover goes as well under a quarter of that.
+    const handover = longest.total - before;
+    assert.ok(handover < JSON.stringify(host.manifest()).length / 4, `the handover travels zipped: ${handover} characters`);
     assert.equal(host.state().problem, undefined);
   } finally {
     (globalThis as { WebSocket?: unknown }).WebSocket = saved;
@@ -162,4 +167,21 @@ test("parts: joined in order, addressed like their message; a missing part is re
   assert.deepEqual(splitWire('{"t":"beat"}', "x"), ['{"t":"beat"}'], "a short message goes as itself");
   const w: Wire = { t: "broken", reason: "r" };
   assert.equal(w.t, "broken");
+});
+
+test("zipped: a long message goes gzipped in marked parts and comes back whole; a short one goes as itself", async () => {
+  const { gunzipText } = await import("../../packages/ui-contract/src/zip.ts");
+  const { fromBase64 } = await import("../../packages/ui-contract/src/chronicle-pack.ts");
+  const long = { t: "manifest", to: "p1", pad: "abc".repeat(ZIP_ABOVE) } as unknown as Wire;
+  const parts = await wireOut(long, "gm.9");
+  const first = JSON.parse(parts[0]!);
+  assert.equal(first.z, true);
+  assert.equal(first.to, "p1", "a zipped part keeps its message's address");
+  assert.ok(parts.join("").length < JSON.stringify(long).length / 10);
+  const join = partJoiner();
+  let got: ReturnType<ReturnType<typeof partJoiner>> = null;
+  for (const t of parts) got = join(JSON.parse(t), t);
+  assert.ok(got && "text" in got && got.z);
+  assert.deepEqual(JSON.parse(await gunzipText(fromBase64(got.text))), long);
+  assert.deepEqual(await wireOut({ t: "beat" } as unknown as Wire, "x"), ['{"t":"beat"}']);
 });
