@@ -3143,8 +3143,14 @@
     :global(html) {
       scroll-padding-bottom: calc(var(--sse-ruler-h, 0px) + 16px);
     }
+    /* Rows sit at the top and keep their own heights. With the grid's default stretch, a page shorter than the screen
+       (a screen whose content is still on its way, such as Look up before its lists arrive) shared the spare height out
+       among every row, so the rail, the view controls and the status line each grew by tens of pixels and shrank
+       back the moment the content came, moving everything below them under a finger mid-tap (the walk on CI, 6 Dec
+       2026: "look up an element" took 3 presses as the search box jumped 44 px up). */
     .app {
       grid-template-rows: 56px auto auto auto auto;
+      align-content: start;
       height: auto;
       min-height: 100dvh;
       overflow: visible;
