@@ -131,3 +131,11 @@ Abbreviations: P = `packs/base-surface/pack.json`; I = `crates/sse-surface/src/i
 | renderer cloud-rows.json, sulphuric acid | Hansen, J. E. and Hovenier, J. W. 1974, J. Atmos. Sci. 31, 1137, doi:10.1175/1520-0469(1974)031<1137:IOTPOV>2.0.CO;2 | Venus's main cloud droplets: effective radius 1.05 µm, real index 1.44 at 550 nm, about 75% H2SO4 | unverified | from memory; Consensus out of allowance until 1 Dec 2026 |
 
 - Trainer, M. G., Pavlov, A. A., DeWitt, H. L., Jimenez, J. L., McKay, C. P., Toon, O. B. and Tolbert, M. A. 2006, PNAS 103, 18035: organic haze on Titan and the early Earth. Haze forms from CH4/CO2 of about 0.1 upward; used for `THOLIN_MIN_CH4_PER_OX`. doi:10.1073/pnas.0608561103 (unverified).
+
+## Io's plume colours (L5)
+
+| Claim | Source | Status |
+|---|---|---|
+| SO2 ice's real index in the visible is 1.50 (held constant through the near infrared) | Schmitt et al. 1994, Icarus 111, 79; SSHADE optical constants of SO2 crystal at 125 K | unverified |
+| SO2 frost: very sharp edge at 330 nm, minimum near 280 nm, weak band at 350 nm; S3 band centred at 400 nm, S4 near 530 nm (460 to 590 nm), red short chains relax to yellow S8 | Carlson et al. 2007, Io after Galileo, ch. 9, sections 9.2.2 and 9.2.3 | unverified |
+| Pele's plume carries S2 gas, the source of its red ring | Spencer et al. 2000, Science 288, 1208 | unverified |

@@ -86,6 +86,16 @@ magma temperature give about 1.2 km/s, a range near 760 km on flat ground agains
 but what makes a ring visible is red short-chain sulphur and white SO2 frost, and the sheet has no measured
 reflectance row for either (TRUE4 part 2's search list). A ring drawn in the coat's own yellow would not show.
 
+**Io's plume colours (sheet rows, rings not drawn yet).** Two rows join the data sheet (scripts/io_rows.py):
+`so2-frost`, SO2 frozen from a plume (n 1.50, Schmitt et al. 1994; clear in the visible with the 330 nm edge,
+Carlson et al. 2007), which draws near white (albedo 0.96 at 100 µm grains); and `sulfur-short-chain`, the S3 and S4
+a plume's S2 gas condenses as (Spencer et al. 2000; bands at 400 and 530 nm, Carlson et al. 2007 after Meyer et al.
+1972), which draws deep red (red over twice green and blue). Both k tables are estimates drawn to the published band
+places: fudge row `l5-io-plume-k`. Gate: renderer `test/stains.test.ts` "Io's plume colours from the sheet",
+red without the rows. The rings themselves need each vent kept as a fact (its place, its plume's reach and whether it
+is a sulphur-rich Pele type or an SO2 Prometheus type), which goes through the one collapse engine's record after
+PR 1009 merges.
+
 ## Diagnosed, not built here
 
 **Mars's cap.** Ice on a dry world's ground is set by one rule, annual-mean temperature under `cold_trap_k` 165 K
