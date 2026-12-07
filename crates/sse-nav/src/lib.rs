@@ -18,6 +18,7 @@ pub mod canfly;
 pub mod computer;
 pub mod courses;
 pub mod descent;
+pub mod design;
 pub mod drift;
 pub mod entry;
 pub mod flightlog;

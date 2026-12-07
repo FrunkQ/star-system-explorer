@@ -220,7 +220,15 @@ narrative?: boolean, at_s: bigint,
  * When the news reaches its audience (default `at_s`); not shown or
  * disclosed before then.
  */
-arrives_at_s?: bigint, } | { "op": "set_kept", address: string, kind: string, value: unknown, writer?: string, reason?: string, at_s: bigint, } | { "op": "transfer", kind: string, from: string, to: string, kg: number, writer?: string, reason?: string, at_s: bigint, } | { "op": "mine", ship: string, body: string, kind: string, hours: number, writer?: string, at_s: bigint, } | { "op": "add_actor", id: string, parent?: string, name: string, kind: string, at_s: bigint, } | { "op": "record", address: string, at_s?: bigint, } | { "op": "hold", place: string, layer: string, key: string, status: string, strength?: number, extent?: unknown, by?: string, tier?: string, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "who_holds", place: string, layer: string, point?: HoldPoint, at_s?: bigint, audience?: string, according_to?: string, } | { "op": "holdings_in", bounds: string, layer: string, at_s?: bigint, audience?: string, according_to?: string, history?: boolean, } | { "op": "set_link", id: string, a: string, b: string, name?: string, kind?: string, one_way?: boolean, nav?: unknown, tier?: string, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "links_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
+arrives_at_s?: bigint, } | { "op": "set_kept", address: string, kind: string, value: unknown, writer?: string, reason?: string, at_s: bigint, } | { "op": "transfer", kind: string, from: string, to: string, kg: number, writer?: string, reason?: string, at_s: bigint, } | { "op": "mine", ship: string, body: string, kind: string, hours: number, writer?: string, at_s: bigint, } | { "op": "add_actor", id: string, parent?: string, name: string, kind: string, at_s: bigint, } | { "op": "record", address: string, at_s?: bigint, } | { "op": "hold", place: string, layer: string, key: string, status: string, strength?: number, extent?: unknown, by?: string, tier?: string, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "who_holds", place: string, layer: string, point?: HoldPoint, at_s?: bigint, audience?: string, according_to?: string, } | { "op": "holdings_in", bounds: string, layer: string, at_s?: bigint, audience?: string, according_to?: string, history?: boolean, } | { "op": "set_link", id: string, a: string, b: string, name?: string, kind?: string, one_way?: boolean, nav?: unknown, tier?: string, audience?: unknown, writer?: string, reason?: string, source?: string, withdraw?: boolean, at_s: bigint, } | { "op": "links_in", bounds?: string, at_s?: bigint, audience?: string, history?: boolean, } | { "op": "keep_design", design?: unknown, 
+/**
+ * The design to withdraw (with `withdraw`).
+ */
+id?: string, withdraw?: boolean, writer?: string, reason?: string, 
+/**
+ * The import or pack it comes from, for "Why?".
+ */
+source?: string, at_s: bigint, } | { "op": "designs", at_s?: bigint, history?: boolean, } | { "op": "set_tech", holder: string, level?: bigint, gain?: Array<string>, lose?: Array<string>, writer?: string, reason?: string, at_s: bigint, } | { "op": "tech_of", holder: string, at_s?: bigint, } | { "op": "tech_reading", holder: string, parts: unknown[], at_s?: bigint, } | { "op": "disclosures", audience: string, at_s: bigint, } | { "op": "rules_step", at_s: bigint, } | { "op": "rules_pending" } | { "op": "rules_decide", proposal: string, approve: boolean, at_s?: bigint, } | { "op": "rules_policy", rule: string, approval: unknown, at_s: bigint, } | { "op": "rules" } | { "op": "orbits_at", system: string, at_s: Array<bigint>, bodies?: unknown[], } | { "op": "ship_power", ship: unknown, flux_w_m2?: number, at_s?: bigint, 
 /**
  * The radiator panels (base-ships `ship_design.radiator`:
  * `{emissivity, two_sided}`). Given, the answer's `radiators` sizes
@@ -231,7 +239,16 @@ radiator?: unknown, } | { "op": "ship_sums", ship?: unknown, build?: unknown, ye
  * One engine's thrust, N: with `legs`, the answer gives each
  * engine's thrust-to-weight at the start of the first leg.
  */
-engine_n?: number, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
+engine_n?: number, 
+/**
+ * SD1: a design the campaign keeps, by id (in place of `ship` or
+ * `build`), as in force at `at_s` (absent: now kept).
+ */
+design?: string, at_s?: bigint, 
+/**
+ * What the craft has aboard now: crew, cargo, propellant.
+ */
+aboard?: { crew?: number, cargo_t?: number, propellant_t?: number, fuel_shares?: Record<string, number> }, } | { "op": "station_sums", population: number, living?: string, gravity_g?: number, power_w?: number, mass_kg?: number, 
 /**
  * A port (shipyard, dock, refined fuel): the rules' bonus berths.
  */

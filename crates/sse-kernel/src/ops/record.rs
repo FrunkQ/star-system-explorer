@@ -650,6 +650,109 @@ impl Kernel {
         })
     }
 
+    pub(crate) fn keep_design(
+        &mut self,
+        args::KeepDesign {
+            design,
+            id,
+            withdraw,
+            writer,
+            reason,
+            source,
+            at_s,
+        }: args::KeepDesign,
+    ) -> Result<Response, Response> {
+        let bad = |m: String| err("bad_design", m);
+        let withdraw = withdraw.unwrap_or(false);
+        let (id, name, text) = if withdraw {
+            let id = id.ok_or_else(|| bad("withdraw names the design by id".into()))?;
+            (id, String::new(), String::new())
+        } else {
+            let v = design.ok_or_else(|| bad("give the design".into()))?;
+            let d = sse_nav::design::Design::read(&v).map_err(bad)?;
+            if id.as_ref().is_some_and(|i| *i != d.id) {
+                return Err(bad(format!(
+                    "id {:?} is not the design's own {:?}",
+                    id.unwrap_or_default(),
+                    d.id
+                )));
+            }
+            // Refused unless it sums: a pack ship that is not there, or a
+            // build or record that does not read, is said now, not in flight.
+            let (ship, build) = match &d.made {
+                sse_nav::design::Made::Build(b) => (None, Some(b.clone())),
+                sse_nav::design::Made::Ship(s) => (Some(s.clone()), None),
+                sse_nav::design::Made::Of(i) => (Some(serde_json::Value::String(i.clone())), None),
+            };
+            crate::ship_sums::answer(
+                &self.ship_parts,
+                &self.observe.reference,
+                crate::ship_sums::Ask {
+                    ship: ship.as_ref(),
+                    build: build.as_ref(),
+                    year: None,
+                    shell_m2: None,
+                    waste_per_jet: None,
+                    legs: None,
+                    refuel: false,
+                    reserve: None,
+                    engine_n: None,
+                    aboard: None,
+                },
+            )?;
+            let text = serde_json::to_string(&d).expect("plain");
+            (d.id, d.name, text)
+        };
+        let u = self.universe()?;
+        let writer = writer.unwrap_or_else(|| "gm".into());
+        let draft = sse_record::designs::DesignDraft {
+            root: u.root.clone(),
+            id,
+            name,
+            design: text,
+            writer: writer.clone(),
+            reason,
+            source,
+            withdraw,
+        };
+        let (address, ev) = sse_record::designs::keep_design(
+            &mut u.record,
+            &draft,
+            UniverseTime::seconds(at_s),
+            &Publisher::new(&writer, "keep_design", "1"),
+        )
+        .map_err(record_err)?;
+        Ok(Response::DesignKept {
+            address: address.to_string(),
+            event_id: ev.hex(),
+            record_hash: record_hash(u),
+        })
+    }
+
+    pub(crate) fn designs(
+        &mut self,
+        args::Designs { at_s, history }: args::Designs,
+    ) -> Result<Response, Response> {
+        let u = self.universe()?;
+        let at = UniverseTime::seconds(at_s.unwrap_or(i64::MAX));
+        let all = if history.unwrap_or(false) {
+            sse_record::designs::history(u.record.events(), at)
+        } else {
+            sse_record::designs::designs_at(u.record.events(), at)
+        };
+        Ok(Response::DesignsListed {
+            designs: all
+                .into_iter()
+                .map(|r| {
+                    let mut v = serde_json::to_value(&r).expect("plain");
+                    v["design"] =
+                        serde_json::from_str(&r.design).unwrap_or(serde_json::Value::Null);
+                    v
+                })
+                .collect(),
+        })
+    }
+
     pub(crate) fn set_tech(
         &mut self,
         args::SetTech {

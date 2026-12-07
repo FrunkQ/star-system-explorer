@@ -21,9 +21,6 @@ export const MADE_KINDS = {
   recipes: "Picture recipes",
   /** Screens composed for players, by the composer or Orac (`sse.screen/1`); the last is the one handed over. */
   screens: "Composed screens",
-  /** Ship designs kept from the Workshop's ship builder (SS1): `{ id, name, build }`, the build an `sse.build/1`
-   * recipe whose figures the kernel's ship_sums works out wherever it is opened. */
-  ships: "Ship designs",
 } as const;
 export type MadeKind = keyof typeof MADE_KINDS;
 export type Made = Partial<Record<MadeKind, Json[]>>;
