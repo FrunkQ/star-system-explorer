@@ -16,6 +16,22 @@ use sse_surface::atlas::{direction, TileKey};
 pub const BLOCK_ID: &str = "sse.weather.rules";
 pub const BLOCK_VERSION: &str = "1";
 
+/// SD2: the weather rule block is read through the settings door, parsed
+/// once per physics from the settings in force (`weather*`, `climate`, the
+/// sheet), floored by base-weather and base-climate.
+impl sse_physics::Settings for RuleBlock {
+    const KEY: &'static str = "weather";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        RuleBlock::from_packs(stack)
+    }
+}
+
+/// The weather rule block in force (the settings door): the stack's blocks,
+/// base-weather's where it carries none; the built-in block outside a call.
+pub fn in_force() -> std::sync::Arc<RuleBlock> {
+    sse_physics::read::<RuleBlock>()
+}
+
 #[derive(Clone)]
 pub struct RuleBlock {
     pub settings: WeatherSettings,

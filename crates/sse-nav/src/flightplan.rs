@@ -65,6 +65,7 @@ pub(crate) fn at_solved(c: &Course, p: &Piece, t_s: i64, eph: &dyn Ephemeris) ->
             None => format!("{how} on its way"),
         },
         progress: None,
+        at_pc: None,
     };
     match c {
         Course::Coast {

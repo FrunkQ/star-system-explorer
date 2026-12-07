@@ -16,6 +16,7 @@
     handle,
     value,
     results,
+    fresh = true,
     cls,
     depth,
     commit,
@@ -28,6 +29,9 @@
     value: number;
     /** The kernel's results for the body now (`resultsOf`). */
     results: Record<string, Json>;
+    /** The results were read at the workspace's revision. False between a change (an Undo) and the read after it: the
+     * row says it is reading and a press waits, since the old answer would send the search the wrong way. */
+    fresh?: boolean;
     cls: string;
     depth: Depth;
     commit: (h: Handle, si: number, how: { source: "computed" }, shown?: string) => Promise<string | null>;
@@ -38,6 +42,7 @@
   // Yes-or-no results it can reach ("a field of its own"): a press finds the nearest value that gives the other answer.
   const flips = $derived((handle.reach ?? []).map((k) => RESULTS.find((r) => r.key === k)).filter((r): r is NonNullable<typeof r> => !!r && !!r.yes && !!r.no && typeof results[r.key] === "boolean"));
   async function flip(key: string, yes: string, no: string) {
+    if (!fresh) return;
     said = null;
     const now = results[key] === true;
     const [lo, hi] = [Math.abs(value) / 8, Math.abs(value) * 8];
@@ -61,6 +66,7 @@
   let said = $state<{ key: string; text: string; problem?: boolean } | null>(null);
   let busy = $state(false);
   async function reach(key: string, kind: string, label: string) {
+    if (!fresh) return;
     said = null;
     const got = readFigure(asks[key] ?? "", kind as FigureKind);
     if (!got.ok) return void (said = { key, text: `Type a ${label.toLowerCase()} to reach, with its unit.`, problem: true });
@@ -88,16 +94,16 @@
 {#each flips as r (r.key)}
   {@const now = results[r.key] === true}
   <div class="reach" data-reach={r.key}>
-    <span>{r.label}: {now ? r.yes : r.no}.</span>
-    <button type="button" class="go" data-reach-go disabled={busy} onclick={() => flip(r.key, r.yes!, r.no!)}>{busy ? "Finding…" : `Give it ${now ? r.no : r.yes} by changing ${name}`}</button>
+    <span>{r.label}: {fresh ? (now ? r.yes : r.no) : "reading…"}.</span>
+    <button type="button" class="go" data-reach-go disabled={busy || !fresh} onclick={() => flip(r.key, r.yes!, r.no!)}>{busy ? "Finding…" : !fresh ? "Reading…" : `Give it ${now ? r.no : r.yes} by changing ${name}`}</button>
   </div>
   {#if said?.key === r.key}<p class="said" class:problem={said.problem} aria-live="polite" data-reach-said>{said.text}</p>{/if}
 {/each}
 {#each rows as r (r.key)}
   <form class="reach" data-reach={r.key} onsubmit={(ev) => (ev.preventDefault(), reach(r.key, r.kind!, r.label))}>
-    <span>{r.label} {sayIt(results[r.key] as number, r.kind!, r.reading)}. Reach</span>
+    <span>{r.label} {fresh ? sayIt(results[r.key] as number, r.kind!, r.reading) : "reading…"}. Reach</span>
     <input aria-label={`${r.label} to reach`} data-reach-ask bind:value={asks[r.key]} placeholder={sayIt(results[r.key] as number, r.kind!, r.reading).replace(/^about /, "")} />
-    <button type="submit" class="go" data-reach-go disabled={busy}>{busy ? "Finding…" : `by changing ${name}`}</button>
+    <button type="submit" class="go" data-reach-go disabled={busy || !fresh}>{busy ? "Finding…" : `by changing ${name}`}</button>
   </form>
   {#if said?.key === r.key}<p class="said" class:problem={said.problem} aria-live="polite" data-reach-said>{said.text}</p>{/if}
 {/each}
