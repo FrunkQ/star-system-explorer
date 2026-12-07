@@ -152,40 +152,61 @@ fn a_vela_like_pulsar_glitches_every_few_years() {
     assert!(g[1] > 1e-6 && g[1] < 3e-6, "{}", g[1]);
 }
 
+/// A population claim (narrowed with Alex's yes, 7 Dec 2026): birth spins
+/// and fields are drawn, so a quarter of 20-kyr pulsars expect fewer than
+/// five glitches in 300 years (100 of 400 in a sweep). Every pulsar's count
+/// follows its own rate; most young ones glitch often; old ones almost never
+/// (400 of 400 expect under half a glitch in 300 years at 100 Myr).
 #[test]
 fn young_pulsars_glitch_and_old_ones_almost_never() {
     let b = born();
-    let young = with_glitches(b + 0.02, 300.0, "u:ns/sys:1/star:0");
-    let w = young.glitches.as_ref().unwrap();
-    let n = w.glitches.len() as f64;
-    let expected = w.rate_per_yr * 300.0;
-    assert!(expected > 5.0, "{expected}");
-    // Within five Poisson spreads of the expectation (the rate falls a
-    // little across the window).
-    assert!(
-        (n - expected).abs() < 5.0 * expected.sqrt() + 1.0,
-        "{n} {expected}"
-    );
-    for g in &w.glitches {
-        assert!(g.step > 1e-8 && g.step < 1e-4, "{}", g.step);
-        assert!(g.at_myr >= b + 0.02 && g.at_myr <= b + 0.02 + 300e-6 + 1e-9);
+    let mut often = 0;
+    let stars = 40;
+    for i in 0..stars {
+        let at = format!("u:ns/sys:{i}/star:0");
+        let young = with_glitches(b + 0.02, 300.0, &at);
+        let w = young.glitches.as_ref().unwrap();
+        let n = w.glitches.len() as f64;
+        let expected = w.rate_per_yr * 300.0;
+        often += usize::from(expected > 5.0);
+        // Within five Poisson spreads of the expectation (the rate falls a
+        // little across the window).
+        assert!(
+            (n - expected).abs() < 5.0 * expected.sqrt() + 1.0,
+            "{at}: {n} {expected}"
+        );
+        for g in &w.glitches {
+            assert!(g.step > 1e-8 && g.step < 1e-4, "{}", g.step);
+            assert!(g.at_myr >= b + 0.02 && g.at_myr <= b + 0.02 + 300e-6 + 1e-9);
+        }
+        assert!(w.glitches.windows(2).all(|x| x[0].at <= x[1].at));
+        let old = with_glitches(b + 100.0, 300.0, &at);
+        let w = old.glitches.as_ref().unwrap();
+        assert!(w.rate_per_yr * 300.0 < 0.5, "{at}: {}", w.rate_per_yr);
     }
-    assert!(w.glitches.windows(2).all(|x| x[0].at <= x[1].at));
-    let old = with_glitches(b + 100.0, 300.0, "u:ns/sys:1/star:0");
-    let w = old.glitches.as_ref().unwrap();
-    assert!(w.rate_per_yr * 300.0 < 0.5, "{}", w.rate_per_yr);
+    assert!(
+        often * 2 >= stars,
+        "{often} of {stars} young pulsars glitch often"
+    );
 }
 
 #[test]
 fn a_glitch_keeps_its_date_whatever_window_is_asked() {
+    // The first star with a glitch in the short window: about one young
+    // pulsar in five has none in 50 years (83 of 400 in a sweep).
     let b = born();
-    let long = with_glitches(b + 0.02, 500.0, "u:ns/sys:2/star:0");
-    let short = with_glitches(b + 0.02 + 100e-6, 50.0, "u:ns/sys:2/star:0");
-    let (l, s) = (
-        long.glitches.unwrap().glitches,
-        short.glitches.unwrap().glitches,
-    );
-    assert!(!s.is_empty());
+    let (l, s) = (0..40)
+        .map(|n| {
+            let at = format!("u:ns/sys:{n}/star:0");
+            let long = with_glitches(b + 0.02, 500.0, &at);
+            let short = with_glitches(b + 0.02 + 100e-6, 50.0, &at);
+            (
+                long.glitches.unwrap().glitches,
+                short.glitches.unwrap().glitches,
+            )
+        })
+        .find(|(_, s)| !s.is_empty())
+        .expect("a young pulsar with a glitch in 50 years");
     for g in &s {
         assert!(l.contains(g), "{g:?}");
     }
@@ -302,54 +323,83 @@ fn with_bursts(a: &str, age: f64, years: f64, min_j: f64) -> Result<NeutronStarR
     )
 }
 
+/// A population claim (narrowed with Alex's yes, 7 Dec 2026): the birth
+/// field is drawn, so the burst rate spans about three decades from one
+/// magnetar to the next and the busiest ask past the 2,000-burst limit (5
+/// of 40 in a sweep). Each magnetar keeps its own books; the population
+/// sits in the observed bands.
 #[test]
 fn a_young_magnetar_bursts_and_now_and_then_flares() {
     let b = born();
-    let a = magnetar_address();
-    let w = with_bursts(&a, b + 0.002, 1000.0, 1e34)
-        .unwrap()
-        .bursts
-        .unwrap();
-    // Its decaying field glows at 1e26 to 1e30 W (1e33 to 1e37 erg/s).
-    assert!(
-        w.field_power_w > 1e26 && w.field_power_w < 1e30,
-        "{}",
-        w.field_power_w
-    );
-    // Giant flares about once in a few hundred to ten thousand years.
-    assert!(
-        w.giant_flares_per_yr > 1e-4 && w.giant_flares_per_yr < 1e-2,
-        "{}",
-        w.giant_flares_per_yr
-    );
-    let n = w.bursts.len() as f64;
-    let expected = w.rate_per_yr * 1000.0;
-    assert!(
-        (n - expected).abs() < 5.0 * expected.sqrt() + 2.0,
-        "{n} {expected}"
-    );
-    // Ten times the energy, about a fifth as often (slope 0.66).
-    let big = w.bursts.iter().filter(|x| x.energy_j >= 1e35).count() as f64;
-    assert!(n > 20.0, "{n}");
-    assert!(big < n / 2.0 && big > n / 15.0, "{big} {n}");
-    assert!(w
-        .bursts
-        .iter()
-        .all(|x| (x.kind == "giant flare") == (x.energy_j >= 1e37)));
-    // The rate falls as the field fades.
-    let later = with_bursts(&a, b + 0.5, 1000.0, 1e34)
-        .unwrap()
-        .bursts
-        .unwrap();
-    assert!(later.rate_per_yr < w.rate_per_yr / 3.0);
-    // The same bursts whatever window or lowest energy is asked.
-    let part = with_bursts(&a, b + 0.002, 300.0, 1e35)
-        .unwrap()
-        .bursts
-        .unwrap();
-    for x in &part.bursts {
-        assert!(w.bursts.contains(x), "{x:?}");
+    let mags: Vec<String> = (0..400)
+        .map(|i| format!("u:ns/sys:{i}/star:0"))
+        .filter(|a| {
+            read(
+                &input(&[b + 0.001], a),
+                &Seed::from_text("sse4"),
+                &NeutronStarSettings::default(),
+            )
+            .unwrap()
+            .magnetar_birth
+        })
+        .take(16)
+        .collect();
+    assert_eq!(mags.len(), 16, "a tenth are born magnetars");
+    let (mut power, mut flares, mut all, mut big_all, mut refused) = (vec![], vec![], 0.0, 0.0, 0);
+    for a in &mags {
+        let Ok(r) = with_bursts(a, b + 0.002, 1000.0, 1e34) else {
+            // Too busy for the window: refused with the way out, not cut.
+            let e = with_bursts(a, b + 0.002, 1000.0, 1e34).unwrap_err();
+            assert!(format!("{e:?}").contains("at most"), "{e:?}");
+            refused += 1;
+            continue;
+        };
+        let w = r.bursts.unwrap();
+        power.push(w.field_power_w);
+        flares.push(w.giant_flares_per_yr);
+        let n = w.bursts.len() as f64;
+        let expected = w.rate_per_yr * 1000.0;
+        assert!(
+            (n - expected).abs() < 5.0 * expected.sqrt() + 2.0,
+            "{a}: {n} {expected}"
+        );
+        all += n;
+        big_all += w.bursts.iter().filter(|x| x.energy_j >= 1e35).count() as f64;
+        assert!(w
+            .bursts
+            .iter()
+            .all(|x| (x.kind == "giant flare") == (x.energy_j >= 1e37)));
+        // The rate falls as the field fades.
+        let later = with_bursts(a, b + 0.5, 1000.0, 1e34)
+            .unwrap()
+            .bursts
+            .unwrap();
+        assert!(later.rate_per_yr < w.rate_per_yr / 3.0, "{a}");
+        // The same bursts whatever window or lowest energy is asked.
+        let part = with_bursts(a, b + 0.002, 300.0, 1e35)
+            .unwrap()
+            .bursts
+            .unwrap();
+        for x in &part.bursts {
+            assert!(w.bursts.contains(x), "{x:?}");
+        }
     }
+    assert!(refused * 4 <= mags.len(), "{refused} refused");
+    let median = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    // The decaying field glows at 1e26 to 1e30 W (1e33 to 1e37 erg/s).
+    assert!(power.iter().all(|p| *p > 1e26 && *p < 1e30), "{power:?}");
+    // Giant flares about once in a few hundred to ten thousand years.
+    let gf = median(&mut flares);
+    assert!(gf > 1e-4 && gf < 1e-2, "{gf}");
+    // Ten times the energy, about a fifth as often (slope 0.66).
+    assert!(all > 200.0, "{all}");
+    assert!(
+        big_all < all / 2.0 && big_all > all / 15.0,
+        "{big_all} {all}"
+    );
 }
 
 #[test]

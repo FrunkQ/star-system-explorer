@@ -10,8 +10,25 @@ fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
 }
 
 const SOL: &str = "u:home/sys:sol";
-/// A universe seed where catalogued Earth's one drawn history reaches land.
-const EARTH_SEED: &str = "home-5";
+/// Catalogued Earth's history is one draw per universe and reaches land in
+/// about 9 to 11 of 16 universe seeds (the over-claim is logged), so the
+/// land-life tests take the first of "home-0".."home-15" whose Earth has
+/// land life, rather than pinning one seed that the next draw change moves.
+fn earth_with_land() -> (crate::Kernel, serde_json::Value, String) {
+    (0..16)
+        .find_map(|i| {
+            let seed = format!("home-{i}");
+            let mut k = open_sol_seeded(&seed);
+            let r = life(&mut k, "Earth");
+            let land = r["view"]["timeline"]
+                .as_array()
+                .and_then(|t| t.last())
+                .and_then(|l| l["capabilities"].as_array())
+                .is_some_and(|c| c.iter().any(|x| x == "land"));
+            land.then_some((k, r, seed))
+        })
+        .expect("Earth reaches land in one of 16 universe seeds")
+}
 
 fn address(k: &mut crate::Kernel, name: &str) -> String {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
@@ -48,13 +65,10 @@ fn held(r: &serde_json::Value) -> String {
 /// ocean: land life under an oxygen air the coupled air box builds, with
 /// the history's events and epochs. Nothing about Earth is a fixture here.
 ///
-/// Universe seed "home-5": Earth's history is one draw, and in 16 universe
-/// seeds it reaches land in 11 (old draws) and 9 (since the draw change of
-/// 6 Dec 2026, when the "home" seed's own history stopped short of land).
+/// Earth's history is one draw: see `earth_with_land` for the universe.
 #[test]
 fn catalogued_earth_grows_land_life_and_its_own_oxygen() {
-    let mut k = open_sol_seeded(EARTH_SEED);
-    let r = life(&mut k, "Earth");
+    let (_, r, seed) = earth_with_land();
     let v = &r["view"];
     assert_eq!(v["signatures"]["alive"], true, "{v}");
     let last = v["timeline"].as_array().unwrap().last().unwrap().clone();
@@ -81,7 +95,7 @@ fn catalogued_earth_grows_land_life_and_its_own_oxygen() {
     assert!(v["epochs"].as_array().unwrap().len() >= 3);
     assert!(held(&r).contains("held through the whole history"));
     // The same world twice is the same life.
-    let again = life(&mut open_sol_seeded(EARTH_SEED), "Earth");
+    let again = life(&mut open_sol_seeded(&seed), "Earth");
     assert_eq!(r, again);
 }
 
@@ -185,8 +199,7 @@ fn every_world_of_a_grown_system_answers() {
 /// 130 TW with a surplus; Europa's ocean is alive, barely, with its numbers.
 #[test]
 fn life_view_carries_the_energy_ledger() {
-    let mut k = open_sol_seeded(EARTH_SEED);
-    let e = life(&mut k, "Earth");
+    let (_, e, _) = earth_with_land();
     let w = &e["view"]["energy"]["world"];
     let c = w["captured_w"].as_f64().unwrap();
     assert!((130e12 / 3.0..130e12 * 3.0).contains(&c), "{w}");

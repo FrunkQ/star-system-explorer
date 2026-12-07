@@ -34,9 +34,42 @@ fn earth_reads_as_alive_at_every_tier() {
     assert!((690.0..710.0).contains(&s.edge_nm.unwrap()));
     assert!(s.summary.as_deref().unwrap().contains("guilds"));
     assert!(!s.guild_cards.is_empty());
-    let class = |k: &str| s.traces.iter().find(|t| t.kind == k).unwrap().class.clone();
-    assert_eq!(class("fossils"), "abundant");
-    assert_eq!(class("isotopes"), "rare");
+    let class = |s: &crate::signatures::Signatures, k: &str| {
+        s.traces
+            .iter()
+            .find(|t| t.kind == k)
+            .map(|t| t.class.clone())
+    };
+    assert_eq!(class(&s, "isotopes").as_deref(), Some("rare"));
+    // Fossils follow large bodies, and the drawn history grows them in
+    // about three Earths in four (76.5% of seeds, 7 Dec 2026), so this
+    // checks the reading, not the draw: the pinned seed shows fossils
+    // exactly when its history has large bodies, and the first history
+    // that has them reads them as abundant.
+    let (_, b, h, o) = signature_cases()
+        .into_iter()
+        .find(|c| c.0 == "earth")
+        .unwrap();
+    let has_large = |h: &crate::history::LifeHistory| h.first.contains_key("large_bodies");
+    assert_eq!(
+        class(&s, "fossils").is_some(),
+        has_large(h.as_ref().unwrap())
+    );
+    let grown = ["a", "b", "c", "d", "e", "f", "g", "h"]
+        .iter()
+        .map(|seed| {
+            crate::history::history(
+                &crate::scenario::earth_timeline(),
+                &crate::scenario::budget_params(),
+                &crate::scenario::history_params(),
+                sse_core::Seed::from_text(seed),
+            )
+            .expect("earth history")
+        })
+        .find(has_large)
+        .expect("large bodies in one of eight Earth histories");
+    let t = signatures(b.as_ref(), Some(&grown), &o, &SignatureParams::default());
+    assert_eq!(class(&t, "fossils").as_deref(), Some("abundant"));
 }
 
 #[test]

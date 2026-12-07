@@ -272,11 +272,11 @@ fn a_shattered_world_leaves_its_core_as_a_notable_metal_body() {
     let s = Settings::default();
     let fits = Fits::new(sse_formation::hurley::Z_SUN);
     let mut found = false;
-    // A rare outcome (about one drawn system in 130, old draws and new alike),
-    // so the search runs over a dozen seeds of 24 systems (widened at the draw
-    // change, 6 Dec 2026, when the first four held none).
+    // A rare outcome (about one drawn system in 200, 47 in 9,600 in a
+    // sweep), so the search runs until the first one, over up to 60 seeds of
+    // 24 systems (1,440 systems: a miss is about one chance in a thousand).
     let texts =
-        std::iter::once("f3-golden".to_string()).chain((1..=12).map(|k| format!("sb-psyche-{k}")));
+        std::iter::once("f3-golden".to_string()).chain((1..=60).map(|k| format!("sb-psyche-{k}")));
     'outer: for text in texts {
         let seed = Seed::from_text(&text);
         for n in 0..24u64 {

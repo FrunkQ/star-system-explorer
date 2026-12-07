@@ -93,7 +93,15 @@ fn derived(
         let s = &snap.star;
         let sf: BTreeMap<String, Value> = [
             ("star.phase", Value::Text(s.phase.clone())),
-            ("star.luminosity", Value::Float(s.luminosity)),
+            // In W, as adoption writes it (the ageing run works in Suns);
+            // the other units follow with the fact name registry.
+            (
+                "star.luminosity",
+                Value::Float(
+                    s.luminosity
+                        * sse_physics::constant_or_base("L_sun").expect("L_sun on the sheet"),
+                ),
+            ),
             ("star.radius", Value::Float(s.radius_rsun)),
             ("star.teff", Value::Float(s.teff)),
             ("star.mass", Value::Float(s.mass)),

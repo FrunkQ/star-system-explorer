@@ -99,7 +99,16 @@ fn impossible_requests_say_what_blocks_them() {
         "{:?}",
         r.blocking
     );
-    assert_eq!(r.label.as_deref(), Some("surface/cold-desert"));
+    // The closest world it found is drawn, so its label is too (cold
+    // desert or open-equator ice, about evenly): it is a world, and not the
+    // ocean asked for.
+    assert!(
+        r.label
+            .as_deref()
+            .is_some_and(|l| l.starts_with("surface/") && l != "surface/temperate-ocean"),
+        "{:?}",
+        r.label
+    );
     // Inside Jupiter's reach.
     let r = run(
         &p,

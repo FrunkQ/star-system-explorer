@@ -509,8 +509,13 @@ fn a_stripped_star_explodes_and_the_kick_decides() {
         "sse4",
     );
     assert_eq!(l, again);
+    // Both outcomes of the kick: about 3 in 100 such pairs stay bound
+    // (11 of 400 in a sweep), so look until each is seen, at most 400.
     let (mut held, mut parted) = (0, 0);
-    for k in 0..24 {
+    for k in 0..400 {
+        if held > 0 && parted > 0 {
+            break;
+        }
         let l = two_with(
             12.0,
             8.0,
@@ -771,33 +776,43 @@ fn a_fed_neutron_star_is_recycled_to_milliseconds() {
 /// the line instead of creeping at 1e-8 solar masses a step until the step
 /// limit stops it (it stopped at 11961 Myr before).
 ///
-/// System 14 since the draw change of 6 Dec 2026 (2 of 60 systems reach
-/// the brown dwarf feed, against 4 of 40 with the old draws).
+/// The first system whose donor becomes a brown dwarf (a few in a hundred
+/// reach this channel; the rest part at the kick or end as white dwarfs).
 #[test]
 fn a_brown_dwarf_feed_runs_to_the_end_of_the_line() {
-    let n = Node::Pair {
-        a: Box::new(Node::Star {
-            address: "u:t/sys:14/star:0".into(),
-            mass_msun: 12.0,
-        }),
-        b: Box::new(Node::Star {
-            address: "u:t/sys:14/star:1".into(),
-            mass_msun: 1.2,
-        }),
-        separation_au: 3.0,
-        eccentricity: 0.0,
+    let run = |sys: u32| {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{sys}/star:0"),
+                mass_msun: 12.0,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{sys}/star:1"),
+                mass_msun: 1.2,
+            }),
+            separation_au: 3.0,
+            eccentricity: 0.0,
+        };
+        age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            13_700.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap()
     };
-    let l = age_node(
-        &n,
-        sse_formation::hurley::Z_SUN,
-        13_700.0,
-        &[],
-        &star_set(),
-        &BinaryRules::default(),
-        &PairSettings::default(),
-        &sse_core::draw::Seed::from_text("sse4"),
-    )
-    .unwrap();
+    let l = (0..200)
+        .map(run)
+        .find(|l| {
+            l.rows
+                .iter()
+                .any(|r| r.b.as_ref().is_some_and(|d| d.phase == "brown dwarf"))
+        })
+        .expect("a pair whose donor becomes a brown dwarf");
     assert!(
         !l.why.iter().any(|w| w.contains("steps were needed")),
         "{:?}",

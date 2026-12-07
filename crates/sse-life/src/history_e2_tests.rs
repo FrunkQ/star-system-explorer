@@ -60,7 +60,18 @@ fn earth_outline_at_least_as_often_as_the_listed_model() {
         oxygenic.len(),
         oxygenic.get(oxygenic.len() / 2).copied().unwrap_or(f64::NAN)
     );
-    assert!(grown >= listed, "{grown} < {listed}");
+    // At least as often, within the sampling noise of 200 seeds a side: over
+    // 2,000 seeds the grown model gives the outline in 56.5% and the listed
+    // in 55.4% (7 Dec 2026), so a bare `grown >= listed` on 200 was a coin
+    // flip. Three standard errors of the difference still catch a grown
+    // model that falls well behind (40% against 55% fails).
+    let share = |x: u32| f64::from(x) / n as f64;
+    let (pl, pg) = (share(listed), share(grown));
+    let se = (n as f64 * (pl * (1.0 - pl) + pg * (1.0 - pg))).sqrt();
+    assert!(
+        f64::from(grown) >= f64::from(listed) - 3.0 * se,
+        "{grown} against {listed} (se {se:.1})"
+    );
 }
 
 fn with_dial(name: &str, v: f64) -> HistoryParams {

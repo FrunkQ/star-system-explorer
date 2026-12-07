@@ -595,11 +595,18 @@ mod active_regions {
         let s = sun_cycle();
         let set = Settings::default();
         let a = activity(&seed(), &s, &set).unwrap();
-        let t = s.age_s + 40.0 * DAY;
         let w = regions(&seed(), &a, s.age_s, s.age_s + 90.0 * DAY, &set).unwrap();
+        // The first moment from day 40 with a region alive (a quiet Sun can
+        // show none on a given day).
+        let (t, alive) = (40..85)
+            .map(|d| {
+                let t = s.age_s + d as f64 * DAY;
+                (t, alive_at(&seed(), &a, t, &set).unwrap())
+            })
+            .find(|(_, g)| !g.is_empty())
+            .expect("a region alive between days 40 and 85");
         let v = regions(&seed(), &a, t, t + 5.0 * DAY, &set).unwrap();
-        let here: Vec<&str> = alive_at(&seed(), &a, t, &set)
-            .unwrap()
+        let here: Vec<&str> = alive
             .iter()
             .map(|g| g.address.as_str())
             .collect::<Vec<_>>()

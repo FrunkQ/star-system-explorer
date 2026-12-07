@@ -1017,13 +1017,22 @@ fn div_and_curl(
 #[test]
 fn ws1_a_sheared_ovals_winds_pile_nothing_up() {
     let gs = base_settings();
-    let c = fixture("Saturn");
-    let p = prepare(&gs, &c, Date { day: 0.0 });
-    let s = p
-        .systems
-        .iter()
-        .filter(|s| s.kind == "oval" && s.aspect > 1.2)
-        .max_by(|x, y| x.aspect.total_cmp(&y.aspect))
+    // Saturn's conditions at the first address whose storms include a
+    // sheared oval (about five in six do; the ovals are drawn per address).
+    let sheared = |p: &GiantPrepared| {
+        p.systems
+            .iter()
+            .filter(|s| s.kind == "oval" && s.aspect > 1.2)
+            .max_by(|x, y| x.aspect.total_cmp(&y.aspect))
+            .cloned()
+    };
+    let (c, p, s) = (0..40)
+        .find_map(|k| {
+            let mut c = fixture("Saturn");
+            c.address = format!("u:ws1/sys:{k}/body:6").parse().unwrap();
+            let p = prepare(&gs, &c, Date { day: 0.0 });
+            sheared(&p).map(|s| (c, p, s))
+        })
         .expect("a sheared oval");
     let half = 0.5 * s.size_km * 1000.0 / c.radius_m * 180.0 / m::PI;
     let (div, curl) = div_and_curl(&gs, &c, &p, s.lat_deg, s.lon_deg, half);

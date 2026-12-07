@@ -1013,7 +1013,14 @@ fn adopt_age_and_read_back_a_system() {
     assert!(l1 > l0, "a Sun-like star brightens: {l0} to {l1}");
     assert!(aged["at_s"].as_i64().unwrap() > 0, "read at the moved now");
     // Evidence per fact: the aged luminosity is derived by the write-back; the orbit host is from the adoption.
-    assert_eq!(aged["evidence"][star]["star.luminosity"]["by"], "time.aged");
+    // Written by the ageing: "time.aged", or "evolve.transition" when the
+    // star changes phase inside the window (as this drawn star does).
+    let by = aged["evidence"][star]["star.luminosity"]["by"].clone();
+    assert!(
+        by == "time.aged" || by == "evolve.transition",
+        "{}",
+        aged["evidence"][star]
+    );
     assert_eq!(
         aged["evidence"][star]["star.luminosity"]["evidence"],
         "derived"
@@ -1895,9 +1902,23 @@ fn plan_descent_flies_landers_onto_surveyed_sites() {
         .iter()
         .any(|h| h["kind"] == "liquid" && h["level"] == "danger"));
     assert_eq!(d["entry"]["flight_path_deg"], -2.0);
-    // Mars: low ground lands, high ground crashes.
-    let low = get(&mut k, ask("Mars", "mars-lander", 0.0, 120.0));
-    let high = get(&mut k, ask("Mars", "mars-lander", 0.0, 180.0));
+    // Mars: low ground lands, high ground crashes. The relief is drawn, so
+    // survey a ring of sites along the equator and take its lowest and
+    // highest rather than pinning coordinates to one draw.
+    let mut sites: Vec<serde_json::Value> = (0..12)
+        .map(|i| {
+            get(
+                &mut k,
+                ask("Mars", "mars-lander", 0.0, -180.0 + 30.0 * i as f64),
+            )
+        })
+        .collect();
+    sites.sort_by(|a, b| {
+        let h = |d: &serde_json::Value| d["site"]["height_m"].as_f64().unwrap();
+        h(a).total_cmp(&h(b))
+    });
+    let low = sites.first().unwrap().clone();
+    let high = sites.last().unwrap().clone();
     assert!(
         low["site"]["height_m"].as_f64().unwrap()
             < high["site"]["height_m"].as_f64().unwrap() - 3000.0
@@ -3434,7 +3455,11 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
         assert_eq!(r["type"], "adopted", "{r}");
     }
     // A drafted table: worlds by mass alone (the shipped atlas also wants
-    // makeup facts that formation does not publish yet).
+    // makeup facts that formation does not publish yet). The two classes
+    // meet near the hydrogen-burning limit (about 1.5e29 kg, 75 Jupiter
+    // masses) with overlapping fringes, so every drawn body has one; a
+    // brown dwarf drawn as a world (u:home/sys:5/body:0 is 1.98e28 kg, a
+    // T8) sat at the very edge of the old world fringe and got none.
     let table = serde_json::json!({
         "format": "sse.pack/1", "id": "campaign.tables", "version": "0.1.0",
         "kind": ["game-system"], "kernel_range": "^0.1", "licence": "Apache-2.0",
@@ -3443,10 +3468,10 @@ fn classify_preview_labels_the_campaign_under_a_candidate_stack() {
             "schemes": [{"id": "heft", "question": "how heavy?"}],
             "classes": [
                 {"id": "heft/world", "scheme": "heft", "kind": "base",
-                 "region": [{"axis": "mass", "core": [1.0e20, 1.0e28], "fringe": [1.0e19, 2.0e28]}],
+                 "region": [{"axis": "mass", "core": [1.0e20, 1.0e29], "fringe": [1.0e19, 2.0e29]}],
                  "examples": [{"name": "Earth", "values": {"body.mass": 5.97e24}, "expect": "in"}]},
                 {"id": "heft/star", "scheme": "heft", "kind": "base",
-                 "region": [{"axis": "mass", "core": [1.0e29, 1.0e32], "fringe": [5.0e28, 2.0e32]}],
+                 "region": [{"axis": "mass", "core": [2.0e29, 1.0e32], "fringe": [1.0e29, 2.0e32]}],
                  "examples": [{"name": "Sun", "values": {"body.mass": 1.989e30}, "expect": "in"}]}
             ]
         }}

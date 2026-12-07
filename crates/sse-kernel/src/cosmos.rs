@@ -1476,8 +1476,14 @@ mod tests {
     use crate::Kernel;
 
     fn open() -> Kernel {
+        open_in("g3")
+    }
+
+    fn open_in(seed: &str) -> Kernel {
         let mut k = Kernel::new();
-        let r = k.handle_json(r#"{"op":"open_universe","id":"g3","seed":"g3"}"#);
+        let r = k.handle_json(&format!(
+            r#"{{"op":"open_universe","id":"{seed}","seed":"{seed}"}}"#
+        ));
         assert!(r.contains("universe_opened"), "{r}");
         k
     }
@@ -2132,7 +2138,9 @@ mod tests {
 
     #[test]
     fn satellite_paths_are_asked_for_and_end_where_the_sky_puts_each_survivor() {
-        let mut k = open();
+        // A universe whose home has a satellite torn apart (8 in 10 do;
+        // "g3", whose home misses the wish since 7 Dec 2026, has none).
+        let mut k = open_in("gz12c");
         let plain = ask(
             &mut k,
             r#"{"op":"sky_from_here","limit_mag":30,"bands":["V"],"stars":false}"#,

@@ -73,8 +73,16 @@ fn the_sun_rings_in_about_an_hour_and_is_not_in_the_strip() {
 #[test]
 fn delta_cephei_period_lag_and_colour() {
     // 4.5 Suns, 44 Sun radii, 5,900 K (design row 2): measured 5.366 days.
-    let s = star("u:t/sys:8/star:0", 4.5, 44.0, 5900.0, Z);
-    let p = pulsation(&seed(), &s).unwrap();
+    // Delta Cephei rings in the basic mode; the mode is drawn per star
+    // (about 7 in 10 basic), so take the first star that does.
+    let (s, p) = (0..40)
+        .map(|n| {
+            let s = star(&format!("u:t/sys:{n}/star:0"), 4.5, 44.0, 5900.0, Z);
+            let p = pulsation(&seed(), &s).unwrap();
+            (s, p)
+        })
+        .find(|(_, p)| p.modes.first().is_some_and(|m| m.order == 0))
+        .expect("a basic-mode Cepheid");
     assert_eq!(p.valve.as_deref(), Some("helium"), "{:?}", p.why);
     let d = p.density_period_s / DAY;
     assert!((d - 5.366).abs() / 5.366 < 0.03, "{d} days");
