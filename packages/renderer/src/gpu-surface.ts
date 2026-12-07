@@ -7,9 +7,14 @@
 //
 // Three looks: "true" (the light as it is, tone-mapped), "3d" (the same ground as a diagram: shaded relief in the
 // chart's colours with contour lines), "wireframe" (the mesh's edges on the chart's ground).
+//
+// A layer of the world stage (step D): the stage makes the canvas's renderer (with a logarithmic depth buffer, which
+// holds a pebble at 5 cm and the far ring 300 km off in one frame), sizes it, runs the frames, places the quality and
+// sharpens at rest; this is the ground's scene on it.
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, LineSegments, LinearSRGBColorSpace, Mesh, NoToneMapping, PerspectiveCamera, Points, Scene, SphereGeometry, SRGBColorSpace, Vector3, Vector4, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat } from "three";
 import { startFinish, type Finish } from "./finish.ts";
-import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, WebGPURenderer, type Node } from "three/webgpu";
+import { LineBasicNodeMaterial, MeshBasicNodeMaterial, PointsNodeMaterial, type Node } from "three/webgpu";
+import type { StageDevice } from "./stage/stage.ts";
 import { flatLitFill, FLAT_LIT_AMBIENT, wireColour, wireGround, wireQuadEdges, type WireLook } from "./wire-look.ts";
 import { makeAuroraSky, type AuroraSkyGpu } from "./gpu-aurora-sky.ts";
 import type { AuroraSky } from "./aurora.ts";
@@ -174,21 +179,15 @@ export interface SurfaceGpu {
   setGround(c: GroundClipmap | null, march?: { sun: number; sky: number }): void;
   /** What the baked ground drew last frame: levels, the finest level's spacing, triangles, nodes baked (for the HUD and measuring). */
   groundStats(): { levels: number; finest_m: number; triangles: number; baked: number } | null;
+  /** Draw on the stage's renderer, already sized `f.width` by `f.height`. */
   draw(f: SurfaceFrame): void;
   dispose(): void;
 }
 
-export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<SurfaceGpu | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, logarithmicDepthBuffer: true });
-    await renderer.init();
-  } catch {
-    return null;
-  }
+/** The ground's scene for a layer stage asking a logarithmic depth buffer (`stage.setLayer(surfaceLayer)`). */
+export function surfaceLayer({ renderer, backend }: StageDevice): SurfaceGpu {
   renderer.outputColorSpace = LinearSRGBColorSpace;
   let finish: Finish | null = null;
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
   const scene = new Scene();
   // A logarithmic depth buffer holds a pebble at 5 cm and the far ring 300 km off in one frame.
   const camera = new PerspectiveCamera(60, 1, 0.05, 4e6);
@@ -634,7 +633,6 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       return { levels: groundLast.drawn, finest_m: groundMap.spacing(groundLast.finest), triangles: groundLast.triangles, baked: groundLast.baked };
     },
     draw(f) {
-      renderer.setSize(f.width, f.height, false);
       camera.aspect = f.width / Math.max(1, f.height);
       camera.fov = (f.fovY * 180) / Math.PI;
       const j = f.quality?.jitter;
@@ -784,7 +782,6 @@ export async function createSurfaceGpu(canvas: HTMLCanvasElement): Promise<Surfa
       auroraSky?.dispose();
       starMat.dispose();
       for (const m of allMats()) m.dispose();
-      renderer.dispose();
     },
   };
 }

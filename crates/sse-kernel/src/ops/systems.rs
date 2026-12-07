@@ -33,6 +33,7 @@ impl Kernel {
             branch,
             tiles_only,
             packed,
+            core_steps,
         }: args::ResolvedSystem,
     ) -> Result<Response, Response> {
         self.resolved_system_tiles(
@@ -43,6 +44,7 @@ impl Kernel {
             adopt::TileAsk {
                 only: tiles_only.unwrap_or(false),
                 packed: packed.unwrap_or(false),
+                core_steps: core_steps.unwrap_or(false),
             },
         )
     }
