@@ -263,7 +263,7 @@ jobs:
             tests: landing-table mag page-turn party picker place-notes place playbook power reference replay
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"
           - group: 3
-            tests: route sector start stations steer stirred-folds story surface switchboard system-edit table voyage window
+            tests: route sector start stations steer stirred-folds story surface surface-map switchboard system-edit table voyage window
             expected: ""
     steps:
       - uses: actions/checkout@v4

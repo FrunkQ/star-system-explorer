@@ -25,11 +25,13 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom } from "../../../renderer/src/index.ts";
+  import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, localToDir, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
+  import SurfaceMap, { paintWorld } from "./SurfaceMap.svelte";
+  import { poisFromCaves, poisFromLandmarks, type PointOfInterest } from "../../../ui-contract/src/index.ts";
 
   let { ctx, scene, params, follow }: { ctx?: ViewContext; scene?: SystemScene; params: Record<string, Json>; follow?: PlayerContext } = $props();
 
@@ -60,6 +62,8 @@
   let landmarks = $state<Landmark[]>([]);
   let world = $state<World | null>(null);
   let failed = $state<string | null>(null);
+  /** The world's ground is measured (L7 `surface.heights`): the map names no feature the kernel made up below the data. */
+  let measured = $state(false);
   /** A world with no ground: the view goes down into its air instead of landing. */
   /** Days since the campaign began, as the weather counts its clock. */
   function campaignDay(): number {
@@ -77,6 +81,7 @@
     tiles = null;
     landmarks = [];
     world = null;
+    measured = false;
     failed = null;
     inside = null;
     if (!sub || sub.kind === "star") return;
@@ -110,6 +115,8 @@
       if (g !== gen || !rs.ok) return;
       const facts = rs.result.facts as Record<string, Record<string, Json>>;
       const f = facts[sub.address] ?? {};
+      // L7: a world whose ground is measured (real heights from its pack); its made-up features are never named on the map.
+      measured = f["surface.heights"] !== undefined && f["surface.heights"] !== null;
       const surf = rs.result.surfaces.find((x) => x.address === sub.address) as { gravity_m_s2?: number; t_surface_now_k?: number; reference_radius_m?: number } | undefined;
       const radius = Number(f["body.radius"] ?? surf?.reference_radius_m ?? 0) || (t.tiles[0]!.spacing_m * t.tiles[0]!.samples * 2) / Math.PI;
       // The star: up the chain of hosts to the one with a temperature; its disc's size from its radius and distance.
@@ -215,28 +222,8 @@
     const t = tiles;
     const c = mapCanvas;
     if (!t || !c) return;
-    // Natural outlines: ground colour already softened where the tiles were read; edges by sampleNatural below.
-    const globe = [0, 1, 2, 3, 4, 5].map((f) => t.find((x) => x.key.face === f && x.key.level === 0));
-    c.width = MAP_W;
-    c.height = MAP_H;
-    const g = c.getContext("2d")!;
-    const img = g.createImageData(MAP_W, MAP_H);
-    for (let y = 0; y < MAP_H; y++) {
-      const lat = ((90 - (180 * (y + 0.5)) / MAP_H) * Math.PI) / 180;
-      for (let x = 0; x < MAP_W; x++) {
-        const lon = ((-180 + (360 * (x + 0.5)) / MAP_W) * Math.PI) / 180;
-        // Natural outlines (ui-contract globe.ts): coasts and ice edges between the kernel's cells, never moving a fact.
-        const s = sampleNatural(globe, [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)]);
-        const k = (y * MAP_W + x) * 4;
-        if (!s) continue;
-        const col = sampleColour(s.tile, s.i);
-        img.data[k] = col[0];
-        img.data[k + 1] = col[1];
-        img.data[k + 2] = col[2];
-        img.data[k + 3] = 255;
-      }
-    }
-    g.putImageData(img, 0, 0);
+    // Natural outlines: ground colour already softened where the tiles were read (the map on the ground paints the same).
+    paintWorld(c, t, MAP_W, MAP_H);
   });
   const toMap = (lat: number, lon: number) => ({ x: (((((lon + 180) % 360) + 360) % 360) / 360) * 100, y: ((90 - lat) / 180) * 100 });
   const pins = $derived(landmarks.slice(0, 24));
@@ -1221,6 +1208,30 @@
           .slice(0, 6)
       : [],
   );
+
+  // ── The map on the ground (NAV1): where you stand, the world's points, a press goes there ──────────────────────
+  let mapOpen = $state(false);
+  const latLonOf = (d: readonly [number, number, number]) => ({ lat: (Math.asin(Math.max(-1, Math.min(1, d[2]))) * 180) / Math.PI, lon: (Math.atan2(d[1], d[0]) * 180) / Math.PI });
+  /** Where the eye stands now, as a place on the world. */
+  const eyePlace = $derived(site && world ? latLonOf(localToDir(siteFrame(site.lat, site.lon), eyeNow[0], eyeNow[1], world.radius_m)) : { lat: 0, lon: 0 });
+  /** What is already known before any scan: the register's landmarks and the cave survey's open roofs round the site. */
+  const mapSeed = $derived.by<PointOfInterest[]>(() => {
+    if (!site || !world) return [];
+    const f = siteFrame(site.lat, site.lon);
+    const caves = openings.map((o) => ({ passage: o.passage, kind: o.kind, width_m: o.width_m, ...((p) => ({ lat_deg: p.lat, lon_deg: p.lon }))(latLonOf(localToDir(f, (o.ax + o.bx) / 2, (o.ay + o.by) / 2, world!.radius_m))) }));
+    return [...poisFromLandmarks(landmarks, measured), ...poisFromCaves(caves)];
+  });
+  /**
+   * Who may jump about on the ground from the map: a seat that may scout (the game master by default; another seat as
+   * its role says, through the one permission check). Players land with their ship.
+   */
+  const mayHop = $derived(!watching && ctx!.session.seat.authority === "gm");
+  /** Go there on the ground: the one "go to this place" command, standing at eye height, no descent. */
+  function hopTo(to: { lat: number; lon: number; label: string }) {
+    if (!subject || !mayHop) return;
+    mapOpen = false;
+    ctx!.workspace.landing_site = { body: subject.address, lat_deg: to.lat, lon_deg: to.lon, ...(landerPick ? { lander: landerPick } : {}) };
+  }
 </script>
 
 {#snippet hourControls()}
@@ -1311,6 +1322,12 @@
           {#each nearMarks as m (m.l.id)}<span class="quiet">{m.l.name ?? m.l.original_name} {fmtM(m.d)} at {Math.round(m.brg)}°</span>{/each}
         </div>
       {/if}
+      {#if mapOpen && phase === "down" && !watching && subject && site && world && tiles}
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div class="map-layer" onpointerdown={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>
+          <SurfaceMap system={system} body={subject.address} label={subject.label} radius_m={world.radius_m} {tiles} {far} site={site} eye={eyePlace} heading_deg={headingNow} seed={mapSeed} reads={ctx!.session} {measured} mayGo={mayHop} cannotGo="Only a seat that may scout jumps about on the ground; players land with their ship." onGo={hopTo} onClose={() => (mapOpen = false)} />
+        </div>
+      {/if}
       {#if phase === "flying" && plan}
         <div class="log" data-descent-log>
           <p class="clock">T+{fmtT(flyT)} {#if tel}· {fmtM(tel.altitude_m)} · {Math.round(tel.speed_m_s)} m/s · {tel.phase}{/if}</p>
@@ -1328,6 +1345,7 @@
           <label><input type="checkbox" bind:checked={drone} data-drone /> Drone</label>
           <label title="The lander's floodlamps, lit once the sun is down"><input type="checkbox" bind:checked={lamps} data-lamps /> Lamps</label>
           {@render hourControls()}
+          <button onclick={() => (mapOpen = !mapOpen)} aria-pressed={mapOpen} data-map-open>Map</button>
           <button onclick={takeOff} data-take-off>Take off</button>
         </div>
       {/if}
@@ -1467,6 +1485,14 @@
     background: color-mix(in srgb, var(--sse-ground) 70%, transparent);
     padding: 4px 8px;
     pointer-events: none;
+  }
+  .map-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .map-layer :global([data-surface-map]) {
+    pointer-events: auto;
   }
   .log {
     position: absolute;
