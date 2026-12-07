@@ -52,8 +52,9 @@ merged. Design: `handover/design/SSE4-block-editing-design.md` sections 7.1 and 
 - `crates/sse-physics/src/block_tests.rs`: the contracts table.
 - Seen red: the departs test with the tolerance check removed, with the expectation not written, with the clash
   check removed, and with a confirmed move left in the checks.
-- Golden: area `physics-creator` only so far. The core golden lines move once (the physics hash now carries the
-  library hash); that re-bless waits for this thread's turn in the core lane, after the fact registry rename.
+- Golden: area `physics-creator` only. No core golden line moves: the library built from the shipped stack hashes
+  the same blocks the compiled-in library did, so the physics hash of every shipped result is unchanged. A pack
+  that changes a formula or a working changes the hash, as it should (working_tests).
 
 ## Next
 
