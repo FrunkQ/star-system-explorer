@@ -13,6 +13,7 @@ pub mod colourants;
 pub mod conditions;
 pub mod contract;
 pub mod eddies;
+pub mod folds;
 pub mod formations;
 pub mod giants;
 pub mod hooks;

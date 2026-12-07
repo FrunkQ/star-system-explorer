@@ -188,13 +188,18 @@ pub(crate) fn weather(a: Ask) -> Out {
         }
         "carry" => {
             rule_only("carry")?;
-            let t = block.carry(&c, date).ok_or_else(|| {
-                err(
-                    "not_a_giant",
-                    "a carry table is a giant's whose cloud is renewed: its jets, storms and eddies over two renewals",
-                )
-            })?;
-            to_json(&t)
+            // A giant's carry table, or any other world's flow (RC1): the same names for the common part, so the
+            // folds read either.
+            if let Some(t) = block.carry(&c, date) {
+                to_json(&t)
+            } else if let Some(t) = block.flow_table(&c, date, &pins) {
+                to_json(&t)
+            } else {
+                return Err(err(
+                    "no_flow",
+                    "nothing carries cloud here: a giant's deck with no renewal time, an airless world, or air where nothing condenses",
+                ));
+            }
         }
         "mixing" => {
             rule_only("mixing")?;
