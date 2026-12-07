@@ -71,14 +71,14 @@
     display: block;
   }
   .sea {
-    fill: var(--sse-ground-raised, #0d1b2a);
+    fill: var(--sse-ground-raised);
   }
   .grid {
-    stroke: var(--sse-line, #ffffff22);
+    stroke: var(--sse-grid);
     stroke-width: 0.4;
   }
   .eq {
-    stroke: var(--sse-rule, #ffffff44);
+    stroke: var(--sse-rule);
     stroke-width: 0.6;
   }
   .line {
@@ -89,23 +89,27 @@
   }
   .line.warm,
   .head.warm {
-    stroke: var(--sse-warm, #e4572e);
-    fill: var(--sse-warm, #e4572e);
+    stroke: var(--sse-map-1);
+    fill: var(--sse-map-1);
   }
   .line.cold,
   .head.cold {
-    stroke: var(--sse-cold, #4ea8de);
-    fill: var(--sse-cold, #4ea8de);
+    stroke: var(--sse-map-2);
+    fill: var(--sse-map-2);
   }
   .line.mild,
   .head.mild {
-    stroke: var(--sse-ink-muted, #9aa5b1);
-    fill: var(--sse-ink-muted, #9aa5b1);
+    stroke: var(--sse-ink-muted);
+    fill: var(--sse-ink-muted);
   }
   .line.warm,
   .line.cold,
   .line.mild {
     fill: none;
+  }
+  /* Cold runs dashed so the two read apart where a theme has no colour. */
+  .line.cold {
+    stroke-dasharray: 3 2;
   }
   figcaption {
     font-size: 0.8em;
@@ -122,10 +126,10 @@
     vertical-align: middle;
   }
   .key.warm::before {
-    background: var(--sse-warm, #e4572e);
+    background: var(--sse-map-1);
   }
   .key.cold::before {
-    background: var(--sse-cold, #4ea8de);
+    background: repeating-linear-gradient(90deg, var(--sse-map-2) 0 0.3em, transparent 0.3em 0.45em);
   }
   .muted {
     opacity: 0.7;
