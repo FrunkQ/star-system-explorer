@@ -130,7 +130,10 @@ try {
       await sol.locator('[data-door="sol"]').click();
       await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
       const disc = sol.locator("[data-body] [data-tier]");
-      const hue = { Jupiter: (c) => c[0] - c[2], Neptune: (c) => c[2] - c[0] };
+      // Hue as a share of the brighter channel, so a dimmer tier (Firefox draws Jupiter about 89,87,79 on CI) reads the
+      // same tint as a brighter one (Chromium about 127,125,109). The tiles' grey alone reads Jupiter 0.03, Neptune below 0.
+      const hue = { Jupiter: (c) => (c[0] - c[2]) / Math.max(1, c[0]), Neptune: (c) => (c[2] - c[0]) / Math.max(1, c[2]) };
+      const enough = { Jupiter: 0.07, Neptune: 0.15 };
       for (const world of ["Jupiter", "Neptune"]) {
         await sol.locator(".place [data-picker-chip]").click();
         await sol.locator("[data-picker-pop]").waitFor();
@@ -143,9 +146,10 @@ try {
         let c = [0, 0, 0];
         for (let t = Date.now(); Date.now() - t < 90000; await sol.waitForTimeout(1500)) {
           c = (await pixelsOf(sol, disc)).middle;
-          if (hue[world](c) > 12) break;
+          if (hue[world](c) > enough[world]) break;
         }
-        assert.ok(hue[world](c) > 12, `${world} in True wears its seen colour (${world === "Jupiter" ? "warm" : "blue"}), not its tiles' grey: ${c}`);
+        assert.ok(hue[world](c) > enough[world], `${world} in True wears its seen colour (${world === "Jupiter" ? "warm" : "blue"}), not its tiles' grey: ${c}`);
+        console.log(`  ${name}: ${world} in True ${c} (tier ${await disc.getAttribute("data-tier")})`);
         await shot(sol, `globe-true-${world.toLowerCase()}-${name}`);
       }
       await sol.context().close();
