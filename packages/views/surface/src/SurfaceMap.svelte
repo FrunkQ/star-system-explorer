@@ -42,7 +42,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { POI_SCAN, poisFromGroundRead, poiWords, surfaceDistance, worldPois, type LabelledGroundRead, type PointOfInterest } from "../../../ui-contract/src/index.ts";
+  import { POI_SCAN, poisFromGroundRead, poiWords, say, sayNumber, surfaceDistance, worldPois, type LabelledGroundRead, type PointOfInterest } from "../../../ui-contract/src/index.ts";
   import type { LandingGround } from "../../../ui-contract/src/index.ts";
   import type { Patch } from "../../../renderer/src/index.ts";
 
@@ -119,7 +119,7 @@
         if (r.ok) {
           const found = poisFromGroundRead(r.ground as unknown as LabelledGroundRead, measured);
           b.add(found, { lat_deg: at.lat, lon_deg: at.lon, radius_m: AROUND_M });
-          scanSays = `${found.length} point${found.length === 1 ? "" : "s"} found within ${Math.round(AROUND_M / 1000)} km in ${((performance.now() - started) / 1000).toFixed(1)} s.`;
+          scanSays = `${found.length} point${found.length === 1 ? "" : "s"} found within ${Math.round(AROUND_M / 1000)} km in ${sayNumber((performance.now() - started) / 1000, 2)} s.`;
         } else scanSays = `The scan round here could not be read: ${r.message}`;
         version++;
       })
@@ -228,7 +228,7 @@
     go(p.lat, p.lon, "");
   }
   const goPoint = (p: PointOfInterest) => go(p.lat_deg, p.lon_deg, p.name ?? "");
-  const fmtD = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+  const fmtD = (m: number) => say(m, "length").text;
   const eyeAt = $derived(view === "world" ? toWorld(eye.lat, eye.lon) : toAround(eye.lat, eye.lon));
 </script>
 
@@ -257,7 +257,7 @@
     </div>
     <aside>
       {#if scanning}
-        <p class="quiet" data-map-scan-progress>Finding points within {Math.round(AROUND_M / 1000)} km… {elapsed.toFixed(0)} s <span class="bar" aria-hidden="true"><span></span></span></p>
+        <p class="quiet" data-map-scan-progress>Finding points within {Math.round(AROUND_M / 1000)} km… {Math.round(elapsed)} s <span class="bar" aria-hidden="true"><span></span></span></p>
       {:else if scanSays}
         <p class="quiet">{scanSays}</p>
       {/if}

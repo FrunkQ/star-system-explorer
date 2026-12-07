@@ -66,18 +66,44 @@ try {
   assert.ok((await gm.locator("[data-surface-map] [data-poi]").count()) >= 3, "points pinned on the world map");
   await shot(gm, "nav1-map-world");
 
-  // Press a point far from here: the place changes to it.
+  // Press a point far from here: the one "go to this place" command stands you there on the ground, no descent.
   const row = gm.locator("[data-surface-map] [data-poi-row]").nth(1);
+  // A timeline of the page's own marks after the press (printed, not asserted): where the wait is.
+  await gm.evaluate(() => {
+    const t0 = performance.now();
+    const log = [];
+    let last = "";
+    const id = setInterval(() => {
+      const s = document.querySelector("[data-surface]");
+      const now = ["data-site", "data-phase", "data-arrive", "data-floor-m", "data-tier", "data-ground-levels", "data-arrived"].map((a) => s?.getAttribute(a) ?? "").join("|");
+      if (now !== last) log.push(`${Math.round(performance.now() - t0)} ms ${now}`);
+      last = now;
+      if (performance.now() - t0 > 30000) clearInterval(id);
+    }, 50);
+    globalThis.__hopLog = log;
+  });
   const t1 = Date.now();
   await row.click();
-  await gm.waitForFunction((was) => document.querySelector("[data-surface]")?.getAttribute("data-site") !== was, landedAt, { timeout: 20000 });
-  console.log(`press to new site: ${Date.now() - t1} ms (${landedAt} -> ${await attr(gm, "data-site")})`);
-  // With the way down's ground arrival the press stands you there with no descent; time it while it is in hand.
-  if (await gm.locator("[data-surface][data-arrive]").count()) {
-    await gm.waitForSelector("[data-surface][data-arrived]", { timeout: 60000 });
-    console.log(`press to standing on the ground there: ${Date.now() - t1} ms`);
-    assert.equal(await attr(gm, "data-phase"), "down");
-  }
+  await gm.waitForFunction((was) => {
+    const s = document.querySelector("[data-surface]");
+    return s?.getAttribute("data-site") !== was && s?.getAttribute("data-phase") === "down" && s?.getAttribute("data-arrive") === "ground";
+  }, landedAt, { timeout: 30000 });
+  console.log(`press to standing on the ground there: ${Date.now() - t1} ms (${landedAt} -> ${await attr(gm, "data-site")})`);
+  assert.equal(await gm.locator("[data-descent-log]").count(), 0, "no descent is flown");
+  // In True the finer ground round the eye is drawn too (the way down's data-arrived).
+  await gm.getByRole("group", { name: "View style" }).getByRole("button", { name: "True", exact: true }).click();
+  await gm.waitForSelector("[data-surface][data-arrived]", { timeout: 60000 });
+  console.log(`press to finer ground drawn (True): ${Date.now() - t1} ms`);
+  console.log((await gm.evaluate(() => globalThis.__hopLog)).join("\n"));
+  // Back to a place already seen: the tiles are kept, so it is quick.
+  await gm.locator("[data-map-open]").click();
+  await gm.locator("[data-map-world]").click();
+  const back = gm.locator("[data-surface-map] [data-poi-row]").nth(1);
+  const t2 = Date.now();
+  const here = await attr(gm, "data-site");
+  await back.click();
+  await gm.waitForFunction((was) => document.querySelector("[data-surface]")?.getAttribute("data-site") !== was && document.querySelector("[data-surface]")?.hasAttribute("data-arrived"), here, { timeout: 60000 });
+  console.log(`press to the next point, finer ground drawn: ${Date.now() - t2} ms`);
   await gm.waitForTimeout(800);
   await shot(gm, "nav1-after-press");
   assert.deepEqual(errors, [], `page errors: ${errors.join("; ")}`);

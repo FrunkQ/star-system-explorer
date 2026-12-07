@@ -13,6 +13,7 @@
 // invented one. Typing a name over it (the kernel's one `rename` op) is the way to name it.
 
 import type { Landmark } from "./landing.ts";
+import { say } from "./figures.ts";
 
 /** One point of interest as the map draws it. */
 export interface PointOfInterest {
@@ -116,10 +117,9 @@ export function pickPois(list: readonly PointOfInterest[], per: number): PointOf
   return [...best.values()].slice(0, per);
 }
 
-const sizeWords = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
 /** What the map writes beside a point: its name, or its kind and size when it has no name to show. */
 export function poiWords(p: PointOfInterest): string {
-  return p.name ?? `${p.kind.charAt(0).toUpperCase()}${p.kind.slice(1).replace(/-/g, " ")}, ${sizeWords(p.size_m)}`;
+  return p.name ?? `${p.kind.charAt(0).toUpperCase()}${p.kind.slice(1).replace(/-/g, " ")}, ${say(p.size_m, "length").text}`;
 }
 
 /** Great-circle distance between two places on a world of radius `r_m`, m. */

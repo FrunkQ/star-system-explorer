@@ -1,6 +1,7 @@
 // DN1 look check (not in CI: Sol's surfaces read slowly on a cloud runner). Opens Sol, Mars in System True, comes
 // down in steps with the zoom, and at each step waits for the stack's live levels to be laid, then screenshots.
-// Usage: node tests/ui/way-down-shots.mjs <dir> [world]
+// DN5: then keeps pressing Zoom in at the floor until the chart hands over to Land over the same spot, and shoots that.
+// Usage: node tests/ui/way-down-shots.mjs <dir> [world] [steps]
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -36,7 +37,8 @@ try {
   }
   await gm.waitForTimeout(4000);
   const chart = gm.locator(".chart").first();
-  for (let step = 0; step < 9; step++) {
+  const steps = Number(process.argv[4] ?? 9);
+  for (let step = 0; step < steps; step++) {
     const t0 = Date.now();
     let live = null, laid = null;
     for (let i = 0; i < 240; i++) {
@@ -52,6 +54,26 @@ try {
     for (let i = 0; i < 6; i++) await v.getByRole("button", { name: "Zoom in" }).click();
     await gm.waitForTimeout(1200);
   }
+  // DN5: on down from the floor into Land, at the point under the camera, the same height.
+  for (let i = 0; i < 40 && !(await v.getAttribute("data-zoom-down")); i++) {
+    if (i % 5 === 0) console.log(`floor? dist ${await v.getAttribute("data-dist")} ground-down ${await v.getAttribute("data-ground-down")}`);
+    await v.getByRole("button", { name: "Zoom in" }).click().catch(() => {});
+    await gm.waitForTimeout(700);
+  }
+  console.log("zoom down", await v.getAttribute("data-zoom-down").catch(() => "gone"), new URL(gm.url()).hash);
+  const land = gm.locator("[data-surface]");
+  const t1 = Date.now();
+  await land.locator("xpath=self::*[@data-arrived='yes']").waitFor({ timeout: 180000 }).catch(() => console.log("no arrival"));
+  const at = await land.evaluate((e) => ["data-site", "data-arrive", "data-hover-m", "data-phase", "data-floor-m", "data-ground-levels"].map((k) => `${k}=${e.getAttribute(k)}`).join(" ")).catch(() => "no land");
+  console.log(`arrived after ${Date.now() - t1} ms: ${at}`);
+  await gm.waitForTimeout(3000);
+  await gm.screenshot({ path: `${dir}/${world.toLowerCase()}-down-over.png` });
+  const ground = land.locator("[data-ground]");
+  await ground.hover().catch(() => {});
+  for (let i = 0; i < 14; i++) (await gm.mouse.wheel(0, -400), await gm.waitForTimeout(150));
+  await gm.waitForTimeout(3000);
+  console.log("after wheel down:", await land.getAttribute("data-hover-m"), await land.getAttribute("data-arrive"));
+  await gm.screenshot({ path: `${dir}/${world.toLowerCase()}-down-low.png` });
   await browser.close();
 } finally {
   server.kill();
