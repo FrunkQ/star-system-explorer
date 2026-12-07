@@ -469,7 +469,7 @@
               {:else if isWire && m.r > 2.5}
                 <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" style="fill: {ink.face(0.8).fill}; fill-opacity: {ink.face(0.8).fillOpacity}; stroke: {ink.line.stroke}; stroke-width: {ink.line.strokeWidth}" data-wire-galaxy />
               {:else if isWire}
-                <circle cx={m.x} cy={m.y} r={ink.dot.r + 0.4 * m.r} fill={ink.dot.fill} data-wire-galaxy />
+                <circle cx={m.x} cy={m.y} r={ink.dot.r + 0.4 * m.r} fill={ink.dot.fill} style:filter={ink.dot.filter} data-wire-galaxy />
               {:else if m.r > 2.5}
                 <ellipse cx={m.x} cy={m.y} rx={m.r} ry={Math.max(1, m.r * m.g.axis_ratio)} transform="rotate({-m.g.position_angle_deg} {m.x} {m.y})" fill={m.colour} />
               {:else}

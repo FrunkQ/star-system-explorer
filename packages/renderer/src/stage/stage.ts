@@ -11,7 +11,7 @@
 // to the scene through `setLayer`, and calls `drawLayer` each frame; the canvas, size, loop, governor, rest and plain
 // picture stay the stage's. three.js loads only when a stage starts its GPU. Presentation only: nothing here reaches
 // the kernel.
-import { clockAt, pictureFrame, pictureNow, type PictureClock } from "../../../ui-contract/src/index.ts";
+import { clockAt, pictureFrame, pictureNow, pictureTime, type PictureClock } from "../../../ui-contract/src/index.ts";
 import type { Pose } from "../../../ui-contract/src/index.ts";
 import { AIMED, refused, type AimResult, type SettleLevel, type ViewPort } from "../../../ui-contract/src/index.ts";
 import { betweenCams, bindCam, type CamControl, type CamInput, type OrbitCam } from "./control.ts";
@@ -457,17 +457,38 @@ export function createStage(o: StageOptions): Stage {
     return true;
   }
 
-  /** One frame at the picture time's `now` (CLK4): the screen's frame while running, the step's while held. */
+  // The last frame drawn while moving that asked for the next one straight away: the time to the next is the frame's
+  // whole period as the person sees it, GPU included.
+  let runningSince: number | null = null;
+  // Time left idle on purpose before the next moving frame (below), not part of the frame's period.
+  let rested = 0;
+  let slowTimer: ReturnType<typeof setTimeout> | null = null;
+  /** One frame at the picture time's `now` (CLK4): the screen's frame while running, the step's while held. The
+   * frame's period, the governor and the rest clock are timed on the page's own clock (`wall`). */
   function tick(now: number) {
     raf = null;
     if (disposed || held) return;
     const moving = running();
+    // After an idle wait the period says nothing of the frame; only a frame that followed straight on is measured.
+    const afterRest = rested > 0;
+    const wall = performance.now();
+    // Held, frames come at the pace of the steps (a film being captured), which says nothing of the frame itself.
+    const period = runningSince === null || afterRest || pictureTime.held() ? 0 : wall - runningSince;
+    runningSince = null;
+    rested = 0;
     const drew = drawOne(now, null);
     if (drew) {
-      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
-      // The governor and the rest clock time the work, on the page's own time (a held picture still settles).
-      const wall = performance.now();
-      if (run) run.frame(gpu?.gpuMs ?? workMs, wall);
+      // A frame drawn while moving: the governor learns its time, and the wait for rest starts again. Its time is the
+      // GPU's where the device can say (timestamp queries), else the work handed to it; but where frames come far
+      // slower than the budget allows (twice over it), the period is what the person sees and is what the governor
+      // learns. Without it a GPU that works in software (no timestamps, and every frame read back to the page) held
+      // the land view's moving sea at its richest at 0.7 s a frame, and every press on the page waited on it (surface
+      // e2e: 14 s to open the Show chip, 7 Dec 2026).
+      if (run && afterRest) run.rest.moved(wall);
+      else if (run) {
+        const took = gpu?.gpuMs ?? workMs;
+        run.frame(period > 2 * run.budget_ms ? Math.max(took, period) : took, wall);
+      }
       ownRest.moved(wall);
       stopRest();
       layer?.hide();
@@ -475,7 +496,20 @@ export function createStage(o: StageOptions): Stage {
       if (!moving) scheduleRest();
     }
     tell();
-    if (moving) kick();
+    if (moving) {
+      if (drew) runningSince = wall;
+      // Steer, never stop: where even the lowest level takes far longer than a frame (a GPU in software), the moving
+      // picture is drawn for about half the time and the other half is left for presses and the rest of the page; it
+      // still moves, and a change (invalidate) still draws at once. Two frames straight on (the second measured), then
+      // an idle wait of two of their periods.
+      // Never while held: a stepped picture draws on each step, and a wait would miss one.
+      const wait = drew && !afterRest && period > 0 && run?.floorSlow && !pictureTime.held() ? Math.min(1500, 2 * period) : 0;
+      if (wait > 0) {
+        rested = wait;
+        if (slowTimer) clearTimeout(slowTimer);
+        slowTimer = setTimeout(() => ((slowTimer = null), kick()), wait);
+      } else kick();
+    }
   }
 
   const scene_has_finish = () => (layered ? !!device && !!o.sharpens?.() : !!lastFrame?.scene.finish);
@@ -749,6 +783,7 @@ export function createStage(o: StageOptions): Stage {
       if (settlePoll) clearTimeout(settlePoll);
       raf?.();
       raf = null;
+      if (slowTimer) clearTimeout(slowTimer);
       stopRest();
       ro?.disconnect();
       run?.dispose();
