@@ -48,7 +48,6 @@ engines! {
     "resolve" => |_i| Some(sse_resolve::scenario::golden()),
     "sift" => |_i| Some(sse_sift::scenario::golden()),
     "observe" => |_i| Some(sse_observe::scenario::golden()),
-    "suite" => |_i| Some(sse_suite::scenario::golden()),
     "formation" => |_i| Some(sse_formation::scenario::golden()),
     "formation-early" => |_i| Some(sse_formation::scenario::early_golden()),
     "classify" => |_i| Some(sse_sift::scenario::classify_golden()),

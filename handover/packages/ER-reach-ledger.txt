@@ -104,7 +104,6 @@ untested read_nebulae
 untested read_photometry
 untested read_reach
 untested read_spectrum
-untested read_world_stack
 untested record
 untested rename
 untested resolved_system
