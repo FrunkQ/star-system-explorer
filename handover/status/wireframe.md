@@ -13,6 +13,10 @@ section 13 (accepted by Alex 29 Nov 2026, question 13). Alex 6 Dec: "we need eve
 | The shared Gpu | `gpu.ts` `draw({ wire: { look, line, light?, shapes?, lines? } })`: worlds as faceted globes, orbits as lines, a galaxy sheet as a polar grid, glows as circles |
 | A world | `globe-wire.ts` (coasts and four height contours by marching squares on the unit globe) and `globe-scene.ts` `wireScene` |
 
+Vector puts a soft bright spot at every real corner (where lines end, meet or turn), drawn as one sprite per corner
+because three's WebGPU renderer draws a `Points` one pixel across whatever its size (fault found by Alex 7 Dec:
+"not spotting the bright spotty"); traced coasts, the web's threads and globes under 40 pixels are left unspotted.
+
 Pressing Wireframe while it is shown moves to the next look; the button reads "Wireframe · Vector". The look is presentation
 only, never in the campaign, and Wireframe carries no lens (Alex 1 Dec).
 

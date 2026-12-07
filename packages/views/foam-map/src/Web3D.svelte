@@ -216,7 +216,7 @@
           items: [],
           rings,
           dots: marks.map((m) => ({ points: m.points.map(rel), colour: m.name === "galaxy" ? ink : knot, size: m.size })),
-          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot }] },
+          wire: { look: wire, line: ink, lines: [{ lines: threads.threads.map((l) => l.map(rel)), colour: ink, spots: "none" }, { lines: threads.knots.map((l) => l.map(rel)), colour: knot, spots: "none" }] },
           ground,
         },
         camera: { forward: fw, up: u, fovY: FOV },
