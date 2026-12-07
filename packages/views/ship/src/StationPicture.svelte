@@ -1,14 +1,15 @@
 <script lang="ts">
   // A station's picture on its card: the record read from the construct's facts and its template's words, the
-  // builder's rules from the base-ships and base-tech packs, drawn by StationPlans. Kept on the construct as
+  // builder's shapes from the base-ships pack, its figures from the kernel's station sums (SS2), drawn by StationPlans. Kept on the construct as
   // `construct.design` once the GM picks a shape or remixes on the Edit desk; play desks see it locked.
   import StationPlans from "./StationPlans.svelte";
   import { stationPackData, type StationPlace, type StationRecipe, type StationRecord, type StationSkin } from "../../../renderer/src/index.ts";
-  import type { PlayerSubject } from "../../../ui-contract/src/index.ts";
+  import type { PlayerSubject, StationSums, StationSumsAsk } from "../../../ui-contract/src/index.ts";
 
   let {
     construct,
     name,
+    sums,
     words,
     tags = [],
     place = "space",
@@ -18,6 +19,8 @@
   }: {
     construct: PlayerSubject;
     name: string;
+    /** The kernel's station sums (`session.stationSums`). */
+    sums: (a: StationSumsAsk) => Promise<{ ok: true; sums: StationSums } | { ok: false; message: string }>;
     /** The template's explain and any notes: what picks the shape. */
     words?: string;
     tags?: string[];
@@ -29,15 +32,15 @@
   } = $props();
 
   const SHIPS = "packs/base-ships.json";
-  const TECH = "packs/base-tech.json";
   type Loaded = { data: NonNullable<ReturnType<typeof stationPackData>>; skin: StationSkin };
   let loaded = $state<Loaded | null | "failed">(null);
   $effect(() => {
     let live = true;
-    void Promise.all([fetch(SHIPS).then((r) => r.json()), fetch(TECH).then((r) => r.json())])
-      .then(([ships, tech]) => {
+    void fetch(SHIPS)
+      .then((r) => r.json())
+      .then((ships) => {
         const s = ships?.provides?.other ?? {};
-        const data = stationPackData(s, tech?.provides?.other ?? {});
+        const data = stationPackData(s);
         if (live) loaded = data && s.station_skin ? { data, skin: s.station_skin as StationSkin } : "failed";
       })
       .catch(() => live && (loaded = "failed"));
@@ -67,10 +70,10 @@
 </script>
 
 {#if loaded === "failed"}
-  <p class="muted">The station builder's rules (base-ships and base-tech packs) did not load, so the station is not drawn.</p>
+  <p class="muted">The station builder's shapes (base-ships pack) did not load, so the station is not drawn.</p>
 {:else if loaded}
   {#key construct.address}
-    <StationPlans station={record} rules={loaded.data.rules} shapes={loaded.data.shapes} limits={loaded.data.limits} skin={loaded.skin} {...kept ? { recipe: kept } : {}} {locked} {...onchange ? { onchange } : {}} />
+    <StationPlans station={record} rules={loaded.data.rules} shapes={loaded.data.shapes} {sums} skin={loaded.skin} {...kept ? { recipe: kept } : {}} {locked} {...onchange ? { onchange } : {}} />
   {/key}
 {/if}
 
