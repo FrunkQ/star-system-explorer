@@ -8,6 +8,7 @@ authors.workspace = true
 
 [dependencies]
 sse-core.workspace = true
+sse-kept.workspace = true
 sse-flow.workspace = true
 sse-pack.workspace = true
 sse-reference.workspace = true

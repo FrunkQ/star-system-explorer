@@ -66,6 +66,7 @@ pub(crate) struct Prepared {
 }
 
 pub(crate) fn prepare(
+    gs: &sse_weather::giants::GiantSettings,
     c: &Conditions,
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
@@ -158,10 +159,43 @@ pub(crate) fn prepare(
         }
         p.optical_depth
     };
+    // L4: a gas that condenses is held to its vapour curve above its deck, so the gas above counts only what it
+    // can hold there (methane over an ice giant's methane cloud), not its deep share.
+    let mut held = vec![];
+    let h = c.scale_height_m();
+    for (g, rows) in sse_weather::giants::held_shares(gs, c) {
+        let Some(i) = amounts.iter().position(|a| a.gas == g) else {
+            continue;
+        };
+        let one = sse_light::gas::Passage {
+            address: c.address.to_string(),
+            layers: vec![sse_light::gas::Layer {
+                t_k: c.t_surface_k,
+                path_m: 1.0,
+                gases: vec![sse_light::gas::Amount {
+                    gas: g.clone(),
+                    number_density_m3: 1.0,
+                }],
+            }],
+            path_factor: 1.0,
+        };
+        let per = sse_light::gas::pass(&one, &gas_optics[i..=i], &wl, &light, sheet)?;
+        let p0 = c.pressure_bar.max(1e-9);
+        held.push(sse_light::column::HeldGas {
+            absorb_m2: per.optical_depth,
+            deep_share: amounts[i].number_density_m3,
+            heights_m: rows
+                .iter()
+                .map(|(p, _)| h * sse_core::math::ln(p0 / p))
+                .collect(),
+            shares: rows.iter().map(|(_, x)| *x).collect(),
+        });
+    }
     let gas = GasLight {
         wavelengths_m: wl.clone(),
         rayleigh_m2,
         absorb_m2,
+        held,
     };
     let shape = AirShape {
         p0_pa: c.pressure_bar * 1.0e5,
@@ -249,15 +283,20 @@ impl Book {
         let wl = &self.wl;
         let (mat, stretched) = match &key {
             Key::Deck(name, radius_um) => {
-                let optics = match substance_named(sheet, name) {
-                    Some(id) => condensate_optics(sheet, &id, radius_um * 1e-6)?,
-                    None => None,
+                // A substance's condensate; else a mixture with a retrieved index (L4: a haze held at a
+                // condensation level), drawn as haze particles.
+                let (optics, g) = match substance_named(sheet, name) {
+                    Some(id) => (condensate_optics(sheet, &id, radius_um * 1e-6)?, CLOUD_G),
+                    None => match haze_optics(sheet, name, radius_um * 1e-6)? {
+                        Some(o) => (Some(o), HAZE_G),
+                        None => (None, CLOUD_G),
+                    },
                 };
                 let optics = optics.unwrap_or_else(|| {
                     note(said, format!("{name}: the data sheet gives no colour or index for it, so it is drawn white"));
                     Optics::Colour([1.0, 1.0, 1.0])
                 });
-                let m = Material::new(&optics, CLOUD_G, 550.0, 0.0, wl)?;
+                let m = Material::new(&optics, g, 550.0, 0.0, wl)?;
                 if let Optics::Colour(_) = optics {
                     note(said, format!("{name}: drawn from its condensed colour (no measured index on the sheet yet)"));
                 }
@@ -288,6 +327,7 @@ impl Book {
 }
 
 pub(crate) fn colour_cells(
+    gs: &sse_weather::giants::GiantSettings,
     c: &Conditions,
     sheet: &sse_reference::Reference,
     light_t_k: Option<f64>,
@@ -297,7 +337,7 @@ pub(crate) fn colour_cells(
         return Err("a cell's colour from above is worked out for a world with no ground under its air (a giant); a world with ground is drawn over its ground".into());
     }
     let mut said = vec![];
-    let prep = prepare(c, sheet, light_t_k, &mut said)?;
+    let prep = prepare(gs, c, sheet, light_t_k, &mut said)?;
     let mut book = Book::new(&prep.wl);
     let mut cell_decks = vec![];
     let mut cell_hazes = vec![];
@@ -350,7 +390,14 @@ mod gallery {
         let key = TileKey::new(0, 0, 0, 0).unwrap();
         let tile = block.field(c, Date { day: 0.0 }, key, 8, &[]);
         let sheet = sse_reference::Reference::base();
-        let k = colour_cells(c, &sheet, None, &tile.cells).unwrap();
+        let k = colour_cells(
+            &sse_weather::giants::base_settings(),
+            c,
+            &sheet,
+            None,
+            &tile.cells,
+        )
+        .unwrap();
         let mut s = [0.0; 3];
         for v in &k.seen {
             for (i, x) in v.iter().enumerate() {
@@ -379,6 +426,115 @@ mod gallery {
         .map(|k| (k.to_string(), 0.0))
         .collect();
         c
+    }
+
+    /// L4: the condensation haze's depth at 550 nm, kept in the weather pack beside the retrieved one, is the
+    /// retrieved depth carried through the sheet's index by the Mie series (a radius or index edit that leaves them
+    /// apart fails here).
+    #[test]
+    fn the_condensation_haze_depths_agree_with_the_sheet() {
+        let sheet = sse_reference::Reference::base();
+        let gs = sse_weather::giants::base_settings();
+        assert!(
+            !gs.clouds.condensation_hazes.is_empty(),
+            "the base pack holds the ice giants' hazes"
+        );
+        for h in &gs.clouds.condensation_hazes {
+            if let Some(dark) = &h.darkened {
+                assert!(
+                    sse_light::column::haze_optics(&sheet, dark, h.particle_um * 1e-6)
+                        .unwrap()
+                        .is_some(),
+                    "the sheet holds the darkened {dark}'s index"
+                );
+            }
+            let optics = sse_light::column::haze_optics(&sheet, &h.material, h.particle_um * 1e-6)
+                .unwrap()
+                .expect("the sheet holds the haze's index");
+            let sse_light::column::Optics::Index { table, radius_m } = optics else {
+                panic!("an index")
+            };
+            let q = |nm: f64| {
+                let (n, k, _) = table.at(nm);
+                sse_physics::run(
+                    "sse.light.mie_size_spread",
+                    &[
+                        radius_m,
+                        table
+                            .size_variance
+                            .unwrap_or(sse_light::column::SIZE_VARIANCE),
+                        nm * 1e-9,
+                        n,
+                        k,
+                    ],
+                )
+                .unwrap()[0]
+            };
+            for a in &h.anchors {
+                let want = a.tau * q(550.0) / q(a.at_nm);
+                eprintln!(
+                    "{} tau {} at {} nm is {want:.4} at 550 nm",
+                    a.world, a.tau, a.at_nm
+                );
+                assert!(
+                    (a.tau_550 - want).abs() <= 0.01 * want,
+                    "{}: pack {} against {want}",
+                    a.world,
+                    a.tau_550
+                );
+            }
+        }
+    }
+
+    /// The main cloud's retrieval (Braude et al. 2020 table 5, optical depth per bar at 890 nm) carried to the
+    /// colour column's 550 nm, and its extinction efficiency there, both by Mie over the size spread from the
+    /// sheet's `main-cloud` index: the pack's two derived numbers must agree with the sheet.
+    #[test]
+    fn the_main_cloud_depth_agrees_with_the_sheet() {
+        let sheet = sse_reference::Reference::base();
+        let gs = sse_weather::giants::base_settings();
+        let ml = gs
+            .clouds
+            .main_layer
+            .expect("the base pack holds the main cloud");
+        let optics = sse_light::column::haze_optics(&sheet, &ml.condensate, ml.particle_um * 1e-6)
+            .unwrap()
+            .expect("the sheet holds the main cloud's index");
+        let sse_light::column::Optics::Index { table, radius_m } = optics else {
+            panic!("an index")
+        };
+        let q = |nm: f64| {
+            let (n, k, _) = table.at(nm);
+            sse_physics::run(
+                "sse.light.mie_size_spread",
+                &[
+                    radius_m,
+                    table
+                        .size_variance
+                        .unwrap_or(sse_light::column::SIZE_VARIANCE),
+                    nm * 1e-9,
+                    n,
+                    k,
+                ],
+            )
+            .unwrap()[0]
+        };
+        let (q550, q_at) = (q(550.0), q(ml.at_nm));
+        let want = ml.per_bar * q550 / q_at;
+        eprintln!(
+            "main cloud {} per bar at {} nm is {want:.3} at 550 nm, Q {q550:.3}",
+            ml.per_bar, ml.at_nm
+        );
+        assert!(
+            (ml.per_bar_550 - want).abs() <= 0.01 * want,
+            "pack {} against {want}",
+            ml.per_bar_550
+        );
+        assert!(
+            (ml.extinction_550 - q550).abs() <= 0.01 * q550,
+            "pack {} against {q550}",
+            ml.extinction_550
+        );
     }
 
     #[test]

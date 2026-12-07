@@ -6,7 +6,8 @@
 //   GET /signal/<room>?peer=<id>  (WebSocket)  join a room as <id>
 //   Messages are JSON objects; the room adds `from`. One with `to` goes to that
 //   peer only; others go to every other peer. When a peer leaves, the others
-//   hear { t: "left", from }.
+//   hear { t: "left", from }. A message over MAX_BYTES is refused back to its
+//   sender ({ t: "refused", reason }); screens split longer ones into parts.
 //
 // It also fetches community sector data for the Traveller pack's importer
 // (handoff 7A part 4) on the user's request, so browsers need no cross-origin
@@ -118,7 +119,16 @@ export class SignalRoom {
   }
 
   webSocketMessage(ws, data) {
-    if (typeof data !== "string" || data.length > MAX_BYTES) return;
+    // Never dropped in silence: the sender is told (screens send longer messages in parts, p2p.ts splitWire).
+    if (typeof data !== "string" || data.length > MAX_BYTES) {
+      const reason = typeof data !== "string" ? "the room passes text messages only" : `a message of ${data.length} characters is past the room's ${MAX_BYTES}`;
+      try {
+        ws.send(JSON.stringify({ t: "refused", from: "room", reason }));
+      } catch {
+        // a closing socket
+      }
+      return;
+    }
     let msg;
     try {
       msg = JSON.parse(data);

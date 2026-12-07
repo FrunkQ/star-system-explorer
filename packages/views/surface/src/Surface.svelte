@@ -14,6 +14,7 @@
 -->
 <script module lang="ts">
   import type { Landmark, PartsPalette, SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
@@ -25,7 +26,7 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
   import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, startSurface, sunDirection, type Air, type Patch, type SurfaceGpu, LIBRARY, TrueRun, designShip, shipMesh, buildLayout, fromLayout, type BuildRecipe, readPropellants, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type Propellants, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -298,6 +299,36 @@
     });
   });
   const seaNow = $derived<LandingSea | null>(watching ? (show?.sea ?? null) : seaRead);
+
+  // ── The dust and haze in the air over the site (GU1): the weather op's cell nearest the site today ──────────────
+  type Haze = NonNullable<LandingShow["haze"]>;
+  let hazeRead = $state<Haze | null>(null);
+  let hazeGen = 0;
+  $effect(() => {
+    const s = site;
+    const sub = subject;
+    const sys = system;
+    const g = ++hazeGen;
+    hazeRead = null;
+    if (watching || !s || !sub || !world?.air) return;
+    const day = campaignDay();
+    void readAirTiles(ctx!.session as unknown as Parameters<typeof readAirTiles>[0], sys, sub.address, { day, n: 16 }).then((r) => {
+      if (g === hazeGen && r.ok) hazeRead = (hazeAt(r.tiles, s.lat, s.lon) as Haze | undefined) ?? null;
+    });
+  });
+  const hazeNow = $derived<Haze | null>(watching ? (show?.haze ?? null) : hazeRead);
+  // The shared sky tables for this world's air and today's dust (ground-air.ts): a few hundred milliseconds, so worked
+  // out once per change of the numbers, never per frame, and not again when the same numbers arrive as a new object (a
+  // player's seat gets the haze afresh with every landing message).
+  let airKept: { key: string; air: GroundAir } | null = null;
+  const airNow = $derived.by<GroundAir | null>(() => {
+    if (!world) return null;
+    const a = world.air;
+    const shape = a ? { ...airShapeOf(a, world.radius_m), ...(hazeNow ? { haze: hazeNow } : {}) } : null;
+    const key = JSON.stringify([world.radius_m, shape]);
+    if (airKept?.key !== key) airKept = { key, air: groundAir(shape, world.radius_m) };
+    return airKept.air;
+  });
   // The liquid's own numbers (W-sea2 to W-sea4), read once per sea; the words say what the kernel has not sent yet.
   const seaOptics = $derived(seaNow?.optics ? readSeaOptics(seaNow.optics) : null);
 
@@ -375,11 +406,18 @@
   async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[]) => void): Promise<Patch | string> {
     const sub = subject!;
     const w = world!;
-    let L = level;
+    // DN1: tiles the way down already read (the near rung) are not read again, nor the floor found again.
+    const nearKey = `${system}|${sub.address}`;
+    let L = Math.min(level, nearFloor(nearKey) ?? level);
     for (let tries = 0; tries < 3; tries++) {
-      const keys = patchKeys(site!.lat, site!.lon, half, L, w.radius_m, tiles![0]!.samples);
-      const r = await reads!.surfaceTilesAt(system, sub.address, keys.slice(0, 24));
-      if (!r.ok) return r.message;
+      const keys = patchKeys(site!.lat, site!.lon, half, L, w.radius_m, tiles![0]!.samples).slice(0, 24);
+      const held = nearTiles(nearKey);
+      const have = keys.map((k) => held.get(`${k.face}/${k.level}/${k.x}/${k.y}`)).filter((t): t is SurfaceTile => !!t);
+      const ask = keys.filter((k) => !held.has(`${k.face}/${k.level}/${k.x}/${k.y}`));
+      const asked = ask.length ? await reads!.surfaceTilesAt(system, sub.address, ask) : ({ ok: true, tiles: [], refused: [] } as const);
+      if (!asked.ok) return asked.message;
+      keepNear(nearKey, asked.tiles);
+      const r = { ...asked, tiles: [...have, ...asked.tiles] };
       const floor = r.refused.map((x) => floorFromRefusal(x.why)).find((x) => x !== null);
       if (floor !== undefined && floor !== null && floor < L) {
         L = floor;
@@ -757,6 +795,20 @@
   });
   // The exposure last drawn at, for the page's marks (tests read the eye opening up at night).
   let seenExposure = $state(6);
+  /**
+   * The eye's adaptation to what is in view (ground-air.ts `adaptedExposureView`): a grid of looks over the picture,
+   * each meeting the kernel's ground or the sky, keyed to the star's light so a dim scene reads dim.
+   */
+  const eyeIn = (ga: GroundAir, eye: readonly number[], fwd: readonly number[], aspect: number, sun: readonly number[]) => {
+    const p = near;
+    if (!p) return adaptedExposureIn(ga, 6, sun[2]!);
+    const cl = (v: number) => Math.max(-NEAR_HALF, Math.min(NEAR_HALF, v));
+    const looks = viewLooks({ eye, forward: fwd, up: [0, 0, 1], fovY: (60 * Math.PI) / 180, aspect }, (x, y) => groundHeightAt(p, cl(x), cl(y)), (x, y) => {
+      const g = patchPoint(p, cl(x), cl(y));
+      return { albedo: g.albedo, wet: g.cover !== 0 };
+    });
+    return adaptedExposureView(ga, 6, sun, eye[2]!, looks, sunLux(world?.host_lsun ?? 0, world?.orbit_m ?? 0));
+  };
   // The aurora's plan for this world (aurora.ts), and its words as last drawn. Long exposure, the default in every True
   // view (Alex, 24 Nov), until VP1's shared Exposure control carries the choice here.
   let auroraPlan = $state.raw<AuroraPlan | null>(null);
@@ -808,6 +860,7 @@
       ...(p === "flying" ? { fly_u: Math.round(flyU * 1000) / 1000 } : {}),
       ...(p === "down" ? { pose: roundPose({ x_m: walk.x, y_m: walk.y, yaw: walk.yaw, pitch: walk.pitch, drone, lamps }) } : {}),
       sea: seaRead,
+      haze: hazeRead,
       hour_deg: Math.round(sunHour * 100) / 100,
       decl_deg: Math.round(sunDecl * 100) / 100,
       look,
@@ -832,7 +885,7 @@
   // The choosing moments (a site, a lander, landing, taking off) go at once; the pose goes from the frame loop.
   $effect(() => {
     if (watching) return;
-    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, ownModel];
+    void [site, landerKey, phase, world, sunHour, sunDecl, drone, look, seaRead, hazeRead, ownModel];
     untrack(() => publish(performance.now(), true));
   });
 
@@ -960,7 +1013,7 @@
       const seaT = clk ? clockAt(clk, now) : now / 1000;
       const seaTime = seaT - Math.floor(seaT / SEA_WRAP_S) * SEA_WRAP_S;
       const flowing = look === "true" && !!clip?.s.rivers?.some((r) => r.state === "flowing");
-      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow || flowing ? seaTime : 0, landerSet, siteStars?.key ?? "", lamps, groundBaking].join("|") : "";
+      const key = r ? [look, w, h, ...eye.map((x) => Math.round(x * 1e3)), ...fwd.map((x) => Math.round(x * 1e5)), ...sun.map((x) => Math.round(x * 1e5)), seaNow || flowing ? seaTime : 0, landerSet, siteStars?.key ?? "", lamps, groundBaking, airNow?.key ?? ""].join("|") : "";
       const still = r !== null && key === heldKey;
       heldKey = key;
       const step = still ? r!.rest.next(now) : null;
@@ -972,6 +1025,7 @@
       gpu.draw({
         ...(q ? { quality: { ...(typeof fin["glare_rungs"] === "number" ? { rungs: fin["glare_rungs"] } : {}), ...(typeof fin["glare_scale"] === "number" ? { glare_scale: fin["glare_scale"] } : {}), render_scale: q.render_scale, ...(step ? { accumulate: step.k, jitter: step.jitter } : {}) } } : {}),
         look,
+        wire: shown.wire,
         eye,
         forward: fwd,
         up: [0, 0, 1],
@@ -981,12 +1035,13 @@
         sun,
         sunRgb: linear(thermalColour(world.star_k)),
         tau: air ? air.zenith_depth : [0, 0, 0],
+        ...(airNow ? { air: airNow } : {}),
         scale_height_m: air?.scale_height_m ?? 8000,
         radius_m: world.radius_m,
         sun_radius: world.sun_radius,
         // The eye adapts: a dark sky opens it up until the stars show (night-sky.ts).
         // The amount on the view controls (design 3.7, stops) scales what the eye adapts to.
-        exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
+        exposure: (seenExposure = look === "true" ? 2 ** shown.ev * Math.min(airNow ? eyeIn(airNow, eye, fwd, w / Math.max(1, h), sun) : adaptedExposure(6, { sun_z: sun[2], tau_green: air ? air.zenith_depth[1] : 0, radius_m: world.radius_m, scale_height_m: air?.scale_height_m ?? 8000 }), hullLight > 0 ? HULL_GREY / hullLight : Infinity) : 6),
         ...(look === "true" && siteStars ? { stars: siteStars } : {}),
         ...(look === "true" && auroraPlan?.layers.length && world.host_lsun && world.orbit_m ? { aurora: skyAurora(auroraPlan, world.host_lsun, world.orbit_m) } : {}),
         ground: tok("--sse-ground"),
@@ -1148,7 +1203,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
@@ -1254,7 +1309,7 @@
     <p class="note quiet" data-ground-note>
       The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.
       {#if openings.length}{openings.length} stretch{openings.length === 1 ? "" : "es"} of fallen lava tube roof lie within 25 km (the kernel's cave survey): each is cut down to the tube's floor; going inside waits for interior sites.{/if}
-      {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from single scattering in the kernel's air optics.{/if}
+      {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
       {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}
       {#if seaNow}{seaNow.line ?? ""}{seaNow.line ? "." : ""} {seaOptics ? `${seaWords(seaOptics.optics, seaOptics.missing)} ` : ""}{seaOptics?.optics.trains ? `The sea is drawn as the kernel's own ${seaOptics.optics.trains.length} wave trains for this liquid` : "The sea is drawn as a few wave trains of that height and period round the wind"}{seaOptics?.optics.whitecap_fraction ? `, white with froth over ${Math.round(seaOptics.optics.whitecap_fraction * 100)}% of it` : ""}; the tide stands {Math.abs(seaNow.tide_m).toFixed(2)} m {seaNow.tide_m >= 0 ? "above" : "below"} mean sea level.{/if}
       {#if watching}The sun stands where the game master's clock puts it, local time {localTime}.{:else if clock}The sun stands where {subject?.label}'s spin and its place on its orbit put it at the time in view: local time {localTime}{clock.solar_day_s === Infinity ? " (it keeps one face to its star)" : ""}, declination {sunDecl.toFixed(1)}°{shift ? `, moved ${shift > 0 ? "+" : ""}${shift} local h by hand` : ""}.{:else}The world's spin is not on record, so the hour is chosen by hand and the sun stands as at an equinox.{/if} Drawn on {reason}.

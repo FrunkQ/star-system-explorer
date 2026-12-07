@@ -1,15 +1,16 @@
-import { WHY_TRUE_HELD, WHY_WIREFRAME_LATER, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+import { WHY_WIREFRAME_LATER, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
 
 /**
  * The galaxy chart in the one set of view controls (rule 12; V9t). Chart is the face-on diagram with its rings,
  * arms, green band and scars. 3D turns the same disc, bent by its collisions' marks. True draws the galaxy in light,
  * in any band, from the kernel's own numbers (renderer galaxy-true.ts). HUD over 3D and True: the Sun's distance and
- * the disc's edge. A galaxy is always drawn to its own scale, so there is no Scale switch here.
+ * the disc's edge. Wireframe (WF2) is the turned disc as a bent polar grid with its arms, in the viewer's Wireframe look.
+ * A galaxy is always drawn to its own scale, so there is no Scale switch here.
  */
 export const GALAXY_CONTROLS: ViewControlsSpec = {
-  styles: { chart: true, "3d": true, true: true, wireframe: WHY_WIREFRAME_LATER },
+  styles: { chart: true, "3d": true, true: true, wireframe: true },
   flat: true,
-  hud: { "3d": true, true: true },
+  hud: { "3d": true, true: true, wireframe: true },
   bands: { visible: true, infrared: true, ultraviolet: true, xray: true, radio: true, mag: "The galaxy's magnetic field is not drawn yet" },
   // Each band mapped across the disc from its populations (galaxy-true.ts).
   steps: { visible: "mapped", infrared: "mapped", ultraviolet: "mapped", xray: "mapped", radio: "mapped" },
@@ -18,11 +19,13 @@ export const GALAXY_CONTROLS: ViewControlsSpec = {
 };
 
 /**
- * Your systems (V3 gaps 17, 18 and 39): a flat map seen from above. HUD is the overlay: the grid (every scale-bar
- * length) and the systems' names; routes and the systems themselves always show.
+ * Your systems, the Local galaxy (V3 gaps 17, 18 and 39; LG1, parity F1 and F2): Chart is the map seen from above with
+ * each system on its stalk; 3D turns it (above, tilted, edge-on, Free by dragging) with drop lines and a depth stretch;
+ * True shows each star in its own colour and light against black; Wireframe is the same space as lines. HUD in every
+ * style: the grid (square, hex or Traveller's sector hexes) and the names; routes and the systems themselves always show.
  */
 export const YOUR_SYSTEMS_CONTROLS: ViewControlsSpec = {
-  styles: { chart: true, "3d": "The campaign's map is drawn from above for now", true: WHY_TRUE_HELD, wireframe: WHY_WIREFRAME_LATER },
+  styles: { chart: true, "3d": true, true: true, wireframe: true },
   flat: true,
-  hud: { chart: true },
+  hud: { chart: true, "3d": true, true: true, wireframe: true },
 };

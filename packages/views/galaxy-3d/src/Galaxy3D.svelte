@@ -3,13 +3,13 @@
   and gas, its arm crests, its bulge and bar, bent by the warp and ripples its collisions left (galaxy-marks.ts).
   True draws it in light (galaxy-true.ts) in the chosen band against black space, as layers through the disc's
   thickness with the bulge as a glow; 3D draws the same disc as a diagram on the chart's ground: arm crests, the
-  rings' edges and the Sun's orbit. HUD on adds the Sun's orbit and the disc's edge over True. A device without a GPU
-  draws the face-on picture tilted on a canvas.
+  rings' edges and the Sun's orbit. HUD on adds the Sun's orbit and the disc's edge over True. Drawn on the one world
+  stage; a device without a GPU draws the face-on picture tilted on a canvas.
 -->
 <script lang="ts">
-  import { onDestroy } from "svelte";
-  import { basis, galaxyFace, glowPicture, heightAt, scarsAt, sheetWeights, startGpu, type GalaxyBand, type Gpu, type GpuGlow, type GpuSheet, type Vec3 } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom } from "../../../ui-contract/src/index.ts";
+  import { untrack } from "svelte";
+  import { basis, createStage, DRAG_SLOP_PX, galaxyFace, glowPicture, heightAt, keyCam, scarsAt, sheetWeights, turnCam, wheelCam, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -20,6 +20,7 @@
     tier = "gpu-basic",
     onturned,
     reframe = 0,
+    wire = null,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -31,6 +32,8 @@
     onturned?: () => void;
     /** Bumped each time a fixed "Seen from" is picked: the camera goes back to that framing. */
     reframe?: number;
+    /** Wireframe (WF2): the disc in this look (wire-look.ts), bent by its scars; null draws the 3D diagram. */
+    wire?: WireLook | null;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -63,6 +66,27 @@
     heightVersion++;
     return { z, version: heightVersion };
   });
+  // Wireframe's disc (WF2): a polar grid over the disc's edge, each point lifted by the scars' bend, in the disc's own
+  // frame (kpc from its centre); its lines are every second ring, every third spoke and the arms.
+  const DISC_RINGS = 12;
+  const DISC_SPOKES = 36;
+  let discVersion = 0;
+  const disc = $derived.by(() => {
+    const R = chart.rings.at(-1)?.outer_kpc ?? outer;
+    const at = (r: number, a: number): [number, number, number] => [r * Math.cos(a), r * Math.sin(a), heightAt(scars, r, a)];
+    const positions = new Float32Array((1 + DISC_RINGS * DISC_SPOKES) * 3);
+    positions.set(at(0, 0), 0);
+    for (let i = 1; i <= DISC_RINGS; i++) for (let k = 0; k < DISC_SPOKES; k++) positions.set(at((i / DISC_RINGS) * R, (k / DISC_SPOKES) * 2 * Math.PI), (1 + (i - 1) * DISC_SPOKES + k) * 3);
+    const idx: number[] = [];
+    const v = (i: number, k: number) => (i === 0 ? 0 : 1 + (i - 1) * DISC_SPOKES + (k % DISC_SPOKES));
+    for (let i = 0; i < DISC_RINGS; i++) for (let k = 0; k < DISC_SPOKES; k++) i === 0 ? idx.push(0, v(1, k), v(1, k + 1)) : idx.push(v(i, k), v(i + 1, k), v(i + 1, k + 1), v(i, k), v(i + 1, k + 1), v(i, k + 1));
+    const lines: [number, number, number][][] = [];
+    for (let i = 2; i <= DISC_RINGS; i += 2) lines.push(Array.from({ length: 97 }, (_, j) => at((i / DISC_RINGS) * R, (j / 96) * 2 * Math.PI)));
+    for (let k = 0; k < DISC_SPOKES; k += 3) lines.push(Array.from({ length: DISC_RINGS + 1 }, (_, i) => at((i / DISC_RINGS) * R, (k / DISC_SPOKES) * 2 * Math.PI)));
+    for (const arm of chart.arms) lines.push(arm.map(([r, phi]) => at(r, phi)));
+    discVersion++;
+    return { positions, index: new Uint32Array(idx), lines, version: discVersion };
+  });
   const warped = $derived(scars.warp.rise > 0.005 || scars.ripples.length > 0 || scars.tilt_deg > 0.5);
   const LAYERS = sheetWeights(7);
 
@@ -81,7 +105,7 @@
   });
   const MIN = $derived(outer * 0.12);
   const MAX = $derived(outer * 8);
-  const zoomBy = (f: number) => (dist = Math.min(MAX, Math.max(MIN, dist * f)));
+  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan: [0, 0] }, f, { near: MIN, far: MAX }).dist);
   const eye = $derived<Vec3>([dist * Math.cos(pitch) * Math.cos(yaw), dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
   const FOV = (45 * Math.PI) / 180;
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
@@ -97,18 +121,35 @@
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let canvas2d: HTMLCanvasElement | undefined = $state();
-  let gpu = $state<Gpu | null>(null);
+  let stage = $state.raw<Stage | null>(null);
   let using = $state<"gpu" | "canvas" | "">("");
   let reason = $state("");
+  // The one world stage (renderer stage/stage.ts): its GPU or, with none (or the canvas tier chosen), the face-on
+  // picture tilted on the 2D canvas below.
   $effect(() => {
-    if (!canvas || using) return;
-    if (tier === "canvas") return void ((using = "canvas"), (reason = "canvas tier chosen"));
-    void startGpu(canvas).then((g) => {
-      if (g) ((gpu = g), (using = "gpu"), (reason = g.backend === "webgpu" ? "WebGPU" : "WebGL2 (no WebGPU here)"));
-      else ((using = "canvas"), (reason = "no GPU path on this device"));
+    const el = canvas?.parentElement;
+    if (!canvas || !canvas2d || !el) return;
+    const st = createStage({
+      host: el,
+      canvas,
+      canvas2d,
+      size: () => ({ width: w, height: h }),
+      pixelRatio: () => 1,
+      backend: untrack(() => tier) === "canvas" ? "canvas2d" : "auto",
+      rest: 0,
+      frame,
+      paint2d,
+      onstatus: (s) => {
+        using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
+        reason = s.reason;
+      },
     });
+    stage = st;
+    return () => {
+      st.dispose();
+      stage = null;
+    };
   });
-  onDestroy(() => gpu?.dispose());
 
   /** A circle on the disc, following its bend. */
   function circle(r: number, lift = 0, seg = 128): Vec3[] {
@@ -121,123 +162,114 @@
   }
   const armLines = () => chart.arms.map((arm) => arm.map(([r, phi]) => rel([r * Math.cos(phi), r * Math.sin(phi), heightAt(scars, r, phi)])));
 
+  // Anything the picture is built from changed: the stage draws again.
   $effect(() => {
-    if (w === 0 || h === 0) return;
+    void [stage, w, h, eye, isTrue, picture, heights, hud, chart, shownBand, wire];
+    untrack(() => stage?.invalidate());
+  });
+
+  /** The scene for one frame: True's layers of light and bulge glow against black space, or the chart's diagram. */
+  function frame(): { scene: StageScene; camera: StageCamera } | null {
+    if (w === 0 || h === 0) return null;
     const ink = token("--sse-ink");
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
     const accent = token("--sse-accent");
     const ground = token("--sse-ground", "--sse-ground-raised");
-    if (using === "gpu" && gpu) {
-      const { f, u } = basis(eye, [0, 0, 0]);
-      const sun = chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
-      if (isTrue && picture) {
-        const pic = picture;
-        const sheets: GpuSheet[] = LAYERS.map((l, i) => ({
-          key: `galaxy:${shownBand}`,
-          version: pic.version,
-          texture: { width: pic.p.width, data: pic.p.data },
-          rel: rel([0, 0, l.z_kpc]),
-          half: outer,
-          // The layers' light adds up to the face-on picture's.
-          weight: Math.min(1, l.weight * 1.2),
-          heights: { n: GRID, z: heights.z, version: heights.version * 16 + i },
-        }));
-        const glows: GpuGlow[] = pic.bulge ? [{ key: `bulge:${shownBand}`, version: pic.version, texture: { width: 64, data: pic.bulge }, rel: rel([0, 0, 0]), radius: 4 * pic.p.bulge.scale_kpc }] : [];
-        gpu.draw({
-          items: [],
-          rings: hud ? [...sun, { points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [],
-          sheets,
-          glows,
-          space: true,
-          forward: f,
-          up: u,
-          fovY: FOV,
-          width: w,
-          height: h,
-          ground,
-        });
-        return;
-      }
-      // 3D: the chart's diagram turned, on the theme's ground.
-      const edges = chart.rings.filter((_, i) => i % 4 === 3).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
-      gpu.draw({
-        items: [],
-        rings: [...armLines().map((points) => ({ points, colour: ink })), ...(hud ? [...edges, ...sun] : [])],
-        forward: f,
-        up: u,
-        fovY: FOV,
-        width: w,
-        height: h,
-        ground,
-      });
-    } else if (using === "canvas" && canvas2d) {
-      // No GPU: the face-on picture (or the arm crests) tilted on a canvas; the warp is not drawn.
-      const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
-      canvas2d.width = Math.round(w * dpr);
-      canvas2d.height = Math.round(h * dpr);
-      const g = canvas2d.getContext("2d")!;
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      g.fillStyle = ground;
-      g.fillRect(0, 0, w, h);
-      const k = (Math.min(w, h) / 2 / Math.tan(FOV / 2)) / dist;
-      g.translate(w / 2, h / 2);
-      g.scale(1, Math.max(0.02, Math.sin(pitch)));
-      g.rotate(-yaw - Math.PI / 2);
-      if (isTrue && picture) {
-        const off = document.createElement("canvas");
-        off.width = off.height = picture.p.width;
-        off.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(picture.p.data), picture.p.width, picture.p.width), 0, 0);
-        g.globalCompositeOperation = "lighter";
-        g.drawImage(off, -outer * k, -outer * k, 2 * outer * k, 2 * outer * k);
-      } else {
-        g.strokeStyle = ink;
-        g.lineWidth = 1;
-        for (const arm of chart.arms) {
-          g.beginPath();
-          arm.forEach(([r, phi], i) => (i ? g.lineTo(r * k * Math.cos(phi), -r * k * Math.sin(phi)) : g.moveTo(r * k * Math.cos(phi), -r * k * Math.sin(phi))));
-          g.stroke();
-        }
-      }
-      if (hud && chart.sun_radius_kpc > 0) {
-        g.strokeStyle = accent;
+    const { f, u } = basis(eye, [0, 0, 0]);
+    const camera: StageCamera = { forward: f, up: u, fovY: FOV };
+    const sun = chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
+    if (isTrue && picture) {
+      const pic = picture;
+      const sheets: GpuSheet[] = LAYERS.map((l, i) => ({
+        key: `galaxy:${shownBand}`,
+        version: pic.version,
+        texture: { width: pic.p.width, data: pic.p.data },
+        rel: rel([0, 0, l.z_kpc]),
+        half: outer,
+        // The layers' light adds up to the face-on picture's.
+        weight: Math.min(1, l.weight * 1.2),
+        heights: { n: GRID, z: heights.z, version: heights.version * 16 + i },
+      }));
+      const glows: GpuGlow[] = pic.bulge ? [{ key: `bulge:${shownBand}`, version: pic.version, texture: { width: 64, data: pic.bulge }, rel: rel([0, 0, 0]), radius: 4 * pic.p.bulge.scale_kpc }] : [];
+      return { scene: { look: "true", items: [], rings: hud ? [...sun, { points: circle(chart.rings.at(-1)?.outer_kpc ?? outer), colour: faint }] : [], sheets, glows, space: true, ground }, camera };
+    }
+    if (wire) {
+      // Wireframe: the disc as one bent shape (faces for Flat and Flat lit), its rings, spokes and arms as its lines.
+      const d = disc;
+      return { scene: { look: "lines", items: [], rings: hud ? [...sun] : [], wire: { look: wire, line: ink, shapes: [{ key: "galaxy-disc", version: `${heights.version}|${d.version}`, at: rel([0, 0, 0]), positions: d.positions, index: d.index, lines: d.lines, colour: ink }] }, ground }, camera };
+    }
+    // 3D: the chart's diagram turned, on the theme's ground.
+    const edges = chart.rings.filter((_, i) => i % 4 === 3).map((g) => ({ points: circle(g.outer_kpc), colour: faint }));
+    return { scene: { look: "shaded", items: [], rings: [...armLines().map((points) => ({ points, colour: ink })), ...(hud ? [...edges, ...sun] : [])], ground }, camera };
+  }
+
+  /** No GPU: the face-on picture (or the arm crests) tilted on a canvas; the warp is not drawn. */
+  function paint2d(g: CanvasRenderingContext2D, _f: StageFrame, scene: StageScene) {
+    const c = g.canvas;
+    const ink = token("--sse-ink");
+    const accent = token("--sse-accent");
+    const dpr = typeof devicePixelRatio === "number" ? devicePixelRatio : 1;
+    c.width = Math.round(w * dpr);
+    c.height = Math.round(h * dpr);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = scene.ground;
+    g.fillRect(0, 0, w, h);
+    const k = (Math.min(w, h) / 2 / Math.tan(FOV / 2)) / dist;
+    g.translate(w / 2, h / 2);
+    g.scale(1, Math.max(0.02, Math.sin(pitch)));
+    g.rotate(-yaw - Math.PI / 2);
+    if (isTrue && picture) {
+      const off = document.createElement("canvas");
+      off.width = off.height = picture.p.width;
+      off.getContext("2d")!.putImageData(new ImageData(new Uint8ClampedArray(picture.p.data), picture.p.width, picture.p.width), 0, 0);
+      g.globalCompositeOperation = "lighter";
+      g.drawImage(off, -outer * k, -outer * k, 2 * outer * k, 2 * outer * k);
+    } else {
+      g.strokeStyle = ink;
+      g.lineWidth = 1;
+      for (const arm of chart.arms) {
         g.beginPath();
-        g.arc(0, 0, chart.sun_radius_kpc * k, 0, 2 * Math.PI);
+        arm.forEach(([r, phi], i) => (i ? g.lineTo(r * k * Math.cos(phi), -r * k * Math.sin(phi)) : g.moveTo(r * k * Math.cos(phi), -r * k * Math.sin(phi))));
         g.stroke();
       }
     }
-  });
+    if (hud && chart.sun_radius_kpc > 0) {
+      g.strokeStyle = accent;
+      g.beginPath();
+      g.arc(0, 0, chart.sun_radius_kpc * k, 0, 2 * Math.PI);
+      g.stroke();
+    }
+  }
 
-  // Turning: drag with a mouse (the choice becomes Free), arrows, wheel or the buttons to zoom.
-  let dragFrom: { x: number; y: number; yaw: number; pitch: number } | null = null;
+  // Turning: drag with a mouse (the choice becomes Free), arrows, wheel or the buttons to zoom; the one camera
+  // controller's steps (renderer stage/control.ts).
+  const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
+  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
+  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
+  let dragFrom: { x: number; y: number; o: OrbitCam } | null = null;
   function down(e: PointerEvent) {
     if ((e.target as HTMLElement).closest("button")) return;
     if (e.pointerType === "touch" && seen !== "free") return;
-    dragFrom = { x: e.clientX, y: e.clientY, yaw, pitch };
+    dragFrom = { x: e.clientX, y: e.clientY, o: cam() };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
   function move(e: PointerEvent) {
     if (!dragFrom) return;
     const dx = e.clientX - dragFrom.x;
     const dy = e.clientY - dragFrom.y;
-    if (Math.abs(dx) + Math.abs(dy) > 3 && seen !== "free") onturned?.();
-    yaw = dragFrom.yaw - dx * 0.008;
-    pitch = Math.min(1.5, Math.max(-1.5, dragFrom.pitch + dy * 0.008));
+    if (Math.abs(dx) + Math.abs(dy) > DRAG_SLOP_PX && seen !== "free") onturned?.();
+    setCam(turnCam(dragFrom.o, dx, dy, limits));
   }
   const up = () => (dragFrom = null);
   function wheel(e: WheelEvent) {
     e.preventDefault();
-    zoomBy(e.deltaY > 0 ? 1.12 : 1 / 1.12);
+    setCam(wheelCam(cam(), e.deltaY, limits));
   }
   function key(e: KeyboardEvent) {
-    const k = e.key;
-    if (k.startsWith("Arrow") && seen !== "free") onturned?.();
-    if (k === "ArrowLeft") yaw -= 0.12;
-    else if (k === "ArrowRight") yaw += 0.12;
-    else if (k === "ArrowUp") pitch = Math.min(1.5, pitch + 0.1);
-    else if (k === "ArrowDown") pitch = Math.max(-1.5, pitch - 0.1);
-    else if (k === "+" || k === "=") zoomBy(1 / 1.25);
-    else if (k === "-") zoomBy(1.25);
-    else return;
+    const next = keyCam(cam(), e.key, limits);
+    if (!next) return;
+    if (e.key.startsWith("Arrow") && seen !== "free") onturned?.();
+    setCam(next);
     e.preventDefault();
   }
 
@@ -259,7 +291,7 @@
   bind:this={host}
   role="application"
   aria-roledescription="3D galaxy"
-  aria-label={`The galaxy in ${isTrue ? "True" : "3D"}, ${shownBand === "visible" ? "visible light" : shownBand}`}
+  aria-label={`The galaxy in ${isTrue ? "True" : wire ? "Wireframe" : "3D"}, ${shownBand === "visible" ? "visible light" : shownBand}`}
   tabindex="0"
   onpointerdown={down}
   onpointermove={move}
@@ -270,7 +302,8 @@
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   data-galaxy-3d
   data-tier={using}
-  data-look={isTrue ? "true" : "3d"}
+  data-look={isTrue ? "true" : wire ? "wireframe" : "3d"}
+  data-wire={wire ?? undefined}
   data-band={isTrue ? shownBand : "chart"}
   data-seen={seen}
   data-hud={hud ? "on" : "off"}
