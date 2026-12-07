@@ -133,10 +133,6 @@ fn every_family_is_reached_by_some_star() {
 /// script.
 #[test]
 fn star_classes_golden() {
-    let got = serde_json::json!({
-        "about": "Star classes (sse_formation::spectral): the temperature scales, the luminosity-class gravity loci, and one life-line sample for each family and kind reached. Written by the test star_classes_golden (SSE_BLESS=1); read by scripts/build-base-atlas.py.",
-        "tables": crate::spectral::tables(),
-        "samples": crate::spectral::samples(),
-    });
+    let got = crate::scenario::star_classes_golden();
     crate::golden::check("star-classes.json", &got);
 }

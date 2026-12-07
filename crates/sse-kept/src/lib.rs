@@ -497,13 +497,63 @@ pub fn holds<S: Stage>(ask: &S::Ask<'_>) -> bool {
 /// The only way to run a stage: the kept result for `ask`, or worked out and
 /// kept. Kept or fresh, it is the same answer.
 pub fn get<S: Stage>(ask: &S::Ask<'_>) -> Arc<S::Out> {
+    fetch::<S>(ask).value
+}
+
+/// A kept answer with the key it is kept under: none outside a kernel call
+/// or with keeping off, where nothing is hashed. A later stage's record may
+/// name this answer by its key (a hash of everything that made it, never an
+/// address to look up) and read the value itself beside the record, as
+/// `surface.tile` names its atlas.
+pub struct Keyed<T> {
+    key: Option<Key>,
+    value: Arc<T>,
+}
+
+impl<T> Keyed<T> {
+    /// The key the answer is kept under, if any.
+    pub fn key(&self) -> Option<Key> {
+        self.key
+    }
+    /// The answer, shared.
+    pub fn value(&self) -> &Arc<T> {
+        &self.value
+    }
+}
+
+impl<T> std::ops::Deref for Keyed<T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        &self.value
+    }
+}
+
+impl<T> Clone for Keyed<T> {
+    fn clone(&self) -> Self {
+        Keyed {
+            key: self.key,
+            value: self.value.clone(),
+        }
+    }
+}
+
+/// [`get`], with the key the answer is kept under.
+pub fn get_keyed<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
+    fetch::<S>(ask)
+}
+
+fn fetch<S: Stage>(ask: &S::Ask<'_>) -> Keyed<S::Out> {
+    let fresh = |key| Keyed {
+        key,
+        value: Arc::new((S::WORK)(ask)),
+    };
     let Some((store, ctx)) = in_force() else {
-        return Arc::new((S::WORK)(ask));
+        return fresh(None);
     };
     let mode = store.mode();
     if mode == Mode::Off {
         store.lock().counts.entry(S::ID).or_default().misses += 1;
-        return Arc::new((S::WORK)(ask));
+        return fresh(None);
     }
     let k = key_of::<S>(&ctx, ask);
     let hit = {
@@ -540,7 +590,10 @@ pub fn get<S: Stage>(ask: &S::Ask<'_>) -> Arc<S::Out> {
                 );
             }
         }
-        return v;
+        return Keyed {
+            key: Some(k),
+            value: v,
+        };
     }
     // A miss: worked out with the lock released, so the stage may ask others.
     let out = Arc::new((S::WORK)(ask));
@@ -548,7 +601,10 @@ pub fn get<S: Stage>(ask: &S::Ask<'_>) -> Arc<S::Out> {
     let mut i = store.lock();
     i.counts.entry(S::ID).or_default().misses += 1;
     i.insert(k, out.clone() as Arc<dyn Any + Send + Sync>, bytes, S::ID);
-    out
+    Keyed {
+        key: Some(k),
+        value: out,
+    }
 }
 
 #[cfg(test)]

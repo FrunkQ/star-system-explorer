@@ -180,8 +180,8 @@ try {
   assert.ok(Math.abs(size[0] / size[1] - 16 / 9) < 0.01, `16:9, got ${size}`);
   assert.equal(await out.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgba(0, 0, 0, 0)", "clear ground");
   // Every part on the output is a picture (AT13 rule 6): inert, so not one control is reached by keyboard either.
-  // The parts mount after the link's state arrives, so wait for the screen to be there before counting them.
-  await out.locator("[data-clean] section.area").first().waitFor({ state: "attached", timeout: 30000 });
+  // The footer's link can be live a moment before the screen's parts are mounted (seen 6 Dec: none counted yet).
+  await out.locator("[data-clean] section.area").first().waitFor({ state: "attached", timeout: 15000 });
   const parts = await out.locator("[data-clean] section.area").count();
   assert.ok(parts > 0 && (await out.locator("[data-clean] section.area[data-picture][inert]").count()) === parts, "every part a picture");
   for (let i = 0; i < 6; i++) await out.keyboard.press("Tab");

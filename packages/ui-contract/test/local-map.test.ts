@@ -1,0 +1,86 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { MAP_TURNS, dragTurn, hexAt, mapHexCentre, hexGrid, mapDistance, projectPoint, readLocalStars, squareGrid, starOnMap, subsectorLines, travellerHex } from "../src/local-map.ts";
+
+const close = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} vs ${b}`);
+
+test("seen from above a map point keeps its place and its height is invisible; edge-on the height is up", () => {
+  const p = { x: 3, y: 4, z: 5 };
+  const a = projectPoint(p, MAP_TURNS.above);
+  close(a.x, 3);
+  close(a.y, 4);
+  const e = projectPoint(p, MAP_TURNS.edge);
+  close(e.x, 3);
+  close(e.y, 5);
+  close(e.depth, 4, 1e-9);
+  // The depth stretch only lifts heights.
+  close(projectPoint(p, MAP_TURNS.edge, 3).y, 15);
+  close(projectPoint(p, MAP_TURNS.above, 3).y, 4);
+});
+
+test("turning keeps lengths on the plane; a drag turns and tilts, the tilt held between edge-on and from above", () => {
+  const p = projectPoint({ x: 3, y: 4, z: 0 }, { yaw_deg: 37, tilt_deg: 90 });
+  close(Math.hypot(p.x, p.y), 5);
+  const t = dragTurn({ yaw_deg: 170, tilt_deg: 80 }, 50, 100);
+  assert.ok(t.yaw_deg >= -180 && t.yaw_deg < 180, String(t.yaw_deg));
+  close(t.tilt_deg, 90);
+});
+
+test("a hex's centre and the hex at a point agree, and hexes a parsec across sit a parsec apart in a column", () => {
+  for (const [c, r] of [[0, 0], [1, 0], [5, 7], [-3, 2], [31, 39]] as [number, number][]) {
+    const [x, y] = mapHexCentre(c, r, 1);
+    assert.deepEqual(hexAt(x + 0.1, y - 0.1, 1), [c, r]);
+  }
+  const [, y0] = mapHexCentre(4, 2, 1);
+  const [, y1] = mapHexCentre(4, 3, 1);
+  close(Math.abs(y1 - y0), 1);
+  // Three edges per hex, so a 4 by 4 patch is about 3 x 16 lines, each one hex side long.
+  const g = hexGrid([0, -4, 4, 0], 1);
+  assert.ok(g.length > 30 && g.length < 300, String(g.length));
+  for (const [a, b] of g) close(mapDistance(a, b), 1 / Math.sqrt(3), 1e-9);
+  // A capped grid keeps the hexes round the middle, never one corner.
+  const capped = hexGrid([-40, -40, 40, 40], 1, 600);
+  assert.ok(capped.length <= 600 && capped.length > 500);
+  const mean = capped.reduce((m, [a]) => [m[0]! + a.x / capped.length, m[1]! + a.y / capped.length], [0, 0]);
+  assert.ok(Math.hypot(mean[0]!, mean[1]!) < 2, String(mean));
+});
+
+test("Traveller codes run 0101 to 3240 in a sector, subsectors A to P, and the next sector starts again", () => {
+  assert.deepEqual(travellerHex(0, 0), { hex: "0101", sector: [0, 0], subsector: "A" });
+  assert.deepEqual(travellerHex(31, 39), { hex: "3240", sector: [0, 0], subsector: "P" });
+  assert.equal(travellerHex(8, 0).subsector, "B");
+  assert.equal(travellerHex(0, 10).subsector, "E");
+  assert.deepEqual(travellerHex(32, 0).sector, [1, 0]);
+  assert.equal(travellerHex(-1, 0).hex, "3201");
+  assert.ok(subsectorLines([0, -40, 48, 0], 1).length >= 4);
+});
+
+test("square grid lines fall on the step inside the box", () => {
+  const g = squareGrid([-5, -5, 5, 5], 2);
+  assert.equal(g.length, 10);
+  for (const [a, b] of g) assert.ok(a.x === b.x ? a.x % 2 === 0 : a.y % 2 === 0);
+});
+
+test("the kernel's local stars are read, and laid round the centre in the map's unit", () => {
+  const j = {
+    t_myr: 13800,
+    radius_pc: 10,
+    centre: { system: "u:x/sys:@1", star: "s0" },
+    total: 2,
+    stars: [
+      { address: "s0", centre: true, system: "u:x/sys:@1", xyz_pc: [0, 0, 0], v_kms: [0, 0, 0], distance_pc: 0, luminosity_lsun: 1 },
+      { address: "s1", xyz_pc: [1, 2, -1], v_kms: [10, -5, 2], distance_pc: 2.449, radial_kms: 0.8, teff_k: 3400 },
+      { address: "broken", xyz_pc: [1, 2] },
+    ],
+    systems: [{ system: "u:x/sys:@1", star: "s0", xyz_pc: [0, 0, 0] }],
+  };
+  const r = readLocalStars(j)!;
+  assert.equal(r.stars.length, 2);
+  assert.equal(r.stars[0]!.system, "u:x/sys:@1");
+  assert.deepEqual(r.stars[1]!.v_kms, [10, -5, 2]);
+  const at = starOnMap(r.stars[1]!, { x: 100, y: 0, z: 0 }, "ly")!;
+  close(at.x, 100 + 3.261563777);
+  close(at.z, -3.261563777);
+  assert.equal(starOnMap(r.stars[1]!, { x: 0, y: 0, z: 0 }, "jumps"), null);
+  assert.equal(readLocalStars({ nothing: 1 }), null);
+});
