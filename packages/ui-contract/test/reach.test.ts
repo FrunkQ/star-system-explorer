@@ -44,6 +44,24 @@ test("Reach it: move Mars until its surface is 260 K, on a scratch branch; the m
     console.log(`Mars locks inside ${l.ok ? (l.value / AU).toFixed(3) : JSON.stringify(l)} AU`);
     assert.ok(l.ok && l.got === 1 && l.value < a, JSON.stringify(l));
     assert.equal(await s.stateHash(), h0, "still nothing reaches the campaign");
+    // The same searches reading the one result (`body_result`, the kernel working out only what the key needs) land
+    // on exactly the same value, result and number of tries as reading the whole system at every try.
+    for (const [field, lo, hi, key, target, more] of [
+      ["orbit.semi_major_axis", 0.3 * AU, 3 * AU, "t_surface_now_k", 260, { within: 2e-3 }],
+      ["body.mass", m / 8, m * 8, "core.dynamo_now", 0.5, { within: 0, tries: 14, want: (g: number) => g === 1 }],
+      ["orbit.semi_major_axis", a / 8, a * 8, "locked", 0.5, { within: 0, tries: 14, want: (g: number) => g === 1 }],
+      ["body.mass", m / 8, m * 8, "locked", 0.5, { within: 0, tries: 12, want: (g: number) => g === 0 }],
+    ] as const) {
+      const base = { system: sys, address: mars, field, at_yr: 4.5673e9, lo, hi, log: true, target, ...more };
+      let t = performance.now();
+      const whole = await reachIt(s, { ...base, read: resultFrom(mars, key) });
+      const tWhole = performance.now() - t;
+      t = performance.now();
+      const one = await reachIt(s, { ...base, key });
+      console.log(`${field} for ${key}: ${whole.tries} tries, whole system ${(tWhole / 1000).toFixed(1)} s, one result ${((performance.now() - t) / 1000).toFixed(1)} s`);
+      assert.deepEqual(one, whole, `${field} for ${key}`);
+    }
+    assert.equal(await s.stateHash(), h0, "and nothing reaches the campaign");
   } finally {
     k.close?.();
   }

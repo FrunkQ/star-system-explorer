@@ -1710,6 +1710,25 @@ pub enum Request {
         #[ts(optional)]
         core_steps: Option<bool>,
     },
+    /// One world's result from a system read, by its key in the surface
+    /// record (`locked`, `core.dynamo_now`, `t_surface_now_k`): the value
+    /// `resolved_system` gives there, on the main line or a what-if `branch`,
+    /// working out only what that key needs (a key its heat history never
+    /// changes skips the history). Reach it asks one at every try.
+    #[op(
+        light,
+        reads,
+        answers = "body_result",
+        edge = "the world's heat history only for a key that reads it; a key outside its envelope reads the whole system"
+    )]
+    BodyResult {
+        system: String,
+        body: String,
+        key: String,
+        #[serde(default)]
+        #[ts(optional)]
+        branch: Option<String>,
+    },
     /// A catalogued Solar System body's surface tiles without a campaign:
     /// `body` is its base-sol id (`mars`, `moon`, ...). The Solar System is
     /// entered from `packs/base-sol` into a private reference universe,
@@ -5898,6 +5917,15 @@ pub enum Response {
         /// evidence ("drawn"), source, model}`.
         #[ts(type = "unknown")]
         frame: serde_json::Value,
+    },
+    /// One world's result from a system read (`body_result`): `value` is
+    /// what `resolved_system` gives at `key` in the world's surface record (a
+    /// number or a yes or no), null where the record has none.
+    BodyResult {
+        body: String,
+        key: String,
+        #[ts(type = "number | boolean | null")]
+        value: serde_json::Value,
     },
     /// `reference_tiles`: the body's address in the reference Solar System,
     /// its tiles (as `system_resolved` gives them), the tiles refused with
