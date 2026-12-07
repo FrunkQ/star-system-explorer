@@ -69,6 +69,7 @@ test("a folder with a missing file fails, and says which", () => {
 
 test("a pack the store would refuse is refused here in words", () => {
   const c = checkPack({ format: "sse.pack/2", id: "Acme", version: "1", kind: [], kernel_range: "", licence: "" });
-  assert.equal(c.problems.length, 5);
+  // Format, id, version, kind and licence; kernel_range is an optional label since sse.pack/2.
+  assert.equal(c.problems.length, 4);
   assert.ok(c.problems.some((p) => p.includes("not a pack id")));
 });

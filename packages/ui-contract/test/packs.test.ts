@@ -31,7 +31,7 @@ test("pack summaries and schema checks", () => {
   assert.deepEqual(packSummary(warm).replaces, ["sse.base.planet-climate from sse.base-physics ^0.1.0"]);
   assert.equal(checkPackDoc(warm, ["sse.base-physics"]), null);
   assert.match(checkPackDoc(base, ["sse.base-physics"])!, /already/);
-  assert.match(checkPackDoc({ format: "x" }, [])!, /sse.pack\/1/);
+  assert.match(checkPackDoc({ format: "x" }, [])!, /sse.pack\/2/);
 });
 
 test("add a fictional pack: preview, stack, labels, remove", async () => {
