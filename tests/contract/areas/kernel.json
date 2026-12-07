@@ -29,6 +29,10 @@
  {"op": "describe_star", "mass_msun": 1.0, "age_yr": 4.57e9},
  {"op": "describe_star", "mass_msun": 40.0, "age_yr": 1.0e9, "feh": -0.5},
  {"op": "describe_star", "mass_msun": 0.001, "age_yr": 1.0e9},
+ {"op": "set_authored_batch", "occurred_at_s": 0, "edits": [{"address": "u:k13/sys:0", "field": "system.age", "value": 1.4e17}, {"address": "u:k13/sys:0/star:0", "field": "star.effective_temperature", "value": 5772}, {"address": "u:k13/sys:0/star:0", "field": "body.radius", "value": 6.957e8}]},
+ {"op": "body_result", "system": "u:k13/sys:0", "body": "u:k13/sys:0/body:3", "key": "t_surface_now_k"},
  {"op": "body_result", "system": "u:k13/sys:0", "body": "u:k13/sys:0/body:3", "key": "locked"},
+ {"op": "body_result", "system": "u:k13/sys:0", "body": "u:k13/sys:0/body:3", "key": "core.cmb_pressure_gpa"},
+ {"op": "body_result", "system": "u:k13/sys:0", "body": "u:k13/sys:0/body:3", "key": "core.dynamo_now"},
  {"op": "body_result", "system": "u:k13/sys:0", "body": "u:k13/sys:0/body:3", "key": "core.dynamo_now", "branch": "not-a-branch"}
 ]
