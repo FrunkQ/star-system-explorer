@@ -475,16 +475,15 @@ Generate one system through the single formation pipeline (F0 to F6, heat, F9 pi
 
 ## `read_world_stack`
 
-A body's world stack (`sse.world-stack/1`: shells, regions, features) with its depth ladder and physics notes. Served from the P4 fixtures (by `fixture` name or by the fixture's `body` address) until surface stacks are built from history; a given `stack` is checked instead.
+A body's world stack (`sse.world-stack/1`: shells, regions, features) with its depth ladder and physics notes, built from the body's own results for any world on the chart; a given `stack` is checked instead.
 
 - light, reads; settling
 - Answers: `world_stack_read`
-- Edge: one stack: validation, the depth ladder and a few atom evaluations
+- Edge: one world's stack from its conditions, climate and core history, then validation, the depth ladder and a few atom evaluations
 
 | argument | type | | what |
 |---|---|---|---|
 | `body` | text | optional |  |
-| `fixture` | text | optional | `earth`, `europa`, `mars`, `tarn`, `titan` or `venus`. |
 | `stack` | WorldStack | optional |  |
 
 ## `weather`
@@ -1356,11 +1355,11 @@ S5's descent scene: survey a world as `survey_surface` does (a `fixture`, or a `
 
 ## `survey_surface`
 
-S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no universe needed) or a `body` of an adopted `system` at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours, obliquity_deg, life, settle, reshape, names, renames, wind_m_s); `tiles` are S1 tiles of this world with S7's layers; `quick` is the Orbit detail level (S16): the coarse plate run a full survey refines, so the same continents, and 32-sample tiles (tests, weak devices). `limit` caps the features and deposits listed (default 200, 0 for all): remarkable features first, then the named landscape, then craters by size; deposits by size. Totals are always given.
+S2 to S7 in order for one world: a surface `fixture` (`Earth`, `Moon`, ...; no universe needed) or a `body` of an adopted `system` at `at_s`. `options` is sse-surface's `SurveyOptions` (rotation_hours, obliquity_deg, life, settle, reshape, names, renames, wind_m_s); `tiles` are S1 tiles of this world with S7's layers; `quick` is the Orbit detail level (S16): the world's one ground atlas, the same one its globe is drawn from (track GA), the coarse plate run a full survey refines. `limit` caps the features and deposits listed (default 200, 0 for all): remarkable features first, then the named landscape, then craters by size; deposits by size. Totals are always given.
 
 - heavy, reads; settling
 - Answers: `surface_surveyed`
-- Edge: every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), well under 1 s with quick; plus about 0.2 s per tile, at most 24
+- Edge: every surface stage for one world: about 1 to 5 s native at pack defaults (plates, wear, register), about 1 to 2 s with quick, free when the world's globe was drawn first; plus about 0.2 s per tile, at most 24
 
 | argument | type | | what |
 |---|---|---|---|

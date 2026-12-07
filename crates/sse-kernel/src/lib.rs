@@ -194,6 +194,9 @@ mod weather;
 mod withdraw;
 #[cfg(test)]
 mod withdraw_tests;
+mod world_stack;
+#[cfg(test)]
+mod world_stack_tests;
 mod zones;
 #[cfg(test)]
 mod zones_tests;

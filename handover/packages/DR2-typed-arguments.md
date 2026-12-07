@@ -68,8 +68,8 @@ Every `Response::Error` gains three fields:
 Codes stay as they were, so screens that branch on a code (MakeSystem's `already_adopted`) still
 work. They should branch on `kind` from now on.
 
-**Golden change, on purpose (core lane):** 162 error lines gain `kind` and `op` (and `arg` where
-known): 114 in `tests/golden/contract.jsonl` and 48 in area files. No message changed wording. This
+**Golden change, on purpose (core lane):** 165 error lines gain `kind` and `op` (and `arg` where
+known): 116 in `tests/golden/contract.jsonl` and 49 in area files. No message changed wording. This
 was checked line by line with the three fields removed.
 
 ## Checks
