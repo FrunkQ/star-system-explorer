@@ -2,9 +2,11 @@
 // the build in 3D, part by part so a part can be pressed and painted; the blueprint room behind it with the side, top
 // and front drawings cast on its walls by a camera that never moves (ruling 14A.2: the blueprint does not turn with
 // the model); and the glowing connection points while a part is being placed. Geometry and lookups only: the pieces
-// come from ship-build.ts through the same ship-mesh.ts every ship uses, and nothing here works out a figure.
+// come from ship-build.ts through the same ship-mesh.ts every ship uses, and nothing here works out a figure. A layer
+// of the world stage (step D): the stage makes the canvas's renderer (clear, so the blueprint room's page shows),
+// sizes it and runs the frames.
 import { AdditiveBlending, AmbientLight, CylinderGeometry, type Material, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, Group, HemisphereLight, LinearMipmapLinearFilter, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, Raycaster, RepeatWrapping, RGBAFormat, Scene, Sprite, SpriteMaterial, SRGBColorSpace, Vector2, Vector3 } from "three";
-import { WebGPURenderer } from "three/webgpu";
+import type { StageDevice } from "./stage/stage.ts";
 import { panelTexture, shipMesh, type SkinSpec, type Surface } from "./ship-mesh.ts";
 import type { ShipLayout } from "./ship-design.ts";
 import type { PlacedPart } from "./ship-build.ts";
@@ -54,6 +56,7 @@ export interface BuilderCamera {
 export interface BuilderScene {
   readonly backend: "webgpu" | "webgl2";
   show(s: BuilderShow): void;
+  /** Draw on the stage's renderer, already sized `width` by `height` (drawing pixels: only their ratio is read). */
   draw(c: BuilderCamera, width: number, height: number): void;
   /** What is under a point of the canvas (CSS pixels): a connection point first, then a part. */
   pick(x: number, y: number, width: number, height: number): { marker: number | null; part: string | null };
@@ -161,19 +164,14 @@ function lettering(host: PlacedPart, name: string, paint: string | null, skin: S
   return new Mesh(g, new MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
 }
 
-/** Mount the builder's view on a canvas. Returns null where the device draws no 3D. */
-export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o: { segments: number }): Promise<BuilderScene | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: true, logarithmicDepthBuffer: true });
-    await renderer.init();
-  } catch {
-    return null;
-  }
+/** The builder's view for a layer stage made `clear` (`stage.setLayer(builderLayer(...))`). */
+export function builderLayer(skin: SkinSpec, o: { segments: number }): (d: StageDevice) => BuilderScene {
+  return (d) => buildBuilder(d, skin, o);
+}
+
+function buildBuilder({ renderer, backend }: StageDevice, skin: SkinSpec, o: { segments: number }): BuilderScene {
   renderer.autoClear = false;
   renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio ?? 1, 2));
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
 
   const px = 128;
   const tex = new DataTexture(panelTexture(1, px, skin), px, px, RGBAFormat);
@@ -530,7 +528,6 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
     },
     draw(c, width, height) {
       size = { w: width, h: height };
-      renderer.setSize(width, height, false);
       cam.aspect = width / Math.max(1, height);
       if (Math.abs(bgCam.aspect - Math.max(0.3, cam.aspect)) > 0.01) buildRoom();
       const half = (cam.fov * Math.PI) / 360;
@@ -574,7 +571,6 @@ export async function mountBuilder(canvas: HTMLCanvasElement, skin: SkinSpec, o:
       tex.dispose();
       cells.dispose();
       ring.dispose();
-      renderer.dispose();
     },
   };
 }

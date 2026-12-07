@@ -503,16 +503,30 @@ pub(crate) fn ring_structure(
 ) -> Result<Response, Response> {
     let s = settings();
     // The stack's sheet; a stack loaded without one (tests, toy stacks) reads the shipped sheet, as the settings do.
-    let base;
-    let sheet = if sheet.row("substances", &s.rings.ice).is_some() {
-        sheet
-    } else {
-        base = sse_reference::Reference::base();
-        &base
+    let base_sheet = sheet.row("substances", &s.rings.ice).is_none();
+    let rec = sse_small::ring::StructureAsk {
+        ask,
+        settings: &s.rings,
+        grain_density_kg_m3: &s.makeup.grain_density_kg_m3,
+        seed,
+        base_sheet,
     };
-    let r = sse_small::ring::structure(ask, &s.rings, &s.makeup.grain_density_kg_m3, seed, sheet)
-        .map_err(|e| err("bad_request", e))?;
+    // Kept (stage `small.ring_structure`) where the sheet asked with is the
+    // one in force, which the store's key names; worked out afresh otherwise.
+    let ring = if base_sheet || std::ptr::eq(sheet, &**sse_physics::in_force().sheet()) {
+        let r = sse_kept::get::<sse_small::ring::Structure>(&rec);
+        serde_json::to_value(
+            r.as_ref()
+                .as_ref()
+                .map_err(|e| err("bad_request", e.clone()))?,
+        )
+    } else {
+        serde_json::to_value(
+            sse_small::ring::structure(ask, &s.rings, &s.makeup.grain_density_kg_m3, seed, sheet)
+                .map_err(|e| err("bad_request", e))?,
+        )
+    };
     Ok(Response::RingStructureIs {
-        ring: serde_json::to_value(r).expect("plain"),
+        ring: ring.expect("plain"),
     })
 }
