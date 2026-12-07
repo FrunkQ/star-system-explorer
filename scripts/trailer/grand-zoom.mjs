@@ -14,7 +14,7 @@
 //
 // Per style it opens a fresh browser context (an empty cache: a cold start), opens the Solar System by its door, then
 // walks the levels in LEVELS top to bottom by their place links (ladder-rungs.mjs), selecting the style where the
-// level offers it, waits until the level is drawn (no "working" words, the canvas lit and still), and zooms in with
+// level offers it, waits until the level is drawn (no "working" words, a picture on the canvas that has stopped filling in), and zooms in with
 // the wheel for --zoom-ms so the video moves. Then, unless --no-warm, it walks down a second time on the same page:
 // the second walk shows what is kept, i.e. what could be built ahead of the camera. Unless --no-journey it also films
 // the one continuous zoom on main (the journey player, cosmic web to galaxies nearby, `film=1`).
@@ -131,29 +131,45 @@ async function thumb(page) {
   }, png.toString("base64"));
 }
 const diff = (a, b) => (a && b ? a.reduce((s, x, i) => s + Math.abs(x - b[i]), 0) / a.length : 1);
-const litOf = (a) => (a ? a.filter((x) => x > 0.04).length / a.length : 0);
 
-/** Wait until the level is drawn: no busy words, a canvas, lit, and still for one second (two thumbnails a second
- * apart differ by under 0.01). Returns what it saw. */
+/** Mean and spread of a thumbnail: a blank view (one flat colour, or nothing yet) has almost no spread. */
+const statsOf = (a) => {
+  if (!a) return { m: 0, sd: 0 };
+  const m = a.reduce((s, x) => s + x, 0) / a.length;
+  return { m, sd: Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / a.length) };
+};
+
+/** Wait until the level is drawn: no busy words, and the view's canvas holds a picture (not one flat colour) that has
+ * stopped changing. A view that keeps moving on its own (the web's slow turn, a playing clock) never stands still, so
+ * "stopped changing" also passes when its overall brightness and contrast hold steady across half a second, which a
+ * turning picture keeps and a picture still filling in does not. `drawn_s` is when the first of those two samples
+ * was taken. */
 async function drawn(page, limitMs) {
   const t0 = now();
-  const seen = { busy_s: null, still_s: null, lit: 0, timed_out: false };
-  await page.waitForFunction((src) => !new RegExp(src).test(document.querySelector("main, .app, body")?.innerText ?? ""), BUSY.source, { timeout: limitMs, polling: 250 }).catch(() => (seen.timed_out = true));
-  seen.busy_s = (now() - t0) / 1000;
+  const seen = { busy_s: null, drawn_s: null, contrast: 0, timed_out: false, moving: false };
+  await page.waitForFunction((src) => !new RegExp(src).test(document.querySelector("main, .app, body")?.innerText ?? ""), BUSY.source, { timeout: limitMs, polling: 200 }).catch(() => (seen.timed_out = true));
+  seen.busy_s = Math.round(((now() - t0) / 1000) * 10) / 10;
   let prev = await thumb(page);
+  let prevAt = now();
   while (now() - t0 < limitMs) {
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(500);
     const cur = await thumb(page);
-    if (cur && litOf(cur) > 0.02 && diff(cur, prev) < 0.01) {
-      seen.lit = Math.round(litOf(cur) * 100) / 100;
-      seen.still_s = (now() - t0) / 1000 - 1;
+    const a = statsOf(prev);
+    const b = statsOf(cur);
+    const still = diff(cur, prev) < 0.02;
+    const steady = Math.abs(a.m - b.m) < 0.006 && Math.abs(a.sd - b.sd) < 0.006;
+    if (cur && b.sd > 0.012 && (still || steady)) {
+      seen.contrast = Math.round(b.sd * 1000) / 1000;
+      seen.moving = !still;
+      seen.drawn_s = Math.round(((prevAt - t0) / 1000) * 10) / 10;
       return seen;
     }
     prev = cur;
+    prevAt = now();
   }
   seen.timed_out = true;
-  seen.lit = Math.round(litOf(prev) * 100) / 100;
-  seen.still_s = (now() - t0) / 1000;
+  seen.contrast = Math.round(statsOf(prev).sd * 1000) / 1000;
+  seen.drawn_s = Math.round(((now() - t0) / 1000) * 10) / 10;
   return seen;
 }
 
@@ -172,9 +188,9 @@ async function useStyle(page, style) {
   const g = await styleGroup(page);
   if (!g) return "no style choice";
   const b = g.getByRole("button", { name: style, exact: true });
-  if (!(await b.count())) return "not offered";
-  if (await b.isDisabled().catch(() => false)) return `greyed: ${(await b.getAttribute("title")) ?? ""}`;
-  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click().catch(() => {});
+  if (!(await b.count().catch(() => 0))) return "not offered";
+  if (await b.isDisabled({ timeout: 2000 }).catch(() => false)) return `greyed: ${(await b.getAttribute("title")) ?? ""}`;
+  if ((await b.getAttribute("aria-pressed")) !== "true") await b.click({ timeout: 5000 }).catch(() => {});
   return "shown";
 }
 
@@ -209,8 +225,10 @@ async function goTo(page, hash) {
     await page.goto(`${base}${hash}`);
     return "reload";
   }
+  // Set the link and go straight on: the timing starts here, and the view's own busy words and picture say when it
+  // is drawn (waiting for the address bar to read back the link cost up to 30 s where the app rewrites it).
   await page.evaluate((h) => (location.hash = h), hash);
-  await page.waitForFunction((h) => decodeURIComponent(location.hash).startsWith(decodeURIComponent(h.split("?")[0])), hash, { timeout: 30000 }).catch(() => {});
+  await page.waitForTimeout(150);
   return "link";
 }
 
