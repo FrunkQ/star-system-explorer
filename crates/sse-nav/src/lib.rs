@@ -875,3 +875,17 @@ mod power_tests;
 mod spiral_tests;
 #[cfg(test)]
 mod tests;
+
+/// SD4 (nav): nav settings through the settings door (key `nav`, floor base-nav).
+impl sse_physics::Settings for NavSettings {
+    const KEY: &'static str = "nav";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        NavSettings::from_packs(stack)
+    }
+}
+
+/// The nav settings in force (the settings door): the stack's `nav` block,
+/// base-nav's where it carries none; the built-in settings outside a call.
+pub fn settings() -> std::sync::Arc<NavSettings> {
+    sse_physics::read::<NavSettings>()
+}

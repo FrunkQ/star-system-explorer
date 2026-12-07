@@ -16,7 +16,7 @@ export { EVERYONE, defaultPlan, isDefaultPlan, slug, grantField, addSeat, update
 export type { Audience, SeatChange, SeatPlan } from "./seats.ts";
 export { SPLITS, isSplit, displayLink, partLinks, displaysFrom, displayMap, screenKey } from "./displays.ts";
 export type { Split, Display } from "./displays.ts";
-export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
+export type { ViewSession, IntentResult, HistoryEvent, DeviceEdge, DeriveRef, InputValue, Derived, Explanation, StackInfo, TrialResult, StackCandidate, Probe, SceneOptions, AtomInfo, BlockChecked, FlowEdited, ChangesTried, ClassifyAsk, ClassifyPreview, ClassSample, ClassSampled, LabCellAsk, LabGiant, LabGiants, PackCalendar, StabilityCheck, SmallDesign, GroundCharacterAsk, GroundCharacterRead } from "./session.ts";
 export { CAMPAIGN_PACK, flowParams, editFlow, diffFlow, providerOf, campaignPack, packFor, checkRequest, flowColumns, paramText, siText } from "./physics.ts";
 export { draftId, adopted, draftParam, candidateFor, previewRequest, adoptRequest, withdrawRequest, declineRequest, benchRef } from "./physics-edit.ts";
 export type { Preview } from "./physics-edit.ts";
@@ -43,7 +43,7 @@ export { describeFact, wordsFor, fact, subjectName, parentOf, sentence, checkPla
 export type { PlayerScene, PlayerSubject, PlayerFact, Vocab, FieldWords, FactText } from "./player-scene.ts";
 export { packSummary, previewStack, stackPacks, checkPackDoc, sourceLink, percentWords, reportWords, unitWords } from "./packs-edit.ts";
 export type { PackSummary, ValueChange, StackPreview, PackReport } from "./packs-edit.ts";
-export { layeringOf } from "./pack-layering.ts";
+export { layeringOf, keyRule, refusedClash, unreadKeys } from "./pack-layering.ts";
 export type { Layering, Clash, OneAtATime } from "./pack-layering.ts";
 export { EXPLORERS_ORIGIN, askPlan, fetchPlanned, sheetWords, unmetNeeds } from "./pack-needs.ts";
 export type { Need, NeedsPlan, PlannedPack, Fetched } from "./pack-needs.ts";

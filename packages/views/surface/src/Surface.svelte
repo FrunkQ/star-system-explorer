@@ -918,6 +918,11 @@
   // the GM sends it ("Send this view"). A seat follows what arrives.
   let sentAt = 0;
   let sentKey = "";
+  // The pose goes from the frame loop at most every 250 ms, but frames are drawn only when something changes: a change
+  // whose one frame fell inside those 250 ms (the Lamps switch just after the hour moved) was never sent, and the seat
+  // stayed dark (7 Dec 2026, run-through e2e). A skipped frame leaves one send for when the 250 ms are up.
+  let trailing: ReturnType<typeof setTimeout> | undefined;
+  $effect(() => () => clearTimeout(trailing));
   function landingNow(): LandingShow | null {
     if (!site || !subject || !world) return null;
     const p = phase === "loading" ? "choose" : phase;
@@ -1080,6 +1085,11 @@
     }
     if (eye.some((x, i) => x !== eyeNow[i])) eyeNow = eye;
     if (!watching && now - sentAt > 250) publish(now);
+    else if (!watching && trailing === undefined)
+      trailing = setTimeout(() => {
+        trailing = undefined;
+        publish(performance.now());
+      }, 260 - (now - sentAt));
     const heading = ((90 - (Math.atan2(fwd[1], fwd[0]) * 180) / Math.PI) % 360 + 360) % 360;
     if (heading !== headingNow) headingNow = heading;
     return { eye, fwd };
