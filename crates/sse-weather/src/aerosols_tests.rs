@@ -66,7 +66,7 @@ fn mastin_formula_and_earth_plume_height() {
     assert!((mastin_height_mer_km(&a, 2.5e7) / mass - 1.0).abs() < 0.002);
     // On Earth the scaling is (nearly) one, so the plume is Mastin's height.
     let e = fixture("Earth");
-    let f = atmosphere_factor(&a, &e);
+    let f = atmosphere_factor(&a, &settings(), &e);
     assert!((f - 1.0).abs() < 0.02, "{f}");
     let src = Sources {
         eruptions: vec![eruption("v", 45.0, 10.0, 1.0e4, 0.0)],
@@ -89,9 +89,9 @@ fn mastin_formula_and_earth_plume_height() {
 #[test]
 fn plumes_are_taller_in_thin_air_and_squat_in_thick() {
     let a = aset();
-    let e = atmosphere_factor(&a, &fixture("Earth"));
-    let mars = atmosphere_factor(&a, &fixture("Mars"));
-    let venus = atmosphere_factor(&a, &fixture("Venus"));
+    let e = atmosphere_factor(&a, &settings(), &fixture("Earth"));
+    let mars = atmosphere_factor(&a, &settings(), &fixture("Mars"));
+    let venus = atmosphere_factor(&a, &settings(), &fixture("Venus"));
     assert!(mars > 2.0 * e, "Mars {mars}");
     assert!(venus < 0.6 * e, "Venus {venus}");
 }
