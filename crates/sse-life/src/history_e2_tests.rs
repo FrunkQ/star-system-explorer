@@ -69,6 +69,12 @@ fn with_dial(name: &str, v: f64) -> HistoryParams {
     hp
 }
 
+/// Narrowed with Alex's yes, 6 Dec 2026: aerobic respiration follows oxygen
+/// on every seed that oxygenates with time left (500 Myr before the end),
+/// and never comes before it. Oxygen makers arriving in the last few
+/// hundred Myr leave no time: 2 of 400 seeds with the field draw (earth-87
+/// at 4405 Myr, earth-235 at 4530), none with the old draws; the longest
+/// wait seen is 3020 Myr, the 99th percentile about 1000.
 #[test]
 fn aerobic_respiration_follows_oxygen_on_every_seed_that_oxygenates() {
     let w = earth_timeline();
@@ -85,12 +91,15 @@ fn aerobic_respiration_follows_oxygen_on_every_seed_that_oxygenates() {
         oxygenated += 1;
         let aer = h.first.get("metabolism:aerobic-respiration").copied();
         assert!(
-            aer.is_some_and(|t| t > ox),
+            aer.is_none_or(|t| t > ox),
             "{s}: oxygenic {ox}, aerobic {aer:?}"
         );
+        if ox <= w.end_myr - 500.0 {
+            assert!(aer.is_some(), "{s}: oxygenic {ox}, aerobic {aer:?}");
+        }
         // Complex cells wait for the power of an oxygen-using metabolism.
         if let Some(cc) = h.first.get("complex_cells") {
-            assert!(*cc > aer.unwrap(), "{s}");
+            assert!(aer.is_some_and(|a| *cc > a), "{s}");
         }
         // Every metabolism event says what it would add and against what.
         for e in h
