@@ -43,10 +43,27 @@ try {
   assert.deepEqual(await seen.locator("button").allInnerTexts(), ["Above", "Tilted", "Edge-on", "Free"]);
   assert.equal(await vc.getAttribute("data-style"), "chart");
   assert.equal(await vc.getAttribute("data-seen"), "above", "the flat chart is seen from above");
-  // True is drawn on the system chart (V10a); Wireframe is still to come.
+  // True is drawn on the system chart (V10a), and Wireframe (WF2) through the shared Wireframe looks.
   assert.ok(!(await style.getByRole("button", { name: "True" }).isDisabled()));
-  assert.ok(await style.getByRole("button", { name: "Wireframe" }).isDisabled());
-  assert.match(await style.getByRole("button", { name: "Wireframe" }).getAttribute("title"), /coming/);
+  // WF1 (megastructures design 13): the first press shows Wireframe in the device's look; each press after moves to
+  // the next look (Lines, Vector, Flat, Flat lit, round to Lines), and the button says which.
+  const wf = style.locator("button").nth(3);
+  assert.ok(!(await wf.isDisabled()));
+  await wf.click();
+  await gm.locator(".s3d").waitFor();
+  assert.equal(await vc.getAttribute("data-style"), "wireframe");
+  const looks = [await vc.getAttribute("data-wire")];
+  for (let i = 0; i < 4; i++) {
+    await wf.click();
+    await gm.waitForFunction((was) => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-wire") !== was, looks.at(-1));
+    looks.push(await vc.getAttribute("data-wire"));
+    await shot(gm, `wf-system-${looks.at(-1)}`);
+  }
+  assert.deepEqual(looks, ["lines", "vector", "flat", "flat-lit", "lines"]);
+  assert.equal(await wf.innerText(), "Wireframe \u00b7 Lines");
+  await style.getByRole("button", { name: "Chart" }).click();
+  await gm.waitForFunction(() => document.querySelector(".viewbar [data-view-controls]")?.getAttribute("data-style") === "chart");
+  assert.equal(await wf.innerText(), "Wireframe");
   // HUD and Band, changed far less, fold into one chip that says what they are; it opens both switches beside it.
   const chip = vc.locator("[data-view-more]");
   assert.equal(await vc.getByRole("group", { name: "Lens" }).count(), 0, "Lens is folded away until asked for");

@@ -36,61 +36,25 @@ fn is_date_field(name: &str) -> bool {
     })
 }
 
-/// Every request op that takes a date, from the protocol's source: the
-/// fields of each `Request` variant, and each variant's op name from
-/// `Request::op`. Textual on purpose, like the other ledgers: no build of
-/// a schema, and a new field is seen the moment it is written.
-fn dated_ops(src: &str) -> Vec<String> {
-    let start = src.find("pub enum Request {").expect("the Request enum");
-    let body = &src[start..];
-    let end = body.find("\n}\n").expect("the Request enum ends");
-    let mut fields: Vec<(String, Vec<String>)> = Vec::new();
-    for line in body[..end].lines().skip(1) {
-        if let Some(rest) = line.strip_prefix("    ") {
-            let first = rest.chars().next().unwrap_or(' ');
-            if first.is_ascii_uppercase() {
-                let name: String = rest
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric())
-                    .collect();
-                fields.push((name, Vec::new()));
-                continue;
-            }
-        }
-        if let Some(rest) = line.strip_prefix("        ") {
-            let rest = rest.strip_prefix("pub ").unwrap_or(rest);
-            let name: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == '_')
-                .collect();
-            if !name.is_empty() && rest[name.len()..].trim_start().starts_with(':') {
-                if let Some(v) = fields.last_mut() {
-                    v.1.push(name);
-                }
-            }
-        }
-    }
-    let ops_at = src.find("pub fn op(&self)").expect("Request::op");
-    let ops_src = &src[ops_at..];
-    let op_of = |variant: &str| -> String {
-        for pat in [
-            format!("Request::{variant} {{ .. }} => \""),
-            format!("Request::{variant} => \""),
-        ] {
-            if let Some(i) = ops_src.find(&pat) {
-                let s = &ops_src[i + pat.len()..];
-                return s[..s.find('"').unwrap()].to_string();
-            }
-        }
-        panic!("Request::{variant} has no op name in Request::op");
-    };
-    let mut out: Vec<String> = fields
+/// Every request op that takes a date, from the op table: each row's wire
+/// field names (`OpDef::fields`), so a new field is seen the moment it is
+/// declared on its `Request` variant.
+fn dated_ops(table: &[(&str, &[&str])]) -> Vec<String> {
+    let mut out: Vec<String> = table
         .iter()
         .filter(|(_, f)| f.iter().any(|n| is_date_field(n)))
-        .map(|(v, _)| op_of(v))
+        .map(|(op, _)| op.to_string())
         .collect();
     out.sort();
     out
+}
+
+/// The op table as `dated_ops` reads it.
+fn table() -> Vec<(&'static str, &'static [&'static str])> {
+    crate::protocol::Request::TABLE
+        .iter()
+        .map(|d| (d.op, d.fields))
+        .collect()
 }
 
 fn ledger(text: &str) -> Vec<String> {
@@ -146,8 +110,7 @@ fn faults(dated: &[String], declared: &[String], led: &[String]) -> Vec<String> 
 
 #[test]
 fn every_dated_op_is_declared_or_on_the_ledger() {
-    let src = std::fs::read_to_string(root().join("crates/sse-kernel/src/protocol.rs")).unwrap();
-    let dated = dated_ops(&src);
+    let dated = dated_ops(&table());
     assert!(dated.len() > 80, "found only {} dated ops", dated.len());
     for o in &dated {
         assert!(crate::pace::is_op(o), "{o} is not a request op");
@@ -162,17 +125,8 @@ fn every_dated_op_is_declared_or_on_the_ledger() {
 /// ledger line left behind after its op was declared.
 #[test]
 fn the_check_fails_an_undeclared_dated_op() {
-    let src = std::fs::read_to_string(root().join("crates/sse-kernel/src/protocol.rs")).unwrap();
-    let fake = src.replacen(
-        "pub enum Request {\n",
-        "pub enum Request {\n    TideAt {\n        body: String,\n        at_s: i64,\n    },\n",
-        1,
-    );
-    let fake = fake.replacen(
-        "Request::Hello => \"hello\",",
-        "Request::Hello => \"hello\",\n            Request::TideAt { .. } => \"tide_at\",",
-        1,
-    );
+    let mut fake = table();
+    fake.push(("tide_at", &["body", "at_s"]));
     let dated = dated_ops(&fake);
     assert!(dated.contains(&"tide_at".to_string()));
     let declared = declared_ops();
@@ -184,7 +138,7 @@ fn the_check_fails_an_undeclared_dated_op() {
     );
     let mut led2 = led.clone();
     led2.push("orbits_at".into());
-    let f = faults(&dated_ops(&src), &declared, &led2);
+    let f = faults(&dated_ops(&table()), &declared, &led2);
     assert!(
         f.len() == 1 && f[0].contains("orbits_at is declared now"),
         "{f:?}"

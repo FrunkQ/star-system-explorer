@@ -230,7 +230,20 @@ pub struct ExchangeSettings {
     /// Thermal emissivity of a frosted band (one value for every ice until
     /// the sheet carries per-ice optics).
     pub frost_emissivity: f64,
+    /// IC1: the frost's own Bond albedo by gas, measured where a world shows
+    /// it. A frost not listed keeps the ground's albedo (it changes nothing
+    /// it cannot cite).
+    #[serde(default)]
+    pub frost_albedo: BTreeMap<String, f64>,
+    /// IC1: most the bare ground's albedo moves to keep the world's Bond
+    /// albedo when frost brightens it.
+    #[serde(default = "default_ground_shift_max")]
+    pub ground_shift_max: f64,
     pub source: String,
+}
+
+fn default_ground_shift_max() -> f64 {
+    0.3
 }
 
 /// The base master data sheet (`packs/base-reference`).
@@ -749,6 +762,10 @@ pub struct ClimateSettings {
     /// pack may not list its own (retired with W8).
     #[serde(default)]
     pub substances: Vec<Substance>,
+    /// VC1: every gas's heat capacity, filled from the master data sheet
+    /// ([`crate::air_heat::gas_heat`]); a climate pack does not list its own.
+    #[serde(default)]
+    pub gas_cp: std::collections::BTreeMap<String, crate::air_heat::GasCp>,
     pub references: Vec<Reference>,
 }
 
@@ -805,6 +822,7 @@ impl ClimateSettings {
             return Err("climate.substances is retired (W8): substances come from the master data sheet's rows with a vapour curve".into());
         }
         s.substances = species;
+        s.gas_cp = crate::air_heat::gas_heat(stack)?;
         if s.substances.is_empty() {
             return Err(
                 "climate needs at least one substance with a vapour curve on the master data sheet"

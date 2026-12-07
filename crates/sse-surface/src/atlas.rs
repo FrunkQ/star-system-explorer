@@ -1731,12 +1731,20 @@ impl Atlas {
                         _ => {}
                     }
                 }
+                let mut frost: Option<(f64, f64)> = None;
                 if let (Some(ly), Some(t)) = (&self.layers, &tl) {
                     let mat = *material.last().expect("pushed");
                     let cov = cover.last_mut().expect("pushed");
                     let sl = ly.sample(t, dirs[c], h, mat, *cov, al, rk, year_phase);
                     *cov = sl.cover;
-                    al = sl.albedo;
+                    // Lying snow or frost is laid over the ground once the
+                    // ground's own darkening below is done (PQ15d).
+                    al = if sl.frost_share > 0.0 {
+                        frost = Some((sl.frost_share, ly.ice_albedo));
+                        sl.ground_albedo
+                    } else {
+                        sl.albedo
+                    };
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
                     dust.push(sl.dust);
@@ -1754,7 +1762,11 @@ impl Atlas {
                             x.min(*age.last().expect("pushed") as f64)
                         })
                 };
-                let bare_now = COVERS[*cover.last().expect("pushed") as usize] == "none";
+                // Ground under lying snow or frost is bare ground with the
+                // snow laid over it last (IC2): it weathers and stains as its
+                // open neighbours do, whether the snow hides part or all of it.
+                let bare_now =
+                    COVERS[*cover.last().expect("pushed") as usize] == "none" || frost.is_some();
                 let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
                 let mut top = [0u16; 3];
                 if let (true, Some(tl)) = (
@@ -1828,6 +1840,11 @@ impl Atlas {
                             | ch(*cl & 255, f[2]);
                     }
                     maturity.push(m::round(mt * 255.0) as u8);
+                }
+                // IC2: the frost lies on the ground the top layer, the lag and
+                // space weathering made, clean; they darken what is under it.
+                if let Some((shown, ice)) = frost {
+                    al = crate::cover::frost_over(al, shown, ice, false);
                 }
                 albedo.push(m::round(al.clamp(0.0, 1.0) * 1000.0) as u16);
                 top_rgb.extend(top);

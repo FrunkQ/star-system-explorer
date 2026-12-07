@@ -15,7 +15,8 @@
 //! the storm-track cyclones use. Smaller eddies follow the measured spectrum:
 //! k⁻³ down to the break near 500 km, then k⁻⁵/³ (Nastrom and Gage 1985). The
 //! field drifts with each layer's wind, and it renews itself over a cyclone's
-//! lifetime. Each storm-track cyclone adds its fronts on top: a cold front
+//! lifetime, carried round every spinning storm by the giants' closed-form folds (RC2, `folds.rs`), so cloud winds
+//! into a spiral round a low as it ages. Each storm-track cyclone adds its fronts on top: a cold front
 //! trailing toward the equator, a warm front ahead of it, the comma head wrapped
 //! around the low, and the dry slot behind the cold front (Carlson 1980; Browning
 //! 1997). A spin twice as fast halves f's length scale, so a fast-spinning
@@ -124,34 +125,31 @@ pub fn scatter(
         }
     }
     let before = total_cover(cell);
-    // The eddies' size: half an Eady wavelength at the storm track (the same as the cyclones').
-    let track = p
-        .circ
-        .storm_tracks_deg
-        .first()
-        .copied()
-        .unwrap_or(45.0)
-        .abs()
-        .max(15.0);
-    let f = 2.0 * omega * m::sin(track * m::PI / 180.0);
-    let h = s.climate.circulation.tropopause_scale_heights * c.scale_height_m();
-    let lambda_m = fs.cyclones.eady_wavelengths * fs.cyclones.n_s * h / f;
-    let largest = (0.5 * lambda_m).min(m::PI * c.radius_m);
-    let life_s = fs.cyclones.life_days * sse_core::sheet::DAY;
+    let (largest, life_s) = eddy_scales(fs, s, c, p, omega);
     let seed = seed_of(c);
     let fronts = front_field(sy, c, date, systems, lat, lon);
-    let shared = noise(
-        seed,
-        0,
-        sy,
-        c,
-        largest,
-        life_s,
-        date,
-        lat,
-        lon,
-        cell.layers[1].wind_m_s[0],
-    );
+    // RC2: the field is carried, not only drifted: along each layer's row by its wind (the zonal cell's own, rising
+    // with height) and round every spinning storm (folds.rs). The storms' parts are the same for every layer, so
+    // they are worked out once for each of the two field slices; the shared field rides the middle layer's wind.
+    let turners = crate::formations::turners(systems, p.circ.spin_sign);
+    let rise = s.clouds.wind_rise_per_layer;
+    let slices = Slices::new(date, life_s, &turners);
+    let carried: Vec<[(f64, f64); 2]> = (0..cell.layers.len().min(3))
+        .map(|k| {
+            let u =
+                |la: f64| crate::circulation::zonal_wind(s, &p.circ, la) * (1.0 + rise * k as f64);
+            slices.places(&u, c.radius_m, lat, lon)
+        })
+        .collect();
+    let carry = |k: usize, field: u64| {
+        let at = carried
+            .get(k)
+            .or(carried.last())
+            .copied()
+            .unwrap_or([(lat, lon); 2]);
+        noise(seed, field, sy, c, largest, &slices, at)
+    };
+    let shared = carry(1, 0);
     let n = cell.layers.len().min(3);
     #[allow(clippy::needless_range_loop)]
     for k in 0..n {
@@ -159,18 +157,7 @@ pub fn scatter(
         if mean <= 1e-6 || mean >= 1.0 - 1e-6 {
             continue;
         }
-        let own = noise(
-            seed,
-            1 + k as u64,
-            sy,
-            c,
-            largest,
-            life_s,
-            date,
-            lat,
-            lon,
-            cell.layers[k].wind_m_s[0],
-        );
+        let own = carry(k, 1 + k as u64);
         let a = sy.shared[k].clamp(0.0, 1.0);
         let eta = a * shared + m::sqrt(1.0 - a * a) * own + fronts[k];
         // Cloudy where the water passes saturation: the threshold that keeps the expected cover (Tompkins 2002).
@@ -192,6 +179,33 @@ pub fn scatter(
     if before > 1e-6 {
         cell.precip_mm_day *= (after / before).min(3.0);
     }
+}
+
+/// The largest eddy, m (half an Eady wavelength at the storm track, the same as the cyclones'), and the time the day's
+/// cloud pattern takes to renew itself, s: that eddy's turnover time, its size over its wind (the cyclones' peak
+/// wind; Tennekes and Lumley 1972). Earth: 2,500 km at 25 m/s, about 1.2 days. Carried for longer, a pattern drawn
+/// once is sheared by the rows into streaks no photograph shows (RC2 package log: two cyclone lives did that).
+pub fn eddy_scales(
+    fs: &FormationSettings,
+    s: &crate::WeatherSettings,
+    c: &Conditions,
+    p: &Prepared,
+    omega: f64,
+) -> (f64, f64) {
+    let track = p
+        .circ
+        .storm_tracks_deg
+        .first()
+        .copied()
+        .unwrap_or(45.0)
+        .abs()
+        .max(15.0);
+    let f = 2.0 * omega * m::sin(track * m::PI / 180.0);
+    let h = s.climate.circulation.tropopause_scale_heights * c.scale_height_m();
+    let lambda_m = fs.cyclones.eady_wavelengths * fs.cyclones.n_s * h / f;
+    let largest = (0.5 * lambda_m).min(m::PI * c.radius_m);
+    let renew_s = largest / fs.cyclones.peak_wind_m_s.max(0.1);
+    (largest, renew_s)
 }
 
 fn total_cover(cell: &Cell) -> f64 {
@@ -247,35 +261,59 @@ fn value3(seed: u64, field: u64, octave: u64, slice: i64, x: [f64; 3]) -> f64 {
 /// Spread of `value3` over space: measured over 20 000 points by the test below (W-synoptic package log).
 const VALUE_SD: f64 = 0.4041;
 
-/// The water's departure from its mean, in units of its spread: eddies from the
-/// largest down to the finest, drifting with the wind and renewing over a life.
-#[allow(clippy::too_many_arguments)]
+/// The day's cloud is drawn afresh at the start of each renewal (the largest eddy's turnover time, `life_s`,
+/// [`eddy_scales`]) and carried from then (folds.rs). The two latest are blended, each fading in as it starts and out
+/// one renewal later, so the pattern is always a field carried for between nothing and two renewals: young cloud and
+/// cloud a storm has begun to wind up.
+struct Slices {
+    /// Each slice's number, weight, age in days, and the storms' parts over that age.
+    k: [(f64, f64, f64, Vec<crate::folds::Act>); 2],
+    w: f64,
+}
+
+impl Slices {
+    fn new(date: Date, life_s: f64, turners: &[crate::folds::SystemTurner<'_>]) -> Self {
+        let t_s = date.day * sse_core::sheet::DAY;
+        let life = life_s.max(1.0);
+        let slots = t_s / life;
+        let k0 = m::floor(slots);
+        let w = fade(slots - k0);
+        let one = |n: f64, weight: f64| {
+            let age = (t_s - n * life) / sse_core::sheet::DAY;
+            (n, weight, age, crate::folds::acts(turners, date.day, age))
+        };
+        Slices {
+            k: [one(k0 - 1.0, 1.0 - w), one(k0, w)],
+            w,
+        }
+    }
+
+    /// Where the cloud at a place came from in each slice, carried by the row wind `u`.
+    fn places(&self, u: &dyn Fn(f64) -> f64, radius_m: f64, lat: f64, lon: f64) -> [(f64, f64); 2] {
+        self.k
+            .each_ref()
+            .map(|(_, _, age, acts)| crate::folds::place_back_by(u, radius_m, acts, *age, lat, lon))
+    }
+}
+
+/// The water's departure from its mean, in units of its spread: eddies from the largest down to the finest, read in
+/// each slice at the place the cloud came from (`at`, from [`Slices::places`]).
 fn noise(
     seed: u64,
     field: u64,
     sy: &Synoptic,
     c: &Conditions,
     largest_m: f64,
-    life_s: f64,
-    date: Date,
-    lat: f64,
-    lon: f64,
-    u_m_s: f64,
+    slices: &Slices,
+    at: [(f64, f64); 2],
 ) -> f64 {
-    let t_s = date.day * sse_core::sheet::DAY;
-    let slots = t_s / life_s.max(1.0);
-    let k0 = m::floor(slots);
-    let w = fade(slots - k0);
-    let coslat = m::cos(lat * m::PI / 180.0).max(0.05);
     let mut total = 0.0;
-    for (n, weight) in [(k0, 1.0 - w), (k0 + 1.0, w)] {
-        // Each slice drifts with the wind from its own start, so neighbouring slices meet where they blend.
-        let dt = t_s - n * life_s;
-        let shift = u_m_s * dt / (c.radius_m * coslat) * 180.0 / m::PI;
-        let d = crate::formations::dir(lat, lon - shift);
-        total += weight * octaves(seed, field, n as i64, sy, c, largest_m, d);
+    for ((n, weight, _, _), (la, lo)) in slices.k.iter().zip(at) {
+        let d = crate::formations::dir(la, lo);
+        total += weight * octaves(seed, field, *n as i64, sy, c, largest_m, d);
     }
     // Blending two independent fields narrows the spread; put it back.
+    let w = slices.w;
     total / m::sqrt((1.0 - w) * (1.0 - w) + w * w)
 }
 
@@ -534,15 +572,83 @@ mod tests {
     }
 
     #[test]
+    fn carrying_round_storms_keeps_the_fields_spread() {
+        // RC2: every fold keeps area, so the water field carried round the storms has the statistics of the field
+        // drawn, and the threshold that keeps the season's cover still keeps it. Earth's storms over a month.
+        let b = block();
+        let e = fixture("Earth");
+        let fs = &b.formations;
+        let p0 = b.prepare(&e, Date { day: 180.0 });
+        let (largest, life_s) = eddy_scales(fs, &b.settings, &e, &p0, e.spin_rate());
+        let (mut s1, mut s2, mut f1, mut f2, mut n, mut moved) = (0.0, 0.0, 0.0, 0.0, 0.0, 0);
+        for d in 0..10 {
+            let date = Date {
+                day: 180.0 + 3.0 * d as f64,
+            };
+            let p = b.prepare(&e, date);
+            let sys = b.systems_at(&e, &p, date, &[]);
+            let turners = crate::formations::turners(&sys, p.circ.spin_sign);
+            assert!(!turners.is_empty());
+            let u = |la: f64| crate::circulation::zonal_wind(&b.settings, &p.circ, la);
+            let none: [crate::folds::SystemTurner; 0] = [];
+            let (with, without) = (
+                Slices::new(date, life_s, &turners),
+                Slices::new(date, life_s, &none),
+            );
+            for i in 0..90 {
+                for j in 0..12 {
+                    let (lat, lon) = (-55.0 + 10.0 * j as f64, -179.0 + 4.0 * i as f64);
+                    let a = noise(
+                        7,
+                        0,
+                        &fs.synoptic,
+                        &e,
+                        largest,
+                        &with,
+                        with.places(&u, e.radius_m, lat, lon),
+                    );
+                    let z = noise(
+                        7,
+                        0,
+                        &fs.synoptic,
+                        &e,
+                        largest,
+                        &without,
+                        without.places(&u, e.radius_m, lat, lon),
+                    );
+                    let k = m::cos(lat * m::PI / 180.0);
+                    s1 += k * a;
+                    s2 += k * a * a;
+                    f1 += k * z;
+                    f2 += k * z * z;
+                    n += k;
+                    moved += ((a - z).abs() > 1e-6) as u32;
+                }
+            }
+        }
+        let (ma, mz) = (s1 / n, f1 / n);
+        let (sa, sz) = (m::sqrt(s2 / n - ma * ma), m::sqrt(f2 / n - mz * mz));
+        assert!(moved > 500, "the storms moved only {moved} places");
+        assert!(
+            (ma - mz).abs() < 0.08 && (sa / sz - 1.0).abs() < 0.08,
+            "carried {ma} ± {sa}, drawn {mz} ± {sz}"
+        );
+    }
+
+    #[test]
     fn a_faster_spin_makes_finer_weather() {
-        // The eddies scale with N H / f: count the clear-to-cloudy changes round a latitude.
+        // The eddies scale with N H / f: count the clear-to-cloudy changes round a latitude, over a week of days (one
+        // day's count swings by a third once storms wind the cloud: Earth 52 against the fast spinner's 40 on day 200
+        // alone, 148 against 240 over the week, RC2 package log).
         let b = block();
         let edges = |c: &Conditions| {
             let mut n = 0;
-            for lat in [-45.0, 45.0] {
-                let v = band(&b, c, 200.5, lat);
-                for i in 0..v.len() {
-                    n += ((v[i] > 0.5) != (v[(i + 1) % v.len()] > 0.5)) as u32;
+            for day in [200.5, 207.5, 214.5, 221.5, 228.5, 235.5] {
+                for lat in [-45.0, 45.0] {
+                    let v = band(&b, c, day, lat);
+                    for i in 0..v.len() {
+                        n += ((v[i] > 0.5) != (v[(i + 1) % v.len()] > 0.5)) as u32;
+                    }
                 }
             }
             n

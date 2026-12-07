@@ -174,6 +174,7 @@ jobs:
       - run: node tests/ui/flight.e2e.mjs --screens ui-screens
       - run: node tests/ui/computer.e2e.mjs --screens ui-screens
       - run: node tests/ui/by-hand.e2e.mjs --screens ui-screens/by-hand
+      - run: node tests/ui/local-galaxy.e2e.mjs --screens ui-screens/local-galaxy
       - run: node tests/ui/lenses.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/sound.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/whatif.e2e.mjs chromium firefox --screens ui-screens
@@ -192,6 +193,8 @@ jobs:
       - run: node tests/ui/postcards.e2e.mjs --screens ui-screens/postcards
       - run: node tests/ui/hold-grounds.e2e.mjs --screens ui-screens/hold-grounds
       - run: node tests/ui/campaign.e2e.mjs chromium firefox --screens ui-screens
+      - run: node tests/ui/made.e2e.mjs chromium firefox
+      - run: node tests/ui/saves.e2e.mjs chromium firefox
       - run: node tests/ui/fresh.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/biosphere.e2e.mjs chromium firefox --screens ui-screens
       - run: node tests/ui/time.e2e.mjs chromium firefox --screens ui-screens
@@ -208,6 +211,7 @@ jobs:
       - run: node tests/ui/stirred-gpu.e2e.mjs
       - run: node tests/ui/grey-card.e2e.mjs
       - run: node tests/ui/settle-kit.e2e.mjs
+      - run: node tests/ui/deck-folds.e2e.mjs
       - run: node tests/ui/aurora.e2e.mjs --screens ui-screens
       - run: node tests/ui/composite.e2e.mjs --screens ui-screens
       - run: node tests/ui/hazard.e2e.mjs --screens ui-screens
@@ -253,8 +257,8 @@ jobs:
       matrix:
         include:
           - group: 1
-            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin embed foam galaxy3d known-replay known
-            expected: "editing|Build planet and star editing;galaxy|Build galaxy charts and histories"
+            tests: body-pictures bookmarks chart-feel clip cluster delivery earth-spin editing embed foam galaxy galaxy3d known-replay known
+            expected: ""
           - group: 2
             tests: landing-table mag page-turn party picker place-notes place playbook power reference replay
             expected: "object-menu|Build object selector and menus;view-controls|Build galaxy charts and histories"

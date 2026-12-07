@@ -193,10 +193,7 @@ fn form_fault(d: &Decl, ids: &[&str]) -> Option<String> {
 /// Whether `name` is a request op the kernel takes (asking for it is never
 /// "unknown variant", the test `the_op_lists_are_every_op` reads it so too).
 pub(crate) fn is_op(name: &str) -> bool {
-    match serde_json::from_value::<crate::protocol::Request>(json!({ "op": name })) {
-        Ok(_) => true,
-        Err(e) => !e.to_string().contains("unknown variant"),
-    }
+    crate::protocol::Request::TABLE.iter().any(|d| d.op == name)
 }
 
 /// A subject's inputs, in `names` order, each from the sheet in force.

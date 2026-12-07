@@ -11,14 +11,14 @@
   no globe.
 -->
 <script module lang="ts">
-  import type { ClimateSummary } from "../../../ui-contract/src/index.ts";
+  import type { ClimateSummary, WireLook } from "../../../ui-contract/src/index.ts";
   // The climate comes only when asked for (a quick survey, about half a second); kept per system and body.
   const climates = new Map<string, ClimateSummary>();
 </script>
 
 <script lang="ts">
   import { addBookmark, isStamp, fixDate, globeOfPose, keepStamp, poseOfGlobe, readShape, R_EARTH_M, R_SUN_M, STAMP_SIDE, stampOf } from "../../../ui-contract/src/index.ts";
-  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { globeStats, regimeWords, tableLandmarks, viewOptions, DEFAULT_VIEW, type Globe, type Json, type SystemScene, type ViewContext, onMade, readMade, writeMade } from "../../../ui-contract/src/index.ts";
   import { PEN_WORDS, penOf, type Pen } from "../../../chart-grammar/src/pencil.ts";
   import { bodyControlsFor, GLOBE_LAT, starLightOf } from "./controls.ts";
   import { untrack } from "svelte";
@@ -32,8 +32,11 @@
   import BodyTimeline from "./BodyTimeline.svelte";
   import BodyMag from "./BodyMag.svelte";
   import BodyHeat from "./BodyHeat.svelte";
+  import BodyRing from "./BodyRing.svelte";
   import { airRead, decksKept, isDecks, loadDecks, loadGround, loadSurface, surfaceKept, type Decks, type Surface } from "./surface.ts";
   import { seasonal, yearOf } from "./ground-season.ts";
+  import { onTrue, trueAirs, trueSurfaces } from "./true-store.ts";
+  import { fromSystemScene } from "../../system-3d/src/bodies.ts";
 
   let { ctx, scene, params }: { ctx: ViewContext; scene: SystemScene; params: Record<string, Json> } = $props();
 
@@ -271,17 +274,10 @@
   let ovRecipe = $state<string | null>(null);
   let ovTier = $state<string | null>(null);
   let ovSpin = $state<boolean | null>(null);
-  // R4: recipes edited on this device. Kept in this browser (a per-viewer look), never in the campaign or the kernel.
-  const MINE = "sse-recipes-mine";
-  const loadMine = (): RecipeDoc[] => {
-    try {
-      const x = JSON.parse(localStorage.getItem(MINE) ?? "[]");
-      return Array.isArray(x) ? x : [];
-    } catch {
-      return [];
-    }
-  };
+  // R4: recipes the user edited. A look, never in the kernel; kept on this device and with the campaign (made.ts).
+  const loadMine = (): RecipeDoc[] => readMade("recipes") as unknown as RecipeDoc[];
   let mine = $state<RecipeDoc[]>(loadMine());
+  $effect(() => onMade((k) => k === "recipes" && (mine = loadMine())));
   let editing = $state(false);
   let edits = $state<RecipeEdit[]>([]);
   let editName = $state("");
@@ -295,22 +291,14 @@
     const d = draft;
     if (!d?.ok) return;
     mine = [...mine.filter((r) => r.id !== d.doc.id), d.doc];
-    try {
-      localStorage.setItem(MINE, JSON.stringify(mine));
-    } catch {
-      /* kept for this page only */
-    }
+    writeMade("recipes", $state.snapshot(mine)); // when storage refuses, kept for this page only
     ovRecipe = d.doc.id;
     editing = false;
     edits = [];
   }
   function forget(id: string) {
     mine = mine.filter((r) => r.id !== id);
-    try {
-      localStorage.setItem(MINE, JSON.stringify(mine));
-    } catch {
-      /* ignore */
-    }
+    writeMade("recipes", $state.snapshot(mine));
     if (ovRecipe === id) ovRecipe = null;
   }
 
@@ -344,7 +332,15 @@
     air: got?.air ?? null,
     aurora,
     shape: lump,
+    wire: wireOf(shownView.style === "wireframe" ? shownView.wire : null, host),
   });
+  /** Wireframe (WF2): the look and the chart's inks for the globe drawn as lines (globe-scene.ts, globe-wire.ts). */
+  function wireOf(look: WireLook | null, el: HTMLElement | undefined): GlobeRunOptions["wire"] {
+    if (!look || !el) return null;
+    const cs = getComputedStyle(el);
+    const t = (n: string, f: string) => cs.getPropertyValue(n).trim() || cs.getPropertyValue(f).trim() || cs.color;
+    return { look, line: t("--sse-ink", "--sse-ink"), ground: t("--sse-ground", "--sse-ground-raised"), coast: t("--sse-accent", "--sse-ink"), faint: t("--sse-ink-faint", "--sse-ink-muted") };
+  }
   // Time lapse (R6): the kernel's surface_frames for this world, played on the same globe. `lapse` is the API the
   // chart room's timeline (BodyTimeline) drives; it is reactive, so a scrubber follows changes made anywhere.
   type Lapse = {
@@ -503,6 +499,48 @@
     untrack(() => run)?.setFace(faceOf(d));
   });
 
+  // True wears the shared store's look when the store has this world (the system view and the card's globe fill it):
+  // its stained and finer ground, clouds, air and rings, so the main globe and the card's are one picture (world stage
+  // step C; Alex 2 Dec, "should be identical"). Until then True is worn from this view's own tiles.
+  const trueKey = $derived(subject ? `${scene.system}|${subject.address}` : "");
+  let trueVersion = $state(0);
+  let globeRun = $state.raw<GlobeRun | null>(null);
+  $effect(() => {
+    const k = trueKey;
+    if (!k) return;
+    return onTrue(k, () => trueVersion++);
+  });
+  // This world as the system view and the card's globe read it from the scene: its rings and its radius, which the
+  // rings are drawn in units of (the card's globe takes the same, so the two are one picture).
+  const seenBody = $derived(subject ? fromSystemScene(scene, () => null as never).find((b) => b.id === subject!.address) : undefined);
+  $effect(() => {
+    void trueVersion;
+    const r = globeRun;
+    const k = trueKey;
+    const ringed = seenBody;
+    const radius_m = ringed?.radius_m ?? radiusM ?? undefined;
+    if (!r) return;
+    untrack(() => {
+      const t = trueSurfaces.get(k);
+      const a = trueAirs.get(k);
+      const stored = t && typeof t !== "string" ? t : null;
+      r.setTrueLook(
+        stored || ringed?.rings
+          ? {
+              key: k,
+              star: false,
+              // Seen only where no face covers it: the theme's faint ink, as the main view's.
+              colour: (host && (getComputedStyle(host).getPropertyValue("--sse-ink-faint").trim() || getComputedStyle(host).getPropertyValue("--sse-ink-muted").trim())) || "grey",
+              ...(radius_m ? { radius_m } : {}),
+              ...(a?.ground && a.clouds ? { surface: a.ground, clouds: a.clouds, cloudsNext: a.cloudsNext ?? null, cloudsAt_s: 0 } : stored ? { surface: stored } : {}),
+              ...(a?.air ? { air: a.air } : {}),
+              ...(a?.flatten ? { flatten: a.flatten } : {}),
+              ...(ringed?.rings ? { rings: ringed.rings, ...(ringed.ring_kernel ? { ring_kernel: ringed.ring_kernel } : {}) } : {}),
+            }
+          : null,
+      );
+    });
+  });
   // One runtime per globe element; settings and turns are passed to it.
   $effect(() => {
     const h = host;
@@ -519,6 +557,7 @@
       else if (st.lon !== lon) lon = st.lon;
     });
     run = r;
+    globeRun = r;
     // What this view already holds goes to the new runtime now. The setGlobe and setView effects below read `run`
     // untracked, so when the globe was read (or the camera aimed, "Go there") before this element mounted, they ran once
     // with no runtime and never again: the globe never drew (PR 927 on CI: hidden globe, no tier, every run), or its
@@ -535,6 +574,7 @@
     return () => {
       r.dispose();
       run = null;
+      globeRun = null;
       gs = null;
     };
   });
@@ -685,7 +725,7 @@
     <StarDisc {ctx} {scene} address={subject.address} label={subject.label} {size} light={starLightOf(shownView.band)} />
   {:else}
     <div class="top">
-      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen}>
+      <div class="globe" class:hidden={!globeOn} class:pencil={pen === "pencil"} class:heard={pen === "heard"} class:in-space={has && shownView.style === "true"} style:width="{size}px" style:height="{size}px" data-pen={pen} data-wire={shownView.style === "wireframe" ? shownView.wire : undefined}>
         {#if has && shownView.style === "true"}
           <!-- True: black space with the sky's stars behind the world, turning with it (Alex, 2 Dec). -->
           <SpaceBehind {ctx} system={scene.system} lon={gs?.lon ?? lon} lat={gs?.lat ?? lat} {size} ready={(gs?.frames ?? 0) > 0} long={shownView.exposure !== "eye"} stars={shownView.sky} axes={subject.orbit?.axes ?? null} />
@@ -869,6 +909,10 @@
     <div class="cut">
       <Cutaway {ctx} {scene} {params} />
     </div>
+  {/if}
+  {#if subject && subject.kind !== "star"}
+    <!-- A ringed world's ring, edge to edge (RB3b): the editing grammar's Profile part, read-only until RB1. -->
+    <BodyRing session={ctx.session} {scene} address={subject.address} label={subject.label} depth={ws.depth ?? "science"} />
   {/if}
   {#if params.heat !== false && subject && subject.kind !== "star"}
     <!-- Energy flow (track HF's screen): the world's heat books over its life, from its core history, in the Power card's grammar. -->

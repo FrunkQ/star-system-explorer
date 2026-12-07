@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { layoutFlow, flowRowColumns, powerFlowRows, powerColumn, powerRank, powerReadings, radiatorArea, radiatorNode, heatTemperatures, NOWHERE, JET, FUEL_NODE, type FlowRow, type PowerBooks, type RadiatorRule } from "../src/index.ts";
+import { layoutFlow, flowRowColumns, powerFlowRows, powerColumn, powerRank, powerReadings, radiatorNode, heatTemperatures, NOWHERE, JET, FUEL_NODE, type FlowRow, type PowerBooks, type RadiatorRule } from "../src/index.ts";
 import { Session } from "../src/session.ts";
 import { gmSeat } from "../src/seat.ts";
 import type { PackDoc } from "../src/physics.ts";
@@ -42,11 +42,6 @@ test("bands are as wide as their amounts, tiny ones are hairlines, and nodes bal
 });
 
 const rule: RadiatorRule = JSON.parse(readFileSync(new URL("../../../packs/base-ships/pack.json", import.meta.url), "utf8")).provides.other.ship_design.radiator;
-
-test("radiator area is the waste heat over both faces at the panel's emissivity", () => {
-  // 1 MW at 600 K, both faces, emissivity 0.9: 1e6 / (2 × 0.9 × 5.670e-8 × 600⁴) ≈ 75.6 m².
-  assert.ok(Math.abs(radiatorArea(1e6, 600, rule) - 75.6) < 0.1, String(radiatorArea(1e6, 600, rule)));
-});
 
 test("heat goes to the temperature its part states, else to the one the books leave over", () => {
   const books = { ledger: { heat_by_k: { "300": 5, "900": 7 } } } as unknown as PowerBooks;
@@ -111,7 +106,9 @@ test("the Power card: three columns, broken books from Nowhere on the GM's seat 
     assert.ok(sized.ok && sized.power.radiators?.length === 2, JSON.stringify(sized));
     const hot = sized.power.radiators!.find((x) => x.reject_k === 900)!;
     assert.equal(hot.block, "sse.ship.radiator_area");
-    assert.ok(Math.abs(hot.area_m2 - radiatorArea(hot.heat_w, 900, rule)) < 1e-9 * hot.area_m2);
+    // Stefan-Boltzmann by hand, as a check on the block: A = W / (faces × ε × σ T⁴), σ = 5.670374419e-8 (CODATA 2018).
+    const want = hot.heat_w / ((rule.two_sided ? 2 : 1) * rule.emissivity * 5.670374419e-8 * 900 ** 4);
+    assert.ok(Math.abs(hot.area_m2 / want - 1) < 1e-9, `${hot.area_m2} against ${want}`);
     assert.equal(powerReadings(sized.power, rule).find((x) => x.label === "Hot radiators")?.block, "sse.ship.radiator_area");
     const read = powerReadings(p, rule);
     assert.deepEqual(read.map((x) => x.label), ["Thrust", "Power to spare", "Hot radiators", "Cool radiators", "How visible"]);
@@ -133,11 +130,4 @@ test("the Power card: three columns, broken books from Nowhere on the GM's seat 
   } finally {
     await k.close();
   }
-});
-
-test("the card's radiator sum is the named Equation sse.ship.radiator_area (RK3), checked on its worked example", () => {
-  const f = JSON.parse(readFileSync(new URL("packs/base-physics/formulas/ship.json", root), "utf8")) as { atoms: { id: string; equation: { examples: Record<string, number>[] } }[] };
-  const ex = f.atoms.find((a) => a.id === "sse.ship.radiator_area")!.equation.examples[0]!;
-  const a = radiatorArea(ex.Q!, ex.T!, { emissivity: ex.e!, two_sided: ex.n === 2 });
-  assert.ok(Math.abs(a / ex.A! - 1) < 1e-9, `${a} against ${ex.A}`);
 });

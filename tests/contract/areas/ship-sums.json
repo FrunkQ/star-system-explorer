@@ -1,0 +1,13 @@
+[
+  {"op": "load_stack", "packs": ["$pack:base-physics"]},
+  {"op": "open_universe", "id": "ss1", "seed": "ss1"},
+  {"op": "ship_sums", "ship": "relativistic-probe"},
+  {"op": "ship_sums", "ship": {"name": "Tug", "accel_g": 0.3, "sustained": false, "exhaust_km_s": 4.4, "wet_t": 120, "dry_t": 40, "crew": 4, "cargo_t": 20, "shield_g_cm2": 10}, "shell_m2": 120},
+  {"op": "ship_sums", "ship": {"name": "Legs", "accel_g": 0.1, "sustained": false, "exhaust_km_s": 4, "wet_t": 20, "dry_t": 10}, "legs": [{"dv_m_s": 3000, "cargo_t": 20}, {"dv_m_s": 3000}], "reserve": 0.1, "engine_n": 65600},
+  {"op": "ship_sums", "year": 1990, "build": {"format": "sse.build/1", "name": "Lander", "crew": 2, "shield_g_cm2": 5, "parts": [{"key": "h", "part": "habitat-4m"}, {"key": "l", "part": "landing-leg", "on": "h", "place": "hull", "along": 0.1, "clock_deg": 90}, {"key": "s", "part": "truss", "on": "h", "place": "front"}, {"key": "e", "part": "engine-rl10a-3", "on": "h", "place": "behind"}, {"key": "x", "part": "no-such-part"}]}},
+  {"op": "ship_sums"},
+  {"op": "station_sums", "population": 10000, "living": "home"},
+  {"op": "station_sums", "population": 10000, "living": "home", "port": true, "frame": {"spin_radius_m": 830, "reach_m": 895, "size_m": 2400}},
+  {"op": "station_sums", "population": 2000000, "gravity_g": 1, "frame": {"height_m": 30000, "reach_m": 20000, "size_m": 40000}},
+  {"op": "station_sums", "population": -1}
+]

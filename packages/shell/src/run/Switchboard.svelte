@@ -341,6 +341,7 @@
     <button type="button" data-board-redo disabled={!st.can_redo} onclick={() => table.redo()} title="Ctrl Shift Z">Redo</button>
     <button type="button" class="strong" data-hold-all aria-pressed={!!board.all} onclick={() => act((b) => (b.all ? releaseAll(b) : holdAll(b, "plain")))} title="Hold every screen (H). Release all puts back each line as it was.">{board.all ? "Release all" : "Hold all"}</button>
   </header>
+  {#if st.problem}<p class="problem" role="alert" data-room-problem>{st.problem}</p>{/if}
   <p class="hint">{armed ? (armed.kind === "source" ? "Now press where it goes: Everyone, a role or a screen. Escape to stop." : "Now press a role to move it there, or another screen to swap.") : "Send puts your view on every screen. Drag a dot to a role or a screen, or press it and then the place. Click a line to hold it."}</p>
 
   <div class="cols">
@@ -592,6 +593,10 @@
   button[aria-pressed="true"] {
     background: var(--sse-ink);
     color: var(--sse-on-ink);
+  }
+  .problem {
+    color: var(--sse-warn, var(--sse-ink));
+    font-size: 13px;
   }
   .hint,
   .sub {

@@ -75,10 +75,8 @@ sheet crates/sse-survey/src/lib.rs 3
 sheet crates/sse-time/src/binary.rs 1
 sheet crates/sse-time/src/epoch.rs 6
 sheet crates/sse-weather/src/aerosols.rs 4
-sheet crates/sse-weather/src/circulation.rs 1
 sheet crates/sse-weather/src/formations.rs 4
 sheet crates/sse-weather/src/giants.rs 4
-sheet crates/sse-weather/src/hooks.rs 1
 settings crates/sse-climate/src/lib.rs 2
 settings crates/sse-climate/src/settings.rs 3
 settings crates/sse-codes/src/plan.rs 1
@@ -97,13 +95,13 @@ settings crates/sse-kernel/src/fields.rs 1
 settings crates/sse-kernel/src/frame.rs 1
 settings crates/sse-kernel/src/inventory.rs 1
 settings crates/sse-kernel/src/lib.rs 3
-settings crates/sse-kernel/src/life.rs 3
+settings crates/sse-kernel/src/life.rs 2
 settings crates/sse-kernel/src/nav.rs 2
 settings crates/sse-kernel/src/reference.rs 1
 settings crates/sse-kernel/src/survey.rs 2
 settings crates/sse-kernel/src/systems.rs 3
 settings crates/sse-kernel/src/voyage.rs 1
-settings crates/sse-kernel/src/weather.rs 2
+settings crates/sse-kernel/src/weather.rs 1
 settings crates/sse-light/src/emit.rs 1
 settings crates/sse-light/src/lib.rs 1
 settings crates/sse-light/src/table.rs 1

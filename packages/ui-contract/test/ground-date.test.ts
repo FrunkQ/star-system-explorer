@@ -46,7 +46,10 @@ test("lying snow or frost hides the ground by its share: a sample fades from bar
   const bare = bareColour(tile(0), 0);
   const ice = sampleColour(tile(4), 0);
   const half = sampleColour(tile(0, 128), 0);
-  for (let c = 0; c < 3; c++) assert.ok(Math.abs(half[c]! - (bare[c]! + ice[c]!) / 2) <= 1, `half hidden is halfway: ${half} between ${bare} and ${ice}`);
+  // Halfway in light, not in sRGB numbers: the place reflects half as the snow and half as the ground (areal mixing,
+  // as the kernel mixes its albedo).
+  const lin = (c: number) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : Math.pow((c / 255 + 0.055) / 1.055, 2.4));
+  for (let c = 0; c < 3; c++) assert.ok(Math.abs(lin(half[c]!) - (lin(bare[c]!) + lin(ice[c]!)) / 2) <= 0.004, `half hidden is halfway in light: ${half} between ${bare} and ${ice}`);
   assert.deepEqual(sampleColour(tile(0, 0), 0), sampleColour(tile(0), 0), "no snow lying: bare ground as before");
   assert.deepEqual(sampleColour(tile(4, 0), 0), ice, "ice that is not lying snow (sea ice, a glacier read without a date) stays ice");
   assert.deepEqual(sampleColour(tile(4, 255), 0), ice, "snow that hides it all is ice");

@@ -110,6 +110,30 @@ fn sunlike_systems_lose_their_inner_worlds() {
 }
 
 #[test]
+fn secular_change_keeps_worlds_in_range() {
+    // Twelve generated Sun-like systems aged to their end. Secular change in
+    // a nearly flat system can neither drive a world onto a radial orbit nor
+    // turn it over: both need a world already far out of range. A first-order
+    // theory, with no shift of a world's own rate as its e and tilt grow, did
+    // both near a secular resonance (e 0.99, tilts to 180 degrees).
+    let settings = crate::scenario::settings();
+    let (mut e_top, mut i_top) = (0.0_f64, 0.0_f64);
+    for n in 0..12 {
+        let r = sunlike(n);
+        let a = long_life(&r, &settings, target(&r)).unwrap();
+        for s in &a.run.snapshots {
+            for p in s.planets.iter().filter(|p| !p.engulfed && !p.unbound) {
+                e_top = e_top.max(p.e);
+                i_top = i_top.max(p.i_deg);
+            }
+        }
+    }
+    eprintln!("sun-like secular: largest e {e_top:.3}, largest tilt {i_top:.1} deg");
+    assert!(e_top < 0.9, "e {e_top}");
+    assert!(i_top < 90.0, "tilt {i_top}");
+}
+
+#[test]
 fn generated_golden() {
     let path = format!(
         "{}/../../tests/golden/time-generated.json",

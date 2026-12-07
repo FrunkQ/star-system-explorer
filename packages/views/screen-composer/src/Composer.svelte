@@ -10,6 +10,7 @@
     LAYOUT_AREAS,
     checkPlayerScene,
     checkScreen,
+    keepComposed,
     promotedOf,
     observeOf,
     packSummary,
@@ -97,7 +98,7 @@
   /** Hand the document to the players page on this device (until V4 sends screens over the network). */
   function handOver() {
     try {
-      localStorage.setItem("sse4.composed-screen", JSON.stringify(doc));
+      if (keepComposed(doc)) throw new Error("not kept");
       const playersPage = "players.html?screen=composed";
       window.open(new URL(playersPage, document.baseURI).href, "_blank", "noopener");
     } catch {

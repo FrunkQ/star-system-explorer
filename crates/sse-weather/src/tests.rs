@@ -199,6 +199,42 @@ fn venus_titan_mars_get_their_skies() {
     assert_eq!(b.climate(&fixture("Moon")).cloud_cover_mean, 0.0);
 }
 
+/// GU1: a dry thin-air world holds its everyday dust between storms, sized and coloured as its storms' dust, so its
+/// sky is tan on a calm day; a wet world and an airless one carry none.
+#[test]
+fn dry_thin_air_worlds_keep_their_everyday_dust() {
+    let b = block();
+    let key = TileKey::new(0, 0, 0, 0).unwrap();
+    let dust = |name: &str| -> Vec<f64> {
+        b.field(&fixture(name), Date { day: 0.0 }, key, 4, &[])
+            .cells
+            .iter()
+            .map(|c| {
+                c.aerosols
+                    .iter()
+                    .filter(|a| a.kind == "dust")
+                    .map(|a| a.optical_depth)
+                    .sum()
+            })
+            .collect()
+    };
+    let mars = dust("Mars");
+    assert!(
+        mars.iter().all(|t| *t >= 0.3 && *t < 2.0),
+        "Mars's everyday dust in every cell: {mars:?}"
+    );
+    let cell = &b
+        .field(&fixture("Mars"), Date { day: 0.0 }, key, 4, &[])
+        .cells[0];
+    let a = cell.aerosols.iter().find(|a| a.kind == "dust").unwrap();
+    assert!(a.particle_radius_um > 1.0, "{a:?}");
+    assert!(
+        dust("Earth").iter().all(|t| *t == 0.0),
+        "no dust on wet Earth"
+    );
+    assert!(dust("Moon").iter().all(|t| *t == 0.0), "none in no air");
+}
+
 #[test]
 fn fields_are_deterministic_and_cover_the_tile() {
     let b = block();
@@ -574,19 +610,15 @@ fn gm_orders_clear_skies_and_calm() {
     let storm = trigger_storm(&b, &e, "gm-storm-2", "cyclone", 50.0, 10.0, 0.0, 3.0);
     let clear = order_clear("gm-clear-1", 50.0, 10.0, 500.0, 0.0, 2.0);
     let calm = order_calm("gm-calm-1", 50.0, 10.0, 500.0, 0.0, 2.0);
-    let r = b.report(
-        &e,
-        Date { day: 0.1 },
-        50.0,
-        10.0,
-        &[storm.clone(), clear, calm],
-        None,
-    );
+    // Half way through the storm's life, once its cloud has wound up (RC2: a storm a few hours old has barely
+    // touched the day's cloud, and the place was clear that morning).
+    let day = Date { day: 1.5 };
+    let r = b.report(&e, day, 50.0, 10.0, &[storm.clone(), clear, calm], None);
     assert_eq!(r.cloud_cover, 0.0);
     assert!(r.wind_km_h < 10.0, "{}", r.wind_km_h);
-    // Before the order starts, the storm's cloud is there.
-    let before = b.report(&e, Date { day: 0.1 }, 50.0, 10.0, &[storm], None);
-    assert!(before.cloud_cover > 0.5);
+    // Without the order, the storm's cloud is there.
+    let before = b.report(&e, day, 50.0, 10.0, &[storm], None);
+    assert!(before.cloud_cover > 0.5, "{}", before.cloud_cover);
 }
 
 #[test]

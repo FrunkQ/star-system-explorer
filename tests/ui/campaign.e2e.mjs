@@ -11,6 +11,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { go, more } from "./nav.mjs";
@@ -88,10 +89,13 @@ try {
     const dl = gm.waitForEvent("download");
     await cd.getByRole("button", { name: "Save campaign" }).click();
     const file = await dl;
-    assert.match(file.suggestedFilename(), /^sse-campaign-kestrel-\d{4}-\d\d-\d\d\.json$/);
-    const path = join(tmpdir(), `u10-${port}.json`);
+    assert.match(file.suggestedFilename(), /^sse-campaign-kestrel-\d{4}-\d\d-\d\d\.json\.gz$/);
+    const path = join(tmpdir(), `u10-${port}.json.gz`);
     await file.saveAs(path);
-    assert.equal(JSON.parse(readFileSync(path, "utf8")).state_hash, h1);
+    // Gzipped (save size, 6 Dec 2026).
+    const saved = readFileSync(path);
+    assert.deepEqual([saved[0], saved[1]], [0x1f, 0x8b], "the campaign file is gzipped");
+    assert.equal(JSON.parse(gunzipSync(saved).toString("utf8")).state_hash, h1);
 
     // Start fresh: Kestrel Reach as shipped.
     await cd.getByRole("button", { name: "Start fresh…" }).click();
@@ -108,7 +112,7 @@ try {
     const give = (name, body) => od.getByLabel("File", { exact: true }).setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(body) });
     await give("hello.json", JSON.stringify({ hello: "world" }));
     await od.locator("[data-opened='unknown']").getByText(/not one SSE4 recognises/).waitFor();
-    const other = JSON.parse(readFileSync(path, "utf8"));
+    const other = JSON.parse(gunzipSync(readFileSync(path)).toString("utf8"));
     await give("from-elsewhere.json", JSON.stringify({ ...other, root: "u:elsewhere", export: { ...other.export, root: "u:elsewhere" } }));
     assert.match(await od.locator("[data-offered-problem]").innerText(), /cannot be opened here: it belongs to u:elsewhere/);
     await give("world.ubox", "PK");

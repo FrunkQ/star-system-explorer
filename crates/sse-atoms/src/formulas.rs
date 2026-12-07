@@ -57,6 +57,8 @@ const FAMILIES: &[&str] = &[
     "dust",
     "pulse",
     "flight",
+    // One set of station sums (SS2).
+    "station",
 ];
 
 /// The base pack's formula files, by family: `(family, text)`.

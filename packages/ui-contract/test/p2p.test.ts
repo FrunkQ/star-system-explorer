@@ -332,7 +332,7 @@ test("record writes travel to players: a ship made, its tanks and its flight log
     await until(() => p.status.state === "live" && (p.status as { seq: number }).seq === host.state().seq, "phone caught up");
     assert.equal(await p.session!.stateHash(), await gm.stateHash(), "in step after record writes");
     // A player seat cannot send one.
-    const t = await p.session!.send({ kind: "record", op: "set_kept", ask: { address: ship, kind: "fuel.propellant_t", value: 9, at_s: 0 } });
+    const t = await p.session!.send({ kind: "write", op: "set_kept", ask: { address: ship, kind: "fuel.propellant_t", value: 9, at_s: 0 } });
     assert.equal(t.status, "refused");
   } finally {
     for (const k of ks) await k.close();

@@ -349,18 +349,20 @@ pub fn mastin_height_mer_km(a: &AerosolSettings, mer_kg_s: f64) -> f64 {
     mastin_height_km(a, mer_kg_s / a.magma_dre_kg_m3)
 }
 
-/// Brunt-Väisälä frequency of an isothermal stratosphere, s⁻¹.
-pub fn n_strat(g: f64, molar_kg: f64, t_k: f64) -> f64 {
-    let cp = 3.5 * R_GAS / molar_kg;
+/// Brunt-Väisälä frequency of an isothermal stratosphere, s⁻¹, for an air whose heat
+/// capacity is `cp` J kg⁻¹ K⁻¹ (VC1: [`sse_climate::air_heat::air_cp`]).
+pub fn n_strat(g: f64, cp: f64, t_k: f64) -> f64 {
     g / m::sqrt(cp * t_k)
 }
 
 /// Height ratio of a buoyant plume on this world to the same plume on Earth.
-pub fn atmosphere_factor(a: &AerosolSettings, c: &Conditions) -> f64 {
+pub fn atmosphere_factor(a: &AerosolSettings, w: &WeatherSettings, c: &Conditions) -> f64 {
     let e = &a.earth;
-    let n_e = n_strat(e.gravity_m_s2, e.molar_kg, e.t_strat_k);
+    // Earth's air is two-atom: 7/2 R per mole (JANAF's N2 and O2 at 220 K give 3.50 R).
+    let n_e = n_strat(e.gravity_m_s2, 3.5 * R_GAS / e.molar_kg, e.t_strat_k);
     let t_strat = c.t_eff_k() * m::pow(0.5, 0.25);
-    let n = n_strat(c.gravity_m_s2, c.mean_molar_kg, t_strat);
+    let cp = sse_climate::air_heat::air_cp(&w.climate, c, t_strat);
+    let n = n_strat(c.gravity_m_s2, cp, t_strat);
     let rho = c.pressure_bar * 1.0e5 * c.mean_molar_kg / (R_GAS * c.t_surface_k);
     m::pow(c.gravity_m_s2 / e.gravity_m_s2, 0.25)
         * m::pow(e.density_kg_m3 / rho, 0.25)
@@ -379,6 +381,7 @@ fn thin(a: &AerosolSettings, c: &Conditions) -> bool {
 /// Plume height above the vent, km, and whether it is ballistic.
 pub fn plume_height_km(
     a: &AerosolSettings,
+    w: &WeatherSettings,
     c: &Conditions,
     mer_kg_s: f64,
     speed: f64,
@@ -387,7 +390,7 @@ pub fn plume_height_km(
         (ballistic_height_km(speed, c.gravity_m_s2), true)
     } else {
         (
-            mastin_height_mer_km(a, mer_kg_s) * atmosphere_factor(a, c),
+            mastin_height_mer_km(a, mer_kg_s) * atmosphere_factor(a, w, c),
             false,
         )
     }
@@ -493,7 +496,7 @@ fn veils(
         if e.so2_kg <= 0.0 || date.day < e.day {
             continue;
         }
-        let (h, _) = plume_height_km(a, c, eruption_mer(a, e), 0.0);
+        let (h, _) = plume_height_km(a, w, c, eruption_mer(a, e), 0.0);
         if h * 1000.0 + e.vent_height_m <= trop {
             continue; // tropospheric sulphate rains out within weeks
         }
@@ -744,12 +747,12 @@ pub fn prepare(
     let fac = if thin(a, c) {
         1.0
     } else {
-        atmosphere_factor(a, c)
+        atmosphere_factor(a, w, c)
     };
     // Steady volcanoes: a degassing plume and a vog streak (no ash).
     for v in &src.volcanoes {
         let speed = v.vent_speed_m_s.unwrap_or(a.ballistic.steady_speed_m_s);
-        let (h, bal) = plume_height_km(a, c, v.outgassing_kg_s, speed);
+        let (h, bal) = plume_height_km(a, w, c, v.outgassing_kg_s, speed);
         let mut p = streak_plume(
             a,
             w,
@@ -785,7 +788,7 @@ pub fn prepare(
         }
         let mer = eruption_mer(a, e);
         let speed = e.vent_speed_m_s.unwrap_or(a.ballistic.eruption_speed_m_s);
-        let (h, bal) = plume_height_km(a, c, mer, speed);
+        let (h, bal) = plume_height_km(a, w, c, mer, speed);
         let mut p = streak_plume(
             a,
             w,
@@ -1006,6 +1009,7 @@ fn add(list: &mut Vec<Aerosol>, kind: &str, tau: f64, colour: [f64; 3]) {
             colour,
             particle_radius_um: 0.0,
             at_nm: 0.0,
+            absorption: 1.0,
         });
     }
 }

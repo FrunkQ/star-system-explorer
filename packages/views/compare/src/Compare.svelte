@@ -305,7 +305,7 @@
       <GiantLab session={ctx.session} />
     {:else if grid && look}
       <div class="frame globes" class:space={look === "true"} data-portraits={grid.placed.length}>
-        <Lineup3D {ctx} system={scene.system} placed={grid.placed} width={Math.max(280, w - 8)} height={grid.height} base={0} {look} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} still onsurfaces={(n) => (surfaceCount = n)} onfail={() => (noGpu = true)} />
+        <Lineup3D {ctx} system={scene.system} placed={grid.placed} width={Math.max(280, w - 8)} height={grid.height} base={0} {look} wire={shownView.wire} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} still onsurfaces={(n) => (surfaceCount = n)} onfail={() => (noGpu = true)} />
         <svg width={Math.max(280, w - 8)} height={grid.height} role="img" aria-label={`Portraits, every body drawn the same size, not to scale: ${grid.placed.map((p) => p.item.label).join(", ")}`}>
           {#each grid.placed as p (p.item.key)}
             <g class="disc" data-item={p.item.key} role="button" tabindex="0" aria-label={`${p.item.label}, ${tidy(p.item.radius_km)}`} aria-pressed={ws.selection === p.item.key} onclick={() => pick(p.item)} onkeydown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), pick(p.item))}>
@@ -321,7 +321,7 @@
       <p class="note empty">Nothing to compare. Add bodies from this system, the campaign or the reference objects.</p>
     {:else}
       <div class="frame" class:globes={look} class:space={look === "true"} class:free={look && shownView.seen === "free"} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} role="presentation">
-      {#if look}<Lineup3D {ctx} system={scene.system} placed={lineup.placed} width={svgW} height={H} {base} {look} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} onfail={() => (noGpu = true)} />{/if}
+      {#if look}<Lineup3D {ctx} system={scene.system} placed={lineup.placed} width={svgW} height={H} {base} {look} wire={shownView.wire} view={globeView} {pace} colour={fill} own={selectable} given={starGiven} {lumps} onfail={() => (noGpu = true)} />{/if}
       <svg width={svgW} height={H} role="img" aria-label={`Size comparison${mode === "log" ? ", not to scale (log)" : ""}: ${summary}`}>
         <HatchDefs prefix="cmp" />
         {#if lineup.limb}

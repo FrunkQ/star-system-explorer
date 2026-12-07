@@ -49,6 +49,7 @@ import melt_rows  # noqa: E402
 import colourant_rows  # noqa: E402
 import dust_rows  # noqa: E402
 import shrink_rows  # noqa: E402
+import gas_heat_rows  # noqa: E402
 
 JULIAN_YEAR_S = 31557600.0
 
@@ -152,6 +153,7 @@ SOURCES = {
     "mcgaugh2016": ("McGaugh, S. S., Lelli, F. and Schombert, J. M. 2016, Phys. Rev. Lett. 117, 201101: radial acceleration relation in rotationally supported galaxies", "10.1103/PhysRevLett.117.201101", None, "verified"),
     "randall2008": ("Randall, S. W. et al. 2008, ApJ 679, 1173: constraints on the self-interaction cross section of dark matter from the Bullet Cluster", "10.1086/587859", None, "verified"),
     "desi2024": ("DESI Collaboration (Adame, A. G. et al.) 2025, JCAP 02, 021: DESI 2024 VI, cosmological constraints from baryon acoustic oscillations", "10.1088/1475-7516/2025/02/021", None, "verified"),
+    "irwin2022-hazy": ("Irwin, P. G. J., Teanby, N. A., Fletcher, L. N., Toledo, D., Orton, G. S., Wong, M. H. et al. 2022, J. Geophys. Res. Planets 127, e2022JE007189: Hazy Blue Worlds, a holistic aerosol model for Uranus and Neptune, including dark spots (tables 2 to 4: the aerosol layers' depths, sizes and retrieved imaginary indices)", None, "https://doi.org/10.1029/2022JE007189", "verified"),
     "braude2020": ("Braude, A. S., Irwin, P. G. J., Orton, G. S. and Fletcher, L. N. 2020, Icarus 338, 113589: colour and tropospheric cloud structure of Jupiter from MUSE/VLT, retrieving a universal chromophore (table 3, retrieved imaginary index of the chromophore)", None, "https://arxiv.org/abs/1912.00918", "verified"),
     "fudge-register": ("SSE4 fudge register: an authored stand-in kept because no measured value fits (reason in docs/fudges.md)", None, "https://github.com/FrunkQ/star-system-explorer/blob/main/docs/fudges.md", "authored"),
 }
@@ -782,8 +784,50 @@ MIXTURES = [
          "lambda_nm": [450.0, 500.0, 550.0, 600.0, 650.0, 700.0, 750.0, 800.0, 850.0, 900.0, 950.0],
          "n": [1.4] * 11,
          "k": [0.033, 0.023, 0.016, 0.0107, 0.0077, 0.0081, 0.0078, 0.0065, 0.0091, 0.0083, 0.007],
-         "src": "braude2020", "retrieved_radius_um": 0.05,
+         "src": "braude2020", "retrieved_radius_um": 0.05, "size_variance": 0.05,
          "note": "k: Braude et al. 2020 table 3, their chosen universal solution (chromophore radius 0.05 um over a cloud of index 1.42 and radius 1 um); index and radius were found together, so the haze is drawn at 0.05 um with the weather's chromophore mass held (they find the mass robust to the radius and in agreement with Sromovsky et al. 2017); retrieved from the North Equatorial Belt's limb darkening with Carlson et al. 2016 as the prior, so it is a fit to Jupiter, not a laboratory measurement. n: held at 1.4, the value they fixed at 700 nm. Below 450 nm the nearest row is used (Sromovsky et al. 2017 carried Carlson's index log-linearly there); the 850 nm bump may be a methane-band artefact, as they say"}}},
+    # L4: the haze Uranus and Neptune hold where their methane condenses (Irwin et al. 2022's Aerosol-2), the layer
+    # that sets how pale each is. Its index is a retrieval from the two worlds' own spectra.
+    {"id": "ice-giant-haze", "names": {"physics": "methane-condensation haze (Aerosol-2)", "plain": "ice giant haze", "story": "ice giant haze"},
+     "recipe": {}, "by": "mass", "src": "irwin2022-hazy", "check": "verified",
+     "note": "photochemical haze from the stratosphere held where methane condenses on it, near 1.5 bar on Uranus and 2 bar on Neptune; its make-up is unknown",
+     "optical": {"refractive_index": {
+         "lambda_nm": [400.0, 500.0, 600.0, 700.0, 800.0],
+         "n": [1.4] * 5,
+         "k": [1.37e-3, 1.48e-3, 5.7e-4, 1.80e-3, 3.19e-3],
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.6, "size_variance": 0.3,
+         "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-2, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 1.61e-3, 1.35e-3, 9.65e-4, 1.37e-3, 4.89e-3; Neptune 1.13e-3, 1.61e-3, 1.76e-4, 2.22e-3, 1.48e-3 at 0.4 to 0.8 um): least absorbing from 0.4 to 0.6 um, as they say. n: held at 1.4, the value they fixed for every layer. Radius 0.6 um, their Uranus sample inside the 0.3 to 0.8 um both worlds span (Neptune's 0.68); gamma size spread of variance 0.3, as they fit it"}}},
+    # L4: the deep haze Uranus and Neptune hold where hydrogen sulphide condenses (Irwin et al. 2022's Aerosol-1),
+    # and the same darkened, as they fit dark spots.
+    {"id": "ice-giant-deep-haze", "names": {"physics": "hydrogen sulphide ice and haze (Aerosol-1)", "plain": "ice giant deep haze", "story": "ice giant deep haze"},
+     "recipe": {}, "by": "mass", "src": "irwin2022-hazy", "check": "verified",
+     "note": "H2S ice condensed on photochemical haze below about 5 bar on Uranus and Neptune, so not a conservative scatterer",
+     "optical": {"refractive_index": {
+         "lambda_nm": [400.0, 500.0, 600.0, 700.0, 800.0],
+         "n": [1.4] * 5,
+         "k": [3.87e-5, 6.5e-6, 3.75e-4, 1.26e-3, 6.71e-4],
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.05, "size_variance": 0.05,
+         "note": "k: Irwin et al. 2022 tables 3 and 4, Aerosol-1, the mean of Uranus's and Neptune's 'Mean 1' imaginary indices at each wavelength (Uranus 6.73e-5, 1.10e-6, 2.96e-4, 1.39e-3, 2.12e-4; Neptune 1.00e-5, 1.19e-5, 4.54e-4, 1.13e-3, 1.13e-3 at 0.4 to 0.8 um): least absorbing near 0.4 to 0.5 um, as they say. n 1.4 and radius 0.05 um with a gamma spread of variance 0.05, as they fix them"}}},
+    {"id": "darkened-deep-haze", "names": {"physics": "darkened hydrogen sulphide ice and haze (dark spot)", "plain": "darkened deep haze", "story": "darkened deep haze"},
+     "recipe": {}, "by": "mass", "src": "irwin2022-hazy", "check": "verified",
+     "note": "the deep haze inside an ice giant's dark spot, its particles darkened",
+     "optical": {"refractive_index": {
+         "lambda_nm": [400.0, 800.0],
+         "n": [1.4, 1.4],
+         "k": [1.0e-3, 1.0e-3],
+         "src": "irwin2022-hazy", "retrieved_radius_um": 0.05, "size_variance": 0.05,
+         "note": "Irwin et al. 2022 section 5: dark spots fitted by setting Aerosol-1's imaginary index to 0.001 at all wavelengths inside the spot (their prior, not a retrieval), which shows the spot at 467 and 547 nm and not at longer wavelengths"}}},
+    # L4: the giants' main cloud as Braude et al. 2020 retrieved it, so the colour column scatters it as the
+    # particles they fitted (Mie over their size spread), not as a stand-in white sheet.
+    {"id": "main-cloud", "names": {"physics": "main tropospheric cloud (retrieved)", "plain": "main cloud", "story": "main cloud"},
+     "recipe": {}, "by": "mass", "src": "braude2020", "check": "verified",
+     "note": "the thick global cloud near 1.4 bar under Jupiter's ammonia ice; its make-up is uncertain (ammonia ice best fits its index; Irwin et al. 2026 suggest water ice mixed in)",
+     "optical": {"refractive_index": {
+         "lambda_nm": [450.0, 950.0],
+         "n": [1.42, 1.42],
+         "k": [1.0e-9, 1.0e-9],
+         "src": "braude2020", "retrieved_radius_um": 1.0, "size_variance": 0.05,
+         "note": "Braude et al. 2020 table 4, their chosen universal solution: cloud real index 1.42 (ammonia ice; 1.6 and above fit poorly, section 4.2) and effective radius 1 um, gamma size spread of variance 0.05; the imaginary index stays at their 1e-9 prior, a conservative cloud. n held flat across the visible"}}},
     # Ship fuels by mass, one per base-nav fuel id ("fuel-" + id). Antimatter has no row: no stored density.
     {"id": "fuel-hydrogen", "names": {"physics": "liquid hydrogen", "plain": "hydrogen fuel", "story": "hydrogen"},
      "recipe": {"h2": 1.0}, "by": "mass", "src": "fudge-register", "check": "authored"},
@@ -989,6 +1033,11 @@ for _k, _v in photo_rows.SOURCES.items():
     assert _k not in SOURCES, _k
     SOURCES[_k] = _v
 photo_rows.apply(SUBSTANCES, val)
+# VC1: gases' heat capacities for the dry adiabat, and sulphuric acid as a cloud (scripts/gas_heat_rows.py).
+for _k, _v in gas_heat_rows.SOURCES.items():
+    assert _k not in SOURCES, _k
+    SOURCES[_k] = _v
+gas_heat_rows.apply(SUBSTANCES, val)
 # Lines ions give off: nebular forbidden lines and comet ion tails (scripts/emission_rows.py).
 for _k, _v in emission_rows.SOURCES.items():
     assert _k not in SOURCES, _k

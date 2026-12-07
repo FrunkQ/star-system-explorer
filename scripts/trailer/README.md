@@ -51,3 +51,26 @@ export default {
 ```
 
 Not part of CI and not part of `scripts/check.sh`.
+
+## The photoreal ladder (L1)
+
+`ladder.mjs` takes one picture of every rung of the zoom ladder (cosmic web, galaxies nearby, the galaxy, local stars,
+the sky, the Solar System, worlds from orbit, giants, small bodies, the ground at human height, a cave, inside a giant)
+in every view style each offers (Chart, 3D, Wireframe, True), and puts them on one sheet. Re-run it after any render
+change and compare with the last run. It is a record for people, never a test gate.
+
+```
+npm run build
+node scripts/trailer/ladder.mjs --out ../shots/L1-2026-12-06 --poi                   # every rung, every style, and the points of interest
+node scripts/trailer/ladder.mjs --out ../shots/L1-next --against ../shots/L1-2026-12-06   # marks what changed
+node scripts/trailer/ladder.mjs --gpu --channel chrome --out C:\Development\sse4-project-files\sse4\handover-screens\L1-screens\run-1 --poi   # AC-ProArt, RTX 4070
+```
+
+The rungs are place links in `ladder-rungs.mjs` (the same `#chart/...` links the address bar shows), so a rung is
+one line to add. A rung with no view yet (the descent from orbit) stays in the list as `missing` so the hole shows.
+Each rung and style gives `<rung>/<style>.png` (whole window) and `<style>-view.png` (the view's canvas);
+`report.json` says for each whether it drew, was greyed (with the button's own reason), failed, or came out empty, and
+which GPU drew; `sheet.html` and `sheet.png` lay it all out. `--poi` adds points of interest: region scans
+(GU3d) find labelled features on Mars, the Moon, Io, Earth and Mercury, and each is shot from the ground and the
+drone, standing south and looking north; `poi/poi.json` records world, place, feature id, kind and name. Pictures go
+to project files `sse4/handover-screens/L1-screens/`, never the repo.

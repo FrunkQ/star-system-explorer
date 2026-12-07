@@ -12,12 +12,12 @@
   import { airFactsOf, airFromOptics, airRequest } from "../../renderer/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { createShare, type Share } from "./share.svelte.ts";
-  import { clearStored, download, fullSave, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
+  import { clearStored, download, fullSave, packCameFrom, pruneKeptPacks, readStored, setAside, slimSave, writeStored } from "./campaign-store.ts";
   import YourData from "./YourData.svelte";
   import { bytesWords, clearAll, downloadText, opening as markOpening, resetSettings, restoreSetAside, setAsideText, unfinishedOpen, watchProblems, type DiagnosticState } from "./your-data.ts";
-  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave } from "../../ui-contract/src/index.ts";
+  import { checkCampaignSave, makeCampaignSave, saveFileName, savedEvents, type CampaignSave, allMade, keepComposed, mergeMade, onMade, readMade, writeMade } from "../../ui-contract/src/index.ts";
   import { campaignWrites, clockElapsed, clockFromSave, clockSaved, fromYears, presentSecond, reopenAt, shiftTo, type SessionClock } from "../../ui-contract/src/index.ts";
-  import { CONVERTER_URL, askPlan, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
+  import { CONVERTER_URL, askPlan, fileText, checkPackDoc, fetchPlanned, sheetWords, unmetNeeds, type NeedsPlan, creditWords, fetchExplorers, previewStack, reportWords, sniffFile, stackPacks as addPacks, v3SaveText, type ExplorersListing, type PackDoc, type Sniffed, type StackPreview } from "../../ui-contract/src/index.ts";
   import TableStatus from "./run/TableStatus.svelte";
   import LensPanel from "./LensPanel.svelte";
   import SoundControl from "../../sound/src/SoundControl.svelte";
@@ -89,7 +89,6 @@
   import { checkPostcard, looksLikePostcard, readPostcard, postcardBlocker, isPostcard, fixDate, addBookmark } from "../../ui-contract/src/index.ts";
   import lifeDoc from "./documents/life.gm.json";
   import stylesScreenDoc from "./documents/styles.gm.json";
-  import routeDoc from "./documents/route.gm.json";
   import windowDoc from "./documents/window.gm.json";
   import storiesDoc from "./documents/stories.gm.json";
   import cutawayDoc from "./documents/cutaway.gm.json";
@@ -97,7 +96,6 @@
   import { PLAYER_STACK } from "../../views/player-stack/src/index.ts";
   import oracDoc from "./documents/orac.requests.json";
   import sceneDoc from "./documents/kestrel.scene.json";
-  import worldsDoc from "./documents/kestrel.worlds.json";
   import derivationsDoc from "./documents/derivations.base.json";
   import stackDoc from "./documents/stack.json";
   import factsDoc from "./documents/kestrel.player-facts.json";
@@ -129,9 +127,7 @@
   import { perf } from "../../ui-contract/src/index.ts";
   import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
 
-  // World stacks (P4) ride on their subjects; until the kernel serves them they come from a fixture document.
-  const worlds = new Map((worldsDoc as unknown as { links: { body: string; fixture: string }[] }).links.map((w) => [w.body, w.fixture]));
-  const base = { ...(sceneDoc as unknown as SystemScene), subjects: (sceneDoc as unknown as SystemScene).subjects.map((x) => (worlds.has(x.address) ? { ...x, world_fixture: worlds.get(x.address) } : x)) };
+  const base = sceneDoc as unknown as SystemScene;
   const derivations = derivationsDoc as unknown as DerivationDoc;
   const ws = createWorkspace(base.now_yr);
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
@@ -160,7 +156,7 @@
   let scene = $state<SystemScene>(base);
 
   // Each screen document is checked before anything mounts; the GM switches between them.
-  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, route: routeDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
+  const SCREENS: Record<string, ScreenDoc> = { system: workspaceDoc as unknown as ScreenDoc, physics: physicsDoc as unknown as ScreenDoc, packs: packsDoc as unknown as ScreenDoc, reference: referenceDoc as unknown as ScreenDoc, screens: screensDoc as unknown as ScreenDoc, data: dataDoc as unknown as ScreenDoc, symbols: symbolsDoc as unknown as ScreenDoc, body: bodyDoc as unknown as ScreenDoc, compare: compareDoc as unknown as ScreenDoc, life: lifeDoc as unknown as ScreenDoc, styles: stylesScreenDoc as unknown as ScreenDoc, window: windowDoc as unknown as ScreenDoc, stories: storiesDoc as unknown as ScreenDoc, cutaway: cutawayDoc as unknown as ScreenDoc, ...Object.fromEntries(MORE_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(GAME_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RENDER_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(RUN_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ATLAS_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(ROLLCALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(POSTCARD_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(EXOTIC_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(FORMATION_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SMALL_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(SYSTEM_EDIT_SCREENS.map((m) => [m.value, m.doc])), ...Object.fromEntries(BUILDER_SCREENS.map((m) => [m.value, m.doc])), ...PLACE_SCREENS };
   const checks = Object.fromEntries(Object.entries(SCREENS).map(([k, d]) => [k, checkScreen(d, REGISTRY)]));
   const badScreens = Object.values(checks).flatMap((c) => (c.ok ? [] : c.errors));
   const screen = $derived.by((): CheckedScreen | null => {
@@ -515,12 +511,18 @@
     ws.playbook = playbookFrom(save.workspace.playbook);
     ws.layouts = layoutsFrom(save.workspace.layouts);
     solEntered = typeof save.workspace.sol_sheet === "string" ? save.workspace.sol_sheet : null;
+    mergeMade(save.workspace.made);
     savedAt = save.saved_at;
     const events = savedEvents(save);
     keptNote = `Reopened the campaign kept ${new Date(save.saved_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}: ${events} ${events === 1 ? "event" : "events"}.`;
     if (!im.stack_matches) keptNote += " The physics loaded now differs from the physics it was kept with: results may differ.";
     if (im.state_hash !== save.state_hash) keptNote += " Its state differs from when it was kept.";
     return save.export;
+  }
+  /** The workspace as the campaign file keeps it: the one list, so the autosave watches exactly what is saved. */
+  function workspaceNow(): CampaignSave["workspace"] {
+    void madeChanges;
+    return JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], made: allMade(), ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"];
   }
   async function currentSave(): Promise<CampaignSave | null> {
     const s = session;
@@ -533,23 +535,20 @@
       root: ROOT,
       state_hash: await s.stateHash(),
       export: ex.export,
-      workspace: JSON.parse(JSON.stringify({ applied: ws.applied, undo: ws.undo, redo: ws.redo, now_yr: ws.now_yr, clock: clockSaved(ws.time!), overlay_anchors: ws.overlay_anchors ?? {}, unit_choices: ws.unit_choices ?? {}, could_quiet: ws.could_quiet ?? [], party: ws.party ?? null, bookmarks: ws.bookmarks ?? [], playbook: ws.playbook, layouts: ws.layouts ?? [], ...(solEntered ? { sol_sheet: solEntered } : {}) })) as CampaignSave["workspace"],
+      workspace: workspaceNow(),
       saved_at: new Date().toISOString(),
       ...(st.added.length || st.campaign ? { stack: { added: st.added as unknown as Json[], campaign: (st.campaign ?? null) as unknown as Json } } : {}),
     });
   }
-  // Autosave: after each change of state (or of the ruler's time, or the undo stack), once things settle.
+  // Autosave: after each change of state, of the stack, or of anything the workspace keeps (read through the same
+  // workspaceNow the save uses, so a field added to the save is watched too: party, unit choices, overlay anchors and
+  // "could quiet" were saved but not watched before 6 Dec 2026), once things settle.
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   $effect(() => {
     void status.hash;
     void status.stack;
-    void ws.now_yr;
     void ws.campaign_now_yr;
-    void ws.undo.length;
-    void ws.redo.length;
-    void ws.bookmarks;
-    void ws.playbook;
-    void ws.layouts;
+    if (ws.time) void workspaceNow();
     if (!session || !status.hash) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
@@ -562,7 +561,7 @@
   });
   async function saveFile() {
     const save = await currentSave();
-    if (save) download(save, saveFileName(save.title, save.saved_at));
+    if (save) await download(save, saveFileName(save.title, save.saved_at));
   }
   async function diagnosticState(): Promise<DiagnosticState> {
     const save = session ? await currentSave() : null;
@@ -586,7 +585,7 @@
   let offered = $state<{ save: CampaignSave | null; problems: string[]; name: string } | null>(null);
   let confirmFresh = $state(false);
   // The one Open door (V3 gap 28): any file, named by what is inside it, with the one way to open it.
-  let given = $state<{ name: string; sniffed: Sniffed; text: string; bytes: Uint8Array; from?: ExplorersListing } | null>(null);
+  let given = $state<{ name: string; sniffed: Sniffed; text: string; bytes: Uint8Array; from?: ExplorersListing; link?: string } | null>(null);
   let makeFile = $state<{ text: string; name: string } | null>(null);
   let packCheck = $state<StackPreview | null>(null);
   let packNote = $state<string | null>(null);
@@ -607,14 +606,23 @@
       return;
     }
     const docs = r.packs.map((x) => x.doc);
+    // Each fetched pack is named in saves by the link it came from (save size, 6 Dec 2026).
+    for (const p of needSheet.plan.packs) packCameFrom(p, p.metaUrl);
     needSheet = { ...needSheet, busy: false, docs, why: null };
     packCheck = null;
     packCheck = await previewStack(session, scene, [...(session.stack().added as PackDoc[]), ...docs, o.sniffed.doc as PackDoc], { report: (o.sniffed.doc as PackDoc).id });
   }
-  async function offerFile(name: string, bytes: Uint8Array, from?: ExplorersListing) {
-    const text = new TextDecoder().decode(bytes);
+  async function offerFile(name: string, given_bytes: Uint8Array, from?: ExplorersListing, link?: string) {
+    // A downloaded campaign (and any gzipped file) is unzipped first (save size, 6 Dec 2026).
+    let opened: { text: string; bytes: Uint8Array };
+    try {
+      opened = await fileText(given_bytes);
+    } catch {
+      opened = { text: "", bytes: given_bytes };
+    }
+    const { text, bytes } = opened;
     const sniffed = sniffFile(name, text, bytes);
-    given = { name, sniffed, text, bytes, ...(from ? { from } : {}) };
+    given = { name, sniffed, text, bytes, ...(from ? { from } : {}), ...(link ? { link } : {}) };
     offered = null;
     packCheck = null;
     packNote = null;
@@ -669,6 +677,7 @@
       return openMake("import");
     }
     if (k === "pack" && session && packCheck?.ok) {
+      if (o.link) packCameFrom(o.sniffed.doc as PackDoc, o.link);
       const r = await addPacks(session, ws, $state.snapshot([...(session.stack().added as PackDoc[]), ...(needSheet?.docs ?? []), o.sniffed.doc as PackDoc]) as PackDoc[]);
       packNote = r.status === "applied" ? "Added. Every value it touches is worked out again and labelled." : r.status === "refused" ? r.reason : "Not added.";
     }
@@ -691,12 +700,15 @@
     const r = await fetchExplorers(raw, timedFetch);
     if (!r.ok) return void (explorersNote = r.why);
     const name = r.listing.pack ? `${r.listing.pack.id}-${r.listing.pack.version}.json` : `${r.listing.source.title || "campaign"}.json`;
-    await offerFile(name, r.bytes, r.listing);
+    await offerFile(name, r.bytes, r.listing, raw);
     openCampaign();
   }
   async function reopenOffered() {
     if (!offered?.save) return;
-    const bad = writeStored(await slimSave(offered.save));
+    // A file names its packs (save size, 6 Dec 2026): each must be in this browser or fetched from Explorers first.
+    const got = await fullSave(offered.save, timedFetch);
+    if (!got.save) return void (offered = { ...offered, problems: [got.problem ?? "a pack it uses is missing"], save: null });
+    const bad = writeStored(await slimSave(got.save));
     if (bad) return void (offered = { ...offered, problems: [`it could not be kept to reopen: ${bad}`], save: null });
     location.reload();
   }
@@ -737,13 +749,22 @@
   // Lenses (U9, H8.6): what the GM sees for the job in hand. Switching never changes data, time or selection.
   function loadMine(): Lens[] {
     try {
-      const raw = JSON.parse(loadPref("lenses") ?? "[]") as unknown[];
+      const raw = readMade("lenses") as unknown[];
       return raw.filter((l) => checkLens(l).length === 0).map((l) => ({ ...(l as Lens), origin: "mine" as const }));
     } catch {
       return [];
     }
   }
   let mine = $state<Lens[]>(loadMine());
+  // Everything the user made outside the kernel travels with the campaign (made.ts): a reopened campaign puts its own
+  // lenses back, and any change to a made thing is saved like any other change.
+  let madeChanges = $state(0);
+  $effect(() =>
+    onMade((kind) => {
+      madeChanges++;
+      if (kind === "lenses") mine = loadMine();
+    }),
+  );
   // Desks (top-level design 2.3): what the GM is doing. The desk arms the verbs (Build edits, Explore and Run do not) and
   // picks the lens it opens with; "See as" changes the lens for this desk only, remembered on this device.
   // The desks are data (TM1, three desks design section 10): the switch's words, keys and hints, the lens each opens
@@ -864,12 +885,12 @@
   }
   function saveLens(l: Lens) {
     mine = [...mine.filter((x) => x.id !== l.id), l];
-    savePref("lenses", JSON.stringify($state.snapshot(mine)));
+    writeMade("lenses", $state.snapshot(mine));
     chooseLens(l.id);
   }
   function deleteLens(id: string) {
     mine = mine.filter((x) => x.id !== id);
-    savePref("lenses", JSON.stringify($state.snapshot(mine)));
+    writeMade("lenses", $state.snapshot(mine));
     chooseLens(defaultLens(session?.device()?.tier));
     lensDialog?.close();
   }
@@ -1200,8 +1221,7 @@
         const read0 = sceneFromResolved(r.result, v.title);
         // The Solar System's sheet marks a few values unverified: those bodies carry the mark on the GM's view.
         const marks = v.system === SOL ? solUnverified : null;
-        const ids = v.system === SOL ? solIds : null;
-        const read = marks?.size || ids?.size ? { ...read0, subjects: read0.subjects.map((x) => ({ ...x, ...(marks?.has(x.address) ? { stamps: [...x.stamps, "unverified"] } : {}), ...(ids?.has(x.address) ? { world_fixture: ids.get(x.address) } : {}) })) } : read0;
+        const read = marks?.size ? { ...read0, subjects: read0.subjects.map((x) => (marks.has(x.address) ? { ...x, stamps: [...x.stamps, "unverified"] } : x)) } : read0;
         // One epoch (RW17 part 2): the screen counts this system's time from its birth second, and a real-sky system's
         // days from its anchor. The Solar System's door, opened fresh on a clock nobody has set, opens on the second it
         // set the kernel's campaign now to: the device's present.
@@ -1503,9 +1523,6 @@
   // per source, then opened like any system in the campaign. Later opens go straight to it.
   const SOL = `u:${base.universe.id}/sys:sol`;
   let solUnverified = $state<ReadonlySet<string> | null>(null);
-  // Each Sol body's sheet id ("earth", "europa"), by address: the name the kernel's world stacks go by, so a catalogued
-  // world opens in the cutaway when the kernel has its stack (and says it has none otherwise).
-  let solIds = $state<ReadonlyMap<string, string>>(new Map());
   // The same sheet for views (reference worlds on the editing strips), read once and kept.
   let solForViews: Promise<SolSheet | null> | null = null;
   const solSheetForViews = () =>
@@ -1527,7 +1544,6 @@
     solNow = solFingerprint(sheet);
     const laid = solBatches(sheet, SOL);
     solUnverified = new Set(laid.unverified.map((k) => k.split("#")[0]!));
-    solIds = new Map(Object.entries(laid.addresses).map(([id, a]) => [a, id]));
     return sheet;
   }
   // Opened from the system list after a reload, the sheet is read for its marks.
@@ -1752,7 +1768,7 @@
   /** An accepted Orac screen goes to the players page on this device, as the composer's Show to players does. */
   function openOracScreen(d: ScreenDoc) {
     try {
-      localStorage.setItem("sse4.composed-screen", JSON.stringify(d));
+      if (keepComposed(d)) throw new Error("not kept");
       const page = "players.html?screen=composed";
       window.open(new URL(page, document.baseURI).href, "_blank", "noopener");
     } catch {
@@ -2016,7 +2032,7 @@
     };
     // ED4: round a star on the flat chart, the ghost comes first (editing design section 5): it follows the pointer
     // with the distance, and a press opens Add here at that orbit. Round a planet, or in 3D, Add here opens at once.
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (h.kind === "star" && flat && h === primaryOf(scene)) ws.adding = { host: h.address, label: h.label, a_au: null };
     else showAdd();
   }
@@ -2052,7 +2068,7 @@
     if (!star) return void (clipNote = "There is no star here to put a ship or station round.");
     const sel = scene.subjects.find((x) => x.address === (at ?? ws.selection));
     if (sel && sel.kind !== "star" && sel.kind !== "belt" && sel.kind !== "zone") return showConstruct(constructPlaceAt(sel));
-    const flat = ws.screen === "system" && ["chart", "wireframe"].includes(ws.view?.style ?? "chart");
+    const flat = ws.screen === "system" && (ws.view?.style ?? "chart") === "chart";
     if (flat) ws.adding = { host: star.address, label: star.label, a_au: null, what: "construct" };
     else showConstruct(constructPlaceAt(null, freeOrbit(addOrbitsRoundStar)));
   }
@@ -2468,7 +2484,7 @@
     <!-- One note at a time in the same place: the kept campaign's note first, then the old-Sol one. -->
     {#if solStale && !solStaleQuiet && !keptNote}<p class="kept-note" role="status" data-sol-stale>The Solar System in this campaign {solEntered ? "was" : "may have been"} entered from an older catalogue, so newer data (such as Saturn's small moons and ring structure) is not in it. <button type="button" class="linkbtn" onclick={openFresh}>Start fresh…</button> · <button type="button" class="linkbtn" onclick={() => (solStaleQuiet = true)}>Keep it</button></p>{/if}
     {#if keptNote}<p class="kept-note" role="status" data-kept-note>{keptNote}{#if recovery && setAsideText()}{" "}<button type="button" class="linkbtn" data-recover-try onclick={() => restoreSetAside() && location.reload()}>Try again</button> · <button type="button" class="linkbtn" onclick={() => downloadText(setAsideText() ?? "", "sse4-set-aside-campaign.json")}>Download it</button> ·{/if} <button type="button" class="linkbtn" onclick={() => (keptNote = null)}>{recovery ? "Carry on fresh" : "OK"}</button></p>{/if}
-    {#if session && ws.party?.flight}<FlightFollower {session} {ws} subjects={scene.subjects} />{/if}
+    {#if session && ws.party?.flight}<FlightFollower {session} {ws}/>{/if}
     <div class="status" aria-label="Session">
       {#if partShows("status-line", desk, "seat")}<span>Seat: {session.seat.label}</span>{/if}
       <span class="kept">
@@ -3145,8 +3161,14 @@
     :global(html) {
       scroll-padding-bottom: calc(var(--sse-ruler-h, 0px) + 16px);
     }
+    /* Rows sit at the top and keep their own heights. With the grid's default stretch, a page shorter than the screen
+       (a screen whose content is still on its way, such as Look up before its lists arrive) shared the spare height out
+       among every row, so the rail, the view controls and the status line each grew by tens of pixels and shrank
+       back the moment the content came, moving everything below them under a finger mid-tap (the walk on CI, 6 Dec
+       2026: "look up an element" took 3 presses as the search box jumped 44 px up). */
     .app {
       grid-template-rows: 56px auto auto auto auto;
+      align-content: start;
       height: auto;
       min-height: 100dvh;
       overflow: visible;

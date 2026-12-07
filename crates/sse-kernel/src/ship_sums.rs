@@ -1,0 +1,322 @@
+//! `ship_sums` (SS1): the one set of ship sums every screen reads. The
+//! sums are sse-nav's (`sums`, `build`), each figure its block's; this file
+//! only gathers what they read: the parts palette and ship rules in force,
+//! and how the master data sheet stores each fuel and rates each alloy.
+
+use crate::protocol::Response;
+use crate::{err, nav};
+use serde_json::{json, Map, Value as J};
+use sse_nav::build::{self, Alloy, ShipParts};
+use sse_nav::sums::{self, Leg, StoredPart, Stores, SumsIn};
+use std::collections::BTreeMap;
+
+/// The year a build's truss alloy is read in when the ask gives none.
+const DEFAULT_YEAR: f64 = 2026.0;
+
+/// The built-in base-parts and base-ships (the floor), then each loaded
+/// pack's, bottom first.
+pub(crate) fn parts_in(ms: &[sse_pack::PackManifest]) -> ShipParts {
+    let floor: Vec<sse_pack::PackManifest> = [
+        "packs/base-parts/pack.json",
+        "packs/base-ships/pack.json",
+        "packs/base-tech/pack.json",
+    ]
+    .iter()
+    .filter_map(|p| sse_pack::PackManifest::from_json(sse_builtin::text(p)).ok())
+    .collect();
+    let layers: Vec<BTreeMap<String, J>> = floor.iter().chain(ms).map(layer).collect();
+    ShipParts::from_stack(layers.iter())
+}
+
+/// The keys of a pack's `provides.other` the ship sums read, as JSON: the
+/// palette, the ship rules, and the held part files `builds.parts` names.
+fn layer(m: &sse_pack::PackManifest) -> BTreeMap<String, J> {
+    let o = &m.provides.other;
+    let mut out = BTreeMap::new();
+    for k in ["palette", "ship_design", "builds", "station_design", "tech"] {
+        if let Some(v) = o.get(k).and_then(|v| serde_json::to_value(v).ok()) {
+            out.insert(k.to_string(), v);
+        }
+    }
+    let files: Vec<String> = match out.get("builds").map(|b| &b["parts"]) {
+        Some(J::String(s)) => vec![s.clone()],
+        Some(J::Array(a)) => a
+            .iter()
+            .filter_map(|x| x.as_str().map(String::from))
+            .collect(),
+        _ => vec![],
+    };
+    if let Some(sse_core::cbor::Value::Map(held)) = o.get("contents") {
+        let mut c = Map::new();
+        for (name, v) in held {
+            if files.contains(name) {
+                if let Ok(j) = serde_json::to_value(v) {
+                    c.insert(name.clone(), j);
+                }
+            }
+        }
+        out.insert("contents".into(), J::Object(c));
+    }
+    out
+}
+
+fn row<'a>(r: &'a sse_reference::Reference, table: &str, id: &str) -> Option<&'a Map<String, J>> {
+    r.row(table, id)
+}
+
+/// How the sheet stores a fuel: its mixture `fuel-<id>` mixed by mass, each
+/// substance at its liquid density. A fuel with no mixture row, or a part
+/// with no density, is left out (its tanks are not sized).
+fn store_of(r: &sse_reference::Reference, fuel: &str) -> Option<Vec<StoredPart>> {
+    let mix = row(r, "mixtures", &format!("fuel-{fuel}"))?;
+    if mix
+        .get("by")
+        .and_then(J::as_str)
+        .is_some_and(|b| b != "mass")
+    {
+        return None;
+    }
+    let recipe = mix.get("recipe")?.as_object()?;
+    let mut out = vec![];
+    for (id, share) in recipe {
+        let sub = row(r, "substances", id)?;
+        let d = &sub.get("phases")?["density_liquid"];
+        let v = d["v"].as_f64().filter(|v| *v > 0.0)?;
+        let plain = sub
+            .get("names")
+            .and_then(|n| n["plain"].as_str())
+            .unwrap_or(id);
+        out.push(StoredPart {
+            name: format!("liquid {plain}"),
+            share: share.as_f64()?,
+            kg_m3: v,
+            src: d["src"].as_str().unwrap_or("").into(),
+        });
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+fn alloy_of(r: &sse_reference::Reference, id: &str) -> Option<Alloy> {
+    let a = row(r, "mixtures", id)?;
+    let num = |k: &str| a.get(k).and_then(|x| x["v"].as_f64());
+    Some(Alloy {
+        name: a
+            .get("names")
+            .and_then(|n| n["plain"].as_str())
+            .unwrap_or(id)
+            .into(),
+        density: num("density").filter(|d| *d > 0.0)?,
+        tensile: num("tensile_strength"),
+        yield_strength: num("yield_strength"),
+    })
+}
+
+pub(crate) struct Ask<'a> {
+    pub ship: Option<&'a J>,
+    pub build: Option<&'a J>,
+    pub year: Option<f64>,
+    pub shell_m2: Option<f64>,
+    pub waste_per_jet: Option<f64>,
+    pub legs: Option<&'a [Leg]>,
+    pub refuel: bool,
+    pub reserve: Option<f64>,
+    pub engine_n: Option<f64>,
+}
+
+pub(crate) fn answer(
+    parts: &ShipParts,
+    reference: &sse_reference::Reference,
+    a: Ask,
+) -> Result<J, Response> {
+    let bad = |m: String| err("bad_value", m);
+    let recipe: Option<build::Recipe> = match a.build {
+        Some(b) => Some(serde_json::from_value(b.clone()).map_err(|e| bad(format!("build: {e}")))?),
+        None => None,
+    };
+    let given = match (a.ship, &recipe) {
+        (Some(s), None) => Some(nav::ship(&nav::nav_settings(), s)?),
+        (None, Some(_)) => None,
+        _ => return Err(bad("give one of ship or build".into())),
+    };
+    // Every fuel the sums may read: the ship's, the build's, each tank's,
+    // and hydrogen for a jump drive's tank.
+    let mut fuels: Vec<String> = vec!["hydrogen".into()];
+    if let Some(s) = &given {
+        fuels.extend(s.fuels.iter().cloned());
+    }
+    if let Some(r) = &recipe {
+        fuels.extend(r.fuels.iter().cloned());
+        fuels.extend(r.parts.iter().filter_map(|p| p.fuel.clone()));
+    }
+    let mut stores: Stores = BTreeMap::new();
+    for f in fuels {
+        if let std::collections::btree_map::Entry::Vacant(e) = stores.entry(f) {
+            if let Some(s) = store_of(reference, e.key()) {
+                e.insert(s);
+            }
+        }
+    }
+    let alloys = |id: &str| alloy_of(reference, id);
+    let sheet = build::Sheet {
+        stores: &stores,
+        alloys: &alloys,
+    };
+    let (ship, totals) = match (given, &recipe) {
+        (Some(s), _) => (s, None),
+        (None, Some(r)) => {
+            let t = build::totals(r, &parts.palette, &sheet, a.year.unwrap_or(DEFAULT_YEAR));
+            (build::record(r, &t), Some(t))
+        }
+        (None, None) => unreachable!("one of ship or build"),
+    };
+    // A build with no shield fitted carries none (its record falls back to
+    // the planner's default areal density, which is not a fitted shield).
+    let unshielded = recipe
+        .as_ref()
+        .is_some_and(|r| !r.shield_g_cm2.is_some_and(|g| g > 0.0));
+    let shell = a
+        .shell_m2
+        .or(totals.as_ref().map(|t| t.crew_area_m2).filter(|x| *x > 0.0))
+        .filter(|_| !unshielded);
+    let needs = sums::ship_sums(
+        &ship,
+        &SumsIn {
+            rules: &parts.rules,
+            stores: &stores,
+            shell_m2: shell,
+            waste_per_jet: a.waste_per_jet,
+        },
+    );
+    // The broker's legs carry the cargo themselves: a build's dry mass
+    // without it.
+    let legs_dry = totals.as_ref().map(|t| t.dry_t).unwrap_or(ship.dry_t);
+    let mut out = json!({
+        "record": ship,
+        "needs": needs,
+        "blocks": sums::blocks(),
+    });
+    if let Some(t) = totals {
+        out["totals"] = serde_json::to_value(t).expect("totals");
+    }
+    if let Some(legs) = a.legs {
+        let reserve = a.reserve.unwrap_or(ship.reserve).clamp(0.0, 0.99);
+        let (tank_t, per_leg_t) = sums::legs_propellant(
+            legs_dry,
+            ship.exhaust_km_s * 1000.0,
+            legs,
+            a.refuel,
+            reserve,
+        );
+        // The tank room for that load, at the build's first fuel as stored
+        // (null when the sheet cannot size it), and the mass at the start.
+        let fuel0 = recipe
+            .as_ref()
+            .and_then(|r| r.fuels.first())
+            .or(ship.fuels.first());
+        let rho = fuel0.and_then(|f| build::fuel_density(&stores, f));
+        let tank_m3 = rho
+            .filter(|_| tank_t.is_finite())
+            .map(|d| sums::stowed_volume(tank_t * 1000.0, d));
+        let start_t = legs_dry + tank_t + legs.first().map(|l| l.cargo_t).unwrap_or(0.0);
+        let twr = a
+            .engine_n
+            .filter(|f| *f > 0.0 && start_t.is_finite())
+            .map(|f| sums::thrust_to_weight(f, start_t * 1000.0));
+        out["legs"] = json!({
+            "tank_t": tank_t, "per_leg_t": per_leg_t, "reserve": reserve,
+            "dry_t": legs_dry, "start_t": start_t, "tank_m3": tank_m3,
+            "fuel": fuel0, "twr_each": twr,
+            "block": sums::MASS_RATIO,
+        });
+    }
+    Ok(out)
+}
+
+impl crate::Kernel {
+    pub(crate) fn ship_sums(
+        &mut self,
+        crate::protocol::args::ShipSums {
+            ship,
+            build,
+            year,
+            shell_m2,
+            waste_per_jet,
+            legs,
+            refuel,
+            reserve,
+            engine_n,
+        }: crate::protocol::args::ShipSums,
+    ) -> Result<Response, Response> {
+        Ok(Response::ShipSumsAre {
+            sums: answer(
+                &self.ship_parts,
+                &self.observe.reference,
+                Ask {
+                    ship: ship.as_ref(),
+                    build: build.as_ref(),
+                    year,
+                    shell_m2,
+                    waste_per_jet,
+                    legs: legs.as_deref(),
+                    refuel: refuel.unwrap_or(false),
+                    reserve,
+                    engine_n,
+                },
+            )?,
+        })
+    }
+}
+
+impl crate::Kernel {
+    pub(crate) fn station_sums(
+        &mut self,
+        crate::protocol::args::StationSums {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port,
+            berths,
+            flux_w_m2,
+            frame,
+        }: crate::protocol::args::StationSums,
+    ) -> Result<Response, Response> {
+        let p = &self.ship_parts;
+        let (Some(rules), Some(limits)) = (&p.station, &p.limits) else {
+            return Err(err(
+                "no_station_rules",
+                "the packs in force give no station_design (base-ships) or spin and strength figures (base-tech)",
+            ));
+        };
+        if !(population.is_finite() && population >= 0.0) {
+            return Err(err(
+                "bad_value",
+                format!("population must be zero or more, got {population}"),
+            ));
+        }
+        let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
+        let ask = sse_nav::station::StationAsk {
+            population,
+            living,
+            gravity_g,
+            power_w,
+            mass_kg,
+            port: port.unwrap_or(false),
+            berths,
+            flux_w_m2,
+            frame,
+        };
+        let s = sse_nav::station::station_sums(
+            rules,
+            limits,
+            &p.rules.radiator,
+            &ask,
+            sheet("g0"),
+            sheet("S_sun"),
+        );
+        Ok(Response::StationSumsAre {
+            sums: serde_json::to_value(s).map_err(|e| err("bad_value", e.to_string()))?,
+        })
+    }
+}

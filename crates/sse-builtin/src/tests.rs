@@ -38,8 +38,10 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The part of a source file that ships: test files are skipped whole, and a
-/// file stops shipping at its first `#[cfg(test)]` (where its test module starts).
+/// The part of a source file that ships: test files are skipped whole, and
+/// each item marked `#[cfg(test)]` (a module, function or `use`) is cut out,
+/// so code after a test module still counts. Stopping at the first
+/// `#[cfg(test)]` passed with two packs compiled in below one (6 Dec).
 fn shipped_part(path: &Path, text: &str) -> Option<String> {
     let name = path.file_name()?.to_str()?;
     let in_tests_dir = path.components().any(|c| c.as_os_str() == "tests");
@@ -50,7 +52,100 @@ fn shipped_part(path: &Path, text: &str) -> Option<String> {
     {
         return None;
     }
-    Some(text.split("#[cfg(test)]").next().unwrap_or("").to_string())
+    Some(without_test_items(text))
+}
+
+/// `text` with every `#[cfg(test)]` item removed: from the attribute to the
+/// item's closing `;` or its matching `}`, skipping braces inside strings,
+/// characters and comments.
+fn without_test_items(text: &str) -> String {
+    const MARK: &str = "#[cfg(test)]";
+    let b = text.as_bytes();
+    let mut out = String::new();
+    let mut at = 0;
+    while let Some(off) = text[at..].find(MARK) {
+        let start = at + off;
+        out.push_str(&text[at..start]);
+        at = item_end(b, start + MARK.len());
+    }
+    out.push_str(&text[at..]);
+    out
+}
+
+/// Where the item starting at `i` ends: past its first top-level `;`, or past
+/// the `}` that closes its first top-level `{`.
+fn item_end(b: &[u8], mut i: usize) -> usize {
+    let mut depth = 0usize;
+    while i < b.len() {
+        match b[i] {
+            b'/' if b.get(i + 1) == Some(&b'/') => {
+                while i < b.len() && b[i] != b'\n' {
+                    i += 1;
+                }
+                continue;
+            }
+            b'/' if b.get(i + 1) == Some(&b'*') => {
+                i += 2;
+                while i + 1 < b.len() && !(b[i] == b'*' && b[i + 1] == b'/') {
+                    i += 1;
+                }
+                i += 2;
+                continue;
+            }
+            b'r' if !b[i.saturating_sub(1)].is_ascii_alphanumeric()
+                && matches!(b.get(i + 1), Some(b'#' | b'"')) =>
+            {
+                let hashes = b[i + 1..].iter().take_while(|&&c| c == b'#').count();
+                i += 1 + hashes;
+                if b.get(i) == Some(&b'"') {
+                    let close: Vec<u8> = std::iter::once(b'"')
+                        .chain(std::iter::repeat_n(b'#', hashes))
+                        .collect();
+                    i += 1;
+                    while i < b.len() && !b[i..].starts_with(&close) {
+                        i += 1;
+                    }
+                    i += close.len();
+                }
+                continue;
+            }
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'\'' if b.get(i + 2) == Some(&b'\'') => i += 2,
+            b'\'' if b.get(i + 1) == Some(&b'\\') => {
+                while i + 1 < b.len() && b[i + 1] != b'\'' {
+                    i += 1;
+                }
+                i += 1;
+            }
+            b'{' => depth += 1,
+            b'}' => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return i + 1;
+                }
+            }
+            b';' if depth == 0 => return i + 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    b.len()
+}
+
+#[test]
+fn only_test_items_are_cut() {
+    let src = "a();\n#[cfg(test)]\nmod tests;\nb();\n#[cfg(test)]\nmod t {\n fn x() { let s = \"}\"; let c = '{'; let r = r#\"}\"#; }\n}\nc();\n";
+    let kept = without_test_items(src);
+    assert!(
+        kept.contains("a();") && kept.contains("b();") && kept.contains("c();"),
+        "{kept}"
+    );
+    assert!(!kept.contains("mod") && !kept.contains("fn x"), "{kept}");
 }
 
 /// One copy of each built-in file (BP1): a crate that compiles in its own copy

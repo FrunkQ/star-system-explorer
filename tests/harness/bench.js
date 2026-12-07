@@ -19,11 +19,12 @@ export function chunkOfScenario(doc, name) {
 }
 
 /**
- * Time every scenario `runs` times. `wasm` has engine_names() and engine_run(name); `now` is the clock.
+ * Time every scenario `runs` times. `wasm` has engine_names() and engine_run(name, inputs); `now` is the clock.
+ * `inputs` is the JSON text of the files the scenarios need handed over (engine_inputs).
  * `onProgress(done, total, name)` is told before each run; `yieldTo` lets a page paint between runs.
  * Returns { name, chunk, runs_ms[] } per scenario, in the kernel's order.
  */
-export async function runBench(wasm, doc, { runs = 3, now = () => performance.now(), onProgress, yieldTo, only } = {}) {
+export async function runBench(wasm, doc, { runs = 3, now = () => performance.now(), onProgress, yieldTo, only, inputs } = {}) {
   const names = JSON.parse(wasm.engine_names()).filter((n) => !only || only.includes(n));
   const out = names.map((name) => ({ name, chunk: chunkOfScenario(doc, name).id, runs_ms: [] }));
   const total = names.length * runs;
@@ -34,7 +35,7 @@ export async function runBench(wasm, doc, { runs = 3, now = () => performance.no
       onProgress?.(done, total, s.name);
       if (yieldTo) await yieldTo();
       const t0 = now();
-      wasm.engine_run(s.name);
+      wasm.engine_run(s.name, inputs);
       s.runs_ms.push(now() - t0);
       done++;
     }

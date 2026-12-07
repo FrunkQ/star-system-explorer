@@ -1,14 +1,13 @@
 // The ship broker (CM16 part 1, Alex 29 Nov 2026 02:04 to 02:26): "Build it for me" asks for a plain sentence ("a ship that
 // carries this from here to there and back, with this year's parts") and three plain choices, and draws up a ship
 // from palette parts. Nothing here is physics of its own: the course's push comes from the kernel's route planner,
-// each part's mass from the builder's ledger (cited masses, the thin-wall block, the kind rows, the truss rule), and
-// the propellant from the rocket equation over those numbers. The broker's own choices (how hard she pushes at the
+// and everything else from the kernel's `ship_sums` of the drawn recipe (SS1): each part's mass (cited masses, the
+// thin-wall block, the kind rows, the truss rule), the room the crew and cargo need, the propellant for the legs by
+// the relativistic rocket law worked backwards, its tank room, and each engine's thrust-to-weight. The broker's own choices (how hard she pushes at the
 // start, how long a tank may be) are pack data, said in words and in the fudge register. It never refuses: when the
 // sums run away it says why and offers ways out.
-import { constant, readRow, sayNumber, type MatterReader, type NavShip, type BrokerRules, type Part, type PartsPalette, type Prefer } from "../../ui-contract/src/index.ts";
-import { fuelDensity, type BuildRecipe, type BuiltPart } from "./ship-build.ts";
-import type { Propellants } from "./ship.ts";
-import type { DesignRules } from "./ship-design.ts";
+import { readRow, sayNumber, type MatterReader, type NavShip, type BrokerRules, type Part, type PartsPalette, type Prefer, type ShipSums } from "../../ui-contract/src/index.ts";
+import type { BuildRecipe, BuiltPart } from "./ship-build.ts";
 
 /** The broker's job, from the sentence and the three choices. */
 export interface BrokerJob {
@@ -78,27 +77,6 @@ export interface BrokerLeg {
   cargo_t: number;
 }
 
-/** Propellant for the legs flown in order, by the rocket equation worked backwards from the end: each leg starts
- * heavier by e^(Δv/v_e). With `refuel`, each leg is filled at its own start, so the tanks hold the most any one leg
- * needs. `reserve` is the share of the push kept back (base-nav's, as the route planner reads it). */
-export function legsPropellant(dry_t: number, exhaust_m_s: number, legs: readonly BrokerLeg[], refuel: boolean, reserve: number): { tank_t: number; per_leg_t: number[] } {
-  const grow = (dv: number) => Math.exp(dv / (exhaust_m_s * Math.max(1e-9, 1 - reserve)));
-  if (refuel) {
-    const per = legs.map((l) => (dry_t + l.cargo_t) * (grow(l.dv_m_s) - 1));
-    return { tank_t: Math.max(0, ...per), per_leg_t: per };
-  }
-  const per: number[] = [];
-  let after = dry_t + (legs.at(-1)?.cargo_t ?? 0);
-  for (let i = legs.length - 1; i >= 0; i--) {
-    const l = legs[i]!;
-    const start = after * grow(l.dv_m_s);
-    per.unshift(start - after);
-    // Before this leg the cargo of the leg before it was aboard instead.
-    after = start - l.cargo_t + (legs[i - 1]?.cargo_t ?? l.cargo_t);
-  }
-  return { tank_t: per.reduce((a, x) => a + x, 0), per_leg_t: per };
-}
-
 /** The legs of a job, from the course pushes the planner gave for out and back. */
 export function jobLegs(job: BrokerJob, out_dv: number, back_dv: number | null): BrokerLeg[] {
   const legs: BrokerLeg[] = [{ dv_m_s: out_dv, cargo_t: job.loaded === "back" ? 0 : job.cargo_t }];
@@ -112,18 +90,6 @@ export interface BrokerSize {
   engines: number;
   crew_m3: number;
   cargo_m3: number;
-}
-
-/** Room the job needs aboard, by the base-ships rules the plan budgets read (crew room per person, cargo stowage). */
-export function jobRoom(job: BrokerJob, rules: DesignRules): { crew_m3: number; cargo_m3: number } {
-  const crew_m3 = job.crew > 0 ? (job.crew * rules.crew.habitable_m3_per_person) / rules.crew.net_to_gross : 0;
-  const cargo_m3 = job.cargo_t > 0 ? (job.cargo_t * 1e3) / rules.cargo.stowage_kg_m3 : 0;
-  return { crew_m3, cargo_m3 };
-}
-
-/** Engines enough for the pace's push at the start, full and loaded. */
-export function enginesFor(drive: BrokerDrive, start_t: number, g: number): number {
-  return Math.max(1, Math.ceil((g * start_t * 1e3 * constant("g0")) / drive.thrust_n));
 }
 
 const byId = (palette: PartsPalette, id: string) => palette.parts.find((p) => p.id === id);
@@ -222,8 +188,8 @@ export interface BrokerCourse {
 /** What the broker asks of the screen: the kernel's planner for a leg, and the builder's ledger for a recipe. */
 export interface BrokerDoors {
   route(from: string, to: string, ship: NavShip, prefer: Prefer): Promise<{ ok: true; course: BrokerCourse; reserve: number } | { ok: false; why: string }>;
-  /** The build's masses as the builder's ledger counts them (tank walls asked of the kernel): dry without cargo. */
-  ledger(r: BuildRecipe): Promise<{ dry_t: number; propellant_t: number; unmassed: string[] }>;
+  /** The kernel's `ship_sums` of a recipe, with the legs to carry propellant for and one engine's thrust. */
+  sums(r: BuildRecipe, legs: readonly BrokerLeg[], refuel: boolean, reserve: number, engine_n: number): Promise<ShipSums>;
 }
 
 /** A way out the broker offers when the sums run away: the same job, changed one way, one press. */
@@ -249,15 +215,13 @@ export function waysOut(job: BrokerJob, drives: readonly BrokerDrive[]): BrokerW
 }
 
 /** Draw a ship up for the job: the year's best drive, the planner's pushes for each leg, then size the tanks and
- * engines by the rocket equation until the ledger's masses stop moving. */
-export async function drawUp(job: BrokerJob, palette: PartsPalette, design: DesignRules, rules: BrokerRules, drives: readonly BrokerDrive[], store: Propellants, doors: BrokerDoors): Promise<BrokerResult> {
+ * engines by the kernel's sums of the drawn recipe until its masses stop moving. */
+export async function drawUp(job: BrokerJob, palette: PartsPalette, rules: BrokerRules, drives: readonly BrokerDrive[], doors: BrokerDoors): Promise<BrokerResult> {
   const drive = driveFor(drives, job.year);
   if (!drive) {
     const first = drives.length ? Math.min(...drives.map((d) => d.year)) : null;
     return { ok: false, why: first !== null ? `No engine flown by ${job.year} has its thrust, exhaust speed, mass and fuel all known yet; the first is from ${first}.` : "No engine on the palette has its thrust, exhaust speed, mass and fuel all known yet.", outs: first !== null ? [{ id: "later", label: `Use ${first} parts`, job: { ...job, year: first } }] : [] };
   }
-  const rho = fuelDensity(store, drive.fuel);
-  if (rho === undefined) return { ok: false, why: `The data sheet cannot size a tank of ${drive.fuel} yet.`, outs: [] };
   const g = rules.start_g[job.pace];
   const prefer: Prefer = job.pace === "fast" ? "balanced" : "save-fuel";
   // A probe with the drive's own exhaust and push and tanks too big to matter: the planner then lists every course,
@@ -269,32 +233,40 @@ export async function drawUp(job: BrokerJob, palette: PartsPalette, design: Desi
   if (back && !back.ok) return { ok: false, why: back.why, outs: [] };
   const courses = [out.course, ...(back?.ok ? [back.course] : [])];
   const legs = jobLegs(job, out.course.dv_m_s, back?.ok ? back.course.dv_m_s : null);
-  const room = jobRoom(job, design);
-  let size: BrokerSize = { tank_m3: 0, engines: 1, ...room };
+  const ask = (r: BuildRecipe) => doors.sums(r, legs, job.refuel, out.reserve, drive.thrust_n);
+  // The room the crew and cargo need is the kernel's, from the recipe's crew and cargo by the base-ships rules.
+  let size: BrokerSize = { tank_m3: 0, engines: 1, crew_m3: 0, cargo_m3: 0 };
   let drawn = brokerRecipe(job, drive, size, palette, rules);
-  let ledger = await doors.ledger(drawn.recipe);
+  let sums = await ask(drawn.recipe);
+  size = { ...size, crew_m3: sums.needs.crew_m3, cargo_m3: sums.needs.cargo_m3 };
+  drawn = brokerRecipe(job, drive, size, palette, rules);
+  sums = await ask(drawn.recipe);
+  const short = () => `With ${drive.part.name.replace(/ engine$/, "")} engines the tanks and their walls grow faster than the push they buy: past ${rules.runaway_ratio} times her own mass in propellant, she would never be finished.`;
   for (let i = 0; i < 24; i++) {
-    const prop = legsPropellant(ledger.dry_t, drive.exhaust_m_s, legs, job.refuel, out.reserve).tank_t;
-    if (!(prop <= rules.runaway_ratio * (ledger.dry_t + job.cargo_t))) {
-      return { ok: false, why: `With ${drive.part.name.replace(/ engine$/, "")} engines the tanks and their walls grow faster than the push they buy: past ${rules.runaway_ratio} times her own mass in propellant, she would never be finished.`, outs: waysOut(job, drives) };
-    }
-    const start = ledger.dry_t + prop + (legs[0]?.cargo_t ?? 0);
-    const next: BrokerSize = { ...size, tank_m3: (prop * 1e3) / rho, engines: enginesFor(drive, start, g) };
+    const l = sums.legs!;
+    const dry = sums.totals?.dry_t ?? 0;
+    if (l.tank_t === null || !(l.tank_t <= rules.runaway_ratio * (dry + job.cargo_t))) return { ok: false, why: short(), outs: waysOut(job, drives) };
+    if (l.tank_m3 === null) return { ok: false, why: `The data sheet cannot size a tank of ${drive.fuel} yet.`, outs: [] };
+    const engines = Math.max(1, Math.ceil(g / (l.twr_each ?? Infinity)));
+    const next: BrokerSize = { ...size, tank_m3: l.tank_m3, engines };
     const fit = enginesThatFit(palette, next.tank_m3, rules, drive);
     if (next.engines > fit) {
-      return { ok: false, why: `She would need ${next.engines} ${drive.part.name.replace(/ engine$/, "")} engines to push ${tonnes(start)} at ${g} g, and only ${fit} fit round her stern.`, outs: waysOut(job, drives) };
+      return { ok: false, why: `She would need ${next.engines} ${drive.part.name.replace(/ engine$/, "")} engines to push ${tonnes(l.start_t ?? 0)} at ${g} g, and only ${fit} fit round her stern.`, outs: waysOut(job, drives) };
     }
     const settled = Math.abs(next.tank_m3 - size.tank_m3) <= 0.002 * Math.max(next.tank_m3, 1) && next.engines === size.engines;
     size = next;
     drawn = brokerRecipe(job, drive, size, palette, rules);
-    ledger = await doors.ledger(drawn.recipe);
+    sums = await ask(drawn.recipe);
     if (settled) break;
   }
-  const prop = legsPropellant(ledger.dry_t, drive.exhaust_m_s, legs, job.refuel, out.reserve).tank_t;
+  const l = sums.legs!;
+  const dry = sums.totals?.dry_t ?? 0;
+  if (l.tank_t === null) return { ok: false, why: short(), outs: waysOut(job, drives) };
   const notes = [...drawn.notes];
-  if (ledger.unmassed.length) notes.push(`No mass yet for ${ledger.unmassed.join(", ")}, so she weighs more than this says.`);
+  const unmassed = sums.totals?.unmassed ?? [];
+  if (unmassed.length) notes.push(`No mass yet for ${unmassed.join(", ")}, so she weighs more than this says.`);
   if (!job.reuse) notes.push("A one-trip ship would drop her empty tanks on the way; staging is not built yet, so she is drawn as one piece.");
-  return { ok: true, recipe: drawn.recipe, notes, courses, drive, size, propellant_t: prop, dry_t: ledger.dry_t, start_t: ledger.dry_t + prop + (legs[0]?.cargo_t ?? 0) };
+  return { ok: true, recipe: drawn.recipe, notes, courses, drive, size, propellant_t: l.tank_t, dry_t: dry, start_t: l.start_t ?? dry + l.tank_t };
 }
 
 /** Engines that fit behind her: one on the axis and a ring round it, touching, at the radius of the last tank plus an

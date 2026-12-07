@@ -155,51 +155,29 @@ pub(crate) fn form(
     Ok((system, run, pinned))
 }
 
-/// A body's world stack, its ladder and physics notes (P4 fixtures for now).
+/// A body's world stack, its ladder and physics notes: built from the
+/// body's own results (`Kernel::world_stack`), or a given `stack` checked.
 pub(crate) fn read_world_stack(
+    k: &mut crate::Kernel,
     body: Option<&str>,
-    fixture: Option<&str>,
     stack: Option<serde_json::Value>,
 ) -> Out {
-    let names: Vec<&str> = sse_world::fixtures().iter().map(|f| f.0).collect();
-    let (ws, source, raw) = if let Some(v) = stack {
+    let (ws, source, raw, held) = if let Some(v) = stack {
         let ws: sse_world::WorldStack = serde_json::from_value(v)
             .map_err(|e| err("bad_world_stack", format!("not a world stack: {e}")))?;
         // Echo the stack as parsed (numbers as f64), so every caller gets the same bytes.
         let raw = serde_json::to_value(&ws).expect("plain data");
-        (ws, "given".to_string(), raw)
+        (ws, "given".to_string(), raw, vec![])
     } else {
-        let all: Vec<(&str, sse_world::WorldStack, &str)> = sse_world::fixtures()
-            .iter()
-            .map(|(n, t)| {
-                (
-                    *n,
-                    sse_world::WorldStack::from_json(t).expect("fixture stacks parse"),
-                    *t,
-                )
-            })
-            .collect();
-        let hit = all.into_iter().find(|(n, w, _)| {
-            fixture.is_some_and(|f| f == *n)
-                || (fixture.is_none() && body.is_some_and(|b| b == w.body))
-        });
-        match hit {
-            Some((n, w, t)) => (
-                w,
-                format!("fixture:{n}"),
-                serde_json::from_str(t).expect("fixture stacks parse"),
-            ),
-            None => {
-                return Err(err(
-                    "no_world_stack",
-                    format!(
-                        "no world stack for {}; fixtures: {}",
-                        fixture.or(body).unwrap_or("(nothing asked)"),
-                        names.join(", ")
-                    ),
-                ))
-            }
-        }
+        let Some(b) = body else {
+            return Err(err(
+                "no_world_stack",
+                "give `body` (a world on the chart) or a `stack` to check",
+            ));
+        };
+        let (ws, held) = k.world_stack(b)?;
+        let raw = serde_json::to_value(&ws).expect("plain data");
+        (ws, "built".to_string(), raw, held)
     };
     if ws.format != sse_world::FORMAT {
         return Err(err(
@@ -220,6 +198,7 @@ pub(crate) fn read_world_stack(
         invalid: ws.validate().iter().map(issue).collect(),
         problems: problems.iter().map(issue).collect(),
         notes,
+        held,
         stack: raw,
     })
 }
@@ -953,12 +932,19 @@ pub(crate) fn read_field(
             let mp = sheet
                 .constant("m_p")
                 .ok_or_else(|| err("bad_field", "the data sheet has no proton mass"))?;
-            let all = sse_field::solar_system(&set, mp).map_err(|e| err("bad_field", e))?;
+            // Kept (stage `field.solar_system`): the same answer every time
+            // the screens ask (audit `slow-work-2026-12-06` item 13).
+            let kept = sse_kept::get::<sse_field::SolarSystem>(&(&set, mp));
+            let all = kept
+                .as_ref()
+                .as_ref()
+                .map_err(|e| err("bad_field", e.clone()))?;
             let out = all
-                .into_iter()
+                .0
+                .iter()
                 .map(|b| {
                     let mut v = serde_json::to_value(&b.read).expect("serialisable");
-                    v["name"] = serde_json::Value::String(b.name);
+                    v["name"] = serde_json::Value::String(b.name.clone());
                     v["field"] = serde_json::to_value(&b.field).expect("serialisable");
                     v["wind_field"] = serde_json::to_value(&b.wind_field).expect("serialisable");
                     v
@@ -979,7 +965,11 @@ pub(crate) fn read_field(
     for (n, v) in bodies.into_iter().enumerate() {
         let b: sse_field::Body =
             serde_json::from_value(v).map_err(|e| err("bad_field", format!("body {n}: {e}")))?;
-        let f = sse_field::read(&b, &set).map_err(|e| err("bad_field", e))?;
+        let f = sse_kept::get::<sse_field::Read>(&(&b, &set));
+        let f = f
+            .as_ref()
+            .as_ref()
+            .map_err(|e| err("bad_field", e.clone()))?;
         out.push(serde_json::to_value(f).expect("serialisable"));
     }
     Ok(Response::FieldRead { bodies: out })

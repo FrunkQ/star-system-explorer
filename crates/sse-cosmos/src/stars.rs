@@ -200,6 +200,50 @@ impl Orbit {
         let (r, phi, z) = self.at(t_myr);
         [r * m::cos(phi), r * m::sin(phi), z]
     }
+    /// Galactocentric Cartesian velocity (pc per Myr) at universe time t
+    /// (Myr): the time derivative of `xyz`, in closed form, so a star's
+    /// motion is its own orbit's and never a difference of two reads.
+    pub fn velocity(&self, t_myr: f64) -> [f64; 3] {
+        let dt = t_myr - self.t0_myr;
+        let pr = self.kappa * dt + self.phase_r;
+        let (r, phi, _) = self.at(t_myr);
+        let dr = -self.amp_r_pc * self.kappa * m::sin(pr);
+        let dphi = self.omega - 2.0 * self.omega * self.amp_r_pc / self.r_guide_pc * m::cos(pr);
+        let dz = -self.amp_z_pc * self.nu * m::sin(self.nu * dt + self.phase_z);
+        let (c, s) = (m::cos(phi), m::sin(phi));
+        [dr * c - r * s * dphi, dr * s + r * c * dphi, dz]
+    }
+}
+
+#[cfg(test)]
+mod orbit_velocity_tests {
+    use super::Orbit;
+
+    #[test]
+    fn the_velocity_is_the_orbits_own_rate_of_change() {
+        let o = Orbit {
+            r_guide_pc: 8_100.0,
+            amp_r_pc: 420.0,
+            amp_z_pc: 160.0,
+            phase_r: 1.1,
+            phase_z: -0.4,
+            phi0: 0.3,
+            t0_myr: 9_000.0,
+            omega: 0.0285,
+            kappa: 0.0381,
+            nu: 0.072,
+        };
+        for t in [9_000.0, 11_234.5, 13_800.0] {
+            let v = o.velocity(t);
+            let h = 1.0e-4;
+            let (a, b) = (o.xyz(t - h), o.xyz(t + h));
+            for i in 0..3 {
+                let fd = (b[i] - a[i]) / (2.0 * h);
+                // Absolute, pc per Myr: a disc star moves about 230.
+                assert!((v[i] - fd).abs() < 1.0e-4, "{t} {i}: {} vs {fd}", v[i]);
+            }
+        }
+    }
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

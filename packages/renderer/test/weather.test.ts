@@ -50,8 +50,10 @@ test("clouds whiten the prepared ground where the kernel puts them, and nowhere 
 
 test("a storm is found where its track has it on the day", () => {
   const s: WeatherSystem = { id: "c1", kind: "cyclone", lat_deg: 40, lon_deg: 0, track: [[1, 40, 0], [2, 42, 10], [3, 44, 20]], size_km: 2000, strength: 20, born: 1, ends: 3, why: "a storm track" };
-  assert.deepEqual(stormAt(s, 2.5), { lat_deg: 42, lon_deg: 10 });
-  const w = readWeather([{ key: {}, n: 1, cells: [cell(42, 10, 1, 10), cell(-42, -170, 0, 0)] }], [s], { day: 2.5 });
+  assert.deepEqual(stormAt(s, 2), { lat_deg: 42, lon_deg: 10 });
+  // RC2: between track points the storm moves smoothly (the kernel's formations::position_at).
+  assert.deepEqual(stormAt(s, 2.5), { lat_deg: 43, lon_deg: 15 });
+  const w = readWeather([{ key: {}, n: 1, cells: [cell(42, 10, 1, 10), cell(-42, -170, 0, 0)] }], [s], { day: 2 });
   const b = (42 * Math.PI) / 180;
   const a = (10 * Math.PI) / 180;
   const here = weatherAt(w, [Math.cos(b) * Math.cos(a), Math.cos(b) * Math.sin(a), Math.sin(b)], 6371);

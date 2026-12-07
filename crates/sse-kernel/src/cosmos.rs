@@ -246,10 +246,11 @@ pub(crate) struct GalaxyAsk<'a> {
     pub place_phi: Option<f64>,
     /// A halo cell (V9's cluster map): `halo` is then one of its catalogued haloes.
     pub cell: Option<[i64; 3]>,
-    /// The GM's history edits, inked in this view (G6); empty for the galaxy as grown.
-    pub edits: &'a [sse_cosmos::galaxy::Edit],
-    /// The GM's stored home halo ("Make this home"), if any (GZ12).
-    pub home: Option<&'a str>,
+    /// History edits to preview in this view instead of the ones inked in the
+    /// chronicle (G6); `None` draws the galaxy with its inked edits.
+    pub edits: Option<&'a [sse_cosmos::galaxy::Edit]>,
+    /// The GM's stored home halo and every galaxy's inked edits.
+    pub home: &'a Galaxies,
 }
 
 /// One galaxy: its history curves, its rings now (abundances, deaths, rates),
@@ -282,7 +283,7 @@ pub(crate) fn galaxy_chart(a: GalaxyAsk) -> Result<serde_json::Value, Response> 
         _ => None,
     };
     // GZ12: with no galaxy named, or "home", the universe's own home galaxy.
-    let home = home_of(&hs, &cp, a.home)?;
+    let home = home_of(&hs, &cp, a.home.halo())?;
     let h = match (catalogued, a.halo, a.mass_msun) {
         (Some(h), _, _) => h,
         (None, None | Some("home"), None) => home.halo.clone(),
@@ -344,12 +345,50 @@ pub(crate) fn use_reference_home() {
     REFERENCE_HOME.with(|r| r.set(true));
 }
 
-/// The GM's stored home halo, if any.
-pub(crate) fn stored_home(state: &sse_chronicle::State, root: &Address) -> Option<String> {
-    match state.get(root, HOME_HALO) {
+/// The field on a galaxy's halo address holding the GM's history edits (G6):
+/// a list of `sse_cosmos::galaxy::Edit`, written by `set_authored` like any
+/// other authored fact, so it is one chronicle event that saves, undoes and
+/// replays to players. Every view of that galaxy reads it.
+pub const GALAXY_EDITS: &str = "galaxy.history_edits";
+
+/// What the chronicle says about the campaign's galaxies, read once: the GM's
+/// stored home halo (GZ12) and the history edits inked on any galaxy (G6).
+#[derive(Clone, Debug, Default, serde::Serialize)]
+pub(crate) struct Galaxies {
+    halo: Option<String>,
+    inks: std::collections::BTreeMap<String, Vec<sse_cosmos::galaxy::Edit>>,
+}
+
+impl Galaxies {
+    /// The GM's stored home halo, if any.
+    pub(crate) fn halo(&self) -> Option<&str> {
+        self.halo.as_deref()
+    }
+    /// The history edits inked on one galaxy (by halo address); none for the galaxy as grown.
+    pub(crate) fn inks(&self, halo: &str) -> &[sse_cosmos::galaxy::Edit] {
+        self.inks.get(halo).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The campaign's galaxies as the chronicle state holds them. An inked list
+/// that does not read as edits is left out (the write checked it).
+pub(crate) fn stored(state: &sse_chronicle::State, root: &Address) -> Galaxies {
+    let halo = match state.get(root, HOME_HALO) {
         Some(sse_core::cbor::Value::Text(t)) => Some(t.clone()),
         _ => None,
+    };
+    let mut inks = std::collections::BTreeMap::new();
+    for (a, fields) in &state.facts {
+        if let Some(v) = fields.get(GALAXY_EDITS) {
+            let edits = serde_json::to_value(v)
+                .ok()
+                .and_then(|j| serde_json::from_value::<Vec<sse_cosmos::galaxy::Edit>>(j).ok());
+            if let Some(e) = edits.filter(|e| !e.is_empty()) {
+                inks.insert(a.to_string(), e);
+            }
+        }
     }
+    Galaxies { halo, inks }
 }
 
 /// The universe's home galaxy (GZ12): the GM's stored choice, else the
@@ -489,6 +528,47 @@ pub(crate) fn home_galaxy(
     Ok(v)
 }
 
+/// One of this universe's catalogued haloes by address (`…/cell:x.y.z/halo:n`).
+pub(crate) fn catalogued_halo(
+    seed: &Seed,
+    root: &Address,
+    address: &str,
+) -> Result<sse_cosmos::haloes::Halo, Response> {
+    let cp = settings()?;
+    let c = cosmology(&cp.params);
+    let w = web(&c, &cp, seed, root)?;
+    let hs = Haloes {
+        cosmo: &c,
+        web: &w,
+        params: cp.haloes.clone(),
+        seed: *seed,
+        universe: root.clone(),
+    };
+    sse_cosmos::home::halo_at(&hs, address)
+        .map(|(h, _)| h)
+        .map_err(|e| err("unknown_halo", e))
+}
+
+/// An authored write of a galaxy's history edits (G6) is checked before it is
+/// inked: the address is one of this universe's catalogued haloes and the
+/// value is a list of edits that halo can take (null or an empty list clears
+/// them). Any other field passes.
+pub(crate) fn check_inked(
+    seed: &Seed,
+    root: &Address,
+    address: &Address,
+    field: &str,
+    value: &serde_json::Value,
+) -> Result<(), Response> {
+    if field != GALAXY_EDITS || value.is_null() {
+        return Ok(());
+    }
+    let edits: Vec<sse_cosmos::galaxy::Edit> = serde_json::from_value(value.clone())
+        .map_err(|e| err("bad_edit", format!("{address} {GALAXY_EDITS}: {e}")))?;
+    let h = catalogued_halo(seed, root, &address.to_string())?;
+    sse_cosmos::galaxy::check_edits(&h, &edits).map_err(|e| err("bad_edit", e))
+}
+
 fn named_halo(
     hs: &Haloes,
     halo: Option<&str>,
@@ -523,11 +603,12 @@ fn galaxy_chart_of(
     a: GalaxyAsk,
     h: sse_cosmos::haloes::Halo,
 ) -> Result<serde_json::Value, Response> {
-    sse_cosmos::galaxy::check_edits(&h, a.edits).map_err(|e| err("bad_edit", e))?;
-    let g = fed_galaxy(c, cp, hs, &h, a.edits)?;
+    let edits = a.edits.unwrap_or_else(|| a.home.inks(&h.address));
+    sse_cosmos::galaxy::check_edits(&h, edits).map_err(|e| err("bad_edit", e))?;
+    let g = fed_galaxy(c, cp, hs, &h, edits)?;
     let g = &*g;
     // Before and after, when the GM has inked history: the ghost the chart draws.
-    let compare = if a.edits.is_empty() {
+    let compare = if edits.is_empty() {
         None
     } else {
         Some(sse_cosmos::events::compare(
@@ -554,7 +635,7 @@ fn galaxy_chart_of(
     let events = sse_cosmos::events::Events {
         env: &env,
         halo: &h,
-        edits: a.edits,
+        edits,
         green: cp.green.clone(),
         stars: cp.stars.clone(),
         params: cp.events.clone(),
@@ -562,7 +643,7 @@ fn galaxy_chart_of(
     }
     .galaxy_events(g, 0.0, now * 1000.0 + 1.0);
     let removed = |i: usize| {
-        a.edits
+        edits
             .iter()
             .any(|e| matches!(e, sse_cosmos::galaxy::Edit::RemoveMerger { index } if *index == i))
     };
@@ -671,7 +752,7 @@ fn galaxy_chart_of(
         "place": place,
         "mergers": mergers,
         "events": events,
-        "edits": a.edits,
+        "edits": edits,
         "compare": compare,
         "rotation_curve": rotation,
         "assembly": g.assembled,
@@ -1188,7 +1269,7 @@ pub(crate) struct OriginAt {
 pub(crate) fn reconstruct_origin(
     seed: &Seed,
     root: &Address,
-    home: Option<&str>,
+    home: &Galaxies,
     a: OriginAt,
 ) -> Result<sse_cosmos::origin::Origin, Response> {
     let cp = settings()?;
@@ -1201,8 +1282,8 @@ pub(crate) fn reconstruct_origin(
         seed: *seed,
         universe: root.clone(),
     };
-    let h = home_of(&hs, &cp, home)?.halo;
-    let g = fed_galaxy(&c, &cp, &hs, &h, &[])?;
+    let h = home_of(&hs, &cp, home.halo())?.halo;
+    let g = fed_galaxy(&c, &cp, &hs, &h, home.inks(&h.address))?;
     let g = &*g;
     let addr: Address = h
         .address
@@ -1261,11 +1342,11 @@ pub(crate) fn star_pins(
 
 /// The campaign's home galaxy (GZ12, as `reconstruct_origin`) with G5's
 /// stars over it, and the galaxy's now in Myr. `home` is the GM's stored
-/// choice, if any (`stored_home`).
+/// choice, if any, and the galaxies' inked edits (`stored`).
 pub(crate) fn with_stars<R>(
     seed: &Seed,
     root: &Address,
-    home: Option<&str>,
+    home: &Galaxies,
     params: Option<sse_cosmos::stars::StarParams>,
     f: impl FnOnce(&sse_cosmos::stars::Stars, f64) -> Result<R, Response>,
 ) -> Result<R, Response> {
@@ -1286,7 +1367,7 @@ pub(crate) struct World<'a> {
 pub(crate) fn with_world<R>(
     seed: &Seed,
     root: &Address,
-    home: Option<&str>,
+    home: &Galaxies,
     params: Option<sse_cosmos::stars::StarParams>,
     f: impl FnOnce(&sse_cosmos::stars::Stars, &World, f64) -> Result<R, Response>,
 ) -> Result<R, Response> {
@@ -1300,8 +1381,8 @@ pub(crate) fn with_world<R>(
         seed: *seed,
         universe: root.clone(),
     };
-    let h = home_of(&hs, &cp, home)?.halo;
-    let g = fed_galaxy(&c, &cp, &hs, &h, &[])?;
+    let h = home_of(&hs, &cp, home.halo())?.halo;
+    let g = fed_galaxy(&c, &cp, &hs, &h, home.inks(&h.address))?;
     let g = &*g;
     let addr: Address = h
         .address
@@ -2021,9 +2102,13 @@ mod tests {
             key_version: base.key_version + 1,
             ..base
         };
-        let redrawn = with_stars(&u.seed, &u.root, None, Some(v2), |st, _| {
-            star_cell(st, Some(cell_ix), t, &pins)
-        })
+        let redrawn = with_stars(
+            &u.seed,
+            &u.root,
+            &super::Galaxies::default(),
+            Some(v2),
+            |st, _| star_cell(st, Some(cell_ix), t, &pins),
+        )
         .unwrap();
         let r2 = redrawn["systems"].as_array().unwrap();
         let mine: Vec<&serde_json::Value> = r2

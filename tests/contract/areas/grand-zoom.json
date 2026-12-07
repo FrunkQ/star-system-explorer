@@ -11,6 +11,7 @@
  {"op": "star_slot", "system": "u:gz13/sys:@1"},
  {"op": "star_slot", "system": "u:gz13/sys:@3"},
  {"op": "site_history", "system": "u:gz13/sys:@1", "from_myr": 13600.0, "to_myr": 13700.0},
+ {"op": "local_stars", "centre": "u:gz13/sys:@1", "radius_pc": 4.0, "limit": 12},
  {"op": "set_star_slot", "system": "u:gz13/sys:@1"},
  {"op": "set_star_slot", "system": "u:gz13/sys:@1", "star": "u:gz13/halo:milky-way-like/cell:0_0_0/sys:f0k0"},
  {"op": "star_slot", "system": "u:gz13/sys:@9"}

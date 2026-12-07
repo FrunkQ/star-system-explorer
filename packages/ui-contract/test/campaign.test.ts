@@ -87,7 +87,7 @@ test("saves that are not saves, or belong to another universe, are refused befor
   // The campaign record never travels on the players' manifest.
   const withRecord = { root: "u:kestrel", events: [], record: [{ note: "the players peed on an alien statue" }], record_head: "abc" } as unknown as Json;
   assert.deepEqual(publicExport(withRecord), { root: "u:kestrel", events: [] });
-  assert.equal(saveFileName("Kestrel Reach", "2026-11-19T12:00:00Z"), "sse-campaign-kestrel-reach-2026-11-19.json");
+  assert.equal(saveFileName("Kestrel Reach", "2026-11-19T12:00:00Z"), "sse-campaign-kestrel-reach-2026-11-19.json.gz");
 
   // A damaged export is refused by the kernel and the open universe is untouched.
   const k = nodeKernel();

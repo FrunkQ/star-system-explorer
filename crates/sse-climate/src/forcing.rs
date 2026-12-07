@@ -349,6 +349,60 @@ pub fn ice_age_model(
     }
 }
 
+sse_kept::weigh_by_serde!(IceAgeModel);
+
+/// The record of a world's ice ages (W9 part 2; speed audit item 5, where
+/// they measured 2.15 s a survey): the climate settings, the world's climate
+/// now, where it orbits (semi-major axis, AU, and its host's mass, Msun),
+/// the orbit track, the moons pulling on its bulge and the date, Myr. The
+/// quick and full surveys of one world on one date, and the history frames,
+/// ask the same record, so they share one answer.
+#[derive(Serialize)]
+pub struct IceAgeAsk<'a> {
+    pub settings: &'a ClimateSettings,
+    pub climate: &'a Climate,
+    pub a_au: f64,
+    pub host_msun: f64,
+    pub track: &'a OrbitTrack,
+    pub moons: &'a [MoonPull],
+    pub epoch_myr: f64,
+}
+
+/// A world's ice ages worked out now: the spin axis precessing from the
+/// tilt and perihelion now, with the star's and moons' torques on its bulge,
+/// and the response of the summer energy by band.
+pub fn ice_ages_fresh(a: &IceAgeAsk<'_>) -> IceAgeModel {
+    let cs = a.settings;
+    let c = &a.climate.conditions;
+    let kb = precession_parts(cs, c, star_kg(a.host_msun), a.a_au, a.moons);
+    let f = &cs.forcing;
+    let spin = spin_history(
+        a.track,
+        c.obliquity_deg,
+        c.perihelion_lon_deg,
+        kb,
+        f.step_yr,
+        f.sample_yr,
+    );
+    ice_age_model(cs, a.climate, a.epoch_myr, spin, &a.track.source)
+}
+
+/// A world's ice ages (stage `climate.ice_ages`).
+pub struct IceAgeStage;
+
+impl sse_kept::Stage for IceAgeStage {
+    const ID: &'static str = "climate.ice_ages";
+    const VERSION: u32 = 1;
+    type Ask<'a> = IceAgeAsk<'a>;
+    type Out = IceAgeModel;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = ice_ages_fresh;
+}
+
+/// A world's ice ages from the kernel's store, or worked out and kept.
+pub fn ice_ages(a: &IceAgeAsk<'_>) -> IceAgeModel {
+    (*sse_kept::get::<IceAgeStage>(a)).clone()
+}
+
 /// The ice ages at one place.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize, Default)]
 pub struct IceAges {

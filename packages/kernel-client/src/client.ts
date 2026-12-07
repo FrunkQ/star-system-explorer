@@ -1,4 +1,4 @@
-import type { Cost, JobSpec, Request, Response, TierDef } from "../../contracts/src/index.ts";
+import type { Answer, Ask, Cost, JobSpec, Op, Request, Response, TierDef } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
 
 export type { Port } from "./messages.ts";
@@ -57,7 +57,27 @@ const clock = () => (typeof performance !== "undefined" ? performance.now() : 0)
 const opOf = (req: string) => /"op"\s*:\s*"([a-z_]+)"/.exec(req.slice(0, 256))?.[1] ?? "unknown";
 const detailOf = (req: string) => /"(?:detail|level)"\s*:\s*"([A-Za-z_-]+)"/.exec(req.slice(0, 512))?.[1];
 
-type Done = { response: string; ms?: number; mem?: number };
+type Done = { response: string; ms?: number; mem?: number; lanes?: ArrayBuffer[] };
+
+/** A byte field on the binary lane, as the kernel writes it (crates/sse-kernel/src/lane.rs). */
+const LANE_TYPES = { u8: Uint8Array, u16: Uint16Array, i32: Int32Array, u32: Uint32Array } as const;
+export type LaneArray = Uint8Array | Uint16Array | Int32Array | Uint32Array;
+
+/**
+ * Parse an answer asked on the binary lane (OT2): each `{"$lane": i, "type": t}` becomes segment `i` as a typed array of
+ * type `t` (little-endian, as every platform the app runs on). Off the lane the same field is base64 text.
+ */
+export function parseLane(text: string, lanes: readonly ArrayBuffer[]): unknown {
+  if (!lanes.length) return JSON.parse(text);
+  return JSON.parse(text, (_k, v: unknown) => {
+    if (v === null || typeof v !== "object" || !("$lane" in v)) return v;
+    const { $lane, type } = v as { $lane: number; type: keyof typeof LANE_TYPES };
+    const make = LANE_TYPES[type];
+    const buf = lanes[$lane];
+    if (!make || !buf) throw new Error(`lane segment ${$lane} (${String(type)}) is missing`);
+    return new make(buf);
+  });
+}
 
 /** Typed client for a kernel behind a worker port. */
 export class KernelClient {
@@ -91,22 +111,36 @@ export class KernelClient {
     this.port.postMessage(m);
   }
 
-  /** Send a raw JSON request; resolves with the kernel's JSON text unchanged. */
-  async callRaw(request: string): Promise<string> {
+  /**
+   * Send a raw JSON request; resolves with the kernel's JSON text unchanged. Given `lanes`, the request goes on the
+   * binary lane (OT2): byte fields arrive as raw segments pushed onto `lanes`, in order, and the text names each by index
+   * (read it with `parseLane`). Without it, the same fields are base64 inside the text.
+   */
+  async callRaw(request: string, lanes?: ArrayBuffer[]): Promise<string> {
     await this.ready;
     const id = this.next++;
     const watch = observer;
     const t0 = watch ? clock() : 0;
     const done = await new Promise<Done>((resolve) => {
       this.pending.set(id, { resolve });
-      this.send({ kind: "call", id, request });
+      this.send({ kind: "call", id, request, ...(lanes ? { lane: true } : {}) });
     });
-    if (watch) watch({ op: opOf(request), detail: detailOf(request), job: false, total_ms: clock() - t0, kernel_ms: done.ms, bytes_in: request.length, bytes_out: done.response.length, wasm_bytes: done.mem });
+    if (lanes && done.lanes) lanes.push(...done.lanes);
+    const laneBytes = done.lanes?.reduce((a, b) => a + b.byteLength, 0) ?? 0;
+    if (watch) watch({ op: opOf(request), detail: detailOf(request), job: false, total_ms: clock() - t0, kernel_ms: done.ms, bytes_in: request.length, bytes_out: done.response.length + laneBytes, wasm_bytes: done.mem });
     return done.response;
   }
 
   async call(request: Request): Promise<Response> {
     return JSON.parse(await this.callRaw(JSON.stringify(request))) as Response;
+  }
+
+  /**
+   * Ask one op, typed from the kernel's op table (`OPS`, generated from `Request::TABLE`): the answer is one of the
+   * op's declared response types or an error, so a caller narrows on `type` without a cast.
+   */
+  async ask<O extends Op>(request: Ask<O>): Promise<Answer<O>> {
+    return (await this.call(request as Request)) as Answer<O>;
   }
 
   /** Run a long job with progress in work units and cancellation. */
