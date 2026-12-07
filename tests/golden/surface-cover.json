@@ -24,14 +24,14 @@
       "features": {
         "continent": 7,
         "deep": 1,
-        "ice-cap": 16,
+        "ice-cap": 15,
         "island": 20,
         "mine": 20,
         "ocean": 1,
         "peak": 17,
         "port": 12,
         "range": 18,
-        "sea": 4,
+        "sea": 5,
         "settlement": 40
       },
       "first_names": [
@@ -41,12 +41,12 @@
         "Sea of Zenorna",
         "Sea of Isis"
       ],
-      "layers": "92ee85a626e8adc8b94cc5c31e6c319f98dba0b3d68afa1a3b0a8b9113397fc9",
-      "register": "d51ba8566317d1bc6e191676613452ad5b3d6b37036dcae6a7ffad5f0f2ab024",
+      "layers": "ceea18e6dd6b7df4ffae8edda66a2c5a277fb1ee8b5f4896b7c3ee9a7834e654",
+      "register": "51ad52370a35e74989c0f40c8d6e56cd16fa12ee013a49fe11cafe49aa32b789",
       "tiles": [
-        "e61d0d95d489298dc87b494dd8afd3a0e1e5d39cce73bfda5c7fd59a9ec83a41",
-        "0d5ad07e2a24a01c7991ee79f997c5ea941a9902e83d65d159bc14d8d4f51c4e",
-        "2c715d86b131b56102035565ced58f49afb3bee7d6ed8914a3149b7661d1da8a"
+        "a82168f6e97ed6265cb7f23ba7b2036882021b5fb44c05c1abf675db3f7aec14",
+        "5d3af231aff474b0bc852cfb29b566084c130c31de171390822417f9d5d348c2",
+        "19bdcd67e4b803256d1927cb8c0a91cf89d7ae900108e5aeb67bbcb5b9c46b0d"
       ]
     },
     {
