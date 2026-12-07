@@ -177,7 +177,15 @@ packed?: boolean,
  * left out unless this is true: it was 93% of a system's answer and
  * the Energy flow card reads it from `survey_surface` instead.
  */
-core_steps?: boolean, } | { "op": "reference_tiles", body: string, tiles: Array<ReferenceTile>, } | { "op": "classify_preview", packs: unknown[], scheme: string, scope?: string, at_s?: number, } | { "op": "elements_in", address: string, semi_major_axis_m: number, eccentricity: number, inclination_rad: number, ascending_node_rad: number, argument_of_periapsis_rad: number, mean_anomaly_at_epoch_rad?: number, measured_from?: unknown, centred_on?: string, host?: string, mass_kg?: number, true_on_s?: number, } | { "op": "expects", system: string, address: string, fields: Array<string>, at_s?: number, } | { "op": "class_sample", packs: unknown[], classes: Array<string>, } | { "op": "lab_giants", base?: string, base_age_myr?: number, cells: unknown[], } | { "op": "plan_route", fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<string>, ship: unknown, from: unknown, to?: unknown, depart_s?: number, window_days?: number, prefer?: string, rescue?: unknown, 
+core_steps?: boolean, 
+/**
+ * KR2c: each surface record carries `kept.picture`, the key of what
+ * the world's picture is drawn from (its Orbit atlas's store key, its
+ * surface record, its facts and its hosts'). A screen keeps a
+ * world's picture until this key moves. Left out unless asked, so a
+ * plain read's answer is unchanged.
+ */
+picture_keys?: boolean, } | { "op": "reference_tiles", body: string, tiles: Array<ReferenceTile>, } | { "op": "classify_preview", packs: unknown[], scheme: string, scope?: string, at_s?: number, } | { "op": "elements_in", address: string, semi_major_axis_m: number, eccentricity: number, inclination_rad: number, ascending_node_rad: number, argument_of_periapsis_rad: number, mean_anomaly_at_epoch_rad?: number, measured_from?: unknown, centred_on?: string, host?: string, mass_kg?: number, true_on_s?: number, } | { "op": "expects", system: string, address: string, fields: Array<string>, at_s?: number, } | { "op": "class_sample", packs: unknown[], classes: Array<string>, } | { "op": "lab_giants", base?: string, base_age_myr?: number, cells: unknown[], } | { "op": "plan_route", fixture?: string, nav?: unknown, system?: string, at_s?: number, ports?: Array<string>, ship: unknown, from: unknown, to?: unknown, depart_s?: number, window_days?: number, prefer?: string, rescue?: unknown, 
 /**
  * The flight computer (TV15): what to do on arrival (`hold`,
  * `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share`

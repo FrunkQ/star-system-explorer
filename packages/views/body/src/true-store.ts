@@ -6,7 +6,7 @@
 // globe "should be identical" to the main view).
 import { plumeFacts, readSeaGlint, readTrueFace, readTrueShape, withFiner, type AirFlow, type AirShape, type CloudDecks, type FaceReader, type GlintReader, type PlumeFacts, type SeaGlint, type ShapeReader, type TrueTexture } from "../../../renderer/src/index.ts";
 import type { SurfaceTile, ViewContext } from "../../../ui-contract/src/index.ts";
-import { finerTiles } from "./finer-tiles.ts";
+import { dropFiner, finerTiles } from "./finer-tiles.ts";
 
 /** Its clouds alone, its ground under them, and its air (VP-A3, VP-A4), its spin's flattening, its seas' glint and a giant's winds. */
 export type TrueAir = {
@@ -63,7 +63,11 @@ export function finerGround(key: string, fine: readonly SurfaceTile[]): TrueAir 
   return next;
 }
 
-const reading = new Map<string, Promise<void>>();
+const reading = new Map<string, { picture: string | undefined; read: Promise<void> }>();
+/** The kernel's picture key each kept look was read under (KR2c). */
+const truePictures = new Map<string, string | undefined>();
+/** The picture key each world's latest read was asked under. */
+const wanted = new Map<string, string | undefined>();
 /** Each world's latest read, counted: a stirred picture is taken only from the latest. */
 const readGen = new Map<string, number>();
 /** What a reader of one world's look may want to know on the way (the system chart's season and stirred-still hooks). */
@@ -103,11 +107,20 @@ export function onStirred(fn: (key: string, was: TrueTexture, still: TrueTexture
  * shape and seas' glint, with any finer ground already read laid over it. Concurrent asks share the read; a world
  * already in the store is not read again.
  */
-export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string, address: string, label: string, hooks: TrueReadHooks = {}): Promise<void> {
+export async function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string, address: string, label: string, hooks: TrueReadHooks = {}): Promise<void> {
   const key = `${system}|${address}`;
-  if (trueSurfaces.has(key)) return Promise.resolve();
+  // KR2c: kept while the kernel's key of what the world is drawn from holds. An edit to this world gives a new key and
+  // a new read (its old face shown until the new one lands, its finer ground dropped: it was the old world's); an edit
+  // elsewhere keeps it. Before, a world's True look was kept for the page whatever changed (the duplicated-systems
+  // review's stale picture).
+  const picture = await ctx.session.pictureKey?.(system, address);
+  if (trueSurfaces.has(key)) {
+    if (truePictures.get(key) === picture) return;
+    dropFiner(key);
+  }
   const on = reading.get(key);
-  if (on) return on;
+  if (on && on.picture === picture) return on.read;
+  wanted.set(key, picture);
   const p = (async () => {
     // Ground, then today's clouds and haze; a giant is its cloud decks (renderer true-air.ts). The surface record
     // read on the way carries the world's plume facts (renderer plumes.ts).
@@ -182,10 +195,15 @@ export function readTrueWorld(ctx: Pick<ViewContext, "session">, system: string,
     // two stirred ones.
     const quickFace = typeof f !== "string" && quick && f.stirredSoon ? await f.stirredSoon : null;
     stored = typeof f === "string" ? f : withFiner(quickFace ?? f.tex, finerTiles(key));
+    // A read for a world as it was before a later edit never lands over the newer one's.
+    if (wanted.get(key) !== picture) return;
+    truePictures.set(key, picture);
     trueSurfaces.set(key, stored);
     finerGround(key, finerTiles(key));
     flush();
-  })().finally(() => reading.delete(key));
-  reading.set(key, p);
+  })().finally(() => {
+    if (reading.get(key)?.read === p) reading.delete(key);
+  });
+  reading.set(key, { picture, read: p });
   return p;
 }

@@ -72,6 +72,12 @@ impl std::ops::Deref for Kept {
 }
 
 impl Kept {
+    /// The survey's key in the store (none with keeping off or outside a
+    /// call), for a later stage's record to name it by.
+    pub fn key(&self) -> Option<sse_kept::Key> {
+        self.survey.key()
+    }
+
     /// One tile of the survey's atlas at the asked date's season.
     /// The tile is kept in the store (stage `surface.tile`), named by the
     /// survey it is cut from.

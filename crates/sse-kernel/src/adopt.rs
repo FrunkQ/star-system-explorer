@@ -1913,6 +1913,8 @@ pub(crate) struct TileAsk {
     /// draws it (the Energy flow card reads it from `survey_surface`; audit
     /// `slow-work-2026-12-06` item 2).
     pub core_steps: bool,
+    /// KR2c: each surface record's `kept.picture` key.
+    pub picture_keys: bool,
 }
 
 /// Standard base64 (RFC 4648, with padding).
@@ -2380,19 +2382,39 @@ pub(crate) fn resolved_system(
                         }
                     }
                 }
+                let opts = orbit_opts(&facts, &bodies, &envelopes, b, seed);
+                let epoch_gyr = (b.age_gyr + shift_gyr).max(0.0);
+                // KR2c: the key of what the world's picture is drawn from (its
+                // Orbit atlas's key in the store, its surface record, its facts
+                // and its hosts'), so a screen keeps a world's picture until this key
+                // moves: an edit to one world redraws that world alone. The
+                // season is the screen's to add (the tiles are drawn at the
+                // date's season; the grain rows will snap it here).
+                let picture = ask.picture_keys.then(|| {
+                    sse_kept::key::<sse_surface::kept::OrbitAtlas>(
+                        &sse_surface::kept::OrbitAsk::new(&s, b, seed, epoch_gyr, &opts),
+                    )
+                });
+                if let Some(Some(k)) = picture {
+                    let mut h = sse_kept::Hashing::new("sse-kernel.picture");
+                    h.bytes(&k.0);
+                    h.value(&v).expect("plain data");
+                    // The world's facts and those of every body it goes round
+                    // (its star's light and wind reach its ground and air).
+                    let mut at = Some(b.address.clone());
+                    while let Some(a) = at {
+                        h.value(&facts.get(&a)).expect("plain data");
+                        at = a.parent();
+                    }
+                    v["kept"] = serde_json::json!({ "picture": h.finish().hex() });
+                }
                 // What stains its ground (TRUE4), when this read asks for its
                 // tiles: from the atlas's one climate, which those tiles read.
                 // It used to come whenever the atlas happened to be in the
                 // kernel's cache, so the answer hung on what was asked before
                 // (KR2: keeping must never change an answer).
                 if tiles.iter().any(|tr| tr.body == b.address.to_string()) {
-                    let atlas = orbit_atlas(
-                        &s,
-                        b,
-                        seed,
-                        (b.age_gyr + shift_gyr).max(0.0),
-                        &orbit_opts(&facts, &bodies, &envelopes, b, seed),
-                    );
+                    let atlas = orbit_atlas(&s, b, seed, epoch_gyr, &opts);
                     if let Ok(a) = atlas.as_ref() {
                         let st = sse_surface::stains::stains_of(b, e, a);
                         if !st.is_empty() {
