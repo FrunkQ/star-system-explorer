@@ -195,6 +195,8 @@
   // the tank-wall block, the kind rows and the truss rule; propellant, thrust, exhaust and the ship record). Only the
   // latest ask lands (an older answer arriving late must not overwrite it).
   let sums = $state.raw<ShipSums | null>(null);
+  /** The recipe `sums` answers: its words never pair a newer edit with an older answer. */
+  let sumsFor = $state.raw<BuildRecipe | null>(null);
   let sumsFailed = $state<string | null>(null);
   let sumsAsk = 0;
   $effect(() => {
@@ -203,10 +205,10 @@
     const id = ++sumsAsk;
     void ctx.session
       .shipSums({ build, year: y })
-      .then((r) => id === sumsAsk && (r.ok ? ((sums = r.sums), (sumsFailed = null)) : (sumsFailed = r.message)))
+      .then((r) => id === sumsAsk && (r.ok ? ((sums = r.sums), (sumsFor = build as BuildRecipe), (sumsFailed = null)) : (sumsFailed = r.message)))
       .catch((e) => id === sumsAsk && (sumsFailed = e instanceof Error ? e.message : String(e)));
   });
-  const layout = $derived(pack && palette && sums ? buildLayout(recipe, palette, sums, year) : null);
+  const layout = $derived(pack && palette && sums ? buildLayout(recipe, palette, sums, year, sumsFor ?? recipe) : null);
   const massOf = (key: string): string => layout?.totals.mass_said[key] ?? "";
   const facts = $derived(layout ? layout.needs.drive : null);
   // A part with no mass yet leaves the build's masses unknown: delta-v and push are said as needing them.
@@ -414,7 +416,7 @@
   // --- the ship broker (CM16 part 1): "Build it for me" from a plain sentence; "I'll build her myself" sets the same sums as
   // budgets on a blank build. The sums are renderer ship-broker.ts drawUp: the planner's courses, the ledger's masses
   // and the rocket equation. The broker's name is the GM's to change, kept per device.
-  const BROKER_KEY = "sse.builder.broker-name";
+  const BROKER_KEY = "sse4.builder.broker-name";
   const storedBroker = () => { try { return localStorage.getItem(BROKER_KEY); } catch { return null; } };
   let brokerName = $state(storedBroker() || "Halvard Yards");
   const keepBroker = (v: string) => { brokerName = v; try { localStorage.setItem(BROKER_KEY, v); } catch { /* per device only */ } };

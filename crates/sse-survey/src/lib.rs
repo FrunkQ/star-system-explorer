@@ -13,6 +13,7 @@
 //! phase at the start of the watch.
 #![forbid(unsafe_code)]
 
+pub mod scenario;
 #[cfg(test)]
 mod tests;
 

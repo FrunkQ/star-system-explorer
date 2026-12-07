@@ -542,10 +542,11 @@ export function buildTotals(r: BuildRecipe, placed: readonly PlacedPart[], t: Sh
 }
 
 /** The build laid out as a designer layout, so the plans, call-outs and 3D model draw it, with the kernel's sums of
- * it (`session.shipSums({ build: r, year })`). */
-export function buildLayout(r: BuildRecipe, palette: PartsPalette, sums: ShipSums, year: number): ShipLayout & { totals: BuildTotals; placed: PlacedPart[]; record: DesignShip } {
+ * it (`session.shipSums({ build: asked, year })`; `asked` is `r` unless an edit is still being summed). */
+export function buildLayout(r: BuildRecipe, palette: PartsPalette, sums: ShipSums, year: number, asked: BuildRecipe = r): ShipLayout & { totals: BuildTotals; placed: PlacedPart[]; record: DesignShip } {
   const { placed, notes } = placeBuild(r, palette);
-  const totals = buildTotals(r, placed, sums.totals ?? emptyTotals(), year);
+  // The words pair each figure with the recipe the kernel answered (`asked`), never a newer edit still being summed.
+  const totals = buildTotals(asked, placed, sums.totals ?? emptyTotals(), year);
   const pieces = buildPieces(placed);
   return { name: r.name, style: "built", seed: 0, pieces, length_m: totals.length_m, across_m: totals.across_m, needs: needsFrom(sums.needs), notes: [...notes, ...totals.missing], totals, placed, record: sums.record as unknown as DesignShip };
 }

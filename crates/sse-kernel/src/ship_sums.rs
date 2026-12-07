@@ -228,3 +228,38 @@ pub(crate) fn answer(
     }
     Ok(out)
 }
+
+impl crate::Kernel {
+    pub(crate) fn ship_sums(
+        &mut self,
+        crate::protocol::args::ShipSums {
+            ship,
+            build,
+            year,
+            shell_m2,
+            waste_per_jet,
+            legs,
+            refuel,
+            reserve,
+            engine_n,
+        }: crate::protocol::args::ShipSums,
+    ) -> Result<Response, Response> {
+        Ok(Response::ShipSumsAre {
+            sums: answer(
+                &self.ship_parts,
+                &self.observe.reference,
+                Ask {
+                    ship: ship.as_ref(),
+                    build: build.as_ref(),
+                    year,
+                    shell_m2,
+                    waste_per_jet,
+                    legs: legs.as_deref(),
+                    refuel: refuel.unwrap_or(false),
+                    reserve,
+                    engine_n,
+                },
+            )?,
+        })
+    }
+}

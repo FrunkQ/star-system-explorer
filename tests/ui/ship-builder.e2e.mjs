@@ -221,8 +221,8 @@ try {
     await blank.locator('[data-fitting="liquid-couch"]').fill("2");
     assert.match(await blank.locator("[data-fit-short]").innerText(), /^1 of the crew has no seat/);
     await blank.locator("[data-shield]").fill("10");
-    // The 4 m can's shell is 40 pi m2; 10 g/cm2 over it is 12.6 t.
-    assert.match(await blank.locator("[data-shield-said]").innerText(), /^12\.6 t of shielding: 10 g\/cm2/);
+    // The 4 m can's shell is 40 pi m2; 10 g/cm2 over it is 12.6 t (the kernel's ship_sums, answered after the edit).
+    await blank.locator("[data-shield-said]").getByText(/^12\.6 t of shielding: 10 g\/cm2/).waitFor({ timeout: 20000 });
     await gm.waitForFunction(() => /in range out to/.test(document.querySelector("[data-builder] [data-fit-weapons] [data-weapon]")?.textContent ?? ""), null, { timeout: 30000 }).catch(async (e) => {
       throw new Error(`no range for the laser: ${await blank.locator("[data-fit-weapons]").innerText()} (${e.message})`);
     });

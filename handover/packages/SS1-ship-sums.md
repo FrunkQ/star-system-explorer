@@ -85,9 +85,13 @@ Flight numbers (kernel, now relativistic) for the stock and pack ships:
   `ship-broker`, `ship-mesh`, `ship-abilities`, `ship-build-ports`, `compound-layout`, `rockets` (Saturn V), `assembly`
   (ISS), `builder-shapes`, `tests/ui/traveller-ships`; `flow.test.ts` checks the kernel's radiator area by hand.
 
+- The builder pairs every figure's words with the recipe the kernel answered (`buildLayout(..., asked)`), so a fresh
+  edit never shows the new g/cm2 beside the old answer's tonnes; `ship-builder.e2e` waits for the kernel's answer.
+
 ## Left
 
 - **Stations** (SS2): station sums (`station-design.ts`) are still the screen's; next package, same op family.
 - **Settings door**: `ShipParts::from_stack` is the shape agreed with "Build one settings door for packs"; it moves onto
   the door when that lands.
-- **Op table**: `ship_sums` is declared the old way (protocol.rs); it moves onto `#[op(...)]` when PR 1017 merges.
+- **Op table**: done. `ship_sums` is declared with `#[op(trivial, reads, answers = "ship_sums_are")]` on its `Request`
+  variant; its handler is `Kernel::ship_sums` in `ship_sums.rs`, and `parts_in` runs in `load_stack` (`ops/door.rs`).
