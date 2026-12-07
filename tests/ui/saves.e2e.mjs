@@ -58,7 +58,7 @@ try {
     const bytes = readFileSync(path);
     assert.deepEqual([bytes[0], bytes[1]], [0x1f, 0x8b], "the file is gzipped");
     const file = JSON.parse(gunzipSync(bytes).toString("utf8"));
-    assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "the file carries the free pack whole");
+    assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/2", "the file carries the free pack whole");
     assert.equal(file.export.events.format, "sse.events.packed/1", "the file's events are packed");
     assert.equal(file.state_hash, h1);
 
