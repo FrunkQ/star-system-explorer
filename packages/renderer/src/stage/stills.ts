@@ -44,7 +44,7 @@ export interface StillOptions {
   height: number;
   /** Jittered frames averaged (the finish's running mean); 1 for none. Default 8. */
   frames?: number;
-  /** Stop averaging after this long, ms. Default 3000. */
+  /** Time to spend averaging, ms: it stops before a frame that would pass it (the first frame is always made). Default 3000. */
   budget_ms?: number;
   /**
    * Shaders compile on the first draws and draw nothing until ready: drawn over until `shows` says the picture is
@@ -144,13 +144,22 @@ async function paint(gpu: Gpu, gl: HTMLCanvasElement, scene: StillScene, camera:
   }
   const frames = most;
   const t1 = performance.now();
+  const budget = o.budget_ms ?? 3000;
   let n = 0;
+  let slowest = 0;
   for (let k = 0; k < frames; k++) {
+    const f0 = performance.now();
     one(k);
     n = k + 1;
     o.onProgress?.(n, frames);
     if (k + 1 < frames && o.breathe !== false) await nextFrame();
-    if (performance.now() - t1 > (o.budget_ms ?? 3000)) break;
+    // Stop before a frame that would pass the budget, the slowest frame so far as its guess (the first carries the
+    // shader compile, so later frames are timed on their own). Checked only after the frame, the stage overran by up to
+    // a frame: a photograph on the emulated Moto G4 made 9 frames in 6.6 s against its 6 s (CI, 7 Dec 2026), which the
+    // recipe globe it replaced (STG2) had kept to.
+    const took = performance.now() - f0;
+    if (k > 0) slowest = Math.max(slowest, took);
+    if (performance.now() - t1 + (k > 0 ? slowest : took) > budget) break;
   }
   return { canvas: out, backend: gpu.backend, frames: n, ms: performance.now() - t0, lit };
 }
