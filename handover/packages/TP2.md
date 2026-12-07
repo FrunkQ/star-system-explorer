@@ -47,6 +47,8 @@ Result: Pluto drawn 0.363 against the kernel's 0.389 (within PQ3's 10%).
 
 Core golden (`tests/golden/contract.jsonl`) and the `time`, `time-generated`, `flying` and `small-bodies` goldens move on purpose: every date and every system age now counts from `present_s` instead of a system's own first clock setting, and Sol's anchor moved from 63,115,200,000 s to `present_s`. Re-blessed after the collapse engine (R0) merged, one core golden change at a time.
 
+Area golden `place-chain` moves too (after the op table merged): a chain asked with no date and no campaign clock set reads at the universe's present, not the origin, so its `at_s` is `present_s` and the system's reach is measured at that date. `known_to` with no time reads the later of the latest event and the present.
+
 ## Left (next PRs)
 
 - Intents still date record writes by `at_yr` (star age in years times a year). Move them to `at_s` (about 115 places).
