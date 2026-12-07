@@ -240,11 +240,11 @@ impl Kernel {
                 // The library below the campaign's pack: the one in force
                 // unless the campaign's pack gives a block a new working.
                 base.blocks = if ms.iter().any(|m| {
-                    m.id == crate::block_maker::CAMPAIGN_PACK && !m.provides.blocks.is_empty()
+                    crate::block_maker::is_campaign_pack(&m.id) && !m.provides.blocks.is_empty()
                 }) {
                     let below: Vec<sse_pack::PackManifest> = ms
                         .iter()
-                        .filter(|m| m.id != crate::block_maker::CAMPAIGN_PACK)
+                        .filter(|m| !crate::block_maker::is_campaign_pack(&m.id))
                         .cloned()
                         .collect();
                     let stack = &self.stack.as_ref().expect("just loaded").0;

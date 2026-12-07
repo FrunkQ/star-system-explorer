@@ -46,7 +46,7 @@ fn corrected(output: &str) -> Value {
 
 fn campaign(b: Value, working: &str) -> Value {
     json!({
-        "format": "sse.pack/1", "id": "campaign.physics", "version": "0.1.0", "kind": ["physics"],
+        "format": "sse.pack/1", "id": "local.campaign", "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
         "requires": [{"id": "sse.base-physics", "range": "^0.1"}],
         "provides": {
@@ -189,7 +189,7 @@ fn the_formula_blocks_come_from_the_stack() {
     assert_eq!(r["type"], "stack_loaded", "{r}");
     let shipped = gravity(&mut k);
     let departs = json!({
-        "format": "sse.pack/1", "id": "campaign.physics", "version": "0.1.0", "kind": ["physics"],
+        "format": "sse.pack/1", "id": "local.campaign", "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
         "replaces": [{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}],
         "provides": {"flows": [bulk_departing(2.0)]}

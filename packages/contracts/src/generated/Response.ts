@@ -151,9 +151,14 @@ fudges: Array<string>, } | { "type": "flow_edited", ok: boolean, problems: Array
  */
 checks: Array<CheckMove>, } | { "type": "changes_tried", 
 /**
- * The draft applies (or, with no draft, every adopted set does).
+ * The draft applies (or, with no draft, every adopted set does),
+ * and the campaign's pack takes the sets' physics.
  */
-ok: boolean, sets: Array<SetReport>, 
+ok: boolean, 
+/**
+ * Problems with the campaign's pack itself, in words.
+ */
+problems: Array<Problem>, sets: Array<SetReport>, 
 /**
  * `campaign.physics` as the sets that apply build it; absent when
  * none changes anything.
