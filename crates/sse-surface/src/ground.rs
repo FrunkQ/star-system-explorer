@@ -271,13 +271,26 @@ impl GroundSettings {
     }
 }
 
-/// The ground settings in force: the stack's `ground` settings block where a
-/// pack provides one (parsed as the shipped file is), else the shipped file.
+/// SD3: the ground character settings through the settings door (key
+/// `ground`, floor the built-in file `base-surface/ground.json`).
+impl sse_physics::Settings for GroundSettings {
+    const KEY: &'static str = "ground";
+    fn from_stack(stack: &[sse_pack::PackManifest]) -> Result<Self, String> {
+        let v = stack
+            .iter()
+            .rev()
+            .find_map(|p| p.provides.other.get("ground"))
+            .ok_or("no pack provides ground settings")?;
+        let text = serde_json::to_string(v).map_err(|e| format!("ground settings: {e}"))?;
+        GroundSettings::from_json(&text)
+    }
+}
+
+/// The ground settings in force (the settings door): the stack's `ground`
+/// block where a pack provides one, else the built-in file. Parsed once per
+/// physics.
 pub fn settings() -> std::sync::Arc<GroundSettings> {
-    sse_physics::settings("ground")
-        .and_then(|v| GroundSettings::from_json(&serde_json::to_string(&v).ok()?).ok())
-        .map(std::sync::Arc::new)
-        .unwrap_or_else(crate::scenario::ground_settings)
+    sse_physics::read::<GroundSettings>()
 }
 
 pub const BEDFORMS: [&str; 4] = ["none", "ripples", "dunes", "sastrugi"];
@@ -710,8 +723,11 @@ impl<'a> GroundWorld<'a> {
     fn annual_skin_m(&self) -> f64 {
         let cs = &self.surf.climate;
         let rc = cs.wind10.regolith.heat_j_m3_k.max(1e-9);
-        let kappa =
-            cs.heat_capacity.ground_inertia_si * cs.heat_capacity.ground_inertia_si / (rc * rc);
+        let inertia = self
+            .climate
+            .map(|cl| sse_climate::ebm::seasonal_inertia(cs, &cl.conditions))
+            .unwrap_or(cs.heat_capacity.ground_inertia_si);
+        let kappa = inertia * inertia / (rc * rc);
         let year_s = self
             .climate
             .map(|cl| cl.conditions.year_days * sse_core::sheet::DAY)
