@@ -805,7 +805,8 @@ fn compact_takes(acc: &Star, t: f64, dm: f64, step: f64, set: &PairSettings) -> 
 
 /// B3d: a neutron star swallowing `kept` solar masses over `step` Myr is spun
 /// up by it and its field buried (`sse.remnant.field_burial`,
-/// `sse.remnant.magnetosphere`, `sse.remnant.accretion_spin_up`). It starts
+/// `sse.remnant.magnetosphere`, `sse.remnant.gravitational_wave_spin_limit`,
+/// `sse.remnant.accretion_spin_up`). It starts
 /// from its own birth and spin-down (`neutron_star::birth`) the first time it
 /// is fed; the torque turns over at equilibrium, so a weakening feed spins
 /// it down again. Its dipole braking after the feed ends is not yet carried.
@@ -839,11 +840,19 @@ fn spin_up(
     let rate = dm / (step * 1e6 * JULIAN_YEAR).max(1e-30);
     if rate > 0.0 {
         let mg = run("sse.remnant.magnetosphere", &[b, r.spinner.r, m_kg, rate])?;
+        // The spin the gas pushes it to: co-rotation with the disc's edge,
+        // or slower where the star's gravitational waves brake it as hard as
+        // the gas spins it (Bildsten 1998), whichever is slower.
+        let gw = run(
+            "sse.remnant.gravitational_wave_spin_limit",
+            &[r.spinner.inertia, m_kg, mg[0], rate],
+        )?[0];
+        let p_eq = mg[1].max(gw);
         r.period = run(
             "sse.remnant.accretion_spin_up",
-            &[r.period, r.spinner.inertia, m_kg, mg[0], mg[1], dm],
+            &[r.period, r.spinner.inertia, m_kg, mg[0], p_eq, dm],
         )?[0];
-        acc.equilibrium_period_s = mg[1];
+        acc.equilibrium_period_s = p_eq;
     }
     acc.spin_period_s = r.period;
     acc.field_t = b;

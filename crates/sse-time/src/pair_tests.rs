@@ -792,6 +792,65 @@ fn the_accretion_torque_turns_over_at_equilibrium() {
     assert!((p / tenth - 1.0).abs() < 1e-9, "{p} {tenth}");
 }
 
+/// Gravitational waves from a slightly lopsided crust cap an accreting
+/// neutron star's spin where their torque equals the gas's (Bildsten 1998):
+/// near 730 Hz at 1e-9 solar masses a year (Chakrabarty et al. 2003), and no
+/// fed neutron star in a sweep of pairs spins past the cap at its own feed.
+#[test]
+fn gravitational_waves_cap_a_recycled_pulsars_spin() {
+    let limit = |rate_msun_yr: f64| {
+        sse_physics::run(
+            "sse.remnant.gravitational_wave_spin_limit",
+            &[
+                1.8e38,
+                2.78e30,
+                12_400.0,
+                rate_msun_yr * 1.989e30 / 3.155_76e7,
+            ],
+        )
+        .unwrap()[0]
+    };
+    let p = limit(1e-9);
+    assert!((1.0e-3..1.8e-3).contains(&p), "{p}");
+    // Steep in spin: a hundred times the feed is only 2.5 times the spin.
+    assert!((limit(1e-9) / limit(1e-7) - 2.512).abs() < 0.01);
+    let mut fed = 0;
+    for k in 0..12 {
+        let n = Node::Pair {
+            a: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:0"),
+                mass_msun: 15.0,
+            }),
+            b: Box::new(Node::Star {
+                address: format!("u:t/sys:{k}/star:1"),
+                mass_msun: 1.5,
+            }),
+            separation_au: 4.0,
+            eccentricity: 0.0,
+        };
+        let l = age_node(
+            &n,
+            sse_formation::hurley::Z_SUN,
+            13_700.0,
+            &[],
+            &star_set(),
+            &BinaryRules::default(),
+            &PairSettings::default(),
+            &sse_core::draw::Seed::from_text("sse4"),
+        )
+        .unwrap();
+        for a in l.rows.iter().filter_map(|r| r.accretion.as_ref()) {
+            if a.spin_period_s <= 0.0 {
+                continue;
+            }
+            fed += 1;
+            // Never past the cap at the Eddington rate, the most it keeps.
+            assert!(a.spin_period_s > 0.8e-3, "sys:{k}: {} s", a.spin_period_s);
+        }
+    }
+    assert!(fed > 0, "no fed neutron star in the sweep");
+}
+
 /// Re-roll fault F7: a companion drawn inside a living star (a kick or the
 /// orbit's losses bringing its closest approach within the star's radius) is
 /// engulfed, a common envelope or a merger; the orbit never runs on inside
