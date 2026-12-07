@@ -292,7 +292,17 @@ try {
         }
         if (form === "desktop") {
           await p.locator("section[aria-label='Tarn'] .field").filter({ hasText: /^surface/i }).getByRole("button", { name: /why/i }).click();
-          await p.locator("[role=region][aria-label^='Why'] .formula").waitFor();
+          // Red in Firefox only on CI (4 and 7 Dec 2026), never reproduced: when the formula never shows, say what the card
+          // holds (no explanation open, one still asking the kernel, or a refusal), so the next red names its cause.
+          await p.locator("[role=region][aria-label^='Why'] .formula").waitFor().catch(async (e) => {
+            const seen = await p.evaluate(() => ({
+              card: [...document.querySelectorAll(".area-card section[aria-label]")].map((s) => s.getAttribute("aria-label")).join(", ") || "none",
+              pressed: document.querySelector(".area-chart [aria-pressed='true']")?.getAttribute("aria-label")?.split(",")[0] ?? "none",
+              regions: [...document.querySelectorAll("[role=region][aria-label^='Why']")].map((r) => `${r.getAttribute("aria-label")}: ${r.textContent.trim().slice(0, 120)}`),
+              notes: [...document.querySelectorAll(".area-card p.why")].map((n) => n.textContent.trim().slice(0, 120)),
+            }));
+            throw new Error(`${name} ${theme}: the surface Why shows no formula: ${JSON.stringify(seen)}`, { cause: e });
+          });
         }
         if (screens && name === "chromium") {
           mkdirSync(screens, { recursive: true });
