@@ -11,15 +11,8 @@ use sse_chronicle::Chronicle;
 use sse_core::{Address, Seed};
 use sse_formation::pipeline::SystemRun;
 use sse_surface::atlas::TileKey;
-use sse_surface::survey::{survey_world, Survey, SurveyOptions};
+use sse_surface::survey::{Survey, SurveyOptions};
 use sse_surface::{Body, SurveyState};
-
-/// Surveys kept so that more tiles or another listing limit of the same
-/// world come back without re-running the stages.
-pub const CACHE_SIZE: usize = 4;
-
-/// Recent surveys by key (seed, body, epoch, quick, options), newest last.
-pub(crate) type Cache = Vec<(String, Survey)>;
 
 /// The seed fixture worlds are surveyed under (no universe needed).
 pub const FIXTURE_SEED: &str = "sse.survey-fixture";
@@ -48,24 +41,56 @@ pub(crate) struct Request<'a> {
     pub reference: &'a sse_reference::Reference,
 }
 
-/// A world surveyed (or found in the cache): where it came from, the body,
-/// the time read, and the survey.
-/// A survey with what it was read from: the source, the body, the time, the
+/// A world surveyed (from the kernel's store, stage `surface.survey`, or
+/// worked out and kept): where it came from, the body, the time read, the
 /// survey, and the moons raising tides and steering the spin axis.
-pub(crate) type Surveyed<'c> = (
+pub(crate) type Surveyed = (
     String,
     Body,
     Option<i64>,
-    &'c Survey,
+    Kept,
     Vec<sse_climate::forcing::MoonPull>,
 );
 
-pub(crate) fn surveyed<'c>(
+/// A kept survey, and the season of the date it was asked for: the survey
+/// is shared and never changed (KR2), so the season goes with each tile
+/// read ([`Kept::tile`]) instead of being set on the atlas.
+pub(crate) struct Kept {
+    survey: sse_kept::Keyed<Result<Survey, String>>,
+    /// PQ15: the mean anomaly of the orbit that makes the world's year on
+    /// the date read (none without a date: the year's mean).
+    season: Option<f64>,
+}
+
+impl std::ops::Deref for Kept {
+    type Target = Survey;
+    fn deref(&self) -> &Survey {
+        self.survey
+            .as_ref()
+            .expect("a refused survey is answered before a Kept is made")
+    }
+}
+
+impl Kept {
+    /// One tile of the survey's atlas at the asked date's season.
+    /// The tile is kept in the store (stage `surface.tile`), named by the
+    /// survey it is cut from.
+    pub fn tile(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+    ) -> std::sync::Arc<Result<sse_surface::atlas::Tile, sse_surface::atlas::Refusal>> {
+        let ask = sse_surface::kept::TileAsk::of_survey(&self.survey, key, state, self.season)
+            .expect("a refused survey is answered before a Kept is made");
+        sse_surface::kept::tile(&ask)
+    }
+}
+
+pub(crate) fn surveyed(
     from: From,
     options: Option<&serde_json::Value>,
     quick: bool,
-    cache: &'c mut Cache,
-) -> Result<Surveyed<'c>, Response> {
+) -> Result<Surveyed, Response> {
     let w = resolve(from, options, quick)?;
     let (source, body, seed, epoch_gyr, at_s, opts, s) = (
         w.source,
@@ -76,27 +101,24 @@ pub(crate) fn surveyed<'c>(
         w.opts,
         w.settings,
     );
-    let year_ma = w.year_mean_anomaly;
-    let key = serde_json::to_string(&(&seed, &body, epoch_gyr, quick, &opts)).expect("plain data");
     let moons = opts.moons.clone();
-    match cache.iter().position(|(k, _)| *k == key) {
-        Some(i) => {
-            let hit = cache.remove(i);
-            cache.push(hit);
-        }
-        None => {
-            let sv = survey_world(&s, &body, &seed, epoch_gyr, &opts)
-                .map_err(|e| err("survey_refused", e))?;
-            if cache.len() >= CACHE_SIZE {
-                cache.remove(0);
-            }
-            cache.push((key, sv));
-        }
+    // Quick is in the record through its settings (the Orbit level's).
+    let survey =
+        sse_kept::get_keyed::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
+            settings: &s,
+            body: &body,
+            seed: &seed,
+            epoch_gyr,
+            opts: &opts,
+        });
+    if let Err(e) = survey.as_ref() {
+        return Err(err("survey_refused", e.clone()));
+    }
+    let sv = Kept {
+        survey,
+        // PQ15: the season is the date's, never the kept survey's.
+        season: w.year_mean_anomaly,
     };
-    let last = cache.len() - 1;
-    // PQ15: the season is the date's, not the cache's.
-    cache[last].1.atlas.set_year_mean_anomaly(year_ma);
-    let sv = &cache[last].1;
     Ok((source, body, at_s, sv, moons))
 }
 
@@ -257,7 +279,7 @@ pub(crate) fn resolve(
     })
 }
 
-pub(crate) fn survey_surface(r: Request, cache: &mut Cache) -> Result<serde_json::Value, Response> {
+pub(crate) fn survey_surface(r: Request) -> Result<serde_json::Value, Response> {
     if r.tiles.len() > MAX_TILES {
         return Err(err(
             "too_many_tiles",
@@ -268,15 +290,15 @@ pub(crate) fn survey_surface(r: Request, cache: &mut Cache) -> Result<serde_json
         From::System { run, .. } => *run,
         From::Fixture(_) => None,
     };
-    let (source, body, at_s, sv, moons) = surveyed(r.from, r.options, r.quick, cache)?;
+    let (source, body, at_s, sv, moons) = surveyed(r.from, r.options, r.quick)?;
     let mut tiles = vec![];
     let mut refused = vec![];
     for t in r.tiles {
         let why = match TileKey::new(t.face, t.level, t.x, t.y) {
             None => Some("bad tile key".to_string()),
-            Some(key) => match sv.atlas.tile(key, SurveyState::Surveyed) {
+            Some(key) => match sv.tile(key, SurveyState::Surveyed).as_ref() {
                 Ok(tile) => {
-                    tiles.push(serde_json::to_value(&tile).expect("plain data"));
+                    tiles.push(serde_json::to_value(tile).expect("plain data"));
                     None
                 }
                 Err(e) => Some(format!("{e:?}")),

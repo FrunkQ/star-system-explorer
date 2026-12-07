@@ -32,7 +32,7 @@ pub use belts::{
 pub use glow::{AirLevel, Emission, GasShare, Glow, UpperAir};
 pub use hot::{HotAtMoon, HotIons, HotSettings};
 pub use plasma::{PlasmaDisc, PlasmaSource};
-pub use sol::{solar_system, MeasuredField, SolField, WindField};
+pub use sol::{solar_system, MeasuredField, SolField, SolFields, SolarSystem, WindField};
 pub use sse_atoms::belts::Electron;
 
 /// The stellar wind at a body (or at its host).
@@ -1161,3 +1161,19 @@ fn own_shields(
         stand_ins.push("own shields: the moon's dipole and its host's field meet by pressure alone with no current sheet or tilt, and one boundary latitude serves every energy and both electrons and ions (Ganymede's is measured nearer 40° for electrons and 30° for ions)".into());
     }
 }
+
+/// KR2: a planet's field read as a stage of the one kept-results store
+/// (`field.read`): a pure function of the planet and the settings, so the
+/// kept read is the read. It replaces a process-wide list that outlived the
+/// kernel and named no physics.
+pub struct Read;
+
+impl sse_kept::Stage for Read {
+    const ID: &'static str = "field.read";
+    const VERSION: u32 = 1;
+    type Ask<'a> = (&'a Body, &'a Settings);
+    type Out = Result<FieldRead, String>;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out = |(b, set)| read(b, set);
+}
+
+sse_kept::weigh_by_serde!(FieldRead);

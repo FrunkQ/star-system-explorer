@@ -31,7 +31,7 @@
 3 packages/agents/test/orac-sheet.test.ts
 3 packages/agents/test/orac-triggers.test.ts
 2 packages/agents/test/orac.test.ts
-38 packages/shell/src/App.svelte
+37 packages/shell/src/App.svelte
 1 packages/shell/src/LookAhead.svelte
 1 packages/shell/src/MakeSystem.svelte
 1 packages/shell/src/Players.svelte

@@ -1,4 +1,4 @@
-import type { Cost, JobSpec, Request, Response, TierDef } from "../../contracts/src/index.ts";
+import type { Answer, Ask, Cost, JobSpec, Op, Request, Response, TierDef } from "../../contracts/src/index.ts";
 import type { FromWorker, Port, ToWorker } from "./messages.ts";
 
 export type { Port } from "./messages.ts";
@@ -107,6 +107,14 @@ export class KernelClient {
 
   async call(request: Request): Promise<Response> {
     return JSON.parse(await this.callRaw(JSON.stringify(request))) as Response;
+  }
+
+  /**
+   * Ask one op, typed from the kernel's op table (`OPS`, generated from `Request::TABLE`): the answer is one of the
+   * op's declared response types or an error, so a caller narrows on `type` without a cast.
+   */
+  async ask<O extends Op>(request: Ask<O>): Promise<Answer<O>> {
+    return (await this.call(request as Request)) as Answer<O>;
   }
 
   /** Run a long job with progress in work units and cancellation. */

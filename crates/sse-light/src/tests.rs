@@ -208,51 +208,9 @@ fn planck_matches_rayleigh_jeans_and_wien_limits() {
     assert_eq!(planck(1e-6, 0.0), 0.0);
 }
 
-/// Every published number is the same on every device: a pinned set of
-/// descriptions, published, must match the golden file byte for byte.
-pub fn golden_value() -> serde_json::Value {
-    let t = t();
-    let r = 6.957e8;
-    let sun = blackbody(5772.0, 4.0 * m::PI * r * r);
-    let dust = blackbody(20.0, 1e30);
-    let mass = 10.0 * MSUN;
-    let r_in = 6.0 * G * mass / (C * C);
-    let mut bh = LightDescription::new("bh");
-    bh.parts.push(Part::Disc {
-        mass_kg: mass,
-        accretion_kg_s: 1e-8 * MSUN / YEAR,
-        r_inner_m: r_in,
-        r_outer_m: 1e5 * r_in,
-        cause: "golden".into(),
-    });
-    let mut radio = LightDescription::new("radio");
-    radio.parts.push(Part::PowerLaw {
-        power_w: 1e11,
-        from_m: 7.0,
-        to_m: 300.0,
-        alpha: 0.0,
-        cause: "golden".into(),
-    });
-    radio.lines.push(LineEmission {
-        line: "oi-5577".into(),
-        power_w: 1e9,
-        cause: "golden".into(),
-        zone: None,
-    });
-    let out: Vec<_> = [sun, dust, bh, radio]
-        .iter()
-        .map(|d| {
-            let p = publish(d, &t);
-            serde_json::json!({ "bands": p.bands, "slices": p.visible_slices, "total_w": p.total_w, "peak_m": p.peak_m,
-                "samples_hash": sse_core::hash::ContentHash::of(&p.samples).unwrap().hex() })
-        })
-        .collect();
-    serde_json::json!(out)
-}
-
 #[test]
 fn golden() {
-    let g = golden_value();
+    let g = crate::scenario::golden();
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/golden/light.json");
     let text = serde_json::to_string_pretty(&g).unwrap() + "\n";
     if std::env::var("SSE_BLESS").is_ok() {
@@ -459,16 +417,7 @@ mod o2 {
     /// Every device gives the same bytes for the Solar System's light.
     #[test]
     fn golden_o2() {
-        let all = solar();
-        let g: Vec<_> = all
-            .iter()
-            .map(|b| {
-                serde_json::json!({
-                    "name": b.name, "facts": b.facts, "bands": b.light.bands, "total_w": b.light.total_w,
-                    "hash": sse_core::hash::ContentHash::of(&b.light).unwrap().hex(),
-                })
-            })
-            .collect();
+        let g = crate::scenario::bodies_golden();
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../tests/golden/light-bodies.json"

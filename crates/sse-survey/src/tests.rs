@@ -1,59 +1,5 @@
+use crate::scenario::{observer, planets, spectro_astro, sun, AU, MEARTH, MJUP, MSUN, PC};
 use crate::*;
-
-const AU: f64 = sse_core::quantity::consts::AU;
-const PC: f64 = 3.085_677_581e16;
-const MSUN: f64 = 1.988_41e30;
-const MEARTH: f64 = 5.9722e24;
-const MJUP: f64 = 1.898_19e27;
-
-fn sun() -> Star {
-    Star {
-        address: "u:sol/sys:0/star:0".into(),
-        mass_kg: MSUN,
-        radius_m: 6.957e8,
-        visible_w: 0.437_75 * 3.828e26,
-        activity_ppm_hr: 15.0,
-        rv_jitter_m_s: 1.0,
-        timing_precision_s: None,
-    }
-}
-
-fn planets() -> Vec<Planet> {
-    let deg = sse_core::math::PI / 180.0;
-    vec![
-        Planet {
-            address: "u:sol/sys:0/body:2".into(),
-            name: Some("Earth".into()),
-            mass_kg: MEARTH,
-            radius_m: 6.371e6,
-            a_m: AU,
-            e: 0.0167,
-            i_rad: 0.0,
-            node_rad: 0.0,
-            phase_rad: 0.3,
-            geometric_albedo: 0.434,
-        },
-        Planet {
-            address: "u:sol/sys:0/body:4".into(),
-            name: Some("Jupiter".into()),
-            mass_kg: MJUP,
-            radius_m: 6.9911e7,
-            a_m: 5.2026 * AU,
-            e: 0.0489,
-            i_rad: 1.303 * deg,
-            node_rad: 100.464 * deg,
-            phase_rad: 2.0,
-            geometric_albedo: 0.538,
-        },
-    ]
-}
-
-fn observer(direction: [f64; 3]) -> Observer {
-    Observer {
-        direction,
-        distance_m: 10.0 * PC,
-    }
-}
 
 fn kepler_like() -> Instrument {
     Instrument {
@@ -67,21 +13,6 @@ fn kepler_like() -> Instrument {
         imaging_wavelength_m: 1.6e-6,
         visits_per_day: 0.0,
         duty_cycle: 0.9,
-    }
-}
-
-fn spectro_astro() -> Instrument {
-    Instrument {
-        name: "spectrograph and astrometric array".into(),
-        aperture_m: 4.0,
-        efficiency: 0.5,
-        photometric_floor_ppm_hr: 1000.0,
-        rv_precision_m_s: Some(1.0),
-        astrometric_precision_uas: Some(20.0),
-        contrast_floor: None,
-        imaging_wavelength_m: 1.6e-6,
-        visits_per_day: 0.2,
-        duty_cycle: 0.0,
     }
 }
 
@@ -292,14 +223,7 @@ fn pulsar_timing_finds_small_planets() {
 
 #[test]
 fn golden() {
-    let r = run(&Survey {
-        star: sun(),
-        planets: planets(),
-        observer: observer([0.6, 0.0, 0.8]),
-        instrument: spectro_astro(),
-        watch_s: 12.0 * YEAR,
-        settings: None,
-    });
+    let r = crate::scenario::golden();
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../tests/golden/survey.json"

@@ -50,7 +50,7 @@ let shipped: Promise<ClassPictureSet | null> | null = null;
 function shippedSet(): Promise<ClassPictureSet | null> {
   let live = false;
   try {
-    live = localStorage.getItem("sse.class-pictures.live") === "1";
+    live = localStorage.getItem("sse4.class-pictures.live") === "1";
   } catch {}
   if (live) return Promise.resolve(null);
   shipped ??= fetch(new URL(SET_AT, document.baseURI))

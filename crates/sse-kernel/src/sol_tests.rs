@@ -9,11 +9,11 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
+pub(crate) fn send(k: &mut crate::Kernel, req: serde_json::Value) -> serde_json::Value {
     serde_json::from_str(&k.handle_json(&req.to_string())).unwrap()
 }
 
-const SOL: &str = "u:home/sys:sol";
+pub(crate) const SOL: &str = "u:home/sys:sol";
 
 /// The base-sol bodies at the start sheet's addresses (Sun star:0, bodies
 /// body:N in sheet order, moons under their host), values as the pack has
@@ -67,7 +67,7 @@ fn open_sol_with(
     k
 }
 
-fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
+pub(crate) fn world(k: &mut crate::Kernel, name: &str) -> serde_json::Value {
     let r = send(k, serde_json::json!({"op":"resolved_system","system":SOL}));
     assert_eq!(r["type"], "system_resolved", "{r}");
     let addr = r["facts"]
@@ -1510,7 +1510,10 @@ fn saturns_top_deck_is_ammonia_from_its_one_bar_temperature() {
         &mut k,
         serde_json::json!({"op":"weather","want":"field","system":SOL,"body":u["address"]}),
     );
-    assert!(w.to_string().contains("methane ice"), "{w:.600}");
+    // Uranus's top deck sits where its methane condenses, and what shows there is the haze held at that level
+    // (L4, Irwin et al. 2022), not Saturn's ammonia.
+    assert!(w.to_string().contains("ice giant haze"), "{w:.600}");
+    assert!(!w.to_string().contains("ammonia ice"), "{w:.600}");
 }
 
 /// IG2: a catalogued moon that carries only its mass and radius is as icy
@@ -1725,12 +1728,32 @@ fn a_giants_carry_table_holds_what_moves_its_cloud() {
     assert!(t["day"].as_f64().unwrap() - t["day0"].as_f64().unwrap() >= 2.0 * tau);
     assert!(!t["eddies"].as_array().unwrap().is_empty());
     assert!(!t["storms"].as_array().unwrap().is_empty());
+    // RC1: any world with weather answers with its flow, the common part under the same names.
     let earth = world(&mut k, "Earth");
     let e = send(
         &mut k,
-        serde_json::json!({"op":"weather","want":"carry","system":SOL,"body":earth["address"]}),
+        serde_json::json!({"op":"weather","want":"carry","system":SOL,"body":earth["address"],"day":200.5}),
     );
-    assert_eq!(e["code"], "not_a_giant", "{e:.300}");
+    let f = &e["data"];
+    assert_eq!(
+        f["u_m_s"].as_array().map(|v| v.len()),
+        Some(181),
+        "{e:.400}"
+    );
+    assert!(f["renewal_days"].as_f64().unwrap() > 0.0);
+    assert_eq!(f["turn"], 1.0);
+    let storms = f["storms"].as_array().unwrap();
+    assert!(!storms.is_empty(), "{e:.400}");
+    assert!(storms
+        .iter()
+        .all(|s| s["rises_and_falls"] == true && s["sense"] == 1.0));
+    assert!(f.get("eddies").is_none());
+    let moon = world(&mut k, "Moon");
+    let e = send(
+        &mut k,
+        serde_json::json!({"op":"weather","want":"carry","system":SOL,"body":moon["address"]}),
+    );
+    assert_eq!(e["code"], "no_flow", "{e:.300}");
 }
 
 /// SH1: the catalogued Solar System's shadows reach the climate. Io spends

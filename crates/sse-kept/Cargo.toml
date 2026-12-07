@@ -1,0 +1,15 @@
+[package]
+name = "sse-kept"
+description = "SSE4 the one kept-results store (track KR, KR2): a stage is a plain function of one typed record, kept under the hash of that record, the physics in force and the kernel build, with dates snapped to the stage's grain before the record is built"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+sse-core.workspace = true
+sha2.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

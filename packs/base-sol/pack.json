@@ -1036,6 +1036,20 @@
         "src": "nssdca-uranus",
         "note": "by volume, at the 1 bar level; HD (148 ppm) left out"
        },
+       "atmosphere.composition.h2s": {
+        "v": 0.00071775,
+        "unit": "1",
+        "src": "molter2021",
+        "note": "by volume, the deep air below the NH4SH cloud near 35 bar (H2S/H2 8.7e-4 times H2)",
+        "check": "unverified"
+       },
+       "atmosphere.composition.nh3": {
+        "v": 0.00014025,
+        "unit": "1",
+        "src": "molter2021",
+        "note": "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar",
+        "check": "unverified"
+       },
        "interior.internal_heat_flux": {
         "v": 0.0412,
         "unit": "W/m2",
@@ -1130,6 +1144,20 @@
         "unit": "1",
         "src": "nssdca-neptune",
         "note": "by volume, at the 1 bar level; HD (192 ppm) and ethane (1.5 ppm) left out"
+       },
+       "atmosphere.composition.h2s": {
+        "v": 0.0006936,
+        "unit": "1",
+        "src": "tollefson2019",
+        "note": "by volume, the nominal deep air: 30 times protosolar H2S/H2 (2.89e-5) times H2",
+        "check": "unverified"
+       },
+       "atmosphere.composition.nh3": {
+        "v": 0.0001184,
+        "unit": "1",
+        "src": "tollefson2019",
+        "note": "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2",
+        "check": "unverified"
        },
        "interior.internal_heat_flux": {
         "v": 0.4338,
@@ -1231,6 +1259,24 @@
         "unit": "1",
         "src": "nssdca-pluto",
         "note": "by volume, trace HCN and C2Hx hydrocarbons left out"
+       },
+       "orbit.inclination": {
+        "v": 17.14175,
+        "unit": "deg",
+        "src": "nssdca-pluto",
+        "note": "J2000 ecliptic, from the sheet's mean orbital elements"
+       },
+       "orbit.ascending_node": {
+        "v": 110.30347,
+        "unit": "deg",
+        "src": "nssdca-pluto",
+        "note": "J2000 ecliptic, from the sheet's mean orbital elements"
+       },
+       "orbit.argument_of_periapsis": {
+        "v": 113.76329,
+        "unit": "deg",
+        "src": "nssdca-pluto",
+        "note": "J2000 ecliptic, from the sheet's mean orbital elements (longitude of perihelion less the node)"
        },
        "spin.model": {
         "v": "iau-wgccre:pluto",
@@ -3022,6 +3068,12 @@
       "doi": "10.1016/B0-08-043751-6/02015-6"
      },
      {
+      "id": "molter2021",
+      "text": "Molter, E. M. et al. 2021, Planet. Sci. J. 2, 3: Tropospheric composition and circulation of Uranus with ALMA and the VLA (abstract: deep H2S/H2 8.7 +3.1/-1.5 e-4, 37 times solar; deep NH3/H2 1.7 +0.7/-0.4 e-4, 1.4 times solar)",
+      "status": "verified",
+      "doi": "10.3847/PSJ/abc48a"
+     },
+     {
       "id": "niemann1998",
       "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
       "status": "verified",
@@ -3194,6 +3246,12 @@
       "text": "Staehler, S. C. et al. 2021, Science 373, 443: seismic detection of the martian core (radius 1830 +/- 40 km)",
       "status": "unverified",
       "doi": "10.1126/science.abi7730"
+     },
+     {
+      "id": "tollefson2019",
+      "text": "Tollefson, J. et al. 2019, Astron. J. 157, 251: Neptune's latitudinal variations as viewed with ALMA (nominal deep air: H2S 30 times protosolar, NH3 1 times, protosolar S/H2 2.89e-5 and N/H2 1.48e-4)",
+      "status": "unverified",
+      "doi": "10.3847/1538-3881/ab1fdf"
      },
      {
       "id": "trujillo2001",

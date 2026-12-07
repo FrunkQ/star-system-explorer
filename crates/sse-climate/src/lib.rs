@@ -27,6 +27,7 @@ pub mod conditions;
 pub mod ebm;
 pub mod exchange;
 pub mod forcing;
+pub mod ice;
 pub mod saltation;
 pub mod settings;
 pub mod shade;
@@ -35,7 +36,7 @@ pub mod water;
 pub mod wind;
 
 pub use circulation::Circulation;
-pub use climate::{glance, orbit, Cache, Climate, Glance, Level, Sunlight};
+pub use climate::{glance, orbit, orbit_kept, Climate, Glance, Level, Sunlight};
 pub use conditions::{Conditions, Extra};
 pub use settings::ClimateSettings;
 
@@ -59,6 +60,8 @@ pub fn base_settings() -> ClimateSettings {
 mod exchange_tests;
 #[cfg(test)]
 mod forcing_tests;
+#[cfg(test)]
+mod ice_tests;
 #[cfg(test)]
 mod land_sea_tests;
 #[cfg(test)]

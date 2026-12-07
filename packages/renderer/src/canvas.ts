@@ -2,7 +2,7 @@
 // the pixels of an orthographic globe, at the plan's render scale. No GPU.
 import { fastFace, lightDir, lookupFast, viewRotation, type Prepared } from "./surface.ts";
 import type { Plan } from "./recipe.ts";
-import type { AirRender } from "./gpu-air.ts";
+import type { AirRender } from "./runtime.ts";
 
 /** Kasten and Young (1989) relative air mass for a cosine of the zenith angle (cos > -0.08; else a large number). */
 export function airMass(cosz: number): number {

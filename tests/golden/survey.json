@@ -12,7 +12,7 @@
       "planet": "u:sol/sys:0/body:2",
       "method": "wobble",
       "verdict": "missed",
-      "snr": 0.7947004043473949,
+      "snr": 0.7946961544683624,
       "measured": [],
       "why": "Earth swings the star towards and away from here by 0.054 m/s every 365.3 days; 877 measurements at 1.00 m/s (with the star's own 1.0 m/s jitter) give 0.8σ. Only the minimum mass is measured: the tilt is unknown."
     },
@@ -20,7 +20,7 @@
       "planet": "u:sol/sys:0/body:2",
       "method": "position-wobble",
       "verdict": "missed",
-      "snr": 0.31440116331049667,
+      "snr": 0.31439949213356533,
       "measured": [],
       "why": "Earth drags the star round a circle 0.6 µas across on the sky every 1.0 years; 877 positions at 20 µas give 0.3σ. This gives the true mass and the tilt."
     },
@@ -36,18 +36,18 @@
       "planet": "u:sol/sys:0/body:4",
       "method": "wobble",
       "verdict": "found",
-      "snr": 107.47337394134242,
+      "snr": 107.4696761730608,
       "measured": [
         {
           "what": "minimum mass (m sin i)",
-          "value": 1.1046902135619528e+27,
-          "error": 1.0278733913805279e+25,
+          "value": 1.1046521511536552e+27,
+          "error": 1.027873341103968e+25,
           "unit": "kg"
         },
         {
           "what": "period",
-          "value": 374313606.6875616,
-          "error": 3442588.651456239,
+          "value": 374313624.9964324,
+          "error": 3442707.4392857505,
           "unit": "s"
         }
       ],
@@ -57,18 +57,18 @@
       "planet": "u:sol/sys:0/body:4",
       "method": "position-wobble",
       "verdict": "found",
-      "snr": 519.8881504191935,
+      "snr": 519.8702712517368,
       "measured": [
         {
           "what": "mass",
-          "value": 1.89819e+27,
-          "error": 3.6511507301512093e+24,
+          "value": 1.8981245973360505e+27,
+          "error": 3.651150493306284e+24,
           "unit": "kg"
         },
         {
           "what": "tilt from edge-on",
           "value": 0.9496468570163012,
-          "error": 0.0019234906569685908,
+          "error": 0.001923556808878902,
           "unit": "rad"
         }
       ],

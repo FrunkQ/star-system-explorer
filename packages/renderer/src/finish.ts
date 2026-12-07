@@ -13,15 +13,20 @@
 // pictures are the tier knob (Light 3 rungs at quarter size, High 6 at half); a render scale below 1 draws the scene
 // smaller and enlarges it by Catmull-Rom (enlarge.ts) rather than the screen's bilinear; and at rest the finish keeps
 // the running mean of the jittered half-float scene (`accumulate`), so glare and exposure act on the averaged picture.
-import { AgXToneMapping, HalfFloatType, NeutralToneMapping, RenderTarget, SRGBColorSpace, Vector2, type Camera, type Scene } from "three";
+import { AgXToneMapping, HalfFloatType, NeutralToneMapping, NoBlending, RenderTarget, SRGBColorSpace, Vector2, type Camera, type Scene } from "three";
 import { MeshBasicNodeMaterial, QuadMesh, RenderPipeline, type WebGPURenderer } from "three/webgpu";
-import { fract, min, mix, renderOutput, screenCoordinate, screenUV, sin, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
+import { clamp, float, fract, max, min, mix, renderOutput, screenCoordinate, screenUV, sin, texture, uniform, vec3, vec4, dot, vec2 } from "three/tsl";
 import { gaussianBlur } from "three/addons/tsl/display/GaussianBlurNode.js";
 import { glareLadder, glareTotal, KERNEL, rungScale } from "./finish-glare.ts";
 import { enlargeNode } from "./enlarge.ts";
 import { toneChoice } from "./star-light.ts";
 
 export interface FinishFrame {
+  /**
+   * A clear backdrop (a globe over the page, a photograph): what was drawn covers by its coverage, or by its own
+   * brightness where it is light alone (an air's limb), and empty space stays clear. Absent: opaque.
+   */
+  clear?: boolean;
   /** Scales linear light before tone mapping: 1 shows a white surface in the star's daylight as white. */
   exposure: number;
   /** The angle one pixel spans, degrees (the view's vertical field over its height): sets the glare's size. */
@@ -63,6 +68,8 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const cur = texture(sceneRT.texture);
   const accMat = new MeshBasicNodeMaterial();
   accMat.colorNode = mix(prev.sample(screenUV), cur.sample(screenUV), uWeight);
+  // Written as it is, coverage included: an opaque material would write alpha 1 and lose a clear backdrop.
+  accMat.blending = NoBlending;
   const accQuad = new QuadMesh(accMat);
   // What the finish shows: the scene, or the mean; its value is swapped each frame.
   const src = texture(sceneRT.texture);
@@ -92,7 +99,9 @@ export function startFinish(renderer: WebGPURenderer): Finish {
   const shown = renderOutput(vec4(light.mul(uExposure), 1), toneChoice() === "neutral" ? NeutralToneMapping : AgXToneMapping, SRGBColorSpace);
   // Interleaved gradient noise (Jimenez 2014), under half a step of 8-bit output either way.
   const n = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
-  pipe.outputNode = vec4(shown.rgb.add(vec3(n.sub(0.5).div(255))), 1);
+  const uClear = uniform(0);
+  const lit = shown.rgb.add(vec3(n.sub(0.5).div(255)));
+  pipe.outputNode = vec4(lit, mix(float(1), clamp(max(sharp.a, max(lit.r, max(lit.g, lit.b))), 0, 1), uClear));
 
   let ladderKey = "";
   /** Set the slots for this frame's ladder: `scale` is the drawing's size against the view. */
@@ -151,6 +160,7 @@ export function startFinish(renderer: WebGPURenderer): Finish {
       } else src.value = sceneRT.texture;
       renderer.setRenderTarget(was);
       uExposure.value = f.exposure;
+      uClear.value = f.clear ? 1 : 0;
       pipe.render();
     },
     dispose() {

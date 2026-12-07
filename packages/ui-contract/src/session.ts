@@ -59,8 +59,11 @@ export interface PackCalendar {
   format: string;
 }
 import type { KernelClient } from "../../kernel-client/src/index.ts";
+import { readsOnly } from "../../contracts/src/index.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
+import { doorFor, type WriteOp } from "./writes.ts";
+import { packExport, unpackExport } from "./chronicle-pack.ts";
 import { audienceOf, decide, type Seat } from "./seat.ts";
 import { providerOf, type FlowDoc, type PackDoc } from "./physics.ts";
 import type { PlayerScene } from "./player-scene.ts";
@@ -271,6 +274,10 @@ export interface ViewSession {
   listSystems(): Promise<{ ok: true; systems: ListedSystem[] } | { ok: false; code: string; message: string }>;
   /** The links between places the record holds (kernel `links_in`, HW1): gates, lanes, routes; the GM sees all. Read only. */
   linksIn?(ask?: { bounds?: string; audience?: string }): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }>;
+  /** Link two places, or withdraw a link (kernel `set_link`, HW1): one dated record event. GM only. */
+  setLink?(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }>;
+  /** The galaxy's stars within a reach of a system, each with its velocity against it (kernel `local_stars`, LG1). Read only; GM only. */
+  localStars?(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }>;
   /** One map layer's holdings under a place (kernel `holdings_in`, OV3): answers as `who_holds` gives them. */
   holdingsIn?(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }>;
   /** Candidate courses (V8, kernel `plan_route`, T3): from an inline system any seat may ask about; an adopted `system` is GM only. Writes nothing. */
@@ -614,6 +621,8 @@ type Raw = { type: string; [k: string]: unknown };
 export const APPLIED = Symbol("sse.session.applied");
 export const REPLAY = Symbol("sse.session.replay");
 export const GRANT_VIEWS = Symbol("sse.session.grant-views");
+/** REOPENED watches the session's universe being replaced by a kept campaign (import_chronicle): the GM host starts players afresh. */
+export const REOPENED = Symbol("sse.session.reopened");
 export type AppliedListener = (intent: Intent, result: Extract<IntentResult, { status: "applied" }>) => void;
 
 /** A world's level-0 ground as the kernel answers it (`surfaceTiles`). */
@@ -631,8 +640,6 @@ export const GROUND_KEEP = 8;
  * the Solar System; on 2 Dec 2026 Play asked for the same one five times a second and a five-minute visit asked 67 times.
  */
 export const SYSTEMS_KEEP = 6;
-/** Kernel ops that only read: any other op the session sends may write, so the kept system reads are let go. */
-const READ_ONLY_OPS = new Set(["atoms", "bake", "branch_state_hash", "calendar", "campaign_now", "class_sample", "classify_preview", "codes", "derive", "describe_star", "effect_at_range", "expects", "explain", "export_chronicle", "export_sector", "flight_figures", "flight_log", "flight_track", "formation_record", "galaxy_chart", "halo_cell", "hazard_map", "history", "holdings_in", "home_galaxy", "known_to", "lab_giants", "life_view", "light_through_gas", "links_in", "orbit_stability", "orbits_at", "phase_at", "place_chain", "plan_descent", "plan_route", "plan_voyage", "read_activity", "read_air_optics", "read_field", "read_ground_character", "read_light", "read_light_paths", "read_matter", "read_names", "read_shadow_light", "read_world_stack", "record", "reference_tiles", "resolved_system", "ring_structure", "roll_profile", "scene", "sector_map", "ship_at_world", "ship_power", "ships_at", "sift", "site_history", "sky_from_here", "sky_glow", "small_body", "small_shape", "star_cell", "star_slot", "star_zones", "state_hash", "surface_frames", "survey_caves", "survey_surface", "systems", "templates", "weather", "web_slice", "window_view"]);
 
 export class Session implements ViewSession {
   readonly #client: KernelClient;
@@ -666,7 +673,7 @@ export class Session implements ViewSession {
    */
   readonly #systems = new Map<string, { era: string; hash: Promise<string>; answer: Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> }>();
   /**
-   * Bumped by every request that may write (any op outside READ_ONLY_OPS, every intent): the campaign's now and the
+   * Bumped by every request that may write (any op the op table does not mark `reads`, every intent): the campaign's now and the
    * record can change what a system read says without moving the state hash, so a kept read never outlives a write.
    */
   #era = 0;
@@ -735,9 +742,15 @@ export class Session implements ViewSession {
     return next;
   }
 
-  #call(request: unknown): Promise<Raw> {
+  /**
+   * Every kernel request but the opening goes through here. A write to the shared universe is refused unless it comes
+   * through the intent path (`door`), so it is always applied, logged and replayed on players' screens (writes.ts).
+   */
+  #call(request: unknown, door = false): Promise<Raw> {
     const op = (request as { op?: unknown } | null)?.op;
-    if (typeof op !== "string" || !READ_ONLY_OPS.has(op)) this.#era++;
+    const way = doorFor(request);
+    if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
+    if (typeof op !== "string" || way !== "read" || !readsOnly(op)) this.#era++;
     return this.#serial(() => call(this.#client, request));
   }
 
@@ -835,6 +848,13 @@ export class Session implements ViewSession {
     };
   }
 
+  readonly #reopened: ((opening_export: Json) => void)[] = [];
+  /** Watch the universe being replaced by a kept campaign (p2p.ts only). */
+  [REOPENED](listener: (opening_export: Json) => void): () => void {
+    this.#reopened.push(listener);
+    return () => void this.#reopened.splice(this.#reopened.indexOf(listener) >>> 0, 1);
+  }
+
   [GRANT_VIEWS](views: readonly string[]): void {
     this.#grantedViews = [...views];
   }
@@ -874,7 +894,7 @@ export class Session implements ViewSession {
 
   async #applyRaw(intent: Intent): Promise<IntentResult> {
     this.#era++;
-    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }));
+    const r = await this.#call(intentToRequest(intent, { opening: this.#opening, added: this.#added, campaign: this.#campaign }), true);
     if (intent.kind === "adopt_physics" || intent.kind === "stack_packs") {
       if (r.type !== "stack_loaded") return { status: "refused", reason: String(r.report ?? r.message ?? JSON.stringify(r)) };
       if (intent.kind === "adopt_physics") this.#campaign = intent.pack === null ? null : (structuredClone(intent.pack) as unknown as PackDoc);
@@ -896,9 +916,11 @@ export class Session implements ViewSession {
     }
     if (r.type === "authored")
       return { status: "applied", event_id: String(r.event_id), state_hash: String(r.state_hash), affected: r.affected as string[] };
-    if (intent.kind === "record" && r.type !== "error") {
-      const address = String((intent.ask as { construct?: string; address?: string }).construct ?? (intent.ask as { address?: string }).address ?? "");
-      return { status: "applied", event_id: String(r.event_id ?? r.change_id ?? ""), state_hash: String(r.state_hash ?? (await this.stateHash())), affected: address ? [address] : [], reply: r as Record<string, Json> };
+    if (intent.kind === "write" && r.type !== "error") {
+      const ask = intent.ask as { construct?: string; address?: string; system?: string; body?: string };
+      const address = String(ask.construct ?? ask.address ?? ask.system ?? ask.body ?? "");
+      const state_hash = String(r.state_hash ?? (await this.stateHash()));
+      return { status: "applied", event_id: String(r.event_id ?? r.change_id ?? r.branch ?? `${intent.op}:${state_hash}`), state_hash, affected: address ? [address] : [], reply: r as Record<string, Json> };
     }
     if ((intent.kind === "set_known" || intent.kind === "undo_known") && (r.type === "known_set" || r.type === "known_undone"))
       return { status: "applied", event_id: String(r.undo ?? r.event_id ?? ""), state_hash: String(r.state_hash ?? (await this.stateHash())), affected: intent.kind === "set_known" ? [intent.address] : [] };
@@ -973,8 +995,11 @@ export class Session implements ViewSession {
   /** Age a system forward on a branch of its own (T2). The main line does not move until the branch is committed. */
   async lookAhead(system: SystemSpec, target_myr: number): Promise<{ ok: true; result: LookedAhead } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master looks ahead" };
-    const r = await this.#call({ op: "look_ahead", system, target_myr });
-    return r.type === "looked_ahead" ? { ok: true, result: r as unknown as LookedAhead } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    // A write (it opens a branch of the chronicle): logged, so a player's kernel opens the same look-ahead at the same
+    // point and keeping it replays to the same state.
+    const w = await this.#write("look_ahead", { system: JSON.parse(JSON.stringify(system)) as Json, target_myr });
+    if (!w.ok) return w;
+    return w.reply.type === "looked_ahead" ? { ok: true, result: w.reply as unknown as LookedAhead } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   /**
@@ -983,8 +1008,10 @@ export class Session implements ViewSession {
    */
   async commitLookAhead(branch: string, move_now_myr?: number, write_back?: boolean): Promise<{ ok: true; event_id: string; state_hash: string; aged_event?: string; aged_at_myr?: number } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master keeps a look-ahead" };
-    const r = await this.#call({ op: "commit_look_ahead", branch, ...(move_now_myr !== undefined ? { move_now_myr } : {}), ...(write_back ? { write_back: true } : {}) });
-    if (r.type !== "committed") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    const w = await this.#write("commit_look_ahead", { branch, ...(move_now_myr !== undefined ? { move_now_myr } : {}), ...(write_back ? { write_back: true } : {}) });
+    if (!w.ok) return w;
+    const r = w.reply;
+    if (r.type !== "committed") return { ok: false, code: "unexpected", message: JSON.stringify(r) };
     return { ok: true, event_id: String(r.event_id), state_hash: String(r.state_hash), ...(r.aged_event ? { aged_event: String(r.aged_event), aged_at_myr: Number(r.aged_at_myr) } : {}) };
   }
 
@@ -1153,7 +1180,8 @@ export class Session implements ViewSession {
   async exportChronicle(): Promise<{ ok: true; export: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master saves the campaign" };
     const r = await this.#call({ op: "export_chronicle" });
-    return r.type === "chronicle_exported" ? { ok: true, export: (r as unknown as { export: Json }).export } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+    // Packed (chronicle-pack.ts): every save, file and handover to players carries the events once, as bytes.
+    return r.type === "chronicle_exported" ? { ok: true, export: packExport((r as unknown as { export: Json }).export) } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   /**
@@ -1163,9 +1191,17 @@ export class Session implements ViewSession {
    * the GM's reopened campaign.
    */
   async importChronicle(doc: Json): Promise<{ ok: true; state_hash: string; events: number; stack_matches: boolean } | { ok: false; code: string; message: string }> {
-    const r = await this.#call({ op: "import_chronicle", export: doc });
+    let kernelForm: Json;
+    try {
+      kernelForm = unpackExport(doc);
+    } catch (e) {
+      return { ok: false, code: "bad_export", message: (e as Error).message };
+    }
+    const r = await this.#call({ op: "import_chronicle", export: kernelForm });
     if (r.type !== "chronicle_imported") return { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
     const x = r as unknown as { state_hash: string; events: number | unknown[]; stack_matches: boolean };
+    // A new universe in place of the old: whoever follows this one (the GM host) starts again from it.
+    for (const l of [...this.#reopened]) l(doc);
     return { ok: true, state_hash: String(x.state_hash), events: Array.isArray(x.events) ? x.events.length : Number(x.events), stack_matches: x.stack_matches !== false };
   }
 
@@ -1177,7 +1213,7 @@ export class Session implements ViewSession {
 
   async logFlight(ask: { construct: string; at_s: number } & ({ piece: Json } | { event: Json } | { name?: string; about?: string } | { withdraw: string })): Promise<{ ok: true; event_id: string; seeded: string[]; notes: string[] } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flight logs are written on the game master's machine" };
-    const w = await this.#record("log_flight", { ...ask, at_s: Math.round(ask.at_s) });
+    const w = await this.#write("log_flight", { ...ask, at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
     const r = w.reply;
     return r.type === "flight_logged" ? { ok: true, event_id: String(r.event_id), seeded: (r.seeded as string[]) ?? [], notes: (r.notes as string[]) ?? [] } : { ok: false, code: "unexpected", message: JSON.stringify(r) };
@@ -1209,7 +1245,7 @@ export class Session implements ViewSession {
   /** TV10: planned legs solved and written as one flight (replacing the plan ahead). GM only: a record write. */
   async commitFlight(ask: { construct: string; legs: Json[]; accel_g?: number; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; flight: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are committed on the game master's machine" };
-    const w = await this.#record("commit_flight", { ...ask, at_s: Math.round(ask.at_s) });
+    const w = await this.#write("commit_flight", { ...ask, at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
     return w.reply.type === "flight_committed" ? { ok: true, flight: w.reply.flight as Json } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
@@ -1217,7 +1253,7 @@ export class Session implements ViewSession {
   /** TV10: cancel a flight (what it does and its risk), or, GM only, put it back or move the ship. `dry_run` writes nothing. */
   async changeFlight(ask: { construct: string; change: "cancel" | "put_back" | "move"; when_s: number; to?: Json; dry_run?: boolean; at_s: number; fixture?: string; nav?: unknown; system?: string }): Promise<{ ok: true; result: Json } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "flights are changed on the game master's machine; a seat with flight controls asks" };
-    const w = await this.#record("change_flight", { ...ask, when_s: Math.round(ask.when_s), at_s: Math.round(ask.at_s) });
+    const w = await this.#write("change_flight", { ...ask, when_s: Math.round(ask.when_s), at_s: Math.round(ask.at_s) });
     if (!w.ok) return w;
     return w.reply.type === "flight_changed" ? { ok: true, result: w.reply.result as Json } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
@@ -1445,13 +1481,17 @@ export class Session implements ViewSession {
 
   async setHome(halo: string | null): Promise<{ ok: true; home: import("./galaxy.ts").HomeGalaxy } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master chooses the universe's home" };
-    const r = await this.#call(halo ? { op: "set_home", halo } : { op: "set_home" });
+    const w = await this.#write("set_home", halo ? { halo } : {});
+    if (!w.ok) return w;
+    const r = w.reply;
     return r.type === "home_set" ? { ok: true, home: (r as unknown as { home: import("./galaxy.ts").HomeGalaxy }).home } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async promoteStar(address: string): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "a star is catalogued on the game master's machine" };
-    const r = await this.#call({ op: "promote_star", address });
+    const w = await this.#write("promote_star", { address });
+    if (!w.ok) return w;
+    const r = w.reply;
     return r.type === "star_promoted" ? { ok: true } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1463,7 +1503,9 @@ export class Session implements ViewSession {
 
   async setStarSlot(system: string, star: string | null): Promise<{ ok: true; slot: import("./galaxy.ts").StarSlot } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master moves a system" };
-    const r = await this.#call(star ? { op: "set_star_slot", system, star } : { op: "set_star_slot", system });
+    const w = await this.#write("set_star_slot", star ? { system, star } : { system });
+    if (!w.ok) return w;
+    const r = w.reply;
     return r.type === "star_slot_set" ? { ok: true, slot: (r as unknown as { slot: import("./galaxy.ts").StarSlot }).slot } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1514,41 +1556,49 @@ export class Session implements ViewSession {
     return r.type === "templates_listed" ? { ok: true, templates: (r as unknown as { templates: import("./constructs.ts").ConstructTemplate[] }).templates } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
-  /** A record write as a `record` intent (it travels to players' screens): the kernel's reply, or why not. */
-  async #record(op: import("./intent.ts").RecordOp, ask: Record<string, unknown>): Promise<{ ok: true; reply: Record<string, Json> } | { ok: false; code: string; message: string }> {
+  /** A write to the shared universe as a `write` intent (logged; it travels to players' screens): the kernel's reply, or why not. */
+  async #write(op: WriteOp, ask: Record<string, unknown>): Promise<{ ok: true; reply: Record<string, Json> } | { ok: false; code: string; message: string }> {
     const plain = Object.fromEntries(Object.entries(ask).map(([k, v]) => [k, typeof v === "bigint" ? Number(v) : v])) as Json;
-    const res = await this.send({ kind: "record", op, ask: plain });
+    const res = await this.send({ kind: "write", op, ask: plain });
     if (res.status === "applied") return { ok: true, reply: res.reply ?? {} };
     return { ok: false, code: res.status === "error" ? res.code : res.status, message: res.status === "error" ? res.message : res.status === "refused" ? res.reason : "waiting for the game master" };
   }
 
+  /** A request that writes only when applied (writes.ts WRITE_WHEN_APPLIED): a preview reads, an applied one goes through the write intent. The kernel's reply either way. */
+  async #readOrWrite(request: { op: WriteOp } & Record<string, unknown>): Promise<Raw> {
+    if (doorFor(request) === "read") return this.#call(request);
+    const { op, ...ask } = request;
+    const w = await this.#write(op, ask);
+    return w.ok ? (w.reply as Raw) : { type: "error", code: w.code, message: w.message };
+  }
+
   async createFrom(ask: { template: string; under: string; key?: string; name?: string; at_s?: number | bigint }): Promise<{ ok: true; result: import("./constructs.ts").Created } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "ships and stations are made on the game master's machine" };
-    const w = await this.#record("create", { template: ask.template, under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: ask.at_s ?? 0 });
+    const w = await this.#write("create", { template: ask.template, under: ask.under, ...(ask.key ? { key: ask.key } : {}), ...(ask.name ? { name: ask.name } : {}), at_s: ask.at_s ?? 0 });
     return !w.ok ? w : w.reply.type === "created" ? { ok: true, result: w.reply as unknown as import("./constructs.ts").Created } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async retire(address: string, reason?: string, at_s?: number | bigint): Promise<{ ok: true; event_id: string } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master takes things out of play" };
-    const w = await this.#record("retire", { address, ...(reason ? { reason } : {}), at_s: at_s ?? 0 });
+    const w = await this.#write("retire", { address, ...(reason ? { reason } : {}), at_s: at_s ?? 0 });
     return !w.ok ? w : w.reply.type === "retired" ? { ok: true, event_id: String(w.reply.event_id) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async addNote(n: { address: string; text: string; audience: "everyone" | "gm" | string[]; tags?: string[]; narrative?: boolean; supersedes?: string; at_s?: number | bigint }): Promise<{ ok: true; note_id: string } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
-    const w = await this.#record("add_note", { address: n.address, text: n.text, audience: n.audience, ...(n.tags?.length ? { tags: n.tags } : {}), ...(n.narrative ? { narrative: true } : {}), ...(n.supersedes ? { supersedes: n.supersedes } : {}), at_s: n.at_s ?? 0 });
+    const w = await this.#write("add_note", { address: n.address, text: n.text, audience: n.audience, ...(n.tags?.length ? { tags: n.tags } : {}), ...(n.narrative ? { narrative: true } : {}), ...(n.supersedes ? { supersedes: n.supersedes } : {}), at_s: n.at_s ?? 0 });
     return !w.ok ? w : w.reply.type === "note_added" ? { ok: true, note_id: String(w.reply.note_id) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async addActor(a: { id: string; name: string; kind: string; parent?: string; at_s?: number | bigint }): Promise<{ ok: true; address: string } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
-    const w = await this.#record("add_actor", { id: a.id, name: a.name, kind: a.kind, ...(a.parent ? { parent: a.parent } : {}), at_s: a.at_s ?? 0 });
+    const w = await this.#write("add_actor", { id: a.id, name: a.name, kind: a.kind, ...(a.parent ? { parent: a.parent } : {}), at_s: a.at_s ?? 0 });
     return !w.ok ? w : w.reply.type === "actor_added" ? { ok: true, address: String(w.reply.address) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
 
   async setKept(k: { address: string; kind: string; value: Json | null; reason?: string; at_s?: number | bigint }): Promise<{ ok: true; change_id: string } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
-    const w = await this.#record("set_kept", { address: k.address, kind: k.kind, value: k.value, ...(k.reason ? { reason: k.reason } : {}), at_s: k.at_s ?? 0 });
+    const w = await this.#write("set_kept", { address: k.address, kind: k.kind, value: k.value, ...(k.reason ? { reason: k.reason } : {}), at_s: k.at_s ?? 0 });
     if (!w.ok) return w;
     return w.reply.type === "kept_set" ? { ok: true, change_id: String(w.reply.change_id) } : { ok: false, code: "unexpected", message: JSON.stringify(w.reply) };
   }
@@ -1573,13 +1623,15 @@ export class Session implements ViewSession {
 
   async importSector(ask: import("./sector.ts").SectorImportAsk): Promise<{ ok: true; result: import("./sector.ts").SectorImported } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "sectors are imported on the game master's machine" };
-    const r = await this.#call({ op: "import_sector", text: ask.text, ...(ask.format ? { format: ask.format } : {}), ...(ask.sheet ? { sheet: ask.sheet } : {}), apply: !!ask.apply, grow: !!ask.grow, ...(ask.metadata ? { metadata: ask.metadata } : {}), ...(ask.route_audience ? { route_audience: ask.route_audience } : {}), ...(ask.route_tier ? { route_tier: ask.route_tier } : {}), at_s: ask.at_s ?? 0 });
+    // Applied, it writes the universe (logged, so players' screens get the systems too); a preview is a read.
+    const req = { op: "import_sector" as const, text: ask.text, ...(ask.format ? { format: ask.format } : {}), ...(ask.sheet ? { sheet: ask.sheet } : {}), apply: !!ask.apply, grow: !!ask.grow, ...(ask.metadata ? { metadata: ask.metadata } : {}), ...(ask.route_audience ? { route_audience: ask.route_audience } : {}), ...(ask.route_tier ? { route_tier: ask.route_tier } : {}), at_s: ask.at_s ?? 0 };
+    const r = await this.#readOrWrite(req);
     return r.type === "sector_import" ? { ok: true, result: r as unknown as import("./sector.ts").SectorImported } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async rollProfile(ask: { program: string; body: string; reroll?: boolean; apply?: boolean; at_s?: number | bigint }): Promise<{ ok: true; result: import("./sector.ts").ProfileRolled } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "profiles are rolled on the game master's machine" };
-    const r = await this.#call({ op: "roll_profile", program: ask.program, body: ask.body, reroll: !!ask.reroll, apply: !!ask.apply, at_s: ask.at_s ?? 0 });
+    const r = await this.#readOrWrite({ op: "roll_profile", program: ask.program, body: ask.body, reroll: !!ask.reroll, apply: !!ask.apply, at_s: ask.at_s ?? 0 });
     return r.type === "profile_rolled" ? { ok: true, result: r as unknown as import("./sector.ts").ProfileRolled } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
@@ -1660,8 +1712,8 @@ export class Session implements ViewSession {
 
   async setCampaignNow(at_s: bigint): Promise<{ ok: true; state_hash: string } | { ok: false; code: string; message: string }> {
     if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "only the game master moves the campaign's now" };
-    // A record intent, so players replaying the game master's log move their now too.
-    const w = await this.#record("set_campaign_now", { at_s: at_s.toString() });
+    // A write intent, so players replaying the game master's log move their now too.
+    const w = await this.#write("set_campaign_now", { at_s: at_s.toString() });
     return w.ok ? { ok: true, state_hash: String(w.reply.state_hash ?? (await this.stateHash())) } : w;
   }
 
@@ -1675,6 +1727,18 @@ export class Session implements ViewSession {
   async linksIn(ask: { bounds?: string; audience?: string } = {}): Promise<{ ok: true; links: import("./your-systems.ts").RecordLink[] } | { ok: false; code: string; message: string }> {
     const r = await this.#call({ op: "links_in", ...ask });
     return r.type === "links_listed" ? { ok: true, links: (r as unknown as { links: import("./your-systems.ts").RecordLink[] }).links } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
+  }
+
+  async setLink(ask: { id: string; a: string; b: string; name?: string; kind?: string; one_way?: boolean; withdraw?: boolean }): Promise<{ ok: true } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the game master writes the record; seats ask" };
+    const w = await this.#write("set_link", { ...ask, at_s: 0 });
+    return w.ok ? { ok: true } : w;
+  }
+
+  async localStars(ask: { centre?: string; radius_pc?: number; t_myr?: number; systems?: string[]; limit?: number }): Promise<{ ok: true; local: Json } | { ok: false; code: string; message: string }> {
+    if (this.seat.authority !== "gm") return { ok: false, code: "not_gm", message: "the galaxy's stars are drawn on the game master's machine" };
+    const r = await this.#call({ op: "local_stars", ...ask } as unknown as Json);
+    return r.type === "local_stars_read" ? { ok: true, local: (r as unknown as { local: Json }).local } : { ok: false, code: String(r.code ?? "unexpected"), message: String(r.message ?? JSON.stringify(r)) };
   }
 
   async holdingsIn(ask: { bounds: string; layer: string; audience?: string }): Promise<{ ok: true; holdings: import("./overlay.ts").Holding[] } | { ok: false; code: string; message: string }> {

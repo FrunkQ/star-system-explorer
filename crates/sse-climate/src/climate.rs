@@ -142,6 +142,10 @@ pub struct Climate {
     /// column (empty otherwise; the seasons then carry no column values).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub land: Vec<f64>,
+    /// IC1: ice of the air's other gases that lasts the year somewhere
+    /// (vapour stability, Mellon and Jakosky 1993). Empty where none does.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lasting_ice: Vec<crate::ice::LastingIce>,
     pub why: Vec<String>,
 }
 
@@ -271,8 +275,25 @@ pub fn orbit(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> Climate {
         liquid_kg_m3: rho,
         exchange,
         land,
+        lasting_ice: vec![],
         why,
     };
+    out.lasting_ice = crate::ice::lasting_ice(cs, &out);
+    for li in &out.lasting_ice {
+        let lat: Vec<f64> = (0..n)
+            .filter(|j| li.lasts[*j])
+            .map(|j| out.lat_deg[j].abs())
+            .collect();
+        let edge = lat.iter().cloned().fold(f64::INFINITY, f64::min);
+        out.why.push(format!(
+            "{} ice lasts the year poleward of about {:.0}°: there its warmest season, {:.0} K with its own albedo {:.2}, leaves the year's vapour at its surface no denser than the air's {:.2e} Pa of it (Mellon and Jakosky 1993).",
+            li.name,
+            edge,
+            (0..n).filter(|j| li.lasts[*j]).map(|j| li.t_ice_max_k[j]).fold(f64::NEG_INFINITY, f64::max),
+            li.albedo,
+            li.vapour_pa
+        ));
+    }
     (out.wind10_m_s, out.gust_m_s) = crate::wind::ten_metre(cs, &out);
     out.convect_m_s = crate::wind::convective(cs, &out);
     out
@@ -486,38 +507,44 @@ impl Climate {
     }
 }
 
-/// Kept climates, newest last, by key. Deterministic: a plain list.
-#[derive(Clone, Debug, Default)]
-pub struct Cache {
-    pub cap: usize,
-    items: Vec<(String, Climate)>,
+sse_kept::weigh_by_serde!(Climate, crate::conditions::Extra);
+
+/// The record of an Orbit-level climate: the settings, the world's
+/// conditions and the date snapped to the thousand years, the grain its key
+/// already carries (KR1, Alex 3 Dec 2026). A climate is worked out from its
+/// conditions alone; the date only labels it, so snapping it first makes the
+/// kept climate the fresh one at every date in the grain (KR2).
+#[derive(Serialize)]
+pub struct OrbitAsk<'a> {
+    pub settings: &'a ClimateSettings,
+    pub conditions: &'a Conditions,
+    kyr: i64,
 }
 
-impl Cache {
-    pub fn new(cap: usize) -> Self {
-        Cache { cap, items: vec![] }
-    }
-
-    /// The kept climate for this world and epoch, or a new one.
-    pub fn orbit(&mut self, cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> &Climate {
-        let k = key(c, Level::Orbit, epoch_myr);
-        if let Some(i) = self.items.iter().position(|(x, _)| *x == k) {
-            let it = self.items.remove(i);
-            self.items.push(it);
-        } else {
-            self.items.push((k, orbit(cs, c, epoch_myr)));
-            while self.items.len() > self.cap.max(1) {
-                self.items.remove(0);
-            }
+impl<'a> OrbitAsk<'a> {
+    pub fn new(settings: &'a ClimateSettings, conditions: &'a Conditions, epoch_myr: f64) -> Self {
+        OrbitAsk {
+            settings,
+            conditions,
+            kyr: m::round(epoch_myr * 1.0e3) as i64,
         }
-        &self.items.last().expect("just pushed").1
     }
+}
 
-    pub fn len(&self) -> usize {
-        self.items.len()
-    }
+/// A world's Orbit-level climate (stage `climate.orbit`, KR2).
+pub struct OrbitClimate;
 
-    pub fn is_empty(&self) -> bool {
-        self.items.is_empty()
-    }
+impl sse_kept::Stage for OrbitClimate {
+    const ID: &'static str = "climate.orbit";
+    const VERSION: u32 = 1;
+    type Ask<'a> = OrbitAsk<'a>;
+    type Out = Climate;
+    const WORK: for<'a> fn(&Self::Ask<'a>) -> Self::Out =
+        |a| orbit(a.settings, a.conditions, a.kyr as f64 / 1.0e3);
+}
+
+/// The Orbit-level climate for this world and date, from the kernel's store
+/// where it was worked out before (outside a kernel call, worked out now).
+pub fn orbit_kept(cs: &ClimateSettings, c: &Conditions, epoch_myr: f64) -> std::sync::Arc<Climate> {
+    sse_kept::get::<OrbitClimate>(&OrbitAsk::new(cs, c, epoch_myr))
 }

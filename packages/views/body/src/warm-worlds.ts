@@ -18,7 +18,7 @@ const trueTried = new Set<string>();
 const trueDone = (system: string, address: string) => trueSurfaces.has(`${system}|${address}`) || trueTried.has(`${system}|${address}`);
 
 /** Local storage key for the counts of worlds chosen. */
-export const USE_KEY = "sse.world-use";
+export const USE_KEY = "sse4.world-use";
 /** How many worlds' counts are kept: the least chosen go first past this. */
 export const USE_KEEP = 200;
 

@@ -10,8 +10,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, startBuilder, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
-  import { constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
+  import { PAINT_SWATCHES, assemblyAt, assemblySteps, heldBuilds, rocketRecipe, portFacts, type Assembly, type Rocket, brokerDrives, budgets, buildLayout, buildRecord, buildTotals, drawUp, placeBuild, readFuelRecipes, driveFacts, freePoints, fromLayout, designShip, readAlloys, readPropellants, readTankWalls, shipViews, builderLayer, createStage, SHIP_DEVICE, trussMass, wallKey, type BrokerJob, type BrokerResult, type BuildRecipe, type BuiltPart, type BuilderMarker, type BuilderScene, type Stage, type DesignRules, type DesignShip, type FreePoint, type Propellants, type SheetAlloy, type ShipStyle, type TankWall } from "../../../renderer/src/index.ts";
+  import { nextWireLook, wireframeLabel, WIRE_LOOK_SAYS, type WireLook, constant, eraOf, navFromScene, paletteByUse, rangeRings, sayNumber, shipRecordOf, verdictWords, type SystemScene, type NavShip, type Part, type PartsPalette, type ShipAtWorld, type ViewContext, type WorldCheck } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -180,6 +180,17 @@
   let hover = $state<number | null>(null);
   let tab = $state<"part" | "tree" | "fit" | "paint">("part");
   let viewStyle = $state<"flat" | "3d" | "wire">("3d");
+  // Wireframe's look (WF1): the viewer's one device choice, shared with every other view; a press on Wireframe while
+  // it is shown moves to the next look.
+  let ownWire = $state<WireLook | undefined>(undefined);
+  const wireLook = $derived<WireLook>(ownWire ?? ctx.workspace.view?.wire ?? "lines");
+  function pressWire() {
+    if (viewStyle !== "wire") return void (viewStyle = "wire");
+    const next = nextWireLook(wireLook);
+    ownWire = next;
+    const v = ctx.workspace.view;
+    if (v && ctx.workspace.pickView) ctx.workspace.pickView({ ...v, wire: next });
+  }
   let cut = $state(false);
   let seen = $state<"above" | "tilted" | "edge" | "free">("tilted");
   let sheet = $state<"palette" | "inspector" | null>(null);
@@ -399,7 +410,7 @@
   // --- the ship broker (CM16 part 1): "Build it for me" from a plain sentence; "I'll build her myself" sets the same sums as
   // budgets on a blank build. The sums are renderer ship-broker.ts drawUp: the planner's courses, the ledger's masses
   // and the rocket equation. The broker's name is the GM's to change, kept per device.
-  const BROKER_KEY = "sse.builder.broker-name";
+  const BROKER_KEY = "sse4.builder.broker-name";
   const storedBroker = () => { try { return localStorage.getItem(BROKER_KEY); } catch { return null; } };
   let brokerName = $state(storedBroker() || "Halvard Yards");
   const keepBroker = (v: string) => { brokerName = v; try { localStorage.setItem(BROKER_KEY, v); } catch { /* per device only */ } };
@@ -520,21 +531,37 @@
   let box = $state({ w: 800, h: 500 });
   const PRESET = { above: { yaw: -90, pitch: 89 }, tilted: { yaw: -62, pitch: 24 }, edge: { yaw: -90, pitch: 0 } } as const;
   let cam = $state({ yaw: -62, pitch: 24, zoom: 1, pan: [0, 0] as [number, number] });
+  // The 3D: a layer on the world stage (step D), clear so the blueprint room's page shows through. The stage owns the
+  // renderer, its size and the frames; the build's scene is made again only when the skin changes.
+  let world = $state.raw<Stage | null>(null);
   $effect(() => {
-    if (!canvas || !style?.skin || viewStyle === "flat") return;
-    const c = canvas;
-    const skin = style.skin;
-    let gone = false;
-    void startBuilder(c, skin, { segments: 24 }).then((m) => {
-      if (gone) return m?.dispose();
-      scene = m;
-      noGpu = !m;
+    if (!canvas || !stage || viewStyle === "flat") return;
+    const s = createStage({
+      host: stage,
+      canvas,
+      layer: SHIP_DEVICE,
+      clear: true,
+      fallback: "none",
+      onnogpu: () => (noGpu = true),
+      drawLayer: (f) => {
+        if (!scene) return false;
+        scene.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, f.width, f.height);
+        return true;
+      },
     });
+    world = s;
     return () => {
-      gone = true;
-      scene?.dispose();
+      s.dispose();
+      world = null;
       scene = null;
     };
+  });
+  $effect(() => {
+    const w = world;
+    if (!w || !style?.skin) return;
+    void w.setLayer(builderLayer(style.skin, { segments: 24 })).then((m) => {
+      if (world === w) scene = m;
+    });
   });
   $effect(() => {
     if (!stage) return;
@@ -545,6 +572,7 @@
   const markers = $derived<BuilderMarker[]>(free.map((f) => ({ at: f.at, kind: f.place === "hull" ? "hull" : f.place === "bay" ? "bay" : "end" })));
   // The blueprint's inks from the theme; read again when the theme changes (the shell rewrites the root's style).
   let ink = $state<{ line: string; label: string } | undefined>(undefined);
+  let stageGround = $state<string | undefined>(undefined);
   $effect(() => {
     if (!stage) return;
     const el = stage;
@@ -553,6 +581,8 @@
       const line = cs.getPropertyValue("--sse-bench-stage-line").trim();
       const label = cs.getPropertyValue("--sse-bench-stage-ink").trim();
       if (line && label && (line !== ink?.line || label !== ink?.label)) ink = { line, label };
+      const g = cs.getPropertyValue("--sse-bench-stage").trim();
+      if (g && g !== stageGround) stageGround = g;
     };
     read();
     const mo = new MutationObserver(read);
@@ -568,8 +598,13 @@
     for (const b of recipe.parts) if (b.paint?.startsWith("#")) paints[b.key] = b.paint;
     const frame = reframe !== lastFrame;
     lastFrame = reframe;
-    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire", cut, frame, ...(ink ? { ink } : {}) });
-    s.draw({ yaw_deg: cam.yaw, pitch_deg: cam.pitch, zoom: cam.zoom, pan: cam.pan }, box.w, box.h);
+    s.show({ layout: l, placed: l.placed, name: recipe.name, ghost: hover !== null ? "ghost" : null, selected: groupOf(selected), paints, markers, hover, wire: viewStyle === "wire" ? wireLook : false, ...(stageGround ? { wireGround: stageGround } : {}), cut, frame, ...(ink ? { ink } : {}) });
+    world?.invalidate();
+  });
+  // Turning, sliding or zooming only draws again: the build's scene stays as shown.
+  $effect(() => {
+    void [cam.yaw, cam.pitch, cam.zoom, cam.pan];
+    world?.invalidate();
   });
   // "Seen from": a short turn to the preset; a drag makes it Free.
   let tween = 0;
@@ -794,7 +829,7 @@
           <button type="button" aria-pressed={viewStyle === "flat"} onclick={() => (viewStyle = "flat")} data-view="chart">Chart</button>
           <button type="button" aria-pressed={viewStyle === "3d"} onclick={() => (viewStyle = "3d")} data-view="3d">3D</button>
           <button type="button" disabled title="True is held: the photoreal look comes with the renderer's True path">True</button>
-          <button type="button" aria-pressed={viewStyle === "wire"} onclick={() => (viewStyle = "wire")} data-view="wire">Wireframe</button>
+          <button type="button" aria-pressed={viewStyle === "wire"} onclick={pressWire} data-view="wire" data-wire={wireLook} title={WIRE_LOOK_SAYS[wireLook]}>{wireframeLabel(viewStyle === "wire", wireLook)}</button>
         </div>
       </div>
       <div class="vgroup"><span class="lbl">Seen from</span>

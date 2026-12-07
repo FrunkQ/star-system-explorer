@@ -3,12 +3,13 @@
 // narrowed from f64 (frames.ts), and draws with the camera at the origin, so
 // no large number ever reaches the GPU (rendering rule 3).
 import { BackSide, DataUtils, HalfFloatType, RepeatWrapping, AdditiveBlending, AmbientLight, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, SrcColorFactor, ZeroFactor, BufferGeometry, DoubleSide, Quaternion, RingGeometry, PlaneGeometry, Color, DataTexture, DirectionalLight, Float32BufferAttribute, Line, LineBasicMaterial, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, PointLight, Points, PointsMaterial, RGBAFormat, Scene, SphereGeometry, Sprite, SpriteMaterial, SRGBColorSpace, TorusGeometry, Vector3 } from "three";
-import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial, WebGPURenderer } from "three/webgpu";
-import { clamp, cubeTexture, float, fwidth, length, normalize, positionLocal, texture as textureNode, uv as uvNode, vec2, vec3, vec4 } from "three/tsl";
+import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, SpriteNodeMaterial } from "three/webgpu";
+import { clamp, cubeTexture, dot, float, fwidth, length, max, normalize, normalView, positionLocal, texture as textureNode, sRGBTransferEOTF, uniform, uv as uvNode, vec2, vec3, vec4, vertexColor } from "three/tsl";
 import type { Vec3 } from "./frames.ts";
 import type { TrueTexture } from "./true-look.ts";
 import { ringLight, ringLook, RING_LOOK_SCALE, type RingLookData } from "./rings.ts";
 import { startFinish, type Finish } from "./finish.ts";
+import { openDevice } from "./stage/device.ts";
 import type { AirLuts, AirShape } from "./air-luts.ts";
 import { flattenScale, towardBasis } from "./true-shape.ts";
 import { makeAirShell, type AirShell } from "./gpu-air-shell.ts";
@@ -24,6 +25,7 @@ import type { FlowStorm } from "./true-air.ts";
 import type { CloudDecks } from "./cloud-cover.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 import type { AuroraDraw } from "./aurora.ts";
+import { disposeWireEdges, wireDots, wireGround, wireLights, wireLines, wireMesh, WIRE_KEEP, type WireLook } from "./wire-look.ts";
 
 /** Clouds are drawn this far out (over the radius) until the weather op gives their height: a hair, so they do not fight the ground. */
 const CLOUD_LIFT = 1.002;
@@ -99,6 +101,14 @@ export interface GpuItem {
    * of a contact binary), in units of `radius`, its long axis on x and spin axis on z. Keyed: built once.
    */
   mesh?: { key: string; positions: Float32Array; normals: Float32Array; index: Uint32Array; uvs?: Float32Array };
+  /**
+   * A chart globe (the survey looks: relief, time lapse, weather): `mesh` carries the prepared surface's own colours
+   * (`colours`, 0..1 RGB per vertex in display values) and its relief normals, shaded in display values by a lamp
+   * fixed to the view as the canvas tier shades them (surface.ts `lit`): 1 - shade + shade (ambient + (1 - ambient)
+   * max(0, n·lamp)). Unlit by the star and drawn without the finish, so a chart matches its canvas form. Keyed: the
+   * mesh is built once a key, and the last key's dropped when a new one comes.
+   */
+  chart?: { key: string; colours: Float32Array; lamp: Vec3; shade: number; ambient: number };
   /** True look: how much the world's spin flattens it (true-shape.ts, TA6), drawn along its pole, volume kept. */
   flatten?: number;
   /** The world's north pole in camera space, for `flatten` when no `frame` is given. */
@@ -145,6 +155,8 @@ export interface GpuRing {
   colour: string;
   /** Drawn over everything, not hidden behind (lines already trimmed to what faces the viewer: a globe's graticule). */
   over?: boolean;
+  /** How much the line covers, 0..1 (1 when left out): a chart globe's graticule at its recipe's opacity. */
+  opacity?: number;
 }
 
 /** A haze of single-pixel points (a shell such as the Oort cloud), camera-relative like everything else. */
@@ -213,6 +225,31 @@ export interface GpuStars {
 import { LONG_CLIP } from "./stars-behind.ts";
 export { LONG_CLIP };
 
+/** Wireframe in the shared Gpu: the look, the ink for what has no colour of its own, Flat lit's light. */
+export interface WireDraw {
+  look: WireLook;
+  line: string;
+  light?: Vec3;
+  /** Shapes that know their own lines (a galaxy's bent disc, whose flat middle has no edge an angle could find):
+   * faces for Flat and Flat lit, and the lines drawn in every look. */
+  shapes?: WireShape[];
+  /** Many lines in one ink, drawn as one set (a cosmic web's threads): camera-relative, like the rings. */
+  lines?: { lines: readonly (readonly Vec3[])[]; colour: string }[];
+}
+/** A shape for Wireframe alone: its faces and its own lines in its own frame, placed at `at` (camera-relative).
+ * Built once per key and version. */
+export interface WireShape {
+  key: string;
+  version: number | string;
+  at: Vec3;
+  positions: Float32Array;
+  index: Uint32Array;
+  lines: readonly (readonly Vec3[])[];
+  colour: string;
+}
+/** One frame for the world layer: the scene, the camera at the origin and the picture's size in drawing pixels. */
+export type GpuDraw = { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Nothing behind: empty space is clear, so the page shows through (a globe over its card; a photograph). Needs a canvas made with `alpha`. */ clear?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number; /** Wireframe (WF1, wire-look.ts): everything drawn in the viewer's look instead: worlds as faceted globes, orbits and dots as lines and points, a galaxy's sheets as a polar grid. `line` inks what has no colour of its own; `light` is Flat lit's light in the drawing's frame. Lights, textures, stars and the finish are not drawn. */ wire?: WireDraw };
+
 export interface Gpu {
   readonly backend: "webgpu" | "webgl2";
   /**
@@ -220,19 +257,14 @@ export interface Gpu {
    * queries (VP4: the governor's signal); null otherwise, and the view times its own work instead.
    */
   readonly gpuMs: number | null;
-  draw(o: { items: GpuItem[]; rings: GpuRing[]; dots?: GpuDots[]; sheets?: GpuSheet[]; glows?: GpuGlow[]; forward: Vec3; up: Vec3; fovY: number; width: number; height: number; ground: string; /** True look: worlds lit by their star against black space. */ light?: GpuLight; /** Black space with no light (a galaxy in True). */ space?: boolean; /** Seen straight on, sizes kept whatever the distance (the size comparison): the view's width and height in display units round the forward axis. */ ortho?: { width: number; height: number; near: number; far: number }; /** True: draw through the shared finish (finish.ts): high range, the eye's glare, exposure, PBR Neutral, dither. */ finish?: { exposure?: number; glare?: boolean; /** The tier's glare knobs and render scale, and the running mean's frame index at rest (finish.ts FinishFrame). */ rungs?: number; glare_scale?: number; render_scale?: number; accumulate?: number }; /** True: segments round each globe (the recipe's `true-bodies` sphere_detail; default 64). */ sphere_detail?: number; /** Sharpen at rest: shift the picture by this much of a pixel (still.ts restJitter), x right and y up. */ jitter?: [number, number]; /** True: the sky's stars behind everything (VP2, stars-behind.ts). */ stars?: GpuStars; /** Perspective near and far planes, display units (default 1e-3 and 1e4): a close-up brings the near plane down under its height. */ near?: number; far?: number }): void;
+  draw(o: GpuDraw): void;
   dispose(): void;
 }
 
-export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean } = {}): Promise<Gpu | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, trackTimestamp: !!opts.timing });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean; /** The canvas can be clear where nothing is drawn (GpuDraw `clear`). */ alpha?: boolean } = {}): Promise<Gpu | null> {
+  const device = await openDevice(canvas, { alpha: !!opts.alpha, timing: !!opts.timing });
+  if (!device) return null;
+  const { renderer, backend } = device;
   // Frame timing: each frame's timestamp queries are read back after it (a frame late), so the pool never fills.
   const timed = !!opts.timing && !!(renderer.backend as { trackTimestamp?: boolean }).trackTimestamp;
   let gpuMs: number | null = null;
@@ -358,6 +390,40 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     }
     return g;
   };
+  // Chart globes (GpuItem.chart): one geometry per item id, rebuilt when its key changes (a time lapse recolours often).
+  const chartGeoms = new Map<string, { key: string; g: BufferGeometry }>();
+  const chartGeom = (id: string, mesh: NonNullable<GpuItem["mesh"]>, chart: NonNullable<GpuItem["chart"]>) => {
+    const k = `${mesh.key}|${chart.key}`;
+    const hit = chartGeoms.get(id);
+    if (hit && hit.key === k) return hit.g;
+    hit?.g.dispose();
+    const g = new BufferGeometry();
+    g.setAttribute("position", new Float32BufferAttribute(mesh.positions, 3));
+    g.setAttribute("normal", new Float32BufferAttribute(mesh.normals, 3));
+    g.setAttribute("color", new Float32BufferAttribute(chart.colours, 3));
+    g.setIndex(Array.from(mesh.index));
+    chartGeoms.set(id, { key: k, g });
+    return g;
+  };
+  const chartMats = new Map<string, { m: MeshBasicNodeMaterial; lamp: { value: Vector3 }; shade: { value: number }; amb: { value: number } }>();
+  const chartMat = (id: string, c: NonNullable<GpuItem["chart"]>) => {
+    let e = chartMats.get(id);
+    if (!e) {
+      const lamp = uniform(new Vector3(0, 0, 1));
+      const shade = uniform(0.8);
+      const amb = uniform(0.16);
+      const m = new MeshBasicNodeMaterial();
+      const ndl = max(float(0), dot(normalView, lamp));
+      // Shaded in display values as the canvas tier shades them, then decoded to linear for the sRGB output.
+      const shaded = clamp(vertexColor().rgb.mul(float(1).sub(shade).add(shade.mul(amb.add(float(1).sub(amb).mul(ndl))))), 0, 1);
+      m.colorNode = sRGBTransferEOTF(vec4(shaded, 1)) as ReturnType<typeof vec4>;
+      chartMats.set(id, (e = { m, lamp, shade, amb }));
+    }
+    e.lamp.value.set(c.lamp[0], c.lamp[1], c.lamp[2]);
+    e.shade.value = c.shade;
+    e.amb.value = c.ambient;
+    return e.m;
+  };
   const versions = new Map<string, number | string>();
   // Each world's shadow uniforms (gpu-shade.ts), shared by its surface, cloud and ring materials; set every frame.
   const shades = new Map<string, ShadeState>();
@@ -382,7 +448,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     bakedSize.set(it.surface.key, size);
     const b = baker.get(it.surface.key, c, size, c.radius_m);
     baker.trim(BAKE_BUDGET[ladderTier]);
-    b.setPatch(it.surface.texture.patch ?? null);
+    b.setStack(it.surface.texture.stack ?? null);
     // Shadows and the glint (gpu-shade.ts): the bake's colour cube carries where the ground is liquid in its alpha.
     if (!worn.has(b.material)) {
       worn.add(b.material);
@@ -620,9 +686,103 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
     if (!m) addMats.set(k, (m = new PointsMaterial({ color: new Color().setScalar(1), size: 1.5, sizeAttenuation: false, transparent: true, opacity: q / 64, blending: AdditiveBlending, depthWrite: false })));
     return m;
   };
-  const lineMat = (c: string, over = false) => {
-    const key = `${c}|${over}`;
-    return lineMats.get(key) ?? (lineMats.set(key, new LineBasicMaterial({ color: new Color(c), depthTest: !over })), lineMats.get(key)!);
+  const lineMat = (c: string, over = false, opacity = 1) => {
+    const key = `${c}|${over}|${opacity}`;
+    return lineMats.get(key) ?? (lineMats.set(key, new LineBasicMaterial({ color: new Color(c), depthTest: !over, ...(opacity < 1 ? { transparent: true, opacity, depthWrite: false } : {}) })), lineMats.get(key)!);
+  };
+  // Wireframe (WF1): one faceted globe (poles on z, as the true globe), its edges cached by the shared module, and
+  // Flat lit's lamps made once (three keys compiled materials by its lights, so new lamps each frame rebuild them).
+  const wireGlobe = new SphereGeometry(1, 24, 12).rotateX(Math.PI / 2);
+  let wireLamps: { at: string; lamps: ReturnType<typeof wireLights> } | null = null;
+  const wireShapes = new Map<string, { version: number | string; geo: BufferGeometry; edges: BufferGeometry }>();
+  type DrawArgs = Parameters<Gpu["draw"]>[0];
+  const drawWire = (o: DrawArgs, w: WireDraw) => {
+    const ground = o.ground;
+    if (w.look === "flat-lit") {
+      const at = String(w.light ?? "");
+      if (!wireLamps || wireLamps.at !== at) wireLamps = { at, lamps: wireLights(w.light) };
+      for (const l of wireLamps.lamps) scene.add(l);
+    }
+    for (const it of o.items) {
+      const g = wireMesh(it.mesh ? meshGeom(it.mesh) : wireGlobe, w.look, it.colour, ground);
+      g.position.set(it.rel[0], it.rel[1], it.rel[2]);
+      g.scale.setScalar(it.radius);
+      if (it.frame) {
+        const [x, y, z] = it.frame;
+        g.quaternion.setFromRotationMatrix(turned.makeBasis(new Vector3(...x), new Vector3(...y), new Vector3(...z)));
+      } else if (it.pole) g.quaternion.setFromUnitVectors(zAxis, new Vector3(...it.pole).normalize());
+      if (it.stretch) g.scale.set(it.radius * it.stretch[0], it.radius * it.stretch[1], it.radius * it.stretch[2]);
+      else if (it.flatten) {
+        const f = flattenScale(it.flatten);
+        g.scale.set(it.radius * f.equator, it.radius * f.equator, it.radius * f.pole);
+      }
+      scene.add(g);
+      // Rings: their edges, two circles in the ring plane (the chart's torus where the kernel gives no profile).
+      if (it.rings || it.ring) {
+        const n = it.rings?.normal ?? it.pole ?? [0, 0, 1];
+        const edges = it.rings ? [it.rings.inner, it.rings.outer] : [1.4, 1.9];
+        const q = new Quaternion().setFromUnitVectors(zAxis, new Vector3(n[0], n[1], n[2]).normalize());
+        const circle = (r: number): Vec3[] => Array.from({ length: 96 }, (_, i) => {
+          const v = new Vector3(Math.cos((i / 96) * 2 * Math.PI) * r, Math.sin((i / 96) * 2 * Math.PI) * r, 0).applyQuaternion(q);
+          return [it.rel[0] + v.x * it.radius, it.rel[1] + v.y * it.radius, it.rel[2] + v.z * it.radius];
+        });
+        scene.add(wireLines(edges.map(circle), w.look, it.colour, ground, true));
+      }
+    }
+    for (const sh of w.shapes ?? []) {
+      let e = wireShapes.get(sh.key);
+      if (!e || e.version !== sh.version) {
+        if (e) (disposeWireEdges(e.geo), e.geo.dispose(), e.edges.dispose());
+        const geo = new BufferGeometry();
+        geo.setAttribute("position", new Float32BufferAttribute(sh.positions, 3));
+        geo.setIndex(Array.from(sh.index));
+        geo.computeVertexNormals();
+        const seg: number[] = [];
+        for (const l of sh.lines) for (let i = 0; i + 1 < l.length; i++) seg.push(...l[i]!, ...l[i + 1]!);
+        const edges = new BufferGeometry();
+        edges.setAttribute("position", new Float32BufferAttribute(seg, 3));
+        wireShapes.set(sh.key, (e = { version: sh.version, geo, edges }));
+      }
+      const g = wireMesh(e.geo, w.look, sh.colour, ground, { edges: e.edges });
+      g.position.set(sh.at[0], sh.at[1], sh.at[2]);
+      scene.add(g);
+    }
+    for (const ring of o.rings) scene.add(wireLines([ring.points], w.look, ring.colour, ground));
+    for (const set of w.lines ?? []) if (set.lines.length) scene.add(wireLines(set.lines, w.look, set.colour, ground));
+    // A galaxy's sheet: a polar grid on its plane, bent by its warp where it has one.
+    for (const sh of o.sheets ?? []) {
+      if (sh.weight <= 0) continue;
+      const lift = (x: number, y: number): number => {
+        const h = sh.heights;
+        if (!h) return 0;
+        const i = Math.max(0, Math.min(h.n, Math.round(((x / sh.half + 1) / 2) * h.n)));
+        const j = Math.max(0, Math.min(h.n, Math.round(((1 - y / sh.half) / 2) * h.n)));
+        return h.z[j * (h.n + 1) + i] ?? 0;
+      };
+      const at = (r: number, a: number): Vec3 => {
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        return [sh.rel[0] + x, sh.rel[1] + y, sh.rel[2] + lift(x, y)];
+      };
+      const lines: Vec3[][] = [];
+      for (let k = 1; k <= 5; k++) lines.push(Array.from({ length: 97 }, (_, i) => at((k / 5) * sh.half * 0.9, (i / 96) * 2 * Math.PI)));
+      for (let k = 0; k < 12; k++) lines.push(Array.from({ length: 11 }, (_, i) => at((i / 10) * sh.half * 0.9, (k / 12) * 2 * Math.PI)));
+      scene.add(wireLines(lines, w.look, w.line, ground));
+      break;
+    }
+    // A glow (a galaxy's bulge): a circle facing the viewer at half its picture's reach.
+    const fw = new Vector3(...o.forward).normalize();
+    const right = new Vector3().crossVectors(fw, new Vector3(...o.up)).normalize();
+    const upv = new Vector3().crossVectors(right, fw);
+    for (const gl of o.glows ?? []) {
+      const r = gl.radius * 0.5;
+      const pts: Vec3[] = Array.from({ length: 48 }, (_, i) => {
+        const a = (i / 48) * 2 * Math.PI;
+        return [gl.rel[0] + (right.x * Math.cos(a) + upv.x * Math.sin(a)) * r, gl.rel[1] + (right.y * Math.cos(a) + upv.y * Math.sin(a)) * r, gl.rel[2] + (right.z * Math.cos(a) + upv.z * Math.sin(a)) * r];
+      });
+      scene.add(wireLines([pts], w.look, w.line, ground, true));
+    }
+    for (const d of o.dots ?? []) scene.add(wireDots(d.points, w.look, d.colour, d.size ?? 1));
   };
   return {
     backend,
@@ -638,7 +798,11 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       }
       scene.clear();
       // Space is black in the true look: a physical choice, not a theme colour.
-      scene.background = new Color((o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
+      // A clear backdrop (a globe over the page) draws on nothing; the canvas must have been made with `alpha`.
+      scene.background = o.clear && !o.wire ? null : new Color(o.wire ? wireGround(o.wire.look, o.ground) : (o.light && !o.light.ground) || o.space ? 0x000000 : o.ground);
+      if (o.clear && !o.wire) renderer.setClearColor(0x000000, 0);
+      if (o.wire) drawWire(o, o.wire);
+      else {
       if (o.light) {
         // The star lights its worlds with no fall-off across the frame (the distances are drawn on a log scale);
         // no fill unless the view names one (an illustrative style): True's night sides are as dark as they are.
@@ -674,7 +838,10 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           shadeOf(it.id).set({ rel: it.rel, radius: it.radius, toStar: toStarOf(), ...(it.shade ? { shade: it.shade } : {}), rings: rs && it.rings ? { normal: it.rings.normal, inner: it.rings.inner, outer: it.rings.outer, tex: rs.tex } : null, glint: it.glint ?? null });
         }
         const surfaceMat = lit && it.surface?.texture.faces ? bakedMat(it, disc_px) : null;
-        const m = new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? (dist < 1.5 * it.radius ? fineGlobe : globe) : sphere, it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
+        const m =
+          it.chart && it.mesh
+            ? new Mesh(chartGeom(it.id, it.mesh, it.chart), chartMat(it.id, it.chart))
+            : new Mesh(it.mesh ? meshGeom(it.mesh) : o.light || it.frame ? (dist < 1.5 * it.radius ? fineGlobe : globe) : sphere, it.emit !== undefined ? greyMat(it.emit) : lit ? (surfaceMat ?? litMat(it)) : mat(it.colour));
         m.position.set(it.rel[0], it.rel[1], it.rel[2]);
         m.scale.setScalar(it.radius);
         if (it.frame) {
@@ -798,7 +965,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       for (const ring of o.rings) {
         const g = new BufferGeometry();
         g.setAttribute("position", new Float32BufferAttribute(ring.points.flat(), 3));
-        const line = new Line(g, lineMat(ring.colour, ring.over));
+        const line = new Line(g, lineMat(ring.colour, ring.over, ring.opacity ?? 1));
         if (ring.over) line.renderOrder = 1;
         scene.add(line);
       }
@@ -866,6 +1033,7 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
           scene.add(domeMesh);
         }
       }
+      }
       const cam = o.ortho ? flat : camera;
       if (o.ortho) {
         flat.left = -o.ortho.width / 2;
@@ -888,13 +1056,15 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       else cam.clearViewOffset();
       cam.updateProjectionMatrix();
       renderer.setSize(o.width, o.height, false);
-      if (o.finish) (finish ??= startFinish(renderer)).render(scene, cam, { exposure: o.finish.exposure ?? 1, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
+      if (o.finish && !o.wire) (finish ??= startFinish(renderer)).render(scene, cam, { ...(o.clear ? { clear: true } : {}), exposure: o.finish.exposure ?? 1, pixel_deg: o.ortho ? 0 : (o.fovY * 180) / Math.PI / Math.max(1, o.height), glare: !o.ortho && o.finish.glare !== false, rungs: o.finish.rungs, glare_scale: o.finish.glare_scale, render_scale: o.finish.render_scale, accumulate: o.finish.accumulate });
       else renderer.render(scene, cam);
       resolveTiming();
-      scene.traverse((x) => (x instanceof Line || x instanceof Points) && x !== starPoints && x.geometry.dispose());
+      scene.traverse((x) => (x instanceof Line || x instanceof Points) && x !== starPoints && !x.userData[WIRE_KEEP] && x.geometry.dispose());
     },
     dispose() {
       sphere.dispose();
+      wireGlobe.dispose();
+      wireShapes.forEach((e) => (e.geo.dispose(), e.edges.dispose()));
       globe.dispose();
       fineGlobe.dispose();
       torus.dispose();
@@ -905,6 +1075,8 @@ export async function createGpu(canvas: HTMLCanvasElement, opts: { timing?: bool
       filterMats.forEach((m) => m.dispose());
       deckMats.forEach((e) => e.m.dispose());
       meshGeoms.forEach((g) => g.dispose());
+      chartGeoms.forEach((e) => e.g.dispose());
+      chartMats.forEach((e) => e.m.dispose());
       faces.forEach((e) => (e.tex.dispose(), e.mat.dispose()));
       litMats.forEach((m) => m.dispose());
       rolls.forEach((r) => r.dispose());

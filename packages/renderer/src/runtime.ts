@@ -12,11 +12,14 @@ import { badge, Governor, type Badge } from "./governor.ts";
 import { DEFAULT_BUDGET_MS, estimateMs, maxLevel, pickRecipe, plan, TIER_ORDER, type PassSpec, type Plan, type RecipeDoc } from "./recipe.ts";
 import { drawCanvas } from "./canvas.ts";
 import { lightDir, narrate, prepare, relief as reliefOf, type Prepared } from "./surface.ts";
-import type { GlobeGpu } from "./gpu-globe.ts";
 import { air as airOf, type Air, type AirFacts } from "./atmosphere.ts";
 import { place, type Placement, type ProbeResult } from "./probe.ts";
 import { deviceCaps, deviceSpeed, heat, quality, speedListeners, speedNow } from "./device.ts";
-import { REST_FRAMES, RestClock, RestLayer, type RestState } from "./still.ts";
+import { REST_FRAMES, type RestState } from "./still.ts";
+import { createStage, type Stage, type StageFrame, type StageScene } from "./stage/stage.ts";
+import type { StageCamera } from "./stage/project.ts";
+import { globeScene, type GlobeLook } from "./globe-scene.ts";
+import type { TrueBody } from "./true-body.ts";
 
 export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
 
@@ -26,12 +29,18 @@ export { deviceReadout, measureAgain, quality, setQuality } from "./device.ts";
  * system view. The relief knob runs from 1x (0) to 20x (1); raised relief is a named lens choice, never the default.
  */
 export const TRUE_RELIEF = 0;
-import type { AirRender } from "./gpu-air.ts";
-import { exposeAurora, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
+import { exposeAurora, type AuroraDraw, type AuroraExposure, type AuroraPlan } from "./aurora.ts";
 import { STAR_LIGHT } from "./star-light.ts";
 
 /** The Sun's light at 1 au, W/m² (Kopp and Lean 2011), when a world's own is not handed in. */
 const SOLAR_FLUX_1AU = constant("S_sun");
+
+/** The air in render units for the canvas painter (canvas.ts): coefficients and scale height per globe radius, its top. */
+export interface AirRender {
+  beta: [number, number, number];
+  scale_height: number;
+  top: number;
+}
 
 /** The air in render units (globe radius 1): coefficients × radius, scale height ÷ radius, shell to 10 scale heights. */
 export function airRender(a: { air: Air; radius_m: number }, thickness = 1): AirRender {
@@ -60,6 +69,9 @@ export interface GlobeRunOptions {
   aurora?: { plan: AuroraPlan; radius_m: number; flux_w_m2?: number } | null;
   /** A small body's lump (small-body.ts `smallBodyShape`, RW16a): the GPU tiers draw the globe as it. */
   shape?: { key: string; at: (d: [number, number, number]) => number } | null;
+  /** Wireframe (WF2): the globe in the viewer's look with its coasts and contours (globe-scene.ts); the canvas tier keeps
+   * its relief picture. Null or absent: the recipe's picture. */
+  wire?: GlobeLook["wire"];
 }
 
 export interface GlobeStatus {
@@ -123,6 +135,11 @@ export interface GlobeRun {
    */
   preparedFor(globe: Globe, colour: string, exaggeration: number): Prepared | null;
   /**
+   * The world as the shared True store has it (true-body.ts `TrueBody` without its pole): True draws that look, the
+   * same as the system view and the card's globe. Null: True is worn from the tiles this runtime prepared.
+   */
+  setTrueLook(look: Omit<TrueBody, "pole"> | null): void;
+  /**
    * Hold drawing (KR1): while held the live globe draws nothing and does not sharpen, so a photograph taken off
    * screen has the device to itself; released, it draws again from where it was.
    */
@@ -133,9 +150,11 @@ export interface GlobeRun {
   dispose(): void;
 }
 
-/** What this device can draw: probed once a page. */
-let gpuProbe: Promise<"webgpu" | "webgl2" | null> | null = null;
-
+/**
+ * Mount a world's globe on the one world stage (world stage step C): this runtime is the globe level (its recipe,
+ * tier and governor, time lapse, weather, face and narration); the stage draws it (the world layer on the GPU tiers,
+ * the canvas tier's painter otherwise), sharpens it at rest and sizes it.
+ */
 export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (s: GlobeStatus) => void): GlobeRun {
   let o = { ...opts };
   let globe: Globe | null = null;
@@ -151,22 +170,22 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
   let shownKey = "";
   let lon = 0;
   let lat = 20;
-  let canvas: HTMLCanvasElement | null = null;
+  let stage: Stage | null = null;
+  let stored: Omit<TrueBody, "pole"> | null = null;
   let kind: "gpu" | "canvas" | "text" | null = null;
-  let gpu: GlobeGpu | null = null;
   let gpuFailed = false;
   const scratch: { c?: HTMLCanvasElement; img?: ImageData } = {};
   let gov: Governor | null = null;
   let govKey = "";
   let tierNote = "";
-  let dirty = true;
-  let raf = 0;
   let lastFrameAt = -1;
   let frames = 0;
   let spinFrom: { t: number; lon: number } | null = null;
   const times: number[] = [];
   let disposed = false;
+  let held = false;
   let lastSig = "";
+  let lastEmit = -1e9;
   let airPhys: { air: Air; radius_m: number } | null = null;
   const setAir = (f: AirFacts | null | undefined) => {
     const a = f ? airOf(f) : null;
@@ -188,89 +207,18 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     const cav = o.aurora.plan.caveats.length ? ` Not yet: ${o.aurora.plan.caveats.join("; ")}.` : "";
     return `${o.aurora.plan.note}${d ? ` ${d.says}` : ""}${o.aurora.flux_w_m2 ? "" : d && pass.exposure === "eye" ? " The star's light here is taken as the Sun's at Earth." : ""}${cav}`;
   };
-  let lastEmit = -1e9;
-  // Sharpen at rest (VP5): after half a second still, jittered frames of the recipe's still passes averaged over the globe.
-  const rest = new RestClock({ frames: 0 });
-  let restLayer: RestLayer | null = null;
-  let restTimer: ReturnType<typeof setTimeout> | null = null;
-  let restRaf = 0;
-  /** Drawing held while a photograph is taken (`hold`). */
-  let held = false;
-  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const stopRest = () => {
-    if (restTimer) (clearTimeout(restTimer), (restTimer = null));
-    if (restRaf) (cancelAnimationFrame(restRaf), (restRaf = 0));
-  };
   let lastStatus: GlobeStatus | null = null;
-  const tellRest = () => {
-    if (lastStatus && (lastStatus.rest !== rest.state || lastStatus.rest_frames !== rest.frames)) onStatus((lastStatus = { ...lastStatus, rest: rest.state, rest_frames: rest.frames }));
-  };
-  function restStep() {
-    restTimer = null;
-    restRaf = 0;
-    if (disposed || held || o.spin || !canvas || !globe || !shown || switching) return;
-    const now = performance.now();
-    const step = rest.next(now);
-    if (!step) {
-      // A timer can fire a hair early: still waiting, so ask again when the wait is really over.
-      if (rest.state === "waiting") return void (restTimer = setTimeout(restStep, Math.max(1, rest.dueIn(performance.now()))));
-      if (rest.state === "sharp") restLayer?.show("sharp");
-      tellRest();
-      return;
-    }
-    const cur = current();
-    if (!cur) return;
-    const tier = cur.plan.tier;
-    const host0 = canvas.parentElement ?? host;
-    if (!restLayer) {
-      if (getComputedStyle(host0).position === "static") host0.style.position = "relative";
-      restLayer = new RestLayer(host0, { reduced });
-    }
-    restLayer.cover(canvas);
-    const t0 = performance.now();
-    const atm = (p: Plan) => p.passes.find((x) => x.pass === "atmosphere")?.params;
-    if (kind === "gpu" && gpu) {
-      // The still passes where the recipe has them (finer mesh, more air samples), at full size.
-      const sr = cur.doc.tiers.includes("still") ? plan(cur.doc, o.library, "still", 0, o.knobs) : { ...cur.plan, render_scale: 1 };
-      const a = atm(sr);
-      gpu.setShape(o.shape ?? null);
-      gpu.draw(shown, sr, lon, lat, full(), a && airPhys ? airRender(airPhys, Number(a.thickness ?? 1)) : null, step.jitter);
-      restLayer.add(canvas, step.k, canvas.width, canvas.height);
-    } else if (kind === "canvas") {
-      // One frame at twice the size, scaled down.
-      const big = document.createElement("canvas");
-      const a = atm(cur.plan);
-      drawCanvas(big, shown, { ...cur.plan, render_scale: 1 }, lon, lat, full() * 2, {}, a && airPhys ? airRender(airPhys, Number(a.thickness ?? 1)) : null, o.shape ?? null);
-      restLayer.add(big, step.k, full(), full());
-    } else return;
-    perf.record("render.rest", performance.now() - t0, { detail: tier });
-    rest.done(performance.now(), performance.now() - t0);
-    if (rest.state === "sharp") restLayer.show("sharp");
-    tellRest();
-    restRaf = requestAnimationFrame(restStep);
-  }
-  let switching = false;
 
   const recipe = (tier: Tier) => pickRecipe(o.registry, o.recipe, tier);
-  const full = () => Math.round(o.size_px * Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1));
-
-  // The probe: can this device draw on the GPU at all, and is it WebGPU (gpu-high) or WebGL2 (gpu-basic)?
-  async function probeGpu(): Promise<"webgpu" | "webgl2" | null> {
-    gpuProbe ??= (async () => {
-      const c = document.createElement("canvas");
-      const { createGlobeGpu } = await import("./gpu-globe.ts");
-      const g = await createGlobeGpu(c);
-      const b = g?.backend ?? null;
-      g?.dispose();
-      return b;
-    })();
-    return gpuProbe;
-  }
+  const ratio = () => Math.min(2, typeof devicePixelRatio === "number" ? devicePixelRatio : 1);
+  const full = () => Math.round(o.size_px * ratio());
 
   let startTier: Tier = "canvas";
   async function chooseTier() {
     const want = o.tier;
-    const gpuKind = !gpuFailed && (want === "auto" || want === "gpu-basic" || want === "gpu-high" || want === "gpu-ultra") ? await probeGpu() : null;
+    // What the device can draw on: read once a page (probe-gpu.ts), never by building a renderer to find out.
+    const caps = !gpuFailed && (want === "auto" || want === "gpu-basic" || want === "gpu-high" || want === "gpu-ultra") ? await deviceCaps().catch(() => null) : null;
+    const gpuKind = caps?.backend ?? null;
     const hasGpu = !!gpuKind;
     if (want === "auto") {
       // Placed by measured speed (VP4), not by which graphics layer the device has: a fast WebGL2 device can earn High.
@@ -280,7 +228,6 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
         tierNote = "No recipe to draw with.";
         return;
       }
-      const caps = hasGpu ? await deviceCaps().catch(() => null) : null;
       const speed = caps && hasGpu ? await deviceSpeed({ ...caps, backend: gpuKind }) : null;
       const placed: Placement = place({ caps: { backend: gpuKind, compute: gpuKind === "webgpu" && !!caps?.compute }, probe: speed, pixels: full() * full(), recipe: doc, library: o.library, choice: quality(), heat_ceiling: heat.ceiling });
       startTier = placed.tier;
@@ -293,10 +240,10 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       tierNote = `Drawn on ${want} as set, not by this device's own choice.`;
     }
   }
+  const replace = () => (ready = chooseTier().then(() => ((gov = null), kick())));
   // When the background probe returns, place this view again by the measured speed.
   const onSpeed = () => {
-    if (disposed || o.tier !== "auto") return;
-    ready = chooseTier().then(() => ((gov = null), (dirty = true), kick()));
+    if (!disposed && o.tier === "auto") replace();
   };
   speedListeners.add(onSpeed);
 
@@ -314,49 +261,9 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     return { ...r, plan: plan(r.doc, o.library, startTier, level, o.knobs), budget };
   }
 
-  function ensureSurface(want: "gpu" | "canvas" | "text") {
-    if (kind === want && (want === "text" || canvas)) return;
-    stopRest();
-    restLayer?.dispose();
-    restLayer = null;
-    if (gpu) (gpu.dispose(), (gpu = null));
-    canvas?.remove();
-    canvas = null;
-    kind = want;
-    if (want === "text") return;
-    canvas = document.createElement("canvas");
-    canvas.style.width = canvas.style.height = `${o.size_px}px`;
-    canvas.setAttribute("aria-hidden", "true");
-    canvas.dataset.surface = want;
-    host.appendChild(canvas);
-    if (want === "gpu") {
-      switching = true;
-      const c = canvas;
-      void import("./gpu-globe.ts").then(async ({ createGlobeGpu }) => {
-        const g = await createGlobeGpu(c);
-        switching = false;
-        if (disposed || canvas !== c) return g?.dispose();
-        if (!g) {
-          gpuFailed = true;
-          await chooseTier();
-          kind = null;
-        } else gpu = g;
-        dirty = true;
-        kick();
-      });
-    }
-  }
-
-  function frame(now: number) {
-    raf = 0;
-    if (disposed || held) return;
-    const cur = current();
-    if (!cur || !globe) return;
-    if (o.spin) {
-      spinFrom ??= { t: now, lon };
-      lon = (((spinFrom.lon + ((now - spinFrom.t) / 1000) * 12) % 360) + 360) % 360;
-    }
-    const pl = cur.plan;
+  /** The surface to show now: the prepared tiles, recoloured by a time lapse, a face or the weather. */
+  function surfaceNow(pl: Plan): Prepared | null {
+    if (!globe) return null;
     const relief = pl.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
     const pkey = `${String(relief.colour ?? "survey")}|${String(relief.exaggeration ?? 12)}`;
     if (!prepared || preparedKey !== pkey || prepared.globe !== globe) {
@@ -367,7 +274,7 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       prepared = prepared && prepared.globe === globe && prepared.colour === colour ? reliefOf(prepared, exaggeration) : prepare(globe, colour, exaggeration);
       preparedKey = pkey;
     }
-    // A time lapse recolours the same samples (both tiers draw from them); recoloured once per layer and time.
+    // A time lapse recolours the same samples (every tier draws from them); recoloured once per layer and time.
     if (lapse) {
       const k = `${preparedKey}|${lapseLayer}|${lapseT}`;
       if (!shown || shownKey !== k || shown.globe !== globe) ((shown = recolour(prepared, lapse, lapseLayer, lapseT, cubeDirection)), (shownKey = k));
@@ -382,68 +289,91 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       const k = `${preparedKey}|weather|${wx.day}`;
       if (!shown || shownKey !== k || shown.globe !== globe) ((shown = withWeather(prepared, wx, cubeDirection)), (shownKey = k));
     } else shown = prepared;
-    const drawn = shown!;
-    const want = pl.tier === "gpu-basic" || pl.tier === "gpu-high" || pl.tier === "gpu-ultra" ? "gpu" : pl.tier === "canvas" ? "canvas" : "text";
+    return shown;
+  }
+
+  // What the last frame drew, for the 2D painter and the status.
+  let drawn: { pl: Plan; surface: Prepared; airNow: AirRender | null; auNow: AuroraDraw | null; auPass: Record<string, unknown> | undefined } | null = null;
+
+  function look(pl: Plan) {
+    const surface = surfaceNow(pl);
+    if (!surface) return null;
     const atm = pl.passes.find((x) => x.pass === "atmosphere")?.params;
     const airNow = atm && airPhys ? airRender(airPhys, Number(atm.thickness ?? 1)) : null;
     const auPass = pl.passes.find((x) => x.pass === "aurora")?.params;
     const auNow = auPass && o.aurora ? exposeAurora(o.aurora.plan, o.aurora.radius_m, (auPass.exposure === "eye" ? "eye" : "long") as AuroraExposure, Number(atm?.sun ?? STAR_LIGHT), o.aurora.flux_w_m2 ?? SOLAR_FLUX_1AU, Number(auPass.lift_target ?? 0.6)) : null;
-    ensureSurface(want);
-    const t0 = performance.now();
-    let drew = false;
-    if (want === "canvas" && canvas) {
-      if (canvas.style.width !== `${o.size_px}px`) canvas.style.width = canvas.style.height = `${o.size_px}px`;
-      drawCanvas(canvas, drawn, pl, lon, lat, full(), scratch, airNow, o.shape ?? null);
-      drew = true;
-    } else if (want === "gpu" && gpu && canvas && !switching) {
-      if (canvas.style.width !== `${o.size_px}px`) canvas.style.width = canvas.style.height = `${o.size_px}px`;
-      gpu.setShape(o.shape ?? null);
-      gpu.draw(drawn, pl, lon, lat, full(), airNow, undefined, auNow);
-      drew = true;
+    return { pl, surface, airNow, auNow, auPass };
+  }
+
+  /** The stage asks for this frame's scene: the plan (its still passes at rest, where the recipe has them). */
+  function frame(f: StageFrame): { scene: StageScene; camera: StageCamera } | null {
+    const cur = current();
+    if (!cur || !globe) return null;
+    if (o.spin) {
+      spinFrom ??= { t: f.now, lon };
+      lon = (((spinFrom.lon + ((f.now - spinFrom.t) / 1000) * 12) % 360) + 360) % 360;
     }
-    const work = performance.now() - t0;
-    // Any frame drawn means the view changed: drop the sharpened picture at once and wait for rest again.
-    if (drew) {
-      stopRest();
-      restLayer?.hide();
-      rest.aim(o.spin ? 0 : REST_FRAMES[pl.tier], now);
-      if (!o.spin && rest.state === "waiting") restTimer = setTimeout(restStep, rest.dueIn(performance.now()));
+    const pl = f.atRest && f.backend !== "canvas2d" && cur.doc.tiers.includes("still") ? plan(cur.doc, o.library, "still", 0, o.knobs) : cur.plan;
+    const l = look(pl);
+    if (!l) return null;
+    drawn = l;
+    return globeScene({ shown: l.surface, plan: pl, lon, lat, air: airPhys, aurora: l.auNow, shape: o.shape ?? null, stored: lapse || wx || face ? null : stored, wire: o.wire ?? null });
+  }
+
+  function paint2d(g: CanvasRenderingContext2D, f: StageFrame) {
+    if (!drawn) return;
+    drawCanvas(g.canvas, drawn.surface, f.atRest ? { ...drawn.pl, render_scale: 1 } : drawn.pl, lon, lat, f.width, scratch, drawn.airNow, o.shape ?? null);
+  }
+
+  /** After each frame on screen: the governor learns its time, and the view hears what was drawn. */
+  function ondrawn(f: StageFrame, work: number) {
+    if (f.atRest) return;
+    const now = f.now;
+    const cur = current();
+    if (!cur) return;
+    const pl = cur.plan;
+    frames++;
+    // The performance readout (PF1), when it is on: the globe's own drawing time, by tier, and each pass's share of
+    // it (VP4; estimated from the passes' declared costs until per-pass GPU timing lands).
+    perf.record("render.globe", work, { detail: pl.tier });
+    if (perf.enabled) for (const x of passShares(pl, o.library, full() * full(), speedNow())) perf.record("render.pass", work * x.share, { detail: `${x.pass} (${pl.tier}, estimated share)` });
+    // Continuous frames: the interval between them is the frame time; a lone frame: its own work.
+    const ms = lastFrameAt >= 0 && now - lastFrameAt < 250 ? Math.max(work, now - lastFrameAt) : work;
+    lastFrameAt = o.spin ? now : -1;
+    times.push(ms);
+    if (times.length > 240) times.shift();
+    let moved = false;
+    if (o.governor && gov) {
+      const pixels = full() * full();
+      const est = estimateMs(pl, o.library, pixels);
+      const r = est > 0 && Number.isFinite(gov.ewma) ? gov.ewma / est : null;
+      const move = gov.sample(ms, (lv) => (r === null ? null : estimateMs(plan(cur.doc, o.library, startTier, lv, o.knobs), o.library, pixels) * r));
+      if (move) moved = true;
+      // Three steps down inside a minute: a hot device. Lower the ceiling for the visit and place again.
+      if (move === "down" && o.tier === "auto" && heat.down(now, startTier)) replace();
     }
-    if (drew) {
-      frames++;
-      // The performance readout (PF1), when it is on: the globe's own drawing time, by tier, and each pass's share
-      // of it (VP4; estimated from the passes' declared costs until per-pass GPU timing lands).
-      perf.record("render.globe", work, { detail: pl.tier });
-      if (perf.enabled) for (const x of passShares(pl, o.library, full() * full(), speedNow())) perf.record("render.pass", work * x.share, { detail: `${x.pass} (${pl.tier}, estimated share)` });
-      // Continuous frames: the interval between them is the frame time; a lone frame: its own work.
-      const ms = lastFrameAt >= 0 && now - lastFrameAt < 250 ? Math.max(work, now - lastFrameAt) : work;
-      lastFrameAt = now;
-      times.push(ms);
-      if (times.length > 240) times.shift();
-      if (o.governor && gov) {
-        const pixels = full() * full();
-        const est = estimateMs(pl, o.library, pixels);
-        const ratio = est > 0 && Number.isFinite(gov.ewma) ? gov.ewma / est : null;
-        const move = gov.sample(ms, (lv) => (ratio === null ? null : estimateMs(plan(cur.doc, o.library, startTier, lv, o.knobs), o.library, pixels) * ratio));
-        if (move) dirty = true;
-        // Three steps down inside a minute: a hot device. Lower the ceiling for the visit and place again.
-        if (move === "down" && o.tier === "auto" && heat.down(now, startTier)) ready = chooseTier().then(() => ((gov = null), (dirty = true), kick()));
-      }
-    }
-    const c2 = current()!;
+    emit(now, work);
+    if (moved) kick();
+  }
+
+  function emit(now: number, work: number) {
+    const c2 = current();
+    if (!c2) return;
     // Tell the view at most four times a second while frames run on (a status redraws the page around the globe,
     // which on a slow phone costs as much as the globe), and at once when anything but the turn changed.
-    const sig = `${c2.doc.id}|${c2.plan.tier}|${c2.plan.level}|${gpu?.backend}`;
-    const emit = !o.spin || sig !== lastSig || now - lastEmit >= 250 || (!dirty && !o.spin);
-    if (emit) {
-      lastSig = sig;
-      lastEmit = now;
-      const narr = c2.plan.passes.find((x) => x.kind === "text");
-      const L = lightDir(Number(relief.sun_azimuth_deg ?? 315), Number(relief.sun_elevation_deg ?? 40));
-      const narration = lapse ? narrateFrame(lapse, lapseLayer, lapseT, o.label) : `${narrate(prepared, o.label, lon, lat, String(narr?.params.detail ?? "full"), L)}${wx ? ` ${narrateWeather(wx, "")}` : ""}`;
-      onStatus((lastStatus = {
+    const backend = c2.plan.tier === "gpu-basic" || c2.plan.tier === "gpu-high" || c2.plan.tier === "gpu-ultra" ? (stage?.backend === "webgpu" || stage?.backend === "webgl2" ? stage.backend : "none") : c2.plan.tier === "canvas" ? "canvas2d" : "none";
+    const sig = `${c2.doc.id}|${c2.plan.tier}|${c2.plan.level}|${backend}`;
+    if (o.spin && sig === lastSig && now - lastEmit < 250) return;
+    lastSig = sig;
+    lastEmit = now;
+    const relief = c2.plan.passes.find((x) => x.pass === "relief-globe")?.params ?? {};
+    const narr = c2.plan.passes.find((x) => x.kind === "text");
+    const L = lightDir(Number(relief.sun_azimuth_deg ?? 315), Number(relief.sun_elevation_deg ?? 40));
+    const narration = lapse ? narrateFrame(lapse, lapseLayer, lapseT, o.label) : prepared ? `${narrate(prepared, o.label, lon, lat, String(narr?.params.detail ?? "full"), L)}${wx ? ` ${narrateWeather(wx, "")}` : ""}` : "";
+    const auPass = c2.plan.passes.find((x) => x.pass === "aurora")?.params;
+    onStatus((lastStatus = {
       tier: c2.plan.tier,
-      backend: c2.plan.tier === "gpu-basic" || c2.plan.tier === "gpu-high" || c2.plan.tier === "gpu-ultra" ? (gpu?.backend ?? "none") : c2.plan.tier === "canvas" ? "canvas2d" : "none",
+      backend,
       recipe: c2.doc.id,
       level: c2.plan.level,
       max: gov?.max ?? 0,
@@ -459,54 +389,97 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       lat,
       work_ms: work,
       air_note: airNote(),
-      rest: rest.state,
-      rest_frames: rest.frames,
-      aurora_note: auroraNote(auPass, auNow),
-      }));
-    }
-    if (!drew && want !== "text") dirty = true;
-    else if (drew) dirty = false;
-    if (o.spin || dirty) kick();
-    else lastFrameAt = -1;
+      rest: lastStatus?.rest ?? "moving",
+      rest_frames: lastStatus?.rest_frames ?? 0,
+      aurora_note: auroraNote(auPass, drawn?.auNow ?? null),
+    }));
+  }
+
+  /** The stage for the tier: the GPU's or the canvas's, made again when the tier changes between them. */
+  function ensureStage(want: "gpu" | "canvas" | "text") {
+    if (kind === want && (want === "text" || stage)) return;
+    stage?.dispose();
+    stage = null;
+    host.querySelectorAll("canvas[data-surface]").forEach((c) => c.remove());
+    kind = want;
+    if (want === "text") return;
+    const canvas = document.createElement("canvas");
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.dataset.surface = want;
+    host.appendChild(canvas);
+    const st = createStage({
+      host,
+      ...(want === "gpu" ? { canvas } : { canvas2d: canvas }),
+      backend: want === "gpu" ? "auto" : "canvas2d",
+      fallback: "none",
+      clear: true,
+      restLayer: true,
+      get rest() {
+        // Wireframe is drawn sharp at full size every frame: nothing to sharpen at rest.
+        return o.spin || o.wire ? 0 : REST_FRAMES[current()?.plan.tier ?? "canvas"];
+      },
+      size: () => ({ width: o.size_px, height: o.size_px }),
+      // The GPU tiers draw at the plan's share of the pixels and are enlarged; the canvas painter scales itself.
+      pixelRatio: () => (want === "gpu" ? Math.max(16 / Math.max(1, o.size_px), ratio() * (current()?.plan.render_scale ?? 1)) : ratio()),
+      animate: () => o.spin,
+      frame,
+      paint2d,
+      ondrawn,
+      onnogpu: () => {
+        // The device turned the GPU down after all: place again without it.
+        gpuFailed = true;
+        kind = null;
+        replace();
+      },
+      onstatus: (s) => {
+        if (lastStatus && (lastStatus.rest !== s.rest || lastStatus.rest_frames !== s.rest_frames)) onStatus((lastStatus = { ...lastStatus, rest: s.rest, rest_frames: s.rest_frames }));
+      },
+    });
+    if (held) st.hold(true);
+    stage = st;
   }
 
   function kick() {
-    if (!raf && !disposed) raf = requestAnimationFrame(frame);
+    if (disposed) return;
+    const cur = current();
+    if (!cur || !globe) return;
+    const t = cur.plan.tier;
+    ensureStage(t === "gpu-basic" || t === "gpu-high" || t === "gpu-ultra" ? "gpu" : t === "canvas" ? "canvas" : "text");
+    if (kind === "text") emit(performance.now(), 0);
+    stage?.invalidate();
   }
 
-  let ready = chooseTier().then(() => ((dirty = true), kick()));
+  let ready = chooseTier().then(kick);
 
   return {
     hold(on) {
       if (held === on) return;
       held = on;
-      if (on) return void stopRest();
-      dirty = true;
-      kick();
+      stage?.hold(on);
     },
     preparedFor(g, colour, exaggeration) {
       return prepared && prepared.globe === g && prepared.colour === colour ? reliefOf(prepared, exaggeration) : null;
     },
     setGlobe(g) {
       globe = g;
-      dirty = true;
       void ready.then(kick);
+    },
+    setTrueLook(l) {
+      stored = l;
+      kick();
     },
     setTimeLapse(tl) {
       lapse = tl;
       shown = null;
       if (tl) lapseT = tl.frames[tl.frames.length - 1]!.t_myr;
-      dirty = true;
       kick();
     },
     setLayer(id) {
       lapseLayer = id;
-      dirty = true;
       kick();
     },
     setTime(t) {
       lapseT = t;
-      dirty = true;
       kick();
     },
     layers() {
@@ -532,14 +505,12 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
     setWeather(w) {
       wx = w;
       shown = null;
-      dirty = true;
       kick();
     },
     setFace(f) {
       if (f?.tex !== face?.tex) faceN++;
       face = f;
       shown = null;
-      dirty = true;
       kick();
     },
     weatherAt(lo, la, radius_km) {
@@ -552,7 +523,6 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       lon = lo;
       lat = la;
       spinFrom = null;
-      dirty = true;
       kick();
     },
     update(n) {
@@ -560,19 +530,15 @@ export function mountGlobe(host: HTMLElement, opts: GlobeRunOptions, onStatus: (
       o = { ...o, ...n };
       if ("air" in n) (setAir(n.air), (airFactsNow = n.air));
       if (!o.spin) spinFrom = null;
-      dirty = true;
-      if (retier) ready = chooseTier().then(() => ((gov = null), (dirty = true), kick()));
+      if (retier) replace();
       else kick();
     },
     frameTimes: () => times,
     dispose() {
       disposed = true;
       speedListeners.delete(onSpeed);
-      if (raf) cancelAnimationFrame(raf);
-      stopRest();
-      restLayer?.dispose();
-      gpu?.dispose();
-      canvas?.remove();
+      stage?.dispose();
+      host.querySelectorAll("canvas[data-surface]").forEach((c) => c.remove());
     },
   };
 }

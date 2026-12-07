@@ -18,31 +18,31 @@ The rule (Alex, 23 Nov 2026): one set of controls, and similar levels of drawing
 
 | Scale | Screen | Chart | 3D | True | Wireframe | Seen from | Scale | HUD in | Visible | Infrared | Ultraviolet | X-ray | Radio | Mag | Composite |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cosmic web | Cosmic web (foam) | ✓ | ✓ | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable, Real | 3D, True | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
-| Galaxies nearby | Galaxies nearby | ✓ | ✓ | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable, Real | 3D, True | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
-| Galaxy | Galaxy chart | ✓ | ✓ | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable | 3D, True | ✓ | ✓ | ✓ | ✓ | ✓ | —8 | ✓ |
-| Local stars | Sector map | ✓ | —9 | —10 | —1 | Above | Readable | Chart | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
-| Between stars | Voyages | ✓ | —11 | —10 | —1 | Above | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
-| System | System chart | ✓ | ✓ | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable, Real | Chart, 3D, True | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Sky from a world | Window | —12 | —12 | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable | True | ✓ | ✓ | —3 | —4 | —5 | —6 | —13 |
-| World | Body (globe) | ✓ | —14 | ✓ | —1 | Above, Tilted, Edge-on, Free | Readable, Real | Chart, True | ✓ | —15 | —15 | —15 | —15 | ✓ | ✓ |
-| On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | 3D, True, Wireframe | ✓ | —16 | —16 | —16 | —16 | —17 | —7 |
-| Inside a world | Cutaway | ✓ | —18 | —10 | —1 | Above | Readable, Real | Chart | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
-| Side by side | Size comparison | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | always labelled | ✓ | —2 | —3 | —4 | —5 | —6 | —7 |
+| Cosmic web | Cosmic web (foam) | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | 3D, True, Wireframe | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
+| Galaxies nearby | Galaxies nearby | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | 3D, True, Wireframe | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
+| Galaxy | Galaxy chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable | 3D, True, Wireframe | ✓ | ✓ | ✓ | ✓ | ✓ | —7 | ✓ |
+| Local stars | Sector map | ✓ | —8 | —9 | —10 | Above | Readable | Chart | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
+| Between stars | Voyages | ✓ | —11 | —9 | —10 | Above | Readable, Real | always labelled | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
+| System | System chart | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Chart, 3D, True, Wireframe | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Sky from a world | Window | —12 | —12 | ✓ | —10 | Above, Tilted, Edge-on, Free | Readable | True | ✓ | ✓ | —2 | —3 | —4 | —5 | —13 |
+| World | Body (globe) | ✓ | —14 | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | Chart, True, Wireframe | ✓ | —15 | —15 | —15 | —15 | ✓ | ✓ |
+| On the ground | Land (surface) | ✓ | ✓ | ✓ | ✓ | Free | Real | 3D, True, Wireframe | ✓ | —16 | —16 | —16 | —16 | —17 | —6 |
+| Inside a world | Cutaway | ✓ | —18 | —9 | —10 | Above | Readable, Real | Chart | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
+| Side by side | Size comparison | ✓ | ✓ | ✓ | ✓ | Above, Tilted, Edge-on, Free | Readable, Real | always labelled | ✓ | —1 | —2 | —3 | —4 | —5 | —6 |
 | Down a lava tube | Caves | not built yet: the kernel's lava tubes (survey_caves) drawn underground come after the walk |
 
 ### Why a switch is not offered
 
-1. Wireframe is coming with the view styles.
-2. Infrared (heat light) is not drawn here yet.
-3. Ultraviolet is not drawn here yet.
-4. X-ray is not drawn here yet.
-5. Radio is not drawn here yet.
-6. Mag (magnetic field) is not drawn here yet.
-7. Composite needs two bands drawn here.
-8. The galaxy's magnetic field is not drawn yet.
-9. The sector map is a flat hex grid.
-10. True is coming: the photoreal views are held for now.
+1. Infrared (heat light) is not drawn here yet.
+2. Ultraviolet is not drawn here yet.
+3. X-ray is not drawn here yet.
+4. Radio is not drawn here yet.
+5. Mag (magnetic field) is not drawn here yet.
+6. Composite needs two bands drawn here.
+7. The galaxy's magnetic field is not drawn yet.
+8. The sector map is a flat hex grid.
+9. True is coming: the photoreal views are held for now.
+10. Wireframe is coming with the view styles.
 11. Voyages are charted flat for now.
 12. The window shows the real sky: True draws it.
 13. Composite is coming to this view: it draws one band at a time for now.

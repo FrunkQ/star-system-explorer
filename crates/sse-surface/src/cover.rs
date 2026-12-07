@@ -125,8 +125,6 @@ pub struct CoverSettings {
     pub sea_ice_k: f64,
     /// Land ice needs this much colder where it is fully dry, K.
     pub ice_dry_k: f64,
-    /// Ice survives on a dry world only below this mean temperature, K.
-    pub cold_trap_k: f64,
     pub ice_albedo: f64,
     pub grid_deg: f64,
     pub reach_km: f64,
@@ -293,6 +291,20 @@ pub struct ClimateModel {
 }
 
 impl ClimateModel {
+    /// IC1: whether ice of any of the air's gases lasts the year at a
+    /// latitude (radians), read off the climate's band there.
+    pub fn ice_lasts_at(&self, lat: f64) -> bool {
+        let k = &self.world.climate;
+        let n = k.lat_deg.len();
+        if n == 0 {
+            return false;
+        }
+        let j = ((lat.to_degrees() + 90.0) / 180.0 * n as f64).clamp(0.0, (n - 1) as f64) as usize;
+        k.lasting_ice
+            .iter()
+            .any(|li| li.lasts.get(j).copied().unwrap_or(false))
+    }
+
     /// Mean temperature at latitude (radians) and height above the datum (m).
     pub fn t_at(&self, lat: f64, h_m: f64) -> f64 {
         self.world.t_at(lat, h_m)
@@ -611,7 +623,6 @@ pub struct Layers {
     pub land_ice_k: f64,
     pub sea_ice_k: f64,
     pub ice_dry_k: f64,
-    pub cold_trap_k: f64,
     pub wet_darkening: f64,
     /// Tolerance terms for authored craters: (diameter km, fresh relief m).
     pub crater_relief: Vec<(f64, f64)>,
@@ -641,10 +652,6 @@ pub struct Layers {
     pub cover_share: Vec<f64>,
     #[serde(default)]
     pub cover_top_m: f64,
-    /// PQ15: the phase of the year the ground is drawn at (0 = northern
-    /// spring), set per request from the date; the annual mean when none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub year_phase: Option<f64>,
     /// PQ19: share of each grid cell's bare ground under a dust mantle, 0
     /// to 255 (rows from the south; block `sse.surface.dust_mantle`); empty
     /// on a world with no air or no ground.
@@ -1200,21 +1207,9 @@ pub fn layers(
         }
     }
     let max_relief_m = s.impacts.volcanism.shield_height_m * (sse_core::sheet::G0 / g);
-    // PQ15c: the share of ground hidden by lying snow or frost, read off its
-    // block once per world at even depths up to where it hides all but a
-    // thousandth (found by doubling), for samples to interpolate.
-    let share = |d: f64| {
-        sse_physics::run("sse.surface.snow_cover_fraction", &[d])
-            .map(|o| o[0])
-            .unwrap_or(0.0)
-    };
-    let mut cover_top_m = 1e-4;
-    while share(cover_top_m) < 0.999 && cover_top_m < 1e3 {
-        cover_top_m *= 2.0;
-    }
-    let cover_share: Vec<f64> = (0..=COVER_STEPS)
-        .map(|k| share(cover_top_m * k as f64 / COVER_STEPS as f64))
-        .collect();
+    // PQ15c: the share of ground hidden by lying snow or frost, the table
+    // the climate's frost reads too (IC1).
+    let (cover_top_m, cover_share) = sse_climate::water::cover_share_table(COVER_STEPS);
     let mut ly = Layers {
         address: env.address.to_string(),
         epoch_myr: epoch,
@@ -1237,7 +1232,6 @@ pub fn layers(
         land_ice_k: cs.land_ice_k,
         sea_ice_k: cs.sea_ice_k,
         ice_dry_k: cs.ice_dry_k,
-        cold_trap_k: cs.cold_trap_k,
         wet_darkening: cs.wet_darkening,
         crater_relief: vec![],
         max_relief_m,
@@ -1249,7 +1243,6 @@ pub fn layers(
         frost_m,
         cover_share,
         cover_top_m,
-        year_phase: None,
         dust,
         rock: crate::ice_ground::under_air_optics(&s.ground),
     };
@@ -1682,8 +1675,31 @@ pub(crate) struct SampleLayer {
     pub wet: u8,
     pub deposit: u8,
     pub structure: u8,
+    /// The place's albedo: lying snow or frost mixed over its ground by the
+    /// share it hides (PQ15d).
     pub albedo: f64,
+    /// The ground's own albedo under the snow or frost, before it is mixed
+    /// in, so whatever darkens the ground itself (a top layer, a lag, space
+    /// weathering) darkens it under the frost and not the frost.
+    pub ground_albedo: f64,
+    /// The share of the ground the lying snow or frost hides, as mixed (0
+    /// where none lies); its albedo is `frost_over`'s.
+    pub frost_share: f64,
     pub colour: u32,
+}
+
+/// PQ15d: a place under lying snow or frost hiding `shown` of its ground
+/// reflects that share as the clean snow (never darker than its ground) and
+/// the rest as the ground: areal mixing. `whole` is a sample wholly under ice.
+pub(crate) fn frost_over(ground: f64, shown: f64, ice_albedo: f64, whole: bool) -> f64 {
+    let clean = ground.max(ice_albedo);
+    if shown > 0.0 {
+        ground + (clean - ground) * shown
+    } else if whole {
+        clean
+    } else {
+        ground
+    }
 }
 
 impl Layers {
@@ -1725,8 +1741,17 @@ impl Layers {
     /// degree-day melt (W9) carried season by season at the place's own
     /// temperatures, with the band's precipitation thinned inland as the
     /// wetness grid thins it.
-    pub fn snow_depth_at(&self, v: [f64; 3], h: f64, land: Option<f64>, wet: f64) -> f64 {
-        let (Some(r), Some(p)) = (&self.snow, self.year_phase) else {
+    /// `year_phase`: the phase of the year drawn (0 = northern spring); none
+    /// is the annual mean, with no lying snow.
+    pub fn snow_depth_at(
+        &self,
+        v: [f64; 3],
+        h: f64,
+        land: Option<f64>,
+        wet: f64,
+        year_phase: Option<f64>,
+    ) -> f64 {
+        let (Some(r), Some(p)) = (&self.snow, year_phase) else {
             return 0.0;
         };
         let lat = m::asin(v[2].clamp(-1.0, 1.0));
@@ -1762,18 +1787,11 @@ impl Layers {
     /// PQ15c: the share of ground hidden by snow or frost `depth_m` deep (block
     /// `sse.surface.snow_cover_fraction`, read at even depths).
     pub fn cover_share_at(&self, depth_m: f64) -> f64 {
-        let n = self.cover_share.len();
-        if n < 2 || depth_m <= 0.0 {
-            return 0.0;
-        }
-        let x = (depth_m / self.cover_top_m * (n - 1) as f64).min((n - 1) as f64);
-        let i = (x as usize).min(n - 2);
-        let a = x - i as f64;
-        self.cover_share[i] + (self.cover_share[i + 1] - self.cover_share[i]) * a
+        sse_climate::water::cover_share_at(self.cover_top_m, &self.cover_share, depth_m)
     }
 
-    pub fn frost_depth_at(&self, lat: f64) -> f64 {
-        let (Some(p), false) = (self.year_phase, self.frost_m.is_empty()) else {
+    pub fn frost_depth_at(&self, lat: f64, year_phase: Option<f64>) -> f64 {
+        let (Some(p), false) = (year_phase, self.frost_m.is_empty()) else {
             return 0.0;
         };
         let k = &self.climate.world.climate;
@@ -1895,6 +1913,7 @@ impl Layers {
         cover: u8,
         albedo: f64,
         rk: f64,
+        year_phase: Option<f64>,
     ) -> SampleLayer {
         let mut cov = cover;
         let mut snow = 0.0f64;
@@ -1906,27 +1925,28 @@ impl Layers {
             let land = self.air_land_at(v);
             match COVERS[cov as usize] {
                 // Sea ice at the drawn date (the annual mean without one).
-                "water" if self.climate.t_local(lat, h, land, self.year_phase) < self.sea_ice_k => {
+                "water" if self.climate.t_local(lat, h, land, year_phase) < self.sea_ice_k => {
                     cov = 4
                 }
                 "none" => {
                     let water = self.climate.liquid.as_deref() == Some("water");
-                    let white = if water && self.snow.is_some() && self.year_phase.is_some() {
+                    let white = if water && self.snow.is_some() && year_phase.is_some() {
                         // At a date, land is white where snow lies on it: the
                         // season's snow and melt carried round the year, so a
                         // glacier is snow that outlasts the summer. It hides
                         // the ground by its depth (PQ15c), white past half.
-                        let f = self.cover_share_at(self.snow_depth_at(v, h, land, wet));
+                        let f =
+                            self.cover_share_at(self.snow_depth_at(v, h, land, wet, year_phase));
                         snow = f;
                         f >= 0.5
-                    } else {
-                        // The year's mean picture: the old temperature limits.
-                        let limit = if water {
-                            self.land_ice_k - self.ice_dry_k * (1.0 - wet)
-                        } else {
-                            self.cold_trap_k
-                        };
+                    } else if water {
+                        // The year's mean picture: the old temperature limit.
+                        let limit = self.land_ice_k - self.ice_dry_k * (1.0 - wet);
                         self.climate.t_local(lat, h, land, None) < limit
+                    } else {
+                        // IC1: on a dry world, ice where the climate keeps
+                        // it all year (vapour stability).
+                        self.climate.ice_lasts_at(lat)
                     };
                     if white {
                         cov = 4;
@@ -1938,7 +1958,7 @@ impl Layers {
         // PQ15: the air's own frost (W8), on any ground it settles on, hiding
         // it by its depth (PQ15c), white past half.
         if self.solid && COVERS[cov as usize] == "none" {
-            let f = self.cover_share_at(self.frost_depth_at(lat));
+            let f = self.cover_share_at(self.frost_depth_at(lat, year_phase));
             snow = snow.max(f);
             if f >= 0.5 {
                 cov = 4;
@@ -2008,14 +2028,12 @@ impl Layers {
         // (areal mixing), at the share the tile carries: the albedo runs
         // smoothly through the edge rather than jumping at half cover.
         let shown = m::round(snow.clamp(0.0, 1.0) * 255.0) / 255.0;
-        let clean = albedo.max(self.ice_albedo);
-        let al = if shown > 0.0 {
-            albedo + (clean - albedo) * shown
-        } else if COVERS[cov as usize] == "ice" {
-            clean
-        } else {
-            albedo
-        };
+        let al = frost_over(
+            albedo,
+            shown,
+            self.ice_albedo,
+            COVERS[cov as usize] == "ice",
+        );
         let name = if COVERS[cov as usize] == "none" {
             MATERIALS[material as usize]
         } else {
@@ -2037,6 +2055,8 @@ impl Layers {
             deposit,
             structure,
             albedo: al,
+            ground_albedo: albedo,
+            frost_share: shown,
             colour,
         }
     }

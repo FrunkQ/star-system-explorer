@@ -529,12 +529,29 @@ function levelReader(tiles: readonly SurfaceTile[], level: number) {
  * spans the tiles read round the centre (a tile and a half each way at that level); texels no tile covers keep
  * alpha 0, so the globe's own faces show there. Null with no tiles.
  */
-export function composePatch(tiles: readonly SurfaceTile[], centre: readonly number[], radius_m: number, n = PATCH_N): PatchPicture | null {
+export function composePatch(tiles: readonly SurfaceTile[], centre: readonly number[], radius_m: number, n = PATCH_N, halfSpan?: number, axes?: { east: V3; north: V3 }): PatchPicture | null {
+  const steps = composePatchSteps(tiles, centre, radius_m, n, halfSpan, axes);
+  let r = steps.next();
+  while (!r.done) r = steps.next();
+  return r.value;
+}
+
+/**
+ * composePatch in steps (DN1): the same picture, laid a few rows at a time, so a caller can spread it over frames
+ * and never hold the page (one 256 square costs tens of milliseconds on the processor). Yields after every row of
+ * colour and every row of normals; returns the picture. `halfSpan` is the half-width in tiles of that level (1.5 by
+ * default, the deep patch's), measured in the gnomonic plane about `centre`. `axes` turns the square to lie along a
+ * face's own grid (the stack's levels, so a square of tiles covers it); by default frameAt's.
+ */
+export function* composePatchSteps(tiles: readonly SurfaceTile[], centre: readonly number[], radius_m: number, n = PATCH_N, halfSpan = 1.5, axes?: { east: V3; north: V3 }): Generator<void, PatchPicture | null, void> {
   if (!tiles.length) return null;
   const level = Math.max(...tiles.map((t) => t.key.level));
   const read = levelReader(tiles, level);
-  const { t, e, n: nn } = frameAt(centre);
-  const half = Math.tan((1.5 * Math.PI) / 2 / (1 << level));
+  const fr = frameAt(centre);
+  const t = fr.t;
+  const e = axes?.east ?? fr.e;
+  const nn = axes?.north ?? fr.n;
+  const half = Math.tan((halfSpan * Math.PI) / 2 / (1 << level));
   const frame = { centre: t, east: e, north: nn };
   const step = (2 * half) / n;
   // Heights on a grid one texel wider each way, for the slopes at the patch's edge.
@@ -559,8 +576,10 @@ export function composePatch(tiles: readonly SurfaceTile[], centre: readonly num
       rgba[o + 3] = 255;
       wetAt[j * n + i] = r.wet ? 1 : 0;
     }
+    yield;
   }
   for (let j = 0; j < n; j++) {
+    if (j > 0) yield;
     for (let i = 0; i < n; i++) {
       const o = (j * n + i) * 4;
       const at = (di: number, dj: number) => ((j + 1 + dj) * W + (i + 1 + di)) * 3;

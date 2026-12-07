@@ -14,13 +14,16 @@ quiet hold_flights # holds a pack's flight logs in memory beside the record; say
 quiet holdings_in # lists what a holder holds
 quiet join_constructs # docks or merges constructs in the record
 still light_through_gas
+quiet links_in # lists the space highways recorded
 still mount_construct # with a system, reads its orbits to check a capture (the NAV fixture or the universe system, not the stack)
 still preview_tree
 quiet read_catalogue # reads a catalogue file as published
 still read_scattering
+still reference_tiles # outside the op table until 6 Dec 2026; its tiles (asked or not) do not follow a nudged stack
 still rehost
 still release_construct # with a system, reads its orbits to seed the released log (the NAV fixture or the universe system, not the stack)
 quiet set_authored_batch # writes authored facts to the record
+quiet set_link # records a space highway
 quiet set_tech # records a tech level
 quiet split_construct # moves parts to a new construct in the record
 quiet staging_dv # runs only sse.ship.stage_dv, a closed form that reads no constant, so a nudged stack cannot move it
@@ -139,6 +142,7 @@ untested systems
 untested tech_reading
 untested templates
 untested transfer
+untested transfer_propellant # outside the op table until 6 Dec 2026; its area cases need the compound-budgets fixture's kept kind, which the shipped stack lacks
 untested undo_known
 untested web_slice
 untested window_view

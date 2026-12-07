@@ -93,15 +93,31 @@ fn a_world_without_plates_is_one_world_at_every_level() {
     }
 }
 
+/// The key the kernel's store files an Orbit atlas under (KR2).
+fn orbit_key(s: &SurfaceSettings, b: &Body, seed: &Seed, epoch_gyr: f64) -> sse_kept::Key {
+    let opts = crate::survey::SurveyOptions::default();
+    let ctx = sse_kept::Context {
+        stamp: "test".into(),
+        physics: sse_kept::Key([0; 32]),
+    };
+    sse_kept::key_of::<crate::kept::OrbitAtlas>(
+        &ctx,
+        &crate::kept::OrbitAsk::new(s, b, seed, epoch_gyr, &opts),
+    )
+}
+
 #[test]
 fn orbit_atlases_reuse_by_key() {
     let s = settings();
     let b = body("Earth");
-    let e = envelope(&s, &b);
-    let k = orbit_key(&e, &seed(), b.age_gyr);
-    assert_eq!(k, orbit_key(&e, &seed(), b.age_gyr));
-    assert_ne!(k, orbit_key(&e, &seed(), b.age_gyr - 0.1));
-    assert_ne!(k, orbit_key(&e, &Seed::from_text("other"), b.age_gyr));
+    let k = orbit_key(&s, &b, &seed(), b.age_gyr);
+    assert_eq!(k, orbit_key(&s, &b, &seed(), b.age_gyr));
+    assert_ne!(k, orbit_key(&s, &b, &seed(), b.age_gyr - 0.1));
+    assert_ne!(k, orbit_key(&s, &b, &Seed::from_text("other"), b.age_gyr));
+    // KR2: the whole world is in the key, not just its address.
+    let mut heavier = b.clone();
+    heavier.mass_earth *= 2.0;
+    assert_ne!(k, orbit_key(&s, &heavier, &seed(), b.age_gyr));
     let a = orbit_atlas(&s, &b, &seed(), b.age_gyr).unwrap();
     let c = orbit_atlas(&s, &b, &seed(), b.age_gyr).unwrap();
     let key = atlas::TileKey::new(2, 0, 0, 0).unwrap();
@@ -115,10 +131,12 @@ fn orbit_atlases_reuse_by_key() {
 fn orbit_atlases_build_at_their_keys_date() {
     let s = settings();
     let b = body("Earth");
-    let e = envelope(&s, &b);
     let early = orbit_epoch_gyr(b.age_gyr) - 4.0e-7;
     let late = orbit_epoch_gyr(b.age_gyr) + 4.0e-7;
-    assert_eq!(orbit_key(&e, &seed(), early), orbit_key(&e, &seed(), late));
+    assert_eq!(
+        orbit_key(&s, &b, &seed(), early),
+        orbit_key(&s, &b, &seed(), late)
+    );
     let a = orbit_atlas(&s, &b, &seed(), early).unwrap();
     let c = orbit_atlas(&s, &b, &seed(), late).unwrap();
     for face in 0..6 {

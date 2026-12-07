@@ -1,7 +1,7 @@
-// Drawing a page of live stars in True with one GPU (SC1): every star on the page is an item in one straight-on
-// scene, placed over its tile, its face from the one door the system's True uses (star-now.ts `liveFace` through
-// true-body.ts `trueLook`), at its own clock. One canvas and one draw a frame, so a page of 48 stars costs one view.
-import { liveFace, trueLook, type Gpu, type GpuItem, type GpuRing, type LiveStar, type Vec3 } from "../../../renderer/src/index.ts";
+// A page of live stars in True as one stage scene (SC1): every star on the page is an item in one straight-on scene,
+// placed over its tile, its face from the one door the system's True uses (star-now.ts `liveFace` through true-body.ts
+// `trueLook`), at its own clock. One stage (renderer stage/stage.ts) draws it, so a page of 48 stars costs one view.
+import { liveFace, trueLook, type GpuItem, type GpuRing, type LiveStar, type StageCamera, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
 import { thermalColour } from "../../../ui-contract/src/index.ts";
 
 export interface StageStar {
@@ -38,10 +38,10 @@ export interface StageLine {
 }
 
 /**
- * Draw `stars` at screen time `t_s` (seconds since the page showed); `calm` holds each at its present (reduced motion).
+ * The scene of `stars` at screen time `t_s` (seconds since the page showed); `calm` holds each at its present (reduced motion).
  * `bodies` and `lines` are drawn in the stars' plane, so a body inside a star's disc is hidden by it.
  */
-export function drawStage(gpu: Gpu, o: { width: number; height: number; dpr: number; ground: string; t_s: number; calm: boolean; stars: readonly StageStar[]; bodies?: readonly StageBody[]; lines?: readonly StageLine[] }): void {
+export function starScene(o: { width: number; height: number; dpr: number; ground: string; t_s: number; calm: boolean; stars: readonly StageStar[]; bodies?: readonly StageBody[]; lines?: readonly StageLine[] }): { scene: StageScene; camera: StageCamera } {
   const back = 2 * Math.max(10, ...o.stars.map((s) => s.r)) + 10;
   const at = (x: number, y: number): Vec3 => [x - o.width / 2, o.height / 2 - y, -back];
   const items: GpuItem[] = [];
@@ -63,18 +63,9 @@ export function drawStage(gpu: Gpu, o: { width: number; height: number; dpr: num
   }
   for (const b of o.bodies ?? []) items.push({ id: b.key, rel: at(b.x, b.y), radius: b.r, colour: b.colour });
   const rings: GpuRing[] = (o.lines ?? []).map((l) => ({ points: l.points.map((p) => at(p.x, p.y)), colour: l.colour, ...(l.over ? { over: true } : {}) }));
-  gpu.draw({
-    items,
-    rings,
-    forward: [0, 0, -1],
-    up: [0, 1, 0],
-    fovY: 0.5,
-    width: Math.round(o.width * o.dpr),
-    height: Math.round(o.height * o.dpr),
-    ground: o.ground,
-    light: { from: [-0.75, 0.45, 0.6] },
-    ortho: { width: o.width, height: o.height, near: 1, far: 2 * back + 10 },
+  return {
     // Through the shared finish as every True view; no glare straight on (sizes side by side, as the size comparison).
-    finish: { glare: false },
-  });
+    scene: { look: "true", items, rings, ground: o.ground, light: { from: [-0.75, 0.45, 0.6] }, finish: { glare: false } },
+    camera: { forward: [0, 0, -1], up: [0, 1, 0], fovY: 0.5, ortho: { width: o.width, height: o.height, near: 1, far: 2 * back + 10 } },
+  };
 }

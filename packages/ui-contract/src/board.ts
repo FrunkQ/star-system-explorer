@@ -484,6 +484,8 @@ export interface TablePort {
     waiting: number;
     /** The holding cards on the stack (PB5, holding.ts), for the line card's choices. */
     cards?: readonly HoldingCard[];
+    /** What the players' room would not pass, in words (p2p.ts HostState.problem); absent when all got through. */
+    problem?: string;
   };
   act(f: (b: Board) => Board): void;
   undo(): void;

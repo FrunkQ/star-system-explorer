@@ -5,9 +5,7 @@ fn d(x: f64) -> Instant {
     Instant::from_seconds_f64(x).unwrap()
 }
 
-fn seed() -> Seed {
-    Seed::from_text("activity-tests")
-}
+use crate::scenario::{ev_lac, seed};
 
 fn sun() -> Star {
     Star {
@@ -18,21 +16,6 @@ fn sun() -> Star {
         teff_k: 5772.0,
         age_s: 4.57e9 * JULIAN_YEAR,
         rotation_period_s: Some(26.09 * DAY),
-        companion_period_s: None,
-        cycle_period_s: None,
-    }
-}
-
-/// EV Lacertae: a young, fast-spinning M3.5 red dwarf (4.38-day spin).
-fn ev_lac() -> Star {
-    Star {
-        address: "u:t/sys:1/star:0".into(),
-        mass_kg: 0.32 * M_SUN,
-        radius_m: 0.35 * R_SUN,
-        luminosity_w: 0.013 * L_SUN,
-        teff_k: 3300.0,
-        age_s: 3e8 * JULIAN_YEAR,
-        rotation_period_s: Some(4.38 * DAY),
         companion_period_s: None,
         cycle_period_s: None,
     }
@@ -260,15 +243,7 @@ fn ejections_hit_or_miss_by_geometry() {
 
 #[test]
 fn golden() {
-    let s = Settings::default();
-    let a = activity(&seed(), &ev_lac(), &s).unwrap();
-    let tg = Target {
-        address: "u:t/sys:1/body:1".into(),
-        distance_m: 0.05 * AU,
-        period_s: Some(5.0 * DAY),
-        phase_rad: 1.0,
-    };
-    let f = flares(&seed(), &a, d(0.0), d(30.0 * DAY), 3e24, &[tg], &s).unwrap();
+    let (a, f) = crate::scenario::golden();
     let text = serde_json::to_string_pretty(&(a, f)).unwrap() + "\n";
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),

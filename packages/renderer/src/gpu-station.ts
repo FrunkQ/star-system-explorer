@@ -1,7 +1,9 @@
 // Draw a station in 3D (WebGPU, else WebGL2): the buffers from station-mesh.ts in materials from the base-ships
 // `station_skin`, lit by one star, the camera turned about the station. Built once; later draws only move the camera.
+// A layer of the world stage (step D): the stage makes the canvas's renderer, sizes it and runs the frames.
 import { AmbientLight, BufferAttribute, BufferGeometry, Color, DataTexture, DirectionalLight, DoubleSide, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, RGBAFormat, Scene, SRGBColorSpace, Vector3 } from "three";
-import { WebGPURenderer } from "three/webgpu";
+import type { StageDevice } from "./stage/stage.ts";
+import { wireGround, wireTwin, type WireLook } from "./wire-look.ts";
 import { panelTexture, type SurfaceLook } from "./ship-mesh.ts";
 import { stationMesh, type StationMesh } from "./station-mesh.ts";
 import type { StationLayout, StationSurface } from "./station-design.ts";
@@ -19,19 +21,16 @@ export interface StationView3D {
   readonly mesh: StationMesh;
   /** Yaw and pitch in degrees about the station; `zoom` 1 frames it all, or with `frame: "core"` the station
    * without its solar and radiator arrays (which may be kilometres across). */
-  draw(o: { yaw_deg: number; pitch_deg: number; zoom?: number; frame?: "all" | "core"; pan?: [number, number]; width: number; height: number; ground: string }): void;
+  draw(o: { yaw_deg: number; pitch_deg: number; zoom?: number; frame?: "all" | "core"; pan?: [number, number]; width: number; height: number; ground: string; /** Wireframe (WF1): the station through the shared Wireframe looks (wire-look.ts), its lines in `line`. */ wire?: { look: WireLook; line: string } | null }): void;
   dispose(): void;
 }
 
-export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): Promise<StationView3D | null> {
-  let renderer: WebGPURenderer;
-  try {
-    renderer = new WebGPURenderer({ canvas, antialias: true, alpha: false, logarithmicDepthBuffer: true });
-    await renderer.init();
-  } catch {
-    return null;
-  }
-  const backend = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend ? "webgpu" : "webgl2";
+/** The station's scene for a layer stage (`stage.setLayer(stationLayer(...))`), built once on the stage's renderer. */
+export function stationLayer(l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): (d: StageDevice) => StationView3D {
+  return (d) => buildStation(d, l, skin, o);
+}
+
+function buildStation({ renderer, backend }: StageDevice, l: StationLayout, skin: StationSkin, o: { segments: number; seed: number }): StationView3D {
   const mesh = stationMesh(l, { segments: o.segments, panel_m: skin.panel_m });
   const scene = new Scene();
   const px = 128;
@@ -44,6 +43,7 @@ export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, 
   tex.anisotropy = 8;
   tex.needsUpdate = true;
   const materials: MeshStandardMaterial[] = [];
+  const solids: Mesh[] = [];
   const geometries: BufferGeometry[] = [];
   for (const [name, b] of Object.entries(mesh.surfaces) as [StationSurface, NonNullable<StationMesh["surfaces"][StationSurface]>][]) {
     const g = new BufferGeometry();
@@ -56,8 +56,11 @@ export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, 
     const m = new MeshStandardMaterial({ color: new Color(...s.albedo), roughness: s.roughness, metalness: s.metalness, map: tex, ...(name === "solar" || name === "radiators" ? { side: DoubleSide } : {}) });
     materials.push(m);
     geometries.push(g);
-    scene.add(new Mesh(g, m));
+    const solid = new Mesh(g, m);
+    solids.push(solid);
+    scene.add(solid);
   }
+  const twin = wireTwin(solids, scene);
   const sun = new DirectionalLight(0xffffff, 3);
   sun.position.set(0.5, 0.35, 0.8);
   scene.add(sun, new AmbientLight(0xffffff, 0.25));
@@ -72,7 +75,6 @@ export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, 
     backend,
     mesh,
     draw(v) {
-      renderer.setSize(v.width, v.height, false);
       camera.aspect = v.width / v.height;
       const { centre, radius } = v.frame === "core" ? core : whole;
       const zoom = v.zoom ?? 1;
@@ -87,14 +89,15 @@ export async function mountStation(canvas: HTMLCanvasElement, l: StationLayout, 
       camera.up.set(0, 0, 1);
       camera.lookAt(look);
       camera.updateProjectionMatrix();
-      scene.background = new Color(v.ground);
+      twin.show(v.wire?.look ?? null, v.wire?.line ?? "#ffffff", v.ground);
+      scene.background = new Color(v.wire ? wireGround(v.wire.look, v.ground) : v.ground);
       renderer.render(scene, camera);
     },
     dispose() {
+      twin.dispose();
       for (const g of geometries) g.dispose();
       for (const m of materials) m.dispose();
       tex.dispose();
-      renderer.dispose();
     },
   };
 }

@@ -5,11 +5,11 @@
   // rules; the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
-  import { designStation, narrateStation, pickShape, startStation, stationViews, type StationLayout, type StationLimits, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, WHY_TRUE_HELD, WHY_WIREFRAME_LATER, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { createStage, designStation, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationLimits, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage } from "../../../renderer/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
-  const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: WHY_WIREFRAME_LATER }, flat: true };
+  const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: true }, flat: true };
 
   let {
     station,
@@ -41,7 +41,14 @@
   const overrides = untrack(() => recipe?.overrides);
   // The station itself first: power arrays for a big port run to kilometres and would make it a dot.
   let framing = $state<"all" | "core">("core");
-  let view = $state<ViewChoice>({ ...DEFAULT_VIEW });
+  let view = $state<ViewChoice>({ ...DEFAULT_VIEW, wire: deviceWireLook() });
+  // The model is drawn in 3D and in Wireframe (WF1: the same model through the shared Wireframe looks).
+  const modelShown = $derived(view.style === "3d" || view.style === "wireframe");
+  const wireNow = $derived(view.style === "wireframe" ? viewOptions(CONTROLS, view).shown.wire : null);
+  function setView(c: ViewChoice) {
+    if (c.wire && c.wire !== view.wire) keepWireLook(c.wire);
+    view = c;
+  }
   const W = 560;
   const H = 240;
   const layout = $derived<StationLayout>(designStation(station, rules, shapes, limits, { shape: shapeId, seed, ...(overrides ? { overrides } : {}) }));
@@ -50,6 +57,9 @@
   const canClose = $derived(layout.parts.some((p) => p.surface === "solar" || p.surface === "radiators"));
 
   let canvas = $state<HTMLCanvasElement | null>(null);
+  // The 3D model: a layer on the world stage (step D), built once per design and redrawn as the camera turns.
+  let host = $state<HTMLDivElement | null>(null);
+  let stage = $state.raw<Stage | null>(null);
   let model: StationView3D | null = null;
   let yaw = $state(35);
   let freePitch = $state(30);
@@ -63,29 +73,38 @@
     if (untrack(() => view.seen) !== "free") ((yaw = 35), (zoom = 1), (pan = [0, 0]));
   });
   $effect(() => {
-    if (view.style !== "3d" || !canvas || !skin) return;
+    if (!modelShown || !host || !canvas) return;
     const c = canvas;
-    const l = layout;
-    const k = skin;
-    let gone = false;
-    void startStation(c, l, k, { segments, seed }).then((m) => {
-      if (gone) return m?.dispose();
-      model = m;
-      failed = !m;
-      redraw();
+    const s = createStage({
+      host,
+      canvas: c,
+      layer: SHIP_DEVICE,
+      fallback: "none",
+      onnogpu: () => (failed = true),
+      drawLayer: (f) => {
+        if (!model) return false;
+        const cs = getComputedStyle(c);
+        model.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: f.width, height: f.height, ground: cs.getPropertyValue("--sse-chart-ground").trim() || "black", wire: wireNow ? { look: wireNow, line: cs.getPropertyValue("--sse-ink").trim() || cs.color } : null });
+        return true;
+      },
     });
+    stage = s;
     return () => {
-      gone = true;
-      model?.dispose();
+      s.dispose();
+      stage = null;
       model = null;
     };
   });
-  function redraw() {
-    model?.draw({ yaw_deg: yaw, pitch_deg: pitch, zoom, pan, frame: framing === "core" ? "core" : "all", width: W * 2, height: H * 2, ground: getComputedStyle(canvas!).getPropertyValue("--sse-chart-ground").trim() || "black" });
-  }
   $effect(() => {
-    void [yaw, pitch, zoom, pan, framing];
-    redraw();
+    const s = stage;
+    if (!s || !skin) return;
+    void s.setLayer(stationLayer(layout, skin, { segments, seed })).then((m) => {
+      if (stage === s) model = m;
+    });
+  });
+  $effect(() => {
+    void [yaw, pitch, zoom, pan, framing, wireNow];
+    stage?.invalidate();
   });
   let drag: { x: number; y: number; slide: boolean } | null = null;
   const touches = new Map<number, [number, number]>();
@@ -144,7 +163,7 @@
 {/snippet}
 
 <section class="plans" data-station-plans data-shape={layout.shape} data-mega={layout.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
-  <ViewControls spec={CONTROLS} choice={view} onchange={(c) => (view = c)} compact />
+  <ViewControls spec={CONTROLS} choice={view} onchange={setView} compact />
   <div class="bar">
     {#if !locked}
       <label>Shape
@@ -158,13 +177,13 @@
       <button type="button" aria-pressed={framing === "all"} onclick={() => (framing = framing === "core" ? "all" : "core")} data-station-arrays>Show the power arrays whole</button>
     {/if}
   </div>
-  {#if view.style === "3d" && skin}
+  {#if modelShown && skin}
     <figure>
       <figcaption>{failed ? "This device cannot draw 3D; the plans are below." : "Model"}</figcaption>
-      <canvas bind:this={canvas} width={W * 2} height={H * 2} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas>
+      <div class="model" bind:this={host}><canvas bind:this={canvas} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas></div>
     </figure>
   {/if}
-  {#if view.style !== "3d" || failed || !skin}
+  {#if !modelShown || failed || !skin}
     {@render plan(views.top, views.clipped ? "From above (power arrays left out)" : "From above")}
     {@render plan(views.side, views.clipped ? "Side (power arrays left out)" : "Side")}
   {/if}
@@ -188,7 +207,8 @@
   figure { margin: 0; }
   figcaption { color: var(--sse-ink-muted); font-size: 0.8em; }
   svg { display: block; height: auto; background: var(--sse-chart-ground); }
-  canvas { display: block; width: 100%; height: auto; aspect-ratio: 560 / 240; background: var(--sse-chart-ground); touch-action: none; }
+  .model { width: 100%; aspect-ratio: 560 / 240; }
+  canvas { display: block; background: var(--sse-chart-ground); touch-action: none; }
   path { stroke: var(--sse-ink); stroke-width: 1; fill: var(--sse-ground-raised); stroke-linejoin: round; }
   .truss { fill: var(--sse-ink-faint); }
   .radiators { fill: var(--sse-zone); fill-opacity: 0.35; stroke: var(--sse-zone-ink); }

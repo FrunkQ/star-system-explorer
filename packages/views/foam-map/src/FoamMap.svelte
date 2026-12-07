@@ -31,7 +31,7 @@
   const shownView = $derived(viewOptions(FOAM_CONTROLS, ctx.workspace.view ?? DEFAULT_VIEW).shown);
   const real = $derived(shownView.scale === "real");
   // 3D and True turn a cube of the web (V9w); Chart is the flat slice.
-  const turned = $derived(shownView.style === "3d" || shownView.style === "true");
+  const turned = $derived(shownView.style === "3d" || shownView.style === "true" || shownView.style === "wireframe");
   const CUBE_N = 48;
   let cube = $state<WebCube | null>(null);
   const keptCubes = new Map<string, WebCube>();
@@ -264,7 +264,7 @@
     <div class="map">
       {#if turned}
         {#if cube}
-          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} />
+          <Web3D {cube} galaxies={galaxies && galaxies.extent === cube.volume.extent && Math.abs(galaxies.t_gyr - cube.t_gyr) < 1e-6 ? galaxies : null} look={shownView.style === "true" ? "true" : "3d"} wire={shownView.style === "wireframe" ? shownView.wire : null} seen={shownView.seen} hud={shownView.hud} reframe={shownView.framed} shrink={real ? cube.volume.scale_factor : 1} onturned={() => ctx.workspace.turned?.()} />
         {:else}
           <p class="lede">Growing the cube…</p>
         {/if}

@@ -19,7 +19,13 @@ export interface AirShape {
    * (grey: the same at every colour), `albedo` each colour's single-scattering albedo (read back from the haze's
    * colour, true-air.ts `albedoOfColour`), `g` its Henyey-Greenstein asymmetry.
    */
-  haze?: { tau: number; albedo: [number, number, number]; g: number };
+  haze?: {
+    tau: number;
+    albedo: [number, number, number];
+    g: number;
+    /** GU1: grains with a measured size, two lobes per colour (ground-air.ts `grainPhase`); absent, the grey `g` lobe. */
+    phase?: { fd: [number, number, number]; gd: [number, number, number]; gb: number };
+  };
 }
 
 /** The haze's extinction at the ground per radius (its vertical depth over the scale height), 0 with none. */

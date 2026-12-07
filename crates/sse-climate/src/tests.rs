@@ -66,15 +66,23 @@ fn a_backwards_spin_turns_every_wind_and_nothing_else() {
 fn a_kept_climate_is_reused_and_a_new_epoch_is_not() {
     let cs = base_settings();
     let e = world("Earth");
-    let mut cache = Cache::new(4);
-    let a = cache.orbit(&cs, &e, 4500.0).clone();
-    let b = cache.orbit(&cs, &e, 4500.0).clone();
-    assert_eq!(a, b);
-    assert_eq!(cache.len(), 1);
-    cache.orbit(&cs, &e, 4400.0);
-    assert_eq!(cache.len(), 2);
-    assert_ne!(a.key, cache.orbit(&cs, &e, 4400.0).key);
-    assert_eq!(a, orbit(&cs, &e, 4500.0));
+    let store = sse_kept::Store::new(sse_kept::Mode::Check, sse_kept::DEFAULT_BUDGET);
+    let ctx = sse_kept::Context {
+        stamp: "test".into(),
+        physics: sse_kept::Key([0; 32]),
+    };
+    let (a, b, c) = sse_kept::with(&store, ctx, || {
+        let a = climate::orbit_kept(&cs, &e, 4500.0);
+        // A date a century on is in the same thousand years: the same climate.
+        let b = climate::orbit_kept(&cs, &e, 4500.0001);
+        let c = climate::orbit_kept(&cs, &e, 4400.0);
+        (a, b, c)
+    });
+    assert!(std::sync::Arc::ptr_eq(&a, &b));
+    assert_eq!(store.len(), 2);
+    assert_ne!(a.key, c.key);
+    assert_eq!(*a, orbit(&cs, &e, 4500.0));
+    assert_eq!(*b, orbit(&cs, &e, 4500.0001), "kept is fresh in the grain");
 }
 
 #[test]

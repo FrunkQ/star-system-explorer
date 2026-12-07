@@ -9,14 +9,14 @@
     {
       "climate": "9bd78b6415d1a2aa6fad1346410f60a8f0ce82923e946e8047a3b07f52cbc075",
       "condensate": "water",
-      "field": "3f99b52e389f4a49b2528fb4c49a2c394ab0b9900814621044c531d5e330b564",
+      "field": "c109a4f197f32facce7a2c08cd2ae94fec3a8e91ece908ba8dbcaf272796a126",
       "regime": "earth-like",
       "world": "Earth"
     },
     {
-      "climate": "0adeefe2c16d18baee6a6a6c74d0a2d9c74c21b437ed8683b25e0f29d62513a8",
+      "climate": "8a17ad1f24ec2378e8fc0cf27136c04ea64ea249f1806d470aafa1c448fca19a",
       "condensate": "water",
-      "field": "6460692c8b057f185d0ef3d92ca145228dc19848ccf7bc1454169bf0466b0ace",
+      "field": "df55a0aee65180f5133810f77f822c6b91bbc7a44c680363cbc13dd5a49fb5c3",
       "regime": "thin-air",
       "world": "Mars"
     },
@@ -30,21 +30,21 @@
     {
       "climate": "8fb41fff63bc41b19cab75a3549086a2f1fb02af46a080448dc0e75454900073",
       "condensate": "methane",
-      "field": "77c0250c48df318ecc2932489b315bd9312d467ba31a8f718cbde28994a871fb",
+      "field": "e517641090fe8ac7054cfa6032437b703f62ec2a968a1773070de5bc6bd19d60",
       "regime": "slow-rotator",
       "world": "Titan"
     },
     {
       "climate": "24a1f7797a2e726b926b89439e8ea7fe3f5641d720eaef15df02f6a4cb9540da",
       "condensate": "water",
-      "field": "3da8765963027a500fc611af165a42bad768bb68a27876b6604117a21de51327",
+      "field": "2618e08341939d175608b0bcbab61175d6e406d394d169d870ccd668b8717d37",
       "regime": "tidally-locked",
       "world": "Locked temperate world"
     },
     {
       "climate": "d969211882224049ba6ec3aad54d5a06a319313b84e080d1961731c83aa28fac",
       "condensate": "water",
-      "field": "a55eea10ea3db5768facbb845e417942bbce14c31bd33ec43a03c9626fac9a13",
+      "field": "f1d02fbf8424608c95b34a8328691de3a679ca87171eaa6f643dc27fe153cd33",
       "regime": "fast-rotator",
       "world": "Fast-spinning Earth"
     },
@@ -58,7 +58,7 @@
     {
       "climate": "89e8e7b96eedf4f1ffdb0208d11c8646cc75de346e985469a48b8bc41ef03d50",
       "condensate": "ammonia",
-      "field": "4b388623d71926aa63d8fcdd8df8cf31c39e4d9f1a52e36a3e4397ef2ceac49e",
+      "field": "d48e631480daa2459270400e4a67e56c34d923a493cd88ab97b7ed17a74352ef",
       "regime": "banded-giant",
       "world": "Jupiter"
     }

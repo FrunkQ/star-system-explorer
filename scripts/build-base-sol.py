@@ -254,6 +254,29 @@ J2 = {"saturn": 16298.0}
 J2_NOTE = "second zonal gravity harmonic; the sheet states no reference radius"
 
 
+# Which way the orbit lies, for a world no motion series places (IC2: the
+# seasons' timing reads the orbit's perihelion against the spin axis). The
+# NSSDCA sheet's mean orbital elements (J2000 ecliptic, read 6 Dec 2026):
+# inclination, longitude of the ascending node, longitude of perihelion.
+# The argument of periapsis is the last less the node.
+ORIENT = {
+    "pluto": (17.14175, 110.30347, 224.06676),
+}
+
+
+def orient_facts(pid, src):
+    if pid not in ORIENT:
+        return {}
+    inc, node, varpi = ORIENT[pid]
+    note = "J2000 ecliptic, from the sheet's mean orbital elements"
+    return {
+        "orbit.inclination": val(inc, "deg", src, note=note),
+        "orbit.ascending_node": val(node, "deg", src, note=note),
+        "orbit.argument_of_periapsis": val(round(varpi - node, 5), "deg", src,
+                                           note=note + " (longitude of perihelion less the node)"),
+    }
+
+
 def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     src = "nssdca-" + pid
     values = {
@@ -275,6 +298,7 @@ def planet_row(name, pid, kind, host, m24, r_km, a6, e, rot_h, bond, geo, obl):
     values.update(interior_facts(pid))
     values.update(tide_facts(pid))
     values.update(motion_facts(pid))
+    values.update(orient_facts(pid, src))
     if pid in NOTES:
         row["note"] = NOTES[pid]
     return row
@@ -550,6 +574,13 @@ def interior_facts(pid):
 #   Sackett 1989), with solar H2S/H2 about 3.1e-5 (Niemann et al. 1998 give
 #   7.7e-5 as 2.5 solar), times H2 0.963: about 3.0e-4. Uncertain by a factor
 #   of two or so; Grossman et al. 1990 give 11 to 14 times solar.
+#   Uranus and Neptune (L4): their deep H2S and NH3 from the microwave, so the
+#   H2S ice deck Irwin et al. 2022 see near 5 bar forms from the mix. Uranus:
+#   Molter et al. 2021 retrieve H2S/H2 8.7 (+3.1/-1.5)e-4 (37 times solar) and
+#   NH3/H2 1.7 (+0.7/-0.4)e-4 at 25 N, times H2 0.825. Neptune: Tollefson et
+#   al. 2019's nominal deep air, H2S 30 times protosolar (S/H2 2.89e-5,
+#   Asplund 2009) and NH3 1 times (N/H2 1.48e-4), times H2 0.80; their
+#   latitude fits vary H2S above 43 bar from 5 to 30 times solar.
 DEEP_SOURCES = [
     {"id": "wong2004", "text": "Wong, M. H. et al. 2004, Icarus 171, 153: Updated Galileo probe mass spectrometer measurements of carbon, oxygen, nitrogen, and sulfur on Jupiter (H2S/H2 8.9 +/- 2.1 e-5 below 16 bar, NH3/H2 6.64e-4 below 8 bar)",
      "status": "verified", "doi": "10.1016/j.icarus.2004.04.010"},
@@ -559,6 +590,10 @@ DEEP_SOURCES = [
      "status": "verified", "doi": "10.1016/0019-1035(89)90162-0"},
     {"id": "niemann1998", "text": "Niemann, H. B. et al. 1998, JGR 103, 22831: The composition of the Jovian atmosphere as determined by the Galileo probe mass spectrometer (H2S 7.7e-5 is 2.5 times solar)",
      "status": "verified", "doi": "10.1029/98JE01050"},
+    {"id": "molter2021", "text": "Molter, E. M. et al. 2021, Planet. Sci. J. 2, 3: Tropospheric composition and circulation of Uranus with ALMA and the VLA (abstract: deep H2S/H2 8.7 +3.1/-1.5 e-4, 37 times solar; deep NH3/H2 1.7 +0.7/-0.4 e-4, 1.4 times solar)",
+     "status": "verified", "doi": "10.3847/PSJ/abc48a"},
+    {"id": "tollefson2019", "text": "Tollefson, J. et al. 2019, Astron. J. 157, 251: Neptune's latitudinal variations as viewed with ALMA (nominal deep air: H2S 30 times protosolar, NH3 1 times, protosolar S/H2 2.89e-5 and N/H2 1.48e-4)",
+     "status": "unverified", "doi": "10.3847/1538-3881/ab1fdf"},
 ]
 DEEP = {
     "jupiter": {"h2s": (8.9e-5 * 0.898, "wong2004", "by volume, the deep air below 16 bar (H2S/H2 8.9e-5 times H2)"),
@@ -567,6 +602,10 @@ DEEP = {
     "saturn": {"h2s": (10 * 3.1e-5 * 0.963, "briggs-sackett1989",
                        "by volume, the deep air: about 10 times solar H2S/H2 (solar 3.1e-5 from niemann1998), times H2"),
                "nh3": (5e-4, "briggs-sackett1989", "by volume, the deep air near 25 bar (4 to 6e-4); about 125 ppm at 1 bar")},
+    "uranus": {"h2s": (8.7e-4 * 0.825, "molter2021", "by volume, the deep air below the NH4SH cloud near 35 bar (H2S/H2 8.7e-4 times H2)"),
+               "nh3": (1.7e-4 * 0.825, "molter2021", "by volume, the deep air (NH3/H2 1.7e-4 times H2); the NH4SH cloud takes nearly all of it above 35 bar")},
+    "neptune": {"h2s": (30 * 2.89e-5 * 0.80, "tollefson2019", "by volume, the nominal deep air: 30 times protosolar H2S/H2 (2.89e-5) times H2"),
+                "nh3": (1.48e-4 * 0.80, "tollefson2019", "by volume, the nominal deep air: protosolar NH3/H2 (1.48e-4) times H2")},
 }
 
 

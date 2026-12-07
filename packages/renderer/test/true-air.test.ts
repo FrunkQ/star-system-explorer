@@ -252,16 +252,20 @@ test("a world's clouds come alone beside its ground, and laid together they make
   assert.ok(face > 0.6, `the face without a GPU is mostly cloud: ${face}`);
 });
 
-test("PQ-CL2: each deck carries its rows' mean eastward wind, the jets the GPU rolls it by", () => {
+test("RC3: a picture read without its flow is not carried; with it, each deck's rows are the kernel's flow's", async () => {
   const ground = { width: 16, height: 8, data: new Uint8Array(16 * 8 * 4).fill(100), mean: [100, 100, 100] as [number, number, number] };
-  // Easterlies in the tropics, westerlies at mid latitudes, as the kernel's cells give them.
-  const wind = (lat: number) => (Math.abs(lat) < 30 ? -8 : 15);
-  const t = tiles((lat) => [{ ...layer("water", 0.5, 10), wind_m_s: [wind(lat), 0] as [number, number] }]);
+  // The cells' own winds no longer roll the decks (the side channel from paint is gone): the flow carries them.
+  const t = tiles((lat) => [{ ...layer("water", 0.5, 10), wind_m_s: [Math.abs(lat) < 30 ? -8 : 15, 0] as [number, number] }]);
   const d = withAir(ground, t, sheetColours(SHEET)).clouds!.decks!;
   assert.equal(d.zonal.length, 8 * 4, "one RGBA row per picture row");
+  assert.ok(d.zonal.every((u) => u === 0), "no flow, no carrying");
+  const { flowRows } = await import("../src/deck-folds.ts");
+  // Easterlies in the tropics, westerlies at mid latitudes, every degree as the kernel samples them; decks rise 30% each.
+  const flow = { day: 0, radius_m: 6.371e6, turn: 1, renewal_days: 1.2, u_step_deg: 1, u_m_s: Array.from({ length: 181 }, (_, i) => (Math.abs(i - 90) < 30 ? -8 : 15)), layer_rise: 0.3, storms: [] };
+  const z = flowRows(flow, 8);
   // Row 0 at the south: rows 3 and 4 straddle the equator, rows 1 and 6 lie near ±45°.
-  for (const j of [3, 4]) assert.ok(Math.abs(d.zonal[j * 4]! + 8) < 0.5, `tropical row ${j}: ${d.zonal[j * 4]}`);
-  for (const j of [1, 6]) assert.ok(Math.abs(d.zonal[j * 4]! - 15) < 0.5, `mid-latitude row ${j}: ${d.zonal[j * 4]}`);
+  for (const j of [3, 4]) assert.ok(Math.abs(z[j * 4]! + 8) < 1e-5 && Math.abs(z[j * 4 + 2]! + 8 * 1.6) < 1e-5, `tropical row ${j}`);
+  for (const j of [1, 6]) assert.ok(Math.abs(z[j * 4]! - 15) < 1e-5 && Math.abs(z[j * 4 + 1]! - 15 * 1.3) < 1e-5, `mid-latitude row ${j}`);
 });
 
 test("a giant's surface tiles are its cloud deck's relief, so True draws its decks over its deep air, not a grey ground", async () => {

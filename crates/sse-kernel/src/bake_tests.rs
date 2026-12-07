@@ -88,7 +88,7 @@ fn the_disc_table_is_baked_kept_and_sized_by_tier() {
         large["table"]["values"].as_array().unwrap().len()
             > small["table"]["values"].as_array().unwrap().len()
     );
-    assert_eq!(k.baked.len(), 3);
+    assert_eq!(k.kept().counts()["bake.table"].held, 3);
 }
 
 #[test]

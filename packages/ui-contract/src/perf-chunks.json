@@ -15,7 +15,7 @@
       "meaning": "Resolving a system and its worlds from the packs and the chronicle: what every card, chart, edit and search reads. A click must not wait on it.",
       "budget_ms": 100,
       "sources": ["derive", "explain", "draw", "scene", "atoms", "manifest", "pack_reports", "resolved_system", "reference_tiles", "systems", "read_world_stack", "classify_preview", "atmosphere_advice", "history", "state_hash", "branch_state_hash", "set_authored", "set_authored_batch", "withdraw", "rehost", "preview_tree", "restore", "branch", "branch_set", "commit", "discard", "adopt", "read_reach", "dressing", "adopt_dressing", "hold_dressing", "campaign_tags", "sift", "expects", "class_sample"],
-      "bench": ["resolve", "sift", "observe", "suite", "classify", "place"]
+      "bench": ["resolve", "sift", "observe", "suite", "classify", "place", "traveller-codes"]
     },
     {
       "id": "formation",
@@ -23,14 +23,15 @@
       "meaning": "Importing a V3 save, the formation run and the look-ahead through deep time. Long, so it shows progress; the budget is for the whole run.",
       "budget_ms": 5000,
       "sources": ["import_v3", "run_formation", "formation_record", "look_ahead", "commit_look_ahead", "set_system_age", "age_pair", "read_novae", "pair_flow", "read_white_dwarf", "read_neutron_star"],
-      "bench": ["formation", "formation-early", "formation-accrete", "formation-accrete-dole", "formation-growth", "formation-upheaval", "formation-leftovers", "formation-pipeline"]
+      "bench": ["formation", "formation-early", "formation-accrete", "formation-accrete-dole", "formation-growth", "formation-upheaval", "formation-leftovers", "formation-pipeline", "star-classes"]
     },
     {
       "id": "climate",
       "name": "Climate and weather",
       "meaning": "A world's climate bands and today's weather.",
       "budget_ms": 300,
-      "sources": ["weather", "lab_giants"]
+      "sources": ["weather", "lab_giants"],
+      "bench": ["weather", "weather-storms", "weather-giants", "weather-swap", "weather-aerosols"]
     },
     {
       "id": "surface",
@@ -46,7 +47,7 @@
       "meaning": "Starlight, spectra, activity, air optics, nebulae, planet finding, the sky from a world and light bent by gravity.",
       "budget_ms": 300,
       "sources": ["read_light", "detect", "read_air_optics", "light_through_gas", "effect_at_range", "hazard_map", "read_light_paths", "bake", "read_limb", "fog_of_war", "read_bows", "describe_star", "star_zones", "read_scattering", "read_shadow_light", "read_spectrum", "read_activity", "read_light_curve", "read_photometry", "survey_planets", "read_nebulae", "sky_from_here", "sky_glow"],
-      "bench": ["gravity"]
+      "bench": ["gravity", "activity", "light", "light-bodies", "nebulae", "survey"]
     },
     {
       "id": "matter",
@@ -68,7 +69,7 @@
       "name": "Galaxy and cosmic web",
       "meaning": "The galaxy chart, star and halo cells, the cosmic web, the Window and sector import and export.",
       "budget_ms": 1000,
-      "sources": ["galaxy_chart", "web_slice", "halo_cell", "matter_budget", "star_cell", "window_view", "import_sector", "read_catalogue", "roll_profile", "export_sector", "sector_map", "promote_star", "home_galaxy", "set_home", "star_slot", "set_star_slot", "site_history", "place_chain", "read_galaxy_events", "read_cell_events"],
+      "sources": ["galaxy_chart", "web_slice", "halo_cell", "matter_budget", "star_cell", "window_view", "import_sector", "read_catalogue", "roll_profile", "export_sector", "sector_map", "promote_star", "home_galaxy", "set_home", "star_slot", "set_star_slot", "site_history", "local_stars", "place_chain", "read_galaxy_events", "read_cell_events"],
       "bench": ["cosmos", "cosmology", "haloes", "galaxy", "galaxy-events", "envelope", "stars", "nucleus"]
     },
     {

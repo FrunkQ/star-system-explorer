@@ -22,7 +22,6 @@ use serde::{Deserialize, Serialize};
 use sse_core::draw::{Draws, Seed, Stream};
 use sse_core::math as m;
 use sse_core::{Address, ContentHash};
-use std::collections::BTreeMap;
 
 #[path = "rivers.rs"]
 pub mod rivers;
@@ -771,15 +770,63 @@ impl Atlas {
         self
     }
 
-    /// PQ15: draw the ground at the date where the orbit that makes the
-    /// world's year has this mean anomaly (radians): snow, frost and sea ice
-    /// at that phase of the year. None draws the annual mean.
-    pub fn set_year_mean_anomaly(&mut self, mean_anomaly: Option<f64>) {
-        if let Some(ly) = self.layers.as_mut() {
-            ly.year_phase = mean_anomaly.map(|ma| {
-                sse_climate::ebm::year_phase_at(&ly.climate.world.climate.conditions, ma)
-            });
+    /// PQ15: the phase of the year (0 = northern spring) at the date where
+    /// the orbit that makes the world's year has this mean anomaly
+    /// (radians); none without layers or without a date. The season is part
+    /// of the ask, never set on the atlas, so one kept atlas serves every
+    /// date in its grain (KR2).
+    pub fn year_phase_of(&self, mean_anomaly: Option<f64>) -> Option<f64> {
+        let ly = self.layers.as_ref()?;
+        mean_anomaly
+            .map(|ma| sse_climate::ebm::year_phase_at(&ly.climate.world.climate.conditions, ma))
+    }
+
+    /// KR2: what the store needs of a kept atlas: about how many bytes it
+    /// holds, and a fingerprint of everything it says (the stamp cache it
+    /// fills as tiles are built is left out: it is a pure function of the
+    /// rest, and its size changes with use). The plate grid is fingerprinted
+    /// by its numbers; its Debug form shows only the cell count.
+    pub fn weigh(&self) -> (usize, sse_kept::Key) {
+        let mut h = sse_kept::Hashing::new("sse-surface.atlas");
+        let rest = format!(
+            "{:?}|{}|{}|{:?}|{:?}|{}|{:?}|{:?}|{:?}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}",
+            self.address,
+            self.epoch_myr,
+            self.regime,
+            self.radius_m.to_bits(),
+            self.sites,
+            self.detail_key,
+            self.settings,
+            self.model,
+            self.regime_age_myr.to_bits(),
+            self.material_land,
+            self.impacts,
+            self.regime_layer,
+            self.layers,
+            self.ice_ground,
+            self.airless,
+            (
+                self.renewal_age_myr,
+                self.fresh_ice_kg_m2_s.to_bits(),
+                &self.weathering
+            ),
+            (&self.top_layer, &self.stamp_kit),
+        );
+        h.text(&rest);
+        let mut bytes = rest.len();
+        if let Some(p) = &self.plates {
+            let _ = h.value(&(
+                &p.heights,
+                &p.continental,
+                &p.age_myr,
+                p.oceans,
+                p.land_material,
+            ));
+            let _ = h.value(&p.flow);
+            h.text(&format!("{:?}|{:?}", p.grid, p.net));
+            bytes += p.heights.len() * 17 + p.flow.as_ref().map_or(0, |f| f.len() * 11);
         }
+        (bytes, h.finish())
     }
 
     pub fn layers(&self) -> Option<&crate::cover::Layers> {
@@ -1127,8 +1174,20 @@ impl Atlas {
             .expect("valid tile key")
     }
 
-    /// Build one tile, if the survey state discloses it.
+    /// Build one tile, if the survey state discloses it, drawn for the
+    /// year's mean (no lying snow, frost or seasonal sea ice).
     pub fn tile(&self, key: TileKey, state: SurveyState) -> Result<Tile, Refusal> {
+        self.tile_in(key, state, None)
+    }
+
+    /// [`Self::tile`] drawn at the phase of the year where the orbit that
+    /// makes the world's year has this mean anomaly (PQ15; none: the mean).
+    pub fn tile_in(
+        &self,
+        key: TileKey,
+        state: SurveyState,
+        mean_anomaly: Option<f64>,
+    ) -> Result<Tile, Refusal> {
         if TileKey::new(key.face, key.level, key.x, key.y).is_none() {
             return Err(Refusal::BadKey);
         }
@@ -1154,7 +1213,7 @@ impl Atlas {
             }
             _ => {}
         }
-        Ok(self.build(key))
+        Ok(self.build_in(key, mean_anomaly))
     }
 
     /// Regime landforms (S6) and the GM's ranges and pins (S7).
@@ -1568,7 +1627,15 @@ impl Atlas {
         }
     }
 
+    /// One tile for the year's mean, disclosed or not.
     pub fn build(&self, key: TileKey) -> Tile {
+        self.build_in(key, None)
+    }
+
+    /// One tile at the phase of the year where the orbit that makes the
+    /// world's year has this mean anomaly (none: the year's mean).
+    pub fn build_in(&self, key: TileKey, mean_anomaly: Option<f64>) -> Tile {
+        let year_phase = self.year_phase_of(mean_anomaly);
         let s = self.settings.tile_samples as i64;
         let n = (1u64 << key.level) as f64;
         let total = s as f64 * n;
@@ -1711,12 +1778,20 @@ impl Atlas {
                         _ => {}
                     }
                 }
+                let mut frost: Option<(f64, f64)> = None;
                 if let (Some(ly), Some(t)) = (&self.layers, &tl) {
                     let mat = *material.last().expect("pushed");
                     let cov = cover.last_mut().expect("pushed");
-                    let sl = ly.sample(t, dirs[c], h, mat, *cov, al, rk);
+                    let sl = ly.sample(t, dirs[c], h, mat, *cov, al, rk, year_phase);
                     *cov = sl.cover;
-                    al = sl.albedo;
+                    // Lying snow or frost is laid over the ground once the
+                    // ground's own darkening below is done (PQ15d).
+                    al = if sl.frost_share > 0.0 {
+                        frost = Some((sl.frost_share, ly.ice_albedo));
+                        sl.ground_albedo
+                    } else {
+                        sl.albedo
+                    };
                     wetness.push(sl.wet);
                     snow.push(sl.snow);
                     dust.push(sl.dust);
@@ -1734,7 +1809,11 @@ impl Atlas {
                             x.min(*age.last().expect("pushed") as f64)
                         })
                 };
-                let bare_now = COVERS[*cover.last().expect("pushed") as usize] == "none";
+                // Ground under lying snow or frost is bare ground with the
+                // snow laid over it last (IC2): it weathers and stains as its
+                // open neighbours do, whether the snow hides part or all of it.
+                let bare_now =
+                    COVERS[*cover.last().expect("pushed") as usize] == "none" || frost.is_some();
                 let ice_now = MATERIALS[*material.last().expect("pushed") as usize] == "ice";
                 let mut top = [0u16; 3];
                 if let (true, Some(tl)) = (
@@ -1833,6 +1912,11 @@ impl Atlas {
                             | ch(*cl & 255, f[2]);
                     }
                     maturity.push(m::round(mt * 255.0) as u8);
+                }
+                // IC2: the frost lies on the ground the top layer, the lag and
+                // space weathering made, clean; they darken what is under it.
+                if let Some((shown, ice)) = frost {
+                    al = crate::cover::frost_over(al, shown, ice, false);
                 }
                 albedo.push(m::round(al.clamp(0.0, 1.0) * 1000.0) as u16);
                 top_rgb.extend(top);
@@ -2194,71 +2278,6 @@ pub fn downsample_error_m(parent: &Tile, child: &Tile) -> f64 {
         }
     }
     worst
-}
-
-/// A bounded tile cache. Eviction is by use order (a counter, never a clock),
-/// so it never changes what a tile contains.
-#[derive(Clone, Debug, Default)]
-pub struct TileCache {
-    capacity: usize,
-    tick: u64,
-    entries: BTreeMap<(String, TileKey), (u64, Tile)>,
-    pub hits: u64,
-    pub misses: u64,
-}
-
-impl TileCache {
-    pub fn new(capacity: usize) -> Self {
-        TileCache {
-            capacity: capacity.max(1),
-            ..Default::default()
-        }
-    }
-
-    pub fn len(&self) -> usize {
-        self.entries.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.entries.is_empty()
-    }
-
-    /// The tile from the cache, or built (and disclosure-checked) and kept.
-    pub fn get(
-        &mut self,
-        atlas: &Atlas,
-        key: TileKey,
-        state: SurveyState,
-    ) -> Result<Tile, Refusal> {
-        // Disclosure is checked on every request, cached or not.
-        if let Some(l) = atlas.max_level(state, &key) {
-            if key.level > l {
-                return atlas.tile(key, state);
-            }
-        } else {
-            return atlas.tile(key, state);
-        }
-        self.tick += 1;
-        let id = (atlas.address.to_string(), key);
-        if let Some(e) = self.entries.get_mut(&id) {
-            e.0 = self.tick;
-            self.hits += 1;
-            return Ok(e.1.clone());
-        }
-        self.misses += 1;
-        let t = atlas.tile(key, state)?;
-        if self.entries.len() >= self.capacity {
-            let oldest = self
-                .entries
-                .iter()
-                .min_by_key(|(_, v)| v.0)
-                .map(|(k, _)| k.clone())
-                .expect("non-empty");
-            self.entries.remove(&oldest);
-        }
-        self.entries.insert(id, (self.tick, t.clone()));
-        Ok(t)
-    }
 }
 
 /// Heights at one level, with each tile's gathered features kept (see

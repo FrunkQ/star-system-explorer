@@ -145,7 +145,10 @@ pub(crate) fn belt_power_at(
                 radial_diffusion_d0_per_s: 0.0,
                 polarity: 0.0,
             };
-            let r = field_of(&fb, set)?;
+            // A planet's field read, from the kernel's store (stage
+            // `field.read`, KR2): a pure function of the planet and settings.
+            let kept = sse_kept::get::<sse_field::Read>(&(&fb, set));
+            let r = kept.as_ref().as_ref().ok()?;
             let g = r.moon_ground.iter().find(|g| near(g.distance_m))?.clone();
             (
                 r.belts.clone(),
@@ -206,35 +209,4 @@ fn sol_fields(set: &sse_field::Settings) -> &'static [sse_field::SolField] {
             .and_then(|mp| sse_field::solar_system(set, mp).ok())
             .unwrap_or_default()
     })
-}
-
-/// A planet's field read, kept for the session: the last few planets asked
-/// about, oldest dumped. A field read is a pure function of the planet, so a
-/// kept answer is the answer.
-fn field_of(
-    fb: &sse_field::Body,
-    set: &sse_field::Settings,
-) -> Option<std::sync::Arc<sse_field::FieldRead>> {
-    type Kept = Vec<(String, std::sync::Arc<sse_field::FieldRead>)>;
-    static KEPT: std::sync::Mutex<Kept> = std::sync::Mutex::new(Vec::new());
-    const KEEP: usize = 16;
-    let key = serde_json::to_string(fb).ok()?;
-    if let Some(r) = KEPT
-        .lock()
-        .ok()?
-        .iter()
-        .find(|(k, _)| *k == key)
-        .map(|x| x.1.clone())
-    {
-        return Some(r);
-    }
-    let r = std::sync::Arc::new(sse_field::read(fb, set).ok()?);
-    let mut kept = KEPT.lock().ok()?;
-    if !kept.iter().any(|(k, _)| *k == key) {
-        if kept.len() >= KEEP {
-            kept.remove(0);
-        }
-        kept.push((key, r.clone()));
-    }
-    Some(r)
 }

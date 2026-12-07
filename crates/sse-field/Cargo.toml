@@ -9,6 +9,7 @@ authors.workspace = true
 [dependencies]
 sse-builtin.workspace = true
 sse-core.workspace = true
+sse-kept.workspace = true
 sse-atoms.workspace = true
 sse-physics.workspace = true
 sse-flow.workspace = true

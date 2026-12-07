@@ -7,7 +7,7 @@
 
 use crate::err;
 use crate::protocol::{GroundSite, Response, SurfaceTile};
-use crate::survey::{surveyed, Cache, From};
+use crate::survey::{surveyed, From};
 use sse_surface::atlas::{TileKey, COVERS, MATERIALS};
 use sse_surface::ground::{self, Character, GroundWorld, Sample, CHANNELS};
 use sse_surface::landforms;
@@ -30,7 +30,7 @@ pub(crate) struct Ask<'a> {
     pub site: Option<&'a GroundSite>,
 }
 
-pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Response> {
+pub(crate) fn read(a: Ask) -> Result<serde_json::Value, Response> {
     if a.tiles.len() > MAX_TILES || a.points.len() > MAX_POINTS {
         return Err(err(
             "bad_request",
@@ -47,8 +47,8 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
     }
     let gs = ground::settings();
     let table = landforms::table();
-    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick, cache)?;
-    let world = GroundWorld::of(sv, &gs).ok_or_else(|| {
+    let (source, body, at_s, sv, _) = surveyed(a.from, a.options, a.quick)?;
+    let world = GroundWorld::of(&sv, &gs).ok_or_else(|| {
         err(
             "no_ground",
             format!("{} has no ground to stand on", body.label),
@@ -58,11 +58,12 @@ pub(crate) fn read(a: Ask, cache: &mut Cache) -> Result<serde_json::Value, Respo
     for t in a.tiles {
         let key = TileKey::new(t.face, t.level, t.x, t.y)
             .ok_or_else(|| err("bad_request", "bad tile key"))?;
-        let tile = sv
-            .atlas
-            .tile(key, sse_surface::SurveyState::Surveyed)
+        let tile = sv.tile(key, sse_surface::SurveyState::Surveyed);
+        let tile = tile
+            .as_ref()
+            .as_ref()
             .map_err(|r| err("tile_refused", format!("{r:?}")))?;
-        let g = world.tile(&tile);
+        let g = world.tile(tile);
         tiles.push(if a.packed {
             packed(&g)
         } else {

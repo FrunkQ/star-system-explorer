@@ -6,7 +6,8 @@ import { stainPrepared, type StainHue } from "./stain-look.ts";
 import { naturalDirection, planck, type Globe, type SurfaceTile } from "../../ui-contract/src/index.ts";
 import { starRgb } from "./sky.ts";
 import { fastFace, lookupFast, prepare, type Prepared } from "./surface.ts";
-import { composeFaces, type Composite, type PatchPicture } from "./texture-ladder.ts";
+import { composeFaces, type Composite } from "./texture-ladder.ts";
+import type { GroundStack } from "./ground-stack.ts";
 
 import type { CloudDecks } from "./cloud-cover.ts";
 
@@ -19,8 +20,8 @@ export interface TrueTexture {
   mean: [number, number, number];
   /** VP3: the same tiles as cube face pictures, for the GPU's texture ladder (gpu.ts bakes them by screen size). */
   faces?: Composite;
-  /** VP3 part 4: the deep patch under a close camera, laid over the bake (texture-ladder.ts `composePatch`). */
-  patch?: PatchPicture;
+  /** DN1: the stack of fact levels round the point under a close camera, laid over the bake (ground-stack.ts). */
+  stack?: GroundStack;
   /**
    * PQ4, a clouds layer only (true-air.ts `AirLook.clouds`): what the air lets through to the ground, colour by colour,
    * over what the layer's alpha already lets through, linear 0..255 RGBA. The GPU multiplies the ground by it before

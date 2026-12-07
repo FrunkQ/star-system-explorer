@@ -329,3 +329,14 @@ pub fn pipeline_golden() -> serde_json::Value {
         .collect();
     serde_json::Value::Array(out)
 }
+
+/// The star classes (`tests/golden/star-classes.json`): the tables and the
+/// life line's samples per family and kind, read by
+/// scripts/build-base-atlas.py; run natively and in the browser harness.
+pub fn star_classes_golden() -> serde_json::Value {
+    serde_json::json!({
+        "about": "Star classes (sse_formation::spectral): the temperature scales, the luminosity-class gravity loci, and one life-line sample for each family and kind reached. Written by the test star_classes_golden (SSE_BLESS=1); read by scripts/build-base-atlas.py.",
+        "tables": crate::spectral::tables(),
+        "samples": crate::spectral::samples(),
+    })
+}
