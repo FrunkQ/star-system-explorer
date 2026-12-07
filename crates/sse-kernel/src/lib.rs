@@ -273,6 +273,28 @@ fn pack_refs(s: &ResolvedStack) -> Vec<sse_chronicle::PackRef> {
         .collect()
 }
 
+/// The kernel's own fact names (`crates/sse-record/fact-table.json`).
+fn builtin_fact_rows() -> Result<serde_json::Value, Vec<String>> {
+    serde_json::from_str(sse_builtin::text("crates/sse-record/fact-table.json"))
+        .map_err(|e| vec![format!("the built-in fact table: {e}")])
+}
+
+/// The fact table of a stack: the built-in names under every stack, each
+/// pack's `provides.other.facts`, and the stack's kept kinds.
+fn fact_table(
+    ms: &[sse_pack::PackManifest],
+    record: &sse_record::Registry,
+) -> Result<sse_record::facts::FactTable, Vec<String>> {
+    let mut found = vec![("sse.kernel".to_string(), builtin_fact_rows()?)];
+    for p in ms {
+        if let Some(v) = p.provides.other.get("facts") {
+            let j = serde_json::to_value(v).map_err(|e| vec![format!("{}: facts: {e}", p.id)])?;
+            found.push((p.id.clone(), j));
+        }
+    }
+    sse_record::facts::FactTable::from_packs(&found)?.with_kept(record)
+}
+
 /// Data views, disclosure and tag rules from a pack stack.
 fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
     let mut found = Vec::new();
@@ -294,6 +316,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
         }
     }
     let record = sse_record::Registry::from_packs(&kept)?;
+    let facts = std::sync::Arc::new(fact_table(ms, &record)?);
     let mut found = Vec::new();
     for p in ms {
         if let Some(v) = p.provides.other.get("triggers") {
@@ -506,6 +529,7 @@ fn load_observe(ms: &[sse_pack::PackManifest]) -> Result<Observe, Vec<String>> {
         rules,
         sifters,
         record,
+        facts,
         triggers,
         calendar,
         intents,
@@ -764,6 +788,9 @@ struct Observe {
     sifters: Vec<sse_sift::Sifter>,
     /// Kept kinds (`provides.other.record`, J1).
     record: sse_record::Registry,
+    /// The fact table (launch review 3.5): the built-in names, the stack's
+    /// `provides.other.facts` and the kept kinds.
+    facts: std::sync::Arc<sse_record::facts::FactTable>,
     /// Triggers and effects (`provides.other.triggers`, J4).
     triggers: sse_trigger::Rules,
     /// The top pack's calendar (`provides.other.calendar`).
@@ -1049,6 +1076,24 @@ fn in_universe(root: &Address, a: &str) -> Result<Address, Response> {
         return Err(err("bad_address", format!("{a} is not in universe {root}")));
     }
     Ok(a)
+}
+
+/// May `value` be stored under fact name `field`? Refusals name the table.
+fn check_fact(
+    facts: &sse_record::facts::FactTable,
+    field: &str,
+    value: &Value,
+) -> Result<(), Response> {
+    facts.check(field, value).map_err(|m| {
+        err(
+            if facts.knows(field) {
+                "bad_value"
+            } else {
+                "unknown_fact"
+            },
+            m,
+        )
+    })
 }
 
 /// Rebuild a chronicle from an export's `[{id, kind, cbor}]`, checking ids.
@@ -1539,12 +1584,60 @@ impl Kernel {
             stamp: self.stamp.clone(),
             physics: sse_kept::Key(physics.hash().0),
         };
-        sse_physics::with(&physics, c, || {
+        #[cfg(debug_assertions)]
+        let before = self.event_counts();
+        let r = sse_physics::with(&physics, c, || {
             sse_kept::with(&kept, ctx, || match self.dispatch(req) {
                 Ok(r) => r,
                 Err(r) => r,
             })
-        })
+        });
+        #[cfg(debug_assertions)]
+        self.gate_fact_names(before);
+        r
+    }
+
+    /// Where each chronicle of the open universe ends (its root, main and
+    /// record lengths), for the debug fact-name gate.
+    #[cfg(debug_assertions)]
+    fn event_counts(&self) -> Option<(Address, u64, u64)> {
+        self.universe
+            .as_ref()
+            .map(|u| (u.root.clone(), u.chronicle.len(), u.record.len()))
+    }
+
+    /// Debug builds (every test): every fact name a call wrote into the
+    /// universe's chronicles is in the fact table, so the whole test suite
+    /// holds the kernel's own writes to the table, not only authored ones.
+    #[cfg(debug_assertions)]
+    fn gate_fact_names(&self, before: Option<(Address, u64, u64)>) {
+        let Some(u) = self.universe.as_ref() else {
+            return;
+        };
+        let (main_from, record_from) = match before {
+            Some((root, m, r)) if root == u.root && m <= u.chronicle.len() => (m, r),
+            _ => (0, 0),
+        };
+        let facts = self.facts();
+        let from_record = (record_from as usize).min(u.record.events().len());
+        let new = u.chronicle.events()[main_from as usize..]
+            .iter()
+            .chain(&u.record.events()[from_record..]);
+        for e in new {
+            let p = &e.body.payload;
+            let names = p
+                .set
+                .values()
+                .flat_map(|m| m.keys())
+                .chain(p.unset.values().flatten());
+            for f in names {
+                assert!(
+                    facts.knows(f),
+                    "{} event wrote the fact {f:?}, which no pack declares: add it to crates/sse-record/fact-table.json (or the pack's provides.other.facts), or use a declared name",
+                    e.body.kind
+                );
+            }
+        }
     }
 
     /// KR2: the kept-results store (its mode, budget and counts by stage).
@@ -2662,8 +2755,27 @@ impl Kernel {
             .ok_or_else(|| err("no_universe", "open a universe first"))
     }
 
+    /// The fact table in force: the stack's, or the built-in names alone
+    /// before any stack is loaded.
+    fn facts(&self) -> std::sync::Arc<sse_record::facts::FactTable> {
+        if !self.observe.facts.is_empty() {
+            return self.observe.facts.clone();
+        }
+        static BUILTIN: std::sync::OnceLock<std::sync::Arc<sse_record::facts::FactTable>> =
+            std::sync::OnceLock::new();
+        BUILTIN
+            .get_or_init(|| {
+                std::sync::Arc::new(
+                    fact_table(&[], &sse_record::Registry::default())
+                        .expect("the built-in fact table reads"),
+                )
+            })
+            .clone()
+    }
+
     fn edit_event(
         u: &Universe,
+        facts: &sse_record::facts::FactTable,
         edit: &AuthoredEdit,
         stamp: sse_chronicle::SessionStamp,
     ) -> Result<Event, Response> {
@@ -2679,6 +2791,7 @@ impl Kernel {
         }
         cosmos::check_inked(&u.seed, &u.root, &a, &edit.field, &edit.value)?;
         let v = json_to_value(&edit.value).map_err(|e| err("bad_value", e))?;
+        check_fact(facts, &edit.field, &v)?;
         let mut f = BTreeMap::new();
         f.insert(edit.field.clone(), v);
         let mut set = BTreeMap::new();
@@ -2724,7 +2837,9 @@ impl Kernel {
             occurred_at_s: at_s,
             impossible: false,
         };
-        let e = Self::edit_event(u, &edit, u.chronicle.next_stamp())?;
+        let facts = self.facts();
+        let u = self.universe()?;
+        let e = Self::edit_event(u, &facts, &edit, u.chronicle.next_stamp())?;
         let id = u
             .chronicle
             .append(e)

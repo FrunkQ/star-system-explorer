@@ -1,5 +1,6 @@
 # Every built-in file the kernel reads, by repository path, sorted (BP1). The native build compiles
 # each in once (build.rs); the browser kernel is handed them as files (scripts/build-builtin.mjs).
+crates/sse-record/fact-table.json
 packs/base-atlas/pack.json
 packs/base-climate/pack.json
 packs/base-cosmology/pack.json
