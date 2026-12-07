@@ -444,6 +444,21 @@ pub struct Body {
     pub tide_orbit: Option<TideOrbit>,
 }
 
+/// The one test for a gas envelope deep enough that there is no reachable
+/// solid surface (`Body::deep_envelope`). The envelope's share of the mass
+/// decides when it is known (formation's `atmosphere.h2_envelope_fraction`);
+/// without it, a world over 10 Earth masses lighter than 2,500 kg/m3 must be
+/// mostly gas. One rule for grown and recorded worlds alike.
+pub fn deep_envelope(envelope_share: Option<f64>, mass_earth: f64, density_kg_m3: f64) -> bool {
+    match envelope_share.filter(|f| f.is_finite() && *f >= 0.0) {
+        Some(f) => f > DEEP_ENVELOPE_SHARE,
+        None => mass_earth > 10.0 && density_kg_m3 < 2500.0,
+    }
+}
+
+/// Envelope mass share above which the gas hides the ground (`deep_envelope`).
+const DEEP_ENVELOPE_SHARE: f64 = 1e-3;
+
 /// HF6.1 (tidal orbits design sections 3.1 to 3.6): a moon's tide budget.
 /// The host's tide pushes the moon outward (block `sse.tides.host_torque`, or
 /// `sse.tides.resonance_locking_torque` for a giant with no measured
@@ -1259,8 +1274,12 @@ pub fn bodies_of(run: &SystemRun, s: &SurfaceSettings) -> Vec<Body> {
                 core_mass_fraction: w.core_mass_fraction,
                 water_fraction: w.water_fraction,
                 oceans: w.surface_water_oceans,
-                deep_envelope: w.envelope == Envelope::Giant
-                    || (w.envelope == Envelope::Kept && w.envelope_fraction > 1e-3),
+                // Stripped and envelope-less worlds carry a share of 0.
+                deep_envelope: deep_envelope(
+                    Some(w.envelope_fraction),
+                    w.mass_earth,
+                    f64::INFINITY,
+                ),
                 // Outgassed CO2 is not yet an atmosphere (it freezes out on cold
                 // worlds, is drawn down on wet ones); 0 until an atmosphere stage.
                 pressure_bar: 0.0,

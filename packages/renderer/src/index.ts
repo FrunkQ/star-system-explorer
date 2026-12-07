@@ -44,6 +44,15 @@ export { air, airFactsOf, gasMixOf, surfacePressureOf, airFromOptics, airRequest
 export type { Air, AirFacts } from "./atmosphere.ts";
 export type { GlobeRun, GlobeRunOptions, GlobeStatus } from "./runtime.ts";
 
+// The one world stage (architecture review row 1): every view of worlds, stars, galaxies and the web hands it a scene
+// and a camera each frame; it owns the canvas, the GPU or plain 2D picture, the frame loop, quality, rest, picking and
+// stills (stage/stage.ts). three.js loads only when a stage starts its GPU.
+export { createStage, type Stage, type StageBackend, type StageFrame, type StageOptions, type StageScene, type StageStatus } from "./stage/stage.ts";
+export { cameraAxes, discPx, pickItem, pixelScale, projectPoint, type StageCamera } from "./stage/project.ts";
+export { drawStill, withStills, STILL_IDLE_MS, type Still, type StillOptions, type StillScene } from "./stage/stills.ts";
+export { paintScene } from "./stage/paint2d.ts";
+export { bindCam, DRAG_SLOP_PX, KEY_TILT, KEY_TURN, KEY_ZOOM, keyCam, lookCam, orbitCamEye, orbitCamLook, slideCam, turnCam, TURN_PER_PX, wheelCam, WHEEL_STEP, zoomCam, type CamInput, type CamLimits, type OrbitCam } from "./stage/control.ts";
+export type { GpuDraw } from "./gpu.ts";
 /** Start the GPU path (WebGPU, else WebGL2), or null when this device has neither. */
 export async function startGpu(canvas: HTMLCanvasElement, opts: { timing?: boolean } = {}) {
   const { createGpu } = await import("./gpu.ts");

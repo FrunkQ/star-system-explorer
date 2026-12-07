@@ -1249,7 +1249,11 @@ fn bodies_from_facts(
                 .and_then(as_f64)
                 .filter(|q| q.is_finite() && *q >= 0.0),
             oceans,
-            deep_envelope: mass_earth > 10.0 && density < 2500.0,
+            deep_envelope: sse_surface::deep_envelope(
+                r.get("atmosphere.h2_envelope_fraction").and_then(as_f64),
+                mass_earth,
+                density,
+            ),
             pressure_bar: pressure_pa / 1e5,
             c_o: 0.55,
             k40_rel: 1.0,

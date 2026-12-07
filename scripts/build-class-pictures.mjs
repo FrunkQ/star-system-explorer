@@ -40,7 +40,7 @@ try {
   const browser = await chromium.launch();
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   // Draw live, never from an earlier set.
-  await page.addInitScript(() => localStorage.setItem("sse.class-pictures.live", "1"));
+  await page.addInitScript(() => localStorage.setItem("sse4.class-pictures.live", "1"));
   page.on("console", (m) => /class picture/.test(m.text()) && console.log(m.text()));
   await page.goto(`http://localhost:${port}/#chart`);
   await page.waitForFunction(() => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash"), null, { timeout: 30000 });
