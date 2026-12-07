@@ -10,7 +10,7 @@ import { RUNGS, RUNG_INFO, RUNG_WORDS, rungRank, type LadderRung } from "./appro
 import { type JourneyCamera, type JourneyFrame, type JourneyPlan } from "./journey.ts";
 import type { NearbyTurn } from "./galaxies-nearby.ts";
 import { readyLine, warmPlan, type BuildTimes, type WarmHost, type WarmItem } from "./settle.ts";
-import type { Vec3 } from "./pose.ts";
+import { KEEP_ALL, type Pose, type Vec3 } from "./pose.ts";
 
 const MPC = 1e6 * constant("pc");
 
@@ -202,6 +202,30 @@ export function webEye(cam: Pick<JourneyCamera, "width_m" | "eye_dir">, target: 
   const dist = cam.width_m / MPC / 2 / Math.tan(fovY / 2);
   const d = cam.eye_dir;
   return { eye: [target[0] + d[0] * dist, target[1] + d[1] * dist, target[2] + d[2] * dist], dist_mpc: dist };
+}
+
+/**
+ * A journey's camera as a view port's pose (view-port.ts `ViewPort.set`, step E): the eye `width_m` across the
+ * picture away from `target` (metres in the frame of `about`, z its pole), along the journey's line of sight, looking
+ * at the target. `look_at` names the target where it is not the frame's centre (a star cell in the disc), so the view
+ * slides to it; at the centre it is an orbit. One sum for every level a journey travels through on a port.
+ */
+export function journeyPose(cam: Pick<JourneyCamera, "width_m" | "eye_dir" | "up">, at: { about: string; target_m?: Vec3; look_at?: string; fov_deg: number }): Pose {
+  const dist = cam.width_m / 2 / Math.tan((at.fov_deg * Math.PI) / 360);
+  const t = at.target_m ?? [0, 0, 0];
+  const d = cam.eye_dir;
+  const eye: Vec3 = [t[0] + d[0] * dist, t[1] + d[1] * dist, t[2] + d[2] * dist];
+  const r = Math.hypot(eye[0], eye[1], eye[2]) || dist;
+  return {
+    about: at.about,
+    eye_dir: [eye[0] / r, eye[1] / r, eye[2] / r],
+    eye_m: r,
+    up: [...cam.up],
+    fov_deg: at.fov_deg,
+    exposure: { mode: "long", ev: 0 },
+    keep: [...KEEP_ALL],
+    ...(at.look_at ? { look: { at: at.look_at } } : {}),
+  };
 }
 
 /**

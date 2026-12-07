@@ -34,7 +34,7 @@
   import startDoc from "./documents/start.lines.json";
   import LookAhead from "./LookAhead.svelte";
   import Journey from "./journey/Journey.svelte";
-  import { splitApproach } from "../../ui-contract/src/index.ts";
+  import { splitApproach, rungOfPlace, rungRank, type LadderRung } from "../../ui-contract/src/index.ts";
   import { readSol, solBatches, solFingerprint, solSourceText, SOL_TITLE, type SolSheet } from "../../ui-contract/src/index.ts";
   import { fmtAge, listedTitle, namesInLayer, relabel, sceneAt, sceneFromResolved, type LookedAhead, type SystemSpec } from "../../ui-contract/src/index.ts";
   import { describeLight, litFromSystem, paint, chosenLens, lensRecipe, viewLensById, SYMBOLS_LENS, EYE_LENS, readDeviceLens, deviceLens, withDeviceLens, withDeviceWire, type Mark } from "../../ui-contract/src/index.ts";
@@ -383,9 +383,26 @@
   });
 
   let session = $state<ViewSession | null>(null);
-  // The grand zoom (GZ3/GZ8 first part): a journey from the cosmic web down, played over the chart room. Opened from
-  // More, or by a link whose way in starts at the web (`#chart/cluster?from=web`).
+  // The Grand Zoom (GZ3/GZ8): a journey from the cosmic web down to a place, played over the chart room. Opened from
+  // More (down to the place in front) or by a link whose way in starts at the web (`#chart/world/...?from=web`, the
+  // link to share). The chart room behind is on the destination from the start, so it reads while the journey plays;
+  // below the levels the player draws, the journey fades onto it at the end (the hand-over).
   let journeyOpen = $state(typeof location !== "undefined" && splitApproach(location.hash).approach?.from === "web");
+  /** Where a journey opened now goes: the place in the link (or in front), its rung, and its system. */
+  function journeyFor(hash: string, system: string): { to: LadderRung; system: string; handover: boolean } {
+    const pl = parsePlaceHash(splitApproach(hash).hash);
+    const to: LadderRung = pl ? rungOfPlace(pl) : "cluster";
+    const sys = pl?.system || system;
+    return { to, system: sys, handover: !!sys && rungRank(to) > rungRank("galaxy") };
+  }
+  // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after.
+  let journeyGoes = $state<{ to: LadderRung; system: string; handover: boolean } | null>(null);
+  // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
+  const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
+  function openJourney() {
+    journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
+    journeyOpen = true;
+  }
   // Style documents (H8.9): checked for this device's measured tier.
   const styleHost = createStyles(() => [...REGISTRY, ...PLAYER_STACK] as never, () => session?.device()?.tier ?? "standard");
   let failure = $state<string | null>(null);
@@ -2297,7 +2314,7 @@
 
 <svelte:window {onkeydown} {oncopy} {oncut} {onpaste} ondragover={(e) => e.dataTransfer?.types.includes("Files") && e.preventDefault()} ondrop={dropFile} onpopstate={fromHash} onhashchange={fromHash} onpointerdown={(e) => moreOpen && !(e.target as HTMLElement).closest(".more") && (moreOpen = false)} />
 
-{#if journeyOpen && session}<Journey {session} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => (journeyOpen = false)} />{/if}
+{#if journeyOpen && session}{@const j = journeyNow}<Journey {session} to={j.handover ? "galaxy" : j.to} system={j.system} handover={j.handover} film={typeof location !== "undefined" && /[?&]film=1(&|$)/.test(location.hash)} onclose={() => ((journeyOpen = false), (journeyGoes = null))} />{/if}
 {#if walking}{#key walking.id}<Walk guide={walking} built={STARTED} seen={walkSeen} goPlace={goBookmark} onend={endWalk} />{/key}{/if}
 {#if startOpen}<StartSheet doc={startDoc as never} built={STARTED} {carryOn} sample={base.title === "Kestrel" ? "Kestrel Reach" : base.title} ready={!!session} walks={WALKS_SHOWN} walked={walkedList(loadPref(WALKED_PREF))} onopen={fromStart} onfresh={openFresh} />{/if}
 <div class="app" inert={startOpen} style="--sse-ruler-h: {rulerH}px" data-desk={desk} data-filled={filled ? "" : undefined} data-peek={filled && peek ? "" : undefined} data-depth={depth} data-state-hash={status.hash} data-stack-hash={status.stack} data-physics={status.campaign ? "campaign" : "base"}>
@@ -2384,7 +2401,7 @@
           <button type="button" data-more-start onclick={() => ((moreOpen = false), (startOpen = true))}>Start sheet</button>
           <button type="button" aria-pressed={theme === "night-chart"} onclick={() => ((moreOpen = false), (theme = theme === "chart-room" ? "night-chart" : "chart-room"))}>Night chart <kbd>N</kbd></button>
           <button type="button" data-more-help onclick={() => ((moreOpen = false), openHelp(newsDot ? "new" : "start"))}>Help and what's new{#if newsDot}<span class="news-dot" aria-hidden="true" title="Something new"></span>{/if} <kbd>?</kbd></button>
-          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), (journeyOpen = true))} title="One continuous zoom from the cosmic web down to the galaxies around ours">Zoom in from the cosmic web</button>
+          <button type="button" data-more-zoom onclick={() => ((moreOpen = false), openJourney())} title="One continuous zoom from the cosmic web down to the place in front">Grand Zoom</button>
           <button type="button" data-more-perf aria-pressed={perfOn} onclick={() => ((moreOpen = false), (perfOn = !perfOn))} title="Time every chunk of the app on this device, for the minimum spec">Performance readout <small>{perfOn ? "on" : "off"}</small></button>
         </div>
       {/if}

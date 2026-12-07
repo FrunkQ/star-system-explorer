@@ -8,7 +8,7 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitCamEye, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
   import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
@@ -22,6 +22,9 @@
     reframe = 0,
     wire = null,
     onport,
+    place = null,
+    near_kpc = null,
+    journey = false,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -37,6 +40,14 @@
     wire?: WireLook | null;
     /** The camera's port (step E): handed up once the stage is made, null when it goes. */
     onport?: (p: ViewPort | null) => void;
+    /** A place in the disc a pose may look at (`look: { at: address }`, galactocentric kpc, z the pole): the grand zoom
+     * aims at the star cell its system sits in (place_chain's galaxy rung). The camera slides across the disc to it. */
+    place?: { address: string; kpc: Vec3 } | null;
+    /** How close the camera may come, kpc. Left out: about a tenth of the disc, the chart's own limit. */
+    near_kpc?: number | null;
+    /** Carried by a journey (the grand zoom): the picture alone, filling its box, with no zoom buttons or notes (the
+     * journey's place line and width line say where it is). */
+    journey?: boolean;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -97,6 +108,8 @@
   let yaw = $state(-0.5);
   let pitch = $state(0.55);
   let dist = $state(0);
+  // Where the camera's centre has slid across the disc (kpc): only a pose looking at `place` slides it.
+  let pan = $state<[number, number]>([0, 0]);
   $effect(() => {
     if (dist === 0) dist = outer * 2;
   });
@@ -104,12 +117,12 @@
   $effect(() => {
     const s = seen;
     void reframe;
-    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.5), (dist = outer * 2));
+    if (s !== "free") ((pitch = SEEN_ELEVATION[s]), (yaw = -0.5), (dist = outer * 2), (pan = [0, 0]));
   });
-  const MIN = $derived(outer * 0.12);
+  const MIN = $derived(near_kpc ?? outer * 0.12);
   const MAX = $derived(outer * 8);
-  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan: [0, 0] }, f, { near: MIN, far: MAX }).dist);
-  const eye = $derived<Vec3>([dist * Math.cos(pitch) * Math.cos(yaw), dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch)]);
+  const zoomBy = (f: number) => (dist = zoomCam({ yaw, pitch, dist, pan }, f, { near: MIN, far: MAX }).dist);
+  const eye = $derived<Vec3>(orbitCamEye({ yaw, pitch, dist, pan }));
   const FOV = (45 * Math.PI) / 180;
   const rel = (p: readonly [number, number, number]): Vec3 => [Math.fround(p[0] - eye[0]), Math.fround(p[1] - eye[1]), Math.fround(p[2] - eye[2])];
 
@@ -155,8 +168,9 @@
         ignore: "button",
         toPose: (c) => poseOfOrbit(c, camFrame()),
         fromPose: (p, now) => {
-          const c = orbitOfPose(p, camFrame(), limits);
-          return typeof c === "string" ? c : { ...now, ...c, pan: [0, 0] };
+          const c = orbitOfPose(p, camFrame(), limits, { placeOf: (a) => (place && a === place.address ? place.kpc : null), slide: true });
+          // A pose looking at the centre is an orbit about it: the slide goes back to the centre.
+          return typeof c === "string" ? c : { ...now, ...c, pan: c.pan ?? [0, 0] };
         },
       },
       onstatus: (s) => {
@@ -202,7 +216,7 @@
     const faint = token("--sse-ink-faint", "--sse-ink-muted");
     const accent = token("--sse-accent");
     const ground = token("--sse-ground", "--sse-ground-raised");
-    const { f, u } = basis(eye, [0, 0, 0]);
+    const { f, u } = basis(eye, [pan[0], pan[1], 0]);
     const camera: StageCamera = { forward: f, up: u, fovY: FOV };
     const sun = chart.sun_radius_kpc > 0 ? [{ points: circle(chart.sun_radius_kpc), colour: accent }] : [];
     if (isTrue && picture) {
@@ -270,8 +284,8 @@
 
   // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts).
   const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
-  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
-  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
+  const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [pan[0], pan[1]] });
+  const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist), (pan = [o.pan[0], o.pan[1]]));
   /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */
   const KPC_M = 3.0856775814913673e19;
   const camFrame = () => ({ about: chart.halo, m_per_unit: KPC_M, fovY: FOV, frame: "still" as const });
@@ -305,22 +319,25 @@
   data-seen={seen}
   data-hud={hud ? "on" : "off"}
   data-warped={warped ? "yes" : "no"}
+  data-journey={journey ? "" : undefined}
 >
   <div class="stage" bind:clientWidth={w} bind:clientHeight={h}>
     <canvas bind:this={canvas} class="gpu" class:off={using !== "gpu"} aria-hidden="true"></canvas>
     <canvas bind:this={canvas2d} class="c2d" class:off={using !== "canvas"} aria-hidden="true"></canvas>
-    <div class="zoom" role="group" aria-label="Zoom">
-      <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
-      <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
-    </div>
+    {#if !journey}
+      <div class="zoom" role="group" aria-label="Zoom">
+        <button type="button" aria-label="Zoom in" onclick={() => zoomBy(1 / 1.25)}>+</button>
+        <button type="button" aria-label="Zoom out" onclick={() => zoomBy(1.25)}>−</button>
+      </div>
+    {/if}
   </div>
-  <p class="note">
+  {#if !journey}<p class="note">
     <span>Drawn with {using === "gpu" ? reason : using === "canvas" ? `Canvas 2D (${reason}); the disc is drawn flat, without its bend` : "…"}.</span>
     {#if bandWords}<span data-galaxy-band={shownBand}>{bandWords}</span>{/if}
     {#if isTrue}<span>Its stars and gas ring by ring, arms, bulge and bar from the kernel at {chart.at_gyr.toFixed(1)} Gyr; arm widths, clouds, the bar's shape and the bulge's size are stand-ins (fudge register).</span>{/if}
     {#if marksWords}<span data-galaxy-warp>{marksWords}</span>{/if}
     {#if hud && chart.sun_radius_kpc > 0}<span>The coloured circle is the Sun's distance from the centre, {chart.sun_radius_kpc.toFixed(1)} kpc.</span>{/if}
-  </p>
+  </p>{/if}
 </div>
 
 <style>
@@ -338,6 +355,10 @@
     min-height: 280px;
     overflow: hidden;
     cursor: grab;
+  }
+  .g3d[data-journey] .stage {
+    min-height: 0;
+    cursor: default;
   }
   .g3d:focus-visible {
     box-shadow: inset 0 0 0 2px var(--sse-accent);
