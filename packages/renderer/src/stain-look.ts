@@ -11,7 +11,7 @@ import { grainAlbedo, indexAt, indexTableOf, layerReflectance, seenColour } from
 import { bandsOf, GROUND_BANDS_NM, type ReflectanceTable } from "./ground-optics.ts";
 import type { Prepared } from "./surface.ts";
 import type { SurfaceTile } from "../../ui-contract/src/index.ts";
-import { sampleColour } from "../../ui-contract/src/index.ts";
+import { bareColour } from "../../ui-contract/src/index.ts";
 
 /**
  * A stain's grain size, µm, for a row whose optics are intrinsic (a film's or crystal's n and k): stains are fine
@@ -141,7 +141,8 @@ export function stainTiles(tiles: readonly SurfaceTile[], stains: readonly Stain
         if (t.ground_rgb) for (let j = 0; j < 3; j++) rgb[i * 3 + j] = t.ground_rgb[i * 3 + j]!;
         continue;
       }
-      one.set(sampleColour(t, i, 1));
+      // The ground itself, before any lying snow or frost: sampleColour lays that over `ground_rgb` once, later.
+      one.set(bareColour(t, i).map(Math.round));
       stainTexel(one, 0, ground, dustOf(t, i));
       rgb.set(one, i * 3);
       any = true;
