@@ -8,8 +8,8 @@
 -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { basis, createStage, DRAG_SLOP_PX, galaxyFace, glowPicture, heightAt, keyCam, scarsAt, sheetWeights, turnCam, wheelCam, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
-  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type WireLook } from "../../../ui-contract/src/index.ts";
+  import { basis, createStage, galaxyFace, glowPicture, heightAt, orbitOfPose, poseOfOrbit, scarsAt, sheetWeights, zoomCam, type GalaxyBand, type GpuGlow, type GpuSheet, type OrbitCam, type Stage, type StageCamera, type StageFrame, type StageScene, type Vec3 } from "../../../renderer/src/index.ts";
+  import { SEEN_ELEVATION, type GalaxyChart, type SeenFrom, type ViewPort, type WireLook } from "../../../ui-contract/src/index.ts";
 
   let {
     chart,
@@ -21,6 +21,7 @@
     onturned,
     reframe = 0,
     wire = null,
+    onport,
   }: {
     chart: GalaxyChart;
     /** "3d": the chart's diagram turned in 3D; "true": the galaxy in light. */
@@ -34,6 +35,8 @@
     reframe?: number;
     /** Wireframe (WF2): the disc in this look (wire-look.ts), bent by its scars; null draws the 3D diagram. */
     wire?: WireLook | null;
+    /** The camera's port (step E): handed up once the stage is made, null when it goes. */
+    onport?: (p: ViewPort | null) => void;
   } = $props();
 
   const isTrue = $derived(look === "true");
@@ -128,7 +131,7 @@
   // picture tilted on the 2D canvas below.
   $effect(() => {
     const el = canvas?.parentElement;
-    if (!canvas || !canvas2d || !el) return;
+    if (!canvas || !canvas2d || !el || !host) return;
     const st = createStage({
       host: el,
       canvas,
@@ -139,13 +142,32 @@
       rest: 0,
       frame,
       paint2d,
+      // The one camera controller (renderer stage/control.ts) on the focusable box: drag turns (with a mouse the choice
+      // becomes Free), wheel and arrows; and the port, the camera as a pose in metres about the galaxy.
+      camera: {
+        target: host,
+        get: cam,
+        set: setCam,
+        limits: () => limits,
+        fovY: () => FOV,
+        touchTurns: () => seen === "free",
+        onturned: () => seen !== "free" && onturned?.(),
+        ignore: "button",
+        toPose: (c) => poseOfOrbit(c, camFrame()),
+        fromPose: (p, now) => {
+          const c = orbitOfPose(p, camFrame(), limits);
+          return typeof c === "string" ? c : { ...now, ...c, pan: [0, 0] };
+        },
+      },
       onstatus: (s) => {
         using = s.backend === "webgpu" || s.backend === "webgl2" ? "gpu" : s.backend === "canvas2d" ? "canvas" : "";
         reason = s.reason;
       },
     });
     stage = st;
+    untrack(() => onport)?.(st.port);
     return () => {
+      untrack(() => onport)?.(null);
       st.dispose();
       stage = null;
     };
@@ -162,10 +184,15 @@
   }
   const armLines = () => chart.arms.map((arm) => arm.map(([r, phi]) => rel([r * Math.cos(phi), r * Math.sin(phi), heightAt(scars, r, phi)])));
 
-  // Anything the picture is built from changed: the stage draws again.
+  // Anything the picture is built from changed: the stage draws again. The camera moved (a framing, the zoom
+  // buttons, the hand, the port): it draws and tells the port's listeners.
   $effect(() => {
-    void [stage, w, h, eye, isTrue, picture, heights, hud, chart, shownBand, wire];
+    void [stage, w, h, isTrue, picture, heights, hud, chart, shownBand, wire];
     untrack(() => stage?.invalidate());
+  });
+  $effect(() => {
+    void [stage, eye];
+    untrack(() => stage?.moved());
   });
 
   /** The scene for one frame: True's layers of light and bulge glow against black space, or the chart's diagram. */
@@ -241,37 +268,13 @@
     }
   }
 
-  // Turning: drag with a mouse (the choice becomes Free), arrows, wheel or the buttons to zoom; the one camera
-  // controller's steps (renderer stage/control.ts).
+  // The camera as the one controller and the port see it (renderer stage/control.ts, stage/port.ts).
   const limits = $derived({ pitch: 1.5, near: MIN, far: MAX });
   const cam = (): OrbitCam => ({ yaw, pitch, dist, pan: [0, 0] });
   const setCam = (o: OrbitCam) => ((yaw = o.yaw), (pitch = o.pitch), (dist = o.dist));
-  let dragFrom: { x: number; y: number; o: OrbitCam } | null = null;
-  function down(e: PointerEvent) {
-    if ((e.target as HTMLElement).closest("button")) return;
-    if (e.pointerType === "touch" && seen !== "free") return;
-    dragFrom = { x: e.clientX, y: e.clientY, o: cam() };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  }
-  function move(e: PointerEvent) {
-    if (!dragFrom) return;
-    const dx = e.clientX - dragFrom.x;
-    const dy = e.clientY - dragFrom.y;
-    if (Math.abs(dx) + Math.abs(dy) > DRAG_SLOP_PX && seen !== "free") onturned?.();
-    setCam(turnCam(dragFrom.o, dx, dy, limits));
-  }
-  const up = () => (dragFrom = null);
-  function wheel(e: WheelEvent) {
-    e.preventDefault();
-    setCam(wheelCam(cam(), e.deltaY, limits));
-  }
-  function key(e: KeyboardEvent) {
-    const next = keyCam(cam(), e.key, limits);
-    if (!next) return;
-    if (e.key.startsWith("Arrow") && seen !== "free") onturned?.();
-    setCam(next);
-    e.preventDefault();
-  }
+  /** A kiloparsec in metres (IAU 2015 B2: the parsec from the astronomical unit). */
+  const KPC_M = 3.0856775814913673e19;
+  const camFrame = () => ({ about: chart.halo, m_per_unit: KPC_M, fovY: FOV, frame: "still" as const });
 
   const bandWords = $derived(
     !isTrue
@@ -293,12 +296,6 @@
   aria-roledescription="3D galaxy"
   aria-label={`The galaxy in ${isTrue ? "True" : wire ? "Wireframe" : "3D"}, ${shownBand === "visible" ? "visible light" : shownBand}`}
   tabindex="0"
-  onpointerdown={down}
-  onpointermove={move}
-  onpointerup={up}
-  onpointercancel={up}
-  onwheel={wheel}
-  onkeydown={key}
   style:touch-action={seen === "free" ? "none" : "pan-y"}
   data-galaxy-3d
   data-tier={using}

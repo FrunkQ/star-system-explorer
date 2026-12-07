@@ -290,6 +290,8 @@ export interface PlayerContext {
 export interface ViewHandle<S = SystemScene> {
   update(scene: S): void;
   dispose(): void;
+  /** Its camera's port (view-port.ts): pose, aim, settled, still. Absent: the view has no camera. */
+  readonly port?: import("./view-port.ts").ViewPort;
 }
 
 /**
