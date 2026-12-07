@@ -36,7 +36,10 @@ export interface Manifest {
   protocol: typeof P2P_PROTOCOL;
   /** One GM session; a new id means a new run (players start again). */
   run: string;
+  /** The GM's kernel build id (the wasm's SHA-256; `kernelVersion`): a player's kernel must be the same build. */
   kernel: string;
+  /** The GM kernel's generator epoch (which universe a seed makes); absent from a kernel older than epochs. */
+  epoch?: number;
   app: string;
   universe: { id: string; seed: string };
   /** The packs the GM opened with, bottom to top (later stack changes travel as events). */
@@ -407,12 +410,12 @@ export class GmHost {
   /** A screen said hello with its id, name and wanted role (Switchboard). */
   onScreen: (s: ScreenHello) => void = () => {};
 
-  constructor(session: Session, hub: Hub | null, base: { run: string; kernel: string; app: string; universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; opening_hash: string; clock_yr: number; data_views?: string[]; seats?: Seat[]; shown?: Shown }) {
+  constructor(session: Session, hub: Hub | null, base: { run: string; kernel: string; epoch?: number; app: string; universe: { id: string; seed: string }; packs: unknown[]; opening_export?: Json; opening_hash: string; clock_yr: number; data_views?: string[]; seats?: Seat[]; shown?: Shown }) {
     this.#session = session;
     this.#shown = base.shown ? structuredClone(base.shown) : undefined;
     this.#seats = structuredClone(base.seats ?? []);
     this.#hub = hub;
-    this.#base = { protocol: P2P_PROTOCOL, run: base.run, kernel: base.kernel, app: base.app, universe: base.universe, packs: base.packs, ...(base.opening_export !== undefined ? { opening_export: publicExport(base.opening_export) } : {}) };
+    this.#base = { protocol: P2P_PROTOCOL, run: base.run, kernel: base.kernel, ...(typeof base.epoch === "number" ? { epoch: base.epoch } : {}), app: base.app, universe: base.universe, packs: base.packs, ...(base.opening_export !== undefined ? { opening_export: publicExport(base.opening_export) } : {}) };
     this.#opening_hash = base.opening_hash;
     this.#clock = base.clock_yr;
     this.#views = [...(base.data_views ?? [])];
@@ -775,8 +778,10 @@ export class PlayerReplica {
   }
 
   async #load(man: Manifest) {
+    // The kernel is named by its build id (the wasm's hash, launch review 3.1): two different builds never pass as one.
+    const short = (k: string) => (/^[0-9a-f]{64}$/.test(k) ? k.slice(0, 12) : k);
     const mismatch = (kernel: string) =>
-      this.#set({ state: "reload", reason: `The game master runs ${man.app} (kernel ${man.kernel}); this screen has ${this.#versions.app} (kernel ${kernel}). Reload to match.` });
+      this.#set({ state: "reload", reason: `The game master runs ${man.app} (kernel ${short(man.kernel)}); this screen has ${this.#versions.app} (kernel ${short(kernel)}). Reload to match.` });
     // An empty kernel version means "not known until a kernel starts": checked right after opening.
     if (man.protocol !== P2P_PROTOCOL || man.app !== this.#versions.app || (this.#versions.kernel && man.kernel !== this.#versions.kernel)) return mismatch(this.#versions.kernel || "unknown");
     const s = await this.#open(man);

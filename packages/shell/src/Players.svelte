@@ -12,7 +12,7 @@
 -->
 <script lang="ts">
   import FillScreen from "./FillScreen.svelte";
-  import { controlSetOf, kitScreen, resolveKit, screenFor, situationOf } from "../../ui-contract/src/index.ts";
+  import { controlSetOf, kitScreen, resolveKit, reroot, SAMPLE_UNIVERSE, screenFor, situationOf } from "../../ui-contract/src/index.ts";
   import { sayNumber, checkPlayerScene, checkScreen, screenKey, enterFacts, gmSeat, markerFor, observeOf, playerSubjectOf, subjectName, type AuthoredFacts, type CheckedScreen, type PlayerScene, type ScreenDoc, type Vocab, type ViewSession } from "../../ui-contract/src/index.ts";
   import { openBrowserSession } from "../../ui-contract/src/host-browser.ts";
   import { PlayerReplica, SealedReplica, audienceOf, broadcastHub, relayHub, sharedTableSeat, type Hub, type OwnRequest, type ReplicaStatus, type Shown, type HeldGround } from "../../ui-contract/src/index.ts";
@@ -289,6 +289,8 @@
           live = seat.live;
           words = joinWordsOf(m.packs);
           seatKnown = true;
+          // The sample's recorded facts under the GM's campaign's own universe id (launch review 3.2).
+          facts = reroot(facts, SAMPLE_UNIVERSE.id, m.universe.id);
           return openBrowserSession({ base: document.baseURI, seat, universe: m.universe, packs: m.packs });
         },
         { kernel: "", app: APP_VERSION, now: () => performance.now() },

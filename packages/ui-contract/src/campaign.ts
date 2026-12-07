@@ -58,6 +58,13 @@ export interface CampaignSave {
    * save carries it and reopening loads it before the import.
    */
   stack?: { added: Json[]; campaign: Json | null };
+  /** What made the save (launch review 3.1): the app version, the kernel build id and its generator epoch. */
+  made_by?: { app: string; build: string; epoch: number | null };
+  /**
+   * Which campaign and universe it is (launch review 3.2): the campaign's own id (minted once when it starts), and
+   * its universe's root and seed. The seed is the universe's identity; the id is a label.
+   */
+  campaign?: { id?: string; universe?: string; seed?: string };
 }
 
 /** Problems with a document offered as a campaign save, as sentences; empty when it can be reopened. */
@@ -76,8 +83,8 @@ export function checkCampaignSave(doc: unknown, root?: string): string[] {
   return out;
 }
 
-export function makeCampaignSave(x: { title: string; root: string; state_hash: string; export: Json; workspace: CampaignSave["workspace"]; saved_at: string; stack?: CampaignSave["stack"] }): CampaignSave {
-  return { schema: CAMPAIGN_SCHEMA, saved_at: x.saved_at, title: x.title, root: x.root, state_hash: x.state_hash, export: x.export, workspace: x.workspace, ...(x.stack ? { stack: x.stack } : {}) };
+export function makeCampaignSave(x: { title: string; root: string; state_hash: string; export: Json; workspace: CampaignSave["workspace"]; saved_at: string; stack?: CampaignSave["stack"]; made_by?: CampaignSave["made_by"]; campaign?: CampaignSave["campaign"] }): CampaignSave {
+  return { schema: CAMPAIGN_SCHEMA, saved_at: x.saved_at, title: x.title, root: x.root, state_hash: x.state_hash, export: x.export, workspace: x.workspace, ...(x.stack ? { stack: x.stack } : {}), ...(x.made_by ? { made_by: x.made_by } : {}), ...(x.campaign ? { campaign: x.campaign } : {}) };
 }
 
 /** How many events a save holds, for the words beside it. */
