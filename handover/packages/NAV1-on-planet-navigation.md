@@ -43,6 +43,23 @@ character and the landforms round the site (the baked ground sharpens after).
 | Venus | 1.7 s | 0.9 s | 1.4-2.0 / 1.9-2.6 s | 0.08-0.09 / 0.6 s | 0.9 s | 0.19-0.31 s |
 | Earth | 1.6 s | 1.1 s | 1.7-2.3 / 1.9-2.6 s | 0.10-0.15 / 0.4 s | 1.0 s | 0.23-0.24 s |
 
+After the one ground atlas merged (PR 1039, quick tiles 256 samples; raw rows
+`nav1-hop-speed-cloud-after-atlas.json`), standing times are unchanged but the detail step is slower:
+
+| World | Globe, once | Register, once | New place: standing / detail | Same place or 3 km over: standing / detail | 40 km over | Region scan |
+|---|---|---|---|---|---|---|
+| Europa | 6.9 s | 1.3 s | 1.8-2.3 / 3.5-4.5 s | 0.06 / 1.1-1.3 s | 1.0 / 3.4 s | 0.12-0.16 s |
+| Moon | 1.6 s | 1.7 s | 2.0-3.4 / 3.5-5.1 s | 0.04 / 1.0-1.2 s | 1.5 / 3.6 s | 0.11-0.14 s |
+| Mercury | 3.0 s | 1.9 s | 2.5-3.1 / 4.3-4.5 s | 0.13 / 1.1-1.2 s | 1.2 / 2.8 s | 0.27-0.41 s |
+| Io | 3.5 s | 0.9 s | 1.3-2.3 / 3.1-4.3 s | 0.06 / 1.1-1.4 s | 0.9 / 2.3 s | 0.07-0.14 s |
+| Mars | 5.7 s | 2.0 s | 2.6-2.7 / 4.5-5.5 s | 0.09 / 1.3-1.4 s | 1.8 / 4.6 s | 0.17-0.23 s |
+| Venus | 2.4 s | 1.2 s | 2.0-2.6 / 3.7-4.1 s | 0.09 / 1.1 s | 0.9 / 2.2 s | 0.19-0.21 s |
+| Earth | 2.1 s | 1.1 s | 1.8-3.1 / 2.7-4.0 s | 0.12 / 0.8-1.3 s | 1.2 / 2.1 s | 0.16-0.26 s |
+
+The ground character now reads the full 256-sample tiles (about 1 to 2.5 s after standing, from 0.3 to 0.8 s): the
+ground atlas thread's own log names it as a GA2 candidate (ground character per sample). Standing does not wait on
+it.
+
 - It keeps up. A hop to a new place is about 2 to 3 seconds on a cloud CPU; back to a place already seen, or next
   door, is a tenth of a second, because Land and the way down share the near rung of tiles. Earth is no slower than
   the Moon: a hop reads a fixed handful of tiles whatever the world.
