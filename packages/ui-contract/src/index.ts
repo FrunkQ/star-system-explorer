@@ -49,6 +49,7 @@ export type { DataView, ObserveSetup, Override, TagMode, UnknownStyle, AuthoredF
 export { showReference } from "./reference.ts";
 export * from "./matter.ts";
 export * from "./place.ts";
+export * from "./scout.ts";
 export * from "./view-controls.ts";
 export * from "./wire-look.ts";
 export * from "./flight-hud.ts";
