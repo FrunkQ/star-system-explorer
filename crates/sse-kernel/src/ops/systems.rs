@@ -417,13 +417,9 @@ impl Kernel {
 
     pub(crate) fn read_world_stack(
         &mut self,
-        args::ReadWorldStack {
-            body,
-            fixture,
-            stack,
-        }: args::ReadWorldStack,
+        args::ReadWorldStack { body, stack }: args::ReadWorldStack,
     ) -> Result<Response, Response> {
-        systems::read_world_stack(body.as_deref(), fixture.as_deref(), stack)
+        systems::read_world_stack(self, body.as_deref(), stack)
     }
 
     /// `read_matter` (MP1): one row of the master data sheet with its

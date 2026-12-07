@@ -117,7 +117,7 @@ export { importedSystems, sceneFromImport, reportSummary, sceneFromFormation, wo
 export type { V3Imported, ImportReport, ImportDifference, ImportedSystem, FormationRan, FormationRequest, FormationWorld, Adopted, SystemResolved, ListedSystem, LeftoverCloud } from "./make.ts";
 export { specFromScene, sceneAt, snapshotAt, fateEvents, subjectNames, fmtAge, fmtAgeAmong, KIND_WORDS, PHASE_WORDS, Z_SUN } from "./fate.ts";
 export type { SystemSpec, LookedAhead, FateEvent, FateSnapshot } from "./fate.ts";
-export { checkWorldStack, formatKm, kindPhrase, ladder, regionCounts, cutRadius } from "./world.ts";
+export { checkWorldStack, formatKm, kindPhrase, regionCounts, cutRadius } from "./world.ts";
 export type { WorldStack, WorldShell, WorldRegion, WorldFeature, LadderLine, WorldStackRead } from "./world.ts";
 export { direction as cubeDirection, faceOf, sampleAt, sampleColour, bareColour, frostAt, globeStats, viewToWorld, MATERIALS as SURFACE_MATERIALS, COVERS as SURFACE_COVERS, edgeNoise, naturalDirection, naturalEdge, sampleNatural, globeCellAngle, NATURAL_WARP, ROUGHNESS, softenGround, SOFT_GROUND_CELLS, unpackTile } from "./globe.ts";
 export type { SurfaceTile, Globe } from "./globe.ts";
@@ -289,4 +289,5 @@ export type { DrawnRun, ShipNow, ShipsAt, ShipsGathered, Track, TrackMark, Track
 export * from "./framing.ts";
 export * from "./trail.ts";
 export { massFromWords, gapWords, shieldWords } from "./ship-sums.ts";
+export type { StationFrame, StationStrengthMark, StationSums, StationSumsAsk } from "./station-sums.ts";
 export type { ShipSums, ShipSumsAsk, ShipSumsRecord, ShipNeeds, ShipDrive, ShipTankNeed, ShipTotals, ShipLegs, MassFrom, Gap as ShipGap } from "./ship-sums.ts";

@@ -54,6 +54,10 @@ pub struct Aerosol {
     /// world's measured wavelength).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub at_nm: f64,
+    /// The particles' absorption, times the data sheet's imaginary index for them (L4: a photochemical haze
+    /// darkens with the sunlight its particles have taken in); absent: 1, as the sheet.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub absorption: f64,
 }
 
 /// One height layer of one cell.
@@ -110,6 +114,14 @@ pub struct Cell {
 
 fn is_zero(x: &f64) -> bool {
     *x == 0.0
+}
+
+fn one() -> f64 {
+    1.0
+}
+
+fn is_one(x: &f64) -> bool {
+    *x == 1.0
 }
 
 /// The field over one atlas tile at one date: `n` × `n` cells in row order.
