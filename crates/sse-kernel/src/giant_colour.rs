@@ -7,8 +7,8 @@
 
 use sse_climate::Conditions;
 use sse_light::column::{
-    at_retrieved_size, condensate_optics, haze_optics, substance_named, AirShape, Deck, GasLight,
-    Haze, Material, Optics, Painter, CLOUD_G, HAZE_G,
+    condensate_optics, haze_table, retrieved_size_rule, substance_named, AirShape, Deck, DepthRule,
+    GasLight, Haze, Material, Optics, Painter, CLOUD_G, HAZE_G,
 };
 use sse_weather::contract::Cell;
 
@@ -225,6 +225,23 @@ pub(crate) struct Book {
     keys: Vec<Key>,
     pub materials: Vec<Material>,
     wl: Vec<f64>,
+    /// Each haze as asked (kind, radius, colour, wavelength, as bits) with
+    /// its material and the rule that carries its depth: the sheet is
+    /// searched by name and the Mie series run once per haze, not once per
+    /// cell (audit `slow-work-2026-12-06` item 1).
+    hazes: Vec<(HazeAsk, usize, DepthRule)>,
+    /// Each haze kind's index table on the sheet, if any, searched once.
+    tables: Vec<(String, Option<sse_light::haze::IndexTable>)>,
+}
+
+/// A haze as a cell asks for it, less its depth.
+#[derive(PartialEq)]
+struct HazeAsk {
+    kind: String,
+    radius_um: u64,
+    colour: [u64; 3],
+    at_nm: u64,
+    absorption: u64,
 }
 
 impl Book {
@@ -233,6 +250,8 @@ impl Book {
             keys: vec![],
             materials: vec![],
             wl: wl.to_vec(),
+            hazes: vec![],
+            tables: vec![],
         }
     }
 
@@ -256,13 +275,23 @@ impl Book {
         a: &sse_weather::contract::Aerosol,
         said: &mut Vec<String>,
     ) -> Result<(usize, f64), String> {
-        let (radius_um, optical_depth) =
-            match haze_optics(sheet, &a.kind, a.particle_radius_um * 1e-6)? {
-                Some(o) => match at_retrieved_size(o, a.optical_depth, haze_at_nm(a))? {
-                    (Optics::Index { radius_m, .. }, t) => (radius_m * 1e6, t),
-                    (_, t) => (a.particle_radius_um, t),
+        let ask = HazeAsk {
+            kind: a.kind.clone(),
+            radius_um: a.particle_radius_um.to_bits(),
+            colour: a.colour.map(f64::to_bits),
+            at_nm: haze_at_nm(a).to_bits(),
+            absorption: a.absorption.to_bits(),
+        };
+        if let Some((_, i, rule)) = self.hazes.iter().find(|(k, _, _)| *k == ask) {
+            return Ok((*i, rule.depth(a.optical_depth)));
+        }
+        let (radius_um, rule) =
+            match self.haze_optics(sheet, &a.kind, a.particle_radius_um * 1e-6)? {
+                Some(o) => match retrieved_size_rule(o, haze_at_nm(a))? {
+                    (Optics::Index { radius_m, .. }, r) => (radius_m * 1e6, r),
+                    (_, r) => (a.particle_radius_um, r),
                 },
-                None => (a.particle_radius_um, a.optical_depth),
+                None => (a.particle_radius_um, DepthRule::AsGiven),
             };
         let i = self.index(
             sheet,
@@ -275,7 +304,29 @@ impl Book {
             ),
             said,
         )?;
-        Ok((i, optical_depth))
+        self.hazes.push((ask, i, rule));
+        Ok((i, rule.depth(a.optical_depth)))
+    }
+
+    /// `sse_light::column::haze_optics`, the sheet searched once per kind.
+    fn haze_optics(
+        &mut self,
+        sheet: &sse_reference::Reference,
+        kind: &str,
+        radius_m: f64,
+    ) -> Result<Option<Optics>, String> {
+        if radius_m <= 0.0 {
+            return Ok(None);
+        }
+        let table = match self.tables.iter().find(|(k, _)| k == kind) {
+            Some((_, t)) => t.clone(),
+            None => {
+                let t = haze_table(sheet, kind)?;
+                self.tables.push((kind.to_string(), t.clone()));
+                t
+            }
+        };
+        Ok(table.map(|table| Optics::Index { table, radius_m }))
     }
 
     fn index(
@@ -287,14 +338,14 @@ impl Book {
         if let Some(i) = self.keys.iter().position(|k| *k == key) {
             return Ok(i);
         }
-        let wl = &self.wl;
+        let wl = &self.wl.clone();
         let (mat, stretched) = match &key {
             Key::Deck(name, radius_um) => {
                 // A substance's condensate; else a mixture with a retrieved index (L4: a haze held at a
                 // condensation level), drawn as haze particles.
                 let (optics, g) = match substance_named(sheet, name) {
                     Some(id) => (condensate_optics(sheet, &id, radius_um * 1e-6)?, CLOUD_G),
-                    None => match haze_optics(sheet, name, radius_um * 1e-6)? {
+                    None => match self.haze_optics(sheet, name, radius_um * 1e-6)? {
                         Some(o) => (Some(o), HAZE_G),
                         None => (None, CLOUD_G),
                     },
@@ -310,7 +361,7 @@ impl Book {
                 m
             }
             Key::Haze(kind, colour, radius_um, at, absorption) => {
-                match haze_optics(sheet, kind, radius_um * 1e-6)? {
+                match self.haze_optics(sheet, kind, radius_um * 1e-6)? {
                     Some(optics) => {
                         // L4: a photochemical haze's particles darker or paler than the sheet's by the
                         // sunlight they have taken in.
@@ -347,6 +398,26 @@ impl Book {
         self.materials.push(mat);
         Ok(self.materials.len() - 1)
     }
+}
+
+/// A cell's column exactly as the painter reads it: each deck's material,
+/// cover, depth and height, then each haze's material and depth, as bits.
+fn column_key(decks: &[Deck], hazes: &[Haze]) -> Vec<u64> {
+    let mut k = Vec::with_capacity(2 + 4 * decks.len() + 2 * hazes.len());
+    k.push(decks.len() as u64);
+    for d in decks {
+        k.extend([
+            d.material as u64,
+            d.cover.to_bits(),
+            d.optical_depth.to_bits(),
+            d.height_m.to_bits(),
+        ]);
+    }
+    k.push(hazes.len() as u64);
+    for h in hazes {
+        k.extend([h.material as u64, h.optical_depth.to_bits()]);
+    }
+    k
 }
 
 pub(crate) fn colour_cells(
@@ -391,9 +462,21 @@ pub(crate) fn colour_cells(
         cell_hazes.push(hazes);
     }
     let mut painter = Painter::new(&prep.eye, &prep.light, prep.shape, prep.gas, book.materials)?;
+    // A giant's face has thousands of cells but only a few hundred distinct
+    // columns (Jupiter 213, Saturn 427: audit `slow-work-2026-12-06` item 1),
+    // so each distinct column is worked out once. Within one painter a column
+    // always gives the same colour, so this changes no answer.
+    let mut columns: std::collections::BTreeMap<Vec<u64>, [f64; 3]> = Default::default();
     let mut seen = Vec::with_capacity(cells.len());
     for (d, h) in cell_decks.iter().zip(&cell_hazes) {
-        seen.push(painter.seen_rgb(d, h)?);
+        let key = column_key(d, h);
+        if let Some(rgb) = columns.get(&key) {
+            seen.push(*rgb);
+            continue;
+        }
+        let rgb = painter.seen_rgb(d, h)?;
+        columns.insert(key, rgb);
+        seen.push(rgb);
     }
     Ok(Coloured { seen, said })
 }

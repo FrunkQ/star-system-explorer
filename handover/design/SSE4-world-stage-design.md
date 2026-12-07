@@ -1,6 +1,6 @@
 # SSE4 one world stage (architecture review row 1)
 
-Status: steps A, B and C built 6 Dec 2026 by the thread "Build one world stage in the renderer" (read from main `e1517770`). Alex agreed 6 Dec: keep a plain 2D fallback; drop the older recipe globe renderer (`gpu-globe.ts`).
+Status: steps A, B and C built 6 Dec 2026, step D 7 Dec 2026 by the thread "Build one world stage in the renderer" (read from main `e1517770`). Alex agreed 6 Dec: keep a plain 2D fallback; drop the older recipe globe renderer (`gpu-globe.ts`).
 
 ## 1. What is wrong today (checked in the code)
 

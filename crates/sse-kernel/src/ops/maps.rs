@@ -17,17 +17,21 @@ impl Kernel {
         }: args::GalaxyChart,
     ) -> Result<Response, Response> {
         let u = self.universe()?;
-        let edits: Vec<sse_cosmos::galaxy::Edit> = edits
-            .unwrap_or_default()
-            .into_iter()
-            .map(serde_json::from_value)
-            .collect::<Result<_, _>>()
+        // Edits in the request preview a change; without them the chart reads
+        // the edits inked in the chronicle.
+        let edits: Option<Vec<sse_cosmos::galaxy::Edit>> = edits
+            .map(|es| {
+                es.into_iter()
+                    .map(serde_json::from_value)
+                    .collect::<Result<_, _>>()
+            })
+            .transpose()
             .map_err(|e| err("bad_edit", format!("history edit: {e}")))?;
         let home = u.home();
         let chart = cosmos::galaxy_chart(cosmos::GalaxyAsk {
             cell,
-            home: home.as_deref(),
-            edits: &edits,
+            home: &home,
+            edits: edits.as_deref(),
             seed: &u.seed,
             root: &u.root,
             halo: halo.as_deref(),
@@ -518,7 +522,7 @@ impl Kernel {
 
     pub(crate) fn home_galaxy(&mut self) -> Result<Response, Response> {
         let u = self.universe()?;
-        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().as_deref())?;
+        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().halo())?;
         Ok(Response::HomeGalaxy { home })
     }
 
@@ -658,7 +662,7 @@ impl Kernel {
         let events = cosmos::cell_events(cosmos::CellEventsAsk {
             seed: &u.seed,
             root: &u.root,
-            home: home.as_deref(),
+            home: home.halo(),
             cell: cell.unwrap_or([0, 0, 0]),
             from_myr,
             to_myr,
@@ -686,7 +690,7 @@ impl Kernel {
         let u = self.universe()?;
         let pins = cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
-        let cell = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let cell = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             cosmos::star_cell(st, cell, t_myr.unwrap_or(now + elapsed), &pins)
         })?;
         Ok(Response::StarCelled { cell })
@@ -708,7 +712,7 @@ impl Kernel {
         let pins = cosmos::star_pins(&state)?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
         let systems = systems.unwrap_or_default();
-        let local = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let local = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             local_stars::local_stars(
                 st,
                 &state,
@@ -760,39 +764,33 @@ impl Kernel {
         };
         let pins = cosmos::star_pins(&u.chronicle.state_at(UniverseTime::seconds(i64::MAX)))?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
-        let sky = cosmos::with_world(
-            &u.seed,
-            &u.root,
-            u.home().as_deref(),
-            None,
-            |st, world, now| {
-                sky::sky_from_here(
-                    st,
-                    world,
-                    &pins,
-                    &cosmos::sky_params()?,
-                    sky::Ask {
-                        observer: observer.as_deref(),
-                        position_pc,
-                        t_myr: t_myr.unwrap_or(now + elapsed),
-                        limit_mag: limit_mag.unwrap_or(6.5),
-                        band: band.as_deref().unwrap_or("V"),
-                        bands: bands.unwrap_or_default(),
-                        cone,
-                        max_stars: max_stars.unwrap_or(20_000) as usize,
-                        galaxies: galaxies.unwrap_or(true),
-                        stars: stars.unwrap_or(true),
-                        satellite_paths: satellite_paths.unwrap_or(false),
-                        galaxy_light: galaxy_light.unwrap_or(true),
-                        min_halo_msun: min_halo_msun.unwrap_or(0.0),
-                        galaxy_reach_mpc,
-                        points: points.unwrap_or(false),
-                        nebulae: nebulae.unwrap_or(false),
-                        part,
-                    },
-                )
-            },
-        )?;
+        let sky = cosmos::with_world(&u.seed, &u.root, &u.home(), None, |st, world, now| {
+            sky::sky_from_here(
+                st,
+                world,
+                &pins,
+                &cosmos::sky_params()?,
+                sky::Ask {
+                    observer: observer.as_deref(),
+                    position_pc,
+                    t_myr: t_myr.unwrap_or(now + elapsed),
+                    limit_mag: limit_mag.unwrap_or(6.5),
+                    band: band.as_deref().unwrap_or("V"),
+                    bands: bands.unwrap_or_default(),
+                    cone,
+                    max_stars: max_stars.unwrap_or(20_000) as usize,
+                    galaxies: galaxies.unwrap_or(true),
+                    stars: stars.unwrap_or(true),
+                    satellite_paths: satellite_paths.unwrap_or(false),
+                    galaxy_light: galaxy_light.unwrap_or(true),
+                    min_halo_msun: min_halo_msun.unwrap_or(0.0),
+                    galaxy_reach_mpc,
+                    points: points.unwrap_or(false),
+                    nebulae: nebulae.unwrap_or(false),
+                    part,
+                },
+            )
+        })?;
         let mut sky = sky;
         if points == Some(true) {
             sky["system_frame"] = system_frame;
@@ -813,7 +811,7 @@ impl Kernel {
     ) -> Result<Response, Response> {
         let u = self.universe()?;
         let elapsed = clock::elapsed_myr(&u.chronicle);
-        let glow = cosmos::with_stars(&u.seed, &u.root, u.home().as_deref(), None, |st, now| {
+        let glow = cosmos::with_stars(&u.seed, &u.root, &u.home(), None, |st, now| {
             glow::sky_glow(
                 st,
                 &cosmos::sky_params()?,
@@ -860,7 +858,7 @@ impl Kernel {
             .chronicle
             .append(e)
             .map_err(|e| err("chronicle", format!("{e}")))?;
-        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().as_deref())?;
+        let home = cosmos::home_galaxy(&u.seed, &u.root, u.home().halo())?;
         Ok(Response::HomeSet {
             home,
             event_id: id.hex(),
