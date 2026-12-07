@@ -28,6 +28,7 @@ pub mod ebm;
 pub mod exchange;
 pub mod forcing;
 pub mod ocean;
+pub mod ice;
 pub mod saltation;
 pub mod settings;
 pub mod shade;
@@ -60,6 +61,8 @@ pub fn base_settings() -> ClimateSettings {
 mod exchange_tests;
 #[cfg(test)]
 mod forcing_tests;
+#[cfg(test)]
+mod ice_tests;
 #[cfg(test)]
 mod land_sea_tests;
 #[cfg(test)]

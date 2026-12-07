@@ -374,19 +374,40 @@ fn ice_where_it_is_cold_enough() {
     }
     assert!(polar.1 * 10 >= polar.0 * 9, "polar ice {polar:?}");
     assert_eq!(tropic.1, 0, "no ice on low tropical ground {tropic:?}");
-    // A dry world keeps ice only in its cold trap; an airless one without water has none.
+    // A dry world keeps ice only where its climate keeps it all year (IC1:
+    // vapour stability, so Mars needs its own air with its water vapour; this
+    // fixture's orbit is circular, so both poles keep a trap). An airless one
+    // without water has none.
     let mars = body("Mars");
     let e = envelope(&s, &mars);
     let am = Atlas::new(&s, &e, &seed(), mars.age_gyr, vec![]);
-    let cl = wc(&s, &mars, &e, Some(24.62));
+    let x = sse_climate::Extra {
+        rotation_hours: Some(24.62),
+        gases: Some(
+            [
+                ("co2", 0.951),
+                ("n2", 0.0259),
+                ("ar", 0.0194),
+                ("h2o", 0.00021),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect(),
+        ),
+        mean_molar_kg: Some(0.04349),
+        ..Default::default()
+    };
+    let cl = crate::climate::world_climate(&s, &mars, &e, &x, mars.age_gyr * 1000.0);
     let mut inp = inputs(&s, &mars, &e, None, &cl);
     inp.water = true;
     let am = am.clone().with_layers(layers(&s, &e, &seed(), &am, &inp));
-    let t = am.build(TileKey::new(4, 0, 0, 0).unwrap());
-    assert!(
-        t.cover.iter().any(|c| COVERS[*c as usize] == "ice"),
-        "Mars north cap"
-    );
+    // The circular orbit leaves the poles tied, so the cold trap (and the
+    // cap) falls to whichever pole the numbers favour: ask for one cap.
+    let caps = [4u8, 5].map(|f| {
+        let t = am.build(TileKey::new(f, 0, 0, 0).unwrap());
+        t.cover.iter().any(|c| COVERS[*c as usize] == "ice")
+    });
+    assert!(caps.iter().any(|c| *c), "Mars keeps a polar cap {caps:?}");
     let t = am.build(TileKey::new(0, 0, 0, 0).unwrap());
     assert!(
         t.cover.iter().all(|c| COVERS[*c as usize] != "ice"),

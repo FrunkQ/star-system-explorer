@@ -784,6 +784,7 @@ impl Kernel {
         let mut declare: Vec<String> = vec![];
         for e in edits {
             let a = in_universe(&u.root, &e.address)?;
+            cosmos::check_inked(&u.seed, &u.root, &a, &e.field, &e.value)?;
             let v = json_to_value(&e.value)
                 .map_err(|m| err("bad_value", format!("{a} {}: {m}", e.field)))?;
             if let (Some(tag), Value::Bool(true)) = (e.field.strip_prefix("tag."), &v) {

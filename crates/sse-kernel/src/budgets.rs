@@ -263,8 +263,11 @@ pub fn take_burn(
     Ok((ids, ev.map(|e| e.hex())))
 }
 
-/// The staging block (CM5 part 2): one stage's burn, Tsiolkovsky.
-pub const STAGE_BLOCK: &str = "sse.ship.stage_dv";
+/// The staging block (CM5 part 2): one stage's burn, the one rocket law
+/// (relativistic; Tsiolkovsky's at chemical speeds).
+pub const STAGE_BLOCK: &str = sse_nav::sums::STAGE_DV;
+/// Stages' changes of speed added one after another (SS1).
+pub const ADD_BLOCK: &str = sse_nav::sums::SPEEDS_ADDED;
 
 /// One stage of a `staging_dv` ask.
 #[derive(Clone, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
@@ -438,7 +441,7 @@ pub fn staging_dv(
         let mut row = if part.beside.is_empty() {
             let m1 = m0 - part.prop;
             let dv = block(STAGE_BLOCK, &[part.v, m0, m1], n)?;
-            sum += dv;
+            sum = block(ADD_BLOCK, &[sum, dv], n)?;
             aboard = m1;
             let dropped = if part.drops { part.dry } else { 0.0 };
             aboard -= dropped;
@@ -488,7 +491,7 @@ pub fn staging_dv(
                 }
                 let (m_a, m_b) = (aboard, aboard - burned);
                 let dv = block(STAGE_BLOCK, &[v_all, m_a, m_b], n)?;
-                dv_stage += dv;
+                dv_stage = block(ADD_BLOCK, &[dv_stage, dv], n)?;
                 aboard = m_b;
                 // Boosters drop as they empty; the core drops after its own burnout, below.
                 let mut dropped = 0.0;
@@ -512,7 +515,7 @@ pub fn staging_dv(
             let core_drop = if part.drops { part.dry } else { 0.0 };
             aboard -= core_drop;
             dropped_all += core_drop;
-            sum += dv_stage;
+            sum = block(ADD_BLOCK, &[sum, dv_stage], n)?;
             serde_json::json!({
                 "dv_m_s": dv_stage, "start_kg": m0, "burnout_kg": core_out, "dropped_kg": dropped_all,
                 "phases": phases, "blend_block": BLEND_BLOCK,

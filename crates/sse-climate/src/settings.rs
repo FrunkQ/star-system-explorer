@@ -230,7 +230,20 @@ pub struct ExchangeSettings {
     /// Thermal emissivity of a frosted band (one value for every ice until
     /// the sheet carries per-ice optics).
     pub frost_emissivity: f64,
+    /// IC1: the frost's own Bond albedo by gas, measured where a world shows
+    /// it. A frost not listed keeps the ground's albedo (it changes nothing
+    /// it cannot cite).
+    #[serde(default)]
+    pub frost_albedo: BTreeMap<String, f64>,
+    /// IC1: most the bare ground's albedo moves to keep the world's Bond
+    /// albedo when frost brightens it.
+    #[serde(default = "default_ground_shift_max")]
+    pub ground_shift_max: f64,
     pub source: String,
+}
+
+fn default_ground_shift_max() -> f64 {
+    0.3
 }
 
 /// The base master data sheet (`packs/base-reference`).
