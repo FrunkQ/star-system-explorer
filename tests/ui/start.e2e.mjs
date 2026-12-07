@@ -71,7 +71,7 @@ try {
     assert.equal(await sheet.locator('[data-walk-again="plan-a-trip"]').count(), 1, "Walk me through it, once walked");
     await sheet.getByRole("button", { name: /^Plan a trip/ }).click();
     await sheet.waitFor({ state: "detached" });
-    await gm.waitForFunction(() => document.querySelector(".stage")?.getAttribute("data-screen") === "route");
+    await gm.waitForFunction(() => document.querySelector(".stage")?.getAttribute("data-screen") === "voyages");
     assert.equal(await gm.locator(".guide-walk").count(), 0, "no walk the second time");
 
     // Open the Solar System: entered once from its catalogue, then on the chart with the Moon round Earth.

@@ -6,7 +6,7 @@
   Every figure and verdict is the kernel's (`places_for`). Presentation only.
 -->
 <script lang="ts">
-  import { say, placesInOrder, verdictWord, moveState, courseSpan, type PlaceRow, type PlacesFound, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { say, placesInOrder, verdictWord, moveState, spanWords, type PlaceRow, type PlacesFound, type ViewContext } from "../../../ui-contract/src/index.ts";
 
   let {
     ctx,
@@ -52,7 +52,7 @@
     if (f.altitude_m !== undefined) {
       if (!/km/.test(p.name)) out.push(`${km(f.altitude_m)} up`);
     } else if (f.radius_m !== undefined) out.push(`${km(f.radius_m)} from the centre`);
-    if (f.period_s !== undefined) out.push(`once round in ${courseSpan(f.period_s)}`);
+    if (f.period_s !== undefined) out.push(`once round in ${spanWords(f.period_s)}`);
     if (f.distance_m !== undefined) out.push(`${km(f.distance_m)} away`);
     if (f.gravity_g !== undefined) out.push(`${Math.round(f.gravity_g * 100) / 100} g`);
     return out.join(" · ");

@@ -150,7 +150,8 @@ try {
   await ins.locator("[data-cancel]").click();
   await ins.locator("[data-change-note]").waitFor({ timeout: 15000 });
   const note = await ins.locator("[data-change-note]").innerText();
-  if (stage === "flying") assert.match(note, /drifting round the star/);
+  // The kernel words a cancel (FL1): left on its course round the star, with the risk said.
+  if (stage === "flying") assert.match(note, /round the star \(High risk\)/);
   else assert.match(note, /stays at Earth/);
   await shot(gm, "tv10-cancelled");
 

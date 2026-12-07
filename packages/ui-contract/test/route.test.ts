@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Session } from "../src/session.ts";
 import { gmSeat, tableSeat } from "../src/seat.ts";
-import { navFromScene, shortlist, safestFirst, routeFrame, trackPoint, fuelLeft, difficultyPips, daysWords, fromNowWords, trackIndexAt } from "../src/route.ts";
+import { navFromScene, shortlist, safestFirst, routeFrame, trackPoint, fuelLeft, difficultyPips, trackIndexAt } from "../src/route.ts";
 import type { SystemScene } from "../src/scene.ts";
 import type { PackDoc } from "../src/physics.ts";
 import { nodeKernel } from "./node-kernel.ts";
@@ -88,13 +88,6 @@ test("Tarn to Vault through plan_route: courses start and end on the kernel's tr
   } finally {
     await k.close();
   }
-});
-
-test("words", () => {
-  assert.equal(daysWords(0.5), "12 h");
-  assert.equal(daysWords(9.2), "9.2 days");
-  assert.equal(daysWords(800), "2.2 years");
-  assert.equal(fromNowWords(86_400 * 3, 0), "in 3.0 days");
 });
 
 test("burns are timed from departure and land on the track in order", () => {

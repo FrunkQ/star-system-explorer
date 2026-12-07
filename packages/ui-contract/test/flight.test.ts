@@ -1,8 +1,9 @@
-// Flying on the clock (TV10): where a committed flight has the ship at any second, what Cancel does there, and the
-// fuel drawn as the clock passes each arrival.
+// Flying on the clock (TV10, FL1): the legs a plan is committed as, the flight a commit_flight reply describes, where
+// that flight has the ship at any second, and the one "now" every flight screen reads.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cancelWords, cancelWrites, flightNow, flightOf, fuelDue, legsOf, placeAt, stageWords, writtenOf, type Flight } from "../src/flight.ts";
+import { campaignSecond, flightClock, flightNow, flightOf, placeAt, stageWords, tanksLeft, voyageEnd_s, voyageLegs, type Flight } from "../src/flight.ts";
+import { universeSecond } from "../src/index.ts";
 
 const DAY = 86400;
 const name = (a: string) => a.replace(/^.*body:/, "");
@@ -13,9 +14,33 @@ const voyage = {
   ],
 };
 const T0 = 1_000_000;
-const flight = (): Flight => flightOf("ship", legsOf(voyage, T0), ["propellant"], [{ kind: "propellant_t", value: 100 }], ["body:mars", "body:ceres"])!;
+// What the kernel's commit_flight answers for that plan: each leg's own dates (wait, leave, arrive) and what it leaves in the tanks.
+const reply = {
+  flight_id: "f1",
+  depart_s: T0,
+  arrive_s: T0 + 700 * DAY,
+  legs: [
+    { from: "body:earth", to: "body:mars", from_s: T0, leave_s: T0 + 40 * DAY, to_s: T0 + 300 * DAY, course: "hohmann", tanks: { propellant_t: 60 } },
+    { from: "body:mars", to: "body:ceres", from_s: T0 + 300 * DAY, leave_s: T0 + 400 * DAY, to_s: T0 + 700 * DAY, course: "lambert", tanks: { propellant_t: 20 } },
+  ],
+};
+const flight = (): Flight => flightOf(reply, "ship", ["body:mars", "body:ceres"])!;
 
-test("a flight's legs keep their own dates: wait, leave, arrive, back to back", () => {
+test("a plan is committed as one dated piece per leg, back to back, each with what it leaves in the tanks", () => {
+  const legs = voyageLegs({ voyage }, T0, ["propellant"]) as { from_s: number; to_s: number; state: { kind: string }; tanks: Record<string, number> }[];
+  assert.deepEqual(legs.map((l) => [l.from_s - T0, l.to_s - T0]), [[0, 300 * DAY], [300 * DAY, 700 * DAY]]);
+  assert.deepEqual(legs.map((l) => l.state.kind), ["course", "course"]);
+  // A tank the ship does not have, or a figure the plan does not give, is left out: the kernel keeps only real levels.
+  assert.deepEqual(legs.map((l) => l.tanks), [{ "fuel.propellant_t": 60 }, { "fuel.propellant_t": 20 }]);
+  assert.deepEqual(tanksLeft(voyage.legs[0]!, ["jump"]), {});
+  assert.equal(voyageEnd_s({ depart_s: T0, voyage }), T0 + 700 * DAY);
+  // Between the stars, the same door: a jump is a between-stars piece, never a course.
+  const jump = voyageLegs({ voyage: { legs: [{ ...voyage.legs[0]!, means: "jump", jump_fuel_left_t: 3 }] } }, T0, ["jump"]) as { state: { kind: string }; tanks: Record<string, number> }[];
+  assert.equal(jump[0]!.state.kind, "between_stars");
+  assert.equal(Object.values(jump[0]!.tanks)[0], 3);
+});
+
+test("the flight is what the kernel answered: its legs keep their own dates", () => {
   const f = flight();
   assert.deepEqual(
     f.legs.map((l) => [l.from_s - T0, l.leave_s - T0, l.to_s - T0]),
@@ -24,10 +49,12 @@ test("a flight's legs keep their own dates: wait, leave, arrive, back to back", 
       [300 * DAY, 400 * DAY, 700 * DAY],
     ],
   );
+  assert.equal(f.id, "f1");
   assert.deepEqual(f.stops, ["body:mars", "body:ceres"]);
   assert.equal(f.arrive_s, T0 + 700 * DAY);
-  // A refuelling place reached on the way is not a stop.
-  assert.deepEqual(flightOf("ship", legsOf(voyage, T0))!.stops, ["body:ceres"]);
+  // No stops named: the last place is the one stop (a refuelling place reached on the way is not one).
+  assert.deepEqual(flightOf(reply, "ship")!.stops, ["body:ceres"]);
+  assert.equal(flightOf({ ok: true }, "ship"), null, "a refused commit is no flight");
 });
 
 test("where the ship is reads from the dates alone: waiting, flying, at a stop, arrived", () => {
@@ -41,53 +68,19 @@ test("where the ship is reads from the dates alone: waiting, flying, at a stop, 
   // Scrubbing back gives the same answer as playing forward.
   assert.deepEqual(at(170), flightNow(f, T0 + 170 * DAY));
   assert.equal(placeAt({ at: "body:earth", flight: f }, T0 + 800 * DAY), "body:ceres");
-  assert.match(stageWords(f, at(170), T0 + 170 * DAY, name), /^On its way to mars: arrives in 4 months\.$/);
+  assert.match(stageWords(f, at(170), T0 + 170 * DAY, name), /^On its way to mars: arrives in 130 days\.$/);
   assert.match(stageWords(f, at(10), T0 + 10 * DAY, name), /^Waiting at earth for the window: leaves for mars in 30 days\.$/);
-});
-
-test("Cancel's words follow the stage: safe while parked, high between worlds", () => {
-  const f = flight();
-  const c = (d: number, piece?: string) => cancelWords(f, flightNow(f, T0 + d * DAY), name, piece);
-  assert.equal(c(10).risk, "safe");
-  assert.match(c(10).does, /stays in orbit round earth/);
-  assert.equal(c(350).risk, "safe");
-  assert.equal(c(170).risk, "high");
-  assert.match(c(170).does, /drifts on round the star/);
-  assert.match(c(170, "torch").does, /engine stops/);
-});
-
-test("a cancel mid-coast withdraws what is ahead and leaves the ship on the coast's own arc", () => {
-  const f = flight();
-  const el = { a_m: 1.9e11, e: 0.2, epoch_s: T0 };
-  f.written = [
-    writtenOf("e1", { event: { at_s: T0, kind: "stop", type: "depart" } }),
-    writtenOf("p1", { piece: { from_s: T0, to_s: T0 + 40 * DAY, state: { kind: "orbit", around: "body:earth", elements: el }, mark: "planned" } }),
-    writtenOf("p2", { piece: { from_s: T0 + 40 * DAY, to_s: T0 + 300 * DAY, state: { kind: "course", course: { kind: "coast", around: "star", elements: el } }, mark: "planned" } }),
-    writtenOf("p3", { piece: { from_s: T0 + 300 * DAY, state: { kind: "orbit", around: "body:mars", elements: el }, mark: "planned" } }),
-    writtenOf("e2", { event: { at_s: T0 + 300 * DAY, kind: "stop", type: "arrive" } }),
-  ];
-  const mid = cancelWrites(f, T0 + 170 * DAY);
-  assert.deepEqual(mid.withdraw.sort(), ["e2", "p2", "p3"]);
-  assert.equal(mid.at, "");
-  assert.equal((mid.write[0] as { to_s: number }).to_s, T0 + 170 * DAY);
-  assert.deepEqual((mid.write[1] as { state: unknown }).state, { kind: "orbit", around: "star", elements: el });
-  // Before leaving: the parking orbit stays, open-ended, and the coast is withdrawn.
-  const early = cancelWrites(f, T0 + 10 * DAY);
-  assert.deepEqual(early.withdraw.sort(), ["e2", "p1", "p2", "p3"]);
-  assert.equal(early.at, "body:earth");
-  assert.equal((early.write[0] as { to_s?: number }).to_s, undefined);
-});
-
-test("fuel comes off at each arrival the clock passes, never at the press, and not past a cancel", () => {
-  const f = flight();
-  const kinds = { propellant: "propellant_t", jump: "jump_t" };
-  assert.deepEqual(fuelDue(f, T0, T0 + 10 * DAY, name, kinds), []);
-  assert.deepEqual(fuelDue(f, T0, T0 + 350 * DAY, name, kinds).map((w) => [w.value, w.at_s]), [[60, T0 + 300 * DAY]]);
-  // A jump over both arrivals takes the last one's levels.
-  assert.deepEqual(fuelDue(f, T0, T0 + 900 * DAY, name, kinds).map((w) => w.value), [20]);
+  // Cancelled at Mars: it stays there.
   f.ended = { at_s: T0 + 350 * DAY, how: "cancelled", words: "", at: "body:mars" };
-  assert.deepEqual(fuelDue(f, T0 + 300 * DAY, T0 + 900 * DAY, name, kinds), []);
   assert.deepEqual([flightNow(f, T0 + 900 * DAY).stage, flightNow(f, T0 + 900 * DAY).at], ["stayed", "body:mars"]);
+});
+
+test("one now: every flight screen reads the campaign's second from the same place", () => {
+  const ws = { birth_s: 435494880000000000n, time: { now_s: 3_150_000_000n } };
+  assert.equal(campaignSecond(ws), universeSecond(ws.birth_s, ws.time.now_s));
+  assert.equal(flightClock(ws), Number(campaignSecond(ws)));
+  assert.equal(campaignSecond({ birth_s: null, time: { now_s: 1 } }), null, "a clock that is not a second is no clock");
+  assert.equal(flightClock({ time: null }), null);
 });
 
 test("the ship's log closes a flight before the next one leaves at the same second", async () => {

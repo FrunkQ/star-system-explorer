@@ -10,7 +10,9 @@ import Voyage from "./Voyage.svelte";
  * charts the legs: jumps by the pack's rule, or flights there for real with
  * time at home and time aboard, fuel carried and refuel stops where the crew
  * knows of fuel. "Next stop" steps an explorer outward. Nobody hand-pilots:
- * the crew asks, the computer plans. Writes nothing to the universe.
+ * the crew asks, the computer plans. Flying a plan is one kernel write
+ * (`commit_flight`, through the session's write door), and every change to it
+ * is `change_flight` (FL1); a course "In full" is what Route used to show.
  */
 export const voyageView: ViewModule = {
   id: "sse.view.voyage",

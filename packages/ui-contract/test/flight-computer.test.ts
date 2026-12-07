@@ -2,7 +2,7 @@
 // and the strip and path pictures laid out from the kernel's figures.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { courseSpan, hardestWords, leavesWords, legOfCourse, mayFly, moveState, pathGeometry, placesInOrder, stripGeometry, verdictWord, type PlaceRow } from "../src/flight-computer.ts";
+import { hardestWords, legOfCourse, mayFly, moveState, pathGeometry, placesInOrder, stripGeometry, verdictWord, type PlaceRow } from "../src/flight-computer.ts";
 import type { CourseRow } from "../src/route.ts";
 
 const DAY = 86400;
@@ -100,12 +100,7 @@ test("the path picture fits the farthest point in the square, sun at the centre,
   assert.deepEqual(pathGeometry(undefined, undefined, 100).orbits, []);
 });
 
-test("words for times, pushes and leaving; a player flies only when the GM hands over the controls", () => {
-  assert.equal(courseSpan(5 * 3600), "5 hours");
-  assert.equal(courseSpan(259 * DAY), "259 days");
-  assert.equal(courseSpan(3000 * DAY), "8 years");
-  assert.equal(leavesWords(10, 0), "now");
-  assert.equal(leavesWords(43 * DAY, 0), "in 43 days");
+test("words for pushes; a player flies only when the GM hands over the controls", () => {
   assert.equal(hardestWords({ g: 0.456, for_s: 1, what: "capture burn" }), "0.46 g, capture burn");
   assert.equal(hardestWords({ g: 5, for_s: 180, what: "" }), "5 g for 3 min");
   assert.equal(mayFly({ authority: "gm" }, null), true);

@@ -6,6 +6,7 @@
 import type { Json } from "./json.ts";
 import type { Course, CourseRow, FlightAim } from "./route.ts";
 import { constant } from "./sheet.ts";
+import { spanWords } from "./span.ts";
 
 const DAY_S = constant("day");
 /** A drawing coordinate to a tenth of a pixel (SVG path data, never a figure shown to anyone). */
@@ -73,9 +74,10 @@ export function moveState(place: PlaceRow, at_s: number): Json | null {
 
 /**
  * The planned leg a chosen course is committed as (`commit_flight` legs, the shape `plan_voyage` legs are written in):
- * from now, waiting until the course leaves, arriving when it says. `left_t` is the reaction mass left on arrival.
+ * from now, waiting until the course leaves, arriving when it says. `left_t` is the reaction mass left on arrival;
+ * `tanks` is what the kernel keeps on arrival (kept kind to tonnes, `tanksLeft`).
  */
-export function legOfCourse(row: CourseRow, cand: Course | undefined, from: string, to: string, now_s: number, left_t: number): Json {
+export function legOfCourse(row: CourseRow, cand: Course | undefined, from: string, to: string, now_s: number, left_t: number, tanks: Record<string, number> = {}): Json {
   const from_s = Math.round(now_s);
   const leave = Math.max(from_s, Math.round(row.leaves_s));
   const to_s = leave + Math.max(1, Math.round(row.time_s));
@@ -100,7 +102,7 @@ export function legOfCourse(row: CourseRow, cand: Course | undefined, from: stri
     // A slingshot is flown past its world at the planner's time (TV16): seconds after the course leaves.
     ...(cand?.kind === "flyby" && cand.via ? { via: { body: cand.via.body, at_s: cand.via.at_s } } : {}),
   };
-  return { from_s, to_s, state: { kind: "course", course: { kind: "planned", course: leg } }, mark: "planned" };
+  return { from_s, to_s, state: { kind: "course", course: { kind: "planned", course: leg } }, mark: "planned", tanks };
 }
 
 /** The strip picture of a course row, in a box `w` by `h`: spans along time, burns as tall as their push. */
@@ -156,26 +158,12 @@ export function pathGeometry(track: readonly [number, number, number][] | undefi
   return { path, orbits, from: ends ? at(ends.from_at_leave_m) : null, toLeave: ends ? at(ends.to_at_leave_m) : null, toArrive: ends ? at(ends.to_at_arrive_m) : null };
 }
 
-/** Days, months or years for a course's time, in the list's own words. */
-export function courseSpan(s: number): string {
-  const d = s / DAY_S;
-  if (d < 2) return `${Math.max(1, Math.round(s / 3600))} hours`;
-  if (d < 1000) return `${Math.round(d)} days`;
-  return `${Math.round(d / 365.25)} years`;
-}
-
-/** When a course leaves, counted from now ("now", "in 43 days"). */
-export function leavesWords(leaves_s: number, now_s: number): string {
-  const d = (leaves_s - now_s) / DAY_S;
-  return d < 1 ? "now" : `in ${courseSpan(leaves_s - now_s)}`;
-}
-
 /** The hardest push in words ("0.46 g, capture burn"; "5 g for 3 min"). */
 export function hardestWords(h: CourseRow["hardest"]): string {
   const g = h.g >= 1 ? `${Math.round(h.g * 10) / 10} g` : `${Math.round(h.g * 100) / 100} g`;
   if (h.what) return `${g}, ${h.what}`;
   const m = h.for_s / 60;
-  return `${g} for ${m < 90 ? `${Math.max(1, Math.round(m))} min` : courseSpan(h.for_s)}`;
+  return `${g} for ${m < 90 ? `${Math.max(1, Math.round(m))} min` : spanWords(h.for_s)}`;
 }
 
 /** The risk word on a row's chip. */

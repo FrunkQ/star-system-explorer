@@ -6,7 +6,8 @@
   chosen one back to the console to commit. Presentation only.
 -->
 <script lang="ts">
-  import { constant, courseSpan, hardestWords, leavesWords, riskWord, type Course, type CourseRow, type FlightAim, type FlightComputer, type FlightDials, type RouteAsk, type RoutePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import { constant, hardestWords, riskWord, spanWords, whenWords, type Course, type CourseRow, type FlightAim, type FlightComputer, type FlightDials, type NavSystem, type RouteAsk, type RoutePlan, type ViewContext } from "../../../ui-contract/src/index.ts";
+  import CourseDetail from "./CourseDetail.svelte";
   import CoursePicture from "./CoursePicture.svelte";
 
   let {
@@ -22,6 +23,9 @@
     oncontrols,
     onfly,
     ondials,
+    nav = null,
+    nameOf = (a: string) => a,
+    starName,
   }: {
     ctx: ViewContext;
     /** The ask without aim and dials: where from, where to, which ship, from when; null when nothing is picked. */
@@ -38,7 +42,13 @@
     onfly: (row: CourseRow, cand: Course | undefined, plan: RoutePlan) => void;
     /** The dials as set, so the place list above words its places from the same wishes. */
     ondials?: (d: FlightDials) => void;
+    /** The system drawn behind a course opened in full (its orbits and belts). */
+    nav?: NavSystem | null;
+    nameOf?: (a: string) => string;
+    starName?: string;
   } = $props();
+  /** The course opened in full under its row (Route's chart and burns), by family. */
+  let opened = $state<string | null>(null);
 
   const AIMS: { id: FlightAim; words: string; does: string }[] = [
     { id: "hold", words: "Hold in orbit", does: "Brakes into a low orbit round {to} and stays there until told otherwise." },
@@ -163,21 +173,25 @@
           </div>
           {#if r.offered}
             <div class="pic"><CoursePicture row={r} track={c?.track} {start_s} /></div>
-            <span class="fig" data-leaves><i>Leaves</i>{leavesWords(r.leaves_s, start_s)}</span>
-            <span class="fig" data-time><i>Time</i>{courseSpan(r.time_s)}</span>
+            <span class="fig" data-leaves><i>Leaves</i>{r.leaves_s - start_s < constant("day") ? "now" : whenWords(r.leaves_s, start_s)}</span>
+            <span class="fig" data-time><i>Time</i>{spanWords(r.time_s)}</span>
             <span class="fig" data-fuel><i>Fuel</i>{Math.round(r.fuel_share * 100)}%</span>
             <span class="fig" data-hardest><i>Hardest push</i>{hardestWords(r.hardest)}</span>
             <span class="riskcell">
               <span class="risk" data-risk={r.risk.level}>{riskWord(r.risk.level)}</span>
               {#if r.risk.worst}<span class="muted small">{sentence(r.risk.worst)}</span>{/if}
-              {#if r.weightless_s > 2 * DAY_S}<span class="muted small" data-weightless>{courseSpan(r.weightless_s)} weightless</span>{/if}
+              {#if r.weightless_s > 2 * DAY_S}<span class="muted small" data-weightless>{spanWords(r.weightless_s)} weightless</span>{/if}
             </span>
             <span class="act">
               {#if flyingFamily === r.family}<span data-flying-this>flying this</span>
               {:else if mayPick}<button type="button" class="quiet-btn" data-fly-this={r.family} disabled={busy} onclick={() => plan && onfly(r, c, plan)}>Fly this</button>{/if}
+              {#if c}<button type="button" class="quiet-btn" data-course-open={r.family} aria-expanded={opened === r.family} onclick={() => (opened = opened === r.family ? null : r.family)}>{opened === r.family ? "Less" : "In full"}</button>{/if}
             </span>
           {/if}
         </div>
+        {#if r.offered && c && plan && opened === r.family}
+          <div class="full" role="row"><CourseDetail {ctx} {plan} course={c} {nav} where={ask ? Object.fromEntries(Object.entries(ask).filter(([k]) => k === "system" || k === "nav" || k === "fixture")) : null} now_s={start_s} {nameOf} {starName} /></div>
+        {/if}
       {/each}
     </div>
     <p class="muted small foot">The picture on each row: the path round the star, and beside it (below it on a phone) the trip as a line with each burn as a bar; a taller bar is a harder push. Dotted is waiting, a hollow bar is braking in the air, and the day is counted from now. Choosing a course is not piloting: the computer has charted each one and flies the one chosen.</p>
@@ -213,6 +227,10 @@
     color: var(--sse-ink-muted);
     margin: 0;
     font-weight: 500;
+  }
+  .full {
+    grid-column: 1 / -1;
+    border-top: 1px dashed var(--sse-rule);
   }
   .controls {
     font-size: 13px;

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { IN_SYSTEM_SHIPS, labelLanes } from "../../packages/ui-contract/src/voyage.ts";
 import { shipChoices } from "../../packages/ui-contract/src/route.ts";
-import { navShipOf, partyLander, voyageStart, voyageLogEntries, voyageFuelWrites, type PartyShip } from "../../packages/ui-contract/src/party.ts";
+import { navShipOf, partyLander, voyageStart, type PartyShip } from "../../packages/ui-contract/src/party.ts";
+import { flightOf, voyageLegs } from "../../packages/ui-contract/src/flight.ts";
 import { FUEL_FIELDS, fuelGauges, fuelNow, shipRecordOf, type FuelShip } from "../../packages/ui-contract/src/manifest.ts";
 import { Session } from "../../packages/ui-contract/src/session.ts";
 import { gmSeat, tableSeat } from "../../packages/ui-contract/src/seat.ts";
@@ -62,22 +63,24 @@ test("names along the axis never overlap; the start and the goal always get one"
 
 test("a flown voyage goes into the ship's flight log: leaving, the legs, arriving, parked at the end", async () => {
   const base: PackDoc = JSON.parse(readFileSync(new URL("../../packs/base-physics/pack.json", import.meta.url), "utf8"));
+  // base-nav gives the planner's parking rule, so the kernel parks the ship on arrival (no assumed height).
+  const navPack: PackDoc = JSON.parse(readFileSync(new URL("../../packs/base-nav/pack.json", import.meta.url), "utf8"));
   const nav = JSON.parse(readFileSync(new URL("../fixtures/nav/sol.json", import.meta.url), "utf8")) as { bodies: { address: string; name: string; radius_m: number }[] };
   const earth = nav.bodies.find((b) => b.name === "Earth")!.address;
   const mars = nav.bodies.find((b) => b.name === "Mars")!.address;
   const k = nodeKernel();
   try {
-    const s = await Session.open(k.client, gmSeat(), { id: "sol", seed: "party log" }, [base], k.scratch);
+    const s = await Session.open(k.client, gmSeat(), { id: "sol", seed: "party log" }, [base, navPack], k.scratch);
     const r = await s.planVoyage({ nav, ship: "fusion-torch", from: earth, to: mars, depart_s: 63_115_200_000 });
     assert.ok(r.ok, JSON.stringify(r));
     const plan = r.plan as SystemVoyagePlan;
-    const entries = voyageLogEntries(plan, nav.bodies);
-    assert.equal(entries.length, 2 + plan.voyage!.legs.length + 1, "leave, each leg, arrive, park");
+    // One door (FL1): the plan's legs go to commit_flight, which writes the log (leaving, the legs, arriving).
     const ship = "u:sol/construct:beowulf";
-    for (const e of entries) {
-      const w = await s.logFlight({ construct: ship, at_s: 0, ...e });
-      assert.ok(w.ok, JSON.stringify(w));
-    }
+    const c = await s.commitFlight({ construct: ship, legs: voyageLegs(plan, 63_115_200_000), at_s: 63_115_200_000, nav });
+    assert.ok(c.ok, JSON.stringify(c));
+    const f = flightOf(c.flight, ship)!;
+    assert.equal(f.legs.length, plan.voyage!.legs.length, "a leg for each leg planned");
+    assert.equal(f.stops.at(-1), mars);
     const arrive = 63_115_200_000 + Math.round(plan.voyage!.home_days * 86_400);
     const l = await s.flightLog({ construct: ship, where_at: arrive + 86_400, nav });
     assert.ok(l.ok, JSON.stringify(l));
@@ -87,9 +90,11 @@ test("a flown voyage goes into the ship's flight log: leaving, the legs, arrivin
     const mid = await s.flightLog({ construct: ship, where_at: arrive - 3600, nav });
     assert.ok(mid.ok);
     assert.equal((mid.at as { kind: string }).kind, "course");
-    const p = await Session.open(k.client, tableSeat(), { id: "sol", seed: "party log" }, [base], k.scratch);
+    const p = await Session.open(k.client, tableSeat(), { id: "sol", seed: "party log" }, [base, navPack], k.scratch);
     const refused = await p.logFlight({ construct: ship, at_s: 0, name: "x" });
     assert.equal(refused.ok, false, "players do not write the log");
+    const flown = await p.commitFlight({ construct: ship, legs: voyageLegs(plan, 63_115_200_000), at_s: 63_115_200_000, nav });
+    assert.equal(flown.ok, false, "nor commit a flight");
   } finally {
     await k.close();
   }
@@ -130,14 +135,20 @@ test("the party ship flies on what is in its tanks, and the voyage draws them do
     const fromHalf = await plan(now);
     const lastLeft = (v: typeof fromFull) => v.legs[v.legs.length - 1]!.propellant_left_t;
     assert.ok(lastLeft(fromHalf) < lastLeft(fromFull), `half tanks leave less: ${lastLeft(fromHalf)} vs ${lastLeft(fromFull)}`);
-    const writes = voyageFuelWrites(fromHalf, tanks.map((g) => g.tank), "Mars");
-    assert.equal(writes.length, 1, "only the tanks it has");
-    assert.equal(writes[0]!.reason, "voyage to Mars");
-    for (const w of writes) assert.ok((await s.setKept!({ address, ...w, at_s: 63_115_200_000 })).ok);
-    const after = await s.record!(address);
+    // Flown through the one door, the kernel keeps what the leg leaves in the tanks it has, dated at the arrival.
+    const depart = 63_115_200_000;
+    const c = await s.commitFlight({ construct: address, legs: voyageLegs({ voyage: fromHalf }, depart, tanks.map((g) => g.tank)), at_s: depart, nav });
+    assert.ok(c.ok, JSON.stringify(c));
+    const f = flightOf(c.flight, address)!;
+    const left = f.legs.at(-1)!.tanks ?? {};
+    assert.deepEqual(Object.keys(left), [FUEL_FIELDS.propellant], "only the tanks it has");
+    const before = await s.record!(address, f.arrive_s - 1);
+    assert.ok(before.ok);
+    assert.equal(before.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!.value, half, "nothing burned before it arrives");
+    const after = await s.record!(address, f.arrive_s);
     assert.ok(after.ok);
     const level = after.record.kept.find((x) => x.kind === FUEL_FIELDS.propellant)!;
-    assert.equal(level.value, writes[0]!.value);
+    assert.equal(level.value, lastLeft(fromHalf));
     assert.equal(level.history.length >= 2, true, "each change dated with its reason");
   } finally {
     await k.close();
