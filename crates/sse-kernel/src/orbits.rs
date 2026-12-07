@@ -649,7 +649,7 @@ pub fn perihelion_seasons(facts: &Facts, system: &Address, t: i64) -> BTreeMap<A
             }
             None => (o.rot, o.e),
         };
-        if !(e > 1e-9) {
+        if e.is_nan() || e <= 1e-9 {
             return None;
         }
         let px = [rot[0][0], rot[1][0], rot[2][0]];
