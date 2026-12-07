@@ -59,9 +59,9 @@ pub struct OceanSettings {
     /// Width of a boundary current's warm (or cold) water off its coast at
     /// the reference latitude, km, scaled elsewhere by Munk's β^(−1/3).
     pub boundary_width_km: f64,
-    /// Latitude at which `boundary_width_km` is read, degrees, with
-    /// Earth's spin and size.
-    pub boundary_reference_lat_deg: f64,
+    /// The β (northward change of the Coriolis parameter, 1/(m s)) where
+    /// `boundary_width_km` was observed: Earth's at 35°, 2Ω cos 35° / R.
+    pub boundary_reference_beta: f64,
     /// The sea's mesoscale eddies: their diffusivity, m²/s, and the depth
     /// of water they stir, m. Eddies need no coasts, so they carry heat
     /// across a sea with no basin walls (the Southern Ocean) and across the
@@ -238,10 +238,8 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         let ex = cs.moisture.exchange_m_s;
         rho_a * ex * (crate::air_heat::air_cp(cs, c, t) + liquid.latent_j_kg * dq) + b
     };
-    // The boundary width is Earth's, as observed: β there from the sheet.
-    let sheet = |id: &str| sse_physics::constant_or_base(id).unwrap_or(f64::NAN);
-    let beta_ref = 2.0 * sheet("omega_earth") * m::cos(ebm::rad(oc.boundary_reference_lat_deg))
-        / sheet("R_earth_mean");
+    // The boundary width is Earth's, as observed, at the β it was seen at.
+    let beta_ref = oc.boundary_reference_beta;
     let ne = n.saturating_sub(1);
     let mut g = Gyres {
         lat_deg: (0..ne).map(|k| edge_deg(k, n)).collect(),
@@ -269,7 +267,7 @@ pub fn layout(cs: &ClimateSettings, c: &Conditions) -> Option<Gyres> {
         heat_j_m3_k: cv,
         share: oc.gyre_contrast_share,
         mixed_m: cs.heat_capacity.mixed_layer_m,
-        year_s: (c.year_days * sheet("day")).max(1.0),
+        year_s: ebm::year_s(c),
         lambda_w_m2_k: vec![0.0; ne],
     };
     for k in 0..ne {
