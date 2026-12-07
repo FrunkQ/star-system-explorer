@@ -1,7 +1,7 @@
 # IC3: dry worlds radiate as σT⁴, on the ground the year reaches
 
 Built by the thread "Build seasonal ice caps in the climate", 7 Dec 2026, after IC1 (held back there) and IC2. Core
-lane: seven contract lines move (two from IC3, five from the shared air heat capacity).
+lane: seven contract lines move.
 
 ## What changed
 
