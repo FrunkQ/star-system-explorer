@@ -1,12 +1,12 @@
 <script lang="ts">
   import { untrack } from "svelte";
   // A station or land construct built from its description (renderer station-design.ts): plans from above and from the
-  // side with call-outs, or the 3D model; a shape switch and a remix. Sizes come from the record and the base-ships
-  // rules; the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
+  // side with call-outs, or the 3D model; a shape switch and a remix. Every figure is the kernel's station sums (SS2,
+  // asked twice: what the shape is sized from, then the frame it drew); the shape only arranges. The design is kept as a recipe ({ shape, seed, overrides }), reported through
   // `onchange` so the owner can save it on the construct as `construct.design`. `locked` (play desks) hides the shape
   // and remix, keeping turning and framing: play never changes a construct's look.
-  import { createStage, designStation, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationLimits, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage } from "../../../renderer/src/index.ts";
-  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
+  import { buildStation, createStage, narrateStation, pickShape, SHIP_DEVICE, stationLayer, stationViews, type StationLayout, type StationRecipe, type StationRecord, type StationRules, type StationShape, type StationSkin, type StationView, type StationView3D, type Stage } from "../../../renderer/src/index.ts";
+  import { DEFAULT_VIEW, SEEN_ELEVATION, viewOptions, WHY_TRUE_HELD, deviceWireLook, keepWireLook, type StationSums, type StationSumsAsk, type ViewChoice, type ViewControlsSpec } from "../../../ui-contract/src/index.ts";
   import { ViewControls } from "../../../chart-grammar/src/index.ts";
 
   const CONTROLS: ViewControlsSpec = { styles: { chart: true, "3d": true, true: WHY_TRUE_HELD, wireframe: true }, flat: true };
@@ -15,7 +15,7 @@
     station,
     rules,
     shapes,
-    limits,
+    sums,
     skin,
     recipe,
     locked = false,
@@ -25,7 +25,8 @@
     station: StationRecord;
     rules: StationRules;
     shapes: Record<string, StationShape>;
-    limits: StationLimits;
+    /** The kernel's station sums (`session.stationSums`). */
+    sums: (a: StationSumsAsk) => Promise<{ ok: true; sums: StationSums } | { ok: false; message: string }>;
     skin?: StationSkin;
     /** Where the plans start; left out, the shape the description fits best. */
     recipe?: StationRecipe;
@@ -51,10 +52,26 @@
   }
   const W = 560;
   const H = 240;
-  const layout = $derived<StationLayout>(designStation(station, rules, shapes, limits, { shape: shapeId, seed, ...(overrides ? { overrides } : {}) }));
-  const views = $derived(stationViews(layout, [W, H], framing));
-  const words = $derived(narrateStation(layout, shapes[layout.shape]!));
-  const canClose = $derived(layout.parts.some((p) => p.surface === "solar" || p.surface === "radiators"));
+  // The kernel's sums, two asks per design; only the latest design's answer lands.
+  let layout = $state.raw<StationLayout | null>(null);
+  let sumsFailed = $state<string | null>(null);
+  let asked = 0;
+  $effect(() => {
+    const recipeNow: StationRecipe = { shape: shapeId, seed, ...(overrides ? { overrides } : {}) };
+    const rec = $state.snapshot(station) as StationRecord;
+    const id = ++asked;
+    const ask = async (a: StationSumsAsk) => {
+      const r = await sums(a);
+      if (!r.ok) throw new Error(r.message);
+      return r.sums;
+    };
+    void buildStation(rec, rules, shapes, recipeNow, ask)
+      .then((l) => id === asked && ((layout = l), (sumsFailed = null)))
+      .catch((e) => id === asked && (sumsFailed = e instanceof Error ? e.message : String(e)));
+  });
+  const views = $derived(layout ? stationViews(layout, [W, H], framing) : null);
+  const words = $derived(layout ? narrateStation(layout, shapes[layout.shape]!) : "");
+  const canClose = $derived(layout?.parts.some((p) => p.surface === "solar" || p.surface === "radiators") ?? false);
 
   let canvas = $state<HTMLCanvasElement | null>(null);
   // The 3D model: a layer on the world stage (step D), built once per design and redrawn as the camera turns.
@@ -97,8 +114,9 @@
   });
   $effect(() => {
     const s = stage;
-    if (!s || !skin) return;
-    void s.setLayer(stationLayer(layout, skin, { segments, seed })).then((m) => {
+    const l = layout;
+    if (!s || !skin || !l) return;
+    void s.setLayer(stationLayer(l, skin, { segments, seed })).then((m) => {
       if (stage === s) model = m;
     });
   });
@@ -162,7 +180,7 @@
   </figure>
 {/snippet}
 
-<section class="plans" data-station-plans data-shape={layout.shape} data-mega={layout.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
+<section class="plans" data-station-plans data-shape={layout?.shape} data-mega={layout?.mega ? (layout.mega.fictional ? "fictional" : "yes") : undefined}>
   <ViewControls spec={CONTROLS} choice={view} onchange={setView} compact />
   <div class="bar">
     {#if !locked}
@@ -183,6 +201,11 @@
       <div class="model" bind:this={host}><canvas bind:this={canvas} data-station-model onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onwheel={wheel}></canvas></div>
     </figure>
   {/if}
+  {#if sumsFailed}
+    <p class="notes" data-station-sums-failed>The station's sums could not be worked out: {sumsFailed}</p>
+  {:else if !layout || !views}
+    <p class="words" data-station-sums-waiting>Working out the station's sums…</p>
+  {:else}
   {#if !modelShown || failed || !skin}
     {@render plan(views.top, views.clipped ? "From above (power arrays left out)" : "From above")}
     {@render plan(views.side, views.clipped ? "Side (power arrays left out)" : "Side")}
@@ -198,6 +221,7 @@
     <ul class="notes">
       {#each layout.notes as n, i (i)}<li>{n}</li>{/each}
     </ul>
+  {/if}
   {/if}
 </section>
 
