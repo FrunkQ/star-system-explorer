@@ -48,6 +48,14 @@ pub struct Colourant {
     /// `light_cap` times. Power 0: limited by the parent gas coming up, not by light.
     pub light_power: f64,
     pub light_cap: f64,
+    /// How long a particle lasts once made, Earth years: the amount at a place follows the sunlight there over
+    /// that long before the date (L4). None: far longer than any year, so the year's mean sunlight.
+    #[serde(default)]
+    pub life_years: Option<f64>,
+    /// How the particles' absorption follows the sunlight they have taken in: (local over reference)^power times
+    /// the sheet's imaginary index, at most `light_cap` times. 0: as the sheet everywhere.
+    #[serde(default)]
+    pub darkening_power: f64,
     /// How the amount follows gravity: (g_ref / g)^power (particles stay up longer under weaker gravity).
     pub gravity_power: f64,
     pub reference: Reference,
@@ -88,6 +96,13 @@ pub struct Reference {
     pub other_shares: Vec<f64>,
     pub flux_w_m2: f64,
     pub gravity_m_s2: f64,
+    /// The latitude the reference amount was measured at, and the reference world's obliquity, degrees: the
+    /// amount follows the year's mean sunlight there (L4). None: a layer the winds spread evenly over the world,
+    /// measured as a world mean, which keeps its amount at every latitude.
+    #[serde(default)]
+    pub lat_deg: Option<f64>,
+    #[serde(default)]
+    pub obliquity_deg: f64,
 }
 
 /// A colourant as one world makes it.
@@ -111,7 +126,130 @@ pub struct Made {
     /// The world's own factor (the Air box), when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub set_by_hand: Option<f64>,
+    /// L4: what the amount's starlight factor is before its cap, and the row's power, cap, particle life and
+    /// darkening: a place's own sunlight moves the amount and the particles' absorption from these.
+    #[serde(default)]
+    pub light_world: f64,
+    #[serde(default)]
+    pub light_power: f64,
+    #[serde(default)]
+    pub light_cap: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub life_years: Option<f64>,
+    #[serde(default)]
+    pub darkening_power: f64,
+    /// The sunlight at the reference's latitude over the reference world's year, as a share of its world mean
+    /// ([`sun_shape`]). None: the amount is even over the world.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sun_ref: Option<f64>,
     pub why: String,
+}
+
+impl Made {
+    /// A place's amount, as a share of `tau_belt`/`tau_zone`, and its particles' absorption factor, from the
+    /// sunlight there as a share of the world mean ([`sun_shape`]).
+    pub fn local(&self, sun: f64) -> (f64, f64) {
+        let Some(s_ref) = self.sun_ref.filter(|s| *s > 0.0) else {
+            return (1.0, 1.0);
+        };
+        let r = (sun / s_ref).max(0.0);
+        let pw = |p: f64| if p == 0.0 { 1.0 } else { m::pow(r, p) };
+        let cap = self.light_cap.max(0.0);
+        let base = self.light_world.min(cap);
+        let amount = if base > 0.0 {
+            (self.light_world * pw(self.light_power)).min(cap) / base
+        } else {
+            1.0
+        };
+        (amount, pw(self.darkening_power).min(cap.max(1.0)))
+    }
+}
+
+/// Steps over the year a place's sunlight is averaged from.
+const SUN_STEPS: usize = 72;
+
+/// Latitude step of a world's table of sunlight by latitude ([`sun_table`]), degrees.
+pub const SUN_STEP_DEG: f64 = 2.0;
+
+/// Daily-mean sunlight at a latitude, as a share of the world's mean, averaged over the year before `phase`
+/// (0: northern spring) with each earlier step weighted e^(−age / life): a made thing that lasts `life` (a
+/// share of the year; None: for ever, so the year's mean) is there in proportion. `orbit` gives the solar
+/// longitude, degrees, and the sunlight factor (a / r)² at a phase.
+fn sun_with(
+    obliquity_deg: f64,
+    lat_deg: f64,
+    phase: f64,
+    life: Option<f64>,
+    orbit: impl Fn(f64) -> (f64, f64),
+) -> f64 {
+    let e = obliquity_deg * m::PI / 180.0;
+    let (mut s, mut ws) = (0.0, 0.0);
+    for j in 0..SUN_STEPS {
+        let age = j as f64 / SUN_STEPS as f64;
+        let w = match life {
+            None => 1.0,
+            Some(l) if l > 0.0 => m::exp(-age / l),
+            Some(_) => {
+                if j == 0 {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+        };
+        if w <= 0.0 {
+            continue;
+        }
+        let (ls, dist) = orbit(phase - age);
+        let decl = m::asin(m::sin(e) * m::sin(ls * m::PI / 180.0)) * 180.0 / m::PI;
+        s += w * 4.0 * dist * sse_climate::ebm::insolation(1.0, lat_deg, decl);
+        ws += w;
+    }
+    if ws > 0.0 {
+        s / ws
+    } else {
+        0.0
+    }
+}
+
+/// This world's sunlight at a latitude on a date ([`sun_with`]), with a made thing's life in Earth years.
+pub fn sun_shape(c: &Conditions, lat_deg: f64, phase: f64, life_years: Option<f64>) -> f64 {
+    let life = life_years.map(|y| y * 365.25 / c.year_days.max(1e-9));
+    sun_with(c.obliquity_deg, lat_deg, phase, life, |ph| {
+        sse_climate::ebm::orbit_at(c, ph - m::floor(ph))
+    })
+}
+
+/// A colourant's sunlight at each latitude from the south pole by [`SUN_STEP_DEG`] on a date; empty where its
+/// amount is even over the world.
+pub fn sun_table(c: &Conditions, made: &Made, phase: f64) -> Vec<f64> {
+    if made.sun_ref.is_none() {
+        return vec![];
+    }
+    let n = m::round(180.0 / SUN_STEP_DEG) as usize;
+    (0..=n)
+        .map(|i| sun_shape(c, -90.0 + i as f64 * SUN_STEP_DEG, phase, made.life_years))
+        .collect()
+}
+
+/// A latitude's value from a [`sun_table`].
+pub fn sun_at(table: &[f64], lat_deg: f64) -> f64 {
+    if table.is_empty() {
+        return 1.0;
+    }
+    let x = ((lat_deg + 90.0) / SUN_STEP_DEG).clamp(0.0, (table.len() - 1) as f64);
+    let i = (m::floor(x) as usize).min(table.len().saturating_sub(2));
+    let f = x - i as f64;
+    match table.get(i + 1) {
+        Some(b) => table[i] + (b - table[i]) * f,
+        None => table[i],
+    }
+}
+
+/// The year's mean sunlight at the reference's latitude, as a share of its world mean, on a round orbit.
+fn sun_of_reference(r: &Reference) -> Option<f64> {
+    r.lat_deg
+        .map(|lat| sun_with(r.obliquity_deg, lat, 0.0, None, |ph| (360.0 * ph, 1.0)))
 }
 
 /// A colourant this world's air does not make, and why in plain words (`id` "metal_poor": the whole air is too
@@ -210,15 +348,15 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
             .get(&r.id)
             .copied()
             .filter(|v| v.is_finite() && *v >= 0.0);
-        let light = if r.reference.flux_w_m2 > 0.0 {
+        let light_world = if r.reference.flux_w_m2 > 0.0 {
             m::pow(
                 (c.flux_w_m2 * c.shade.kept_share()).max(0.0) / r.reference.flux_w_m2,
                 r.light_power,
             )
-            .min(r.light_cap.max(0.0))
         } else {
             1.0
         };
+        let light = light_world.min(r.light_cap.max(0.0));
         let grav = if c.gravity_m_s2 > 0.0 {
             m::pow(r.reference.gravity_m_s2 / c.gravity_m_s2, r.gravity_power)
         } else {
@@ -358,6 +496,17 @@ pub fn made(gs: &GiantSettings, c: &Conditions, decks: &[Deck]) -> (Vec<Made>, V
             colour: r.colour,
             natural_tau: natural,
             set_by_hand: by_hand,
+            light_world,
+            light_power: r.light_power,
+            light_cap: r.light_cap,
+            life_years: r.life_years,
+            darkening_power: r.darkening_power,
+            // Set by hand where nature makes none: even, as the reference world's amount.
+            sun_ref: if reason.is_none() {
+                sun_of_reference(&r.reference)
+            } else {
+                None
+            },
             why,
         });
     }
