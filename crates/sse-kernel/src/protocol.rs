@@ -260,6 +260,16 @@ pub enum Request {
         #[ts(type = "unknown[]")]
         packs: Vec<serde_json::Value>,
     },
+    /// The one pack fingerprint (pack contract `sse.pack/2` section 5,
+    /// `id@version#hex` of the canonical content hash) of each pack given,
+    /// or of the loaded stack's packs, bottom first, when none are given.
+    /// Saves key pack stubs on it; the store records it on publish.
+    #[op(trivial, reads, answers = "pack_fingerprints")]
+    PackFingerprint {
+        #[serde(default)]
+        #[ts(type = "unknown[]", optional)]
+        packs: Vec<serde_json::Value>,
+    },
     #[op(trivial, writes, answers = "universe_opened")]
     OpenUniverse { id: String, seed: String },
     #[op(
@@ -4846,6 +4856,9 @@ pub enum Response {
     StackRejected {
         report: String,
         issues: Vec<String>,
+    },
+    PackFingerprints {
+        fingerprints: Vec<String>,
     },
     UniverseOpened {
         root: String,

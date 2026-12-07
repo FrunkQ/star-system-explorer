@@ -267,7 +267,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "so.label.throne-world.v1",
      "tag": "so.label.throne-world",

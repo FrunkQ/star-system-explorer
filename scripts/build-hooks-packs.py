@@ -120,7 +120,7 @@ def pack(id_, kind, label, about, group, tags, rules):
             "about": {"label": label, "text": about},
             "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.",
                      "groups": [group], "tags": tags},
-            "rules": rules,
+            "tag_rules": rules,
         }},
     }
 

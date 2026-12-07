@@ -15,7 +15,7 @@
     "fictional": false,
     "note": "Track RK, package RK6 (handover/design/SSE4-atomic-rockets-plan.md section 6). Published on Explorers, not built into SSE4. Built by scripts/build-paper-spacecraft.py; do not edit by hand."
    },
-   "credit": [
+   "credits": [
     "Figures from NASA, NASA contractor and US Naval Academy reports (US Government works) and from Parkin 2018 (arXiv:1805.01306); each figure names its study. Our selection, arrangement and words are Apache-2.0."
    ],
    "engines": {
@@ -608,7 +608,7 @@
      "about": "Fission fragments thrown straight out at 1.7% of light speed: half a million seconds of impulse, and 10 lbf of thrust."
     }
    },
-   "waiting": {
+   "proposed_craft": {
     "paper.starshot": {
      "study": "Breakthrough Starshot point design",
      "year": 2018,

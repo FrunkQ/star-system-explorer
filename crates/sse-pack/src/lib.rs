@@ -272,16 +272,17 @@ pub fn valid_id(id: &str) -> bool {
     parts.len() >= 2
         && parts.iter().all(|p| {
             !p.is_empty()
-                && p
-                    .bytes()
+                && p.bytes()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
         })
 }
 
 /// Pack id prefixes with a fixed meaning: `sse.` official packs (published
-/// by staff only), `local.` a pack not yet published (renamed to
-/// `<handle>.<name>` on publish; the store refuses it).
-pub const RESERVED_PREFIXES: [&str; 2] = ["sse.", "local."];
+/// by staff only), `campaign.` the app's own packs (made by its editors and
+/// agents inside a campaign), `local.` a pack a person made and has not yet
+/// published (renamed to `<handle>.<name>` on publish). The store refuses
+/// `campaign.` and `local.` from everyone, `sse.` from all but staff.
+pub const RESERVED_PREFIXES: [&str; 3] = ["sse.", "campaign.", "local."];
 
 /// Whether `id` belongs to an official pack, which may name its entries bare.
 pub fn is_official(id: &str) -> bool {

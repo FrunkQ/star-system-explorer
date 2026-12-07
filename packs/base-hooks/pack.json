@@ -68,7 +68,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "access.gas-skimming.v1",
      "tag": "access.gas-skimming",

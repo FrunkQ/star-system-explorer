@@ -269,7 +269,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "nf.label.homeworld.v1",
      "tag": "nf.label.homeworld",

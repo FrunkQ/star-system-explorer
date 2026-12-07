@@ -5,6 +5,7 @@
 import { bundlePack, namedFiles } from "./pack-bundle.ts";
 import { aboutOf, contentsKeys, isNeutralKey, labelOf, shelfWords, type PackAbout, type PackLabel } from "./pack-label.ts";
 import type { PackDoc } from "./physics.ts";
+import { outsideNamespace } from "./pack-layering.ts";
 
 type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
@@ -63,6 +64,10 @@ export function checkPack(pack: unknown): PackCheck {
   for (const r of (p.requires ?? []) as unknown[]) {
     const x = r as { id?: unknown; range?: unknown };
     if (!validId(x?.id) || typeof x?.range !== "string") problems.push("a requirement is not an id and a version range");
+  }
+  if (!problems.length) {
+    const outside = outsideNamespace(p);
+    if (outside.length) problems.push(`it names entries outside its own namespace (${p.id.split(".")[0]}.): ${outside.slice(0, 5).join(", ")}${outside.length > 5 ? ` and ${outside.length - 5} more` : ""}`);
   }
   if (!problems.length) {
     const a = aboutOf(p);

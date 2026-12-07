@@ -89,7 +89,10 @@ fn shipped_packs_read_their_titles_and_credits() {
     // Contract sse.pack/2: base-names carries the one `about` block (its old
     // plain sentence and stray `notice` list would now be refused).
     let names = about_of(get("base-names"));
-    assert!(names.summary.unwrap().starts_with("SSE4's built-in name schemes"));
+    assert!(names
+        .summary
+        .unwrap()
+        .starts_with("SSE4's built-in name schemes"));
     assert_eq!(names.credits.len(), 4);
 }
 

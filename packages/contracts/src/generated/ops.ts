@@ -7,6 +7,7 @@ import type { Response } from "./Response";
 export const OPS = {
   hello: { cost: "trivial", reads: true, gm: false, answers: ["hello"] },
   load_stack: { cost: "light", reads: false, gm: false, answers: ["stack_loaded", "stack_rejected"] },
+  pack_fingerprint: { cost: "trivial", reads: true, gm: false, answers: ["pack_fingerprints"] },
   open_universe: { cost: "trivial", reads: false, gm: false, answers: ["universe_opened"] },
   set_authored: { cost: "trivial", reads: false, gm: true, answers: ["authored"] },
   set_authored_batch: { cost: "light", reads: false, gm: true, answers: ["authored"] },

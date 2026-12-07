@@ -145,7 +145,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "hook.long-night.v1",
      "tag": "hook.long-night",

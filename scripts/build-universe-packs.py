@@ -151,7 +151,7 @@ def pack(id_, label, about, prefix, groups, tags, templates, rules, dressing, le
             "tags": {"about": "Tags this pack names (tags design, TG1): labels only, never an input to physics.",
                      "groups": groups, "tags": declared},
             "templates": {"templates": templates},
-            "rules": rules,
+            "tag_rules": rules,
             "dressing": {"about": f"{label}: which worlds get a port, a base or a faction's presence, and why.", "rules": dressing},
             "lenses": lenses,
         }},

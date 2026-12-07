@@ -56,7 +56,7 @@
      }
     ]
    },
-   "rules": [
+   "tag_rules": [
     {
      "id": "intrigue.anomalous-signal.v1",
      "tag": "intrigue.anomalous-signal",

@@ -113,7 +113,10 @@ fn intrigue_is_optional_seeded_and_gm_only() {
     // With every chance at 1 the hooks all land, and the GM sees them; a
     // player sees none (the tags carry no tier: GM-only until disclosed).
     let mut sure = pack("packs/intrigue/pack.json");
-    for r in sure["provides"]["other"]["rules"].as_array_mut().unwrap() {
+    for r in sure["provides"]["other"]["tag_rules"]
+        .as_array_mut()
+        .unwrap()
+    {
         r["chance"] = 1.0.into();
     }
     let (mut k, sys) = sol_with(stack(vec![pack("packs/base-hooks/pack.json"), sure]));
