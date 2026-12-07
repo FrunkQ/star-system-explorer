@@ -140,14 +140,15 @@ pub(crate) fn surveyed(
     // Quick is in the record through its settings (the Orbit level's). L7: a real world's measured heights (by
     // id, loaded by `resolve`) replace the generated ones from the first stage that reads ground, and its IAU
     // names replace the invented names of the real features the map holds.
-    let survey = sse_kept::get_keyed::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
-        settings: &s,
-        body: &body,
-        seed: &seed,
-        epoch_gyr,
-        opts: &opts,
-        measured: w.measured.as_ref().map(|m| m.world.as_str()),
-    });
+    let survey =
+        sse_kept::get_keyed::<sse_surface::kept::SurveyWorld>(&sse_surface::kept::SurveyAsk {
+            settings: &s,
+            body: &body,
+            seed: &seed,
+            epoch_gyr,
+            opts: &opts,
+            measured: w.measured.as_ref().map(|m| m.world.as_str()),
+        });
     if let Err(e) = survey.as_ref() {
         return Err(err("survey_refused", e.clone()));
     }
