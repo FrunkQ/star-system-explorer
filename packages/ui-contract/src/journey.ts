@@ -143,7 +143,7 @@ export interface JourneyPlan {
 
 export type JourneyPlanned = { ok: true; plan: JourneyPlan } | { ok: false; why: string };
 
-/** One view's camera at a moment: what the journey port is told (`JourneyPort.aim`). */
+/** One view's camera at a moment: what a journey puts on that view's port (view-port.ts `ViewPort.set`). */
 export interface JourneyCamera {
   entry: number;
   rung: LadderRung;
@@ -178,20 +178,8 @@ export interface JourneyFrame {
   done: boolean;
 }
 
-/**
- * The journey port (5.3): what a view that can be travelled through answers. Declared here for GZ3, which adds it
- * to `ViewModule`; views keep their own renderers and their own camera code.
- */
-export interface JourneyPort {
-  /** The rungs this view draws. */
-  readonly rungs: readonly LadderRung[];
-  /** Put your camera here. Called every frame the view is drawn on a journey. */
-  aim(cam: JourneyCamera): void;
-  /** Are your reads in for this target? The player holds the journey on the rung before until they are. */
-  ready(cam: Pick<JourneyCamera, "rung" | "target">): boolean;
-  /** What is at the middle of the frame, for the caption and the place line. */
-  centre(): { address: string; label: string } | null;
-}
+// The journey port (5.3) is now the one view port (view-port.ts `ViewPort`, step E): a journey puts each view's camera
+// with `set` every frame, waits on `settled("proper")` for its reads, and captures with `drawn()`.
 
 // --- vectors ---------------------------------------------------------------------------------------------------
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

@@ -193,7 +193,12 @@ try {
   assert.equal(await gm.locator("[data-surface]").getAttribute("data-lander-drawn"), "dark", "the lamps wait for the GM's switch");
   await gm.locator("[data-walk-pad] [data-lamps]").check();
   await gm.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 });
-  await pl.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 });
+  // The table hears the switch with the GM's pose; if it stays dark, say what each screen holds (7 Dec 2026: a pose
+  // change whose one frame fell inside the 250 ms between sends was never sent).
+  await pl.waitForSelector("[data-surface][data-lander-drawn='lit']", { timeout: 15000 }).catch(async (e) => {
+    const marks = (p) => p.locator("[data-surface]").evaluate((s) => ({ drawn: s.dataset.landerDrawn, verdict: s.dataset.verdict, tier: s.dataset.tier, phase: s.dataset.phase, walk: s.dataset.walk }));
+    throw new Error(`${e.message}\nGM screen: ${JSON.stringify(await marks(gm))}; table: ${JSON.stringify(await marks(pl))}`);
+  });
   await gm.waitForTimeout(800);
   await shot(gm, "rt-6b-gm-lander-night");
   await gm.locator('[data-walk-pad] [data-time="midday"]').click();

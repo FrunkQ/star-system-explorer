@@ -172,7 +172,7 @@ pub(crate) fn write(
                     }
                     also.push(a.clone());
                     match &here {
-                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. })) => {
+                        Some(s @ (State::Orbit { .. } | State::Landed { .. } | State::Docked { .. } | State::Mounted { .. } | State::BetweenStars { .. } | State::Adrift { .. })) => {
                             seeds.push((a.clone(), seed(s.clone(), format!("split from {construct}"))));
                         }
                         Some(_) => notes.push(format!("{a} split from {construct} on a course or past its end: give it its own first piece")),
@@ -414,7 +414,9 @@ pub(crate) fn on_release(
                 _ => None,
             }
         }
-        (s @ (State::Landed { .. } | State::BetweenStars { .. }), _) => Some(s.clone()),
+        (s @ (State::Landed { .. } | State::BetweenStars { .. } | State::Adrift { .. }), _) => {
+            Some(s.clone())
+        }
         _ => None,
     };
     let Some(state) = state else {
@@ -1203,6 +1205,7 @@ fn stage(p: &Piece, t_s: i64) -> &'static str {
         State::Docked { .. } => "docked",
         State::Mounted { .. } => "mounted",
         State::BetweenStars { .. } => "between_stars",
+        State::Adrift { .. } => "adrift",
         State::Track { .. } => "coasting",
         State::Gone { .. } => "gone",
     }
@@ -1456,6 +1459,8 @@ struct LegOut {
     to_s: i64,
     course: String,
     tanks: BTreeMap<String, f64>,
+    /// Left adrift (FL2): no arrive stop.
+    adrift: bool,
 }
 
 /// A leg's pieces, from, to and course: a planned course inside a system is
@@ -1498,8 +1503,18 @@ fn leg_pieces(
             }
             Ok((vec![raw.clone()], vec![], vec![], names(l, "means")))
         }
+        // Left adrift off any system (FL2): a stay, not a trip, open-ended
+        // unless it says when it stops; it reaches no place, so it has no
+        // arrive stop and leaves no tank levels.
+        State::Adrift { from, to, .. } => {
+            if leg.get("tanks").is_some() {
+                return Err(bad("a craft left adrift arrives nowhere, so its leg leaves no tank levels"));
+            }
+            let name = |o: &Option<String>| o.clone().unwrap_or_default();
+            Ok((vec![raw.clone()], vec![], vec![], [name(from), name(to), "adrift".into()]))
+        }
         _ => Err(bad(
-            "a flight's legs are planned courses inside a system (course kind planned) or legs between the stars",
+            "a flight's legs are planned courses inside a system (course kind planned), legs between the stars, or left adrift",
         )),
     }
 }
@@ -1639,6 +1654,7 @@ pub(crate) fn commit(
             .filter_map(|p| p.to_s)
             .max()
             .unwrap_or(leave_s);
+        let adrift = ps.iter().any(|p| matches!(p.state, State::Adrift { .. }));
         legs.push(LegOut {
             from,
             to,
@@ -1647,6 +1663,7 @@ pub(crate) fn commit(
             to_s,
             course,
             tanks,
+            adrift,
         });
         solved.extend(ps);
         marks.extend(ms);
@@ -1697,7 +1714,7 @@ pub(crate) fn commit(
     // A level's reason names the place as people do ("voyage to Mars"); a place the system does not hold keeps its address.
     let names = Lenient { inner: nav };
     let mut kept = vec![];
-    for l in &legs {
+    for l in legs.iter().filter(|l| !l.adrift) {
         let e = put(
             &mut u.record,
             &root,

@@ -2849,6 +2849,48 @@ ND6 (new-physics demo 2.5): each pack's sources, fudge list (declared, plus ever
 |---|---|---|---|
 | `pack` | `Option<String>` | optional |  |
 
+## `check_block`
+
+Draft one physics block from a form and check it (the block creator; drive API design 4.7). `form` is one Equation: its worded name, its formula, and every letter with the line it comes in on (an input of the block, a Look up on the data sheet, or a Model number with its grade and source). The kernel turns it into an `sse.box/1` box and checks it against the stack in force exactly as a load would: units through the formula, every letter wired, the worked examples, the box's own tests. `doc` checks a box written by hand (or by Orac) the same way. Its id is `local.<name>`: `sse.`, `campaign.`, another maker's first word and an id already in the stack are refused, with a free name offered. Every problem is answered in words. Read-only: the box goes into a change set (`try_changes`).
+
+- light, reads
+- Answers: `block_checked`
+- Edge: compiles one box and runs its worked examples; read only
+
+| argument | type | | what |
+|---|---|---|---|
+| `form` | `Option<crate::block_maker::BlockForm>` | optional |  |
+| `doc` | `Option<serde_json::Value>` | optional |  |
+
+## `edit_flow`
+
+Add, remove and rewire the nodes of a physics flow, publish a kind from it, or set a node's value (the physics creator; drive API design 4.7). The edits apply in order to the flow in force (a list of edits, never a whole copy of the flow); `boxes` are drafted boxes not yet in the stack, so a new node can use one. The answer is the edited flow, every problem in words (an unwired port, a unit that does not match, an unknown block, a kind two flows would publish), each change said in words, every node's ports with which are wired, each of the flow's own checks that no longer holds (with what it expected and what it now gives; never re-based silently) and, given `inputs`, each published value before and after with whether the world's own fact follows. Tests whose kinds the flow no longer publishes are dropped and named. Read-only.
+
+- light, reads
+- Answers: `flow_edited`
+- Edge: compiles one flow and, given inputs, runs it twice; read only
+
+| argument | type | | what |
+|---|---|---|---|
+| `flow` | `String` | required |  |
+| `edits` | `Vec<crate::block_maker::FlowEdit>` | required |  |
+| `boxes` | `Option<Vec<serde_json::Value>>` | optional |  |
+| `inputs` | `Option<BTreeMap<String,InputSpec>>` | optional |  |
+
+## `try_changes`
+
+Check a whole change to the physics (`sse.changes/1` sets; block editing design 7.1). `adopted` are the sets already accepted, in order; `draft` is the one being written. The kernel builds `campaign.physics` from the packs below it plus the sets, one after another, exactly as a load will: each set's blocks and flow edits, then every drafted box and edited flow compiled, its examples and checks run, and one publisher per kind. Each set is answered in words. A set that does not apply (a problem, or one of the flow's own checks no longer holding) is reported and left out of the pack, never dropped from the list. `inputs` (by flow) give each published value before any set and after them all, with whether the world's own fact follows. Read-only: the pack in the answer is what adopting would load.
+
+- light, reads
+- Answers: `changes_tried`
+- Edge: compiles each touched flow and box once per set and runs their checks; read only
+
+| argument | type | | what |
+|---|---|---|---|
+| `adopted` | `Vec<crate::block_maker::ChangeSet>` | optional |  |
+| `draft` | `Option<crate::block_maker::ChangeSet>` | optional |  |
+| `inputs` | `Option<BTreeMap<String,BTreeMap<String,InputSpec>>>` | optional |  |
+
 ## `atmosphere_advice`
 
 ATMOS: advice on a world's air (editing design 11A). What the rock gives off from the mantle's redox ("the science expects"), how the hand-set air differs from it, the pairs in it that do not go together (E8) and how long they last, and one `set_authored_batch` for "Suggest an atmosphere". Reads the body's facts at `at_s` (absent: all of them); `facts` is laid over them (a draft mix). Advice only: nothing is written or refused. Read-only.

@@ -50,7 +50,8 @@ try {
     await gm.getByRole("button", { name: "Ask", exact: true }).click();
     const dlg = gm.getByRole("dialog", { name: "Agents" });
     await dlg.getByRole("tab", { name: "Tars" }).click();
-    assert.ok(await dlg.locator("[data-agent-off=tars]").isVisible(), "no key: Tars says he answers from SSE's own passages");
+    // The tab's page comes in on the next render, not inside the click: wait for it (isVisible reads once, without waiting).
+    await dlg.locator("[data-agent-off=tars]").waitFor({ timeout: 5000 }).catch((e) => assert.fail(`no key: Tars says he answers from SSE's own passages (${e.message})`));
     // With no key Tars still answers, from the best passage, and cites it.
     await dlg.getByLabel("Ask Tars").fill("How do I change the physics?");
     await dlg.getByRole("button", { name: "Ask" }).click();
