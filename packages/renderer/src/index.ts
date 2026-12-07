@@ -7,7 +7,7 @@ export type { Gpu, GpuDots, GpuGlow, GpuItem, GpuLight, GpuRing, GpuSheet, WireD
 export * from "./wire-look.ts";
 export { armField, cloudNoise, GALAXY_BANDS, GALAXY_LIGHT, GALAXY_LIGHT_REFS, galaxyFace, glowPicture, sheetWeights, surfaceAt } from "./galaxy-true.ts";
 export type { GalaxyBand, GalaxyPicture } from "./galaxy-true.ts";
-export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW } from "./web-cube.ts";
+export { cubeEdges, densityLevel, galaxyLight, mixCss, SPACE_CSS, webGlow, webLights, webParcelLevels, webParcels, WEB_DARK_GLOW, WEB_DENSITY_LEVELS, WEB_LEVEL_INK, WEB_LEVELS, WEB_KINDS, WEB_MARKS, webMarks, WEB_LIGHT_K, WEB_LIGHT_SHOW, webThreads } from "./web-cube.ts";
 export type { WebCubeData, WebGalaxyData, WebKind, WebLightGroup } from "./web-cube.ts";
 // V10a: True in the system view, each world wrapped in its own surface.
 export { equirect, starCss, thermalGrey, THERMAL_DECADES, THERMAL_IR_M, trueSurface } from "./true-look.ts";
@@ -18,7 +18,7 @@ export type { CloudDecks } from "./cloud-cover.ts";
 // VP-A3: the air's look-up tables (Hillaire 2020) for its rim and terminator in True.
 export { airLuts, airShapeOf, AIR_LUT_REFS, type AirLuts, type AirShape } from "./air-luts.ts";
 // GU1: the sky and light at the ground on the shared tables, with the dust in the air at the site.
-export { adaptedExposureIn, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
+export { adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, groundAir, hazeAt, grainPhase, GROUND_AIR_REFS, type GroundAir } from "./ground-air.ts";
 // VP3 part 5: bare ground in its measured colour (data sheet reflectance rows, kernel SW1 maturity), ground-optics.ts.
 export { bandsOf, groundReflectance, groundRowsOf, readGroundOptics, reflectanceAt, withGround, GROUND_BANDS_NM, GROUND_ROWS, type GroundOptics, type GroundRowNames, type MatterReader, type ReflectanceTable } from "./ground-optics.ts";
 // TA6: a world flattened by its spin (Darwin-Radau flow), true-shape.ts.
@@ -59,7 +59,8 @@ export async function startGpu(canvas: HTMLCanvasElement, opts: { timing?: boole
   return createGpu(canvas, opts);
 }
 // R3: the still tier, "take photograph", and photographs kept on this device.
-export { photograph, halton, stillSide } from "./photograph.ts";
+export { photograph, stillSide } from "./photograph.ts";
+export { halton } from "./still.ts";
 export type { Photo, PhotoOptions } from "./photograph.ts";
 export { keepPhoto, listPhotos, removePhoto } from "./media.ts";
 export type { MediaItem } from "./media.ts";

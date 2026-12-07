@@ -10,7 +10,7 @@
 import { clockAt, type PictureClock } from "../../../ui-contract/src/index.ts";
 import type { Gpu, GpuDraw } from "../gpu.ts";
 import type { RecipeDoc } from "../recipe.ts";
-import { REST_FRAMES, RestClock, type RestState } from "../still.ts";
+import { REST_FRAMES, RestClock, RestLayer, type RestState } from "../still.ts";
 import { TrueRun, type TrueSettings, type TrueStatus } from "../true-run.ts";
 import { LIBRARY } from "../passes.ts";
 import { paintScene } from "./paint2d.ts";
@@ -87,6 +87,14 @@ export interface StageOptions {
   fallback?: "paint" | "none";
   paint2d?(g: CanvasRenderingContext2D, f: StageFrame, scene: StageScene, camera: StageCamera): void;
   onnogpu?(): void;
+  /**
+   * Also sharpen at rest what is drawn without the finish (a chart's look, the 2D picture): jittered frames averaged
+   * on a layer over the live canvas (still.ts `RestLayer`, its `data-rest` the state), the 2D picture once at twice
+   * the size. Absent: only a scene with the finish sharpens (in the finish's own running mean).
+   */
+  restLayer?: boolean;
+  /** The canvas can be clear where nothing is drawn, for scenes that ask (`clear`): a globe over its card. */
+  clear?: boolean;
   /** Ask the GPU for frame timing (the governor's signal, where the device has timestamp queries). */
   timing?: boolean;
   onstatus?(s: StageStatus): void;
@@ -132,7 +140,8 @@ export function createStage(o: StageOptions): Stage {
   let run: TrueRun | null = null;
   let runPixels = 0;
   const ownRest = new RestClock({ frames: 0 });
-  const rest = () => run?.rest ?? ownRest;
+  let layer: RestLayer | null = null;
+  const rest = () => (run && !layerMode() ? run.rest : ownRest);
   const doc = o.host.ownerDocument;
 
   // Canvases: the level's, or the stage's own.
@@ -210,9 +219,11 @@ export function createStage(o: StageOptions): Stage {
   }
 
   /** Draw one frame. `k` is the rest frame's index (its jitter and the finish's running mean), or null while moving. */
-  function drawOne(now: number, k: number | null, jitter?: [number, number]): boolean {
-    const f = frameInfo(now, k !== null && k > 0);
-    if (!f) return false;
+  function drawOne(now: number, k: number | null, jitter?: [number, number], big2d?: HTMLCanvasElement): boolean {
+    const f0 = frameInfo(now, k !== null && k > 0);
+    if (!f0) return false;
+    // The 2D picture's rest frame: drawn once at twice the size off screen, then laid on the rest layer.
+    const f = big2d ? { ...f0, width: f0.width * 2, height: f0.height * 2, dpr: f0.dpr * 2 } : f0;
     // The controller places by the view's pixels: a resize places it again.
     if (run && f.width * f.height !== runPixels) run.update({ pixels: (runPixels = f.width * f.height) });
     const got = o.frame(f);
@@ -223,7 +234,7 @@ export function createStage(o: StageOptions): Stage {
     if (gpu && canvas) {
       if (canvas.style.width !== `${f.css_w}px`) canvas.style.width = `${f.css_w}px`;
       if (canvas.style.height !== `${f.css_h}px`) canvas.style.height = `${f.css_h}px`;
-      const finish = scene.finish ? { ...scene.finish, ...(k !== null ? { accumulate: k } : {}) } : undefined;
+      const finish = scene.finish ? { ...scene.finish, ...(k !== null && !layerMode() ? { accumulate: k } : {}) } : undefined;
       gpu.draw({
         ...scene,
         forward: camera.forward,
@@ -237,12 +248,15 @@ export function createStage(o: StageOptions): Stage {
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
       });
-    } else if (backend === "canvas2d" && canvas2d) {
-      if (canvas2d.width !== f.width) canvas2d.width = f.width;
-      if (canvas2d.height !== f.height) canvas2d.height = f.height;
-      canvas2d.style.width = `${f.css_w}px`;
-      canvas2d.style.height = `${f.css_h}px`;
-      const g = canvas2d.getContext("2d");
+    } else if (backend === "canvas2d" && (canvas2d || big2d)) {
+      const into = big2d ?? canvas2d!;
+      if (into.width !== f.width) into.width = f.width;
+      if (into.height !== f.height) into.height = f.height;
+      if (!big2d) {
+        into.style.width = `${f.css_w}px`;
+        into.style.height = `${f.css_h}px`;
+      }
+      const g = into.getContext("2d");
       if (!g) return false;
       if (o.paint2d) o.paint2d(g, f, scene, camera);
       else paintScene(g, scene, camera, f.width, f.height);
@@ -261,8 +275,10 @@ export function createStage(o: StageOptions): Stage {
     if (drew) {
       // A frame drawn while moving: the governor learns its time, and the wait for rest starts again.
       if (run) run.frame(gpu?.gpuMs ?? workMs, now);
-      else ownRest.moved(now);
+      ownRest.moved(now);
       stopRest();
+      layer?.hide();
+      markRest();
       if (!moving) scheduleRest();
     }
     tell();
@@ -270,7 +286,15 @@ export function createStage(o: StageOptions): Stage {
   }
 
   const scene_has_finish = () => !!lastFrame?.scene.finish;
-  const restFramesWanted = () => (backend === "canvas2d" ? 0 : (o.rest ?? REST_FRAMES[run?.settings().tier ?? "gpu-basic"]));
+  /** This picture sharpens on the rest layer (no finish on it, or the 2D picture), not in the finish's mean. */
+  const layerMode = () => !!o.restLayer && (backend === "canvas2d" || !scene_has_finish());
+  const restFramesWanted = () =>
+    backend === "canvas2d" ? (o.restLayer ? (o.rest ?? REST_FRAMES.canvas) : 0) : (o.rest ?? REST_FRAMES[run?.settings().tier ?? "gpu-basic"]);
+  /** The live canvas says where rest stands (`data-rest`), whichever way it sharpens. */
+  const markRest = () => {
+    const live = backend === "canvas2d" ? canvas2d : canvas;
+    if (live) live.dataset.rest = rest().state;
+  };
 
   function stopRest() {
     if (restTimer) (clearTimeout(restTimer), (restTimer = null));
@@ -278,9 +302,9 @@ export function createStage(o: StageOptions): Stage {
 
   function scheduleRest() {
     stopRest();
-    if (disposed || held || !scene_has_finish()) return;
+    if (disposed || held || !(scene_has_finish() || layerMode())) return;
     const r = rest();
-    if (!run) {
+    if (!run || layerMode()) {
       const want = restFramesWanted();
       if (want <= 0) return;
       // The stage's own clock aims at the level's count; TrueRun's aims at its tier's.
@@ -298,12 +322,29 @@ export function createStage(o: StageOptions): Stage {
     const step = r.next(now);
     if (!step) {
       if (r.state === "waiting") return void (restTimer = setTimeout(restStep, Math.max(1, r.dueIn(performance.now()))));
+      if (r.state === "sharp" && layerMode()) layer?.show("sharp");
+      markRest();
       tell(true);
       return;
     }
     const t0 = performance.now();
-    if (!drawOne(now, step.k, step.jitter)) return;
+    if (layerMode()) {
+      // On the rest layer: a jittered frame on the GPU, or the 2D picture at twice the size, averaged over the live one.
+      const live = backend === "canvas2d" ? canvas2d : canvas;
+      if (!live) return;
+      const big = backend === "canvas2d" ? doc.createElement("canvas") : undefined;
+      if (!drawOne(now, step.k, backend === "canvas2d" ? undefined : step.jitter, big)) return;
+      const host = live.parentElement ?? o.host;
+      if (!layer) {
+        if (getComputedStyle(host).position === "static") host.style.position = "relative";
+        layer = new RestLayer(host, { reduced: reducedMotion() });
+      }
+      layer.cover(live);
+      layer.add(big ?? live, step.k, live.width, live.height);
+    } else if (!drawOne(now, step.k, step.jitter)) return;
     r.done(performance.now(), performance.now() - t0);
+    if (r.state === "sharp" && layerMode()) layer?.show("sharp");
+    markRest();
     tell();
     if (r.state === "sharpening") restTimer = setTimeout(restStep, 0);
     else tell(true);
@@ -338,8 +379,9 @@ export function createStage(o: StageOptions): Stage {
   }
 
   // The backend: the GPU unless the person chose the plain picture or the device has none.
-  const useCanvas = (why: string) => {
-    if (o.fallback === "none") {
+  const useCanvas = (why: string, chosen = false) => {
+    // `fallback: "none"` is for a device with no GPU; the plain picture the person chose is always painted.
+    if (o.fallback === "none" && !chosen) {
       backend = "none";
       reason = why;
       tell(true);
@@ -354,13 +396,13 @@ export function createStage(o: StageOptions): Stage {
     tell(true);
     invalidate();
   };
-  if (o.backend === "canvas2d") useCanvas("canvas tier chosen");
+  if (o.backend === "canvas2d") useCanvas("canvas tier chosen", true);
   else {
     canvas ??= makeCanvas("gpu");
     if (canvas2d) canvas2d.style.display = "none";
     const c = canvas;
     void import("../gpu.ts")
-      .then(({ createGpu }) => createGpu(c, { timing: !!o.timing }))
+      .then(({ createGpu }) => createGpu(c, { timing: !!o.timing, alpha: !!o.clear }))
       .then(async (g) => {
         if (disposed) return void g?.dispose();
         if (!g) return useCanvas("no GPU path on this device");
@@ -411,6 +453,7 @@ export function createStage(o: StageOptions): Stage {
       ro?.disconnect();
       run?.dispose();
       gpu?.dispose();
+      layer?.dispose();
       for (const c of made) c.remove();
     },
   };
