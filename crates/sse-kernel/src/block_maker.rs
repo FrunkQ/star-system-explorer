@@ -1108,16 +1108,19 @@ impl Kernel {
             if !made.is_empty() {
                 provides["boxes"] = json!(made.values().collect::<Vec<_>>());
             }
-            json!({
-                "format": "sse.pack/1",
+            let mut pack = json!({
+                "format": "sse.pack/2",
                 "id": CAMPAIGN_PACK,
                 "version": "0.1.0",
                 "kind": ["physics"],
-                "kernel_range": base.kernel_range,
                 "licence": "Apache-2.0",
                 "replaces": replaces,
                 "provides": provides,
-            })
+            });
+            if let Some(r) = &base.kernel_range {
+                pack["kernel_range"] = json!(r);
+            }
+            pack
         });
         let mut values = vec![];
         let mut all = base_boxes.clone();
@@ -1213,8 +1216,8 @@ pub struct BasePhysics {
     pub flows: BTreeMap<String, (String, String, FlowDoc)>,
     /// Box id to (pack, box).
     pub boxes: BTreeMap<String, (String, BoxDoc)>,
-    /// The kernel range of the top pack below, for the built pack.
-    pub kernel_range: String,
+    /// The kernel range of the top pack below that names one, for the built pack (an optional label).
+    pub kernel_range: Option<String>,
 }
 
 impl BasePhysics {
@@ -1228,7 +1231,9 @@ impl BasePhysics {
             for x in &m.provides.boxes {
                 b.boxes.insert(x.id.clone(), (m.id.clone(), x.clone()));
             }
-            b.kernel_range = m.kernel_range.clone();
+            if m.kernel_range.is_some() {
+                b.kernel_range = m.kernel_range.clone();
+            }
         }
         b
     }

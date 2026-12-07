@@ -513,7 +513,7 @@ fn a_table_feeds_an_equation_with_a_factor_and_reaches_the_flow_through_a_pack()
     // hand to show the pack itself loads.
     flow["tests"] = json!([]);
     let campaign = json!({
-        "format": "sse.pack/1", "id": "campaign.physics", "version": "0.1.0", "kind": ["physics"],
+        "format": "sse.pack/2", "id": "campaign.physics", "version": "0.1.0", "kind": ["physics"],
         "kernel_range": "^0.1", "licence": "Apache-2.0",
         "replaces": [{"flow": "sse.base.planet-bulk", "pack": "sse.base-physics", "range": "^0.1.0"}],
         "provides": {"flows": [flow], "boxes": [block]}
