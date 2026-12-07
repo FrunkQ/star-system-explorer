@@ -41,3 +41,8 @@ Alex 6 Dec: keep a plain 2D fallback; drop the older recipe globe renderer.
 - PlayerOrbit does not yet pass the store's look.
 - From the speed audit: the world layer rebuilds its scene every frame and each stage makes its own renderer; a
   retained scene and one shared renderer belong to the stage next.
+
+## Checks
+- `npm run build` green; `npm run ui:check` clean; `npm run ui:test` 1,626 pass.
+- Headless Chromium (WebGL2): render, globe, body-pictures, postcards, system3d, compare, galaxy3d, foam, reference, walk, free-camera and p2p e2e pass.
+- `render.e2e.mjs`: the clear-ocean sample is the bluest of its 25 grid squares (same threshold), Alex's choice on 6 Dec, because True now wears the store's clouds.
