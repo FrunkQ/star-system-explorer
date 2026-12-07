@@ -1,7 +1,7 @@
 # IC3: dry worlds radiate as σT⁴, on the ground the year reaches
 
 Built by the thread "Build seasonal ice caps in the climate", 7 Dec 2026, after IC1 (held back there) and IC2. Core
-lane: two contract lines move.
+lane: seven contract lines move (two from IC3, five from the shared air heat capacity).
 
 ## What changed
 
@@ -34,12 +34,15 @@ reaches compact ice; Pluto's seasonal inertia is hundreds to a thousand or more)
 
 ## Goldens
 
-- Core (`tests/golden/contract.jsonl`), two lines: Mars's `surface_surveyed` and the `frames_made` case (both read the
+- Core (`tests/golden/contract.jsonl`), seven lines: two `surface_surveyed`, `frames_made`, and four `weather_read` (Earth, Titan) after the shared air heat capacity; the first three read the
   dry world's climate).
 - Areas: `ground.jsonl`, `landforms.jsonl`; crate goldens `surface-cover.json`, `weather.json`, `weather-swap.json` (Mars's and the dry worlds' climate).
 
+**Air's heat capacity from the one block.** After VC1 merged, the climate's six own copies of the air's heat
+capacity (3.5 R / M, in ebm.rs four times and wind.rs twice) read `air_heat::air_cp` at the surface temperature, the
+gas mix's own cp (agreed with "Make rocky-world clouds by stirring"). That moves more goldens: areas `climate` and
+`light`, crate `surface-wear` and `weather-storms`.
+
 ## Still open
 
-- After VC1 lands: the four cp sites in ebm.rs move to `sse_climate::air_heat` (asked by "Make rocky-world clouds by
-  stirring").
 - Earth's 50 to 58°N winter sea ice wants ocean heat transport (the ocean thread's).

@@ -101,7 +101,7 @@ pub fn drag_scale(cs: &ClimateSettings, cl: &Climate, mean: &[f64], gust: &[f64]
         return 1.0;
     }
     let c_d = (cs.saltation.karman / ln_z) * (cs.saltation.karman / ln_z);
-    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let sun = crate::ebm::surface_sun_fraction(cs, c);
     // Area weights, density, the wind's ⟨|V|³⟩ and mean speed, the ground's
     // sunlight and radiative slope, per band.
@@ -258,7 +258,7 @@ pub fn daytime_for(
     let w = &cs.wind10;
     let kappa = cs.saltation.karman;
     let g = c.gravity_m_s2.max(1e-9);
-    let cp = 3.5 * crate::conditions::R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let n2 = cl.circulation.strengths.brunt_s * cl.circulation.strengths.brunt_s;
     let day_s = if c.star_locked {
         f64::INFINITY

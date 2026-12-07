@@ -334,7 +334,7 @@ pub(crate) fn steady(cs: &ClimateSettings, c: &Conditions, q: &[f64]) -> (Vec<f6
 pub fn heat_capacity(cs: &ClimateSettings, c: &Conditions) -> f64 {
     let h = &cs.heat_capacity;
     let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     if !c.solid_surface {
         return air;
@@ -424,7 +424,7 @@ pub fn seasonal_inertia(cs: &ClimateSettings, c: &Conditions) -> f64 {
 pub fn column_capacities(cs: &ClimateSettings, c: &Conditions) -> (f64, f64) {
     let h = &cs.heat_capacity;
     let year_s = (c.year_days * sse_core::sheet::DAY).max(1.0);
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     let skin = seasonal_inertia(cs, c) * m::sqrt(year_s / m::PI);
     (skin + air, h.water_j_m3_k * h.mixed_layer_m + air)
@@ -451,7 +451,7 @@ pub fn land_sea_coupling(cs: &ClimateSettings, c: &Conditions, wind: &[f64]) -> 
         c.radius_m * m::sqrt(d / damp.max(1e-12))
     };
     let (rl, rs) = (reach(cap_l), reach(cap_s));
-    let cp_air = 3.5 * R_GAS / c.mean_molar_kg.max(1e-6);
+    let cp_air = crate::air_heat::air_cp(cs, c, c.t_surface_k);
     let air = cp_air * c.column_kg_m2().max(0.0);
     let rho = c.pressure_bar * 1.0e5 * c.mean_molar_kg / (R_GAS * c.t_surface_k.max(1.0));
     let lam = rho * cp_air * cs.moisture.exchange_m_s + b;
@@ -968,7 +968,7 @@ fn moisture(
             })
             .collect();
         // Moisture as a temperature (L q / c_p) diffuses down its gradient.
-        let cp = 3.5 * R_GAS / c.mean_molar_kg;
+        let cp = crate::air_heat::air_cp(cs, c, c.t_surface_k);
         let hq: Vec<f64> = qsat
             .iter()
             .enumerate()
