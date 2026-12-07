@@ -1,0 +1,3 @@
+| Date | Ruling | Where it applies |
+|---|---|---|
+| 7 Dec 2026 | Pack contents, universe names, typed names, room messages and file contents are untrusted everywhere (packs are shared and sold). They reach the screen only as text: words with emphasis through `Words` (chart-grammar `Words.svelte`, type in ui-contract `safe-text.ts`), a whole HTML file through `escapeHtml`, a link through `safeHref` (http and https only). `tests/ui/no-raw-html.test.ts` refuses `{@html}`, `innerHTML` and their kin outside a short constant-only list. Found by the launch lock-in review (3.9): a part's name ran as markup in the ship builder. Coordinator's routine call. | all UI |
