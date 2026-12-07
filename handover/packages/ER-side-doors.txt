@@ -95,7 +95,7 @@ settings crates/sse-kernel/src/fields.rs 1
 settings crates/sse-kernel/src/frame.rs 1
 settings crates/sse-kernel/src/inventory.rs 1
 settings crates/sse-kernel/src/lib.rs 3
-settings crates/sse-kernel/src/life.rs 3
+settings crates/sse-kernel/src/life.rs 2
 settings crates/sse-kernel/src/nav.rs 2
 settings crates/sse-kernel/src/reference.rs 1
 settings crates/sse-kernel/src/survey.rs 2

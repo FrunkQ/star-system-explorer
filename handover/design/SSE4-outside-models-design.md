@@ -43,7 +43,7 @@ Four things come out of it.
 | The same requests run natively, in a Node worker thread and in a browser worker, byte for byte | built, tested by the contract golden | `tests/golden/contract.jsonl`, `packages/kernel-client` |
 | TypeScript types generated from the Rust types | built | `packages/contracts` |
 | The kernel packaged for other people | **not built**: the packages are marked private and export source, the `sse` command has three subcommands (harness, two V3 imports) | `packages/kernel-client/package.json`, `crates/sse-cli` |
-| Determinism classes A and B; Class B runs on the GM machine and others fold the recorded events | built for suites | `crates/sse-suite` (K10), H9.2 |
+| Determinism classes A and B; Class B runs on the GM machine and others fold the recorded events | **not built**: K10 built them for suites, but `crates/sse-suite` was deleted unused on 6 Dec 2026; they fold into the time pipeline's TP8 and return with the first outside suite | H9.2 |
 | Every value carries where it came from (catalogued, resolved, derived, authored, authored-impossible) and a validity (in range, extrapolated, impossible input) | built | `crates/sse-flow/src/flow.rs` |
 | Packs carry their own sources, fudge list and a reproduction report the kernel runs on load | built (ND6) | `crates/sse-kernel/src/trust.rs` |
 | Equation, Model number and Look up blocks; every letter has a line from a source | built or in hand (ND3, MP) | equation and matter pack designs |

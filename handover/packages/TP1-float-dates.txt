@@ -49,7 +49,6 @@
 3 crates/sse-nebula/src/sky.rs
 2 crates/sse-sense/src/fog.rs
 1 crates/sse-sift/src/sifter.rs
-1 crates/sse-suite/src/scenario.rs
 3 crates/sse-surface/src/top_layer.rs
 2 crates/sse-time/src/neutron_star.rs
 1 packages/agents/src/orac-atlas.ts

@@ -384,6 +384,7 @@ pub fn stack_ocean(
             within: None,
             properties: props(&[("pressure_pa", p_pa), ("temperature_k", t_s)]),
             provides: vec![],
+            ..Default::default()
         });
     }
     let mantle = |top: f64| Shell {
@@ -399,6 +400,7 @@ pub fn stack_ocean(
         } else {
             vec![]
         },
+        ..Default::default()
     };
     let t_melt = sheet::T0C;
     let ice_world = r.ice_water_m.filter(|_| c.solid_surface && t_s < t_melt);
@@ -422,6 +424,7 @@ pub fn stack_ocean(
             within: None,
             properties: props(&[("top_temperature_k", t_s), ("radiation_dose_msv_yr", dose)]),
             provides: vec![],
+            ..Default::default()
         });
         if lid < layer {
             let p_top = p_pa + sheet::density_solid::H2O * g * lid;
@@ -443,6 +446,7 @@ pub fn stack_ocean(
                 within: None,
                 properties: props(&extra),
                 provides: vec![],
+                ..Default::default()
             });
             held.push(format!(
                 "the ocean under the ice is the water below a conductive lid about {:.0} km thick (its heat flow of {:.3} W/m²); high-pressure ice below it is not modelled",
@@ -547,6 +551,7 @@ pub fn stack_ocean(
                 within: Some("ocean-basins".into()),
                 properties: props(&extra),
                 provides: vec![],
+                ..Default::default()
             });
         }
         let mut crust = vec![
@@ -571,6 +576,7 @@ pub fn stack_ocean(
             within: None,
             properties: props(&crust),
             provides: vec![],
+            ..Default::default()
         });
         shells.push(mantle(-p.crust_depth_m));
     }
@@ -584,6 +590,7 @@ pub fn stack_ocean(
             shells,
             regions,
             features: vec![],
+            ..Default::default()
         },
         held,
     )

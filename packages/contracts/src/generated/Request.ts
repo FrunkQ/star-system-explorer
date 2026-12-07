@@ -65,11 +65,7 @@ pins?: unknown,
  * mass, age, metals) with `now_gyr` the galaxy's now plus campaign time
  * elapsed, unless given. Not with `birth` or `envelope`.
  */
-from_star?: string, } | { "op": "read_world_stack", body?: string, 
-/**
- * `earth`, `europa`, `mars`, `tarn`, `titan` or `venus`.
- */
-fixture?: string, stack?: unknown, } | { "op": "weather", want: string, world?: string, system?: string, body?: string, at_s?: number, conditions?: unknown, day?: number, tile?: [number, number, number, number], n?: number, lat?: number, lon?: number, 
+from_star?: string, } | { "op": "read_world_stack", body?: string, stack?: unknown, } | { "op": "weather", want: string, world?: string, system?: string, body?: string, at_s?: number, conditions?: unknown, day?: number, tile?: [number, number, number, number], n?: number, lat?: number, lon?: number, 
 /**
  * `want: "patch"`: half the patch's width, km, round `lat`, `lon`.
  */

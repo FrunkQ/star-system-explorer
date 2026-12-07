@@ -96,7 +96,6 @@
   import { PLAYER_STACK } from "../../views/player-stack/src/index.ts";
   import oracDoc from "./documents/orac.requests.json";
   import sceneDoc from "./documents/kestrel.scene.json";
-  import worldsDoc from "./documents/kestrel.worlds.json";
   import derivationsDoc from "./documents/derivations.base.json";
   import stackDoc from "./documents/stack.json";
   import factsDoc from "./documents/kestrel.player-facts.json";
@@ -128,9 +127,7 @@
   import { perf } from "../../ui-contract/src/index.ts";
   import type { ChangeRequest, Json } from "../../ui-contract/src/index.ts";
 
-  // World stacks (P4) ride on their subjects; until the kernel serves them they come from a fixture document.
-  const worlds = new Map((worldsDoc as unknown as { links: { body: string; fixture: string }[] }).links.map((w) => [w.body, w.fixture]));
-  const base = { ...(sceneDoc as unknown as SystemScene), subjects: (sceneDoc as unknown as SystemScene).subjects.map((x) => (worlds.has(x.address) ? { ...x, world_fixture: worlds.get(x.address) } : x)) };
+  const base = sceneDoc as unknown as SystemScene;
   const derivations = derivationsDoc as unknown as DerivationDoc;
   const ws = createWorkspace(base.now_yr);
   // The standard view controls (rule 12): the viewer's view style and "seen from", kept on this device for every
@@ -1201,8 +1198,7 @@
         const read0 = sceneFromResolved(r.result, v.title);
         // The Solar System's sheet marks a few values unverified: those bodies carry the mark on the GM's view.
         const marks = v.system === SOL ? solUnverified : null;
-        const ids = v.system === SOL ? solIds : null;
-        const read = marks?.size || ids?.size ? { ...read0, subjects: read0.subjects.map((x) => ({ ...x, ...(marks?.has(x.address) ? { stamps: [...x.stamps, "unverified"] } : {}), ...(ids?.has(x.address) ? { world_fixture: ids.get(x.address) } : {}) })) } : read0;
+        const read = marks?.size ? { ...read0, subjects: read0.subjects.map((x) => (marks.has(x.address) ? { ...x, stamps: [...x.stamps, "unverified"] } : x)) } : read0;
         // One axis (TP2): the clock's date stays as it is across systems; the screen's years are this star's age at it,
         // read from its birth second, and a real-sky system's days count from its anchor.
         const birth = r.result.birth_s !== undefined ? BigInt(r.result.birth_s) : PRESENT_S - fromYears(read.now_yr);
@@ -1500,9 +1496,6 @@
   // per source, then opened like any system in the campaign. Later opens go straight to it.
   const SOL = `u:${base.universe.id}/sys:sol`;
   let solUnverified = $state<ReadonlySet<string> | null>(null);
-  // Each Sol body's sheet id ("earth", "europa"), by address: the name the kernel's world stacks go by, so a catalogued
-  // world opens in the cutaway when the kernel has its stack (and says it has none otherwise).
-  let solIds = $state<ReadonlyMap<string, string>>(new Map());
   // The same sheet for views (reference worlds on the editing strips), read once and kept.
   let solForViews: Promise<SolSheet | null> | null = null;
   const solSheetForViews = () =>
@@ -1524,7 +1517,6 @@
     solNow = solFingerprint(sheet);
     const laid = solBatches(sheet, SOL);
     solUnverified = new Set(laid.unverified.map((k) => k.split("#")[0]!));
-    solIds = new Map(Object.entries(laid.addresses).map(([id, a]) => [a, id]));
     return sheet;
   }
   // Opened from the system list after a reload, the sheet is read for its marks.
