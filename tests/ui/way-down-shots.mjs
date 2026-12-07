@@ -19,6 +19,9 @@ try {
   const browser = await chromium.launch();
   const gm = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   gm.on("pageerror", (e) => console.log("pageerror", e.message));
+  gm.on("crash", () => console.log("page crashed"));
+  gm.on("close", () => console.log("page closed"));
+  gm.on("console", (m) => m.type() === "error" && console.log("console", m.text().slice(0, 300)));
   await gm.goto(`http://localhost:${port}/`);
   await gm.waitForSelector('[data-door="sol"]:not([disabled])', { timeout: 30000 });
   await gm.locator('[data-door="sol"]').click();
@@ -55,13 +58,14 @@ try {
     await gm.waitForTimeout(1200);
   }
   // DN5: on down from the floor into Land, at the point under the camera, the same height.
-  for (let i = 0; i < 40 && !(await v.getAttribute("data-zoom-down")); i++) {
-    if (i % 5 === 0) console.log(`floor? dist ${await v.getAttribute("data-dist")} ground-down ${await v.getAttribute("data-ground-down")}`);
-    await v.getByRole("button", { name: "Zoom in" }).click().catch(() => {});
+  for (let i = 0; i < 150 && !gm.url().includes("~surface"); i++) {
+    if (i % 10 === 0) console.log(`floor? dist ${await v.getAttribute("data-dist", { timeout: 2000 }).catch(() => "-")} ground-down ${await v.getAttribute("data-ground-down", { timeout: 2000 }).catch(() => "-")}`);
+    await v.getByRole("button", { name: "Zoom in" }).click({ timeout: 2000 }).catch(() => {});
     await gm.waitForTimeout(700);
   }
-  console.log("zoom down", await v.getAttribute("data-zoom-down").catch(() => "gone"), new URL(gm.url()).hash);
-  const land = gm.locator("[data-surface]");
+  console.log("zoom down to", new URL(gm.url()).hash);
+  const land = gm.locator("[data-surface]").last();
+  console.log("surfaces on page", await gm.locator("[data-surface]").count());
   const t1 = Date.now();
   await land.locator("xpath=self::*[@data-arrived='yes']").waitFor({ timeout: 180000 }).catch(() => console.log("no arrival"));
   const at = await land.evaluate((e) => ["data-site", "data-arrive", "data-hover-m", "data-phase", "data-floor-m", "data-ground-levels"].map((k) => `${k}=${e.getAttribute(k)}`).join(" ")).catch(() => "no land");
