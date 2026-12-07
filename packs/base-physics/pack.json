@@ -11737,6 +11737,20 @@
         "range": null
       },
       {
+        "description": "share of the mass at lighting a burn spends",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.burned_share",
+        "range": null
+      },
+      {
         "description": "a stack's whole mass when that stage's propellant is spent",
         "dim": [
           0,
@@ -11849,6 +11863,34 @@
         "range": null
       },
       {
+        "description": "kinetic energy of each atomic mass unit of exhaust",
+        "dim": [
+          2,
+          1,
+          -2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.exhaust_energy_per_u",
+        "range": null
+      },
+      {
+        "description": "wavelength of a photon carrying one exhaust particle's energy",
+        "dim": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.exhaust_light",
+        "range": null
+      },
+      {
         "description": "speed of a drive's exhaust",
         "dim": [
           1,
@@ -11919,6 +11961,20 @@
         "range": null
       },
       {
+        "description": "mass at lighting over mass at burnout",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.mass_ratio",
+        "range": null
+      },
+      {
         "description": "share of a pressurised module left free once equipment is in",
         "dim": [
           0,
@@ -11975,6 +12031,20 @@
         "range": null
       },
       {
+        "description": "mass a drive spends each second",
+        "dim": [
+          0,
+          1,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.propellant_flow",
+        "range": null
+      },
+      {
         "description": "faces of a panel that see space",
         "dim": [
           0,
@@ -12028,6 +12098,48 @@
           0
         ],
         "id": "ship.receive_gain",
+        "range": null
+      },
+      {
+        "description": "outer shell a shield covers",
+        "dim": [
+          2,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.shell_area",
+        "range": null
+      },
+      {
+        "description": "radiation shield mass on each square metre",
+        "dim": [
+          -2,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.shield_areal_density",
+        "range": null
+      },
+      {
+        "description": "mass of a radiation shield",
+        "dim": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.shield_mass",
         "range": null
       },
       {
@@ -12126,6 +12238,20 @@
           0
         ],
         "id": "ship.thrust",
+        "range": null
+      },
+      {
+        "description": "push in standard gravities: thrust over weight at Earth",
+        "dim": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "id": "ship.thrust_to_weight",
         "range": null
       },
       {

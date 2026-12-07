@@ -203,6 +203,7 @@ impl Kernel {
                 self.atoms = atoms;
                 self.stack = Some((stack, flows));
                 self.reports = reports;
+                self.ship_parts = std::sync::Arc::new(crate::ship_sums::parts_in(&ms));
                 self.observe = observe;
                 self.codes = codes;
                 self.time = sse_time::epoch::TimeSettings::from_packs(&ms).ok();

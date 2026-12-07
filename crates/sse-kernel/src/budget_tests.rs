@@ -318,14 +318,20 @@ fn a_stack_drops_each_stage_as_it_empties() {
             (167000.0, 57000.0, 12000.0)
         ]
     );
-    for (x, want) in s
-        .iter()
-        .zip([3379.3368212383825, 4850.853945920814, 4514.758687245261])
-    {
-        assert!(near(x["dv_m_s"].as_f64().unwrap(), want), "{x}");
+    // The relativistic rocket law (SS1): Tsiolkovsky's figures (3379.3368212383825, 4850.853945920814,
+    // 4514.758687245261; 12744.949454404457 in all) less a part in about ten billion, (dv / c)^2 / 3.
+    for (x, (want, classical)) in s.iter().zip([
+        (3379.336821095253, 3379.3368212383825),
+        (4850.853945497471, 4850.853945920814),
+        (4514.758686903957, 4514.758687245261),
+    ]) {
+        let got = x["dv_m_s"].as_f64().unwrap();
+        assert!(near(got, want), "{x}");
+        assert!(got < classical, "{x}");
     }
     let total = r["dv_m_s"].as_f64().unwrap();
-    assert!(near(total, 12744.949454404457), "{total}");
+    assert!(near(total, 12744.949446726396), "{total}");
+    assert!(total < 12744.949454404457);
     // Carrying every empty stage to the end gives less: staging is why rockets have stages.
     let mut kept = stages.clone();
     for x in kept.as_array_mut().unwrap() {
@@ -417,12 +423,11 @@ fn boosters_burn_beside_the_core_and_drop_when_empty() {
     assert!(near(ph[1]["exhaust_m_s"].as_f64().unwrap(), 3000.0));
     assert!(near(s["burnout_kg"].as_f64().unwrap(), m3));
     assert_eq!(s["dropped_kg"], 40000.0);
+    // Tsiolkovsky's sum, which the relativistic law (SS1) undercuts by about (dv / c)^2 / 3: a part in ten billion here.
     let want = v1 * ln(m0 / m1) + 3000.0 * ln(m2 / m3);
-    assert!(
-        near(r["dv_m_s"].as_f64().unwrap(), want),
-        "{} vs {want}",
-        r["dv_m_s"]
-    );
+    let got = r["dv_m_s"].as_f64().unwrap();
+    assert!((got / want - 1.0).abs() < 1e-8, "{got} vs {want}");
+    assert!(got < want, "{got} vs {want}");
     // Kept on to the end, the boosters' empty shells cost speed.
     let mut held = booster.clone();
     held["drops"] = false.into();

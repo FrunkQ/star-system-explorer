@@ -2547,3 +2547,52 @@ fn top_layer_colours_icy_ground() {
         "{faces}"
     );
 }
+
+/// L4: Uranus is the paler of the ice giants in green and Neptune the bluer (Irwin et al. 2022, at the
+/// reflectance peaks Neptune is slightly less bright; Irwin et al. 2024 in true colour), from the deep methane the
+/// hazes' fit was made with and Uranus's thicker methane-level haze. Saturn's sunlight-made haze leaves its two
+/// poles different colours away from an equinox (here, the date the field is read at).
+#[test]
+fn ice_giants_green_order_and_saturns_seasonal_haze() {
+    let mut k = open_sol(&[]);
+    let mean = |k: &mut crate::Kernel, n: &str| -> [f64; 3] {
+        let a = world(k, n)["address"].as_str().unwrap().to_string();
+        let mut s = [0.0; 3];
+        let mut c = 0.0;
+        for f in 0..6 {
+            let w = send(
+                k,
+                serde_json::json!({"op":"weather","want":"field","system":SOL,"body":a,"colour":true,"n":8,"tile":[f,0,0,0]}),
+            );
+            for cell in w["data"]["cells"].as_array().unwrap() {
+                let lat = cell["lat_deg"].as_f64().unwrap();
+                let wt = if n == "Saturn" {
+                    if lat > 50.0 {
+                        1.0
+                    } else if lat < -50.0 {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                } else {
+                    1.0
+                };
+                for i in 0..3 {
+                    s[i] += wt * cell["seen_rgb"][i].as_f64().unwrap();
+                }
+                c += wt.abs();
+            }
+        }
+        s.map(|x| x / c)
+    };
+    let u = mean(&mut k, "Uranus");
+    let n = mean(&mut k, "Neptune");
+    assert!(u[1] > n[1], "green Uranus {u:?} Neptune {n:?}");
+    assert!(
+        n[2] / n[1] > u[2] / u[1],
+        "blue/green Uranus {u:?} Neptune {n:?}"
+    );
+    // North minus south over latitudes beyond 50 degrees: not the same colour.
+    let s = mean(&mut k, "Saturn");
+    assert!(s[2].abs() > 0.02, "Saturn's poles alike in blue: {s:?}");
+}
