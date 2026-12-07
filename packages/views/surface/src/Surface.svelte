@@ -13,7 +13,7 @@
   they never pick the site or steer (seats rule).
 -->
 <script module lang="ts">
-  import type { Landmark, PartsPalette, ShipNeeds, SurfaceTile } from "../../../ui-contract/src/index.ts";
+  import type { Arrive, Landmark, PartsPalette, ShipNeeds, SurfaceTile } from "../../../ui-contract/src/index.ts";
   import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
@@ -26,7 +26,7 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { holdBackground, sayNumber, clockAt, constant, DEFAULT_VIEW, LAMP_DISC, LAMP_SPILL, LANDER_HULL_ALBEDO, landerHeightOf, lampRadiance, DESCENT_VERDICT_WORDS, LANDER_WORDS, landingSeaOf, landmarkOrder, partyLander, roundPose, shipRecordOf, designOf, buildOf, factOf, DESIGN_FIELD, sampleNatural, sampleColour, softenGround, STOCK_LANDERS, suggestLander, thermalColour, viewOptions, readShape, skyStore, type KeptSky, type DescentPlan, type Json, type LandingGround, type LandingSea, type LandingShow, type LandingWorld, type PlayerContext, type SystemScene, type ViewContext } from "../../../ui-contract/src/index.ts";
-  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom } from "../../../renderer/src/index.ts";
+  import { airFactsOf, airFromOptics, caveCut, caveOpenings, nearestOpening, openingLine, type CaveOpening, readSeaOptics, seaWords, surfacePressureOf, airRequest, descentTrack, GroundClipmap, clipmapTier, CLIPMAP_TIERS, GROUND_MARCH, levelCount, seedOf, siteFrame, wetOnly, type ClipmapTier, floorFromRefusal, playbackKeys, groundHeightAt, groundMesh, horizonDistance, sunAt, sunFromAxes, adaptedExposure, starsOverSite, seenLights, adaptingWeights, auroraSky, loadAurora, type AuroraPlan, type SiteSkyFrame, type SiteSkyStar, levelFor, patchKeys, unpackGroundTiles, type GroundCharacterTile, type Landform, riverMesh, riverWaterAt, type River, patchPoint, readPatch, createStage, SURFACE_DEVICE, surfaceLayer, sunDirection, type Air, type Patch, type RestStep, type Stage, type StageFrame, type SurfaceGpu, designShip, shipMesh, fromLayout, type BuildRecipe, groundRowsOf, readGroundOptics, readStains, stainTiles, withGround, type MatterReader, type DesignRules, type DesignOverrides, type DesignShip, type LanderShip, type ShipStyle, smallBodyShape, adaptedExposureIn, adaptedExposureView, sunLux, viewLooks, airShapeOf, groundAir, hazeAt, readAirTiles, type GroundAir, LIBRARY, TrueRun, buildShape, needsFrom, CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE } from "../../../renderer/src/index.ts";
   import { LAND_TRUE } from "../../../renderer/src/recipes.ts";
   import { SURFACE_CONTROLS } from "./controls.ts";
   import GoDown from "./GoDown.svelte";
@@ -188,15 +188,18 @@
   $effect(() => {
     const asked = watching ? null : ctx!.workspace.landing_site;
     const sub = subject;
-    if (!asked || !sub || !world || asked.body !== sub.address) return;
+    if (!asked || !sub || !world || asked.body !== sub.address || (asked.arrive && !tiles)) return;
     untrack(() => {
       if (phase !== "choose") takeOff();
+      // DN5: arriving over the site (the zoom down from System True, a press on a map) has no descent.
+      scout = !!asked.arrive;
       const near = landmarks.find((l) => Math.abs(l.lat_deg - asked.lat_deg) < 0.05 && Math.abs(l.lon_deg - asked.lon_deg) < 0.05);
       site = { lat: asked.lat_deg, lon: asked.lon_deg, label: near ? (near.name ?? near.original_name) : "" };
       // The link's hour and lander, when it carries them (a bookmark or a Playbook preset of a whole landing, LR5).
       if (asked.lander === "party" ? partyHere : (STOCK_LANDERS as readonly string[]).includes(asked.lander ?? "")) landerPick = asked.lander!;
       askedTime = asked.time ?? null;
       ctx!.workspace.landing_site = null;
+      if (asked.arrive) void land(asked.arrive);
     });
   });
   // The hour a link asked for is set once the world's clock at the site is known.
@@ -243,6 +246,13 @@
 
   // ── The site and its descent ──────────────────────────────────────────────────────────────
   let site = $state<{ lat: number; lon: number; label: string } | null>(null);
+  /**
+   * DN5: on the ground without landing (the GM scouting: the zoom down from System True or a press on a map, `Arrive`):
+   * no descent and no lander, and the eye hovers `hover` metres over the ground (null: standing at eye height). The
+   * wheel moves it, from eye height up to System True's lowest point.
+   */
+  let scout = $state(false);
+  let hover = $state<number | null>(null);
   // The lander picked on the card: a stock one, or "party" for the party's ship. A seat flies the GM's.
   let landerPick = $state<string>("capsule");
   const landerKey = $derived(watching ? JSON.stringify(show?.lander ?? "capsule") : landerPick === "party" && partyHere ? JSON.stringify(partyLander(partyHere)) : JSON.stringify(landerPick === "party" ? "capsule" : landerPick));
@@ -258,7 +268,7 @@
     const g = ++pgen;
     plan = null;
     planFailed = null;
-    if (!s || !sub || !reads) return;
+    if (!s || !sub || !reads || scout) return;
     planning = true;
     void reads.planDescent({ system: sys, body: sub.address, lat_deg: s.lat, lon_deg: s.lon, lander: l }).then((r) => {
       if (g !== pgen) return;
@@ -431,7 +441,7 @@
     }
     return "the kernel would not give tiles at any level asked";
   }
-  async function land() {
+  async function land(arrive?: Arrive) {
     if (!site || !world || !tiles) return;
     phase = "loading";
     groundFailed = null;
@@ -455,10 +465,29 @@
     void readCharacter();
     walk = { x: 0, y: 0, yaw: Math.PI / 2, pitch: -0.05 };
     t0 = 0;
+    if (arrive) {
+      // Over the site at once, looking the way the camera above looked (heading clockwise from north; walk.yaw is
+      // counted from east, anticlockwise).
+      const deg = Math.PI / 180;
+      walk = { x: 0, y: 0, yaw: (90 - (arrive.heading_deg ?? 0)) * deg, pitch: Math.max(-1.5, Math.min(1.5, (arrive.pitch_deg ?? -5) * deg)) };
+      hover = arrive.height_m > eyeM ? Math.min(hoverTop, arrive.height_m) : null;
+      phase = "down";
+      return;
+    }
     phase = plan && track.length ? "flying" : "down";
   }
   function skip() {
     toGround();
+  }
+  /** The highest the eye hovers while scouting: System True's lowest point over this world, where the zoom came down. */
+  const hoverTop = $derived(world ? Math.max(CLOSE_FLOOR_M, CLOSE_FLOOR_SHARE * world.radius_m) : CLOSE_FLOOR_M);
+  /** DN5: while scouting, the wheel moves the eye up and down over the ground, a step a fixed share of its height. */
+  function hoverWheel(e: WheelEvent) {
+    if (!scout || phase !== "down" || watching) return;
+    e.preventDefault();
+    const h0 = hover ?? eyeM;
+    const next = h0 * Math.exp(Math.max(-1, Math.min(1, e.deltaY / 400)));
+    hover = next <= eyeM * 1.05 ? null : Math.min(hoverTop, next);
   }
   // The party's ship's own model on the ground (LR6b): the GM reads its numbers (the kernel's ship record, as Ships
   // and stations does), the kernel's ship_sums needs of it (SS1) and the build kept with the construct (CM14b: a ship is its parts),
@@ -543,6 +572,8 @@
   }
   function takeOff() {
     phase = "choose";
+    scout = false;
+    hover = null;
     openings = [];
     near = null;
     far = null;
@@ -551,6 +582,8 @@
   }
   function reset() {
     phase = "choose";
+    scout = false;
+    hover = null;
     openings = [];
     site = null;
     plan = null;
@@ -969,7 +1002,7 @@
   });
   // What the picture is drawn from: any change draws it again (frames that run on read the rest themselves).
   $effect(() => {
-    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, eyeM, sunHour, sunDecl, world, site, near, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h];
+    void [phase, look, shown.ev, shown.wire, walk.x, walk.y, walk.yaw, walk.pitch, drone, hover, eyeM, sunHour, sunDecl, world, site, near, far, plan, track, keys, flightS, openings, siteStars, airNow, auroraPlan, seaNow, seaOptics, lamps, landerH, landerShip, modelText, roughness, w, h];
     untrack(() => groundStage)?.invalidate();
   });
   /** The eye and the way it looks at this moment: along the descent, or where the walk (or the GM's) stands. */
@@ -1010,7 +1043,7 @@
       eye = [walk.x, walk.y, gz + (drone ? 40 : eyeM)];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     } else {
-      const speed = (drone ? 14 : 1.4) * (held.has("Shift") ? 4 : 1);
+      const speed = (hover !== null ? Math.max(14, hover / 4) : drone ? 14 : 1.4) * (held.has("Shift") ? 4 : 1);
       const turn = 1.4 * dt;
       if (held.has("ArrowLeft") || held.has("a")) walk.yaw += turn;
       if (held.has("ArrowRight") || held.has("d")) walk.yaw -= turn;
@@ -1020,7 +1053,7 @@
         walk.y = Math.max(-WALK_HALF, Math.min(WALK_HALF, walk.y + Math.sin(walk.yaw) * go * speed * dt));
       }
       const gz = groundAt(walk.x, walk.y).z;
-      eye = [walk.x, walk.y, gz + (drone ? 40 : eyeM)];
+      eye = [walk.x, walk.y, gz + (hover ?? (drone ? 40 : eyeM))];
       fwd = [Math.cos(walk.pitch) * Math.cos(walk.yaw), Math.cos(walk.pitch) * Math.sin(walk.yaw), Math.sin(walk.pitch)];
     }
     if (eye.some((x, i) => x !== eyeNow[i])) eyeNow = eye;
@@ -1230,7 +1263,7 @@
   {#if clock}<label>Local hours from now <input type="range" min="-12" max="12" step="0.25" bind:value={shift} data-hour /> <span data-local-time>{localTime}</span></label>{:else}<label>Time of day <input type="range" min="-100" max="100" step="1" bind:value={hour} data-hour /> <span data-local-time>{localTime}</span></label>{/if}
 {/snippet}
 
-<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined}>
+<section class="surface" bind:this={host} data-surface data-watching={watching || undefined} data-phase={phase} data-look={look} data-wire={look === "wireframe" ? shown.wire : undefined} data-hud={hud ? "on" : "off"} data-tier={using} data-site={site ? `${site.lat.toFixed(2)},${site.lon.toFixed(2)}` : ""} data-verdict={plan?.verdict ?? ""} data-walk={phase === "down" ? `${eyeNow[0].toFixed(1)},${eyeNow[1].toFixed(1)}` : ""} data-floor-m={near ? near.spacing_m.toFixed(0) : ""} data-ground-levels={groundLevels} data-ground-landforms={groundLandforms ?? undefined} data-ground-rivers={groundRivers || undefined} data-stars={siteStars ? siteStars.dirs.length / 3 : 0} data-exposure={Math.round(seenExposure)} data-lander-drawn={landerShown || undefined} data-lander-ship={landerShown && landerShip ? Math.round(shipLength) : undefined} data-arrive={scout ? (hover !== null ? "over" : "ground") : undefined} data-arrived={scout && phase === "down" && (groundLevels > 0 || look !== "true") ? "yes" : undefined} data-hover-m={scout && phase === "down" ? Math.round(hover ?? eyeM) : undefined}>
   {#if watching && !show}
     <p class="quiet" data-surface-waiting>Waiting for the game master to send a landing.</p>
   {:else if !subject || subject.kind === "star"}
@@ -1287,7 +1320,7 @@
               </ul>
               <details><summary>How the site was read</summary><ul>{#each plan.site.why as y, i (i)}<li>{y}</li>{/each}{#each plan.descent.outcome.why as y, i (i)}<li>{y}</li>{/each}</ul></details>
               {#if !watching}<div class="times" data-times>{@render hourControls()}</div>{/if}
-              {#if watching}<p class="quiet" data-watch-phase>{phase === "loading" ? "Reading the ground…" : "Waiting for the game master to land."}</p>{:else}<button class="land" onclick={land} disabled={phase === "loading"} data-land>{phase === "loading" ? "Reading the ground…" : worst === "danger" ? "Land anyway" : "Land"}</button>{/if}
+              {#if watching}<p class="quiet" data-watch-phase>{phase === "loading" ? "Reading the ground…" : "Waiting for the game master to land."}</p>{:else}<button class="land" onclick={() => land()} disabled={phase === "loading"} data-land>{phase === "loading" ? "Reading the ground…" : worst === "danger" ? "Land anyway" : "Land"}</button>{/if}
               {#if groundFailed}<p class="quiet">{groundFailed}</p>{/if}
             {/if}
           </div>
@@ -1297,7 +1330,7 @@
   {/if}
   {#if tiles}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyDown} onkeyup={keyUp} data-ground>
+    <div class="stage" bind:this={groundEl} class:hidden={!(phase === "flying" || phase === "down")} bind:clientWidth={w} bind:clientHeight={h} role="application" aria-label={watching ? `The ground at ${site ? fmtLat(site.lat) : ""}, as the game master sees it` : `The ground at ${site ? fmtLat(site.lat) : ""}: drag to look about, arrow keys or W A S D to walk`} tabindex="0" onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keyDown} onkeyup={keyUp} onwheel={hoverWheel} data-ground>
       <canvas bind:this={canvas} class:hidden={using === "canvas"} data-quality={quality || undefined}></canvas>
       <canvas bind:this={line} class:hidden={using !== "canvas"}></canvas>
       {#if hud}
@@ -1334,7 +1367,7 @@
     </div>
     {#if phase === "flying" || phase === "down"}
     <p class="note quiet" data-ground-note>
-      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.
+      The ground is the kernel's to {near ? Math.round(near.spacing_m) : "?"} m (its fact floor here). {groundSays} {#if scout}Scouting: no landing was flown; the wheel moves you up and down ({hover !== null ? `${fmtM(hover)} up now` : "standing now"}, as high as {fmtM(hoverTop)}). You can go {fmtM(WALK_HALF)} from where you came down; further means taking off.{:else}You can walk {fmtM(WALK_HALF)} from where you landed; further means taking off.{/if}
       {#if openings.length}{openings.length} stretch{openings.length === 1 ? "" : "es"} of fallen lava tube roof lie within 25 km (the kernel's cave survey): each is cut down to the tube's floor; going inside waits for interior sites.{/if}
       {#if world && !world.air}No air: the sky is black and nothing dims the far ground.{:else}Sky from the kernel's air optics, its light scattered many times{hazeNow ? ", with today's dust and haze over the site from the weather, each colour scattered and absorbed by the grains" : ""}.{/if}
       {#if look === "true" && auroraSays}<span data-aurora-sky>{auroraSays}</span>{/if}

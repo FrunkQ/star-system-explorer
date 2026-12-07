@@ -60,7 +60,7 @@ try {
     assert.notEqual(h1, h0);
     await keptWith(h1);
     const save = await kept();
-    assert.equal(save.schema, "sse.campaign-save/1");
+    assert.equal(save.schema, "sse.campaign-save/2");
     assert.equal(save.root, "u:kestrel");
 
     // Reload: the same campaign.

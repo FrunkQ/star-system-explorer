@@ -8,10 +8,27 @@ import type { Json } from "./json.ts";
 import type { AppliedEdit } from "./view.ts";
 import { exportEvents } from "./chronicle-pack.ts";
 
-export const CAMPAIGN_SCHEMA = "sse.campaign-save/1";
+/**
+ * The campaign file's tag. /2 (7 Dec 2026, launch review 3.6): the campaign's own id, its seat plan, its pictures and
+ * other assets, made things scoped to it, and free packs carried whole in a downloaded file. A meaning change bumps the
+ * number; a file with a higher number than this app reads is refused in words, never half read. /1 files are still read.
+ */
+export const CAMPAIGN_SCHEMA = "sse.campaign-save/2";
+const CAMPAIGN_TAG = /^sse\.campaign-save\/(\d+)$/;
+/** The campaign-save version a tag names, or null when it is not a campaign save. */
+export function campaignVersion(schema: unknown): number | null {
+  const m = typeof schema === "string" ? CAMPAIGN_TAG.exec(schema) : null;
+  return m ? Number(m[1]) : null;
+}
+const READS_UP_TO = 2;
 
 export interface CampaignSave {
-  schema: typeof CAMPAIGN_SCHEMA;
+  schema: typeof CAMPAIGN_SCHEMA | "sse.campaign-save/1";
+  /** Which campaign this is: a random id made when it started, never changed by a re-save (campaign-id.ts). The
+   * identity thread adds the universe and seed it was made from. */
+  campaign?: { id: string; universe?: string; seed?: string };
+  /** The app and physics that wrote it (filled by the identity work: build is the kernel wasm's SHA-256). */
+  made_by?: { app?: string; build?: string; epoch?: number | string };
   /** When it was kept, ISO 8601 (the device's clock; presentation only). */
   saved_at: string;
   /** The campaign's title as the GM saw it. */
@@ -49,6 +66,10 @@ export interface CampaignSave {
     layouts?: import("./screen.ts").ScreenDoc[];
     /** The fingerprint of the Solar System sheet the campaign entered Sol from (solFingerprint; older saves have none). */
     sol_sheet?: string;
+    /** What a reopening could not read (a newer kind of bookmark, layout or playbook), carried forward untouched. */
+    unread?: { bookmarks?: Json[]; layouts?: Json[]; playbook?: Json };
+    /** Whose work is in the campaign (credits.ts): pasted or imported content, and systems' authors. */
+    credits?: import("./credits.ts").Credit[];
     /** What the user made outside the kernel, by kind (made.ts): lenses, styles, symbologies, recipes, composed screens. */
     made?: import("./made.ts").Made;
   };
@@ -58,20 +79,19 @@ export interface CampaignSave {
    * save carries it and reopening loads it before the import.
    */
   stack?: { added: Json[]; campaign: Json | null };
-  /** What made the save (launch review 3.1): the app version, the kernel build id and its generator epoch. */
-  made_by?: { app: string; build: string; epoch: number | null };
-  /**
-   * Which campaign and universe it is (launch review 3.2): the campaign's own id (minted once when it starts), and
-   * its universe's root and seed. The seed is the universe's identity; the id is a label.
-   */
-  campaign?: { id?: string; universe?: string; seed?: string };
+  /** The seat plan (`sse.seats/0`): roles, audiences, kits, layouts per role. Never the live switches or sends. */
+  seats?: import("./seats.ts").SeatPlan;
+  /** The campaign's pictures and uploaded things (assets.ts), bytes inline: only in a downloaded file; the browser keeps them in its asset store. */
+  assets?: import("./assets.ts").AssetsSection;
 }
 
 /** Problems with a document offered as a campaign save, as sentences; empty when it can be reopened. */
 export function checkCampaignSave(doc: unknown, root?: string): string[] {
   const d = doc as Partial<CampaignSave> | null;
   if (!d || typeof d !== "object") return ["not a campaign save"];
-  if (d.schema !== CAMPAIGN_SCHEMA) return [`not a campaign save (expected ${CAMPAIGN_SCHEMA})`];
+  const v = campaignVersion(d.schema);
+  if (v === null) return [`not a campaign save (expected ${CAMPAIGN_SCHEMA})`];
+  if (v > READS_UP_TO) return [`it was saved by a newer SSE4 (campaign file version ${v}; this one reads up to ${READS_UP_TO}): reload to get the newest SSE4, then open it again`];
   const out: string[] = [];
   const ex = d.export as { format?: string; root?: string; events?: unknown } | undefined;
   if (!ex || typeof ex !== "object" || exportEvents(ex) === null) out.push("it holds no chronicle export");
@@ -80,11 +100,14 @@ export function checkCampaignSave(doc: unknown, root?: string): string[] {
   if (!d.workspace || typeof d.workspace !== "object" || !Array.isArray(d.workspace.undo) || !Array.isArray(d.workspace.redo)) out.push("its workspace is missing");
   if (typeof d.state_hash !== "string") out.push("its state hash is missing");
   if (d.stack !== undefined && (!d.stack || !Array.isArray(d.stack.added))) out.push("its pack stack is not readable");
+  if (d.campaign !== undefined && (!d.campaign || typeof d.campaign.id !== "string" || !d.campaign.id)) out.push("its campaign id is not readable");
+  if (d.seats !== undefined && (!d.seats || !Array.isArray(d.seats.seats) || !Array.isArray(d.seats.audiences))) out.push("its seat plan is not readable");
+  if (d.assets !== undefined && (!d.assets || !Array.isArray((d.assets as { items?: unknown }).items))) out.push("its pictures are not readable");
   return out;
 }
 
-export function makeCampaignSave(x: { title: string; root: string; state_hash: string; export: Json; workspace: CampaignSave["workspace"]; saved_at: string; stack?: CampaignSave["stack"]; made_by?: CampaignSave["made_by"]; campaign?: CampaignSave["campaign"] }): CampaignSave {
-  return { schema: CAMPAIGN_SCHEMA, saved_at: x.saved_at, title: x.title, root: x.root, state_hash: x.state_hash, export: x.export, workspace: x.workspace, ...(x.stack ? { stack: x.stack } : {}), ...(x.made_by ? { made_by: x.made_by } : {}), ...(x.campaign ? { campaign: x.campaign } : {}) };
+export function makeCampaignSave(x: { title: string; root: string; state_hash: string; export: Json; workspace: CampaignSave["workspace"]; saved_at: string; stack?: CampaignSave["stack"]; campaign?: CampaignSave["campaign"]; made_by?: CampaignSave["made_by"]; seats?: CampaignSave["seats"]; assets?: CampaignSave["assets"] }): CampaignSave {
+  return { schema: CAMPAIGN_SCHEMA, ...(x.campaign ? { campaign: x.campaign } : {}), ...(x.made_by ? { made_by: x.made_by } : {}), saved_at: x.saved_at, title: x.title, root: x.root, state_hash: x.state_hash, export: x.export, workspace: x.workspace, ...(x.stack ? { stack: x.stack } : {}), ...(x.seats ? { seats: x.seats } : {}), ...(x.assets ? { assets: x.assets } : {}) };
 }
 
 /** How many events a save holds, for the words beside it. */
