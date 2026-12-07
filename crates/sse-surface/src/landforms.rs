@@ -565,6 +565,69 @@ fn size_in(b: f64, lo: f64, hi: f64, u: f64) -> f64 {
     lo * m::pow(1.0 - u * (1.0 - r), -1.0 / b)
 }
 
+/// Can row `ri` be kept in a cell of sizes `[lo, hi)` at all on this world
+/// (its size law reaches into the class)? A row never kept in a class makes
+/// no stamp there, so switches on nothing round it.
+pub(crate) fn row_reaches(
+    world: &GroundWorld,
+    t: &LandformTable,
+    ri: usize,
+    lo: f64,
+    hi: f64,
+) -> bool {
+    let r = &t.rows[ri];
+    class_share(r, top_size(r, world), lo, hi) > 0.0
+}
+
+/// The most each row can expect in one cell of `[lo, hi)` and `area_km2`,
+/// before the boosts round it, whatever the land there: [`decide`]'s
+/// `rate × share × area` with every scaling field at its largest (a row's
+/// own range bounds a field it names; `field_most` bounds the rest, `None`
+/// where nothing does). Infinite where a field has no bound. A cell whose
+/// keyed unit is at or above the sum (times the boosts) can keep nothing,
+/// so the land need not be read to know it (audit `slow-work-2026-12-06`
+/// item 11).
+pub(crate) fn most_expected(
+    world: &GroundWorld,
+    t: &LandformTable,
+    [lo, hi]: [f64; 2],
+    area_km2: f64,
+    field_most: impl Fn(&str) -> Option<f64>,
+) -> Vec<f64> {
+    t.rows
+        .iter()
+        .map(|r| {
+            if r.per_km2 <= 0.0 {
+                return 0.0;
+            }
+            let mut rate = r.per_km2;
+            for sc in &r.scale {
+                if sc.reference.is_nan() || sc.reference <= 0.0 {
+                    return f64::INFINITY;
+                }
+                let range = r.where_.ranges.get(&sc.field);
+                let floor = sc.reference * 1e-3;
+                let v = if sc.power >= 0.0 {
+                    match range.map(|x| x[1]).or_else(|| field_most(&sc.field)) {
+                        Some(v) if v.is_finite() => v.max(floor),
+                        _ => return f64::INFINITY,
+                    }
+                } else {
+                    range.map(|x| x[0]).unwrap_or(f64::NEG_INFINITY).max(floor)
+                };
+                rate *= m::pow(v / sc.reference, sc.power);
+            }
+            let share = class_share(r, top_size(r, world), lo, hi);
+            let e = rate * share * area_km2;
+            if e.is_nan() {
+                f64::INFINITY
+            } else {
+                e.max(0.0)
+            }
+        })
+        .collect()
+}
+
 /// What a cell's one candidate became.
 pub(crate) struct Decided {
     pub row: usize,
