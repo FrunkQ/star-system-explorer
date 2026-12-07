@@ -32,7 +32,7 @@ pub(crate) enum From<'a> {
 
 pub(crate) struct Request<'a> {
     pub from: From<'a>,
-    pub options: Option<&'a serde_json::Value>,
+    pub options: Option<&'a sse_surface::survey::SurveyOptions>,
     pub tiles: &'a [SurfaceTile],
     pub quick: bool,
     /// Most features and deposits listed (0: all).
@@ -88,7 +88,7 @@ impl Kept {
 
 pub(crate) fn surveyed(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     quick: bool,
 ) -> Result<Surveyed, Response> {
     let w = resolve(from, options, quick)?;
@@ -142,14 +142,10 @@ pub(crate) struct Resolved {
 
 pub(crate) fn resolve(
     from: From,
-    options: Option<&serde_json::Value>,
+    options: Option<&sse_surface::survey::SurveyOptions>,
     quick: bool,
 ) -> Result<Resolved, Response> {
-    let mut opts: SurveyOptions = match options {
-        Some(v) => serde_json::from_value(v.clone())
-            .map_err(|e| err("bad_request", format!("options: {e}")))?,
-        None => SurveyOptions::default(),
-    };
+    let mut opts: SurveyOptions = options.cloned().unwrap_or_default();
     let mut s = sse_surface::scenario::settings();
     if quick {
         // Quick is the Orbit level (S16): the coarse run a full survey refines.

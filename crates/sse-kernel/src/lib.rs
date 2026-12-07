@@ -1045,6 +1045,18 @@ fn natural_kg(
     }
 }
 
+/// A request that would not parse: named by the argument it got wrong when
+/// one can be found (`nav: missing field `bodies``), else serde's own words.
+fn parse_error(req: &str, e: serde_json::Error) -> Response {
+    let named = serde_json::from_str::<serde_json::Value>(req)
+        .ok()
+        .and_then(|v| Request::arg_error(&v));
+    match named {
+        Some(a) => err(a.code, a.message),
+        None => err("bad_request", e.to_string()),
+    }
+}
+
 fn in_universe(root: &Address, a: &str) -> Result<Address, Response> {
     let a: Address = a.parse().map_err(|e| err("bad_address", format!("{e}")))?;
     if !root.contains(&a) {
@@ -1357,7 +1369,7 @@ fn kernel_atoms_in_force(blocks: &sse_physics::Blocks) -> sse_flow::AtomRegistry
 /// sure of). The one copy of the "one of three" rule every NAV op shares.
 pub(crate) enum NavAsk<'r> {
     Fixture(&'r str),
-    Inline(&'r serde_json::Value),
+    Inline(&'r sse_nav::NavSystem),
     System {
         system: &'r str,
         a: Address,
@@ -1371,7 +1383,7 @@ impl<'r> NavAsk<'r> {
     fn resolve(
         u: Option<&mut Universe>,
         fixture: Option<&'r str>,
-        nav: Option<&'r serde_json::Value>,
+        nav: Option<&'r sse_nav::NavSystem>,
         system: Option<&'r str>,
         at_s: Option<i64>,
     ) -> Result<Option<Self>, Response> {
@@ -1393,7 +1405,7 @@ impl<'r> NavAsk<'r> {
     fn need(
         u: Option<&mut Universe>,
         fixture: Option<&'r str>,
-        nav: Option<&'r serde_json::Value>,
+        nav: Option<&'r sse_nav::NavSystem>,
         system: Option<&'r str>,
         at_s: Option<i64>,
     ) -> Result<Self, Response> {
@@ -1534,7 +1546,7 @@ impl Kernel {
     pub fn handle_json(&mut self, req: &str) -> String {
         let resp = match serde_json::from_str::<Request>(req) {
             Ok(r) => self.handle(r),
-            Err(e) => err("bad_request", e.to_string()),
+            Err(e) => parse_error(req, e),
         };
         serde_json::to_string(&resp).expect("responses serialise")
     }
@@ -3331,7 +3343,7 @@ fn estimated_laws(atoms: &[String]) -> Option<Vec<String>> {
 fn ephemeris(
     u: &mut Universe,
     fixture: Option<&str>,
-    inline: Option<&serde_json::Value>,
+    inline: Option<&sse_nav::NavSystem>,
     system: Option<&str>,
 ) -> Result<Option<sse_nav::NavSystem>, Response> {
     let Some(w) = NavAsk::resolve(Some(&mut *u), fixture, inline, system, None)? else {

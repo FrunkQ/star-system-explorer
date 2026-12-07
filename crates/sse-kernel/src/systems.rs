@@ -159,12 +159,10 @@ pub(crate) fn form(
 pub(crate) fn read_world_stack(
     body: Option<&str>,
     fixture: Option<&str>,
-    stack: Option<serde_json::Value>,
+    stack: Option<sse_world::WorldStack>,
 ) -> Out {
     let names: Vec<&str> = sse_world::fixtures().iter().map(|f| f.0).collect();
-    let (ws, source, raw) = if let Some(v) = stack {
-        let ws: sse_world::WorldStack = serde_json::from_value(v)
-            .map_err(|e| err("bad_world_stack", format!("not a world stack: {e}")))?;
+    let (ws, source, raw) = if let Some(ws) = stack {
         // Echo the stack as parsed (numbers as f64), so every caller gets the same bytes.
         let raw = serde_json::to_value(&ws).expect("plain data");
         (ws, "given".to_string(), raw)
@@ -225,20 +223,14 @@ pub(crate) fn read_world_stack(
 }
 
 /// Light from bodies (O2): the Solar System fixture or given conditions.
-pub(crate) fn read_light(fixture: Option<&str>, bodies: Option<Vec<serde_json::Value>>) -> Out {
+pub(crate) fn read_light(
+    fixture: Option<&str>,
+    bodies: Option<Vec<sse_light::emit::Conditions>>,
+) -> Out {
     let light_model = sse_light::emit::Model::base();
     let model = &*light_model;
     let (source, conds) = match (fixture, bodies) {
-        (_, Some(list)) => {
-            let mut out = vec![];
-            for (i, v) in list.into_iter().enumerate() {
-                out.push(
-                    serde_json::from_value::<sse_light::emit::Conditions>(v)
-                        .map_err(|e| err("bad_conditions", format!("body {i}: {e}")))?,
-                );
-            }
-            ("given".to_string(), out)
-        }
+        (_, Some(list)) => ("given".to_string(), list),
         (Some("solar-system"), None) => (
             "fixture:solar-system".to_string(),
             sse_light::emit::solar_system().bodies,
@@ -268,21 +260,12 @@ pub(crate) fn read_light(fixture: Option<&str>, bodies: Option<Vec<serde_json::V
 /// Light near a mass (XO2, XO3): design 3.4's fixtures or given bodies.
 pub(crate) fn read_light_paths(
     fixture: Option<&str>,
-    bodies: Option<Vec<serde_json::Value>>,
+    bodies: Option<Vec<sse_light::paths::PathsAsk>>,
     table: bool,
 ) -> Out {
     let bad = |e: String| err("bad_light_paths", e);
     let (source, asks) = match (fixture, bodies) {
-        (_, Some(list)) => {
-            let mut out = vec![];
-            for (i, v) in list.into_iter().enumerate() {
-                out.push(
-                    serde_json::from_value::<sse_light::paths::PathsAsk>(v)
-                        .map_err(|e| bad(format!("body {i}: {e}")))?,
-                );
-            }
-            ("given".to_string(), out)
-        }
+        (_, Some(list)) => ("given".to_string(), list),
         (Some("black-holes"), None) => (
             "fixture:black-holes".to_string(),
             sse_light::scenario::fixtures(),
@@ -317,35 +300,14 @@ pub(crate) fn read_light_paths(
     })
 }
 
-fn parse_list<T: serde::de::DeserializeOwned>(
-    what: &str,
-    v: Option<Vec<serde_json::Value>>,
-) -> Result<Vec<T>, Response> {
-    v.unwrap_or_default()
-        .into_iter()
-        .enumerate()
-        .map(|(i, x)| {
-            serde_json::from_value(x).map_err(|e| err("bad_nebula", format!("{what} {i}: {e}")))
-        })
-        .collect()
-}
-
 /// Sensing (O9).
 pub(crate) fn detect(
     targets: Vec<serde_json::Value>,
-    sensors: Vec<serde_json::Value>,
-    radar: Option<serde_json::Value>,
-    range_bands: Vec<serde_json::Value>,
+    sensors: Vec<sse_sense::Sensor>,
+    radar: Option<sse_sense::Radar>,
+    bands: Vec<sse_sense::RangeBand>,
     sheet: &sse_reference::Reference,
 ) -> Out {
-    let bands: Vec<sse_sense::RangeBand> = range_bands
-        .into_iter()
-        .enumerate()
-        .map(|(n, v)| {
-            serde_json::from_value(v)
-                .map_err(|e| err("bad_sensing", format!("range band {n}: {e}")))
-        })
-        .collect::<Result<_, _>>()?;
     let nature = match (sheet.constant("G"), sheet.constant("mu0")) {
         (Some(g), Some(mu0)) => Some(sse_sense::Nature { g, mu0 }),
         _ => None,
@@ -396,13 +358,6 @@ pub(crate) fn detect(
             )),
         }
     };
-    let sensors: Vec<sse_sense::Sensor> = sensors
-        .into_iter()
-        .enumerate()
-        .map(|(n, v)| {
-            serde_json::from_value(v).map_err(|e| err("bad_sensing", format!("sensor {n}: {e}")))
-        })
-        .collect::<Result<_, _>>()?;
     let mut detections = vec![];
     for (n, v) in targets.into_iter().enumerate() {
         let t: T = serde_json::from_value(v)
@@ -452,11 +407,7 @@ pub(crate) fn detect(
         }
     }
     let radar = match radar {
-        Some(v) => {
-            let r: sse_sense::Radar =
-                serde_json::from_value(v).map_err(|e| err("bad_sensing", format!("radar: {e}")))?;
-            Some(serde_json::to_value(sse_sense::radar_ranges(&r)).expect("plain data"))
-        }
+        Some(r) => Some(serde_json::to_value(sse_sense::radar_ranges(&r)).expect("plain data")),
         None => None,
     };
     Ok(Response::Detected { detections, radar })
@@ -464,7 +415,7 @@ pub(crate) fn detect(
 
 /// Air optics (Rayleigh scattering) for planets' air.
 pub(crate) fn read_air_optics(
-    airs: Vec<serde_json::Value>,
+    airs: Vec<sse_light::air::Air>,
     wavelengths_m: Option<Vec<f64>>,
 ) -> Out {
     let light_model = sse_light::emit::Model::base();
@@ -477,9 +428,7 @@ pub(crate) fn read_air_optics(
         ));
     }
     let mut out = vec![];
-    for (n, v) in airs.into_iter().enumerate() {
-        let a: sse_light::air::Air =
-            serde_json::from_value(v).map_err(|e| err("bad_air", format!("air {n}: {e}")))?;
+    for a in &airs {
         let o = sse_light::air::optics(&a, &wl, table).map_err(|e| err("bad_air", e))?;
         out.push(serde_json::to_value(o).expect("plain data"));
     }
@@ -526,13 +475,11 @@ pub(crate) fn read_bows(items: Vec<serde_json::Value>) -> Out {
 }
 
 /// Phase tables per kind of particle (K-e), by Mie theory.
-pub(crate) fn read_scattering(items: Vec<serde_json::Value>) -> Out {
+pub(crate) fn read_scattering(items: Vec<sse_light::scatter::Particle>) -> Out {
     let mut out = vec![];
-    for (i, v) in items.into_iter().enumerate() {
+    for (i, p) in items.iter().enumerate() {
         let bad = |e: String| err("bad_particle", format!("item {i}: {e}"));
-        let p: sse_light::scatter::Particle =
-            serde_json::from_value(v).map_err(|e| bad(e.to_string()))?;
-        let s = sse_light::scatter::scattering(&p).map_err(bad)?;
+        let s = sse_light::scatter::scattering(p).map_err(bad)?;
         out.push(serde_json::to_value(s).expect("plain data"));
     }
     Ok(Response::ScatteringRead { items: out })
@@ -540,7 +487,7 @@ pub(crate) fn read_scattering(items: Vec<serde_json::Value>) -> Out {
 
 /// The colour of light inside a world's shadow (VP-L3).
 pub(crate) fn read_shadow_light(
-    items: Vec<serde_json::Value>,
+    items: Vec<sse_light::shadow::ShadowAsk>,
     sheet: &sse_reference::Reference,
 ) -> Out {
     let base;
@@ -552,11 +499,9 @@ pub(crate) fn read_shadow_light(
     };
     let table = sse_light::table::LightTable::base();
     let mut out = vec![];
-    for (i, v) in items.into_iter().enumerate() {
+    for (i, a) in items.iter().enumerate() {
         let bad = |e: String| err("bad_shadow", format!("item {i}: {e}"));
-        let a: sse_light::shadow::ShadowAsk =
-            serde_json::from_value(v).map_err(|e| bad(e.to_string()))?;
-        let s = sse_light::shadow::shadow_light(&a, &table, sheet).map_err(bad)?;
+        let s = sse_light::shadow::shadow_light(a, &table, sheet).map_err(bad)?;
         out.push(serde_json::to_value(s).expect("plain data"));
     }
     Ok(Response::ShadowLightRead { items: out })
@@ -664,7 +609,7 @@ pub(crate) fn read_limb(discs: Vec<serde_json::Value>) -> Out {
 }
 
 pub(crate) fn effect_at_range(
-    asks: Vec<serde_json::Value>,
+    asks: Vec<sse_sense::reach::Ask>,
     sheet: &sse_reference::Reference,
 ) -> Out {
     // The stack's sheet when it carries nature's constants, else the base.
@@ -676,10 +621,9 @@ pub(crate) fn effect_at_range(
         &base
     };
     let mut effects = vec![];
-    for (n, v) in asks.into_iter().enumerate() {
+    for (n, a) in asks.iter().enumerate() {
         let bad = |e: String| err("bad_ask", format!("ask {n}: {e}"));
-        let a: sse_sense::reach::Ask = serde_json::from_value(v).map_err(|e| bad(e.to_string()))?;
-        let e = sse_sense::reach::effect_at_range(&a, sheet).map_err(bad)?;
+        let e = sse_sense::reach::effect_at_range(a, sheet).map_err(bad)?;
         effects.push(serde_json::to_value(e).map_err(|e| bad(e.to_string()))?);
     }
     Ok(Response::EffectsAtRange { effects })
@@ -688,10 +632,10 @@ pub(crate) fn effect_at_range(
 /// The Hazard map's reading (XO18): explicit asks, or a measured Solar
 /// System body.
 pub(crate) fn hazard_map(
-    asks: Vec<serde_json::Value>,
+    asks: Vec<sse_hazard::Ask>,
     fixture: Option<&str>,
     body: Option<&str>,
-    ship: Option<serde_json::Value>,
+    ship: Option<sse_hazard::Ship>,
     line: Option<&str>,
     sheet: &sse_reference::Reference,
 ) -> Out {
@@ -708,9 +652,6 @@ pub(crate) fn hazard_map(
         Some(l) => serde_json::from_value(serde_json::Value::String(l.into()))
             .map_err(|_| bad(format!("no line {l}; lines: equator, poles")))?,
     };
-    let ship: Option<sse_hazard::Ship> = ship
-        .map(|v| serde_json::from_value(v).map_err(|e| bad(format!("ship: {e}"))))
-        .transpose()?;
     let asks: Vec<sse_hazard::Ask> = match (fixture, body, asks.is_empty()) {
         (Some("solar-system"), Some(b), true) => {
             vec![sse_hazard::solar_system_ask(b, ship, line, sheet).map_err(bad)?]
@@ -720,11 +661,7 @@ pub(crate) fn hazard_map(
                 "no hazard fixture {f}; fixtures: solar-system, with body"
             )))
         }
-        (None, None, false) => asks
-            .into_iter()
-            .enumerate()
-            .map(|(n, v)| serde_json::from_value(v).map_err(|e| bad(format!("ask {n}: {e}"))))
-            .collect::<Result<_, _>>()?,
+        (None, None, false) => asks,
         _ => return Err(bad("give asks, or fixture: solar-system with a body".into())),
     };
     let mut maps = vec![];
@@ -1242,20 +1179,20 @@ pub(crate) fn survey_planets(survey: serde_json::Value) -> Out {
 pub(crate) fn read_nebulae(
     at_s: f64,
     seed: Option<&str>,
-    deaths: Option<Vec<serde_json::Value>>,
-    planetary: Option<Vec<serde_json::Value>>,
-    remnants: Option<Vec<serde_json::Value>>,
-    glows: Option<Vec<serde_json::Value>>,
-    giants: Option<Vec<serde_json::Value>>,
-    young: Option<Vec<serde_json::Value>>,
+    deaths: Option<Vec<sse_nebula::Death>>,
+    planetary: Option<Vec<sse_nebula::PnInput>>,
+    remnants: Option<Vec<sse_nebula::SnrInput>>,
+    glows: Option<Vec<sse_nebula::GlowInput>>,
+    giants: Option<Vec<sse_nebula::outflow::GiantInput>>,
+    young: Option<Vec<sse_nebula::outflow::YoungStarInput>>,
 ) -> Out {
     use sse_nebula::*;
     let seed = sse_core::Seed::from_text(seed.unwrap_or("sse4"));
-    let deaths: Vec<Death> = parse_list("death", deaths)?;
+    let deaths: Vec<Death> = deaths.unwrap_or_default();
     let mut pns: Vec<PnInput> = deaths.iter().map(PnInput::from_death).collect();
-    pns.extend(parse_list::<PnInput>("planetary", planetary)?);
-    let snrs: Vec<SnrInput> = parse_list("remnant", remnants)?;
-    let gl: Vec<GlowInput> = parse_list("glow", glows)?;
+    pns.extend(planetary.unwrap_or_default());
+    let snrs: Vec<SnrInput> = remnants.unwrap_or_default();
+    let gl: Vec<GlowInput> = glows.unwrap_or_default();
     let (mut nebulae, mut absent) = (vec![], vec![]);
     let mut put = |addr: &str, d: Result<Option<Descriptor>, String>| -> Result<(), Response> {
         match d.map_err(|e| err("bad_nebula", e))? {
@@ -1279,11 +1216,11 @@ pub(crate) fn read_nebulae(
     for p in &gl {
         put(&p.address, star_forming_glow(&seed, p, at_s))?;
     }
-    let gi: Vec<outflow::GiantInput> = parse_list("giant", giants)?;
+    let gi: Vec<outflow::GiantInput> = giants.unwrap_or_default();
     for p in &gi {
         put(&p.address, outflow::dust_shell(&seed, p, at_s))?;
     }
-    let yo: Vec<outflow::YoungStarInput> = parse_list("young star", young)?;
+    let yo: Vec<outflow::YoungStarInput> = young.unwrap_or_default();
     for p in &yo {
         put(&p.address, outflow::young_jet(&seed, p, at_s))?;
     }
@@ -1296,7 +1233,7 @@ pub(crate) fn read_nebulae(
 
 /// BX5: the flow between the stars of each pair at one of its ages.
 pub(crate) fn pair_flow(
-    node: serde_json::Value,
+    node: sse_time::pair::Node,
     age_myr: f64,
     z: Option<f64>,
     seed: Option<String>,
@@ -1307,8 +1244,6 @@ pub(crate) fn pair_flow(
     if !(age_myr.is_finite() && age_myr >= 0.0) {
         return Err(err("bad_age", "age_myr must be an age of 0 or more"));
     }
-    let node: Node =
-        serde_json::from_value(node).map_err(|e| err("bad_pair", format!("node: {e}")))?;
     let time = time.ok_or_else(|| {
         err(
             "no_time_settings",
@@ -1376,21 +1311,15 @@ pub(crate) fn pair_flow(
 
 /// BX1: a pair of stars aged together.
 pub(crate) fn age_pair(
-    node: serde_json::Value,
+    node: sse_time::pair::Node,
     to_myr: f64,
     z: Option<f64>,
-    planets: Option<Vec<serde_json::Value>>,
+    planets: Option<Vec<sse_time::pair::PlanetIn>>,
     seed: Option<String>,
     time: Option<&sse_time::epoch::TimeSettings>,
 ) -> Out {
     use sse_time::pair::*;
-    let node: Node =
-        serde_json::from_value(node).map_err(|e| err("bad_pair", format!("node: {e}")))?;
-    let planets: Vec<PlanetIn> = planets
-        .unwrap_or_default()
-        .into_iter()
-        .map(|p| serde_json::from_value(p).map_err(|e| err("bad_pair", format!("planet: {e}"))))
-        .collect::<Result<_, _>>()?;
+    let planets: Vec<PlanetIn> = planets.unwrap_or_default();
     // The stack's time settings (its ageing star); the rule table and the
     // pair settings are their defaults until they join the stack.
     let time = time.ok_or_else(|| {
@@ -1421,7 +1350,7 @@ pub(crate) fn age_pair(
 
 /// BX4: the novae of a pair between two of its ages.
 pub(crate) fn read_novae(
-    node: serde_json::Value,
+    node: sse_time::pair::Node,
     from_myr: f64,
     to_myr: f64,
     z: Option<f64>,
@@ -1436,8 +1365,6 @@ pub(crate) fn read_novae(
             "from_myr and to_myr must be ages with from_myr < to_myr",
         ));
     }
-    let node: Node =
-        serde_json::from_value(node).map_err(|e| err("bad_pair", format!("node: {e}")))?;
     let time = time.ok_or_else(|| {
         err(
             "no_time_settings",

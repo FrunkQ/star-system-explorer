@@ -112,7 +112,7 @@ fn alloy_of(r: &sse_reference::Reference, id: &str) -> Option<Alloy> {
 }
 
 pub(crate) struct Ask<'a> {
-    pub ship: Option<&'a J>,
+    pub ship: Option<&'a crate::nav::ShipArg>,
     pub build: Option<&'a J>,
     pub year: Option<f64>,
     pub shell_m2: Option<f64>,

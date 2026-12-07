@@ -96,6 +96,17 @@ pub struct OpDef {
     pub args: &'static [ArgDef],
 }
 
+/// A request that would not parse, put down to one argument
+/// (`Request::arg_error`): its op, the argument, and why.
+#[derive(Clone, PartialEq, Debug)]
+pub struct ArgError {
+    pub op: &'static str,
+    pub arg: &'static str,
+    /// The argument's refusal code (`#[arg(code)]`, else `bad_request`).
+    pub code: &'static str,
+    pub message: String,
+}
+
 /// One argument of an op (`OpDef::args`), from its field on the variant.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ArgDef {
@@ -316,7 +327,7 @@ pub enum JobSpec {
     },
 }
 
-#[derive(Clone, PartialEq, Debug, Serialize, Deserialize, TS, OpTable)]
+#[derive(Clone, Debug, Serialize, Deserialize, TS, OpTable)]
 #[serde(tag = "op", rename_all = "snake_case")]
 #[ts(export)]
 #[op_table(handler = crate::Kernel, answer = Result<Response, Response>)]
@@ -849,7 +860,8 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        stack: Option<serde_json::Value>,
+        #[arg(code = "bad_world_stack")]
+        stack: Option<sse_world::WorldStack>,
     },
     /// Weather from the rule-based weather block (weather track): `want` is
     /// `climate`, `systems`, `field` (a cube-sphere `tile` [face, level, x,
@@ -948,7 +960,8 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        bodies: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_conditions")]
+        bodies: Option<Vec<sse_light::emit::Conditions>>,
     },
     /// ER11a: bake a table for the renderer (`sse.table/1`, edits-reach
     /// design section 11) from the physics in force: `table` is its id
@@ -995,7 +1008,8 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        bodies: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_light_paths")]
+        bodies: Option<Vec<sse_light::paths::PathsAsk>>,
         #[serde(default)]
         #[ts(optional)]
         table: Option<bool>,
@@ -1016,15 +1030,18 @@ pub enum Request {
         #[ts(type = "unknown[]")]
         targets: Vec<serde_json::Value>,
         #[ts(type = "unknown[]")]
-        sensors: Vec<serde_json::Value>,
+        #[arg(code = "bad_sensing")]
+        sensors: Vec<sse_sense::Sensor>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        radar: Option<serde_json::Value>,
+        #[arg(code = "bad_sensing")]
+        radar: Option<sse_sense::Radar>,
         /// The setting's range bands (a measure, RK11): each detection's
         /// distance and range are labelled with them.
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        range_bands: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_sensing")]
+        range_bands: Option<Vec<sse_sense::RangeBand>>,
     },
     /// Air optics (light track, for the renderer's sky): for each air (gas
     /// fractions by number, surface pressure, temperature, gravity), Rayleigh
@@ -1039,7 +1056,8 @@ pub enum Request {
     )]
     ReadAirOptics {
         #[ts(type = "unknown[]")]
-        airs: Vec<serde_json::Value>,
+        #[arg(code = "bad_air")]
+        airs: Vec<sse_light::air::Air>,
         #[serde(default)]
         #[ts(optional)]
         wavelengths_m: Option<Vec<f64>>,
@@ -1091,14 +1109,16 @@ pub enum Request {
     )]
     AgePair {
         #[ts(type = "unknown")]
-        node: serde_json::Value,
+        #[arg(code = "bad_pair")]
+        node: sse_time::pair::Node,
         to_myr: f64,
         #[serde(default)]
         #[ts(optional)]
         z: Option<f64>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        planets: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_pair")]
+        planets: Option<Vec<sse_time::pair::PlanetIn>>,
         /// BX2: keys where on the orbit a death falls and its kick ("sse4" if left out).
         #[serde(default)]
         #[ts(optional)]
@@ -1117,7 +1137,8 @@ pub enum Request {
     )]
     ReadNovae {
         #[ts(type = "unknown")]
-        node: serde_json::Value,
+        #[arg(code = "bad_pair")]
+        node: sse_time::pair::Node,
         from_myr: f64,
         to_myr: f64,
         #[serde(default)]
@@ -1144,7 +1165,8 @@ pub enum Request {
     )]
     PairFlow {
         #[ts(type = "unknown")]
-        node: serde_json::Value,
+        #[arg(code = "bad_pair")]
+        node: sse_time::pair::Node,
         age_myr: f64,
         #[serde(default)]
         #[ts(optional)]
@@ -1226,7 +1248,8 @@ pub enum Request {
     )]
     ReadScattering {
         #[ts(type = "unknown[]")]
-        items: Vec<serde_json::Value>,
+        #[arg(code = "bad_particle")]
+        items: Vec<sse_light::scatter::Particle>,
     },
     /// The colour of light inside a world's shadow (VP-L3): each of `items`
     /// is `sse_light::shadow::ShadowAsk` `{id, air {address, gases
@@ -1241,7 +1264,8 @@ pub enum Request {
     )]
     ReadShadowLight {
         #[ts(type = "unknown[]")]
-        items: Vec<serde_json::Value>,
+        #[arg(code = "bad_shadow")]
+        items: Vec<sse_light::shadow::ShadowAsk>,
     },
     /// How a system in the open universe was made (the Formation screen, F10):
     /// a grown system's formation request, re-run through the same pure
@@ -1341,7 +1365,8 @@ pub enum Request {
     )]
     EffectAtRange {
         #[ts(type = "unknown[]")]
-        asks: Vec<serde_json::Value>,
+        #[arg(code = "bad_ask")]
+        asks: Vec<sse_sense::reach::Ask>,
     },
     /// The Hazard map's reading (exotic objects design 3.8, XO18): how close
     /// a ship can go round a dangerous body, along a stated line ("equator",
@@ -1362,7 +1387,8 @@ pub enum Request {
     HazardMap {
         #[serde(default)]
         #[ts(type = "unknown[]")]
-        asks: Vec<serde_json::Value>,
+        #[arg(code = "bad_hazard")]
+        asks: Vec<sse_hazard::Ask>,
         #[serde(default)]
         #[ts(optional)]
         fixture: Option<String>,
@@ -1371,7 +1397,8 @@ pub enum Request {
         body: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        ship: Option<serde_json::Value>,
+        #[arg(code = "bad_hazard")]
+        ship: Option<sse_hazard::Ship>,
         #[serde(default)]
         #[ts(optional)]
         line: Option<String>,
@@ -1750,26 +1777,32 @@ pub enum Request {
         seed: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        deaths: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        deaths: Option<Vec<sse_nebula::Death>>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        planetary: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        planetary: Option<Vec<sse_nebula::PnInput>>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        remnants: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        remnants: Option<Vec<sse_nebula::SnrInput>>,
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        glows: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        glows: Option<Vec<sse_nebula::GlowInput>>,
         /// Cool giants losing mass (`sse_nebula::outflow::GiantInput`): their
         /// dusty shells (O3b).
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        giants: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        giants: Option<Vec<sse_nebula::outflow::GiantInput>>,
         /// Young stars still accreting (`sse_nebula::outflow::YoungStarInput`):
         /// their jets (O3b).
         #[serde(default)]
         #[ts(optional, type = "unknown[]")]
-        young: Option<Vec<serde_json::Value>>,
+        #[arg(code = "bad_nebula")]
+        young: Option<Vec<sse_nebula::outflow::YoungStarInput>>,
     },
     /// Bring a system into the open universe as facts: an SSE 3 save
     /// (`import_v3`, its text) or a formation run (`formation`, the same
@@ -2013,7 +2046,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -2024,7 +2057,7 @@ pub enum Request {
         #[ts(optional)]
         ports: Option<Vec<String>>,
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         #[ts(type = "unknown")]
         from: serde_json::Value,
         #[serde(default)]
@@ -2041,7 +2074,7 @@ pub enum Request {
         prefer: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        rescue: Option<serde_json::Value>,
+        rescue: Option<crate::nav::ShipArg>,
         /// The flight computer (TV15): what to do on arrival (`hold`,
         /// `dock`, `land`, `fly_past`) and the dials (`push_g`, `fuel_share`
         /// of the tank, `risk` safe|some|any, `by_s`). Either one adds
@@ -2081,7 +2114,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -2089,7 +2122,7 @@ pub enum Request {
         #[ts(optional, type = "number")]
         at_s: Option<i64>,
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         worlds: Vec<String>,
         #[serde(default)]
         #[ts(optional)]
@@ -2113,7 +2146,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -2173,7 +2206,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         at_s: Option<f64>,
@@ -2300,7 +2333,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         detail: Option<String>,
@@ -2335,7 +2368,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         quick: Option<bool>,
@@ -2376,7 +2409,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         quick: Option<bool>,
@@ -2421,7 +2454,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         quick: Option<bool>,
@@ -2431,7 +2464,7 @@ pub enum Request {
         lon_deg: f64,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        entry: Option<serde_json::Value>,
+        entry: Option<sse_nav::descent::EntryState>,
     },
     /// S2 to S7 in order for one world: a surface `fixture` (`Earth`,
     /// `Moon`, ...; no universe needed) or a `body` of an adopted `system`
@@ -2464,7 +2497,7 @@ pub enum Request {
         at_s: Option<i64>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        options: Option<serde_json::Value>,
+        options: Option<sse_surface::survey::SurveyOptions>,
         #[serde(default)]
         #[ts(optional)]
         tiles: Option<Vec<SurfaceTile>>,
@@ -3017,7 +3050,7 @@ pub enum Request {
     )]
     ShipPower {
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         #[serde(default)]
         #[ts(optional)]
         flux_w_m2: Option<f64>,
@@ -3048,7 +3081,7 @@ pub enum Request {
     ShipSums {
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        ship: Option<serde_json::Value>,
+        ship: Option<crate::nav::ShipArg>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
         build: Option<serde_json::Value>,
@@ -3176,7 +3209,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3207,7 +3240,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3246,7 +3279,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3268,7 +3301,7 @@ pub enum Request {
     )]
     CanFly {
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         from: String,
         #[ts(type = "Array<{ to: string, aim?: \"hold\" | \"dock\" | \"land\" | \"fly_past\" }>")]
         stops: Vec<sse_nav::canfly::Stop>,
@@ -3283,7 +3316,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3307,7 +3340,7 @@ pub enum Request {
     )]
     PlacesFor {
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         from: String,
         body: String,
         #[serde(default)]
@@ -3327,7 +3360,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3376,7 +3409,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3416,7 +3449,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3441,7 +3474,7 @@ pub enum Request {
         at_s: i64,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        ship: Option<serde_json::Value>,
+        ship: Option<crate::nav::ShipArg>,
         #[serde(default)]
         #[ts(optional)]
         light_to: Option<String>,
@@ -3450,7 +3483,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3478,7 +3511,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3505,7 +3538,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3817,7 +3850,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -3850,7 +3883,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,
@@ -4530,7 +4563,7 @@ pub enum Request {
         #[ts(optional)]
         home: Option<String>,
         #[ts(type = "unknown")]
-        ship: serde_json::Value,
+        ship: crate::nav::ShipArg,
         #[serde(default)]
         #[ts(optional)]
         minimise: Option<String>,
@@ -4557,7 +4590,7 @@ pub enum Request {
         fixture: Option<String>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
-        nav: Option<serde_json::Value>,
+        nav: Option<sse_nav::NavSystem>,
         #[serde(default)]
         #[ts(optional)]
         system: Option<String>,

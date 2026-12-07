@@ -47,7 +47,7 @@ use quote::{format_ident, quote};
 use syn::{parse_macro_input, Data, DeriveInput, Fields, Ident, LitStr, Type};
 
 /// See the crate documentation.
-#[proc_macro_derive(OpTable, attributes(op, op_table))]
+#[proc_macro_derive(OpTable, attributes(op, op_table, arg))]
 pub fn derive_op_table(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     match expand(&input) {
@@ -69,8 +69,9 @@ struct Row {
     doc: String,
     /// Field names and types; `None` for a unit variant.
     fields: Option<Vec<(Ident, Type)>>,
-    /// Per field: optional on the wire, and its description.
-    field_info: Vec<(bool, String)>,
+    /// Per field: optional on the wire, its description, and the error code
+    /// a value that will not parse is refused with (`#[arg(code = "...")]`).
+    field_info: Vec<(bool, String, String)>,
 }
 
 /// The text of the `///` comments among `attrs`, lines joined by spaces
@@ -130,6 +131,22 @@ fn optional(f: &syn::Field) -> bool {
             d
         });
     opt || default
+}
+
+/// A field's refusal code: `#[arg(code = "bad_pair")]`, else `bad_request`.
+fn code_of(f: &syn::Field) -> syn::Result<String> {
+    let mut code = "bad_request".to_string();
+    for a in f.attrs.iter().filter(|a| a.path().is_ident("arg")) {
+        a.parse_nested_meta(|m| {
+            if m.path.is_ident("code") {
+                code = m.value()?.parse::<LitStr>()?.value();
+                Ok(())
+            } else {
+                Err(m.error("an argument takes `code = \"...\"`"))
+            }
+        })?;
+    }
+    Ok(code)
 }
 
 /// serde's `rename_all = "snake_case"` for a variant name.
@@ -276,8 +293,8 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             Fields::Named(n) => n
                 .named
                 .iter()
-                .map(|f| (optional(f), doc_of(&f.attrs)))
-                .collect(),
+                .map(|f| Ok((optional(f), doc_of(&f.attrs), code_of(f)?)))
+                .collect::<syn::Result<_>>()?,
             _ => vec![],
         };
         if reads && (door.is_some() || writes_when.is_some()) {
@@ -331,7 +348,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             .iter()
             .flatten()
             .zip(&r.field_info)
-            .map(|((f, t), (opt, doc))| {
+            .map(|((f, t), (opt, doc, _))| {
                 let (name, ty) = (f.to_string(), type_text(t));
                 quote! { ArgDef { name: #name, ty: #ty, optional: #opt, doc: #doc } }
             });
@@ -391,7 +408,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 let doc = format!("The arguments of `{}` (see `{name}::{v}`).", r.op);
                 structs.push(quote! {
                     #[doc = #doc]
-                    #[derive(Clone, Debug, PartialEq)]
+                    #[derive(Clone, Debug)]
                     pub struct #v { #(pub #names: #types),* }
                 });
                 route_arms.push(quote! {
@@ -400,6 +417,45 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             }
         }
     }
+    // Which argument a request that would not parse got wrong: each field
+    // is tried alone as its own type, in declaration order.
+    let arg_arms = rows.iter().filter_map(|r| {
+        let fs = r.fields.as_ref()?;
+        let op = &r.op;
+        let checks = fs.iter().zip(&r.field_info).map(|((f, t), (opt, _, code))| {
+            let key = f.to_string();
+            let missing = if *opt {
+                quote! {}
+            } else {
+                quote! {
+                    None => return Some(ArgError {
+                        op: #op,
+                        arg: #key,
+                        code: "bad_request",
+                        message: format!("missing field `{}`", #key),
+                    }),
+                }
+            };
+            quote! {
+                match v.get(#key) {
+                    Some(x) => {
+                        if let Err(e) = serde_json::from_value::<#t>(x.clone()) {
+                            return Some(ArgError {
+                                op: #op,
+                                arg: #key,
+                                code: #code,
+                                message: format!("{}: {e}", #key),
+                            });
+                        }
+                    }
+                    #missing
+                    #[allow(unreachable_patterns)]
+                    _ => {}
+                }
+            }
+        });
+        Some(quote! { #op => { #(#checks)* None } })
+    });
     let n = rows.len();
 
     Ok(quote! {
@@ -422,6 +478,18 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 #[allow(unreachable_patterns)]
                 match self {
                     #(#at_arms,)*
+                    _ => None,
+                }
+            }
+
+            /// For a request that would not parse: the op and the argument it
+            /// got wrong, with serde's reason prefixed by the argument's name
+            /// (`"rule: missing field `family`"`). None when the op is unknown
+            /// or every argument parses alone (the fault is elsewhere).
+            pub fn arg_error(v: &serde_json::Value) -> Option<ArgError> {
+                let op = v.get("op")?.as_str()?;
+                match op {
+                    #(#arg_arms,)*
                     _ => None,
                 }
             }

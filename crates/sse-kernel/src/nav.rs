@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 pub(crate) enum Source<'a> {
     Fixture(&'a str),
-    Inline(&'a serde_json::Value),
+    Inline(&'a NavSystem),
     System {
         ch: &'a Chronicle,
         system: &'a Address,
@@ -33,9 +33,30 @@ fn bad(e: impl std::fmt::Display) -> Response {
 }
 
 /// A ship given as a template id or in full.
-pub(crate) fn ship(s: &NavSettings, v: &serde_json::Value) -> Result<Ship, Response> {
+/// A ship as a request names it: a template id from the pack (`"far-trader"`)
+/// or a whole sse-nav `Ship`.
+#[derive(Clone, Debug, serde::Serialize)]
+#[serde(untagged)]
+pub enum ShipArg {
+    Template(String),
+    Built(Box<Ship>),
+}
+
+impl<'de> serde::Deserialize<'de> for ShipArg {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        match <serde_json::Value as serde::Deserialize>::deserialize(d)? {
+            serde_json::Value::String(id) => Ok(ShipArg::Template(id)),
+            other => serde_json::from_value(other)
+                .map(|s| ShipArg::Built(Box::new(s)))
+                .map_err(serde::de::Error::custom),
+        }
+    }
+}
+
+/// The ship a request names: its template from the settings, or as given.
+pub(crate) fn ship(s: &NavSettings, v: &ShipArg) -> Result<Ship, Response> {
     match v {
-        serde_json::Value::String(id) => s.ships.get(id).cloned().ok_or_else(|| {
+        ShipArg::Template(id) => s.ships.get(id).cloned().ok_or_else(|| {
             err(
                 "unknown_ship",
                 format!(
@@ -44,8 +65,14 @@ pub(crate) fn ship(s: &NavSettings, v: &serde_json::Value) -> Result<Ship, Respo
                 ),
             )
         }),
-        other => serde_json::from_value(other.clone()).map_err(|e| bad(format!("ship: {e}"))),
+        ShipArg::Built(b) => Ok((**b).clone()),
     }
+}
+
+/// As `ship`, for a ship inside a larger untyped value.
+pub(crate) fn ship_value(s: &NavSettings, v: &serde_json::Value) -> Result<Ship, Response> {
+    let a: ShipArg = serde_json::from_value(v.clone()).map_err(|e| bad(format!("ship: {e}")))?;
+    ship(s, &a)
 }
 
 fn num(v: Option<&Value>) -> Option<f64> {
@@ -184,7 +211,7 @@ fn air_of(ss: &sse_surface::SurfaceSettings, b: &sse_surface::Body) -> Option<ss
 /// the next body in.
 pub(crate) fn ship_at_world(
     source: Source,
-    ship_v: &serde_json::Value,
+    ship_v: &ShipArg,
     worlds: &[String],
     v_inf_m_s: Option<f64>,
 ) -> Result<serde_json::Value, Response> {
@@ -432,13 +459,13 @@ pub(crate) const RADIATOR_BLOCK: &str = "sse.ship.radiator_area";
 
 pub(crate) struct Ask<'a> {
     pub source: Source<'a>,
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a ShipArg,
     pub from: &'a serde_json::Value,
     pub to: Option<&'a serde_json::Value>,
     pub depart_s: Option<f64>,
     pub window_days: Option<f64>,
     pub prefer: Option<&'a str>,
-    pub rescue: Option<&'a serde_json::Value>,
+    pub rescue: Option<&'a ShipArg>,
     /// The flight computer (TV15): the aim on arrival and the dials.
     pub aim: Option<&'a str>,
     pub dials: Option<&'a serde_json::Value>,
@@ -458,10 +485,7 @@ pub(crate) fn nav_system(source: Source) -> Result<(NavSystem, Option<f64>), Res
             })?,
             None,
         ),
-        Source::Inline(v) => (
-            serde_json::from_value(v.clone()).map_err(|e| bad(format!("nav: {e}")))?,
-            None,
-        ),
+        Source::Inline(v) => (v.clone(), None),
         Source::System {
             ch,
             system,
@@ -534,7 +558,7 @@ pub(crate) fn plan_route(a: Ask) -> Result<serde_json::Value, Response> {
 /// `window_view`: what a sensor sees from beside a body or a point, in a fixture or inline system.
 pub(crate) fn window_view(
     fixture: Option<&str>,
-    nav: Option<&serde_json::Value>,
+    nav: Option<&NavSystem>,
     at_s: Option<f64>,
     from: Option<&str>,
     at_au: Option<[f64; 3]>,
@@ -548,9 +572,7 @@ pub(crate) fn window_view(
                 format!("no NAV fixture {name}; fixtures: sol"),
             )
         })?,
-        (None, Some(v)) => {
-            serde_json::from_value(v.clone()).map_err(|e| bad(format!("nav: {e}")))?
-        }
+        (None, Some(v)) => v.clone(),
         _ => return Err(bad("give a fixture or a nav system")),
     };
     let vp = match (from, at_au) {
@@ -576,7 +598,7 @@ pub(crate) fn window_view(
 /// `plan_voyage` inside one system (V8 part 3b): the voyage finder over the
 /// system's bodies and belts, legs priced by NAV's courses.
 pub(crate) struct VoyageAsk<'a> {
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a ShipArg,
     pub from: &'a str,
     pub to: Option<&'a str>,
     pub depart_s: Option<f64>,
@@ -660,7 +682,7 @@ pub(crate) fn plan_voyage(source: Source, a: VoyageAsk) -> Result<serde_json::Va
 /// (`sse_nav::canfly`). `cargo_t` replaces the cargo aboard (it is inside the
 /// ship's dry mass), so the same ship emptied gets its own honest answer.
 pub(crate) struct FlyAsk<'a> {
-    pub ship: &'a serde_json::Value,
+    pub ship: &'a ShipArg,
     pub from: &'a str,
     pub stops: &'a [sse_nav::canfly::Stop],
     pub cargo_t: Option<f64>,
