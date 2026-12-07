@@ -23,7 +23,7 @@ pub(crate) fn open_sol(extra: &[(&str, &str, serde_json::Value)]) -> crate::Kern
 }
 
 /// `open_sol` with more packs on top of the sheet and base-physics.
-fn open_sol_with(
+pub(crate) fn open_sol_with(
     more: &[serde_json::Value],
     extra: &[(&str, &str, serde_json::Value)],
 ) -> crate::Kernel {
