@@ -45,6 +45,10 @@ try {
   await style("True").click();
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-look") === "true");
   const tier = await g3d.getAttribute("data-tier");
+  // The notes say what each band maps; they fold behind About this picture, and one press opens them (7 Dec 2026).
+  assert.equal(await g3d.locator(".note").evaluate((n) => getComputedStyle(n).display), "none", "the notes start folded");
+  const about = g3d.locator("[data-chart-notes-open]");
+  await about.click();
   await gm.locator("[data-galaxy-band='visible']").waitFor({ timeout: 20000 });
   await shot(gm, "v9t-galaxy-true-visible");
   for (const [b, id] of [["Infrared", "infrared"], ["Ultraviolet", "ultraviolet"], ["X-ray", "xray"], ["Radio", "radio"]]) {
@@ -57,6 +61,8 @@ try {
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-seen") === "edge");
   await shot(gm, "v9t-galaxy-true-edge");
   await gm.getByRole("group", { name: "Seen from" }).getByRole("button", { name: "Above" }).click();
+  await about.click();
+  assert.equal(await g3d.locator(".note.open").count(), 0, "About this picture closes the notes");
   await view(gm, "HUD", "Off");
   await gm.waitForFunction(() => document.querySelector("[data-galaxy-3d]")?.getAttribute("data-hud") === "off");
   await shot(gm, "v9t-galaxy-true-above-hud-off");

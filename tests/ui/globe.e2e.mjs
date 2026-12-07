@@ -2,8 +2,9 @@
 // first). Usage: node tests/ui/globe.e2e.mjs [chromium firefox webkit] [--screens <dir>]
 // Add the sample V3 save (Sol) to the campaign, pick Earth, open the Body
 // screen: the globe is drawn from the kernel's six surface tiles and says
-// Earth is mostly under water; arrow keys turn it. Tarn (a fixture world) says
-// it has no surface yet but keeps its Cutaway. On a phone the screen menu
+// Earth is mostly under water; arrow keys turn it. Tarn (a mock-up picture the
+// kernel does not resolve) says it has no surface and no cutaway yet, and why.
+// On a phone the screen menu
 // reaches the Body screen.
 import "./chart-first.mjs";
 import { spawn } from "node:child_process";
@@ -56,12 +57,13 @@ try {
     await gm.goto(base + "#chart");
     await gm.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 20000 });
 
-    // Tarn first: a fixture world has a Cutaway but no surface tiles.
+    // Tarn first: the mock-up's picture of a world has neither surface tiles nor a world stack.
     await gm.locator('.area-chart .body[aria-label^="Tarn"]').first().click();
     await go(gm, "body");
     await gm.waitForSelector('[data-body="no-surface"]', { timeout: 15000 });
     assert.match(await gm.locator("[data-body]").innerText(), /No surface for Tarn yet/);
-    await gm.waitForSelector('[data-cutaway="u:kestrel/sys:1/body:3"]');
+    await gm.waitForSelector('[data-cutaway="none"]');
+    assert.match(await gm.locator("[data-cutaway]").innerText(), /not a world the kernel resolves/);
 
     // Add the sample Sol, pick Earth, open the Body screen.
     await go(gm, "system");
