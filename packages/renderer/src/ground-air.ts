@@ -19,6 +19,7 @@ import { airLuts, readMultiple, readTransmittance, MS_N, TRANS_H, TRANS_W, type 
 import { hazeOf } from "./true-air.ts";
 import { HAZE_G, type WeatherCell, type WeatherTile } from "./weather.ts";
 import { ADAPT_RANGE } from "./night-sky.ts";
+import { constant } from "../../ui-contract/src/index.ts";
 
 type Rgb = [number, number, number];
 
@@ -505,9 +506,9 @@ export interface ViewSample {
 
 /** Sunlight's luminous efficacy, lm/W: the luminous solar constant 133.8 klx (Darula, Kittler and Gueymard 2005, Solar
  * Energy 79, 559) over the solar constant 1361 W/m². White light from any star (a stand-in, fudge register). */
-export const SUN_LM_PER_W = 133800 / 1361;
-/** The Sun's luminosity, W. */
-const L_SUN_W = 3.828e26;
+export const SUN_LM_PER_W = 133800 / constant("S_sun");
+/** The Sun's luminosity, W (the sheet's). */
+const L_SUN_W = constant("L_sun");
 
 /** Illuminance from the star at the top of the air, lux (white light at the Sun's efficacy). */
 export function sunLux(host_lsun: number, orbit_m: number): number {
