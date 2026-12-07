@@ -31,7 +31,7 @@ export type { StageCamera } from "./project.ts";
  * What a level hands the stage each frame: the world layer's scene (gpu.ts `GpuDraw` without camera, size and
  * jitter) and its look. True draws through the finish; "shaded" is the chart's 3D style and "lines" Wireframe.
  */
-export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter"> & {
+export type StageScene = Omit<GpuDraw, "forward" | "up" | "fovY" | "width" | "height" | "ortho" | "near" | "far" | "jitter" | "centre"> & {
   look: "true" | "shaded" | "lines";
 };
 
@@ -63,6 +63,17 @@ export interface StageFrame {
   quality: TrueSettings | null;
   /** True for a frame drawn to sharpen the picture at rest (the controller's still passes). */
   atRest: boolean;
+  /** How far in from each side something lies over the picture (the side card), CSS pixels: the view's camera puts
+   * the line of sight through the middle of the rest (project.ts `clearCentre`) and frames for its shape. */
+  covered: Insets;
+}
+
+/** Distances in from a picture's sides, CSS pixels. */
+export interface Insets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
 }
 
 export interface StageStatus {
@@ -141,6 +152,9 @@ export interface StageOptions {
   restLayer?: boolean;
   /** The canvas can be clear where nothing is drawn, for scenes that ask (`clear`): a globe over its card. */
   clear?: boolean;
+  /** What lies over the picture, as insets from its sides (the screen's side card): handed to each frame as `covered`.
+   * A property of the screen, not of the shot (a pose's `keep` is fitted inside what is left). Absent: nothing. */
+  covered?: () => Insets | null | undefined;
   /** Ask the GPU for frame timing (the governor's signal, where the device has timestamp queries). */
   timing?: boolean;
   onstatus?(s: StageStatus): void;
@@ -192,6 +206,13 @@ const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(pre
 const MOST_PX = 8192;
 
 /** Start a stage. It draws its first frame as soon as its backend is ready and its level has a scene. */
+/** The live camera without the screen's offset centre: what a still of the shot is drawn with. */
+function shotCamera(c: StageCamera): StageCamera {
+  if (!c.centre) return c;
+  const { centre: _centre, ...rest } = c;
+  return rest;
+}
+
 export function createStage(o: StageOptions): Stage {
   let disposed = false;
   let held = false;
@@ -368,6 +389,7 @@ export function createStage(o: StageOptions): Stage {
       backend: backend === "webgpu" || backend === "webgl2" ? backend : "canvas2d",
       quality: run ? run.settings(atRest) : null,
       atRest,
+      covered: o.covered?.() ?? { left: 0, top: 0, right: 0, bottom: 0 },
     };
   }
 
@@ -402,6 +424,7 @@ export function createStage(o: StageOptions): Stage {
         ...(camera.ortho ? { ortho: camera.ortho } : {}),
         ...(camera.near !== undefined ? { near: camera.near } : {}),
         ...(camera.far !== undefined ? { far: camera.far } : {}),
+        ...(camera.centre ? { centre: camera.centre } : {}),
         ...(finish ? { finish } : {}),
         ...(jitter && (jitter[0] !== 0 || jitter[1] !== 0) ? { jitter } : {}),
       });
@@ -672,7 +695,8 @@ export function createStage(o: StageOptions): Stage {
       const scene = lastFrame?.scene;
       const camera = lastFrame?.camera;
       if (!scene || !camera) return null;
-      const got = await drawStill(scene, camera, { width: s.width, height: s.height });
+      // A still is the shot, not the screen: the side card is not over it, so it is drawn centred (no `centre`).
+      const got = await drawStill(scene, shotCamera(camera), { width: s.width, height: s.height });
       return got ? { canvas: got.canvas, backend: got.backend } : null;
     },
     onpose(cb) {
@@ -698,7 +722,7 @@ export function createStage(o: StageOptions): Stage {
     last: () => lastFrame,
     still(s) {
       const scene = s.scene ?? lastFrame?.scene;
-      const camera = s.camera ?? lastFrame?.camera;
+      const camera = s.camera ?? (lastFrame ? shotCamera(lastFrame.camera) : undefined);
       if (!scene || !camera) return Promise.resolve(null);
       return drawStill(scene, camera, s);
     },
