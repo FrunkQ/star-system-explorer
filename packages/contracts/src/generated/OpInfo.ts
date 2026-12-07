@@ -35,6 +35,14 @@ door?: string,
  */
 writes_when?: string, 
 /**
+ * `settled`, `settling` (may still change) or `internal`.
+ */
+stability: string, 
+/**
+ * Names that are universe dates anywhere inside its arguments.
+ */
+dates?: Array<string>, 
+/**
  * Its arguments, in order.
  */
 args: Array<ArgInfo>, };

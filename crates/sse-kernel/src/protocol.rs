@@ -92,6 +92,12 @@ pub struct OpDef {
     /// What the op does, for the GM and for callers: its variant's `///`
     /// comment.
     pub doc: &'static str,
+    /// Whether outside callers may rely on its name and shape: `settled`,
+    /// `settling` (may still change) or `internal` (the app's own).
+    pub stability: &'static str,
+    /// Names that are universe dates wherever they sit inside its arguments
+    /// (`**.epoch_s`: at any depth).
+    pub dates: &'static [&'static str],
     /// The request's arguments, in declaration order.
     pub args: &'static [ArgDef],
 }
@@ -114,10 +120,18 @@ pub struct ArgDef {
     pub name: &'static str,
     /// The Rust type, as written (`Option<String>`, `i64`, `serde_json::Value`).
     pub ty: &'static str,
+    /// Its type as callers read it (`number (metres)`, `date (universe
+    /// seconds)`, `list of text`, `NavSystem`).
+    pub api: &'static str,
     /// A request may leave it out (`Option`, or `#[serde(default)]`).
     pub optional: bool,
     /// Its `///` comment, if any.
     pub doc: &'static str,
+    /// `universe` (whole seconds from the origin) or `from_parent` (seconds
+    /// from its parent's date) when it is a date.
+    pub date: Option<&'static str>,
+    /// Paths inside it that are universe dates.
+    pub dates: &'static [&'static str],
 }
 
 impl OpDef {
@@ -189,6 +203,12 @@ pub struct OpInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub writes_when: Option<String>,
+    /// `settled`, `settling` (may still change) or `internal`.
+    pub stability: String,
+    /// Names that are universe dates anywhere inside its arguments.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub dates: Vec<String>,
     /// Its arguments, in order.
     pub args: Vec<ArgInfo>,
 }
@@ -198,13 +218,22 @@ pub struct OpInfo {
 #[ts(export)]
 pub struct ArgInfo {
     pub name: String,
-    /// The Rust type as written (`Option<String>`, `i64`, `serde_json::Value`).
+    /// Its type as callers read it (`number (metres)`, `date (universe
+    /// seconds)`, `list of text`, `NavSystem`).
     #[serde(rename = "type")]
     pub ty: String,
     /// A request may leave it out.
     pub optional: bool,
     /// What it is, when its field says (empty when it does not).
     pub doc: String,
+    /// `universe` or `from_parent` when it is a date.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub date: Option<String>,
+    /// Paths inside it that are universe dates.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[ts(as = "Option<Vec<String>>", optional)]
+    pub dates: Vec<String>,
 }
 
 impl From<&OpDef> for OpInfo {
@@ -219,14 +248,18 @@ impl From<&OpDef> for OpInfo {
             doc: d.doc.into(),
             door: d.door.map(Into::into),
             writes_when: d.writes_when.map(Into::into),
+            stability: d.stability.into(),
+            dates: d.dates.iter().map(|x| (*x).into()).collect(),
             args: d
                 .args
                 .iter()
                 .map(|a| ArgInfo {
                     name: a.name.into(),
-                    ty: a.ty.into(),
+                    ty: a.api.into(),
                     optional: a.optional,
                     doc: a.doc.into(),
+                    date: a.date.map(Into::into),
+                    dates: a.dates.iter().map(|x| (*x).into()).collect(),
                 })
                 .collect(),
         }
@@ -2038,7 +2071,8 @@ pub enum Request {
         medium,
         reads,
         answers = "route_planned",
-        edge = "about a thousand Lambert solves on the departure and flight-time grid plus torch flights; drift asks plan once per body and port (about 0.1 to 1 s native)"
+        edge = "about a thousand Lambert solves on the departure and flight-time grid plus torch flights; drift asks plan once per body and port (about 0.1 to 1 s native)",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     PlanRoute {
         #[serde(default)]
@@ -2106,7 +2140,8 @@ pub enum Request {
         light,
         reads,
         answers = "ship_at_world_read",
-        edge = "per world closed-form passes and burns, plus one descent at 0.1 s steps where there is ground and air (tens of ms native)"
+        edge = "per world closed-form passes and burns, plus one descent at 0.1 s steps where there is ground and air (tens of ms native)",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     ShipAtWorld {
         #[serde(default)]
@@ -2138,7 +2173,8 @@ pub enum Request {
         light,
         reads,
         answers = "jump_mapped",
-        edge = "closed form per body: a shell, five points or a gravity level each"
+        edge = "closed form per body: a shell, five points or a gravity level each",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     JumpMap {
         #[serde(default)]
@@ -2198,7 +2234,8 @@ pub enum Request {
         light,
         reads,
         answers = "window_viewed",
-        edge = "one Kepler solve and one brightness per body (microseconds)"
+        edge = "one Kepler solve and one brightness per body (microseconds)",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     WindowView {
         #[serde(default)]
@@ -3159,15 +3196,18 @@ pub enum Request {
         writes,
         door = "shared",
         answers = "flight_logged",
-        edge = "one record event, and one for each construct a split or join touches"
+        edge = "one record event, and one for each construct a split or join touches",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     LogFlight {
         construct: String,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
+        #[arg(dates = "at_s from_s to_s")]
         piece: Option<serde_json::Value>,
         #[serde(default)]
         #[ts(optional, type = "unknown")]
+        #[arg(dates = "at_s from_s to_s")]
         event: Option<serde_json::Value>,
         #[serde(default)]
         #[ts(optional)]
@@ -3194,7 +3234,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_log_is",
-        edge = "linear in the record events; with where_at, one Kepler or Lambert solve"
+        edge = "linear in the record events; with where_at, one Kepler or Lambert solve",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightLog {
         construct: String,
@@ -3227,10 +3268,12 @@ pub enum Request {
         light,
         reads,
         answers = "flight_solved",
-        edge = "one Lambert solve per planned leg"
+        edge = "one Lambert solve per planned leg",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     SolveFlight {
         #[ts(type = "unknown")]
+        #[arg(dates = "at_s from_s to_s")]
         piece: serde_json::Value,
         #[serde(default)]
         #[ts(optional)]
@@ -3257,7 +3300,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_track_is",
-        edge = "the log assembled and solved once, then points closed-form"
+        edge = "the log assembled and solved once, then points closed-form",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightTrack {
         construct: String,
@@ -3297,7 +3341,8 @@ pub enum Request {
         medium,
         reads,
         answers = "fly_verdict",
-        edge = "one in-system voyage search per stop, and the world checks where it lands"
+        edge = "one in-system voyage search per stop, and the world checks where it lands",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     CanFly {
         #[ts(type = "unknown")]
@@ -3336,7 +3381,8 @@ pub enum Request {
         medium,
         reads,
         answers = "places_found",
-        edge = "up to four in-system voyage searches (hold, dock, land, pass) and the world checks"
+        edge = "up to four in-system voyage searches (hold, dock, land, pass) and the world checks",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     PlacesFor {
         #[ts(type = "unknown")]
@@ -3391,11 +3437,13 @@ pub enum Request {
         writes,
         door = "shared",
         answers = "flight_committed",
-        edge = "one solve per leg, then one record event per piece"
+        edge = "one solve per leg, then one record event per piece",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     CommitFlight {
         construct: String,
         #[ts(type = "unknown[]")]
+        #[arg(dates = "at_s from_s to_s")]
         legs: Vec<serde_json::Value>,
         #[serde(default)]
         #[ts(optional)]
@@ -3427,7 +3475,8 @@ pub enum Request {
         writes,
         door = "shared",
         answers = "flight_changed",
-        edge = "the log solved once, then a few record events"
+        edge = "the log solved once, then a few record events",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     ChangeFlight {
         construct: String,
@@ -3467,7 +3516,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_figures_are",
-        edge = "the construct's log solved once (cached), its voyage's marks, and a few block runs"
+        edge = "the construct's log solved once (cached), its voyage's marks, and a few block runs",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightFigures {
         construct: String,
@@ -3501,7 +3551,8 @@ pub enum Request {
         light,
         reads,
         answers = "flight_now_is",
-        edge = "the construct's log solved once (cached), then one closed-form read"
+        edge = "the construct's log solved once (cached), then one closed-form read",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     FlightNow {
         construct: String,
@@ -3526,7 +3577,8 @@ pub enum Request {
         light,
         reads,
         answers = "ships_are",
-        edge = "one closed-form read per logged ship; held logs solved once per system"
+        edge = "one closed-form read per logged ship; held logs solved once per system",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     ShipsAt {
         at_s: i64,
@@ -4552,7 +4604,8 @@ pub enum Request {
         medium,
         reads,
         answers = "voyage_planned",
-        edge = "between stars: draws the star cells around the start and the destination (up to 125), then searches legs with fuel carried; in a system: one NAV course plan per place per step (about 0.1 to 2 s native); read only"
+        edge = "between stars: draws the star cells around the start and the destination (up to 125), then searches legs with fuel carried; in a system: one NAV course plan per place per step (about 0.1 to 2 s native); read only",
+        dates = "**.epoch_s **.arrive_s **.depart_s **.planned_at_s **.where_at **.when_s **.t0_s **.leaves_s **.by_s"
     )]
     PlanVoyage {
         from: String,
@@ -6392,9 +6445,21 @@ pub enum Response {
         worlds: Vec<serde_json::Value>,
         skipped: Vec<String>,
     },
+    /// A refusal or a failure. `code` names it exactly; `kind` is one of a few
+    /// a caller may branch on (`bad_argument`, `not_found`, `needs_setup`,
+    /// `conflict`, `refused`, `failed`; see `error_kind`); `op` is the op asked and `arg`
+    /// the argument at fault, when known.
     Error {
         code: String,
         message: String,
+        #[serde(default)]
+        kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        op: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        arg: Option<String>,
     },
     /// `home_galaxy`: `{halo, key, cell, mass_msun, position_mpc, neighbour,
     /// by ("web" or "gm"), fits_wish, why, cells_read, wish, model}`.

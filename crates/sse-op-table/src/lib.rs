@@ -37,6 +37,24 @@
 //!   field that makes it a write when true or given (without it the op only
 //!   previews, and is a read).
 //!
+//! - `stability = "settled" | "settling" | "internal"` (left out: settling):
+//!   whether callers outside the app may rely on the op's name and shape. An
+//!   op with an untyped (`serde_json::Value`) argument cannot be settled;
+//! - `dates = "**.epoch_s **.arrive_s"`: names that are universe dates
+//!   wherever they sit inside any of the op's arguments (`**.` any depth).
+//!
+//! On a field, `#[arg(...)]`:
+//! - `code = "bad_pair"`: the error code a value that will not parse is refused
+//!   with (left out: `bad_request`);
+//! - `date = "universe" | "from_parent" | "none"`: the field is a universe date
+//!   (whole seconds from the origin) or an offset from its parent's date. A
+//!   top-level `at_s`, `from_s`, `to_s`, `when_s`, `depart_s`, `occurred_at_s`,
+//!   `arrives_at_s` or `true_on_s` is a universe date unless it says otherwise;
+//! - `dates = "from_s to_s at_s"`: paths inside the argument that are universe
+//!   dates (through lists; `**.name` at any depth);
+//! - `api = "address"`: the argument's type as callers read it, where the Rust
+//!   type does not say it (left out: from the type and the unit suffix).
+//!
 //! The variant's `///` comment is the op's description and each field's is
 //! the argument's; both go into the table (and out through `hello`). An op
 //! with no description does not build.
@@ -69,9 +87,10 @@ struct Row {
     doc: String,
     /// Field names and types; `None` for a unit variant.
     fields: Option<Vec<(Ident, Type)>>,
-    /// Per field: optional on the wire, its description, and the error code
-    /// a value that will not parse is refused with (`#[arg(code = "...")]`).
-    field_info: Vec<(bool, String, String)>,
+    /// Per field: optional on the wire, its description, and its `#[arg]`.
+    field_info: Vec<(bool, String, ArgAttr)>,
+    stability: String,
+    dates: Vec<String>,
 }
 
 /// The text of the `///` comments among `attrs`, lines joined by spaces
@@ -133,20 +152,150 @@ fn optional(f: &syn::Field) -> bool {
     opt || default
 }
 
-/// A field's refusal code: `#[arg(code = "bad_pair")]`, else `bad_request`.
-fn code_of(f: &syn::Field) -> syn::Result<String> {
-    let mut code = "bad_request".to_string();
-    for a in f.attrs.iter().filter(|a| a.path().is_ident("arg")) {
-        a.parse_nested_meta(|m| {
+/// A field's `#[arg(...)]`, with its defaults filled in.
+struct ArgAttr {
+    code: String,
+    date: Option<String>,
+    dates: Vec<String>,
+    api: String,
+}
+
+/// Names that are a universe date at the top of a request.
+const DATE_NAMES: &[&str] = &[
+    "at_s",
+    "from_s",
+    "to_s",
+    "when_s",
+    "depart_s",
+    "occurred_at_s",
+    "arrives_at_s",
+    "true_on_s",
+];
+
+/// Names whose text is an address in the universe (`u:sol/sys:0`).
+const ADDRESS_NAMES: &[&str] = &[
+    "system",
+    "address",
+    "construct",
+    "scope",
+    "parent",
+    "host",
+    "a",
+    "b",
+];
+
+/// Unit suffixes, longest first, and how the reference names them.
+const UNITS: &[(&str, &str)] = &[
+    ("_w_m2", "W/m²"),
+    ("_m_s2", "m/s²"),
+    ("_m_s", "m/s"),
+    ("_km_s", "km/s"),
+    ("_m2", "m²"),
+    ("_m3", "m³"),
+    ("_km", "kilometres"),
+    ("_kg", "kilograms"),
+    ("_au", "AU"),
+    ("_pc", "parsecs"),
+    ("_ly", "light years"),
+    ("_myr", "million years"),
+    ("_gyr", "billion years"),
+    ("_yr", "years"),
+    ("_days", "days"),
+    ("_deg", "degrees"),
+    ("_rad", "radians"),
+    ("_k", "kelvin"),
+    ("_w", "watts"),
+    ("_t", "tonnes"),
+    ("_g", "g"),
+    ("_m", "metres"),
+    ("_s", "seconds"),
+];
+
+/// The caller's name for a Rust type: `text`, `integer`, `number`,
+/// `true or false`, `list of ...`, `any JSON`, else the type's own name.
+fn api_of(t: &Type) -> String {
+    let Type::Path(p) = t else {
+        return match t {
+            Type::Array(a) => format!("list of {}", api_of(&a.elem)),
+            _ => type_text(t),
+        };
+    };
+    let Some(last) = p.path.segments.last() else {
+        return type_text(t);
+    };
+    let inner = || match &last.arguments {
+        syn::PathArguments::AngleBracketed(a) => a.args.iter().find_map(|x| match x {
+            syn::GenericArgument::Type(t) => Some(t.clone()),
+            _ => None,
+        }),
+        _ => None,
+    };
+    let name = last.ident.to_string();
+    match name.as_str() {
+        "String" | "str" => "text".into(),
+        "i64" | "i32" | "u64" | "u32" | "u16" | "u8" | "usize" | "Seconds" => "integer".into(),
+        "f64" | "f32" => "number".into(),
+        "bool" => "true or false".into(),
+        "Value" => "any JSON".into(),
+        "ShipArg" => "ship (a template id, or a Ship)".into(),
+        "Option" | "Box" => inner().map_or(name.clone(), |t| api_of(&t)),
+        "Vec" => inner().map_or(name.clone(), |t| format!("list of {}", api_of(&t))),
+        "BTreeMap" => "map".into(),
+        _ => name,
+    }
+}
+
+/// A field's `#[arg(...)]`; `api` from the type, the unit suffix and the date.
+fn arg_of(f: &syn::Field) -> syn::Result<ArgAttr> {
+    let name = f.ident.as_ref().map(|i| i.to_string()).unwrap_or_default();
+    let mut a = ArgAttr {
+        code: "bad_request".into(),
+        date: DATE_NAMES
+            .contains(&name.as_str())
+            .then(|| "universe".to_string()),
+        dates: vec![],
+        api: String::new(),
+    };
+    for at in f.attrs.iter().filter(|x| x.path().is_ident("arg")) {
+        at.parse_nested_meta(|m| {
+            let v = m.value()?.parse::<LitStr>()?.value();
             if m.path.is_ident("code") {
-                code = m.value()?.parse::<LitStr>()?.value();
-                Ok(())
+                a.code = v;
+            } else if m.path.is_ident("date") {
+                a.date = match v.as_str() {
+                    "universe" | "from_parent" => Some(v),
+                    "none" => None,
+                    _ => return Err(m.error("date is \"universe\", \"from_parent\" or \"none\"")),
+                };
+            } else if m.path.is_ident("dates") {
+                a.dates = v.split_whitespace().map(str::to_string).collect();
+            } else if m.path.is_ident("api") {
+                a.api = v;
             } else {
-                Err(m.error("an argument takes `code = \"...\"`"))
+                return Err(m.error("an argument takes `code`, `date`, `dates` or `api`"));
             }
+            Ok(())
         })?;
     }
-    Ok(code)
+    if a.api.is_empty() {
+        let mut base = api_of(&f.ty);
+        if ADDRESS_NAMES.contains(&name.as_str()) {
+            base = base.replace("text", "address");
+        }
+        a.api = match a.date.as_deref() {
+            Some("universe") => {
+                base.replace("integer", "date").replace("number", "date") + " (universe seconds)"
+            }
+            Some(_) => format!("{base} (seconds from its parent's date)"),
+            None => match UNITS.iter().find(|(s, _)| name.ends_with(s)) {
+                Some((_, u)) if base.contains("number") || base.contains("integer") => {
+                    format!("{base} ({u})")
+                }
+                _ => base,
+            },
+        };
+    }
+    Ok(a)
 }
 
 /// serde's `rename_all = "snake_case"` for a variant name.
@@ -200,6 +349,8 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
         let mut answers: Vec<String> = Vec::new();
         let mut door: Option<String> = None;
         let mut writes_when: Option<String> = None;
+        let mut stability = "settling".to_string();
+        let mut dates: Vec<String> = vec![];
         let mut seen = false;
         for a in v.attrs.iter().filter(|a| a.path().is_ident("op")) {
             seen = true;
@@ -229,6 +380,24 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                         door = Some(d);
                     }
                     "writes_when" => writes_when = Some(m.value()?.parse::<LitStr>()?.value()),
+                    "stability" => {
+                        let v = m.value()?.parse::<LitStr>()?.value();
+                        if !matches!(v.as_str(), "settled" | "settling" | "internal") {
+                            return Err(m.error(
+                                "stability is \"settled\", \"settling\" or \"internal\"",
+                            ));
+                        }
+                        stability = v;
+                    }
+                    "dates" => {
+                        dates = m
+                            .value()?
+                            .parse::<LitStr>()?
+                            .value()
+                            .split_whitespace()
+                            .map(str::to_string)
+                            .collect()
+                    }
                     "answers" => {
                         if m.input.peek(syn::Token![=]) {
                             answers.push(m.value()?.parse::<LitStr>()?.value());
@@ -241,7 +410,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                     }
                     _ => {
                         return Err(m.error(
-                            "expected a cost class, `reads` or `writes`, `gm`, `answers`, `edge`, `door` or `writes_when`",
+                            "expected a cost class, `reads` or `writes`, `gm`, `answers`, `edge`, `door`, `writes_when`, `stability` or `dates`",
                         ))
                     }
                 }
@@ -293,7 +462,7 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             Fields::Named(n) => n
                 .named
                 .iter()
-                .map(|f| Ok((optional(f), doc_of(&f.attrs), code_of(f)?)))
+                .map(|f| Ok((optional(f), doc_of(&f.attrs), arg_of(f)?)))
                 .collect::<syn::Result<_>>()?,
             _ => vec![],
         };
@@ -317,6 +486,17 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 ));
             }
         }
+        if stability == "settled"
+            && fields
+                .iter()
+                .flatten()
+                .any(|(_, t)| type_text(t).contains("serde_json::Value"))
+        {
+            return Err(syn::Error::new(
+                span,
+                "an op with an untyped (serde_json::Value) argument cannot be settled",
+            ));
+        }
         let doc = doc_of(&v.attrs);
         if doc.is_empty() {
             return Err(syn::Error::new(
@@ -337,6 +517,8 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             doc,
             fields,
             field_info,
+            stability,
+            dates,
         });
     }
 
@@ -348,10 +530,23 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
             .iter()
             .flatten()
             .zip(&r.field_info)
-            .map(|((f, t), (opt, doc, _))| {
+            .map(|((f, t), (opt, doc, a))| {
                 let (name, ty) = (f.to_string(), type_text(t));
-                quote! { ArgDef { name: #name, ty: #ty, optional: #opt, doc: #doc } }
+                let api = &a.api;
+                let date = match &a.date {
+                    Some(d) => quote! { Some(#d) },
+                    None => quote! { None },
+                };
+                let dates = &a.dates;
+                quote! {
+                    ArgDef {
+                        name: #name, ty: #ty, api: #api, optional: #opt, doc: #doc,
+                        date: #date, dates: &[#(#dates),*],
+                    }
+                }
             });
+        let stability = &r.stability;
+        let op_dates = &r.dates;
         let door = match &r.door {
             Some(d) => quote! { Some(#d) },
             None => quote! { None },
@@ -372,6 +567,8 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
                 door: #door,
                 writes_when: #writes_when,
                 doc: #doc,
+                stability: #stability,
+                dates: &[#(#op_dates),*],
                 args: &[#(#args),*],
             }
         }
@@ -422,7 +619,8 @@ fn expand(input: &DeriveInput) -> syn::Result<Tokens> {
     let arg_arms = rows.iter().filter_map(|r| {
         let fs = r.fields.as_ref()?;
         let op = &r.op;
-        let checks = fs.iter().zip(&r.field_info).map(|((f, t), (opt, _, code))| {
+        let checks = fs.iter().zip(&r.field_info).map(|((f, t), (opt, _, a))| {
+            let code = &a.code;
             let key = f.to_string();
             let missing = if *opt {
                 quote! {}

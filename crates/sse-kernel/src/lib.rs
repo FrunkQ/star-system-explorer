@@ -855,6 +855,33 @@ fn err(code: &str, message: impl Into<String>) -> Response {
     Response::Error {
         code: code.into(),
         message: message.into(),
+        kind: error_kind(code).into(),
+        op: None,
+        arg: None,
+    }
+}
+
+/// The kind of an error code, for callers that branch: codes stay free to
+/// name the fault exactly, kinds are few and fixed. `other` is never given
+/// (`every_error_code_has_a_kind`).
+pub fn error_kind(code: &str) -> &'static str {
+    match code {
+        "no_universe" | "no_stack" | "no_time_settings" | "no_habitats" | "no_formation" => {
+            "needs_setup"
+        }
+        "not_found" | "not_provided" => "not_found",
+        "missing_input" | "dimension" | "empty_batch" | "exclusive_tag" | "mixed_batch"
+        | "not_a_giant" => "bad_argument",
+        "already_adopted" | "taken" | "grown_from_star" => "conflict",
+        "not_enough" | "rules" | "capture_apart" | "voyage_too_far" | "program_limit"
+        | "too_many_tiles" | "nothing_to_fix" => "refused",
+        "physics" | "eval" | "chronicle" | "look_ahead" | "internal" => "failed",
+        // A pack catalogue that breaks its own rules (sse-catalogue's codes).
+        c if c.starts_with("bad_") || c.starts_with("catalogue_") => "bad_argument",
+        c if c.starts_with("unknown_") || c.starts_with("no_") => "not_found",
+        c if c.ends_with("_refused") => "refused",
+        c if c.ends_with("_failed") => "failed",
+        _ => "other",
     }
 }
 
@@ -1052,7 +1079,21 @@ fn parse_error(req: &str, e: serde_json::Error) -> Response {
         .ok()
         .and_then(|v| Request::arg_error(&v));
     match named {
-        Some(a) => err(a.code, a.message),
+        Some(a) => match err(a.code, a.message) {
+            Response::Error {
+                code,
+                message,
+                kind,
+                ..
+            } => Response::Error {
+                code,
+                message,
+                kind,
+                op: Some(a.op.into()),
+                arg: Some(a.arg.into()),
+            },
+            other => other,
+        },
         None => err("bad_request", e.to_string()),
     }
 }
@@ -1580,9 +1621,24 @@ impl Kernel {
             stamp: self.stamp.clone(),
             physics: sse_kept::Key(physics.hash().0),
         };
+        let asked = req.op();
         sse_physics::with(&physics, c, || {
             sse_kept::with(&kept, ctx, || match self.dispatch(req) {
                 Ok(r) => r,
+                // Every error says which op it answers.
+                Err(Response::Error {
+                    code,
+                    message,
+                    kind,
+                    op,
+                    arg,
+                }) => Response::Error {
+                    code,
+                    message,
+                    kind,
+                    op: op.or_else(|| Some(asked.into())),
+                    arg,
+                },
                 Err(r) => r,
             })
         })

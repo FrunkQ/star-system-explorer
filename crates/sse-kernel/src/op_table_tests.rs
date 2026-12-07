@@ -212,6 +212,106 @@ fn a_request_knows_its_date() {
     assert_eq!(r.at_s(), None);
 }
 
+/// A request that will not parse is put down to the argument it got wrong,
+/// refused with that argument's own code and its name before serde's words.
+#[test]
+fn a_bad_argument_is_named_at_the_door() {
+    let mut k = crate::Kernel::new();
+    let mut ask =
+        |j: &str| -> serde_json::Value { serde_json::from_str(&k.handle_json(j)).unwrap() };
+    let r = ask(r#"{"op":"read_novae","node":{"node":"nonsense"},"from_myr":1,"to_myr":2}"#);
+    assert_eq!(r["code"], "bad_pair", "{r}");
+    assert!(r["message"].as_str().unwrap().starts_with("node: "), "{r}");
+    let r = ask(r#"{"op":"plan_route","from":"earth"}"#);
+    assert_eq!(r["code"], "bad_request", "{r}");
+    assert_eq!(r["message"], "missing field `ship`", "{r}");
+    let r = ask(r#"{"op":"plan_route","ship":7,"from":"earth","fixture":"sol"}"#);
+    assert!(r["message"].as_str().unwrap().starts_with("ship: "), "{r}");
+    // An unknown op keeps serde's own words.
+    let r = ask(r#"{"op":"nonsense"}"#);
+    assert!(
+        r["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("unknown variant"),
+        "{r}"
+    );
+}
+
+/// Every error code the kernel writes has one of the few kinds callers may
+/// branch on: a new code either follows a naming rule (`bad_`, `unknown_`,
+/// `no_`, `_refused`, `_failed`) or is given its kind in `error_kind`.
+#[test]
+fn every_error_code_has_a_kind() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs")
+                && !p.to_string_lossy().contains("test")
+            {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = vec![];
+    walk(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut files,
+    );
+    let mut codes = std::collections::BTreeSet::new();
+    for f in files {
+        let text = std::fs::read_to_string(&f).unwrap();
+        for (i, _) in text.match_indices("err(") {
+            let rest = text[i + 4..].trim_start();
+            if let Some(r) = rest.strip_prefix('"') {
+                let code: String = r.chars().take_while(|c| *c != '"').collect();
+                if code
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c == '_' || c.is_ascii_digit())
+                {
+                    codes.insert(code);
+                }
+            }
+        }
+    }
+    assert!(codes.len() > 100, "found {} codes", codes.len());
+    let other: Vec<&String> = codes
+        .iter()
+        .filter(|c| crate::error_kind(c) == "other")
+        .collect();
+    assert!(other.is_empty(), "codes with no kind: {other:?}");
+}
+
+/// The date column (agreed with the time pipeline, PR 1027): top-level dates
+/// are universe seconds; the flight ops name the dates deep in their
+/// arguments; a log piece's and a committed leg's own times are dates.
+#[test]
+fn dates_are_declared_on_the_table() {
+    let row = |op: &str| Request::TABLE.iter().find(|d| d.op == op).unwrap();
+    let arg = |op: &str, a: &str| *row(op).args.iter().find(|x| x.name == a).unwrap();
+    assert_eq!(arg("state_hash", "at_s").date, Some("universe"));
+    assert_eq!(arg("state_hash", "at_s").api, "date (universe seconds)");
+    assert!(row("plan_route").dates.contains(&"**.epoch_s"));
+    assert!(row("hello").dates.is_empty());
+    assert_eq!(arg("log_flight", "piece").dates, ["at_s", "from_s", "to_s"]);
+    assert_eq!(
+        arg("commit_flight", "legs").dates,
+        ["at_s", "from_s", "to_s"]
+    );
+    for d in Request::TABLE {
+        assert!(
+            matches!(d.stability, "settled" | "settling" | "internal"),
+            "{}",
+            d.op
+        );
+        for a in d.args {
+            assert!(!a.api.is_empty(), "{}.{}", d.op, a.name);
+        }
+    }
+}
+
 /// The TypeScript op table (`packages/contracts/src/generated/ops.ts`) is
 /// written from `Request::TABLE` here, like the ts-rs types; CI checks the
 /// committed copy is current (`git diff --exit-code` on the folder).
@@ -244,7 +344,11 @@ fn commands_reference() -> String {
          - **Reads** changes nothing a later call can see. A **write** names its door: `shared` changes the universe \
          everyone shares and travels only as a logged write intent; `local` changes this machine's working state only; \
          `opening` starts a universe.\n\
-         - **GM**: only the game master's machine sends it.\n",
+         - **GM**: only the game master's machine sends it.\n\
+         - **Stability**: `settled` names and shapes outside callers may rely on; `settling` may still change; \
+         `internal` is the app's own.\n\
+         - **Dates** on the wire are whole seconds from the universe's origin (`date (universe seconds)`); an offset \
+         from its parent's date says so.\n",
     );
     for d in Request::TABLE {
         let cost = serde_json::to_value(d.cost).unwrap();
@@ -257,10 +361,11 @@ fn commands_reference() -> String {
         };
         out.push_str(&format!("\n## `{}`\n\n{}\n\n", d.op, d.doc));
         out.push_str(&format!(
-            "- {}, {}{}\n- Answers: {}\n- Edge: {}\n",
+            "- {}, {}{}; {}\n- Answers: {}\n- Edge: {}\n",
             cost.as_str().unwrap(),
             access,
             if d.gm { ", GM only" } else { "" },
+            d.stability,
             d.answers
                 .iter()
                 .map(|a| format!("`{a}`"))
@@ -272,9 +377,9 @@ fn commands_reference() -> String {
             out.push_str("\n| argument | type | | what |\n|---|---|---|---|\n");
             for a in d.args {
                 out.push_str(&format!(
-                    "| `{}` | `{}` | {} | {} |\n",
+                    "| `{}` | {} | {} | {} |\n",
                     a.name,
-                    a.ty,
+                    a.api.replace('|', "\\|"),
                     if a.optional { "optional" } else { "required" },
                     a.doc.replace('|', "\\|").replace("\n\n", " ")
                 ));
@@ -309,15 +414,39 @@ fn typescript_table() -> String {
             .writes_when
             .map(|x| format!(", writesWhen: {}", q(x)))
             .unwrap_or_default();
-        let args: Vec<String> = d.fields().map(q).collect();
+        let list = |xs: &[&str]| xs.iter().map(|x| q(x)).collect::<Vec<_>>().join(", ");
+        let dates = if d.dates.is_empty() {
+            String::new()
+        } else {
+            format!(", dates: [{}]", list(d.dates))
+        };
+        let args: Vec<String> = d
+            .args
+            .iter()
+            .map(|a| {
+                let mut x = format!("{{ name: {}", q(a.name));
+                if a.optional {
+                    x.push_str(", optional: true");
+                }
+                if let Some(t) = a.date {
+                    x.push_str(&format!(", date: {}", q(t)));
+                }
+                if !a.dates.is_empty() {
+                    x.push_str(&format!(", dates: [{}]", list(a.dates)));
+                }
+                x + " }"
+            })
+            .collect();
         out.push_str(&format!(
-            "  {}: {{ cost: {}, reads: {}, gm: {}{}{}, answers: [{}], args: [{}] }},\n",
+            "  {}: {{ cost: {}, reads: {}, gm: {}{}{}, stability: {}{}, answers: [{}], args: [{}] }},\n",
             d.op,
             cost,
             d.reads,
             d.gm,
             door,
             when,
+            q(d.stability),
+            dates,
             answers.join(", "),
             args.join(", ")
         ));
@@ -332,6 +461,10 @@ fn typescript_table() -> String {
          export type Answer<O extends Op> = Extract<Response, { type: (typeof OPS)[O][\"answers\"][number] | \"error\" }>;\n\
          /** How a write travels: the shared universe (a logged write intent), this machine only, or opening a universe. */\n\
          export type Door = \"shared\" | \"local\" | \"opening\";\n\
+         /** Whether outside callers may rely on an op (`settled`), it may still change, or it is the app's own. */\n\
+         export type Stability = \"settled\" | \"settling\" | \"internal\";\n\
+         /** A date argument: whole seconds from the universe's origin, or seconds from its parent's date. */\n\
+         export type DateKind = \"universe\" | \"from_parent\";\n\
          /** Whether an op only reads (any other op may write). */\n\
          export function readsOnly(op: string): boolean {\n\
          \x20 return Object.prototype.hasOwnProperty.call(OPS, op) && OPS[op as Op].reads;\n\

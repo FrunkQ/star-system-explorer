@@ -406,10 +406,8 @@ pub(crate) fn detect(
             detections.push(v);
         }
     }
-    let radar = match radar {
-        Some(r) => Some(serde_json::to_value(sse_sense::radar_ranges(&r)).expect("plain data")),
-        None => None,
-    };
+    let radar =
+        radar.map(|r| serde_json::to_value(sse_sense::radar_ranges(&r)).expect("plain data"));
     Ok(Response::Detected { detections, radar })
 }
 
@@ -429,7 +427,7 @@ pub(crate) fn read_air_optics(
     }
     let mut out = vec![];
     for a in &airs {
-        let o = sse_light::air::optics(&a, &wl, table).map_err(|e| err("bad_air", e))?;
+        let o = sse_light::air::optics(a, &wl, table).map_err(|e| err("bad_air", e))?;
         out.push(serde_json::to_value(o).expect("plain data"));
     }
     Ok(Response::AirOpticsRead { airs: out })

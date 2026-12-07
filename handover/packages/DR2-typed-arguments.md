@@ -1,0 +1,81 @@
+# DR2: typed arguments, and the table says what callers need
+
+Thread "Build one op table at the kernel door", after DR1 (`DR1-op-table-columns.md`). Design:
+`sse4/designs/SSE4-drive-api-design.md` sections 6.3 and 7 (project files), as changed after "Review
+what locks in at launch". Alex said yes to the design's questions on 7 Dec at 15:00.
+
+## The door names a bad argument
+
+`#[derive(OpTable)]` now makes `Request::arg_error(&json)`. When a request will not parse, the
+kernel tries each argument of the asked op on its own, in declaration order, and refuses with:
+
+- the argument's own error code (`#[arg(code = "bad_pair")]` on the field; `bad_request` if none);
+- serde's reason, prefixed with the argument's name (`node: unknown variant ...`), which is the
+  wording the handlers used before.
+
+A missing argument reads `missing field `ship``, as before. An unknown op keeps serde's text.
+
+## Typed so far (about 60 of 126)
+
+These arguments are now typed:
+
+- inline NAV systems `nav` (`sse_nav::NavSystem`, 17 ops; `set_link`'s `nav` is a link part and stays as it was);
+- ships (`nav::ShipArg`: a template id or a whole ship, 9 ops, plus `rescue`). The second copy of the
+  template lookup, in voyage.rs, is gone;
+- survey `options` (`SurveyOptions`, 5 ground ops);
+- descent `entry`;
+- light and sensing inputs (`airs`, `items`, `asks`, `bodies`, `sensors`, `range_bands`, `radar`, hazard
+  `asks` and `ship`);
+- nebula inputs (6 lists);
+- pair `node` and `planets`;
+- `read_world_stack`'s `stack`.
+
+Each handler's own refusal code is kept on its field. Each `from_value` it replaced is gone. `Request`
+no longer derives `PartialEq`, because nothing compared requests.
+
+Still untyped: the rest of the 126 (weather, formation pins, record and flight pieces, packs and
+exports, which must stay raw for their content hashes). They are DR2b.
+
+## New columns
+
+- `stability` on each op: `settled`, `settling` or `internal` (default `settling`). An op with an
+  untyped argument cannot be marked settled. Nothing is settled before the renames (DR9a).
+- `date` on each argument: `universe` (whole seconds from the origin) or `from_parent` (seconds from
+  its parent's date). These top-level names are universe dates unless marked otherwise: `at_s`, `from_s`,
+  `to_s`, `when_s`, `depart_s`, `occurred_at_s`, `arrives_at_s` and `true_on_s`.
+- `dates` on an argument lists the paths inside it that are dates. A log `piece`, a log `event` and
+  `commit_flight`'s `legs` carry `at_s from_s to_s`.
+- `dates` on an op lists names that are dates at any depth (`**.epoch_s` ...). The 16 flight ops carry
+  the time pipeline's list. This replaces PR 1027's `FLIGHT_OPS`, `ALWAYS_DATES` and `SCOPED_DATES`,
+  which were agreed with that thread.
+- `api` on each argument: the type as a caller reads it, for example `date (universe seconds)`,
+  `number (metres)`, `address`, `list of text`, `NavSystem` or `ship (a template id, or a Ship)`. It is
+  built from the Rust type, the unit suffix and the name, and `#[arg(api = "...")]` can override it.
+  `hello` and `commands.md` show `api` where they showed the Rust type.
+
+`ops.ts` rows now carry `stability`, `dates` and `args` as objects (`{ name, optional?, date?, dates? }`).
+
+## Errors: kind, op, arg
+
+Every `Response::Error` gains three fields:
+
+- `kind`: one of `bad_argument`, `not_found`, `needs_setup`, `conflict`, `refused` or `failed`, from
+  `error_kind(code)`. The test `every_error_code_has_a_kind` reads every `err("...")` code in the
+  kernel's source and fails on one with no kind;
+- `op`: set for every answered request;
+- `arg`: set when the door found the argument at fault.
+
+Codes stay as they were, so screens that branch on a code (MakeSystem's `already_adopted`) still
+work. They should branch on `kind` from now on.
+
+**Golden change, on purpose (core lane):** 162 error lines gain `kind` and `op` (and `arg` where
+known): 114 in `tests/golden/contract.jsonl` and 48 in area files. No message changed wording. This
+was checked line by line with the three fields removed.
+
+## Checks
+
+- `a_bad_argument_is_named_at_the_door` checks three things: the code and prefix come from the
+  argument, a missing argument keeps serde's words, and an unknown op keeps serde's text.
+- `dates_are_declared_on_the_table` checks universe dates, the flight ops' deep names, the piece and
+  leg paths, and that every argument has an `api` and every op a stability.
+- `every_error_code_has_a_kind`.
