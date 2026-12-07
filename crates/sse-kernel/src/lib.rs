@@ -90,6 +90,7 @@ mod known_tests;
 mod lab_giant;
 #[cfg(test)]
 mod lab_giant_tests;
+pub mod lane;
 mod life;
 #[cfg(test)]
 mod life_tests;
@@ -1502,6 +1503,14 @@ impl Kernel {
             Err(e) => err("bad_request", e.to_string()),
         };
         serde_json::to_string(&resp).expect("responses serialise")
+    }
+
+    /// OT2: handle one JSON request on the binary lane ([`lane`]): the same
+    /// answer as [`Kernel::handle_json`], except that byte fields (packed
+    /// tile and ground channels) are set aside as segments, in order, and
+    /// the answer names each by its index.
+    pub fn handle_lane(&mut self, req: &str) -> (String, Vec<lane::Segment>) {
+        lane::open(|| self.handle_json(req))
     }
 
     /// ER1: the physics in force (the last stack loaded, or none yet).
