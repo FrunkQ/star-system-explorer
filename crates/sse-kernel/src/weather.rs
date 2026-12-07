@@ -62,8 +62,17 @@ fn with_colour(
 }
 
 /// The rule block the weather op reads (the giant lab lays out its decks with the same one).
+/// Its settings are read from the pack once and kept with the physics in force (audit
+/// `slow-work-2026-12-06` item 1: parsing them on every ask was a fifth of all weather time).
 pub(crate) fn rule_block() -> sse_weather::RuleBlock {
-    sse_weather::scenario::block()
+    kept_rule_block().as_ref().clone()
+}
+
+pub(crate) fn kept_rule_block() -> std::sync::Arc<sse_weather::RuleBlock> {
+    sse_physics::memo(
+        "sse-kernel.weather.rule-block",
+        sse_weather::scenario::block,
+    )
 }
 
 pub(crate) fn weather(a: Ask) -> Out {
