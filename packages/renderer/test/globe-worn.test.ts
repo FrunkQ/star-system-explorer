@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { cubeDirection, type SurfaceTile } from "../../ui-contract/src/index.ts";
-import { globeScene } from "../src/globe-scene.ts";
+import { globeScene, underWorn } from "../src/globe-scene.ts";
 import { withFace } from "../src/globe-face.ts";
 import { prepare } from "../src/surface.ts";
 import type { Plan } from "../src/recipe.ts";
@@ -68,4 +68,23 @@ test("weather over ground keeps the ground's relief; a face is drawn flat", () =
   assert.ok(Math.max(...hw) > 1000, "weather keeps the ground's heights");
   const hf = sceneSurface(withFace(prepared, face([10, 20, 30]), cubeDirection)).faces!.faces[0]!.height_m;
   assert.equal(Math.max(...hf), 0, "a face has no relief");
+});
+
+test("a giant wearing its face keeps the store's rings, in True and in the chart", () => {
+  const prepared = prepare(deck(), "survey", 1);
+  const shown = withFace(prepared, face([200, 180, 140]), cubeDirection);
+  const R = 58_232_000;
+  const grey = { width: 2, height: 1, data: new Uint8Array(8).fill(90), mean: [90, 90, 90] as [number, number, number] };
+  const stored = { key: "saturn", star: false, colour: "grey", radius_m: R, surface: grey, rings: [{ inner_m: 1.24 * R, outer_m: 2.27 * R, optical_depth: 1 }] } as never;
+  const kept = underWorn(stored)!;
+  assert.ok(kept.rings?.length, "the rings stay");
+  assert.equal(kept.surface, undefined, "the store's ground under the face goes");
+  const t = globeScene({ shown, plan, lon: 0, lat: 0, air: null, aurora: null, shape: null, stored: kept });
+  const item = t.scene.items[0]!;
+  assert.ok(item.rings, "True draws the rings");
+  assert.ok(t.camera.ortho!.height > 4, `the frame holds the rings: ${t.camera.ortho!.height}`);
+  const worn = drawn(item.surface!.texture as TrueTexture);
+  assert.ok(Math.abs(worn.faces![0]! - 200) <= 2, `and wears the face: ${worn.faces}`);
+  const chart = { render_scale: 1, passes: [{ pass: "relief-globe", params: {} }] } as unknown as Plan;
+  assert.ok((globeScene({ shown, plan: chart, lon: 0, lat: 0, air: null, aurora: null, shape: null, stored: kept }).scene.rings ?? []).length >= 2, "the chart draws the ring edges");
 });

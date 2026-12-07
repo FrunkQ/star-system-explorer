@@ -58,3 +58,7 @@ Alex 6 Dec: keep a plain 2D fallback; drop the older recipe globe renderer.
 - Checks that would have caught it, each seen red with the fix removed: `renderer/test/globe-worn.test.ts` (a giant's
   baked picture against its seen colour) and `globe.e2e.mjs` (Jupiter warm, Neptune blue on the Body globe in True;
   without the fix 102,102,99 grey).
+- Same day, Saturn opened by a place link had no rings and filled its frame (ladder run 4 on AC-ProArt): while a face,
+  weather or a time lapse was worn the runtime dropped the store's whole look, rings and flattening included. Now
+  `globe-scene.ts` `underWorn` keeps the store's shape, rings and air and drops only its ground and clouds. Check:
+  `globe-worn.test.ts` "keeps the store's rings", seen red with the look dropped.

@@ -54,6 +54,17 @@ export interface GlobeLook {
   wire?: { look: WireLook; line: string; ground: string; coast: string; faint: string } | null;
 }
 
+/**
+ * The store's look under a surface the view wears itself (a time lapse, the weather or a face): the world's own shape,
+ * rings and air stay (a giant wearing its face keeps its rings and its flattening), but the ground and clouds are the
+ * worn picture's, never the store's under them. Dropping the whole look lost Saturn's rings (7 Dec 2026).
+ */
+export function underWorn(s: Omit<TrueBody, "pole"> | null | undefined): Omit<TrueBody, "pole"> | null {
+  if (!s) return null;
+  const { surface: _s, clouds: _c, cloudsNext: _n, cloudsAt_s: _a, flow: _f, roll: _r, ...rest } = s;
+  return rest;
+}
+
 /** The camera's distance in globe radii. */
 const EYE = 3;
 const num = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? v : d);

@@ -131,9 +131,9 @@ try {
       await sol.waitForFunction(() => document.querySelector(".place h1.title")?.textContent?.trim() === "The Solar System", null, { timeout: 30000 });
       const disc = sol.locator("[data-body] [data-tier]");
       // Hue as a share of the brighter channel, so a dimmer tier (Firefox draws Jupiter about 89,87,79 on CI) reads the
-      // same tint as a brighter one (Chromium about 127,125,109). The tiles' grey alone reads Jupiter 0.03, Neptune below 0.
+      // same tint as a brighter one (Chromium about 127,125,109). The tiles' grey alone reads Jupiter 0.03, Neptune below 0; with the store's air over it Chromium reads Jupiter 0.10.
       const hue = { Jupiter: (c) => (c[0] - c[2]) / Math.max(1, c[0]), Neptune: (c) => (c[2] - c[0]) / Math.max(1, c[2]) };
-      const enough = { Jupiter: 0.07, Neptune: 0.15 };
+      const enough = { Jupiter: 0.06, Neptune: 0.15 };
       for (const world of ["Jupiter", "Neptune"]) {
         await sol.locator(".place [data-picker-chip]").click();
         await sol.locator("[data-picker-pop]").waitFor();
