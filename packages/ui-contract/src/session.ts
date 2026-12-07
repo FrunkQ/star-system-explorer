@@ -59,6 +59,7 @@ export interface PackCalendar {
   format: string;
 }
 import type { KernelClient } from "../../kernel-client/src/index.ts";
+import { readsOnly } from "../../contracts/src/index.ts";
 import { encodeRequest, type Json } from "./json.ts";
 import { checkIntent, intentToRequest, secondsToYears, yearsToSeconds, type Intent } from "./intent.ts";
 import { doorFor, type WriteOp } from "./writes.ts";
@@ -643,8 +644,6 @@ export const GROUND_KEEP = 8;
  * the Solar System; on 2 Dec 2026 Play asked for the same one five times a second and a five-minute visit asked 67 times.
  */
 export const SYSTEMS_KEEP = 6;
-/** Kernel ops that only read: any other op the session sends may write, so the kept system reads are let go. */
-const READ_ONLY_OPS = new Set(["atoms", "bake", "branch_state_hash", "calendar", "campaign_now", "class_sample", "classify_preview", "codes", "derive", "describe_star", "effect_at_range", "expects", "explain", "export_chronicle", "export_sector", "flight_figures", "flight_log", "flight_track", "formation_record", "galaxy_chart", "halo_cell", "hazard_map", "history", "holdings_in", "home_galaxy", "known_to", "lab_giants", "life_view", "light_through_gas", "lights_in", "links_in", "orbit_stability", "orbits_at", "phase_at", "place_chain", "plan_descent", "plan_route", "plan_voyage", "read_activity", "read_air_optics", "read_field", "read_ground_character", "read_light", "read_light_paths", "read_matter", "read_names", "read_shadow_light", "read_world_stack", "record", "reference_tiles", "resolved_system", "ring_structure", "roll_profile", "scene", "sector_map", "ship_at_world", "ship_power", "ships_at", "sift", "site_history", "sky_from_here", "sky_glow", "small_body", "small_shape", "star_cell", "star_slot", "star_zones", "state_hash", "surface_frames", "survey_caves", "survey_surface", "systems", "templates", "weather", "web_slice", "window_view"]);
 
 export class Session implements ViewSession {
   readonly #client: KernelClient;
@@ -678,7 +677,7 @@ export class Session implements ViewSession {
    */
   readonly #systems = new Map<string, { era: string; hash: Promise<string>; answer: Promise<{ ok: true; result: SystemResolved } | { ok: false; code: string; message: string }> }>();
   /**
-   * Bumped by every request that may write (any op outside READ_ONLY_OPS, every intent): the campaign's now and the
+   * Bumped by every request that may write (any op the op table does not mark `reads`, every intent): the campaign's now and the
    * record can change what a system read says without moving the state hash, so a kept read never outlives a write.
    */
   #era = 0;
@@ -755,7 +754,7 @@ export class Session implements ViewSession {
     const op = (request as { op?: unknown } | null)?.op;
     const way = doorFor(request);
     if (way === "shared" && !door) return Promise.resolve({ type: "error", code: "not_logged", message: `${String(op)} writes the shared universe: it goes through the session's write intent, never straight to the kernel` });
-    if (typeof op !== "string" || way !== "read" || !READ_ONLY_OPS.has(op)) this.#era++;
+    if (typeof op !== "string" || way !== "read" || !readsOnly(op)) this.#era++;
     return this.#serial(() => call(this.#client, request));
   }
 

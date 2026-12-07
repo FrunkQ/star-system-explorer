@@ -13,7 +13,7 @@ attached to a bigger one. Like lights on a ship. Work there has been done. So ne
 ## What landed
 
 - **The record.** `crates/sse-record/src/lights.rs`: `record.light` events, `set_light` and `lights_in` ops
-  (`crates/sse-kernel/src/protocol.rs`, `lib.rs`), a light at `<parent>/light:<id>` with lumens, beam half-angle,
+  (`crates/sse-kernel/src/protocol.rs` on the op table, handlers in `ops/record.rs`), a light at `<parent>/light:<id>` with lumens, beam half-angle,
   colour temperature (absent white), spread, place (ground or frame) and aim; switching is a replacement, `withdraw`
   takes it away; numbers out of reach refused with the reason (`check`). Tests `lights_tests.rs`. Area golden
   `tests/golden/areas/lights.jsonl` (new area `lights`; core golden unmoved). Reach-gate ledger: `set_light` and
