@@ -60,7 +60,7 @@
   let read = $state(false);
   let port = $state.raw<ViewPort | null>(null);
   let told = false;
-  let note = "";
+  let note = $state("");
   $effect(() => {
     void readGalaxy(session, system).then((r) => {
       if (typeof r === "string") return onready?.({ ok: false, note: r });

@@ -394,8 +394,6 @@
   }
   // Worked out once when the journey opens (a link's place, or the place in front for More), not followed after.
   let journeyGoes = $state<{ to: LadderRung; system: string; handover: boolean } | null>(null);
-  // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
-  const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
   function openJourney() {
     journeyGoes = journeyFor(location.hash, viewing?.system || scene.system || "");
     journeyOpen = true;
@@ -1326,6 +1324,8 @@
   // V13 part 2: systems adopted into the campaign this session, and the one on the chart (null: the campaign's own).
   let adoptedSystems = $state<{ system: string; title: string }[]>([]);
   let viewing = $state<{ system: string; title: string; fresh: boolean } | null>(null);
+  // A journey opened by its link follows the system once the campaign has opened it (the link's own, or the base's).
+  const journeyNow = $derived(journeyGoes ?? journeyFor(typeof location !== "undefined" ? location.hash : "", viewing?.system || scene.system || ""));
   const rulerAgesNot = $derived(!!viewing && !ahead && Math.abs(deriveNow - campaignYr) >= 1e6);
   // The viewed system's real-sky anchor (time.j2000_s), and the screen's years the Solar System's door opens on.
   let viewAnchor = $state<bigint | null>(null);
