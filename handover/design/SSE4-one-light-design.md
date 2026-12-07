@@ -72,6 +72,7 @@ that list's shape: `StageLight` is a star (as `GpuLight` today) or a lamp (the r
 | LT4 | The light door's `Added` slot (crates/sse-light-door) takes placed lights for readers that ask for light at a place (a sensor, a survey), the one place light is added up | when a reader needs it |
 | LT5 | Lights driven by the power ledger and who is aboard (compound ships design 14A, question 18) | with the ship flight track |
 
-Known gaps in LT1: lamps cast no shadows yet (a lamp behind a hill lights the far slope; LT2); a players' screen
-does not yet see the lamps the GM's screen draws (the ground relay carries no lights); a spread light on the ground is
+Known gaps in LT1: lamps cast no shadows yet (a lamp behind a hill lights the far slope; LT2); a placed lamp
+travels as a shared write (`writes.ts`, WD1), so every screen's record holds it, but a players' screen does not yet
+draw lamps (the ground relay carries no carried or lander lamps); a spread light on the ground is
 softened as one lamp lifted by its radius, a stand-in for the sum of its lamps (fudge register).

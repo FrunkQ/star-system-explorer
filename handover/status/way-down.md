@@ -8,8 +8,8 @@ no golden change. DN is a code only, never shown in the product.
 
 | Package | State |
 |---|---|
-| DN1 the stack above the floor | part 1 built (this PR): the fact levels in System True, drawn while moving, the deep patch gone; the speed tests' first cloud run. Part 2 next: the levels in the shared ground module with Land (relief, sphere bend, depth; GU7), morph of shape, the descent film check, the speed tests on Alex's PC and a phone |
-| DN2 aim ahead and the speed cap | next after DN1; the cloud numbers below set the cap's first values |
+| DN1 the stack above the floor | part 1 done (PR 1016, 6 Dec); Land now reuses its tiles and tiles refused "for now" are asked again (PR after 1016): the fact levels in System True, drawn while moving, the deep patch gone; the speed tests' first cloud run. Part 2 next: the levels in the shared ground module with Land (relief, sphere bend, depth; GU7), morph of shape, the descent film check, the speed tests on Alex's PC and a phone |
+| DN2 aim ahead and the speed cap | core built (PR after 1016): the cap from the measured kernel rate, aim ahead, the note line; still to do: screen-centre order, cancel when stale, edge detail deferred, haze, motion blur, Fly's speed, pre-fill on a known path |
 | DN3 one sky top to bottom | not started (with the air thread, after PR 999) |
 | DN4 decks on the way down | waits on GU6 |
 | DN5 no cut | not started; the camera shared with "Build one world stage in the renderer" (its step D moves the ground into the stage shell) |
@@ -59,3 +59,22 @@ complex (Europa, Moon, Mercury, Mars, Earth, Venus; Sol has no supplied-height w
   dropped doubles the speed allowed (one level coarser at 0.4, two at 0.8, and so on).
 - Levers for DN2 and after: aim ahead (fill where the eye will be), read the finest level first when moving fast,
   more than one kernel worker, and WP5's packed tiles.
+
+## After PR 1016 (6 Dec 2026, evening)
+
+- **Land reuses the way down's tiles.** Surface's ground read takes tiles already in the near rung, starts at the floor
+  a refusal already named, and keeps what it reads there (`keepNear`), so going back up reads none of it again. The
+  near rung now keeps tiles as the kernel gave them; the stack lays the world's measured ground colour and stains on
+  its own copies.
+- **"Not yet" is not "never".** A tile refused for a reason other than the floor (L7's Solar System heights load as
+  files on first touch) is asked again after `STACK_RETRY_MS` (2 s); a level laid without it is laid again when it
+  comes. The level above shows meanwhile.
+- **DN2 core.** `ground-stack.ts` `speedCap`: the deepest level whose tiles the kernel can make at its measured rate
+  (`tilesWanted` = 4 v / (samples × finest spacing), with `SPEED_CAP_SHARE` 0.6 of the rate); `aimAhead`: levels
+  centred where the eye will be after one level's making time. System True gives the reader the point's motion from
+  successive views and says "Ground drawn to X while moving; it sharpens when you slow" in its note while the cap
+  holds (`data-stack-capped`); half a second after the camera stops, the cap lifts.
+- **Speed tests with the cap** (`--cap`, Mars and Earth, 8 s passes): at 50 km and 50 km/s over Mars the stack draws
+  to about 650 m, ready under the eye 89% of the time to that level (without the cap the finest wanted level was
+  ready 4% of the time, and even 650 m only 15%). At 5 km and 25 km/s it draws to 160 m. Where the cap does not bite
+  (0.2 heights a second and under, or the floor already coarser than the pixels) nothing changes.

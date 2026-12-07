@@ -49,4 +49,5 @@ attached to a bigger one. Like lights on a ship. Work there has been done. So ne
 
 Lamps cast no shadows (LT2 with GU6); inside caves (LT2, after PR 1007); night-side and ship-view lights on the world
 layer (LT3, after the world stage's step A); players' screens do not draw the GM's lamps yet (the ground relay carries
-none); the light door's `Added` slot (LT4).
+none; placed lamps already reach their record, as `set_light` is a shared write in `writes.ts`); the world stage
+carries `GpuDraw.lights` (gpu.ts) for LT3; the light door's `Added` slot (LT4).

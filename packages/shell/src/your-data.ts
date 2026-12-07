@@ -3,7 +3,7 @@
 // copy, settings, agent keys) plus the renderer's media store and the big packs a campaign uses (campaign-store.ts) in IndexedDB. Every call says what happened instead of
 // throwing: private windows and blocked storage are normal.
 import { CAMPAIGN_KEY, PACK_DB, SET_ASIDE_KEY, clearStored } from "./campaign-store.ts";
-import { MADE_PREFIX, roundTo } from "../../ui-contract/src/index.ts";
+import { KEPT_EVENTS, MADE_PREFIX, isKeptEvents, roundTo } from "../../ui-contract/src/index.ts";
 
 const PREFIX = "sse4.";
 const MEDIA_DB = "sse-media";
@@ -40,12 +40,23 @@ function read(k: string): string | null {
   }
 }
 
+/** The universe's events a kept save keeps beside it in IndexedDB (campaign-store.ts), in bytes. */
+function keptBytes(raw: string | null): number {
+  if (!raw || !raw.includes(KEPT_EVENTS)) return 0;
+  try {
+    const ex = (JSON.parse(raw) as { export?: Record<string, unknown> }).export ?? {};
+    return Object.values(ex).reduce<number>((n, v) => n + (isKeptEvents(v) ? v.bytes : 0), 0);
+  } catch {
+    return 0;
+  }
+}
+
 export async function storageUse(): Promise<StorageUse> {
   let campaign = 0;
   let setAside = 0;
   let other = 0;
   for (const k of keys()) {
-    const n = size(read(k)) + size(k);
+    const n = size(read(k)) + size(k) + keptBytes(read(k));
     if (k === CAMPAIGN_KEY) campaign += n;
     else if (k === SET_ASIDE_KEY) setAside += n;
     else other += n;

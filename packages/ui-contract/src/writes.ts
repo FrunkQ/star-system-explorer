@@ -31,6 +31,10 @@ export const SHARED_WRITE_OPS = [
   "add_actor",
   "add_note",
   "set_campaign_now",
+  // A link between two places (a route on the Local galaxy map).
+  "set_link",
+  // A light someone placed, switched or took away (track LT, a deed in the record).
+  "set_light",
   // The universe's home galaxy, a system's place in it, a field star catalogued.
   "set_home",
   "set_star_slot",

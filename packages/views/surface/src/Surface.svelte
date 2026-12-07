@@ -15,6 +15,7 @@
 <script module lang="ts">
   import type { Landmark, Part, PartsPalette, PlacedLight, SurfaceTile } from "../../../ui-contract/src/index.ts";
   import { nextLightId, onGround } from "../../../ui-contract/src/index.ts";
+  import { keepNear, nearFloor, nearTiles } from "../../body/src/finer-tiles.ts";
   import type { StainHue } from "../../../renderer/src/index.ts";
   // The world's map tiles (a second or so) and its landmarks, kept per world for the page's life.
   const globes = new Map<string, SurfaceTile[]>();
@@ -406,11 +407,18 @@
   async function readGround(level: number, half: number, nFor: (spacing_m: number) => number, keep?: (laid: SurfaceTile[]) => void): Promise<Patch | string> {
     const sub = subject!;
     const w = world!;
-    let L = level;
+    // DN1: tiles the way down already read (the near rung) are not read again, nor the floor found again.
+    const nearKey = `${system}|${sub.address}`;
+    let L = Math.min(level, nearFloor(nearKey) ?? level);
     for (let tries = 0; tries < 3; tries++) {
-      const keys = patchKeys(site!.lat, site!.lon, half, L, w.radius_m, tiles![0]!.samples);
-      const r = await reads!.surfaceTilesAt(system, sub.address, keys.slice(0, 24));
-      if (!r.ok) return r.message;
+      const keys = patchKeys(site!.lat, site!.lon, half, L, w.radius_m, tiles![0]!.samples).slice(0, 24);
+      const held = nearTiles(nearKey);
+      const have = keys.map((k) => held.get(`${k.face}/${k.level}/${k.x}/${k.y}`)).filter((t): t is SurfaceTile => !!t);
+      const ask = keys.filter((k) => !held.has(`${k.face}/${k.level}/${k.x}/${k.y}`));
+      const asked = ask.length ? await reads!.surfaceTilesAt(system, sub.address, ask) : ({ ok: true, tiles: [], refused: [] } as const);
+      if (!asked.ok) return asked.message;
+      keepNear(nearKey, asked.tiles);
+      const r = { ...asked, tiles: [...have, ...asked.tiles] };
       const floor = r.refused.map((x) => floorFromRefusal(x.why)).find((x) => x !== null);
       if (floor !== undefined && floor !== null && floor < L) {
         L = floor;

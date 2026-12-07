@@ -190,12 +190,12 @@
 </script>
 
 <div class="clu" data-cell={cell ? cell.index.join(".") : ""} data-cluster-style={shown.style} bind:this={root}>
-  {#if shown.style === "3d" || shown.style === "true"}
+  {#if shown.style === "3d" || shown.style === "true" || shown.style === "wireframe"}
     <header class="head">
       <h2>Galaxies nearby</h2>
       <span class="stamp">grown, not prebaked</span>
     </header>
-    <Nearby session={ctx.session} look={shown.style === "true" ? "true" : "3d"} seen={nearbySeen} scale={shown.scale === "real" ? "real" : "readable"} hud={shown.hud} onchart={(a) => { ctx.workspace.select(a); root?.dispatchEvent(new CustomEvent("sse:explore", { bubbles: true, detail: { section: "galaxy" } })); }} />
+    <Nearby session={ctx.session} look={shown.style === "true" ? "true" : shown.style === "wireframe" ? "wireframe" : "3d"} wire={((shown as { wire?: string }).wire ?? "lines") as "lines" | "vector" | "flat" | "flat-lit"} seen={nearbySeen} scale={shown.scale === "real" ? "real" : "readable"} hud={shown.hud} onchart={(a) => { ctx.workspace.select(a); root?.dispatchEvent(new CustomEvent("sse:explore", { bubbles: true, detail: { section: "galaxy" } })); }} />
   {:else}
   <div class="bar">
     <span class="lbl" title="Cell {idx.join(' · ')}" data-cell-name>{placeName}</span>

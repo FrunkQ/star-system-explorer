@@ -256,9 +256,10 @@
       "ops": [
        "site_history",
        "read_galaxy_events",
-       "read_cell_events"
+       "read_cell_events",
+       "local_stars"
       ],
-      "how": "G6's event layer (sse-cosmos events.rs) on the star's own orbit through the galaxy, drawn from the seed in time bins so any window is read without the ones before it; GZ13's site_history reads it for a system's star slot, and TF2's read_galaxy_events for a window and region of the disc (supernovae and kilonovae from one nested draw, so both read the same events); TF3's read_cell_events gives other galaxies' events from their own history curves. It has no single pace of its own: each kind of event keeps the rate the galaxy gives it at the star's place."
+      "how": "G6's event layer (sse-cosmos events.rs) on the star's own orbit through the galaxy, drawn from the seed in time bins so any window is read without the ones before it; GZ13's site_history reads it for a system's star slot, and TF2's read_galaxy_events for a window and region of the disc (supernovae and kilonovae from one nested draw, so both read the same events); TF3's read_cell_events gives other galaxies' events from their own history curves. LG1's local_stars reads every star near a place on its own orbit, with that orbit's velocity, for the Local galaxy map and its close passes. It has no single pace of its own: each kind of event keeps the rate the galaxy gives it at the star's place."
      },
      {
       "id": "campaign.record",
