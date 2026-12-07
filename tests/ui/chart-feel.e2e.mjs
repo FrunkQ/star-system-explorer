@@ -74,8 +74,19 @@ try {
     if (vp === "desktop") {
       if (screens) (mkdirSync(screens, { recursive: true }), await page.screenshot({ path: `${screens}/sol-desktop.png` }));
       // Resting on Saturn lifts its orbit into ink and grows its mark.
+      const saturnAt = () => page.locator('.area-chart .body[aria-label^="Saturn"] .hit').evaluate((e) => { const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2].map(Math.round); });
+      const atHover = await saturnAt();
       await page.locator('.area-chart .body[aria-label^="Saturn"] .hit').hover();
-      await page.waitForFunction(() => document.querySelectorAll(".area-chart circle.ink.t-ink").length >= 1, null, { timeout: 3000 });
+      // Red on CI on 5 and 6 Dec 2026 (twice, never locally in 30 tries): when the ink never comes, say what the page
+      // shows, so the next red names its cause (whether Saturn moved from under the pointer, or something covered it).
+      await page.waitForFunction(() => document.querySelectorAll(".area-chart circle.ink.t-ink").length >= 1, null, { timeout: 3000 }).catch(async (e) => {
+        const now = await saturnAt();
+        const seen = await page.evaluate(([x, y]) => {
+          const at = document.elementFromPoint(x, y);
+          return { under: at ? `${at.tagName}.${at.getAttribute("class") ?? ""} in ${at.closest("[aria-label]")?.getAttribute("aria-label") ?? "nothing labelled"}` : "nothing", pressed: document.querySelector(".area-chart .body[aria-pressed='true']")?.getAttribute("aria-label") ?? "none", tones: [...document.querySelectorAll(".area-chart circle.ink")].map((c) => c.getAttribute("class")).join("; "), peek: document.querySelector(".area-chart [data-peek]")?.getAttribute("data-peek") ?? "none" };
+        }, atHover);
+        throw new Error(`no ink under the pointer: Saturn was at ${atHover}, is at ${now}; ${JSON.stringify(seen)}`, { cause: e });
+      });
       await page.waitForTimeout(300);
       const t = await page.locator('.area-chart .body[aria-label^="Saturn"] .lift').evaluate((e) => getComputedStyle(e).transform);
       assert.notEqual(t, "none", "the mark lifts under the pointer");
