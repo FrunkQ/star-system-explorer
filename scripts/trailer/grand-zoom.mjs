@@ -175,12 +175,15 @@ async function walk(page, ctx, style, tl, v0, pass) {
       // join that is on screen from one the video recorder makes (it pads a part-size frame with grey while a screen
       // mounts). Kept beside the join frames.
       if (!flag("--no-live")) {
+        // Counted in the build time, as the view builds on meanwhile: a level drawn in under a second reads as about one.
+        const tLive = now();
         const dir = join(out, style, "joins");
         mkdirSync(dir, { recursive: true });
         for (let k = 0; k < 3; k++) {
           await page.screenshot({ path: join(dir, `${pass}-${id}-live-${k}.png`), scale: "css", timeout: 5000 }).catch(() => {});
           await page.waitForTimeout(250);
         }
+        row.live_s = Math.round(((now() - tLive) / 1000) * 10) / 10;
       }
       // The same session's worker after a reload: the kernel asks in prepare use the newest one.
       // A level's own steps (Land's landing, walking to a cave): timed apart, as some of it is the script driving.
