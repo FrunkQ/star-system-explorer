@@ -12,10 +12,36 @@ no golden change. DN is a code only, never shown in the product.
 | DN2 aim ahead and the speed cap | core built (PR after 1016): the cap from the measured kernel rate, aim ahead, the note line; still to do: screen-centre order, cancel when stale, edge detail deferred, haze, motion blur, Fly's speed, pre-fill on a known path |
 | DN3 one sky top to bottom | not started (with the air thread, after PR 999) |
 | DN4 decks on the way down | waits on GU6 |
-| DN5 no cut | not started; the camera shared with "Build one world stage in the renderer" (its step D moves the ground into the stage shell) |
+| DN5 no cut | part 1 done (PR after 1052's branch, 7 Dec): Zoom in at System True's lowest point goes on down into Land over the same spot, same height, same look, no descent (GM only, `mayScout`); the wheel in Land moves the hover height. Still to do: wheel up past the top back into System True, one drawing for both (stage step D), the morph between them |
 | DN6 a ship's descent rides it | not started; with the flight thread |
 | DN7 3D and Wireframe on the way down | not started; needs the wire module (thread "Build Wireframe looks for every level") |
 | DN8 Chart on the way down | not started |
+
+## DN5 part 1: zoom on down to the ground (7 Dec 2026)
+
+Alex 7 Dec 12:52: zooming into a world in System True ended "flat and boring"; "only landings do that". Found: System
+True stops at a grazing orbit (3 km, `CLOSE_FLOOR_M`) with the stack worn as a picture only; relief, materials, rocks
+and the dusty sky are Land's alone; the Body globe has no zoom. Alex 12:54: "great on a GM view (player view should
+not allow it by default - they need to land)... for GMs 'scouting for locations' it is a great tool".
+
+- One way onto the ground without landing: `Place.site.arrive` (`{ height_m, heading_deg, pitch_deg }`, `&over=<m>` in
+  a link), made by `groundPlace` and gone to by `ctx.goPlace` (ui-contract `place.ts`, `view.ts`). Absent: today's
+  choose-then-land. The map press of "Build on-planet navigation by map" uses the same entry.
+- System3D: at the floor, Zoom in (button, wheel) calls `ondown` with `standOver` (where the eye stands and looks, on
+  the globe's own axes) instead of stopping; the chart opens Land there (`groundDown` only over a world the stack
+  reads, so giants and worlds with no surface stop at the floor as before). Page: `data-ground-down`, `data-zoom-down`.
+- Surface: `land(arrive)` reads the ground (near rung tiles reused) and stands the eye there at once, no plan and no
+  lander; `hover` metres over the ground, the wheel from eye height to the System True floor. Page: `data-arrive`
+  (over or ground), `data-arrived`, `data-hover-m`.
+- Who may: `mayScout` (ui-contract `scout.ts`, need `scout`): the GM and any seat holding the role; it becomes
+  `access.holds(seat, "scout")` when AC1 (PR 1052) is on main. Players still land.
+- Fixed on the way: the ground under the camera was taken in the drawing's frame, not the globe's own, so on a turned
+  world (any with a spin model, Mars and Earth included) the moving stack was laid off the spot in view.
+  `groundUnder` now takes the globe's axes (`globeAxes`, the same turn gpu.ts gives the mesh).
+- Headless on Mars (`tests/ui/way-down-shots.mjs <dir> Mars 0`): the hand-over fires at the floor, Land stands at
+  3000 m over 53.87 N 22.75 E 6.9 s later, the wheel brings it to eye height. Shots
+  `sse4/handover-screens/DN-screens/DN5/`. Lever for later (DN2): stand on the near and far ground first and read the
+  clip tiles after (a map hop measured 8.5 to 9 s headless, 2 to 3 s of it kernel work).
 
 ## DN1 part 1 (6 Dec 2026)
 

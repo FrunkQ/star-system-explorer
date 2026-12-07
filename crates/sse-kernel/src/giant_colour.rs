@@ -492,7 +492,7 @@ mod gallery {
     use sse_weather::{Date, WeatherBlock};
 
     fn mean(c: &sse_climate::Conditions) -> [f64; 3] {
-        let block = sse_weather::scenario::block();
+        let block = sse_weather::rules::in_force();
         let key = TileKey::new(0, 0, 0, 0).unwrap();
         let tile = block.field(c, Date { day: 0.0 }, key, 8, &[]);
         let sheet = sse_reference::Reference::base();

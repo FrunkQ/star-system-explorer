@@ -13,7 +13,7 @@ export interface ShipNow {
   name: string;
   /** "record" for the campaign's own ships, else the source a pack's logs were held under ("sol-today"). */
   source: string;
-  /** The piece in force: orbit, course, landed, docked, mounted, between_stars, track. */
+  /** The piece in force: orbit, course, landed, docked, mounted, between_stars, adrift (off any system at a star-map place, FL2), track. */
   kind: string;
   r_m: V3;
   v_m_s?: V3;

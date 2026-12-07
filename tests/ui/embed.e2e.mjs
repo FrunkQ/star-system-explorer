@@ -44,20 +44,21 @@ try {
   assert.match(await first.getByRole("alert").innerText(), /no wildcards/);
   await addRole("Wall", (c) => c.locator("[data-role-tabletops]").fill(tabletop));
   const open = async (id) => {
-    await gm.locator(`[data-role-open='${id}']`).click();
-    const c = gm.locator(`[data-role-card='${id}']`);
+    // A role's id is its slug and six random letters (seats.ts mintSeatId).
+    await gm.locator(`[data-role-open^='${id}-']`).click();
+    const c = gm.locator(`[data-role-card^='${id}-']`);
     await c.waitFor();
     return c;
   };
   const wallCard = await open("wall");
-  const wall = await wallCard.locator("[data-seat-embed='wall']").getAttribute("href");
-  assert.match(wall, /seat=wall&embed=1$/);
+  const wall = await wallCard.locator("[data-seat-embed^='wall-']").getAttribute("href");
+  assert.match(wall, /seat=wall-[0-9a-f]{6}&embed=1$/);
   await wallCard.locator("[data-role-card-close]").click();
   // V3 gap 25: a brand on the role's screens.
   await addRole("Crew", (c) => c.locator("[data-role-brand]").fill("Vesh Navy"));
   const panel = await open("crew");
-  await panel.locator("[data-seat-link='crew']").waitFor();
-  const crew = `${await panel.locator("[data-seat-link='crew']").getAttribute("href")}&embed=1`;
+  await panel.locator("[data-seat-link^='crew-']").waitFor();
+  const crew = `${await panel.locator("[data-seat-link^='crew-']").getAttribute("href")}&embed=1`;
   await panel.locator("summary").click();
 
   // The crew's own page (not framed) wears the brand.
@@ -71,9 +72,9 @@ try {
   const names = () => crewPage.locator("svg text:not(.scale)").count();
   await crewPage.waitForFunction(() => document.querySelectorAll("svg text:not(.scale)").length > 0, null, { timeout: 30000 });
   const before = await names();
-  await panel.locator("[data-live='crew:labels']").check();
+  await panel.locator("[data-live^='crew-'][data-live$=':labels']").check();
   await crewPage.waitForFunction(() => document.querySelectorAll("svg text:not(.scale)").length === 0, null, { timeout: 15000 });
-  await panel.locator("[data-live='crew:labels']").uncheck();
+  await panel.locator("[data-live^='crew-'][data-live$=':labels']").uncheck();
   await crewPage.waitForFunction((n) => document.querySelectorAll("svg text:not(.scale)").length === n, before, { timeout: 15000 });
   await crewPage.close();
 

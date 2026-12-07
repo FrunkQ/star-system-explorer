@@ -741,6 +741,57 @@ fn a_flight_between_the_stars_commits_through_the_same_door() {
     assert_eq!(r["type"], "error", "{r}");
 }
 
+/// A V3 journey that stranded (FL2): a leg between two systems, cut short,
+/// then left adrift off any system at a star-map place, drifting.
+#[test]
+fn a_craft_stranded_between_the_stars_drifts_off_any_system() {
+    let mut k = open_with_tanks();
+    let (a, b) = (T0 + 10 * D, T0 + 200 * D);
+    let pc = sse_core::sheet::PC;
+    let jump = json!({ "from_s": a, "to_s": b, "mark": "planned",
+        "state": { "kind": "between_stars", "leg": { "from": "u:sol/sys:a", "to": "u:sol/sys:b", "means": "jump",
+            "from_pc": [0.0, 0.0, 0.0], "to_pc": [2.0, 0.0, 0.0] } } });
+    let adrift = json!({ "from_s": b, "mark": "planned",
+        "state": { "kind": "adrift", "at_pc": [1.0, 0.5, 0.0], "v_km_s": [10.0, 0.0, 0.0], "epoch_s": b,
+            "from": "u:sol/sys:a", "to": "u:sol/sys:b" } });
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [jump, adrift], "at_s": 0}),
+    );
+    assert_eq!(r["type"], "flight_committed", "{r}");
+    let legs = r["flight"]["legs"].as_array().unwrap();
+    assert_eq!(legs[1]["course"], "adrift", "{r}");
+    // It reaches no place: one depart stop, the jump's arrive stop is the only other.
+    let stops = r["flight"]["entries"].as_array().unwrap().len();
+    assert_eq!(stops, 1 + 2 + 1, "depart, two pieces, one arrive: {r}");
+    // At the strand second and long after, it is adrift, where its drift has carried it.
+    for (t, x) in [
+        (b, 1.0),
+        (b + 1000 * D, 1.0 + 10.0e3 * (1000 * D) as f64 / pc),
+    ] {
+        let w = ask(
+            &mut k,
+            json!({"op": "flight_now", "construct": SHIP, "at_s": t}),
+        );
+        assert_eq!(w["now"]["stage"], "adrift", "{w}");
+        let at = w["now"]["at_pc"].as_array().expect("a map place");
+        assert!((at[0].as_f64().unwrap() - x).abs() < 1e-12, "{w}");
+        assert_eq!(at[1], 0.5, "{w}");
+        assert!(
+            w["now"]["words"].as_str().unwrap().contains("adrift"),
+            "{w}"
+        );
+    }
+    // A craft adrift arrives nowhere, so it leaves no tank levels.
+    let bad = json!({ "from_s": b, "mark": "planned", "tanks": { "fuel.jump_t": 0.0 },
+        "state": { "kind": "adrift", "at_pc": [1.0, 0.5, 0.0], "epoch_s": b } });
+    let r = ask(
+        &mut k,
+        json!({"op": "commit_flight", "construct": SHIP, "legs": [bad], "at_s": 0}),
+    );
+    assert_eq!(r["type"], "error", "{r}");
+}
+
 #[test]
 fn cancelling_a_capture_on_a_path_that_meets_the_ground_is_deadly() {
     // Falling in to Mars on a hyperbola whose periapsis is under the ground.

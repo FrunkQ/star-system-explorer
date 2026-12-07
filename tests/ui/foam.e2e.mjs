@@ -63,7 +63,9 @@ try {
     await gm.waitForSelector("[data-web-3d][data-look='true']");
     // Light from haloes: True shines by the cube's galaxies once they are read.
     await gm.waitForFunction(() => Number(document.querySelector("[data-web-3d]")?.getAttribute("data-galaxies") ?? 0) > 1000, null, { timeout: 90000 });
-    assert.match(await gm.locator("[data-web-3d] .note").innerText(), /galaxies, the haloes above/);
+    await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
+    assert.match(await gm.locator("[data-web-3d] .note.open").innerText(), /galaxies, the haloes above/);
+    await gm.locator("[data-web-3d] [data-chart-notes-open]").click();
     await gm.waitForTimeout(500);
     await shot(gm, "v9w-web-true");
     await view(gm, "HUD", "On");

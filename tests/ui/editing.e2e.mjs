@@ -247,7 +247,9 @@ try {
       // A yes-or-no result: the lightest Mars that keeps a field of its own today.
       const dyn = gm.locator('[data-reach="core.dynamo_now"]');
       await dyn.waitFor({ timeout: 20000 });
-      assert.match(await dyn.innerText(), /no field of its own/);
+      // The row's own answer, read after the Undo: until that read lands it says "reading…" and its button waits, so a
+      // press never acts on the undone 1 g Mars (which has a field). The button's words alone would match either way.
+      await dyn.locator("span", { hasText: "Magnetic field: no field of its own." }).waitFor({ timeout: 20000 });
       await dyn.locator("[data-reach-go]").click();
       await gm.waitForFunction(() => /nearest that gives it a field of its own/.test(document.querySelector("[data-reach-said]")?.textContent ?? ""), null, { timeout: 90000 }).catch(async (e) => {
         throw new Error(`${e.message}\nreach says: ${await gm.locator("[data-reach-said]").allInnerTexts()}`);

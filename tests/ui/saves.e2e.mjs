@@ -1,9 +1,8 @@
-// Saves keep packs by name and travel zipped (save size, 6 Dec 2026; Alex: "Yes to all"), in a real browser against
-// the built shell (scripts/build-shell.sh first). Usage: node tests/ui/saves.e2e.mjs [chromium firefox webkit]
-// A pack added to the campaign is installed once in this browser and every save names it: neither the save kept in
-// local storage nor the downloaded file copies the pack in. The downloaded file is gzipped and opens again through the
-// one Open door. In a browser without the pack (here: the same browser with its installed packs cleared) the file says
-// which pack to add first, and nothing is replaced.
+// Saves keep packs by name in the browser and travel zipped (save size, 6 Dec 2026), in a real browser against the
+// built shell (scripts/build-shell.sh first). Usage: node tests/ui/saves.e2e.mjs [chromium firefox webkit]
+// A pack added to the campaign is installed once in this browser and the save kept in local storage names it. The
+// downloaded file is gzipped and carries every free pack whole (launch review question 5, Alex 7 Dec 2026: yes), so
+// another browser that never had the pack opens it. A kept save whose pack is gone says which pack to add first.
 import "./chart-first.mjs";
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -56,7 +55,7 @@ try {
     const bytes = readFileSync(path);
     assert.deepEqual([bytes[0], bytes[1]], [0x1f, 0x8b], "the file is gzipped");
     const file = JSON.parse(gunzipSync(bytes).toString("utf8"));
-    assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack.kept/1", "the file names the pack, never copies it");
+    assert.equal(file.stack.added.find((p) => p.id === paperId)?.format, "sse.pack/1", "the file carries the free pack whole");
     assert.equal(file.export.events.format, "sse.events.packed/1", "the file's events are packed");
     assert.equal(file.state_hash, h1);
 
@@ -67,22 +66,35 @@ try {
     await ready();
     await gm.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") === h, h1, { timeout: 30000 });
 
-    // Another browser, without the pack: the file says which pack to add first, and nothing is replaced.
+    // Another browser, without the pack: the file opens, the pack comes with it.
     const other = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
     collectErrors(other, errors);
     await other.goto(`http://localhost:${port}/#chart`);
     await other.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
-    const h0 = await other.locator("[data-state-hash]").getAttribute("data-state-hash");
     await more(other, "Campaign…");
     const od2 = other.getByRole("dialog", { name: "Campaign" });
     await od2.getByLabel("File", { exact: true }).setInputFiles(path);
     await od2.locator("[data-offered]").waitFor();
-    await od2.getByRole("button", { name: "Open it" }).click();
-    await od2.locator("[data-offered-problem]").getByText(new RegExp(`uses the pack ${paperId.replace(".", "\\.")} .*add that pack first`)).waitFor({ timeout: 20000 });
-    assert.equal(await other.locator("[data-state-hash]").getAttribute("data-state-hash"), h0, "nothing replaced");
+    await Promise.all([other.waitForEvent("load"), od2.getByRole("button", { name: "Open it" }).click()]);
+    await other.waitForFunction((h) => document.querySelector("[data-state-hash]")?.getAttribute("data-state-hash") === h, h1, { timeout: 30000 });
+
+    // A kept save whose pack this browser no longer has: it says which pack to add first, and starts fresh.
+    // Only the pack goes (packs are kept as text, the universe's events as bytes, in the same store).
+    await other.evaluate(() => new Promise((done) => {
+      const o = indexedDB.open("sse-packs", 1);
+      o.onsuccess = () => {
+        const st = o.result.transaction("packs", "readwrite").objectStore("packs");
+        const c = st.openCursor();
+        c.onsuccess = () => { const cur = c.result; if (!cur) return; if (typeof cur.value === "string") cur.delete(); cur.continue(); };
+        st.transaction.oncomplete = () => (o.result.close(), done(null));
+      };
+      o.onerror = () => done(null);
+    }));
+    await other.reload();
+    await other.locator("[data-kept-note]").getByText(new RegExp(`uses the pack ${paperId.replace(".", "\\.")} .*add that pack first`)).waitFor({ timeout: 30000 });
 
     assert.deepEqual(errors, [], `${name}: page errors`);
-    console.log(`${name}: packs named in the kept save and the file, never copied in; file gzipped (${bytes.length} bytes) and reopened; without the pack it says which to add`);
+    console.log(`${name}: packs named in the kept save, whole in the gzipped file (${bytes.length} bytes); the file opens in a browser that never had the pack; a kept save missing its pack says which to add`);
     await browser.close();
   }
 } finally {

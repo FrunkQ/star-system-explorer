@@ -77,11 +77,11 @@ try {
   await card.locator("[data-role-knows]").selectOption("own");
   await card.locator("[data-role-add]").click();
   await card.waitFor({ state: "detached" });
-  const head = gm.locator("[data-role-id='sensors'] .rhead");
+  const head = gm.locator("[data-role-id^='sensors-'] .rhead");
   await head.waitFor();
   assert.match(await head.locator("[data-dest-shows]").innerText(), /with Everyone/);
-  await gm.locator("[data-role-open='sensors']").click();
-  const sc = gm.locator("[data-role-card='sensors']");
+  await gm.locator("[data-role-open^='sensors-']").click();
+  const sc = gm.locator("[data-role-card^='sensors-']");
   assert.match(await sc.locator("[data-role-knows]").innerText(), /its own knowledge/);
   const sp = await context.newPage();
   collectErrors(sp, errors, "sensors");
@@ -98,14 +98,14 @@ try {
   assert.equal(await sc.locator('[data-role-palette][aria-checked="true"]').getAttribute("data-role-palette"), "glass-blue", "another kit starts at its own default");
   await shot(gm, "table-role-card");
   await gm.locator("[data-role-card-close]").click();
-  await gm.locator("[data-hold='role:sensors']").click();
+  await gm.locator("[data-hold^='role:sensors-']").click();
   await sp.locator("[data-screens-off]").waitFor({ timeout: 10000 });
   await pl.waitForTimeout(1000);
   assert.equal(await pl.locator("main[data-screens-off]").count(), 0, "the table carries on");
-  await gm.locator("[data-hold='role:sensors']").click();
+  await gm.locator("[data-hold^='role:sensors-']").click();
   await sp.locator("[data-screens-off]").waitFor({ state: "detached", timeout: 10000 });
   // A send for everyone puts every role back with the table.
-  await gm.locator("[data-hold='role:sensors']").click();
+  await gm.locator("[data-hold^='role:sensors-']").click();
   await sp.locator("[data-screens-off]").waitFor({ timeout: 10000 });
   await gm.locator("[data-hold-all]").click();
   await gm.locator("[data-send-view]").click();

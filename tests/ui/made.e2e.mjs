@@ -27,8 +27,10 @@ try {
     const ready = () => page.waitForSelector("[data-state-hash]:not([data-state-hash=''])", { timeout: 30000 });
     await page.goto(`http://localhost:${port}/#chart`);
     await ready();
-    // Made on this device (the stores keep them under sse4.made.<kind>), then the page opens again with them.
-    await page.evaluate((m) => { for (const [k, v] of Object.entries(m)) localStorage.setItem(`sse4.made.${k}`, JSON.stringify(v)); }, made);
+    // Made for this campaign (the stores keep them under sse4.made.<campaign id>.<kind>), then the page opens again.
+    await page.waitForFunction(() => !!JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.campaign?.id, null, { timeout: 20000 });
+    const id = await page.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign")).campaign.id);
+    await page.evaluate(([m, c]) => { for (const [k, v] of Object.entries(m)) localStorage.setItem(`sse4.made.${c}.${k}`, JSON.stringify(v)); }, [made, id]);
     await page.reload();
     await ready();
     const savedMade = () => page.evaluate(() => JSON.parse(localStorage.getItem("sse4.campaign") ?? "null")?.workspace?.made ?? null);
@@ -36,11 +38,11 @@ try {
     const inSave = await savedMade();
     for (const [k, docs] of Object.entries(made)) assert.deepEqual(inSave[k]?.map((d) => d.id), docs.map((d) => d.id), `${k} in the campaign's save`);
     // As on another device: this device's copies gone, the campaign kept. Reopening puts them back.
-    await page.evaluate((m) => { for (const k of Object.keys(m)) localStorage.removeItem(`sse4.made.${k}`); }, made);
+    await page.evaluate(([m, c]) => { for (const k of Object.keys(m)) localStorage.removeItem(`sse4.made.${c}.${k}`); }, [made, id]);
     await page.reload();
     await ready();
-    await page.waitForFunction(() => !!localStorage.getItem("sse4.made.screens"), null, { timeout: 20000 });
-    const back = await page.evaluate((m) => Object.fromEntries(Object.keys(m).map((k) => [k, JSON.parse(localStorage.getItem(`sse4.made.${k}`) ?? "[]").map((d) => d.id)])), made);
+    await page.waitForFunction((c) => !!localStorage.getItem(`sse4.made.${c}.screens`), id, { timeout: 20000 });
+    const back = await page.evaluate(([m, c]) => Object.fromEntries(Object.keys(m).map((k) => [k, JSON.parse(localStorage.getItem(`sse4.made.${c}.${k}`) ?? "[]").map((d) => d.id)])), [made, id]);
     for (const [k, docs] of Object.entries(made)) assert.deepEqual(back[k], docs.map((d) => d.id), `${k} back from the campaign`);
     assert.deepEqual(errors, [], `${name}: page errors`);
     console.log(`${name}: made things saved with the campaign and reopened from it`);

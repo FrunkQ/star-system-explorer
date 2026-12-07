@@ -37,7 +37,20 @@ try {
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-tier"), null, { timeout: 20000 });
       const tier = await view.getAttribute("data-tier");
       if (mode === "canvas") assert.equal(tier, "canvas", "no GPU: Canvas 2D");
+      // The picture's notes (how it is drawn) fold behind one "About this picture" press on every width (7 Dec 2026:
+      // laid over the picture they buried System True on a desk); the press opens them as a panel and closes them.
+      assert.equal(await view.locator(".note").evaluate((n) => getComputedStyle(n).display), "none", "desk: the notes start folded");
+      const about = view.locator("[data-chart-notes-open]");
+      await about.click();
+      await view.locator(".note.open").waitFor();
       const note = await view.locator(".note").innerText();
+      assert.match(note, /Drawn with/);
+      // "Keep open on every picture" is this device's choice, kept with the other conveniences.
+      await view.locator("[data-picture-notes-keep]").check();
+      assert.equal(await gm.evaluate(() => localStorage.getItem("sse4.picture.notes")), "always");
+      await view.locator("[data-picture-notes-keep]").uncheck();
+      await about.click();
+      assert.equal(await view.locator(".note.open").count(), 0, "desk: About this picture closes them again");
       // Every planet of the star's frame has a pin; moons do not.
       const pins = () => view.locator("[data-body]").evaluateAll((b) => b.map((x) => x.getAttribute("data-body")));
       assert.ok(!(await pins()).some((a) => a.split("/").length > 3), "no moons in the star's frame");
@@ -85,6 +98,9 @@ try {
       // drive's worlds have no surface atlas, so they are drawn plain and the note says why; the canvas tier says True
       // needs a GPU.
       await gm.getByRole("button", { name: "True", exact: true }).click();
+      // True's notes (the star, the clock, the bands) are read where they live: behind About this picture.
+      await about.click();
+      await view.locator(".note.open").waitFor();
       await gm.waitForFunction(() => /no surface|needs a GPU/.test(document.querySelector("[aria-roledescription='3D chart'] [data-true-note]")?.textContent ?? ""), null, { timeout: 60000 });
       assert.equal(await view.getAttribute("data-look"), tier === "gpu" ? "true" : "plain", "True draws on the GPU tier; a device without one keeps the plain look");
       // The living star (V10c): on the GPU tier the star is the kernel's, turning on its own clock.
@@ -130,6 +146,8 @@ try {
       await gm.getByRole("group", { name: "Scale" }).getByRole("button", { name: "Real" }).click();
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-scale") === "real");
       assert.match(await view.locator(".note").innerText(), /Real scale/);
+      await about.click();
+      assert.equal(await view.locator(".note.open").count(), 0);
       await pick(gm, "HUD", "On");
       await gm.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-hud") === "on");
       await shot(gm, `v10b-gm-real-hud-${mode}`);
@@ -263,6 +281,8 @@ try {
       await pv.waitFor({ timeout: 20000 });
       await pl.waitForFunction(() => document.querySelector("[aria-roledescription='3D chart']")?.getAttribute("data-tier"), null, { timeout: 20000 });
       const ptier = await pv.getAttribute("data-tier");
+      await pv.locator("[data-chart-notes-open]").click();
+      await pv.locator(".note.open").waitFor();
       const pnote = await pv.locator(".note").innerText();
       assert.match(pnote, /spread for display/);
       await shot(pl, `v6-players-3d-${mode}`);

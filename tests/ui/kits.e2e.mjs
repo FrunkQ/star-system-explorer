@@ -44,8 +44,8 @@ try {
   await card.locator("[data-role-knows]").selectOption("everyone");
   await card.locator("[data-role-add]").click();
   await card.waitFor({ state: "detached" });
-  await gm.locator("[data-role-open='bridge-crew']").click();
-  const rc = gm.locator("[data-role-card='bridge-crew']");
+  await gm.locator("[data-role-open^='bridge-crew-']").click();
+  const rc = gm.locator("[data-role-card^='bridge-crew-']");
   const href = await rc.locator("[data-seat-link]").first().getAttribute("href");
 
   const desktop = await context.newPage();
