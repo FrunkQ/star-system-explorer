@@ -8,72 +8,121 @@ pub fn harness_run() -> String {
     sse_core::harness::report_json(&sse_core::harness::run())
 }
 
-/// The engine golden scenarios, by name (the keys of tests/golden/*.json).
-/// Each runs alone through `engine_run`, so the device check page and the
-/// bench (PF2) can time them one by one; `engines_run` runs them all.
+/// The engine golden scenarios, by name (the keys of tests/golden/*.json:
+/// every file there but the hash harness's, a native test holds the two
+/// lists equal). Each runs alone through `engine_run`, so the device check
+/// page and the bench (PF2) can time them one by one; `engines_run` runs
+/// them all. Each answer is the scenario's own JSON text, in its own field
+/// order, exactly as the native golden test writes it.
 macro_rules! engines {
-    ($($name:literal => $f:expr,)*) => {
+    ($($name:literal => |$inp:ident| $f:expr,)*) => {
         const ENGINE_NAMES: &[&str] = &[$($name),*];
-        fn engine(name: &str) -> Option<serde_json::Value> {
+        fn engine(name: &str, inputs: &Inputs) -> Option<String> {
             match name {
-                $($name => Some(serde_json::json!($f)),)*
+                $($name => {
+                    let $inp = inputs;
+                    let _ = &$inp;
+                    serde_json::to_string(&$f?).ok()
+                })*
                 _ => None,
             }
         }
     };
 }
 
-engines! {
-    "resolve" => sse_resolve::scenario::golden(),
-    "sift" => sse_sift::scenario::golden(),
-    "observe" => sse_observe::scenario::golden(),
-    "suite" => sse_suite::scenario::golden(),
-    "formation" => sse_formation::scenario::golden(),
-    "formation-early" => sse_formation::scenario::early_golden(),
-    "classify" => sse_sift::scenario::classify_golden(),
-    "life" => sse_life::scenario::golden(),
-    "place" => sse_place::scenario::golden(),
-    "time" => sse_time::scenario::golden(),
-    "time-generated" => sse_time::scenario::generated_golden(),
-    "cosmology" => sse_cosmos::scenario::cosmology_golden(),
-    "haloes" => sse_cosmos::scenario::haloes_golden(),
-    "galaxy" => sse_cosmos::scenario::galaxy_golden(),
-    "envelope" => sse_cosmos::scenario::envelope_golden(),
-    "life-budget" => sse_life::scenario::budget_golden(),
-    "life-history" => sse_life::scenario::history_golden(),
-    "life-biosphere" => sse_life::scenario::biosphere_golden(),
-    "stars" => sse_cosmos::scenario::stars_golden(),
-    "galaxy-events" => sse_cosmos::scenario::galaxy_events_golden(),
-    "nucleus" => sse_cosmos::scenario::nucleus_golden(),
-    "life-signatures" => sse_life::scenario::signatures_golden(),
-    "life-feedback" => sse_life::scenario::feedback_golden(),
-    "nav" => sse_nav::scenario::golden(),
-    "formation-accrete" => sse_formation::scenario::accrete_golden(),
-    "formation-accrete-dole" => sse_formation::scenario::accrete_dole_golden(),
-    "formation-growth" => sse_formation::scenario::growth_golden(),
-    "formation-upheaval" => sse_formation::scenario::upheaval_golden(),
-    "formation-leftovers" => sse_formation::scenario::leftovers_golden(),
-    "formation-pipeline" => sse_formation::scenario::pipeline_golden(),
-    "cosmos" => sse_cosmos::scenario::golden(),
-    "surface" => sse_surface::scenario::golden(),
-    "surface-atlas" => sse_surface::scenario::atlas_golden(),
-    "surface-plates" => sse_surface::scenario::plates_golden(),
-    "surface-wear" => sse_surface::scenario::wear_golden(),
-    "surface-impacts" => sse_surface::scenario::impacts_golden(),
-    "surface-regimes" => sse_surface::scenario::regimes_golden(),
-    "surface-cover" => sse_surface::scenario::cover_golden(),
-    "gravity" => sse_gravity::scenario::golden(),
+/// Files a scenario reads that are not built into the kernel (a game pack,
+/// a test fixture), by repository path. The caller hands their text over;
+/// they are never shipped to players.
+const ENGINE_INPUTS: &[&str] = &[
+    "packs/traveller/pack.json",
+    "tests/fixtures/weather/aerosols.json",
+];
+
+type Inputs = std::collections::BTreeMap<String, String>;
+
+fn input<'a>(inputs: &'a Inputs, path: &str) -> Option<&'a str> {
+    inputs.get(path).map(String::as_str)
 }
 
-/// Run the engine golden scenarios (resolve, sift, observe, suite and the
-/// rest); returns their digests as JSON text, keyed like tests/golden/*.json.
+engines! {
+    "resolve" => |_i| Some(sse_resolve::scenario::golden()),
+    "sift" => |_i| Some(sse_sift::scenario::golden()),
+    "observe" => |_i| Some(sse_observe::scenario::golden()),
+    "suite" => |_i| Some(sse_suite::scenario::golden()),
+    "formation" => |_i| Some(sse_formation::scenario::golden()),
+    "formation-early" => |_i| Some(sse_formation::scenario::early_golden()),
+    "classify" => |_i| Some(sse_sift::scenario::classify_golden()),
+    "life" => |_i| Some(sse_life::scenario::golden()),
+    "place" => |_i| Some(sse_place::scenario::golden()),
+    "time" => |_i| Some(sse_time::scenario::golden()),
+    "time-generated" => |_i| Some(sse_time::scenario::generated_golden()),
+    "cosmology" => |_i| Some(sse_cosmos::scenario::cosmology_golden()),
+    "haloes" => |_i| Some(sse_cosmos::scenario::haloes_golden()),
+    "galaxy" => |_i| Some(sse_cosmos::scenario::galaxy_golden()),
+    "envelope" => |_i| Some(sse_cosmos::scenario::envelope_golden()),
+    "life-budget" => |_i| Some(sse_life::scenario::budget_golden()),
+    "life-history" => |_i| Some(sse_life::scenario::history_golden()),
+    "life-biosphere" => |_i| Some(sse_life::scenario::biosphere_golden()),
+    "stars" => |_i| Some(sse_cosmos::scenario::stars_golden()),
+    "galaxy-events" => |_i| Some(sse_cosmos::scenario::galaxy_events_golden()),
+    "nucleus" => |_i| Some(sse_cosmos::scenario::nucleus_golden()),
+    "life-signatures" => |_i| Some(sse_life::scenario::signatures_golden()),
+    "life-feedback" => |_i| Some(sse_life::scenario::feedback_golden()),
+    "nav" => |_i| Some(sse_nav::scenario::golden()),
+    "formation-accrete" => |_i| Some(sse_formation::scenario::accrete_golden()),
+    "formation-accrete-dole" => |_i| Some(sse_formation::scenario::accrete_dole_golden()),
+    "formation-growth" => |_i| Some(sse_formation::scenario::growth_golden()),
+    "formation-upheaval" => |_i| Some(sse_formation::scenario::upheaval_golden()),
+    "formation-leftovers" => |_i| Some(sse_formation::scenario::leftovers_golden()),
+    "formation-pipeline" => |_i| Some(sse_formation::scenario::pipeline_golden()),
+    "cosmos" => |_i| Some(sse_cosmos::scenario::golden()),
+    "surface" => |_i| Some(sse_surface::scenario::golden()),
+    "surface-atlas" => |_i| Some(sse_surface::scenario::atlas_golden()),
+    "surface-plates" => |_i| Some(sse_surface::scenario::plates_golden()),
+    "surface-wear" => |_i| Some(sse_surface::scenario::wear_golden()),
+    "surface-impacts" => |_i| Some(sse_surface::scenario::impacts_golden()),
+    "surface-regimes" => |_i| Some(sse_surface::scenario::regimes_golden()),
+    "surface-cover" => |_i| Some(sse_surface::scenario::cover_golden()),
+    "gravity" => |_i| Some(sse_gravity::scenario::golden()),
+    "star-classes" => |_i| Some(sse_formation::scenario::star_classes_golden()),
+    "activity" => |_i| Some(sse_activity::scenario::golden()),
+    "light" => |_i| Some(sse_light::scenario::golden()),
+    "light-bodies" => |_i| Some(sse_light::scenario::bodies_golden()),
+    "nebulae" => |_i| Some(sse_nebula::scenario::golden()),
+    "survey" => |_i| Some(sse_survey::scenario::golden()),
+    "traveller-codes" => |i| input(i, "packs/traveller/pack.json").map(sse_codes::scenario::golden),
+    "weather" => |_i| Some(sse_weather::scenario::golden()),
+    "weather-storms" => |_i| Some(sse_weather::scenario::storms_golden()),
+    "weather-giants" => |_i| Some(sse_weather::scenario::giants_golden()),
+    "weather-swap" => |_i| Some(sse_weather::scenario::swap_golden()),
+    "weather-aerosols" => |i| input(i, "tests/fixtures/weather/aerosols.json")
+        .map(sse_weather::scenario::aerosols_golden),
+}
+
+fn parse_inputs(inputs: Option<String>) -> Inputs {
+    inputs
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or_default()
+}
+
+/// Run every engine golden scenario; returns their answers as one JSON
+/// object keyed like tests/golden/*.json (`null` for a scenario whose input
+/// was not handed over). `inputs` is a JSON object of `engine_inputs` paths
+/// to their text.
 #[wasm_bindgen]
-pub fn engines_run() -> String {
-    let mut all = serde_json::Map::new();
-    for name in ENGINE_NAMES {
-        all.insert((*name).to_string(), engine(name).unwrap_or_default());
+pub fn engines_run(inputs: Option<String>) -> String {
+    let inputs = parse_inputs(inputs);
+    let mut out = String::from("{");
+    for (i, name) in ENGINE_NAMES.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.push_str(&serde_json::json!(name).to_string());
+        out.push(':');
+        out.push_str(engine(name, &inputs).as_deref().unwrap_or("null"));
     }
-    serde_json::Value::Object(all).to_string()
+    out.push('}');
+    out
 }
 
 /// The engine scenarios' names, as a JSON array (PF2).
@@ -82,11 +131,18 @@ pub fn engine_names() -> String {
     serde_json::json!(ENGINE_NAMES).to_string()
 }
 
-/// Run one engine scenario; its digests as JSON text, or `null` for an
-/// unknown name (PF2). Timed by the caller, outside the kernel.
+/// The repository paths of the files the engine scenarios need handed over
+/// (`engines_run`'s `inputs`), as a JSON array.
 #[wasm_bindgen]
-pub fn engine_run(name: &str) -> String {
-    engine(name).unwrap_or_default().to_string()
+pub fn engine_inputs() -> String {
+    serde_json::json!(ENGINE_INPUTS).to_string()
+}
+
+/// Run one engine scenario; its answer as JSON text, or `null` for an
+/// unknown name or a missing input (PF2). Timed by the caller, outside the kernel.
+#[wasm_bindgen]
+pub fn engine_run(name: &str, inputs: Option<String>) -> String {
+    engine(name, &parse_inputs(inputs)).unwrap_or_else(|| "null".into())
 }
 
 /// The built-in files this kernel still needs, as a JSON array of repository
@@ -119,3 +175,6 @@ impl Kernel {
         self.0.handle_json(request)
     }
 }
+
+#[cfg(test)]
+mod tests;

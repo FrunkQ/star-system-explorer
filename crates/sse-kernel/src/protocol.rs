@@ -3096,6 +3096,34 @@ pub enum Request {
         #[ts(optional)]
         t_myr: Option<f64>,
     },
+    /// LG1 (the Local galaxy map, parity F1): every star system within
+    /// `radius_pc` (default 15, at most 50) of a centre at `t_myr` (default
+    /// the campaign's now), where it is from the centre and its velocity
+    /// against the centre (km/s), from each star's own orbit in closed form.
+    /// The centre is a campaign system (at its star slot), a star's address,
+    /// a galactic position, or (none) the Sun's radius. The campaign systems
+    /// in `systems` are placed at their star slots. Nearest first, at most
+    /// `limit` (default 5,000). Read only.
+    LocalStars {
+        #[serde(default)]
+        #[ts(optional)]
+        centre: Option<String>,
+        #[serde(default)]
+        #[ts(optional)]
+        position_pc: Option<[f64; 3]>,
+        #[serde(default)]
+        #[ts(optional)]
+        radius_pc: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        t_myr: Option<f64>,
+        #[serde(default)]
+        #[ts(optional)]
+        systems: Option<Vec<String>>,
+        #[serde(default)]
+        #[ts(optional)]
+        limit: Option<u32>,
+    },
     /// Y2 (night sky design 4.3): the stars seen from a place at a time down
     /// to a limiting magnitude. The observer is a star system's address, or
     /// a galactic position in pc, or (neither) the Sun's radius. Each luminosity
@@ -3781,6 +3809,7 @@ impl Request {
             Request::ReadCellEvents { .. } => "read_cell_events",
             Request::MatterBudget { .. } => "matter_budget",
             Request::StarCell { .. } => "star_cell",
+            Request::LocalStars { .. } => "local_stars",
             Request::SkyFromHere { .. } => "sky_from_here",
             Request::SkyGlow { .. } => "sky_glow",
             Request::PlanVoyage { .. } => "plan_voyage",
@@ -4373,6 +4402,11 @@ pub fn ops() -> Vec<OpInfo> {
             "star_cell",
             Cost::Medium,
             "grows the campaign's galaxy, then draws one 10 pc cell (tens of systems) with its pins; read only",
+        ),
+        o(
+            "local_stars",
+            Cost::Medium,
+            "grows the campaign's galaxy, then walks the count tree out to the reach (about 1,500 systems at 15 pc near the Sun), each with its orbit's velocity; read only",
         ),
         o(
             "plan_voyage",
@@ -5887,6 +5921,16 @@ pub enum Response {
     StarCelled {
         #[ts(type = "unknown")]
         cell: serde_json::Value,
+    },
+    /// `local_stars`: `{galaxy, t_myr, radius_pc, centre {system?, star?,
+    /// r_kpc, z_pc, v_lsr_kms}, total, reads, stars: [{address, pinned,
+    /// centre, system?, xyz_pc, distance_pc, v_kms, radial_kms, mass_msun,
+    /// companions, birth_gyr, feh, phase, teff_k, luminosity_lsun}],
+    /// systems: [{system, star?, xyz_pc?, distance_pc?, v_kms?, why?}], axes,
+    /// model}`.
+    LocalStarsRead {
+        #[ts(type = "unknown")]
+        local: serde_json::Value,
     },
     /// `sky_from_here`: `{galaxy, observer {address?, xyz_pc}, t_myr, frame,
     /// limit_mag, band, bands, cone?, stars: [{address, pinned, class,

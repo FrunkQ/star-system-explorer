@@ -1011,6 +1011,7 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("eye.linear_level", "light level of one screen colour, 0 to 1, in proportion to light"),
     ("eye.screen_level", "level sent to the screen, 0 to 1"),
     ("particle.radius", "radius of one particle"),
+    ("particle.size_variance", "how widely a cloud's particle sizes spread about their effective radius (effective variance, 0 for one size)"),
     ("particle.wavelength", "wavelength of the light"),
     ("particle.index_real", "refractive index of the particle's material (real part)"),
     ("particle.index_imaginary", "how strongly the material absorbs (imaginary part of the refractive index)"),
@@ -1046,7 +1047,8 @@ pub const KIND_DESCRIPTIONS: &[(&str, &str)] = &[
     ("model.sedimentation_efficiency", "how fast a cloud's particles fall against how fast the air mixes them (f_sed)"),
     ("weather.eddy_diffusivity", "how fast rising heat mixes the air up and down (m²/s)"),
     ("weather.condensed_column", "mass of cloud held above each square metre (kg/m²)"),
-    ("weather.cloud_density", "mass of cloud particles in each cubic metre of air (kg/m³)"),
+    ("weather.cloud_opacity_per_pressure", "how much a cloud dims light for each pascal of air it spans, at its thickest (Pa⁻¹)"),
+    ("weather.cloud_peak_pressure", "pressure where a cloud is thickest (Pa)"),
     ("weather.cloud_depth", "how deep a cloud layer is, in pressure scale heights"),
     ("material.latent_heat", "heat given out when a kilogram of a substance condenses (J/kg)"),
     ("weather.tear_time", "how long a torn eddy lasts: one shear time, 0 when it holds (s)"),
@@ -1226,6 +1228,7 @@ fn range_of(kind: &str, _dim: Dimension) -> Option<(f64, f64)> {
             Some((0.0, 1.0))
         }
         "particle.asymmetry" => Some((-1.0, 1.0)),
+        "particle.size_variance" => Some((0.0, 0.5)),
         "interior.core_mass_fraction" => Some((0.0, 1.0)),
         "planetesimal.water_kept_fraction" => Some((0.0, 1.0)),
         _ => None,
