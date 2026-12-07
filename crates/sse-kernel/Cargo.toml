@@ -47,6 +47,7 @@ sse-codes = { path = "../sse-codes" }
 sse-names = { path = "../sse-names" }
 sse-sector-io = { path = "../sse-sector-io" }
 sse-catalogue = { path = "../sse-catalogue" }
+sse-op-table = { path = "../sse-op-table" }
 serde.workspace = true
 serde_json.workspace = true
 ts-rs = { version = "=12.0.1", features = ["serde-json-impl"] }
