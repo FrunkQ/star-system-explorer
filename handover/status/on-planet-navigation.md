@@ -10,7 +10,8 @@ saved alongside - pois are worth saving for fast access again. And any metadata 
 | Package | State | Log |
 |---|---|---|
 | NAV1 points of interest, the map on the ground, the jump, and the hop times | built (this PR) | packages/NAV1-on-planet-navigation.md |
-| NAV2 the jump stands you there with no descent | waits on the way down's ground arrival (`Place.site.arrive`, `groundPlace`, `ctx.goPlace`, `mayScout`; thread "Build the way down from orbit"); then the press calls it and nothing else | |
+| NAV2 the jump stands you there with no descent | built in the same PR, on the way down's ground arrival (`Place.site.arrive`, `groundPlace`, `ctx.goPlace`, `mayScout`; thread "Build the way down from orbit"), which merges first | packages/NAV1-on-planet-navigation.md |
+| NAV4 hop time on a real GPU (Alex's PC) | to do: headless software WebGL makes a hop 8 to 9 s against 2 to 3 s of kernel work | |
 | NAV3 points kept across reloads | waits on the kept-results store: region scans and cave surveys become kept stages (`ground.region`, `surface.caves`), saved in local saves by KR3; nothing to build here | |
 
 ## Boundaries

@@ -23,9 +23,10 @@ Thread "Build on-planet navigation by map", 7 Dec 2026. Alex's words are in `sta
   register's places and every point found, the areas scanned. You are a marker pointing your way. A press on a point,
   a list row or anywhere goes there. The scan runs in the background with a working bar (no share is claimed: the
   kernel does not report a scan's progress); nothing waits on it.
-- The jump: today it sets the place's landing site, the existing link Voyages' Land here uses (Choose at the new
-  site, then Land). NAV2 swaps it for the way down's ground arrival. Only the game master's seat may press (the
-  "scout" role once the one permission check lands); a seat that may not is told why.
+- The jump: the way down's ground arrival, `ctx.goPlace(groundPlace(system, world, lat, lon, { height_m: 0,
+  heading_deg }))`: no descent, the eye put on the ground facing the way it faced. Only a seat that `mayScout` may
+  press (the game master by default; the "scout" role once the one permission check lands); one that may not is told
+  why.
 
 ## How fast a hop is (cloud CPU, real kernel in a worker; `node scripts/hop-speed.ts`)
 Raw rows: project files `sse4/handover-screens/NAV1-screens/nav1-hop-speed-cloud.json`. A hop reads what Land reads
@@ -50,8 +51,13 @@ character and the landforms round the site (the baked ground sharpens after).
   after); the ground character (0.3 to 0.8 s, after standing). The region scan is cheap (under 0.4 s).
 - The cave survey (20 to 110 ms) and the region scan run again on every return: the kept-results thread is making
   both kept stages.
-- In the browser (headless Chromium, Earth sample): the map's region scan finished within 50 ms of opening (the
-  register and the scan were already kept), a press set the new site in about 1.2 s.
+- In the browser (headless Chromium on 4 cloud cores, software WebGL, Earth sample): the map's region scan finished
+  within 50 ms of opening. A press to a new place stood there in 8.5 to 9 s and drew the finer ground (True) by 12.5
+  to 14 s; a second hop 12 s. The kernel's own log shows why: the 13 tiles read through the picture worker took
+  0.4 to 1.2 s each there (0.25 s in Node alone), because the software-drawn view takes the same cores, and the press
+  took about 1 s before its first ask. A real GPU frees those cores; the time on Alex's PC is still to be measured.
+  Levers found, not taken here (Land's reads are the way down's and the landing's): stand on the near and far ground
+  first and read the baked ground's own tiles after; skip the descent plan when arriving to scout.
 - Earth's region scans at Hawaii and the Grand Canyon latitudes found no labelled stamps at 400 m and up: the
   generated Earth stamps few landforms; its register's places and rivers still show.
 
