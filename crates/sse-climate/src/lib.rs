@@ -27,6 +27,7 @@ pub mod conditions;
 pub mod ebm;
 pub mod exchange;
 pub mod forcing;
+pub mod ocean;
 pub mod saltation;
 pub mod settings;
 pub mod shade;
@@ -61,6 +62,8 @@ mod exchange_tests;
 mod forcing_tests;
 #[cfg(test)]
 mod land_sea_tests;
+#[cfg(test)]
+mod ocean_tests;
 #[cfg(test)]
 mod shade_tests;
 #[cfg(test)]

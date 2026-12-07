@@ -1,0 +1,1 @@
+{"key": "haney1971", "citation": "Haney 1971", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ocean.rs"], "claims": ["// The sea's heat exchange with the air per kelvin of sea (Haney 1971):"], "tier": 3}

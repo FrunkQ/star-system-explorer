@@ -1,0 +1,3 @@
+| Where | Instead of the physics | Why (as the code or log says) | Real physics to replace it | Status |
+|---|---|---|---|---|
+| OC1 gaps (`ocean.rs`) | No winter deepening of the mixed layer (a 150 m winter layer would add about 3.5 K to the high-latitude winter minimum) and no density-driven overturning (the Atlantic overturning carries about 0.5 PW into the Nordic seas, Czaja and Marshall 2006); Earth’s sea at 57.5° N still freezes all round in late winter, so Norway is not yet open | Both need salt and a deep layer the band model does not carry | Mixed-layer depth from the surface buoyancy loss; an overturning cell from the north-south density contrast where a basin reaches the pole | gap (OC2), 7 Dec 2026 |

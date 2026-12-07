@@ -30,6 +30,7 @@ pub mod impacts;
 pub mod kept;
 pub mod landforms;
 pub mod named;
+pub mod ocean_cover;
 pub mod place_hash;
 pub mod plates;
 pub mod plumes;

@@ -1,0 +1,1 @@
+{"key": "czaja2006", "citation": "Czaja and Marshall 2006", "doi": [], "arxiv": [], "marks": [], "golden": false, "in_code": true, "earlier": "", "status": "unchecked", "checked": "", "note": "", "found": "", "places": ["crates/sse-climate/src/ocean.rs"], "claims": ["//!   Klinger and Marotzke 2000; Czaja and Marshall 2006). The Ekman"], "tier": 3}

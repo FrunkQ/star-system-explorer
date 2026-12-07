@@ -729,6 +729,10 @@ pub struct ClimateSettings {
     /// SH1: how finely the light a body or a ring in the way takes is summed.
     pub shade: ShadeSettings,
     pub land_sea: LandSeaSettings,
+    /// OC1: heat carried by the surface liquid's currents (none: no
+    /// ocean transport).
+    #[serde(default)]
+    pub ocean: Option<crate::ocean::OceanSettings>,
     pub sea: SeaSettings,
     pub wind10: Wind10Settings,
     pub moisture: Moisture,

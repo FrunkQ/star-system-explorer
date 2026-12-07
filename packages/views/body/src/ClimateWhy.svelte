@@ -2,11 +2,13 @@
   "Why?" for a world's climate (W7a): the kernel's one climate, in plain words.
   The regime, a short table of temperature and rain by 30° belt, then the
   kernel's own why lines (an extrapolation carries the "out of range" mark)
-  and what it assumed. Read-only; the Workshop's climate blocks come in W12.
+  and what it assumed, with the sea's warm and cold currents drawn when the
+  world has gyres (OC1). Read-only; the Workshop's climate blocks come in W12.
 -->
 <script lang="ts">
   import { climateBelts, constant, isExtrapolation, regimeWords, type ClimateSummary, type Depth } from "../../../ui-contract/src/index.ts";
   import { Stamp, opensFrom } from "../../../chart-grammar/src/index.ts";
+  import CurrentsMap from "./CurrentsMap.svelte";
 
   let { climate, label, depth = "curious", from, onclose }: { climate: ClimateSummary; label: string; depth?: Depth; from?: () => Element | null | undefined; onclose: () => void } = $props();
 
@@ -42,6 +44,7 @@
       {climate.cells} circulation cell{climate.cells === 1 ? "" : "s"} a hemisphere, Hadley edge {n(climate.hadley_edge_deg, 0)}°; air cools {n(climate.lapse_k_km)} K per km; surface pressure {n(climate.pressure_bar, 3)} bar{climate.liquid ? `; surface liquid ${climate.liquid}` : ""}.
     </p>
   {/if}
+  {#if climate.currents?.length}<CurrentsMap lines={climate.currents} />{/if}
   <ul class="lines" data-climate-lines>
     {#each lines as w, i (i)}
       <li data-extrapolated={isExtrapolation(w) || undefined}>{#if isExtrapolation(w)}<Stamp kind="out-of-range" title="Outside the range the climate model was tested on: an extrapolation, shown but not trusted like the rest." /> {/if}{w}</li>
